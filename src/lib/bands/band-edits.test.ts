@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
 import type { BandDraft, MemberRow } from "./edit-types";
 import { buildBandEdits } from "./band-edits";
+import type { CitationRow } from "@/lib/records/edit-types";
+
+const citation = (patch: Partial<CitationRow> = {}): CitationRow => ({ key: "cite-new-1", id: null, rev: 0, removed: false, aspect: null, sourceId: null, recordingId: null, contributorId: null, label: "", place: "", citedOn: "", excerpt: "", note: "", ...patch });
 
 const member = (patch: Partial<MemberRow> = {}): MemberRow => ({
   key: "member-5",
@@ -56,7 +59,7 @@ describe("buildBandEdits", () => {
   });
 
   it("deletes a removed member with all its parts in one edit", () => {
-    const cite = { key: "citation-8", id: 8, rev: 3, removed: false, aspect: "", kind: "source" as const, target: "4", targetLabel: "A source", place: "", citedOn: "", excerpt: "", note: "" };
+    const cite = citation({ key: "cite-8", id: 8, rev: 3, sourceId: 4, sourceTitle: "A source", label: 'source "A source"' });
     const base = baseDraft();
     base.members[0].citations = [cite];
     const draft = structuredClone(base);
@@ -67,9 +70,26 @@ describe("buildBandEdits", () => {
 
   it("cites a stored member: a new citation is a create on the member's own ID", () => {
     const built = build((d) => {
-      d.members[0].citations = [{ key: "citation-new1", id: null, rev: 0, removed: false, aspect: "", kind: "source", target: "4", targetLabel: "", place: "p. 3", citedOn: "", excerpt: "", note: "" }];
+      d.members[0].citations = [citation({ sourceId: 4, place: "p. 3" })];
     });
     expect(built.edits).toEqual([{ op: "create", type: "Citation", fields: expect.objectContaining({ entityId: 5, sourceId: 4, place: "p. 3" }) }]);
+  });
+
+  it("makes a source made in a member's citation in the same save, before the band's edits", () => {
+    const built = build((d) => {
+      d.members[0].citations = [citation({ sourceId: -1, sourceTitle: "Test Flyer" })];
+    });
+    expect(built.problems).toEqual([]);
+    expect(built.edits[0]).toEqual({ op: "create", type: "Source", ref: "new-source-1", fields: { title: "Test Flyer" } });
+    expect(built.edits).toContainEqual({ op: "create", type: "Citation", fields: expect.objectContaining({ entityId: 5, sourceId: { ref: "new-source-1" } }) });
+  });
+
+  it("makes one person when a member and a citation name the same new person", () => {
+    const built = build((d) => {
+      d.members.push(member({ key: "member-new-1", id: null, rev: 1, instruments: [], personId: -1, personLabel: "New Player" }));
+      d.members[0].citations = [citation({ sourceId: 4, contributorId: -1, contributorName: "New Player" })];
+    });
+    expect(built.edits.filter((e) => e.type === "Person")).toHaveLength(1);
   });
 
   it("makes a new person in the same save, once for a name used by two members, before the members", () => {

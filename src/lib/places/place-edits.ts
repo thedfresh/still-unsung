@@ -1,7 +1,8 @@
 import { changedFields, rowEdits, type BuiltEdits } from "@/lib/records/edit-values";
 import { slugValue } from "@/lib/records/slug-edit";
 import { uniquePositions } from "@/lib/order/list-positions";
-import { citationEdits, noteEdits, panelEdits, panelValues } from "@/lib/records/panel-edits";
+import { citationEdits, noteEdits, panelValues } from "@/lib/records/panel-edits";
+import { panelEdits } from "@/lib/records/record-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { latestNameChangeWords, nameInUseWords } from "@/lib/data/wording/places";
 import type { PlaceDraft, PlaceNameUse } from "./edit-types";
@@ -52,5 +53,5 @@ export function buildPlaceEdits(placeId: number, rev: number, base: PlaceDraft, 
     const old = baseOf.get(row.key);
     return row.id === null || !old ? [] : [...noteEdits(row.id, old, row, problems), ...citationEdits(row.id, old, row, problems)];
   });
-  return { edits: [...place, ...names, ...parts, ...panelEdits(placeId, base, draft, problems)], problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
+  return { edits: [...place, ...names, ...parts, ...panelEdits(placeId, base, draft, problems, kept.map((row) => row.citations))], problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
 }

@@ -10,6 +10,8 @@ import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from
 import { draftRelabels } from "@/lib/lyrics/draft-places";
 import type { Relabel } from "@/lib/lyrics/labels";
 import { useEvidenceHold } from "./use-evidence-hold";
+import type { PersonPick } from "@/lib/people/new-person";
+import type { SourcePick } from "@/lib/sources/new-source";
 import { type DraftRef } from "@/lib/validation/drafts";
 
 export interface LyricsDraft {
@@ -21,6 +23,12 @@ export interface LyricsDraft {
   /** The labels code proposes after a change of role or order (HSA-370); the save uses them. */
   relabels: Array<Relabel<string>>;
   evidence: EvidenceChoice;
+  /**
+   * Every new source and person made in this session, so two cite forms never take one placeholder.
+   * Filled as records are made; never read to draw. The lyric page inside a show draft has none:
+   * its placeholders would meet the show's, so its cite forms make no new source or person there.
+   */
+  madeNew?: { sources: SourcePick[]; people: PersonPick[] };
   setEvidence: (choice: EvidenceChoice) => void;
   /** True when the page opened a kept draft with a change in it. */
   restored: boolean;
@@ -67,11 +75,13 @@ export interface JoinedView {
 export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft {
   const fresh = useMemo(() => draftOfLyrics(data), [data]);
   // A kept draft from before places and passages joined the page is not restored (HSA-370).
-  const usable = kept !== null && typeof kept === "object" && isCurrentDoc((kept as { work?: unknown }).work) && isCurrentDoc((kept as { base?: unknown }).base) ? kept : null;
+  // The lyric doc did not change shape when the record drafts went to version 2 (HSA-454): a kept draft of version 1 opens as it is.
+  const usable = kept !== null && typeof kept === "object" && isCurrentDoc((kept as { work?: unknown }).work) && isCurrentDoc((kept as { base?: unknown }).base) ? { ...kept, v: 2 } : null;
   // The kept draft, its restore, its stale check and its discard are the record editors' one hook.
-  const record = useRecordDraft<LyricsDoc>("lyrics", { id: data.workId, rev: data.workRev, draft: fresh }, usable);
+  const record = useRecordDraft<LyricsDoc>("lyrics", { id: data.workId, rev: data.workRev, draft: fresh }, usable, false);
   const { base, work: doc, evidence, ref } = record;
   const [problems, setProblems] = useState<string[]>([]);
+  const [madeNew] = useState<LyricsDraft["madeNew"]>(() => ({ sources: [], people: [] }));
   const review = useServerReview();
   const hold = useEvidenceHold(review);
   const labels = useMemo(() => ({ evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds }), [data.evidenceKinds, data.referenceKinds]);
@@ -93,6 +103,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
 
   return {
     ref,
+    madeNew,
     base,
     doc,
     update: (change) => {

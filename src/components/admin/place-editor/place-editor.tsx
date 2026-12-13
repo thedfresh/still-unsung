@@ -188,6 +188,7 @@ export function PlaceEditor({ merged, ...props }: RecordEditorProps<PlaceEditDat
       kind="place"
       {...props}
       kept={keptPlaceDraft(props.kept)}
+      citationsOf={(draft) => [...draft.citations, ...draft.names.flatMap((row) => row.citations)]}
       build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}
       head={{
         kind: "Place",

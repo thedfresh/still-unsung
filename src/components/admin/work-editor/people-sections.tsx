@@ -2,7 +2,8 @@
 
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
-import { newPeopleOf, newPersonNamed } from "@/lib/people/new-person";
+import { useNewPerson } from "@/components/admin/record-editor/record-cite";
+import { newPeopleOf } from "@/lib/people/new-person";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
 import type { CreditRow, SingerRow } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -18,11 +19,12 @@ function coverOptions(data: EditorProps["data"], row: CreditRow): Array<[string,
 function CreditCard({ row, index, props }: { row: CreditRow; index: number; props: EditorProps }) {
   const { update, data } = props;
   const set = (patch: Partial<CreditRow>) => update((d) => ({ ...d, credits: patchRow(d.credits, row.key, patch) }));
+  const newPerson = useNewPerson();
   const options = coverOptions(data, row);
   // A person made here (item 152): the same typed name in two credits is one new person.
   const makeNew = (name: string) =>
     update((d) => {
-      const person = newPersonNamed(name, newPeopleOf(d.credits.filter((c) => !c.removed).map((c) => ({ id: c.personId, label: c.personLabel }))));
+      const person = newPerson(name, newPeopleOf(d.credits.filter((c) => !c.removed).map((c) => ({ id: c.personId, label: c.personLabel }))));
       return { ...d, credits: patchRow(d.credits, row.key, { personId: person.id, personLabel: person.label }) };
     });
   return (

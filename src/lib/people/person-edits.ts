@@ -1,7 +1,8 @@
 import { changedFields, cleanNames, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { instrumentEdits } from "@/lib/records/instrument-edits";
 import { slugValue } from "@/lib/records/slug-edit";
-import { panelEdits, panelValues } from "@/lib/records/panel-edits";
+import { panelValues } from "@/lib/records/panel-edits";
+import { panelEdits } from "@/lib/records/record-edits";
 import type { Edit } from "@/lib/shows/edit-edits";
 import type { PersonDraft } from "./edit-types";
 

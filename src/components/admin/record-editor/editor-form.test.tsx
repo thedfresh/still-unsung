@@ -72,6 +72,7 @@ function draft(over: Partial<RecordDraft<string>> = {}): RecordDraft<string> {
     setEvidence: () => {},
     unsaved: false,
     restored: false,
+    unreadable: false,
     stale: false,
     flush: async () => true,
     problem: null,
@@ -224,6 +225,15 @@ describe("the kept draft", () => {
     const discard = vi.fn();
     form({ draft: { restored: true, discard } });
     expect(screen.getByText("A draft from an earlier visit is open. Nothing is saved until you save it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard the draft" }));
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps an unreadable draft and offers Discard", () => {
+    const discard = vi.fn();
+    form({ draft: { unreadable: true, discard } });
+    expect(screen.getByText(/cannot open it/)).toBeTruthy();
+    expect(discard).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Discard the draft" }));
     expect(discard).toHaveBeenCalledTimes(1);
   });

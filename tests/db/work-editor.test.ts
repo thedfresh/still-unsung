@@ -66,7 +66,7 @@ describe("the work editor", () => {
       ];
       draft.credits = [{ key: "c-new", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer", roleId, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }];
       draft.singers = [{ key: "s-new", id: null, rev: 1, removed: false, personId, personLabel: "Test Writer" }];
-      draft.notes = [{ key: "n-new", id: null, rev: 1, removed: false, attachmentId: null, body: "Check the tape.", publicMark: false, alsoAttachedTo: 0 }];
+      draft.notes = [{ key: "n-new", noteId: null, noteRev: 0, removed: false, attachmentId: null, body: "Check the tape.", publicMark: false, elsewhere: [] }];
     });
     const back = (await getWorkEditData(workId))!;
     expect(back.draft.fields).toMatchObject({ title: "Ripple (live)", pageText: "A song.", publicMark: false });
@@ -140,7 +140,7 @@ describe("the work editor", () => {
     const changeId = await saveDraft((draft) => {
       draft.fields.title = "Changed";
       draft.fields.pageText = "Words.";
-      draft.notes = [{ key: "n-new", id: null, rev: 1, removed: false, attachmentId: null, body: "A note.", publicMark: true, alsoAttachedTo: 0 }];
+      draft.notes = [{ key: "n-new", noteId: null, noteRev: 0, removed: false, attachmentId: null, body: "A note.", publicMark: true, elsewhere: [] }];
     });
     const result = await undoAsAdmin(admin, changeId);
     expect(result.status).toBe("undone");

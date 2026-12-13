@@ -4,6 +4,9 @@
  * the partial date. Plain values: no database, no React.
  */
 
+import type { PanelCitation } from "@/lib/citations/cite";
+import type { PanelMention, PanelNote } from "./record-panel";
+
 export interface Choice {
   id: number;
   label: string;
@@ -27,34 +30,16 @@ export interface NoteRow extends Stored {
   alsoAttachedTo: number;
 }
 
-export interface CitationRow extends Stored {
-  /** Empty: the whole record. */
-  aspect: string;
-  kind: "source" | "recording" | "contributor";
-  /** The ID of the source, recording or contributor, as typed. */
-  target: string;
-  targetLabel: string;
-  place: string;
-  /** The date it was cited, `YYYY-MM-DD`, or empty (HSA-355). */
-  citedOn: string;
-  /** PRIVATE: a short excerpt, the sentence as written (HSA-355). */
-  excerpt: string;
-  note: string;
-}
+/** A citation in a record editor's draft: the show editor's shape, so one cite form edits both (HSA-454). */
+export type CitationRow = PanelCitation;
 
 export interface ExternalIdRow extends Stored {
   linkSystemId: number;
   value: string;
 }
 
-export interface ReferenceRow extends Stored {
-  /** The `entities` ID the reference points at, as typed. */
-  target: string;
-  targetLabel: string;
-  referenceKindId: number;
-  certainty: string;
-  note: string;
-}
+/** A mention in a record editor's draft: the show editor's shape, with who said it and its date (HSA-454). */
+export type ReferenceRow = PanelMention;
 
 /** A partial date, written, in the shared shape (items 57, 93). */
 export interface DateText {
@@ -83,9 +68,10 @@ export interface SlugFields {
 /** The part of every editor's draft that the shared panel edits. */
 export interface PanelDraft {
   fields: PanelFields;
-  notes: NoteRow[];
+  notes: PanelNote[];
   citations: CitationRow[];
   externalIds: ExternalIdRow[];
+  /** The record's mentions. */
   references: ReferenceRow[];
 }
 
@@ -111,6 +97,8 @@ export interface FrameData {
 export interface PanelData {
   linkSystems: Choice[];
   referenceKinds: Choice[];
+  /** The stored citations of each stored mention's own record, by the mention's key. A removed mention takes them, so the review says how many. */
+  mentionCitations?: Record<string, number>;
   /** The aspects a citation of this kind of record may name, as stored value and words. */
   aspects: Array<[string, string]>;
   /** The record's old public addresses. Read-only. */

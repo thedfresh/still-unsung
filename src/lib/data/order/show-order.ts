@@ -66,6 +66,18 @@ export function compareShows(a: ShowOrderKey, b: ShowOrderKey): number {
 }
 
 /**
+ * The shows that may be on a date typed as a year (`1978`): those that start in that year or
+ * before and end in it or after. A show with no end ends in its own year. The caller then checks
+ * the month and the day (`showIsOnDate`), which depend on the show's partial parts.
+ */
+export function showsInYearWhere(year: number): Prisma.ShowWhereInput {
+  return { dateYear: { lte: year }, OR: [{ dateEndYear: { gte: year } }, { dateEndYear: null, dateYear: { gte: year } }] };
+}
+
+/** The shows with no stored year. */
+export const UNDATED_SHOWS_WHERE: Prisma.ShowWhereInput = { dateYear: null };
+
+/**
  * The IDs of the shows that match `where`, in the one show order (`desc`: the exact reverse). One
  * query for the keys, then `compareShows`. Use it where a Prisma read needs the order.
  */

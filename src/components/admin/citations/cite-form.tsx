@@ -21,6 +21,8 @@ export interface CiteProps {
   recent: readonly RecentEvidence[];
   /** The show's recordings: what "Recording" offers. */
   recordings: readonly Choice[];
+  /** The record is not a show (HSA-454): "Recording" finds a recording by the date of its show, not in the show's own list. */
+  offShow?: boolean;
   pending: boolean;
   onAdd: (aspect: string | null, values: CitationValues) => void;
   onEdit: (key: string, values: CitationValues) => void;
@@ -69,6 +71,7 @@ function CitedList({ what, aspect, props, editing, setEditing, onSettled }: { wh
               start={valuesOf(c)}
               recent={props.recent}
               recordings={props.recordings}
+              offShow={props.offShow}
               pending={props.pending}
               makeSource={props.makeSource}
               makePerson={props.makePerson}
@@ -167,6 +170,7 @@ export function CiteForm(props: CiteProps) {
             onKeep={props.onKeep}
             recent={recent}
             recordings={recordings}
+            offShow={props.offShow}
             pending={pending}
             makeSource={props.makeSource}
             makePerson={props.makePerson}

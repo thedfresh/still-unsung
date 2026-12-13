@@ -5,7 +5,8 @@ export type EvidenceChoice =
   | { kind: "own" }
   /** A recent choice, kept as the evidence itself: a refresh that reorders the list cannot change it. */
   | { kind: "recent"; evidence: Evidence }
-  | { kind: "other"; type: "source" | "recording" | "contributor"; id: string; place: string };
+  /** `id` is the picked record's ID as text, "" before a pick. `label` is its name, for the picker (HSA-454: nobody types an ID). */
+  | { kind: "other"; type: "source" | "recording" | "contributor"; id: string; place: string; label?: string };
 
 /** The default choice: "my own knowledge" is the quick one. */
 export const OWN_KNOWLEDGE: EvidenceChoice = { kind: "own" };
@@ -48,7 +49,7 @@ export function evidenceOf(choice: EvidenceChoice): { evidence: Evidence } | { e
   if (choice.kind === "own") return { evidence: { ownKnowledge: true } };
   if (choice.kind === "recent") return { evidence: choice.evidence };
   const id = Number(choice.id.trim());
-  if (!Number.isInteger(id) || id <= 0) return { error: `Enter the ${OTHER_LABEL[choice.type].toLowerCase()} ID as a whole number.` };
+  if (!Number.isInteger(id) || id <= 0) return { error: `Pick the ${OTHER_LABEL[choice.type].toLowerCase()} of the evidence.` };
   const place = choice.place.trim();
   return { evidence: { [ID_FIELD[choice.type]]: id, ...(place ? { place } : {}) } };
 }

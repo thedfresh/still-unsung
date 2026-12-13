@@ -3,6 +3,7 @@
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
+import { newPeopleOf } from "@/lib/people/new-person";
 import { CheckField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { Members } from "./members";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
@@ -114,6 +115,8 @@ export function BandEditor({ merged, ...props }: RecordEditorProps<BandEditData>
       kind="band"
       {...props}
       build={(rev, base, work) => buildBandEdits(data.id, rev, base, work, { shows: data.shows, hunterId: data.hunterId })}
+      citationsOf={(draft) => [...draft.citations, ...draft.members.flatMap((row) => row.citations)]}
+      peopleOf={(draft) => newPeopleOf(draft.members.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel })))}
       head={{
         kind: "Band",
         name: data.name,

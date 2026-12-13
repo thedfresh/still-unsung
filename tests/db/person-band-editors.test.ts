@@ -79,7 +79,7 @@ describe("the person editor", () => {
       draft.fields = { ...draft.fields, name: "Test Writer Jr.", firstName: "Test", lastName: "Writer", email: "writer@example.test", pageText: "A writer.", publicMark: false };
       draft.otherNames = ["T. Writer", "Tex"];
       draft.instruments = [{ instrumentId: guitarId, id: null }];
-      draft.notes = [{ key: "n-new", id: null, rev: 1, removed: false, attachmentId: null, body: "Check the tape.", publicMark: false, alsoAttachedTo: 0 }];
+      draft.notes = [{ key: "n-new", noteId: null, noteRev: 0, removed: false, attachmentId: null, body: "Check the tape.", publicMark: false, elsewhere: [] }];
     });
     if (result.status !== "saved") throw new Error(JSON.stringify(result));
     const back = (await getPersonEditData(personId))!;
@@ -196,11 +196,11 @@ describe("the band editor", () => {
       draft.members = [member({ instruments: [{ instrumentId: guitarId, id: null }] })];
     });
     await saveBand((draft) => {
-      draft.members[0].citations = [{ key: "citation-new1", id: null, rev: 0, removed: false, aspect: "", kind: "source", target: String(source.id), targetLabel: "", place: "p. 2", citedOn: "", excerpt: "", note: "" }];
+      draft.members[0].citations = [{ key: "cite-new-1", id: null, rev: 0, removed: false, aspect: null, sourceId: source.id, recordingId: null, contributorId: null, label: "", place: "p. 2", citedOn: "", excerpt: "", note: "" }];
     });
     const entryId = (await db.lineupEntry.findFirstOrThrow()).id;
     expect(await db.citation.count({ where: { entityId: entryId } })).toBe(1);
-    expect((await getBandEditData(bandId))!.draft.members[0].citations).toMatchObject([{ kind: "source", place: "p. 2" }]);
+    expect((await getBandEditData(bandId))!.draft.members[0].citations).toMatchObject([{ sourceId: source.id, place: "p. 2" }]);
     const note = await db.note.create({ data: { body: "An invented note." } });
     await db.noteAttachment.create({ data: { noteId: note.id, entityId: entryId } });
     const changeId = await saveBand((draft) => {

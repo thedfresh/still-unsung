@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { RecordingPicker } from "@/components/admin/recording-picker";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
 import { citedByLabel, citedOnProblem, lastUsedSources, supportIds, type CitationValues, type CitedBy } from "@/lib/citations/cite";
@@ -49,14 +50,16 @@ function RecordingSelect({ choices, value, onChange }: { choices: readonly Choic
 /**
  * The fields of one citation: what supports it (Source · Recording · Contributor only), then
  * place, cited on, contributor, the private excerpt and how strong it is. `done` names the button
- * that adds or saves it.
+ * that adds or saves it. `offShow`: the record is not a show, so a recording is found by the date
+ * of its show (HSA-454).
  */
-export function CitationFields({ what, start, recent, recordings, pending, done, onDone, onCancel, onReset, kept, onKeep, makeSource, makePerson }: { what: string; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void; kept?: KeptEntries | null; onKeep?: (entries: KeptEntries | null) => void; makeSource?: (title: string) => { id: number; label: string }; makePerson?: (name: string) => { id: number; label: string } }) {
+export function CitationFields({ what, start, recent, recordings, offShow = false, pending, done, onDone, onCancel, onReset, kept, onKeep, makeSource, makePerson }: { what: string; offShow?: boolean; start: CitationValues; recent: readonly RecentEvidence[]; recordings: readonly Choice[]; pending: boolean; done: string; onDone: (values: CitationValues) => void; onCancel?: () => void; onReset?: () => void; kept?: KeptEntries | null; onKeep?: (entries: KeptEntries | null) => void; makeSource?: (title: string) => { id: number; label: string }; makePerson?: (name: string) => { id: number; label: string } }) {
   const id = useId();
   const by = start.by;
   const [kind, setKind] = useState<Kind>(kept?.kind ?? kindOf(by));
   const [source, setSource] = useState<{ id: number; label: string | null } | null>(by.sourceId ? { id: by.sourceId, label: by.sourceTitle ?? null } : null);
   const [recordingId, setRecordingId] = useState<number | null>(by.recordingId);
+  const [recordingLabel, setRecordingLabel] = useState<string | null>(null);
   const [contributor, setContributor] = useState<{ id: number; label: string | null } | null>(by.contributorId ? { id: by.contributorId, label: by.contributorName ?? null } : null);
   const [place, setPlace] = useState(start.place);
   const [citedOn, setCitedOn] = useState(start.citedOn);
@@ -67,7 +70,9 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
   const complete = kind === "source" ? ids.sourceId !== null : kind === "recording" ? ids.recordingId !== null : ids.contributorId !== null;
   // The support the form started with keeps its words; a new one is worded from what is picked.
   const sameSupport = ids.sourceId === by.sourceId && ids.recordingId === by.recordingId && ids.contributorId === by.contributorId;
-  const label = sameSupport && by.label ? by.label : citedByLabel({ ...ids, source: source?.label, contributor: contributor?.label });
+  const worded = citedByLabel({ ...ids, source: source?.label, contributor: contributor?.label });
+  // A recording found by its show's date is worded by that date, not by its ID alone.
+  const label = sameSupport && by.label ? by.label : ids.recordingId !== null && recordingLabel ? worded.replace(`recording #${ids.recordingId}`, recordingLabel) : worded;
   const dateProblem = citedOnProblem(citedOn);
   const recordingChoices = recordingId !== null && !recordings.some((r) => r.id === recordingId) ? [...recordings, { id: recordingId, label: `recording #${recordingId}` }] : recordings;
   const pickerValue = (pick: { id: number; label: string | null } | null, word: string) => (pick ? { id: pick.id, label: pick.label ?? `${word} #${pick.id}` } : null);
@@ -113,7 +118,16 @@ export function CitationFields({ what, start, recent, recordings, pending, done,
             />
           </>
         ) : null}
-        {kind === "recording" ? <RecordingSelect choices={recordingChoices} value={recordingId} onChange={setRecordingId} /> : null}
+        {kind === "recording" && offShow ? (
+          <RecordingPicker
+            value={recordingId === null ? null : { id: recordingId, label: recordingLabel ?? `recording #${recordingId}` }}
+            onChange={(choice) => {
+              setRecordingId(choice?.id ?? null);
+              setRecordingLabel(choice?.label ?? null);
+            }}
+          />
+        ) : null}
+        {kind === "recording" && !offShow ? <RecordingSelect choices={recordingChoices} value={recordingId} onChange={setRecordingId} /> : null}
         {/* A secondhand report (item 132): the source, and the person who relayed it. */}
         <RecordPicker
           kind="person"

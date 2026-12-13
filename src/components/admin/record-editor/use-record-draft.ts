@@ -7,7 +7,8 @@ import { recordDraftKey, type DraftKind, type DraftRef } from "@/lib/validation/
 
 /** What the server keeps of a record editor's draft. */
 interface KeptRecordDraft<D> {
-  v: 1;
+  /** 2: notes, citations and mentions are the show editor's rows (HSA-454); a draft of version 1 holds the old rows and is not opened. */
+  v: 2;
   /** The record as the draft read it: the edits carry its `rev`. */
   rev: number;
   base: D;
@@ -18,7 +19,7 @@ interface KeptRecordDraft<D> {
 function keptOf<D>(kept: unknown): KeptRecordDraft<D> | null {
   if (kept === null || typeof kept !== "object") return null;
   const value = kept as Partial<KeptRecordDraft<D>>;
-  return value.v === 1 && typeof value.rev === "number" && value.base !== undefined && value.work !== undefined && value.evidence ? (value as KeptRecordDraft<D>) : null;
+  return value.v === 2 && typeof value.rev === "number" && value.base !== undefined && value.work !== undefined && value.evidence ? (value as KeptRecordDraft<D>) : null;
 }
 
 export interface RecordDraft<D> {
@@ -35,6 +36,8 @@ export interface RecordDraft<D> {
   unsaved: boolean;
   /** True when the page opened a kept draft with a change in it. */
   restored: boolean;
+  /** True when the server holds a draft this editor cannot read (an older shape). The draft stays until the curator discards it. */
+  unreadable: boolean;
   /** True when the stored record is newer than the draft. A save then shows both versions. */
   stale: boolean;
   /** Keep the draft now, before a save. */
@@ -50,16 +53,18 @@ export interface RecordDraft<D> {
  * the one draft hook. A kept draft opens as it was left, against the record as it was read; when
  * the record changed since, the editor says so before the review.
  */
-export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: number; draft: D }, kept: unknown): RecordDraft<D> {
+export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: number; draft: D }, kept: unknown, holdUnreadable = true): RecordDraft<D> {
   const [start] = useState(() => keptOf<D>(kept));
   const [read, setRead] = useState(() => ({ base: start?.base ?? data.draft, rev: start?.rev ?? data.rev }));
   const [work, setWork] = useState<D>(start?.work ?? data.draft);
   const [evidence, setEvidence] = useState<EvidenceChoice>(start?.evidence ?? OWN_KNOWLEDGE);
   const [restored, setRestored] = useState(start !== null);
+  // A kept draft that is not readable stays on the server: the editor keeps nothing over it until Discard.
+  const [unreadable, setUnreadable] = useState(() => holdUnreadable && start === null && kept !== null && kept !== undefined);
   const ref = useMemo(() => ({ kind, key: recordDraftKey(data.id) }), [kind, data.id]);
-  const body = useMemo<KeptRecordDraft<D>>(() => ({ v: 1, rev: read.rev, base: read.base, work, evidence }), [read, work, evidence]);
+  const body = useMemo<KeptRecordDraft<D>>(() => ({ v: 2, rev: read.rev, base: read.base, work, evidence }), [read, work, evidence]);
   const empty = JSON.stringify(work) === JSON.stringify(read.base);
-  const keeper = useKeptDraft(ref, body, empty, kept);
+  const keeper = useKeptDraft(ref, unreadable ? kept : body, unreadable ? false : empty, kept);
   return {
     ref,
     work,
@@ -68,6 +73,7 @@ export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: numb
     rev: read.rev,
     evidence,
     setEvidence,
+    unreadable,
     unsaved: !empty,
     restored: restored && !empty,
     // A part of the record (a name, a member) has its own `rev`: compare the whole read too.
@@ -79,6 +85,7 @@ export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: numb
       setRead({ base: data.draft, rev: data.rev });
       setWork(data.draft);
       setRestored(false);
+      setUnreadable(false);
     },
   };
 }
