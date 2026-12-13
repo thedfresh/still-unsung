@@ -17,8 +17,10 @@ export interface PickChoice {
 interface Props {
   /** The field name, for example "Passage of part 2". */
   label: string;
-  /** The record in the button and search words: "passage", "version". */
+  /** The kind of record, for "+ New <word>": "passage", "version". */
   word: string;
+  /** The words of the buttons and the search ("Find passage of part 2"). Default: the label in lower case, so each line of a list has its own names. */
+  noun?: string;
   /** The key of the current choice, or null for none. */
   value: string | null;
   choices: readonly PickChoice[];
@@ -52,8 +54,9 @@ const holds = (choice: PickChoice, typed: string) => foldName(`${choice.label} $
  * the caller can make one. The record picker (`RecordPicker`) is the same line over a search of
  * the database.
  */
-export function ChoicePicker({ label, word, value, choices, onPick, emptyText, clearable = true, onNew, after, startOpen = false, onClose }: Props) {
+export function ChoicePicker({ label, word, noun, value, choices, onPick, emptyText, clearable = true, onNew, after, startOpen = false, onClose }: Props) {
   const id = useId();
+  const named = noun ?? label.toLowerCase();
   const [open, setOpen] = useState(startOpen);
   const [text, setText] = useState("");
   const box = useRef<HTMLDivElement>(null);
@@ -78,7 +81,7 @@ export function ChoicePicker({ label, word, value, choices, onPick, emptyText, c
     <div ref={box} className="min-w-0" onKeyDown={(event) => (event.key === "Escape" && open ? close(false) : undefined)}>
       <PickerLine
         label={label}
-        word={word}
+        word={named}
         chosen={chosen}
         emptyText={emptyText}
         onClear={value !== null && clearable ? () => onPick(null) : undefined}
@@ -88,7 +91,7 @@ export function ChoicePicker({ label, word, value, choices, onPick, emptyText, c
         search={
           <>
             <label htmlFor={id} className="sr-only">
-              Search {word}
+              Search {named}
             </label>
             <Combobox
               id={id}
@@ -96,7 +99,7 @@ export function ChoicePicker({ label, word, value, choices, onPick, emptyText, c
               value={text}
               onValueChange={setText}
               options={options}
-              listLabel={`Matching ${word}`}
+              listLabel={`Matching ${named}`}
               emptyText="No match."
               placeholder={`Search ${word}`}
               listWhenEmpty

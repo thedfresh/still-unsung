@@ -67,7 +67,7 @@ function OfTheVersion({ data, draft, variant }: VariantProps) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       {/* No "+ New": a variant moves only to fix a wrong version, which is a stored one. */}
-      <ChoicePicker label="Of the version" word="version" value={variant.versionKey} choices={choices} emptyText="No version" clearable={false} onPick={(key) => (key === null ? undefined : draft.update((d) => patchVariant(d, variant.key, { versionKey: key })))} />
+      <ChoicePicker label="Of the version" word="version" noun="version of the variant" value={variant.versionKey} choices={choices} emptyText="No version" clearable={false} onPick={(key) => (key === null ? undefined : draft.update((d) => patchVariant(d, variant.key, { versionKey: key })))} />
       <LineHint>Move it only to fix a variant filed on the wrong version.</LineHint>
     </div>
   );

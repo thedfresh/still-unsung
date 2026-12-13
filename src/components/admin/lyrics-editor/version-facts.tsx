@@ -131,6 +131,7 @@ export function BasedOn({ draft, version }: VersionProps) {
       <ChoicePicker
         label={shown.length === 0 ? "Based on" : "Also based on"}
         word="version"
+        noun="version it is based on"
         value={null}
         choices={versionChoices(basisChoices(draft.doc, version.key))}
         emptyText="None"

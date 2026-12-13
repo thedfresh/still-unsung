@@ -119,10 +119,15 @@ function PortionNote({ value, onChange }: { value: string; onChange: (v: string)
   );
 }
 
+/** Who transcribed the words: a stored person, or a new one the save makes first. */
+function TranscribedBy({ value, onChange }: { value: SegmentDraft["transcribedBy"]; onChange: (person: SegmentDraft["transcribedBy"]) => void }) {
+  const newPerson = useNewPerson();
+  return <RecordPicker kind="person" label="Transcribed by" value={value} emptyText="Nobody named" onChange={(choice) => onChange(choice ? { id: choice.id, label: choice.label } : null)} onNew={(typed) => onChange(newPerson(typed))} />;
+}
+
 /** The words: the public summary with its count, the words as heard (private), who transcribed them, and the switch that lets them be shown. */
 export function TheWords({ setKey, segment, name }: DetailProps) {
   const id = useId();
-  const newPerson = useNewPerson();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
   return (
@@ -141,14 +146,7 @@ export function TheWords({ setKey, segment, name }: DetailProps) {
       <Line label="Words as heard (private)" htmlFor={`${id}-heard`}>
         <textarea id={`${id}-heard`} value={values.wordsAsHeard} onChange={(e) => set({ wordsAsHeard: e.target.value })} rows={2} className={COMPACT_TEXTAREA_CLASS} />
       </Line>
-      <RecordPicker
-        kind="person"
-        label="Transcribed by"
-        value={values.transcribedBy}
-        emptyText="Nobody named"
-        onChange={(choice) => set({ transcribedBy: choice ? { id: choice.id, label: choice.label } : null })}
-        onNew={(typed) => set({ transcribedBy: newPerson(typed) })}
-      />
+      <TranscribedBy value={values.transcribedBy} onChange={(transcribedBy) => set({ transcribedBy })} />
       <Line label="">
         <Check label="The words may be shown publicly" checked={values.wordsPublic} onChange={(on) => set({ wordsPublic: on })} />
         <Cite recordKey={segment.key} name={name} aspect="SEGMENT_WORDS" />

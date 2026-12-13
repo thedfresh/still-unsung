@@ -24,7 +24,9 @@ test.describe("the lyric page's variants", () => {
     await page.getByRole("region", { name: "Variant the new variant" }).getByRole("textbox", { name: "Name" }).fill("Test change");
     const panel = page.getByRole("region", { name: "Variant Test change" });
     await panel.getByRole("button", { name: "Add a passage it changes" }).click();
-    await panel.getByRole("combobox", { name: "Passage at line 1 of Test change" }).selectOption({ label: "verse 2" });
+    // HSA-513: the passage is picked on the picker line.
+    await panel.getByRole("button", { name: "Find passage at line 1 of test change" }).click();
+    await panel.getByRole("option", { name: "verse 2" }).click();
     await panel.getByRole("textbox", { name: "Words of Test change at line 1 (private)" }).fill("line one of verse 2, changed");
 
     await page.getByRole("button", { name: /^Review and save \(\d+\)$/ }).click();

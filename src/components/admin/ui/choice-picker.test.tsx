@@ -15,7 +15,7 @@ afterEach(cleanup);
 function draw(over: Partial<Parameters<typeof ChoicePicker>[0]> = {}) {
   const onPick = vi.fn();
   const onNew = vi.fn();
-  render(<ChoicePicker label="Passage of part 1" word="passage" value={null} choices={PASSAGES} emptyText="No passage yet" onPick={onPick} onNew={onNew} {...over} />);
+  render(<ChoicePicker label="Passage of part 1" word="passage" noun="passage" value={null} choices={PASSAGES} emptyText="No passage yet" onPick={onPick} onNew={onNew} {...over} />);
   return { onPick, onNew };
 }
 
@@ -73,6 +73,12 @@ describe("the choice picker", () => {
     cleanup();
     draw();
     expect(screen.getByText("No passage yet")).toBeTruthy();
+  });
+
+  it("names its buttons by the label when no noun is given, so each line of a list has its own", () => {
+    draw({ noun: undefined });
+    fireEvent.click(screen.getByRole("button", { name: "Find passage of part 1" }));
+    expect(screen.getByRole("combobox", { name: "Search passage of part 1" })).toBeTruthy();
   });
 
   it("opens at once with startOpen, and Escape tells an add button to take the line away", () => {
