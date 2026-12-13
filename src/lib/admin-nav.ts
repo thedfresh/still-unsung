@@ -55,7 +55,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
 
 /**
  * The old addresses of the admin and where they go now (HSA-502): Home opens Shows, and the
- * Catalogue step opens the first catalogue index. `next.config.ts` reads this list.
+ * Catalogue step opens the first catalogue index. Their pages forward with `AdminForward`.
  */
 export const ADMIN_FORWARDS: ReadonlyArray<{ source: string; destination: string }> = [
   { source: "/admin", destination: "/admin/shows" },
