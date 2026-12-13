@@ -4,6 +4,7 @@ import { isNewPerson, newPeopleOf, newPersonChangeKey, personValue, type PersonP
 import { newKey, numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { allPanelCitations, rowRemoval } from "./draft-panels";
 import type { SegmentPlace } from "./draft-vocals";
+import { rowInSetWords } from "@/lib/data/wording/record-frame";
 import { diffLines, word, yesNo } from "@/lib/changes/draft-change";
 import { countsAsWords } from "./draft-words";
 import { instrumentsAbove } from "./draft-inherited";
@@ -310,8 +311,14 @@ export function fillLineup(doc: Omit<DraftDoc, "lineup"> & { lineup?: DraftLineu
 
 /** Where a segment's own entries save, for `lineupChanges` and `vocalChanges`: a blank or deleted row saves none. */
 export function segmentPlaces(work: DraftDoc): SegmentPlace {
-  const numbers = new Map(work.sets.filter((set) => !set.removed).flatMap((set) => [...numberSegments(set.segments)]));
-  return (segment) => (segment.removed || rowState(segment) === "blank" ? null : { number: numbers.get(segment.key)?.number ?? "", needs: segment.id === null ? [segment.key] : [] });
+  const shown = work.sets.filter((set) => !set.removed);
+  const numbers = new Map(shown.flatMap((set) => [...numberSegments(set.segments)]));
+  const setOf = new Map(shown.flatMap((set, index) => set.segments.map((segment) => [segment.key, index + 1] as const)));
+  return (segment) => {
+    if (segment.removed || rowState(segment) === "blank") return null;
+    const number = numbers.get(segment.key)?.number ?? "";
+    return { number, words: rowInSetWords(number, segment.workLabel, setOf.get(segment.key) ?? 1), needs: segment.id === null ? [segment.key] : [] };
+  };
 }
 
 /**
@@ -352,10 +359,10 @@ export function lineupChanges(base: DraftDoc, work: DraftDoc, instruments: EditC
   const segmentLevels = shownSets.flatMap((set) =>
     set.segments.flatMap((segment) => {
       const place = placeOf(segment);
-      return place ? [{ level: segment.key, where: `on segment ${place.number}`, parent: { segmentId: segment.id === null ? { ref: segment.key } : segment.id }, needs: place.needs, entries: segment.lineup ?? [] }] : [];
+      return place ? [{ level: segment.key, where: `on ${place.words}`, parent: { segmentId: segment.id === null ? { ref: segment.key } : segment.id }, needs: place.needs, entries: segment.lineup ?? [] }] : [];
     }),
   );
-  // `where` carries its own word: "at the show", "at set 1", "on segment 2".
+  // `where` carries its own word: "at the show", "at set 1", "on row 2 of set 1".
   const levels: Array<{ level: string; where: string; parent: Record<string, unknown>; needs: string[]; entries: DraftLineupEntry[] }> = [
     { level: "show", where: "at the show", parent: { showId: work.showId }, needs: [], entries: work.lineup },
     ...shownSets.map((set, index) => ({

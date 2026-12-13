@@ -1,4 +1,5 @@
 import { PublicText } from "@/components/ui/public-text";
+import { SMALL_LABEL } from "@/components/ui/styles";
 import type { ReadingPiece } from "@/lib/shows/reading-piece";
 import { SourceMarks } from "./source-marks";
 
@@ -45,7 +46,7 @@ export function ReadingView({ id, piece }: { id: number; piece: ReadingPiece }) 
           block.kind === "stretch" ? (
             <li key={block.id} className="grid grid-cols-1 gap-1 sm:grid-cols-[minmax(0,1fr)_9rem] sm:gap-4">
               <div className="min-w-0">
-                <span className="block text-label font-semibold uppercase tracking-wide text-body">
+                <span className={`block ${SMALL_LABEL} text-body`}>
                   {block.delivery}
                   <SourceMarks notes={block.sourceNotes} />
                 </span>

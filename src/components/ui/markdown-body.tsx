@@ -1,8 +1,7 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
-const CELL = "border border-current px-2 py-1 text-left align-top";
+import { TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
 
 /** Headings start at level 2, because the page already has its level 1 heading. */
 const components = {
@@ -16,17 +15,18 @@ const components = {
   ol: (props: ComponentPropsWithoutRef<"ol">) => <ol className="list-decimal pl-6" {...props} />,
   code: (props: ComponentPropsWithoutRef<"code">) => <code className="break-words rounded bg-black/10 px-1 font-mono text-sm" {...props} />,
   pre: (props: ComponentPropsWithoutRef<"pre">) => (
-    <pre className="overflow-x-auto rounded border border-current p-3" tabIndex={0}>
+    // A code block is a plain tinted block, not a card: the text often sits inside a box already.
+    <pre className="min-w-0 overflow-x-auto rounded-control bg-surface p-3 font-mono text-small" tabIndex={0}>
       {props.children}
     </pre>
   ),
   table: (props: ComponentPropsWithoutRef<"table">) => (
-    <div className="overflow-x-auto" role="region" aria-label="Table" tabIndex={0}>
-      <table className="border-collapse" {...props} />
+    <div className={TABLE_WRAP_CLASS} role="region" aria-label="Table" tabIndex={0}>
+      <table className={TABLE_CLASS} {...props} />
     </div>
   ),
-  th: (props: ComponentPropsWithoutRef<"th">) => <th className={CELL} {...props} />,
-  td: (props: ComponentPropsWithoutRef<"td">) => <td className={CELL} {...props} />,
+  th: (props: ComponentPropsWithoutRef<"th">) => <th className={`${TH_CLASS} align-top`} {...props} />,
+  td: (props: ComponentPropsWithoutRef<"td">) => <td className={`${TD_CLASS} align-top`} {...props} />,
   // A body never makes a live link or image in the admin: both show as text.
   a: ({ children }: ComponentPropsWithoutRef<"a">) => <span className="underline">{children}</span>,
   img: ({ alt }: ComponentPropsWithoutRef<"img">) => <span>{alt}</span>,

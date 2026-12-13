@@ -53,8 +53,8 @@ function Step({ variantIds }: { variantIds: number[] }) {
 describe("PromoteVersion", () => {
   it("fills the new version with each variant's words, marks the change, and lets a hand edit show as edited", () => {
     const { getByRole, getByText } = render(<Step variantIds={[4]} />);
-    const place = getByRole("listitem", { name: "Place 2: verse 2" });
-    const words = within(place).getByRole("textbox", { name: "Place 2: words" }) as HTMLTextAreaElement;
+    const place = getByRole("listitem", { name: "verse 2, part 2" });
+    const words = within(place).getByRole("textbox", { name: "verse 2, part 2: words" }) as HTMLTextAreaElement;
     expect(words.value).toBe("line one of verse 2, changed");
     expect(within(place).getByText('changed by the variant "Plain change"')).toBeTruthy();
     expect((getByRole("checkbox", { name: "Make this the standard version" }) as HTMLInputElement).checked).toBe(false);
@@ -65,12 +65,12 @@ describe("PromoteVersion", () => {
   it("a clash needs one text: Next waits, an empty text does not count, and a left-out place is struck through", () => {
     const { getByRole } = render(<Step variantIds={[1, 2, 3]} />);
     const next = getByRole("button", { name: "Next: review the rows" }) as HTMLButtonElement;
-    const place = getByRole("listitem", { name: "Place 1: verse 1" });
+    const place = getByRole("listitem", { name: "verse 1, part 1" });
     expect(within(place).getByText("The variants give verse 1 different words. Give one text for the new version.")).toBeTruthy();
     expect(next.disabled).toBe(true);
 
     fireEvent.click(within(place).getByRole("button", { name: 'Use the words of "Clash b"' }));
-    const words = within(place).getByRole("textbox", { name: "Place 1: words" }) as HTMLTextAreaElement;
+    const words = within(place).getByRole("textbox", { name: "verse 1, part 1: words" }) as HTMLTextAreaElement;
     expect(words.value).toBe("line one of verse 1, as b");
     expect(next.disabled).toBe(false);
     fireEvent.change(words, { target: { value: "" } });

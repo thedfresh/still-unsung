@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { saveBuiltEdits, type SaveResult } from "@/lib/data/changes/admin-save";
 import type { Tx } from "@/lib/data/changes/rows";
 import { promoteSource, promoteVariantsEdits } from "@/lib/data/compound/lyrics";
-import { suggestedRecordingWords } from "@/lib/data/wording/promote";
+import { suggestedRecordingWords, UNNAMED_ROW_WORDS } from "@/lib/data/wording/promote";
 import { recordingName } from "@/lib/data/wording/review";
 import { getPrisma } from "@/lib/db";
 import { rowHref } from "./editor";
@@ -67,7 +67,7 @@ export async function promotionForm(variantIds: readonly number[], db: PrismaCli
     standard,
     passageLabels: record(read.passageLabels),
     variantNames: record(read.variantNames),
-    rows: Object.fromEntries(read.source.rows.map((row) => [String(row.segmentId), { line: read.rowLines.get(row.segmentId) ?? `segment ${row.segmentId}`, href: rowHref({ showId: showOf(row.segmentId), segmentId: row.segmentId }) }])),
+    rows: Object.fromEntries(read.source.rows.map((row) => [String(row.segmentId), { line: read.rowLines.get(row.segmentId) ?? UNNAMED_ROW_WORDS, href: rowHref({ showId: showOf(row.segmentId), segmentId: row.segmentId }) }])),
     suggested,
   };
 }

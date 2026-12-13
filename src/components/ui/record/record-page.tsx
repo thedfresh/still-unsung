@@ -5,6 +5,7 @@ import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { CiteLine } from "@/components/ui/cite-line";
 import { EditLink } from "@/components/ui/edit-link";
 import { PublicText } from "@/components/ui/public-text";
+import { SMALL_LABEL } from "@/components/ui/styles";
 import { WrittenAbout } from "@/components/ui/show/show-foot";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
@@ -92,7 +93,7 @@ export async function RecordPage({
       <Breadcrumbs steps={steps} current={name} className="mb-3" />
       <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {label ? <p className="text-label font-semibold uppercase tracking-wider text-band-ink">{label}</p> : <span />}
+          {label ? <p className={`${SMALL_LABEL} text-band-ink`}>{label}</p> : <span />}
           <EditLink type={kind} id={record.id} />
         </div>
         <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>

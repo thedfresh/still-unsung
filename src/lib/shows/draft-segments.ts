@@ -1,3 +1,4 @@
+import { rowInSetWords } from "@/lib/data/wording/record-frame";
 import { planMove, type SegmentRow } from "@/lib/compound/moves";
 import { numberSegments, type Change, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import { diffLines } from "@/lib/changes/draft-change";
@@ -83,6 +84,12 @@ function rowError(segment: DraftSegment, state: RowState, workKindId: number | n
   return null;
 }
 
+/** A row's name for the title of a change: the song and its set, or the row and its set (HSA-455). */
+function rowTitle(number: string, workLabel: string | null | undefined, setNumber: number): string {
+  const words = rowInSetWords(number, workLabel || null, setNumber);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** A stored row as the draft began: its set, the row and the numbers of its set. */
 interface Owner {
   set: DraftSet;
@@ -103,12 +110,12 @@ interface Context {
  * from it (`withParts`): the server walks the parts when it checks the save, so the draft holds no
  * list of them, and the editor, the admin and the MCP tools delete a segment the same way.
  */
-function removedChange(found: Owner): Change {
+function removedChange(ctx: Context, found: Owner): Change {
   const old = found.segment;
   const number = found.numbers.get(old.key)?.number ?? "";
-  const title = `Segment ${number}${old.workLabel ? ` ${old.workLabel}` : ""}`;
+  const title = rowTitle(number, old.workLabel, ctx.baseSetNumber.get(found.set.key) ?? 1);
   const also = describeAttached(old.attached ?? []);
-  const lines = [{ field: "Segment", before: title, after: null }, ...(also.length > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
+  const lines = [{ field: "Row", before: title, after: null }, ...(also.length > 0 ? [{ field: "Also deleted", before: also.join(", "), after: null }] : [])];
   return { key: old.key, kind: "removed", title, lines, edits: [{ op: "delete", type: "Segment", id: old.id!, rev: old.rev, withParts: true }], needs: [] };
 }
 
@@ -129,14 +136,14 @@ function segmentChanges(ctx: Context, oldSet: DraftSet | null, set: DraftSet, se
     const found = ctx.owner.get(segment.key);
     const old = found?.segment;
     if (segment.removed) {
-      if (found) out.push(removedChange(found));
+      if (found) out.push(removedChange(ctx, found));
       continue;
     }
     const state = rowState(segment);
     if (state === "blank") continue;
     const number = numbers.get(segment.key)?.number ?? "";
     const shownTitle = state === "unresolved" ? textOrNull(segment.typed ?? "") : segment.workLabel;
-    const title = `Segment ${number}${shownTitle ? ` ${shownTitle}` : ""}`;
+    const title = rowTitle(number, shownTitle, ctx.setNumber.get(set.key) ?? 1);
     const tooLong = segment.values.summary.trim().length > SUMMARY_LIMIT;
     const error = rowError(segment, state, workKindId) ?? (tooLong ? `The summary may have at most ${SUMMARY_LIMIT} characters.` : orderError);
     const workEdits: Edit[] = state === "newWork" && workKindId !== null ? [{ op: "create", type: "Work", ref: `work-${segment.key}`, fields: { title: segment.workLabel, workKindId } }] : [];

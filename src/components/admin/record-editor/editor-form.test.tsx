@@ -43,7 +43,7 @@ const edit = (id: number): Edit => ({ op: "update", type: "Work", id, rev: 1, fi
 const head: RecordHead = {
   kind: "Work · Song",
   name: "Invented Song",
-  pills: ["Public", "Played at 1 show"],
+  pills: ["Played at 1 show"],
   type: "Work",
   noun: "work",
   listPath: "/admin/works",
@@ -98,7 +98,7 @@ describe("the header of a record", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
     expect(screen.getByText("Work · Song")).toBeTruthy();
     const pills = within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem");
-    expect(pills.map((pill) => pill.textContent)).toEqual(["Public", "Played at 1 show"]);
+    expect(pills.map((pill) => pill.textContent)).toEqual(["Played at 1 show"]);
     expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
   });
 

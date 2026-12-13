@@ -1,14 +1,15 @@
 "use client";
 
 import { newKey, numberSegments, type DraftSet } from "@/lib/shows/draft";
-import { deletedRuns } from "@/lib/shows/draft-moves";
+import { segmentNameWords } from "@/lib/data/wording";
+import { deletedRuns, liveSets } from "@/lib/shows/draft-moves";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import type { Placement } from "@/lib/shows/edit-edits";
 import type { ProposedRow } from "@/lib/shows/proposal-marks";
 import { proposedClass, ProposedWord, useEditor } from "./editor-context";
 import { DeletedStrip } from "./row-bars";
 import { useRowTools } from "./row-tools";
-import { SegmentRow, segmentName } from "./segment-row";
+import { SegmentRow } from "./segment-row";
 
 /**
  * The "+" between two rows, and after the last row (HSA-349). It takes no height: the "+" sits
@@ -54,7 +55,8 @@ function ProposedRowLine({ row }: { row: ProposedRow }) {
  */
 export function SetRows({ set }: { set: DraftSet }) {
   const { together } = useRowTools();
-  const { proposed } = useEditor();
+  const { doc, proposed } = useEditor();
+  const setNumber = liveSets(doc).findIndex((one) => one.key === set.key) + 1;
   const numbers = numberSegments(set.segments);
   const live = set.segments.filter((s) => !s.removed);
   const strips = deletedRuns(set, together);
@@ -73,7 +75,7 @@ export function SetRows({ set }: { set: DraftSet }) {
         }
         const info = numbers.get(segment.key);
         const at = live.indexOf(segment);
-        const name = segmentName(info?.number ?? "", segment.workLabel);
+        const name = segmentNameWords(info?.number ?? "", segment.workLabel, setNumber);
         return [
           ...offeredBefore(segment.sortKey).map((row) => <ProposedRowLine key={row.key} row={row} />),
           <InsertGap key={`gap-${segment.key}`} setKey={set.key} where={{ kind: "before", key: segment.key }} label={`Insert a row before ${name}`} />,

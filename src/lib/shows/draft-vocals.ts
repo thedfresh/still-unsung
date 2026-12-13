@@ -187,7 +187,7 @@ export const vocalDeliveryWords = (delivery: string | null): string => deliveryW
 // --- Changes ---
 
 /** Where a segment's entries save: its number, and the change a new segment needs first. Null: its entries do not save. */
-export type SegmentPlace = (segment: DraftSegment) => { number: string; needs: string[] } | null;
+export type SegmentPlace = (segment: DraftSegment) => { number: string; words: string; needs: string[] } | null;
 
 /** The stored fields of an entry, as the save takes them. */
 const storedFields = (vocal: DraftVocal) => ({ personId: vocal.personId, role: vocal.role, delivery: vocal.delivery, passageId: vocal.passage?.id ?? null, scopeNote: storedScopeNote(vocal) });
@@ -210,7 +210,7 @@ export function vocalChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
   for (const segment of work.sets.filter((set) => !set.removed).flatMap((set) => set.segments)) {
     const found = placeOf(segment);
     if (!found) continue;
-    const place = { where: `segment ${found.number}`, needs: found.needs };
+    const place = { where: found.words, needs: found.needs };
     const parent = { segmentId: segment.id === null ? { ref: segment.key } : segment.id };
     for (const vocal of segment.vocals ?? []) {
       const scope = isWholeRow(vocal) ? "" : ` (${scopeWords(vocal)})`;

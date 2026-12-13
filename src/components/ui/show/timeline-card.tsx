@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { PillList } from "@/components/ui/pill";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { TITLE_LINK } from "@/components/ui/styles";
+import { SMALL_LABEL, TITLE_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
@@ -29,7 +29,7 @@ function DateColumn({ card }: { card: PublicShowCard }) {
       </h3>
       {doubt && <p className="text-small text-body">({doubt})</p>}
       {card.timeText && <p className="text-small text-body">{card.timeText}</p>}
-      {card.band && <p className="text-label font-semibold uppercase tracking-wide text-band-ink">{card.band.name}</p>}
+      {card.band && <p className={`${SMALL_LABEL} text-band-ink`}>{card.band.name}</p>}
     </div>
   );
 }

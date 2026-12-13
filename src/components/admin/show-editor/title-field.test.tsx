@@ -39,7 +39,7 @@ function Harness() {
   } as unknown as EditorApi;
   return (
     <EditorProvider value={api}>
-      <TitleField setKey={set.key} segment={row} name="segment 2" />
+      <TitleField setKey={set.key} segment={row} name="Row 2, set 1" />
       <output aria-label="typed">{row.typed ?? ""}</output>
       <output aria-label="picked work">{row.values.workId ?? ""}</output>
     </EditorProvider>
@@ -56,7 +56,7 @@ const answerFor = async (q: string, list: WorkSuggestion[]) => {
 describe("TitleField suggestions", () => {
   it("↓ and Enter typed straight after more text pick from the new text's list, not an older one", async () => {
     render(<Harness />);
-    const box = screen.getByRole("combobox", { name: "Title of segment 2" });
+    const box = screen.getByRole("combobox", { name: "Title of Row 2, set 1" });
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "Be" } });
     await answerFor("Be", [work(1, "Alpha Be"), work(2, "Beta Two"), work(3, "Beta")]);
@@ -74,7 +74,7 @@ describe("TitleField suggestions", () => {
 
   it("↓ moves the highlight in a list that matches the box, and Enter picks that option", async () => {
     render(<Harness />);
-    const box = screen.getByRole("combobox", { name: "Title of segment 2" });
+    const box = screen.getByRole("combobox", { name: "Title of Row 2, set 1" });
     fireEvent.focus(box);
     fireEvent.change(box, { target: { value: "Be" } });
     await answerFor("Be", [work(1, "Beta"), work(2, "Beta Two")]);

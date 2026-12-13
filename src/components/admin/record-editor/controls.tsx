@@ -8,7 +8,13 @@ import type { Choice, DateText } from "@/lib/records/edit-types";
 /** The plain controls of the record editors: a label above a text box, a list or a check box. */
 
 export const SECTION = "flex flex-col gap-3";
-export const CARD = "flex min-w-0 flex-col gap-3 rounded-card border border-line bg-paper p-3";
+/**
+ * One row of a list inside a section card (HSA-455): a rule between rows, no box of its own. A
+ * card never holds a card. The record frame is the only place these sections show.
+ */
+export const CARD = "flex min-w-0 flex-col gap-3 border-t border-line pt-3 first:border-t-0 first:pt-0";
+/** The box round the fields of a section outside the record frame. */
+const BOX = "flex min-w-0 flex-col gap-3 rounded-card border border-line bg-paper p-3";
 export const BUTTON = BUTTON_CLASS.secondary;
 
 export function TextField({ label, value, onChange, hint, rows, inputMode }: { label: string; value: string; onChange: (value: string) => void; hint?: string; rows?: number; inputMode?: "numeric" }) {
@@ -109,7 +115,7 @@ export function Section({ id, title, children }: { id: string; title: string; ch
 
 /** The class of the box round the fields of one section: a box of its own in a plain editor, no second box inside a card. */
 export function useFieldBox(): string {
-  return useContext(CardsContext) ? SECTION : CARD;
+  return useContext(CardsContext) ? SECTION : BOX;
 }
 
 /** Update one row of a list by its key. */

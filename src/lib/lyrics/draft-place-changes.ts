@@ -1,6 +1,6 @@
 import { diffLines, pageRows, wordsLine, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
 import { uniquePositions } from "@/lib/order/list-positions";
-import { labelClashWords, PASSAGE_ROLE_OPTIONS, relabelWords } from "@/lib/data/wording/passages";
+import { labelClashWords, partTitleWords, PASSAGE_ROLE_OPTIONS, relabelWords } from "@/lib/data/wording/passages";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
@@ -49,7 +49,7 @@ function versionPlaceChanges(base: LyricsDoc, work: LyricsDoc, version: VersionD
       const fields = { versionId: valueOf(version), ...changedFields(columns, { startsStanza: true, ...NEW_PLACE_PANEL }) };
       const needs = [version, ...(passage ? [passage] : [])].filter((r) => r.id === null).map((r) => r.key);
       const lines = diffLines(placeRows(place, number, label).map(([field, after], j) => [field, j < 3 ? null : placeRows({ ...place, ...NEW_RECORD_PANEL_FIELDS, startsStanza: true, wording: "" }, number, null)[j][1], after]));
-      out.push({ key: place.key, kind: "new", title: `Place ${number} ${where}`, lines, edits: [{ op: "create", type: "VersionPassage", ref: place.key, fields }], needs, ...error });
+      out.push({ key: place.key, kind: "new", title: `${partTitleWords(number, label)} ${where}`, lines, edits: [{ op: "create", type: "VersionPassage", ref: place.key, fields }], needs, ...error });
       return;
     }
     if (!old) return;
@@ -60,7 +60,7 @@ function versionPlaceChanges(base: LyricsDoc, work: LyricsDoc, version: VersionD
     const now = placeRows(place, number, label);
     const edits: Edit[] = Object.keys(fields).length === 0 ? [] : [{ op: "update", type: "VersionPassage", id: place.id, rev: old.place.rev, fields }];
     const needs = passage && passage.id === null ? [passage.key] : [];
-    out.push({ key: place.key, kind: "changed", title: `Place ${number} ${where}`, lines: diffLines(was.map(([field, before], j) => [field, before, now[j][1]])), edits, needs, ...error });
+    out.push({ key: place.key, kind: "changed", title: `${partTitleWords(number, label)} ${where}`, lines: diffLines(was.map(([field, before], j) => [field, before, now[j][1]])), edits, needs, ...error });
   });
   const kept = new Set(version.places.map((place) => place.key));
   for (const [key, { place, number }] of baseOf) {
@@ -69,7 +69,7 @@ function versionPlaceChanges(base: LyricsDoc, work: LyricsDoc, version: VersionD
     out.push({
       key,
       kind: "removed",
-      title: `Place ${number} ${where}`,
+      title: `${partTitleWords(number, passage ? labelOf(passage, []) : null)} ${where}`,
       lines: [{ field: "Passage", before: passage ? labelOf(passage, []) : null, after: null }],
       edits: [{ op: "delete", type: "VersionPassage", id: place.id!, rev: place.rev, withParts: true }],
       needs: [],

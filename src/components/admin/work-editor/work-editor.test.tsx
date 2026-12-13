@@ -71,16 +71,16 @@ const show = (over: Partial<WorkEditData> = {}) => render(<WorkEditor data={data
 const pills = () => within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem").map((item) => item.textContent);
 
 describe("the header of a work", () => {
-  it("names the kind, the work, and the pills: Public, and the shows that played it", () => {
+  it("names the kind, the work, and the pill of the shows that played it: a public work has no Public pill", () => {
     show();
     expect(screen.getByText("Work · Song")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
-    expect(pills()).toEqual(["Public", "Played at 1 show"]);
+    expect(pills()).toEqual(["Played at 1 show"]);
   });
 
-  it("says Not public for a work readers do not see, and counts shows in the plural", () => {
+  it("says Private for a work readers do not see, and counts shows in the plural", () => {
     show({ playedAtShows: 0, publicHref: null, draft: { ...data().draft, fields: { ...data().draft.fields, publicMark: false } } });
-    expect(pills()).toEqual(["Not public", "Played at 0 shows"]);
+    expect(pills()).toEqual(["Private", "Played at 0 shows"]);
   });
 
   it("links the songs before and after in the works list's order", () => {

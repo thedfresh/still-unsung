@@ -7,8 +7,24 @@ import { monthDayWords } from "./dates";
 
 const showsText =(count: number) => `${count} ${count === 1 ? "show" : "shows"}`;
 
-/** The public pill: whether readers see the record. */
-export const publicPillWords = (readersSee: boolean): string => (readersSee ? "Public" : "Not public");
+/** The private pill (HSA-455): it marks the exception. A public record has no pill; a record readers do not see has "Private". */
+export const privatePillWords = (readersSee: boolean): string[] => (readersSee ? [] : ["Private"]);
+
+/**
+ * The name of a setlist row for a screen reader (HSA-455): the song, then the row and the set, as
+ * the rest of the editor says them: "Test Song, row 3, set 2". A row with no title is "Row 3, set 2".
+ */
+export function segmentNameWords(number: string, workLabel: string | null, setNumber: number): string {
+  return workLabel ? `${workLabel}, row ${number}, set ${setNumber}` : `Row ${number}, set ${setNumber}`;
+}
+
+/**
+ * A setlist row inside a sentence (HSA-455), as the panels name it: `"Test Song" (set 2)`, or
+ * `row 3 of set 2` when the row has no title. "row" stays lowercase.
+ */
+export function rowInSetWords(number: string, workLabel: string | null, setNumber: number): string {
+  return workLabel ? `"${workLabel}" (set ${setNumber})` : `row ${number} of set ${setNumber}`;
+}
 
 /** A work's pill: the shows with a segment of it, public or not. */
 export const playedAtWords = (count: number): string => `Played at ${showsText(count)}`;

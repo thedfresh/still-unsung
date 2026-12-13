@@ -1,6 +1,7 @@
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { PublicText } from "@/components/ui/public-text";
 import { SetNotes } from "@/components/ui/record-notes";
+import { SMALL_LABEL } from "@/components/ui/styles";
 import { FRAGMENT_OF, SEGMENT_COLUMNS, SETLIST_COUNT_NOTE, SHOW_SECTION_TITLES, quotedWords, setLabelOf } from "@/lib/data/wording";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
@@ -78,7 +79,7 @@ function Segue({ row }: { row: DetailsRow }) {
 function TalkWhat({ row }: { row: DetailsRow }) {
   return (
     <div>
-      <span className="block text-label font-semibold uppercase tracking-wide">
+      <span className={`block ${SMALL_LABEL}`}>
         {row.title}
         <SourceMarks notes={row.sourceNotes} />
       </span>

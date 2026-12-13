@@ -5,7 +5,7 @@ import { promoteVariantsAction, promotionFormAction } from "@/app/admin/(frame)/
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";
-import { PROMOTE_WORDS } from "@/lib/data/wording/promote";
+import { PROMOTE_WORDS, UNNAMED_ROW_WORDS } from "@/lib/data/wording/promote";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import type { LyricsEditData } from "@/lib/lyrics/draft";
 import { promotionProblems, unusedAfter } from "@/lib/lyrics/promote";
@@ -94,7 +94,7 @@ function PromoteSteps({ open, setOpen, data, draft, recent, locked, save, onSave
     () => ({
       passage: (id: number) => form.passageLabels[String(id)] ?? `passage ${id}`,
       variant: (id: number) => form.variantNames[String(id)] ?? `variant ${id}`,
-      row: (id: number) => form.rows[String(id)]?.line ?? `segment ${id}`,
+      row: (id: number) => form.rows[String(id)]?.line ?? UNNAMED_ROW_WORDS,
     }),
     [form],
   );

@@ -3,12 +3,12 @@
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
-import { CARD, CheckField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { CheckField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { Members } from "./members";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import type { ReactNode } from "react";
-import { billedAtWords, publicPillWords } from "@/lib/data/wording";
+import { billedAtWords, privatePillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { TextLink } from "@/components/admin/ui/components";
@@ -26,7 +26,7 @@ function Basics({ draft, update }: Props) {
   const { fields } = draft;
   return (
     <Section id="fields" title="What it is">
-      <div className={CARD}>
+      <div className={useFieldBox()}>
         <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <TextField label="Display name" value={fields.displayName} onChange={(displayName) => set({ displayName })} hint="Shown instead of the name when it is set. Leave it empty for none." />
@@ -117,7 +117,7 @@ export function BandEditor({ merged, ...props }: RecordEditorProps<BandEditData>
       head={{
         kind: "Band",
         name: data.name,
-        pills: [publicPillWords(data.draft.fields.publicMark), billedAtWords(data.showCount)],
+        pills: [...privatePillWords(data.draft.fields.publicMark), billedAtWords(data.showCount)],
         type: "Band",
         noun: "band",
         listPath: "/admin/bands",

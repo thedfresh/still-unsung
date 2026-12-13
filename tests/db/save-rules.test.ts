@@ -147,6 +147,21 @@ describe("the save rules", () => {
     expect(report?.breaks?.map((b) => b.record)).toEqual([`Work ${own}`]);
   });
 
+  it("rule 39: a content row takes a version of its own work only (HSA-455)", async () => {
+    const own = await work("Invented Content Song");
+    const other = await work("Invented Other Content Song");
+    const version = async (workId: number, name: string) => (await db.version.create({ data: { id: await entity("VERSION"), workId, name, versionOf: "WORDS" } })).id;
+    const [ownVersion, otherVersion] = [await version(own, "Invented own words"), await version(other, "Invented other words")];
+    const content = (versionId: number | null) => ({ op: "create", type: "SourceWork", fields: { sourceId, workId: own, versionId, place: null, position: 1 } });
+    await refuses([content(otherVersion)], "is a version of another work");
+    await takes([content(ownVersion)]);
+    await takes([content(null)]);
+    // A stored mismatch (written past the save) shows in the report.
+    await db.sourceWork.create({ data: { id: await entity("SOURCE_WORK"), sourceId, workId: own, versionId: otherVersion } });
+    const report = (await ruleReport(db)).find((row) => row.number === 39);
+    expect(report?.breaks?.map((b) => b.record)).toEqual([`Source ${sourceId}`]);
+  });
+
   it("rule 13: refuses a portion from another work, and an appearance that is not a motif", async () => {
     const own = await work("Invented Song");
     const ownVerse = await passage(own, "verse 1");
@@ -477,7 +492,7 @@ describe("the save rules", () => {
     const clean = await ruleReport(db);
     // The seed's people and source have no slug: only the save and the import's slug step set one.
     expect(clean.filter((row) => row.breaks !== null && row.breaks.length > 0).map((row) => row.number)).toEqual([8]);
-    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 38 }, (_, i) => i + 1));
+    expect(clean.map((row) => row.number)).toEqual(Array.from({ length: 39 }, (_, i) => i + 1));
     const { id: placeId } = await place(["Invented Club"]);
     const showId = await addShow({ slug: "1983-02-04", year: 1983, month: 2, day: 4, placeId });
     await addShow({ slug: "1983-02-04-2", year: 1983, month: 2, day: 4 });

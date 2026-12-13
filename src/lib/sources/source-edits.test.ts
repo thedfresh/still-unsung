@@ -22,7 +22,7 @@ function baseDraft(): SourceDraft {
     date: { ...NO_DATE, year: "1978" },
     otherNames: [],
     creators: [{ key: "creator-1", id: 1, rev: 1, removed: false, name: "A. Writer", creatorType: "author", personId: null, personLabel: "", position: 1 }],
-    contents: [{ key: "content-5", id: 5, rev: 2, removed: false, workId: 40, workLabel: "Test Song", versionId: "", place: "p. 3", position: "1" }],
+    contents: [{ key: "content-5", id: 5, rev: 2, removed: false, workId: 40, workLabel: "Test Song", versionId: "", versionLabel: "", place: "p. 3", position: "1" }],
     notes: [],
     citations: [],
     externalIds: [],
@@ -70,7 +70,7 @@ describe("buildSourceEdits", () => {
       d.fields.title = " ";
       d.fields.key = "";
       d.contents[0].workId = null;
-      d.contents.push({ key: "content-new-1", id: null, rev: 1, removed: false, workId: 41, workLabel: "Other", versionId: "x", place: "", position: "" });
+      d.contents.push({ key: "content-new-1", id: null, rev: 1, removed: false, workId: 41, workLabel: "Other", versionId: "x", versionLabel: "", place: "", position: "" });
     });
     expect(built.problems).toEqual(["Enter the key.", "Enter the title.", "Content 1 needs a work.", "The version of content 2 must be a whole number."]);
   });
@@ -78,7 +78,7 @@ describe("buildSourceEdits", () => {
   it("creates, updates and deletes content rows, each update with its own rev", () => {
     const built = build(false, (d) => {
       d.contents[0].place = "p. 4";
-      d.contents.push({ key: "content-new-1", id: null, rev: 1, removed: false, workId: 41, workLabel: "Other", versionId: "7", place: "", position: "2" });
+      d.contents.push({ key: "content-new-1", id: null, rev: 1, removed: false, workId: 41, workLabel: "Other", versionId: "7", versionLabel: "", place: "", position: "2" });
     });
     expect(built.edits).toEqual([
       { op: "update", type: "SourceWork", id: 5, rev: 2, fields: { place: "p. 4" } },

@@ -16,7 +16,7 @@ test.describe("the lyric page's places", () => {
   test.fixme("a place moves with Alt ↓; the review saves it and the new order shows", async ({ page }) => {
     const work = await seedBookText();
     await page.goto(`/admin/works/${work.workId}/lyrics`);
-    const words = (n: number) => page.getByRole("textbox", { name: `Words at place ${n}` });
+    const words = (n: number) => page.getByRole("textbox", { name: new RegExp(`^Words of (.*, )?part ${n} of `) });
     await expect(words(1)).toHaveValue("line one of verse 1");
 
     await words(1).focus();

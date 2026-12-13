@@ -48,7 +48,7 @@ export function CitationCard<D extends Pick<PanelDraft, "citations">>({ row, ind
         <>
           {aspects.length > 1 ? <SelectField label={`Aspect of citation ${index + 1}`} value={row.aspect} onChange={(aspect) => set({ aspect })} options={aspects} /> : null}
           <SelectField label={`Citation ${index + 1} names a`} value={row.kind} onChange={(kind) => set({ kind: kind as CitationRow["kind"] })} options={TARGETS} />
-          <TextField label={`${words(row.kind)} ID of citation ${index + 1}`} inputMode="numeric" value={row.target} onChange={(target) => set({ target })} />
+          <TextField label={`${words(row.kind)} number of citation ${index + 1}`} inputMode="numeric" value={row.target} onChange={(target) => set({ target })} />
           <TextField label={`Page or time of citation ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
           <TextField label={`Cited on of citation ${index + 1} (YYYY-MM-DD, optional)`} value={row.citedOn} onChange={(citedOn) => set({ citedOn })} />
           <TextField label={`Excerpt of citation ${index + 1}, private (optional)`} value={row.excerpt} onChange={(excerpt) => set({ excerpt })} />
@@ -141,7 +141,7 @@ function ReferenceCard<D extends PanelDraft>({ row, index, props }: { row: Refer
       ) : (
         <>
           <SelectField label={`Kind of reference ${index + 1}`} value={String(row.referenceKindId)} onChange={(v) => set({ referenceKindId: Number(v) })} options={choiceOptions(data.referenceKinds)} />
-          <TextField label={`Record ID that reference ${index + 1} points at`} inputMode="numeric" value={row.target} onChange={(target) => set({ target })} />
+          <TextField label={`Number of the record that reference ${index + 1} points at`} inputMode="numeric" value={row.target} onChange={(target) => set({ target })} />
           <SelectField label={`How sure is reference ${index + 1}`} value={row.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
           <TextField label={`Note on reference ${index + 1}`} value={row.note} onChange={(note) => set({ note })} />
         </>

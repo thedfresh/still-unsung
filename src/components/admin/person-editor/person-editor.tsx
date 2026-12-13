@@ -4,7 +4,7 @@ import { Section, SlugField, TextField, useFieldBox, type Update } from "@/compo
 import type { ReactNode } from "react";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
-import { appearedAtWords, publicPillWords } from "@/lib/data/wording";
+import { appearedAtWords, privatePillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
@@ -106,7 +106,7 @@ export function PersonEditor({ merged, ...props }: RecordEditorProps<PersonEditD
       head={{
         kind: "Person",
         name: data.name,
-        pills: [publicPillWords(data.draft.fields.publicMark), appearedAtWords(data.shows)],
+        pills: [...privatePillWords(data.draft.fields.publicMark), appearedAtWords(data.shows)],
         type: "Person",
         noun: "person",
         listPath: "/admin/people",

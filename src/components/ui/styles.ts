@@ -5,8 +5,11 @@
 
 /** The heading of a section on a record page. */
 export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
-/** The small heading of a card in a side column (round 3): capitals, spaced out, in the muted grey. */
-export const CARD_HEADING = "mb-3 text-label font-semibold uppercase tracking-wider text-muted";
+/** A small heading or label (HSA-455): normal case, semibold, in the muted grey. No capitals, no letter spacing. */
+export const SMALL_LABEL = "text-small font-semibold";
+export const SMALL_HEADING = `${SMALL_LABEL} text-muted`;
+/** The small heading of a card in a side column (round 3). */
+export const CARD_HEADING = `mb-3 ${SMALL_HEADING}`;
 export const LINK = "text-gold-darker underline";
 /** A link in a short line of facts: at least 24 pixels high, so it is a large enough tap target. */
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
@@ -26,6 +29,14 @@ export const TITLE_LINK = "font-medium text-ink underline-offset-3 hover:underli
 export function titleLinkIn(colour: "text-band-sing" | "text-body" | "text-muted"): string {
   return TITLE_LINK.replace("text-ink", colour);
 }
+
+/** A box: a card with a border and a soft shadow (HSA-455: shared, so the public pages never import the admin's styles). */
+export const CARD_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-4 shadow-card";
+/** A table in Markdown text: a wrapper that scrolls on a narrow screen, the table and its cells. */
+export const TABLE_WRAP_CLASS = "overflow-x-auto rounded-card border border-line";
+export const TABLE_CLASS = "w-full border-collapse text-left text-small";
+export const TH_CLASS = "border-b border-line bg-surface px-3 py-3 font-semibold text-body";
+export const TD_CLASS = "border-b border-line px-3 py-2 text-body";
 
 /** A text box or a select in a list's form: at least 44 pixels high. */
 export const CONTROL = "min-h-11 rounded-control border border-line bg-paper px-3 py-2 text-ink";

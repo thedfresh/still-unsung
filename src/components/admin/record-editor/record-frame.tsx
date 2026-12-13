@@ -8,6 +8,7 @@ import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { NeighbourLinks, type Neighbour } from "@/components/admin/ui/neighbour-links";
 import { RowMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { BUTTON_CLASS, HIT } from "@/components/admin/ui/styles";
+import { SMALL_HEADING } from "@/components/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { recordReference } from "@/lib/data/labels/agent-reference";
 import { CardSections } from "./controls";
@@ -123,7 +124,7 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-label font-semibold uppercase tracking-wide text-muted">{head.kind}</p>
+              <p className={SMALL_HEADING}>{head.kind}</p>
               <ul aria-label="Facts" className="flex flex-wrap gap-2">
                 {head.pills.map((pill) => (
                   <li key={pill} className="inline-flex items-center rounded-pill border border-line bg-surface px-3 py-0.5 text-small font-medium text-body">

@@ -48,7 +48,7 @@ async function BandPage(props: Props) {
       kind="Band"
       record={band}
       name={band.name}
-      label={band.isHunterBand ? "Band" : "Band he sat in with"}
+      label={band.isHunterBand ? undefined : "Band he sat in with"}
       summary={summary}
       jsonLd={(url) => bandJsonLd(band, url)}
       theme={bandThemeClass(band)}

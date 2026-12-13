@@ -218,7 +218,7 @@ export function lyricChanges(base: DraftDoc, work: DraftDoc, placeOf: SegmentPla
         segment,
         lyrics: lyricsOf(segment),
         was: old ? lyricsOf(old) : NO_LYRICS,
-        where: `segment ${found.number}`,
+        where: found.words,
         parent: { segmentId: segment.id === null ? { ref: segment.key } : segment.id },
         needs: found.needs,
         base,

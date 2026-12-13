@@ -5,7 +5,7 @@ import { Line, LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";
-import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
+import { PASSAGE_CHANGE_OPTIONS, partTitleWords } from "@/lib/data/wording/passages";
 import { PROMOTE_WORDS, promoteCountWords, STANDARD_LATER_WORDS, standardWords } from "@/lib/data/wording/promote";
 import type { NewPlace, PromotionPlan } from "@/lib/lyrics/promote";
 import { clashTexts, editWords, type PromoteChoices } from "@/lib/lyrics/promote-flow";
@@ -150,7 +150,7 @@ function PlaceLine({ props, place, number }: { props: PromoteStepProps; place: N
   const set = (text: string) => setChoices((c) => editWords(form.source, c, place.passageId, text));
   const mark = clash ? null : place.edited ? PROMOTE_WORDS.edited : place.changedBy.length > 0 ? PROMOTE_WORDS.changedBy(place.changedBy.map(names.variant)) : null;
   return (
-    <li aria-label={`Place ${number}: ${label}`} className={`grid gap-2 border-b border-line py-2 sm:grid-cols-[2rem_8rem_minmax(0,1fr)] ${mark ? "bg-surface" : ""}`}>
+    <li aria-label={partTitleWords(number, label)} className={`grid gap-2 border-b border-line py-2 sm:grid-cols-[2rem_8rem_minmax(0,1fr)] ${mark ? "bg-surface" : ""}`}>
       <span className="text-small text-muted">{number}</span>
       <span className="text-small font-semibold">{label}</span>
       <div className="flex min-w-0 flex-col gap-1">
@@ -167,7 +167,7 @@ function PlaceLine({ props, place, number }: { props: PromoteStepProps; place: N
           </div>
         ) : null}
         <label htmlFor={id} className="sr-only">
-          Place {number}: words
+          {partTitleWords(number, label)}: words
         </label>
         <textarea
           id={id}

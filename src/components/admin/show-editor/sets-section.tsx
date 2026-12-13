@@ -6,6 +6,7 @@ import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { SMALL_LABEL } from "@/components/ui/styles";
 import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite, RecordCite } from "./cite";
@@ -184,7 +185,7 @@ function SetsBody() {
     <section aria-labelledby="sets" className="flex flex-col gap-4">
       {/* The setlist as a whole, above set 1, with its cite mark (HSA-350). */}
       <div className="flex items-center gap-2">
-        <h2 id="sets" className="text-small font-semibold tracking-wide uppercase">
+        <h2 id="sets" className={SMALL_LABEL}>
           Setlist
         </h2>
         <Cite recordKey="show" name="the show" aspect="SHOW_SETLIST" />

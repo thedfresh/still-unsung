@@ -37,6 +37,8 @@ export interface ContentRow extends Stored {
   workLabel: string;
   /** The version's ID as typed; empty for none. */
   versionId: string;
+  /** The stored version's name with its kind, for the picker before its list loads. Empty for none. */
+  versionLabel: string;
   place: string;
   /** The order in the source, as typed; empty for none. */
   position: string;

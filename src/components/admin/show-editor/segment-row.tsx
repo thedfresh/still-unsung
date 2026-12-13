@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type DragEvent } from "react";
 import { BADGE_CLASS } from "@/components/admin/ui/styles";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { bandMembersAt } from "@/lib/shows/draft-inherited";
+import { segmentNameWords } from "@/lib/data/wording";
+import { liveSets } from "@/lib/shows/draft-moves";
 import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
 import { chipsOf, rowState } from "@/lib/shows/setlist-row";
 import { CITED_FACTS } from "@/lib/citations/cite";
@@ -15,8 +17,6 @@ import { useRowTools } from "./row-tools";
 import { SegmentDetails } from "./segment-details";
 import { newWorkButtonId, TitleField } from "./title-field";
 
-/** The one-line name of a segment, for button names. */
-export const segmentName = (number: string, workLabel: string | null) => `segment ${number}${workLabel ? ` ${workLabel}` : ""}`;
 
 /** The segue button when the row runs into the next one: at full strength, so the state shows at rest. */
 const SEGUE_ON = "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-control border border-gold-darker bg-gold-darker px-1 text-small font-semibold text-paper";
@@ -87,7 +87,7 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   };
   const mark = marks.get(segment.key);
   const offer = proposed.marks.get(segment.key);
-  const name = segmentName(number, segment.workLabel);
+  const name = segmentNameWords(number, segment.workLabel, liveSets(doc).findIndex((set) => set.key === setKey) + 1);
   const values = segment.values;
   const chips = chipsOf(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
   return (

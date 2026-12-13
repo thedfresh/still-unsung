@@ -1,6 +1,6 @@
 import { diffLines, pageRows, yesNo, type Change, type Edit } from "@/lib/changes/draft-change";
 import { certaintyWords } from "@/lib/data/wording/dates";
-import { versionOfWords, wordsFromWords } from "@/lib/data/wording/passages";
+import { partWords, versionOfWords, wordsFromWords } from "@/lib/data/wording/passages";
 import { dateTextOf, parseDateText, spanColumns, type DateSpan } from "@/lib/partial-date";
 import type { Choice } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
@@ -215,7 +215,7 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
   const panelOf = (key: string, where: string) => (work.panels[key] ? panelChanges(base.panels[key], work.panels[key], where, labels.referenceKinds) : []);
   const panels = [
     ...kept.flatMap((v) => (v.id === null ? [] : panelOf(v.key, `version "${versionName(v)}"`))),
-    ...kept.flatMap((v) => v.places.flatMap((place, i) => (place.id === null ? [] : panelOf(place.key, `place ${i + 1} of ${versionName(v)}`)))),
+    ...kept.flatMap((v) => v.places.flatMap((place, i) => (place.id === null ? [] : panelOf(place.key, `${partWords(i + 1, null)} of ${versionName(v)}`)))),
     ...work.passages.flatMap((p) => (p.id === null || p.removed ? [] : panelOf(p.key, `passage "${p.label}"`))),
     ...work.variants.flatMap((v) => (v.id === null || v.removed ? [] : panelOf(v.key, `variant "${variantName(v)}"`))),
   ];

@@ -3,6 +3,7 @@
 import { useId, type ReactNode } from "react";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { SMALL_HEADING } from "@/components/ui/styles";
 import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
 
 /**
@@ -13,7 +14,7 @@ import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
 /** The value of a passage picker that makes a new passage. */
 export const NEW_PASSAGE = "new";
 
-const BAND_HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
+const BAND_HEADING = SMALL_HEADING;
 
 /** One band of a version, or of a step of the promote flow (HSA-376): a small heading, then its facts. */
 export function Band({ label, children }: { label: string; children: ReactNode }) {
