@@ -3,6 +3,7 @@
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { TextLink } from "@/components/admin/ui/components";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { SMALL_HEADING } from "@/components/ui/styles";
 import type { ChangeKind } from "@/lib/changes/draft-change";
 import { addVersion, setDisplay, versionName, type LyricsDoc, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
 
@@ -17,7 +18,7 @@ interface Props {
   promoted?: string | null;
 }
 
-export const HEADING = "text-label font-semibold uppercase tracking-wide text-muted";
+export const HEADING = SMALL_HEADING;
 
 /** One list of versions: of the words or of the tune. Words versions carry the "Shown by default" radio. */
 function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null }: Omit<Props, "data"> & { of: VersionOf }) {

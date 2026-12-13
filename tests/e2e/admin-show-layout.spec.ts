@@ -41,8 +41,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
   test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
-    const first = `segment 1 Layout song 1 ${seeded.tag}`;
-    const rows = page.getByRole("article", { name: /^segment \d+ Layout song/ });
+    const first = `Layout song 1 ${seeded.tag}, row 1, set 1`;
+    const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
     await expect(rows).toHaveCount(ROWS);
 
     // The first row is on the first screen: no scroll has happened.
@@ -65,13 +65,13 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
 
     // The setlist scrolls on its own: the last row comes into view and the show's facts stay.
-    const last = page.getByRole("article", { name: new RegExp(`^segment ${ROWS} `) });
+    const last = page.getByRole("article", { name: new RegExp(`^Layout song ${ROWS} .*, row ${ROWS}, set 1$`) });
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
     await expect(date).toBeInViewport();
 
     // Keyboard: Tab from the title field reaches the row's controls in order, with the same names.
-    const second = `segment 2 Layout song 2 ${seeded.tag}`;
+    const second = `Layout song 2 ${seeded.tag}, row 2, set 1`;
     await page.getByRole("combobox", { name: `Title of ${second}` }).focus();
     const names: string[] = [];
     for (let i = 0; i < 6; i += 1) {
@@ -99,7 +99,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
   test("fits the setlist on the first screen: no window scroll, at least 15 rows, a pitch of 40 px, and an opened row's line kept at the top", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
-    const rows = page.getByRole("article", { name: /^segment \d+ Layout song/ });
+    const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
     await expect(rows).toHaveCount(ROWS);
 
     // The window does not scroll: the three columns have the whole height under the header and top bar.
@@ -115,7 +115,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(whole.length).toBeGreaterThanOrEqual(15);
 
     // The "+" keeps its name and keyboard reach, and shows on focus.
-    const insert = page.getByRole("button", { name: `Insert a row before segment 3 Layout song 3 ${seeded.tag}` });
+    const insert = page.getByRole("button", { name: `Insert a row before Layout song 3 ${seeded.tag}, row 3, set 1` });
     await insert.focus();
     await expect(insert).toBeFocused();
     await expect(insert).toHaveCSS("opacity", "1");
@@ -125,7 +125,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(firstTop).toBeLessThanOrEqual(220);
 
     // Opening a mid-list row puts its line at the top of the setlist column.
-    const mid = `segment 16 Layout song 16 ${seeded.tag}`;
+    const mid = `Layout song 16 ${seeded.tag}, row 16, set 1`;
     await page.getByRole("button", { name: `Details of ${mid}` }).click();
     await expect(page.getByRole("region", { name: `Details of ${mid}` })).toBeVisible();
     await expect.poll(async () => {
@@ -139,7 +139,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
   test("keeps the window still when the old site's entry is long, on load and after opening a mid-list row", async ({ page }) => {
     const seeded = await seedLongShow(true);
     await page.goto(`/admin/shows/${seeded.showId}`);
-    await expect(page.getByRole("article", { name: /^segment \d+ Layout song/ })).toHaveCount(ROWS);
+    await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
     await expect(page.getByText("Line 120 of the old entry", { exact: false })).toHaveCount(1);
     // Nothing scrolls the window or the page frame, and the rail scrolls inside its column.
     const still = () =>
@@ -162,7 +162,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(before.railScrolls).toBe(true);
     expect(before.railBottom).toBeLessThanOrEqual(before.view);
 
-    const mid = `segment 16 Layout song 16 ${seeded.tag}`;
+    const mid = `Layout song 16 ${seeded.tag}, row 16, set 1`;
     await page.getByRole("button", { name: `Details of ${mid}` }).click();
     await expect(page.getByRole("region", { name: `Details of ${mid}` })).toBeVisible();
     const after = await still();
@@ -181,7 +181,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await page.setViewportSize({ width: 1440 + 72 + 44, height: 900 });
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
-    await expect(page.getByRole("article", { name: /^segment \d+ Layout song/ })).toHaveCount(ROWS);
+    await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
 
     // The show's facts down to Status are on the first screen, with no scroll.
     const facts = page.getByRole("region", { name: "The show", exact: true });
@@ -207,7 +207,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await page.addStyleTag({ content: "[data-column='setlist'] { padding-right: calc(0.25rem + 15px) !important; }" });
 
     // The opened row: its line, the work, the versions and a default "how" fit in 420 px.
-    const name = `segment 2 Layout song 2 ${seeded.tag}`;
+    const name = `Layout song 2 ${seeded.tag}, row 2, set 1`;
     await page.getByRole("button", { name: `Details of ${name}` }).click();
     const details = page.getByRole("region", { name: `Details of ${name}` });
     const how = details.getByRole("group", { name: "How", exact: true });
@@ -289,7 +289,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(dateModal).toBeHidden();
 
     // A row cite, from the row's menu, in the setlist column.
-    const name = `segment 3 Layout song 3 ${seeded.tag}`;
+    const name = `Layout song 3 ${seeded.tag}, row 3, set 1`;
     await page.getByRole("button", { name: `More for ${name}` }).click();
     await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
     const rowCite = page.getByRole("region", { name: `Citations of ${name}` });
@@ -301,8 +301,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await inside(add(rowCite), "setlist");
 
     // The "+" strip no longer covers a row's edge: the button sits in the gutter, left of every row.
-    const plus = (await page.getByRole("button", { name: `Insert a row before segment 5 Layout song 5 ${seeded.tag}` }).boundingBox())!;
-    const rowBox = (await page.getByRole("article", { name: `segment 5 Layout song 5 ${seeded.tag}` }).boundingBox())!;
+    const plus = (await page.getByRole("button", { name: `Insert a row before Layout song 5 ${seeded.tag}, row 5, set 1` }).boundingBox())!;
+    const rowBox = (await page.getByRole("article", { name: `Layout song 5 ${seeded.tag}, row 5, set 1` }).boundingBox())!;
     expect(plus.x + plus.width).toBeLessThanOrEqual(rowBox.x);
 
     // The rail's third tab opens.
@@ -323,7 +323,7 @@ for (const size of [
     test("shows two columns with no window scroll, and opens and closes the rail's drawer", async ({ page }) => {
       const seeded = await seedLongShow(false, true);
       await page.goto(`/admin/shows/${seeded.showId}`);
-      const rows = page.getByRole("article", { name: /^segment \d+ Layout song/ });
+      const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
       await expect(rows).toHaveCount(ROWS);
 
       // Two columns side by side; the rail is closed. The window does not scroll.
@@ -352,7 +352,7 @@ for (const size of [
       expect(await evidence.evaluate((el) => (el as HTMLElement).innerText.trim())).toBe("Evidence");
 
       // Touch: no drag handle; ↑ ↓ at full strength at rest; every target of a row at least 24 px.
-      const first = page.getByRole("article", { name: `segment 1 Layout song 1 ${seeded.tag}` });
+      const first = page.getByRole("article", { name: `Layout song 1 ${seeded.tag}, row 1, set 1` });
       await expect(first.getByTestId("drag-handle")).toBeHidden();
       await expect(first.getByRole("button", { name: /^Move down/ })).toHaveCSS("color", "rgb(34, 34, 34)");
       const targets = await first.locator("button:visible, input:visible").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)));

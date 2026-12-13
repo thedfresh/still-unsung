@@ -50,7 +50,6 @@ async function PersonPage(props: Props) {
       kind="Person"
       record={person}
       name={person.name}
-      label="Person"
       summary={summary}
       jsonLd={(url) => personJsonLd(person, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}

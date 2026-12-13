@@ -7,6 +7,7 @@ import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { SMALL_HEADING } from "@/components/ui/styles";
 import { usedAtWords } from "@/lib/data/wording/passages";
 import { versionName, type VariantDraft, type VariantFields } from "@/lib/lyrics/draft";
 import {
@@ -41,7 +42,7 @@ function Part({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2 border-t border-line pt-2">
-      <h4 id={id} className="text-label font-semibold uppercase tracking-wide text-muted">
+      <h4 id={id} className={SMALL_HEADING}>
         {label}
       </h4>
       {children}

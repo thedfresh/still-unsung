@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { Line } from "@/components/admin/ui/compact";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { SMALL_HEADING } from "@/components/ui/styles";
 import { setWork } from "@/lib/shows/draft-details";
 import type { EditChoice } from "@/lib/shows/edit-types";
 import { rowState } from "@/lib/shows/setlist-row";
@@ -110,7 +111,7 @@ function Band({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
   return (
     <div role="group" aria-labelledby={id} className="grid gap-1 border-t border-line pt-2 md:grid-cols-[5rem_minmax(0,1fr)] md:gap-3">
-      <h3 id={id} className="pt-2 text-label font-semibold uppercase tracking-wide text-muted">
+      <h3 id={id} className={`pt-2 ${SMALL_HEADING}`}>
         {label}
       </h3>
       <div className="flex min-w-0 flex-col gap-2">{children}</div>

@@ -1,13 +1,13 @@
 "use client";
 
-import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import type { ReactNode } from "react";
-import { nameSummaryWords, publicPillWords, shownHereWords } from "@/lib/data/wording";
+import { nameSummaryWords, privatePillWords, shownHereWords } from "@/lib/data/wording";
 import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
 import type { Choice } from "@/lib/records/edit-types";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
@@ -31,7 +31,7 @@ interface Props {
 function Basics({ draft, update, data }: Props) {
   return (
     <Section id="fields" title="The place">
-      <div className={CARD}>
+      <div className={useFieldBox()}>
         <SlugField value={draft.fields.slug ?? ""} onChange={(slug) => update((d) => ({ ...d, fields: { ...d.fields, slug } }))} />
         <SelectField
           label="Kind"
@@ -192,7 +192,7 @@ export function PlaceEditor({ merged, ...props }: RecordEditorProps<PlaceEditDat
       head={{
         kind: "Place",
         name: data.name,
-        pills: [publicPillWords(data.draft.fields.publicMark), shownHereWords(data.showCount)],
+        pills: [...privatePillWords(data.draft.fields.publicMark), shownHereWords(data.showCount)],
         type: "Place",
         noun: "place",
         listPath: "/admin/places",

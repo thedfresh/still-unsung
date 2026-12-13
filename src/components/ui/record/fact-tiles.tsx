@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
+import { SMALL_HEADING } from "@/components/ui/styles";
 
 /** One key fact of a record: a short label, the value, and an optional small note after it. */
 export interface FactTile {
@@ -19,7 +20,7 @@ export function FactTiles({ tiles }: { tiles: readonly FactTile[] }) {
     <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {tiles.map((tile) => (
         <Card key={tile.label} className="flex min-w-0 flex-col gap-1">
-          <dt className="text-label font-semibold uppercase tracking-wider text-muted">{tile.label}</dt>
+          <dt className={SMALL_HEADING}>{tile.label}</dt>
           <dd className="break-words">
             <span className="font-display text-lead font-semibold text-ink sm:text-2xl">{tile.value}</span>
             {tile.note && <span className="text-small text-muted"> {tile.note}</span>}

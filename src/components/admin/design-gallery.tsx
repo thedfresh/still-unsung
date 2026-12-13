@@ -21,7 +21,7 @@ const TYPE_SCALE = [
   { name: "text-lead", className: "text-lead font-semibold" },
   { name: "text-base", className: "text-base" },
   { name: "text-small", className: "text-small" },
-  { name: "text-label", className: "text-label font-semibold uppercase tracking-wide" },
+  { name: "text-label", className: "text-label font-semibold" },
 ];
 
 const SHAPES = [

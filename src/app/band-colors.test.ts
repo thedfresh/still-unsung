@@ -29,6 +29,17 @@ describe("band colors", () => {
   });
 });
 
+describe("the status colours (HSA-455)", () => {
+  const colour = (name: string) => CSS.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`))?.[1] ?? "";
+
+  // Errors and warnings are small text on white, on the grey surface, and (danger buttons) white on the colour.
+  it.each(["danger", "danger-dark", "warning"])("gives %s enough contrast as text on white and on the surface", (name) => {
+    expect(colour(name)).not.toBe("");
+    expect(contrastRatio(colour(name), WHITE)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(colour(name), colour("surface"))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe("the serif", () => {
   // Headings use the self-hosted serif through `font-display`; content never uses a serif.
   const banned = new RegExp(`(?<!-)\\b${"font"}-serif\\b`);

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
-import { playedAtWords, publicPillWords } from "@/lib/data/wording";
+import { playedAtWords, privatePillWords } from "@/lib/data/wording";
 import { lyricsHref } from "@/lib/record-links";
 import type { Choice } from "@/lib/records/edit-types";
 import type { WorkEditData } from "@/lib/works/edit-types";
@@ -44,7 +44,7 @@ export function WorkEditor({ merged, ...props }: RecordEditorProps<WorkEditData>
       head={{
         kind: kind ? `Work · ${kind}` : "Work",
         name: data.title,
-        pills: [publicPillWords(data.draft.fields.publicMark), playedAtWords(data.playedAtShows)],
+        pills: [...privatePillWords(data.draft.fields.publicMark), playedAtWords(data.playedAtShows)],
         type: "Work",
         noun: "work",
         listPath: "/admin/works",

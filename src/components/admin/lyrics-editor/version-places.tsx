@@ -153,7 +153,7 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
       <PassagePicker {...props} />
       <span className="flex min-w-48 flex-1 flex-col">
         <label htmlFor={wordsId} className="sr-only">
-          Words at place {number}
+          Words of {name}
         </label>
         <textarea id={wordsId} rows={Math.max(2, linesOf(place.wording).length)} value={place.wording} className={COMPACT_TEXTAREA_CLASS} onChange={(e) => draft.update((d) => patchPlace(d, version.key, place.key, { wording: e.target.value }))} />
       </span>

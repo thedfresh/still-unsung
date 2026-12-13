@@ -2,16 +2,17 @@
 
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { WorkVersionField } from "@/components/admin/record-editor/work-version-field";
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import type { ReactNode } from "react";
-import { publicPillWords } from "@/lib/data/wording";
+import { privatePillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { ROW_LINE } from "@/components/admin/record-editor/row-more";
-import { AddRow, BUTTON, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, BUTTON, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
@@ -28,7 +29,7 @@ function Basics({ draft, update, data }: Props) {
   const { fields } = draft;
   return (
     <Section id="fields" title="The source">
-      <div className={CARD}>
+      <div className={useFieldBox()}>
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
@@ -59,7 +60,7 @@ const RIGHTS: Array<[keyof SourceFields, string]> = [
 function Rights({ draft, update }: Props) {
   return (
     <Section id="rights" title="Rights">
-      <div className={CARD}>
+      <div className={useFieldBox()}>
         <p>An unknown license keeps the content private. Leave a field empty for not set.</p>
         {RIGHTS.map(([name, label]) => (
           <TextField key={name} label={label} value={String(draft.fields[name])} onChange={(value) => update((d) => ({ ...d, fields: { ...d.fields, [name]: value } }))} />
@@ -126,11 +127,11 @@ function ContentCard({ row, index, update }: { row: ContentRow; index: number; u
           emptyText="No work yet"
           clearable={false}
           value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
-          onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "" })}
+          onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "", ...(choice?.id === row.workId ? {} : { versionId: "" }) })}
         />
       </div>
-      <div className="w-28 min-w-0">
-        <TextField label={`Version ID of content ${index + 1}`} value={row.versionId} inputMode="numeric" onChange={(versionId) => set({ versionId })} />
+      <div className="w-56 min-w-0">
+        <WorkVersionField label={`Version of content ${index + 1}`} workId={row.workId} value={row.versionId} onChange={(versionId) => set({ versionId })} />
       </div>
       <div className="w-44 min-w-0">
         <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
@@ -147,7 +148,7 @@ function ContentCard({ row, index, update }: { row: ContentRow; index: number; u
         </button>
         <RemoveRow list="contents" rowKey={row.key} label={`Remove content ${index + 1}`} update={update} />
       </div>
-      <p className="w-full text-small text-muted">Version ID is optional: a version of the work, by its ID. Where is a track, a page or a date.</p>
+      <p className="w-full text-small text-muted">The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
     </li>
   );
 }
@@ -173,7 +174,7 @@ function PrivateText({ draft, update }: Props) {
   const { extractedText } = draft.fields;
   return (
     <Section id="text" title="Text (private)">
-      <div className={CARD}>
+      <div className={useFieldBox()}>
         <p>The stored text of the source (OCR or a transcript). Only admins see it. The Zotero sync never changes it.</p>
         <TextField
           label="Stored text"
@@ -211,7 +212,7 @@ export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditD
       head={{
         kind: data.linked ? "Source · Zotero" : "Source",
         name: data.name,
-        pills: [publicPillWords(data.draft.fields.publicMark), ...(data.linked ? ["Zotero"] : [])],
+        pills: [...privatePillWords(data.draft.fields.publicMark), ...(data.linked ? ["Zotero"] : [])],
         type: "Source",
         noun: "source",
         listPath: "/admin/sources",
