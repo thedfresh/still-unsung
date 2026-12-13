@@ -44,6 +44,8 @@ interface Props {
   /** The rail's button, so the focus comes back to it when the drawer closes. */
   railButton: RefObject<HTMLButtonElement | null>;
   proposal: ProposalNotice;
+  /** The drawer of problems, so the save bar can bring it into view. */
+  drawerRef?: RefObject<HTMLDivElement | null>;
 }
 
 /** HSA-232: the notice of an agent's open proposals on this show, and their drawer while it is open. */
@@ -51,7 +53,7 @@ export interface ProposalNotice {
   proposals: ShowProposal[];
   open: boolean;
   onToggle: () => void;
-  /** The drawer, shown under the top bar while `open`. */
+  /** The drawer, shown under the record header while `open`. */
   drawer: ReactNode;
 }
 
@@ -85,7 +87,7 @@ export interface ShowMenuActions {
 }
 
 /**
- * The Show ⋯ menu of the top bar (HSA-355): cite the whole show, copy the reference an agent's
+ * The Show ⋯ menu of the record header (HSA-355): cite the whole show, copy the reference an agent's
  * tools take, the show's changes, and its delete (HSA-393). "Copied" says that the copy worked.
  */
 function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug" | "place">; actions: ShowMenuActions }) {
@@ -105,19 +107,26 @@ function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug" | 
   return <HeaderMenu label="More for the show" items={items} status={<CopiedStatus said={said} />} disabled={pending} buttonRef={actions.buttonRef} />;
 }
 
+/** The problems and conflicts the header's drawer shows. The review's own errors show in the modal: the drawer behind it does not repeat them. */
+export function drawerProblems(draft: Props["draft"]) {
+  const reviewing = draft.reviewing && draft.changes.length > 0;
+  return {
+    problems: reviewing ? draft.problems.filter((message) => !draft.review.messages.includes(message)) : draft.problems,
+    conflicts: reviewing ? draft.conflicts.filter((conflict) => !draft.review.conflicts.includes(conflict)) : draft.conflicts,
+  };
+}
+
 /**
  * The show's record header (HSA-451), one line: the show's title and band, the notice of an
  * agent's proposal and the show's ⋯ menu. The previous and next links and the public page are in
  * the frame's header line; the draft's count, evidence, Discard and save are in the save bar.
  * Problems, conflicts and the review open in a drawer under it, over the setlist.
  */
-export function RecordHeader({ show, showMenu, draft, rail, railButton, proposal }: Props) {
+export function RecordHeader({ show, showMenu, draft, rail, railButton, proposal, drawerRef }: Props) {
   const count = draft.changes.length;
   const reviewing = draft.reviewing && count > 0;
   const proposing = proposal.open && proposal.proposals.length > 0;
-  // The review's own errors show in the modal: the drawer behind it does not repeat them.
-  const problems = reviewing ? draft.problems.filter((message) => !draft.review.messages.includes(message)) : draft.problems;
-  const conflicts = reviewing ? draft.conflicts.filter((conflict) => !draft.review.conflicts.includes(conflict)) : draft.conflicts;
+  const { problems, conflicts } = drawerProblems(draft);
   const drawer = draft.draftProblem !== null || problems.length > 0 || conflicts.length > 0 || proposing;
   const band = draft.doc.show.bandLabel;
   return (
@@ -133,7 +142,7 @@ export function RecordHeader({ show, showMenu, draft, rail, railButton, proposal
         <ShowMenu show={show} actions={showMenu} />
       </div>
       {drawer ? (
-        <div className={DRAWER_CLASS}>
+        <div ref={drawerRef} tabIndex={-1} className={`${DRAWER_CLASS} focus:outline-none`}>
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
           <SaveProblems messages={problems} conflicts={conflicts} />
           {proposing ? proposal.drawer : null}

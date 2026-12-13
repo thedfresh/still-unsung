@@ -3,7 +3,8 @@ import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
 import { expectCleanPage } from "../support/clean-page";
 import { signInAdminAtSize } from "../support/admin-sizes";
-import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
+import type { Page } from "@playwright/test";
+import { addSegment, addSet, addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-349: the show editor's three columns and one-line setlist rows, on the tablet project at 1484 × 900 (1440 px plus the 44 px list strip).
 // Invented data only.
@@ -32,6 +33,99 @@ async function seedLongShow(longLegacy = false, withBand = false) {
   const setType = await testSetType(tag);
   const { segmentIds } = await addSetlist(showId, setType, works.map((workId) => ({ workId })));
   return { showId, tag, segmentIds };
+}
+
+/**
+ * A show like a real one (HSA-451): titles of about 40 characters (two titles joined with "/"), segue
+ * marks and flag chips, 3 sets of 15 rows, and a lineup of 8. A short invented title never fills a row, so
+ * a test with short titles cannot fail.
+ */
+const REAL_SETS = 3;
+const REAL_ROWS_PER_SET = 15;
+async function seedRealisticShow() {
+  const tag = randomBytes(4).toString("hex");
+  const kind = await songWorkKind();
+  const showId = await addShow({ slug: `real-${tag}`, year: 1983, month: 6, day: 11 });
+  const setType = await testSetType(tag);
+  let n = 0;
+  for (let s = 1; s <= REAL_SETS; s += 1) {
+    const setId = await addSet(showId, setType);
+    for (let r = 1; r <= REAL_ROWS_PER_SET; r += 1) {
+      n += 1;
+      const id = await entity("WORK");
+      await row("works", ["id", "title", "workKindId"], [id, `Invented Title ${n} / Another Title ${n}`, kind]);
+      // Every third row runs into the next (a segue mark); every fourth is partial and every fifth spoken (flag chips).
+      await addSegment(setId, String.fromCharCode(96 + r), { workId: id, joins: n % 3 === 0, extent: n % 4 === 0 ? "PARTIAL" : "COMPLETE", delivery: n % 5 === 0 ? "SPOKEN" : null });
+    }
+  }
+  const instrumentId = (await query<{ id: number }>(`INSERT INTO instruments (name, "displayName", position) VALUES ($1, 'Invented guitar', 0) RETURNING id`, [`layout-instrument-${tag}`]))[0].id;
+  for (let p = 1; p <= 8; p += 1) {
+    const personId = await entity("PERSON");
+    await row("people", ["id", "name", "key"], [personId, `Invented Player ${p} ${tag}`, `layout-${tag}-${p}`]);
+    const entryId = await entity("LINEUP_ENTRY");
+    await row("lineup_entries", ["id", "personId", "showId"], [entryId, personId, showId]);
+    await query(`INSERT INTO lineup_instruments ("lineupEntryId", "instrumentId") VALUES ($1, $2)`, [entryId, instrumentId]);
+  }
+  return { showId, tag, rows: n };
+}
+
+/** No row's text is cut: each row's title field shows the whole title, and each visible control ends inside its row. */
+async function expectNoClippedRows(page: Page, count: number) {
+  const articles = page.locator("[data-column='setlist'] article");
+  await expect(articles).toHaveCount(count);
+  const bad = await articles.evaluateAll((all) =>
+    all.flatMap((article, index) => {
+      const box = article.getBoundingClientRect();
+      const out: string[] = [];
+      const title = article.querySelector<HTMLInputElement>("input[role=combobox]");
+      if (!title || title.scrollWidth - title.clientWidth > 0) out.push(`row ${index + 1}: the title is cut (${title?.clientWidth} px shows ${title?.scrollWidth} px; the row is ${Math.round(box.width)} px; chips: ${article.querySelector("ul")?.getBoundingClientRect().width})`);
+      for (const part of article.querySelectorAll("button, input, select")) {
+        const r = part.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.left < box.left - 0.5 || r.right > box.right + 0.5) out.push(`row ${index + 1}: a control leaves the row`);
+      }
+      return out;
+    }),
+  );
+  expect(bad).toEqual([]);
+}
+
+/** No sideways scroll in the window, the record pane, the editor's inner box, the three columns and the rail. */
+async function expectNoSidewaysScroll(page: Page) {
+  const wide = await page.evaluate(() => {
+    const over = (el: Element | null) => (el ? el.scrollWidth - el.clientWidth : 0);
+    const names = ["facts", "setlist", "rail"].map((name) => document.querySelector(`[data-column='${name}']`));
+    return [document.documentElement, document.querySelector("main"), document.querySelector(".show-editor"), document.querySelector(".show-editor > div"), ...names].map(over);
+  });
+  for (const extra of wide) expect(extra).toBeLessThanOrEqual(0);
+}
+
+/** Change the show type of a show that shares its date with a show that has no time: the order rule refuses the save. */
+async function makeSaveFail(page: Page, showId: number) {
+  const tag = randomBytes(4).toString("hex");
+  const [date] = await query<{ dateYear: number; dateMonth: number; dateDay: number }>(`SELECT "dateYear", "dateMonth", "dateDay" FROM shows WHERE id = $1`, [showId]);
+  await addShow({ slug: `twin-${tag}`, year: date.dateYear, month: date.dateMonth, day: date.dateDay });
+  const typeId = (await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Party ${tag}`]))[0].id;
+  await page.goto(`/admin/shows/${showId}`);
+  await page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" }).selectOption(String(typeId));
+  const bar = page.getByRole("region", { name: "Unsaved changes" });
+  await expect(bar).toContainText("1 unsaved change");
+  await bar.getByRole("button", { name: "Save 1 change" }).click();
+  return bar;
+}
+
+/** The bar says the save failed and leads to the notices: they come into view and take the focus. */
+async function expectProblemsReachable(page: Page, showId: number) {
+  const bar = await makeSaveFail(page, showId);
+  const alert = page.getByRole("alert").filter({ hasText: "with the last save" });
+  await expect(alert).toContainText("with the last save");
+  await alert.getByRole("button", { name: /^Show / }).click();
+  const focused = page.locator(":focus");
+  await expect(focused).toBeInViewport();
+  expect((await focused.innerText()).trim().length).toBeGreaterThan(0);
+  const box = (await focused.boundingBox())!;
+  const barBox = (await bar.boundingBox())!;
+  expect(box.y).toBeLessThan(barBox.y);
 }
 
 test.describe("the show editor's layout (HSA-349)", () => {
@@ -321,6 +415,14 @@ for (const size of [
   test.describe(`the show editor at ${size.width} × ${size.height} (HSA-362)`, () => {
     signInAdminAtSize(size);
 
+    test("keeps every realistic row whole, with no sideways scroll", async ({ page }) => {
+      const seeded = await seedRealisticShow();
+      await page.goto(`/admin/shows/${seeded.showId}`);
+      await expect(page.locator("[data-column='setlist'] article")).toHaveCount(seeded.rows);
+      await expectNoSidewaysScroll(page);
+      await expectNoClippedRows(page, seeded.rows);
+    });
+
     test("shows two columns with no window scroll, and opens and closes the rail's drawer", async ({ page }) => {
       const seeded = await seedLongShow(false, true);
       await page.goto(`/admin/shows/${seeded.showId}`);
@@ -415,12 +517,12 @@ test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
   signInAdminAtSize({ width: 1440, height: 900 });
 
   test("shows the facts, the setlist and the rail, with no clipped row text and no sideways scroll", async ({ page }) => {
-    const seeded = await seedLongShow(false, true);
+    const seeded = await seedRealisticShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
-    const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
-    await expect(rows).toHaveCount(ROWS);
+    await expect(page.locator("[data-column='setlist'] article")).toHaveCount(seeded.rows);
 
     // Three columns side by side, all in view; the rail is a column, so it has no drawer button.
+    for (const name of ["facts", "setlist", "rail"]) await expect(page.locator(`[data-column='${name}']`)).toBeVisible();
     const [facts, setlist, rail] = await Promise.all(["facts", "setlist", "rail"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
     expect(facts.x + facts.width).toBeLessThanOrEqual(setlist.x);
     expect(setlist.x + setlist.width).toBeLessThanOrEqual(rail.x);
@@ -429,27 +531,81 @@ test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
     await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
 
-    // No sideways scroll: not in the window, the record pane or the columns.
-    const wide = await page.evaluate(() => {
-      const over = (el: Element) => el.scrollWidth - el.clientWidth;
-      return [document.documentElement, document.querySelector("main")!, document.querySelector("[data-column='setlist']")!, document.querySelector("[data-column='facts']")!].map(over);
-    });
-    for (const extra of wide) expect(extra).toBeLessThanOrEqual(0);
+    // No sideways scroll: not in the window, the record pane, the editor's inner box, the columns or the rail.
+    await expectNoSidewaysScroll(page);
 
-    // A row's text is not cut: its title field shows the whole title, and every control of the row ends inside the row.
-    const name = `Layout song 1 ${seeded.tag}, row 1, set 1`;
-    const row = page.getByRole("article", { name });
-    const title = row.getByRole("combobox", { name: `Title of ${name}` });
-    expect(await title.evaluate((el) => (el as HTMLInputElement).scrollWidth - (el as HTMLInputElement).clientWidth)).toBeLessThanOrEqual(0);
-    const rowBox = (await row.boundingBox())!;
-    const parts = await row.locator("button:visible, input:visible, select:visible").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));
-    for (const part of parts) {
-      expect(part.left).toBeGreaterThanOrEqual(rowBox.x - 0.5);
-      expect(part.right).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
-    }
+    // Every row's text is not cut: its title field shows the whole title, and every control of the row ends inside the row.
+    await expectNoClippedRows(page, seeded.rows);
     await expectCleanPage(page);
   });
 });
+
+// HSA-451: the columns follow the pane, not the window. At 1800 px the show list is a column, so the
+// pane is narrower than the window: the rail is a drawer exactly when the pane is under 1236 px.
+test.describe("the show editor with the show list open as a column (HSA-451)", () => {
+  signInAdminAtSize({ width: 1800, height: 1000 });
+
+  test("follows the pane's width, and the save bar does not cover the list's last row or its pager", async ({ page }) => {
+    const seeded = await seedRealisticShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await expect(page.locator("[data-column='setlist'] article")).toHaveCount(seeded.rows);
+    const list = page.getByRole("complementary", { name: "List" });
+    await expect(list.getByRole("searchbox")).toBeVisible();
+
+    const pane = (await page.locator(".show-editor").boundingBox())!.width;
+    expect(pane).toBeLessThan(1800 - 72 - 44);
+    const drawerButton = page.getByRole("button", { name: "Old site · Public page · Stored facts" });
+    if (pane < 1236) await expect(drawerButton).toBeVisible();
+    else await expect(drawerButton).toBeHidden();
+    await expectNoSidewaysScroll(page);
+
+    // The list's last row and its pager can be reached above the bar.
+    const bar = (await page.getByRole("region", { name: "Unsaved changes" }).boundingBox())!;
+    const last = list.getByRole("listitem").last();
+    await last.scrollIntoViewIfNeeded();
+    const lastBox = (await last.boundingBox())!;
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(bar.y + 1);
+    const pager = list.getByRole("navigation").last();
+    if (await pager.count()) {
+      await pager.scrollIntoViewIfNeeded();
+      const nav = (await pager.boundingBox())!;
+      expect(nav.y + nav.height).toBeLessThanOrEqual(bar.y + 1);
+    }
+  });
+});
+
+// HSA-451: with the list folded (under 1800 px), the real search box keeps the list open on Escape.
+test.describe("the folded show list (HSA-451)", () => {
+  signInAdminAtSize({ width: 1440, height: 900 });
+
+  test("Escape in the search box does not close the list; Escape elsewhere does", async ({ page }) => {
+    const seeded = await seedRealisticShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const list = page.getByRole("complementary", { name: "List" });
+    await list.getByRole("button", { name: "Show the list" }).click();
+    const search = list.getByRole("searchbox");
+    await search.fill("19");
+    await search.press("Escape");
+    await expect(search).toBeVisible();
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(search).toBeHidden();
+  });
+});
+
+// HSA-451: a failed save shows its notices in view, whatever the width.
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1180, height: 820 },
+]) {
+  test.describe(`a failed save at ${size.width} × ${size.height} (HSA-451)`, () => {
+    signInAdminAtSize(size);
+
+    test("the save bar says the save failed and brings the notices into view", async ({ page }) => {
+      const seeded = await seedLongShow();
+      await expectProblemsReachable(page, seeded.showId);
+    });
+  });
+}
 
 // HSA-451: on a phone the editor stacks in one column, and every control is in reach.
 test.describe("the show editor at phone width (HSA-451)", () => {

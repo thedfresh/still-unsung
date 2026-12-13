@@ -81,6 +81,13 @@ describe("a folded list", () => {
     expect(isOpen()).toBe(false);
   });
 
+  it("keeps the list open when Escape comes from a search or text box (HSA-451)", () => {
+    render(<Panes />);
+    fireEvent.click(toggle());
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search the list" }), { key: "Escape" });
+    expect(isOpen()).toBe(true);
+  });
+
   it("closes on a click outside the list, and stays open on a click inside it", () => {
     render(<Panes />);
     fireEvent.click(toggle());

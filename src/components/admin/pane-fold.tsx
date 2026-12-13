@@ -42,7 +42,8 @@ export function usePaneFold(foldable: boolean, wide: boolean): PaneFold | undefi
       if (event.key !== "Escape") return;
       // Escape in the list's search box closes its suggestions, not the list (HSA-451).
       if (event.defaultPrevented) return;
-      if ((event.target as Element | null)?.closest?.('[role="listbox"], [role="combobox"][aria-expanded="true"]')) return;
+      // Escape in a text or search box clears or leaves the box; it does not close the list.
+      if ((event.target as Element | null)?.closest?.('[role="listbox"], [role="combobox"][aria-expanded="true"], textarea, input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"])')) return;
       setOpen(false);
       document.querySelector<HTMLElement>(`[${FOLD_BUTTON_ATTR}]`)?.focus();
     };

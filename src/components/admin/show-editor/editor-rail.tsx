@@ -54,7 +54,7 @@ interface RailProps {
   legacy: LegacyPart[] | null;
   publicHref: string | null;
   stored: ReactNode;
-  /** Close the rail's drawer (900 to 1279 px). Null when the drawer is closed. */
+  /** Close the rail's drawer (a pane from 900 px to the width of three columns). Null when the drawer is closed. */
   onClose: (() => void) | null;
 }
 

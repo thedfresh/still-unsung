@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { AdminHeaderControls } from "@/components/admin/admin-frame-context";
 import { SaveBar } from "@/components/admin/save-bar";
 import { Message } from "@/components/admin/ui/components";
@@ -24,7 +24,7 @@ import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
 import { ShowNeighbours, ShowReference } from "./show-header";
 import { ProposalDrawer } from "./proposal-drawer";
-import { COLUMNS_CLASS, RecordHeader, type ProposalNotice } from "./record-header";
+import { COLUMNS_CLASS, drawerProblems, RecordHeader, type ProposalNotice } from "./record-header";
 import { useShowDraft } from "./use-show-draft";
 
 /** Each column scrolls on its own from 900 px of pane, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
@@ -70,11 +70,20 @@ function KeptNote({ draft, count }: { draft: ReturnType<typeof useShowDraft>; co
 }
 
 /** The draft's count, evidence, Discard and Review and save, in the frame's save bar (HSA-451). */
-function DraftSaveBar({ draft, recent }: { draft: ReturnType<typeof useShowDraft>; recent: RecentEvidence[] }) {
+function DraftSaveBar({ draft, recent, drawerRef }: { draft: ReturnType<typeof useShowDraft>; recent: RecentEvidence[]; drawerRef: RefObject<HTMLDivElement | null> }) {
   const count = draft.changes.length;
+  const { problems, conflicts } = drawerProblems(draft);
+  const problemCount = problems.length + conflicts.length + (draft.draftProblem ? 1 : 0);
+  // The problems open in the header's drawer, which scrolls away from the bar: the bar says so and leads there.
+  const showProblems = () => {
+    drawerRef.current?.scrollIntoView({ block: "start" });
+    drawerRef.current?.focus({ preventScroll: true });
+  };
   return (
     <SaveBar
       count={count}
+      problemCount={problemCount}
+      onShowProblems={showProblems}
       choice={draft.choice}
       onChoice={draft.setChoice}
       recent={recent}
@@ -148,11 +157,12 @@ export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { sho
     },
   }));
   const count = draft.changes.length;
-  // The rail's drawer (900 to 1279 px). Open, the focus goes to its tab; closed, back to its button.
+  // The rail's drawer (a pane from 900 px to the width of three columns). Open, the focus goes to its tab; closed, back to its button.
   const [railOpen, setRailOpen] = useState(false);
   const [madeNew] = useState<EditorApi["madeNew"]>(() => ({ people: [], sources: [] }));
   const railButton = useRef<HTMLButtonElement>(null);
   const railBox = useRef<HTMLElement>(null);
+  const problemsDrawer = useRef<HTMLDivElement>(null);
   const toggleRail = useCallback((open: boolean) => {
     setRailOpen(open);
     requestAnimationFrame(() => {
@@ -192,7 +202,7 @@ export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { sho
           <ShowNeighbours show={show} onLeave={draft.keep} />
         </AdminHeaderControls>
         <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto @split:gap-0 @split:overflow-visible pb-40 @split:pb-16`}>
-          <RecordHeader show={show} showMenu={showMenu} draft={draft} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} />
+          <RecordHeader show={show} showMenu={showMenu} draft={draft} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} drawerRef={problemsDrawer} />
           <div className={COLUMNS_CLASS}>
             {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
             <div className={`${COLUMN} editor-form-grid @split:[--how-sure:6.25rem] @split:[--line-label:6rem]`} data-column="facts">
@@ -254,7 +264,7 @@ export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { sho
         </div>
       </div>
       {/* Outside the sized pane: a sized pane holds its fixed children, and the bar is fixed to the window. */}
-      <DraftSaveBar draft={draft} recent={recent} />
+      <DraftSaveBar draft={draft} recent={recent} drawerRef={problemsDrawer} />
     </EditorProvider>
   );
 }
