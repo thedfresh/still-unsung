@@ -3,7 +3,7 @@ import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { waitForHydration } from "../support/hydrated";
 import { seedBookText, seedLyricWork } from "../support/lyric-work-seed";
-import { saveFrameDraft } from "../support/record-editor-e2e";
+import { saveFrameDraft, seedPlace } from "../support/record-editor-e2e";
 import { entity, listValue, showTypeId } from "../support/show-builder";
 
 // HSA-513: every picker of the admin draws the one picker line. A passage is picked on it, and a
@@ -63,6 +63,28 @@ test.describe("the picker line", () => {
     await expect
       .poll(async () => (await query<{ name: string }>(`SELECT p.name FROM credits c JOIN people p ON p.id = c."personId" WHERE c."workId" = $1`, [work.workId])).map((row) => row.name))
       .toContain(name);
+  });
+
+  test("a place's Inside makes a new place with + New, saved with the place (HSA-515)", async ({ page }) => {
+    const tag = randomBytes(4).toString("hex");
+    const id = await seedPlace(`Invented Hall ${tag}`);
+    const parent = `Invented County ${tag}`;
+    await page.goto(`/admin/places/${id}`);
+
+    const find = page.getByRole("button", { name: "Find inside" });
+    await waitForHydration(find);
+    await find.click();
+    await page.getByRole("combobox", { name: "Search inside by name" }).fill(parent);
+    await page.getByRole("option", { name: `+ New place: ${parent}` }).click();
+    await expect(page.getByText(`${parent} (new place)`)).toBeVisible();
+
+    // The new place and the place's change are one save; a save that makes a record opens the review.
+    await saveFrameDraft(page);
+    await page.getByRole("dialog", { name: "Review the changes" }).getByRole("button", { name: /^Save \d+ changes?$/ }).click();
+    await expect
+      .poll(async () => (await query<{ name: string }>(`SELECT n.name FROM places p JOIN place_names n ON n."placeId" = p."parentId" WHERE p.id = $1`, [id])).map((row) => row.name))
+      .toEqual([parent]);
+    await expect(page.getByRole("link", { name: parent })).toBeVisible();
   });
 
   test("a recording's taper in a show makes a new person with + New; after the save and a reload the person exists once", async ({ page }) => {

@@ -15,6 +15,7 @@ import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { TextLink } from "@/components/admin/ui/components";
 import { nameInUseWords, nameYearsText } from "@/lib/data/wording/places";
 import { moveKept } from "@/lib/order/move-item";
@@ -45,7 +46,6 @@ function Basics({ draft, update, data }: Props) {
           onChange={(placeKindId) => update((d) => ({ ...d, fields: { ...d.fields, placeKindId } }))}
           options={[["", "No kind"], ...choiceOptions(data.kindChoices)]}
         />
-        {/* No "+ New": the place draft cannot make another place yet. */}
         <RecordPicker
           kind="place"
           label="Inside"
@@ -58,6 +58,7 @@ function Basics({ draft, update, data }: Props) {
               parentLabel: choice?.label ?? "",
             }))
           }
+          onNew={(name) => update((d) => ({ ...d, parentId: NEW_RECORD_ID, parentLabel: typedName(name) }))}
         />
         {data.chain.length > 0 ? <p className="text-small">Chain: {[data.name, ...data.chain].join(" › ")}</p> : null}
         <p className="text-small text-muted">A place cannot sit inside itself, or inside a place that is inside it. The save refuses a loop.</p>

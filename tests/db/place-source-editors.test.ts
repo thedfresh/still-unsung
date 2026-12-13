@@ -122,6 +122,34 @@ describe("the place editor", () => {
     expect(undone.draft.names.map((n) => n.name)).toEqual(["Invented Hall"]);
   });
 
+  it("makes a new place of Inside in the same change, and one undo takes it away (HSA-515)", async () => {
+    const hall = await makePlace(["Invented Hall"]);
+    const result = await savePlace(hall.id, (draft) => ((draft.parentId = -1), (draft.parentLabel = "Invented  County ")));
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const back = (await getPlaceEditData(hall.id))!;
+    expect(back.draft.parentLabel).toBe("Invented County");
+    expect(back.chain).toEqual(["Invented County"]);
+    expect(await db.changeset.count()).toBe(1);
+    expect(back.changes[0].changesetId).toBe(result.changesetId);
+
+    expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
+    expect((await getPlaceEditData(hall.id))!.draft.parentId).toBeNull();
+    expect(await db.placeName.count({ where: { name: "Invented County" } })).toBe(0);
+  });
+
+  it("makes no place when Inside is cleared before the save (HSA-515)", async () => {
+    const hall = await makePlace(["Invented Hall"]);
+    const result = await savePlace(hall.id, (draft) => {
+      draft.parentId = -1;
+      draft.parentLabel = "Invented County";
+      draft.parentId = null;
+      draft.parentLabel = "";
+      draft.fields.pageText = "A hall.";
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    expect(await db.place.count()).toBe(1);
+  });
+
   it("refuses a place that would sit inside itself, at any depth, and writes nothing", async () => {
     const outer = await makePlace(["Invented County"]);
     const middle = await makePlace(["Invented Town"], outer.id);
