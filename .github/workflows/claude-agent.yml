@@ -248,6 +248,7 @@ jobs:
             - Jira: in this run the Jira MCP server is named `jira` (tools `mcp__jira__*`), not
               `jira-claude`. It signs in as the Jira user "Claude". If its tools are missing or fail,
               stop and put the tool names and the error in your final message.
+            - Jira site: pass cloudId "dfresh.atlassian.net" to every jira tool. Project key HSA.
             - The user's Jira account id is ${{ env.USER_JIRA_ID }}.
             - Leave every ticket you create in To Do. Moving one to Ready starts another run, and this
               run cannot own that run's pull request.
