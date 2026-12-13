@@ -1,6 +1,7 @@
 import { changedFields, dateParts, rowEdits, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
 import { panelEdits, panelValues } from "@/lib/records/panel-edits";
+import { slugValue } from "@/lib/records/slug-edit";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { coverColumns } from "./credit-cover";
 import { sourceWorkColumns } from "@/lib/sources/source-work-values";
@@ -33,6 +34,7 @@ function workValues(fields: WorkFields, names: NameRow[], problems: string[]): R
   if (fields.title.trim() === "") problems.push("Enter the title.");
   return {
     title: fields.title.trim(),
+    ...slugValue(fields, problems),
     titleStatus: fields.titleStatus,
     workKindId: fields.workKindId,
     traditional: fields.traditional,

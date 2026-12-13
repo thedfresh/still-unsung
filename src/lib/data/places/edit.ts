@@ -65,7 +65,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     name: latest,
     draft: {
       ...panel.draft,
-      fields: { placeKindId: place.placeKindId === null ? "" : String(place.placeKindId), ...panelFieldsOf(place.entity) },
+      fields: { slug: place.slug ?? "", placeKindId: place.placeKindId === null ? "" : String(place.placeKindId), ...panelFieldsOf(place.entity) },
       parentId: place.parentId,
       parentLabel: place.parentId === null ? "" : labelOf(place.parentId),
       names,

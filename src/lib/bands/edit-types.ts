@@ -1,4 +1,4 @@
-import type { Choice, CitationRow, DateText, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, CitationRow, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import type { BandShowFact } from "@/lib/membership/band-checks";
 import type { Strip } from "./timeline";
@@ -8,7 +8,7 @@ import type { Strip } from "./timeline";
  * `src/lib/records/edit-types.ts`. Plain values: no database, no React.
  */
 
-export interface BandFields extends PanelFields {
+export interface BandFields extends PanelFields, SlugFields {
   name: string;
   displayName: string;
   /** Whether the band is one of Hunter's own. */

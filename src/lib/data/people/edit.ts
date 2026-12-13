@@ -67,6 +67,7 @@ export async function getPersonEditData(id: number, db: PrismaClient = getPrisma
         firstName: person.firstName ?? "",
         lastName: person.lastName ?? "",
         key: person.key,
+        slug: person.slug ?? "",
         email: person.email ?? "",
         ...panelFieldsOf(person.entity),
       },

@@ -6,7 +6,7 @@ import { PersonField } from "@/components/admin/record-editor/person-field";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { AddRow, CARD, choiceOptions, DateFields, ListButton, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CARD, choiceOptions, DateFields, ListButton, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
@@ -25,6 +25,7 @@ function Basics({ draft, update, data }: Props) {
     <Section id="fields" title="The source">
       <div className={CARD}>
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
+        <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         {data.linked ? (
           <p>

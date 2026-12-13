@@ -1,6 +1,6 @@
 "use client";
 
-import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
@@ -26,6 +26,7 @@ function Basics({ draft, update, data }: Props) {
   return (
     <Section id="fields" title="The place">
       <div className={CARD}>
+        <SlugField value={draft.fields.slug ?? ""} onChange={(slug) => update((d) => ({ ...d, fields: { ...d.fields, slug } }))} />
         <SelectField
           label="Kind"
           value={draft.fields.placeKindId}

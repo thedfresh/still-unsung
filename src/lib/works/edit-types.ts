@@ -1,4 +1,4 @@
-import type { Choice, DateText, PanelData, PanelDraft, PanelFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the work editor reads and what its form holds, beyond the shared parts in
@@ -45,7 +45,7 @@ export interface SingerRow extends Stored {
   personLabel: string;
 }
 
-export interface WorkFields extends PanelFields {
+export interface WorkFields extends PanelFields, SlugFields {
   title: string;
   titleStatus: string;
   workKindId: number;

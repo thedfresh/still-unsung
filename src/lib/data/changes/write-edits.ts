@@ -3,10 +3,10 @@ import { withType, type Row } from "@/lib/changes/labels";
 import { countList } from "@/lib/changes/readout";
 import { isList, isUpdatable, modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
 import type { FieldValue, ParsedEdit } from "@/lib/validation/content";
-import { baseSlugOf, followSlug } from "@/lib/data/addresses/follow";
+import { baseSlugOf, followSlug, takenFor } from "@/lib/data/addresses/follow";
 import { forwardToSurvivor, keepOldPath } from "@/lib/data/addresses/keep-old";
 import { fillRecordKey } from "@/lib/data/addresses/record-key";
-import { followsSlugRule } from "@/lib/data/addresses/slugs";
+import { followsSlugRule, slugMayBeTyped, type SlugKind } from "@/lib/data/addresses/slugs";
 import { NamedPlaces } from "@/lib/data/changes/place-slugs";
 import { placeSegment } from "@/lib/data/changes/placement";
 import { clearTalkParts } from "@/lib/data/changes/talk-parts";
@@ -185,6 +185,10 @@ async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   const entityFlag = usesEntityPublicFlag(edit.type);
   const { isPublic, pageText, ...others } = values;
   const columns = entityFlag ? others : values;
+  // A typed slug (item 175) must be free: no other record has it, and it is no other record's old address.
+  if (typeof values.slug === "string" && slugMayBeTyped(edit.type) && values.slug !== before?.slug && (await takenFor(tx, edit.type as SlugKind, id)(values.slug))) {
+    throw new AppError("invalid_input", `Edit ${index}: the slug "${values.slug}" is taken by another record, or is its old address.`, { [`edits.${index}.fields.slug`]: ["This slug is taken by another record, or is its old address."] });
+  }
   const slugKind = followsSlugRule(edit.type) && !("slug" in values) ? edit.type : null;
   const baseBefore = slugKind ? await baseSlugOf(tx, slugKind, id) : undefined;
   const versioned = isUpdatable(edit.type);

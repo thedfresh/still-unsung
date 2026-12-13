@@ -38,6 +38,7 @@ type Work = NonNullable<Awaited<ReturnType<typeof readWork>>>;
 function fieldsOf(work: Work): WorkFields {
   return {
     title: work.title,
+    slug: work.slug ?? "",
     titleStatus: work.titleStatus,
     workKindId: work.workKindId,
     traditional: work.traditional,

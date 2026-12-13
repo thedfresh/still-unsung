@@ -73,6 +73,7 @@ export async function getSourceEditData(id: number, db: PrismaClient = getPrisma
       ...panel.draft,
       fields: {
         key: source.key,
+        slug: source.slug ?? "",
         sourceKindId: source.sourceKindId === null ? "" : String(source.sourceKindId),
         title: source.title,
         licenseCode: source.licenseCode ?? "",
