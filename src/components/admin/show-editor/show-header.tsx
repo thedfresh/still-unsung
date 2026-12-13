@@ -11,9 +11,9 @@ const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the serve
 const linkOf = (show: EditChoice | null) => (show ? { href: adminHref("Show", show.id) ?? `/admin/shows/${show.id}`, label: show.label } : null);
 
 /**
- * The shows before and after this one in the one show order (S15), on the top bar: an arrow and a
- * word, only the arrow from 900 to 1279 px, so the top bar stays one line (HSA-362). They never
- * wait: `onLeave` keeps the draft on the server before the link opens the other show.
+ * The shows before and after this one in the one show order (S15), in the frame's header line
+ * (HSA-451): an arrow and a word. They never wait: `onLeave` keeps the draft on the server before
+ * the link opens the other show.
  */
 export function ShowNeighbours({ show, onLeave }: { show: Pick<ShowEditData, "neighbours">; onLeave: () => void }) {
   return (
@@ -24,7 +24,6 @@ export function ShowNeighbours({ show, onLeave }: { show: Pick<ShowEditData, "ne
       next={linkOf(show.neighbours.next)}
       hover={DRAFT_STAYS}
       onLeave={onLeave}
-      wordClass="split:max-xl:hidden"
     />
   );
 }

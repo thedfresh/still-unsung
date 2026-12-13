@@ -8,7 +8,7 @@ import { MarkWord } from "./editor-context";
 import type { ConflictView } from "./use-show-draft";
 
 interface Props {
-  /** The draft's evidence in words. The review shows it from 900 to 1279 px, where the top bar does not. */
+  /** The draft's evidence in words. The review always shows it. */
   evidence: string;
   changes: Change[];
   ticked: ReadonlySet<string>;
@@ -72,7 +72,7 @@ export function ReviewPanel({ evidence, changes, ticked, onToggle, conflicts, on
   const count = ticked.size;
   return (
     <ServerReviewPanel review={review} saveLabel={`Save ${count} ${count === 1 ? "change" : "changes"}`} onSave={onSave} onBack={onBack}>
-      <p className="hidden split:max-xl:block">
+      <p>
         <span className="font-semibold">Evidence for the draft:</span> {evidence}
       </p>
       {conflicts.length > 0 ? <Conflicts conflicts={conflicts} onSettle={onSettle} /> : null}

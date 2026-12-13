@@ -35,7 +35,7 @@ async function Rail() {
 
 /**
  * The frame of every admin page (HSA-434), kept across navigation: the rail on the left, a header
- * line of 40 px, and under it the page. `/admin/sign-in` is outside this group. A page fills the
+ * line of 48 px, and under it the page. `/admin/sign-in` is outside this group. A page fills the
  * header line through `AdminShell`.
  *
  * Each page's own `requireAdminPage` is the gate. The layout's check is not: it streams inside

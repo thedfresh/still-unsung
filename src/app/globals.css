@@ -87,14 +87,14 @@
   --color-rail: #23211d;
   --color-rail-ink: #d9d3c7;
   --spacing-rail: 4.5rem;
-  --spacing-header: 2.5rem;
+  --spacing-header: 3rem;
 
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
-  /* The editor pane width (a container query, HSA-439) from which the show editor has three columns. Below it the editor has two columns and the rail is a drawer. */
-  --container-editor: 68.75rem;
-  /* From this pane width the left and right columns are 300 px; from --container-editor they are 272 px, so the setlist keeps about 540 px (HSA-439). */
-  --container-editor-wide: 72.5rem;
+  /* The show editor's pane width (a container query, HSA-451) from which it has two columns. Narrower, it stacks in one column. */
+  --container-split: 56.25rem;
+  /* The pane width from which the show editor has three columns and the rail is a column. A 1400 px window, less the frame's rail (72 px), the list's strip (44 px) and the record pane's padding (48 px), leaves 1236 px. Narrower, the rail is a drawer. */
+  --container-editor: 77.25rem;
 }
 
 /* Band themes: one class per band, keyed by the band's slug (see src/lib/band-theme.ts).
@@ -184,21 +184,14 @@ body {
   font-family: var(--font-sans);
 }
 
-/* The show editor's left column (HSA-349): from 900 px (HSA-362) a field's label sits left of its
-   control, so the column stays short. Check boxes and radios keep their own layout. */
-@media (min-width: 56.25rem) {
+/* The show editor's left column (HSA-349): from 900 px of pane (HSA-362, HSA-451) a field's label
+   sits left of its control, so the column stays short. Check boxes and radios keep their own layout. */
+@container (min-width: 56.25rem) {
   .editor-form-grid label:has(> :is(input:not([type="checkbox"], [type="radio"]), select, textarea)) {
     display: grid;
     grid-template-columns: 7rem minmax(0, 1fr);
     align-items: center;
     column-gap: 0.5rem;
-  }
-}
-
-/* Below 900 px the top bar is sticky and the window scrolls: anchors and focus stop under it. */
-@media (max-width: 56.24rem) {
-  html:has(.show-editor) {
-    scroll-padding-top: 8rem;
   }
 }
 

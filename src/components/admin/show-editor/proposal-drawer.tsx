@@ -81,7 +81,7 @@ function useCopy(showId: number, onCopy: Props["onCopy"], done: () => void) {
 }
 
 /**
- * HSA-232: an agent's open proposal on this show, under the top bar where the review opens. It
+ * HSA-232: an agent's open proposal on this show, under the show's header where the review opens. It
  * lists the proposal's changes by record, as the preview's own page does, with the agent's
  * evidence; the editor marks the same records in place. Apply and Discard take the whole
  * proposal. Apply waits while the draft has unsaved changes.

@@ -36,6 +36,18 @@ export function MoreMenu({ name, items, disabled, buttonRef }: { name: string; i
   );
 }
 
+/** The full-size ⋯ menu of a record's header (a work, a show): "More for <name>", with a status (the "Copied" note) beside it. */
+export function HeaderMenu({ label, items, status, disabled, buttonRef }: { label: string; items: MenuItem[]; status: ReactNode; disabled?: boolean; buttonRef?: RefObject<HTMLButtonElement | null> }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <RowMenu label={label} items={items} disabled={disabled} buttonRef={buttonRef}>
+        <span aria-hidden="true">⋯</span>
+      </RowMenu>
+      {status}
+    </span>
+  );
+}
+
 /**
  * A menu button: a real button that opens a list of actions. Keys: Enter, Space and ↓ open it
  * on the first action, ↑ on the last; ↑ ↓ Home End move; Escape closes and returns to the

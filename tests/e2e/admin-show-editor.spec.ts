@@ -23,8 +23,11 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
   await form.getByRole("combobox", { name: "Show type" }).selectOption(String(otherId));
   await expectCleanPage(page);
 
-  await page.getByRole("button", { name: "Save 1 change" }).click();
-  await expect(page.getByText("No unsaved changes")).toBeVisible();
+  // The save bar counts the change first (HSA-451, HSA-493): wait for that count, not for a fixed time.
+  const bar = page.getByRole("region", { name: "Unsaved changes" });
+  await expect(bar).toContainText("1 unsaved change");
+  await bar.getByRole("button", { name: "Save 1 change" }).click();
+  await expect(bar).toContainText("No unsaved changes");
   expect((await query<{ showTypeId: number }>(`SELECT "showTypeId" FROM shows WHERE id = $1`, [showId]))[0].showTypeId).toBe(otherId);
 
   await page.reload();

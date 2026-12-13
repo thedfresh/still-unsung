@@ -59,6 +59,35 @@ describe("a folded list", () => {
     expect(document.activeElement).toBe(toggle());
   });
 
+  it("keeps the list open when Escape only closes the search box's suggestions (HSA-451)", () => {
+    function Probe() {
+      const fold = usePaneFold(true, true);
+      return (
+        <PaneGrid fold={fold} list={<input role="combobox" aria-expanded="true" aria-controls="suggestions" aria-label="Find a show" />}>
+          <main id="record" />
+        </PaneGrid>
+      );
+    }
+    render(<Probe />);
+    fireEvent.click(toggle());
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Find a show" }), { key: "Escape" });
+    expect(isOpen()).toBe(true);
+    // A handler that took the key (preventDefault) also keeps the list open.
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    event.preventDefault();
+    document.body.dispatchEvent(event);
+    expect(isOpen()).toBe(true);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(isOpen()).toBe(false);
+  });
+
+  it("keeps the list open when Escape comes from a search or text box (HSA-451)", () => {
+    render(<Panes />);
+    fireEvent.click(toggle());
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search the list" }), { key: "Escape" });
+    expect(isOpen()).toBe(true);
+  });
+
   it("closes on a click outside the list, and stays open on a click inside it", () => {
     render(<Panes />);
     fireEvent.click(toggle());

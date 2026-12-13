@@ -6,6 +6,7 @@ import { DeletedLine } from "@/components/admin/deleted-line";
 import { listHref, Pager } from "@/components/admin/list-controls";
 import { SWITCH_FORM_ID } from "@/components/admin/place-editor/switch-form-id";
 import { SwitchNamesForm } from "@/components/admin/place-editor/switch-names-form";
+import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { SearchForm } from "@/components/admin/search-form";
 import { ButtonLink, RecordLink, TextLink } from "@/components/admin/ui/components";
 import { ROW_CLASS } from "@/components/admin/ui/styles";
@@ -106,7 +107,7 @@ export function ShowListPane() {
   const list = data?.list ?? null;
 
   return (
-    <div className="flex flex-col gap-3 p-4">
+    <div className={`flex flex-col gap-3 p-4 ${currentId ? SAVE_BAR_ROOM : ""}`}>
       {data?.deleted ? <DeletedLine {...data.deleted} /> : null}
       <ButtonLink href="/admin/shows?new=1" variant="primary" className="self-start">
         + New show
