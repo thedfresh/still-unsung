@@ -74,10 +74,12 @@ interface RowProps {
   disabled?: boolean;
   /** More classes for the row, for example a draft's mark on its edge. */
   className?: string;
+  /** A body under the row's line, a whole line wide, always shown: a set's setlist rows. */
+  after?: ReactNode;
 }
 
 /** One row of a `RowList`. */
-export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "" }: RowProps) {
+export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after }: RowProps) {
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
   const detailsId = useId();
@@ -193,6 +195,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
         </>
       ) : null}
       {record.box}
+      {after ? <div className="w-full min-w-0 basis-full">{after}</div> : null}
     </li>
   );
 }

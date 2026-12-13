@@ -1,6 +1,6 @@
 "use client";
 
-import { EntryMenu as SharedEntryMenu } from "@/components/admin/record-panel/entry-menu";
+import { EntryMenu as SharedEntryMenu, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import type { MenuItem } from "@/components/admin/ui/row-menu";
 import type { PanelFields } from "@/lib/records/edit-types";
 import { pageOf, patchEntryPage } from "@/lib/shows/draft-entry-page";
@@ -37,19 +37,24 @@ export function EntryMenu({
   /** The entry's own actions before its panel (a passage covered: Move up, Move down; HSA-372). A new entry shows only these. */
   actions?: MenuItem[];
 }) {
-  const { pending, update } = useEditor();
+  const { pending } = useEditor();
+  const panel = useShowEntryPanel(entry, name, changesLabel, onPageChange);
   if (!entry || entry.removed || (entry.id === null && actions.length === 0)) return null;
+  return <SharedEntryMenu name={name} disabled={pending} actions={actions} panel={panel} />;
+}
+
+/**
+ * The record panel of a stored entry of the show, for its ⋯ menu: its notes, mentions and changes,
+ * then its record footer. Null for a new or removed entry. A `ListRow` takes it as its `panel`.
+ */
+export function useShowEntryPanel(entry: Entry | undefined, name: string, changesLabel = "Changes to this entry", onPageChange?: (patch: Partial<PanelFields>) => void): EntryPanel {
+  const { update } = useEditor();
+  if (!entry || entry.removed || entry.id === null) return null;
+  const onChange = onPageChange ?? ((patch: Partial<PanelFields>) => update((d) => patchEntryPage(d, entry.key, patch)));
   return (
-    <SharedEntryMenu
-      name={name}
-      disabled={pending}
-      actions={actions}
-      panel={entry.id === null ? null : () => (
-        <>
-          <ShowPanel recordKey={entry.key} name={name} changesLabel={changesLabel} />
-          <RecordFooter name={name} value={pageOf(entry)} onChange={onPageChange ?? ((patch) => update((d) => patchEntryPage(d, entry.key, patch)))} />
-        </>
-      )}
-    />
+    <>
+      <ShowPanel recordKey={entry.key} name={name} changesLabel={changesLabel} />
+      <RecordFooter name={name} value={pageOf(entry)} onChange={onChange} />
+    </>
   );
 }

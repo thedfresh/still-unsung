@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_CHOICE_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { isNewPerson, newPersonNamed } from "@/lib/people/new-person";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
@@ -26,28 +27,32 @@ import {
   picksOf,
 } from "@/lib/shows/draft-lineup";
 import { COUNTS_AS } from "@/lib/shows/draft-words";
-import type { ChangeKind } from "@/lib/shows/draft";
 import { adminHref } from "@/lib/record-links";
 import { CellChoice } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { markClass, MarkWord, MarkWords, proposedClass, SECTION_CARD, useEditor } from "./editor-context";
-import { EntryMenu } from "./entry-menu";
+import { useShowEntryPanel } from "./entry-menu";
+
+/** A lineup entry that is stored and stays: it has a cite mark and a record panel. */
+const storedEntry = (entry: DraftLineupEntry | undefined): DraftLineupEntry | undefined => (entry && entry.id !== null && !entry.removed ? entry : undefined);
 
 /**
- * The cite mark and the entry menu of one stored lineup entry. The mark cites the entry's own
- * record, where the Sources view reads it (HSA-346); the menu opens the entry's notes, mentions
- * and changes (HSA-352). `where` tells two entries of one person apart: "at set 2", "on Song".
+ * What a lineup line gives its `ListRow` for its stored entry: "Cite this row", which opens the
+ * cite mark of the entry's own record (HSA-346), and the entry's notes, mentions and changes
+ * (HSA-352). `where` tells two entries of one person apart: "at set 2", "on Song".
  */
-export function EntryCite({ entry, where }: { entry: DraftLineupEntry | undefined; where: string }) {
-  if (!entry || entry.id === null || entry.removed) return null;
-  const name = `${entry.personLabel} ${where}`;
-  return (
-    <>
-      <Cite recordKey={entry.key} name={name} aspect="SHOW_LINEUP" />
-      <EntryMenu entry={entry} name={name} />
-    </>
-  );
+function useEntryRow(entry: DraftLineupEntry | undefined, personName: string, where: string) {
+  const cite = useRef<CiteMarkHandle>(null);
+  const stored = storedEntry(entry);
+  const name = `${personName} ${where}`;
+  const panel = useShowEntryPanel(stored, name);
+  return {
+    name,
+    panel,
+    onCite: stored ? () => cite.current?.cite() : undefined,
+    mark: stored ? <Cite recordKey={stored.key} name={name} aspect="SHOW_LINEUP" handle={cite} /> : null,
+  };
 }
 
 /** "show", "set" or "song": the level a line is on, for its words. */
@@ -108,10 +113,10 @@ function PersonName({ id, name, struck }: { id: number; name: string; struck: bo
 /**
  * One person the level brings without typing them: a band member, or someone a song inherits
  * from the show or its set. One line: the person, what they play, sings, counts as, how sure,
- * present or absent, and the entry's cite mark and menu once stored (HSA-354). A first change of
- * a fact makes an entry of the same shape a guest has; "Clear" takes the entry away.
+ * present or absent, and the entry's cite mark once stored (HSA-354). A first change of a fact
+ * makes an entry of the same shape a guest has; "Clear" in the row's ⋯ takes the entry away.
  */
-export function PersonLine({ level, person, noun, where }: { level: LineupLevel; person: { id: number; name: string }; noun: Noun; where: string }) {
+export function PersonLine({ level, person, noun, where, index, count }: { level: LineupLevel; person: { id: number; name: string }; noun: Noun; where: string; index: number; count: number }) {
   const { doc, update, pending, marks, proposed, lineupBands } = useEditor();
   const entry = entryOfPerson(doc, level, person.id);
   const taken = entriesAt(doc, level).find((e) => e.personId === person.id && e.removed);
@@ -123,8 +128,21 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
   const offer = proposed.marks.get(entry?.key ?? taken?.key ?? "");
   // An entry that follows the defaults has no instruments of its own: the line shows the current ones.
   const picks = entry && !entry.follows ? entry.instruments : picksOf(defaults);
+  const row = useEntryRow(entry, person.name, where);
+  const clear = entry && !entry.absent ? [{ label: `Clear what is set for ${person.name} here`, onSelect: () => update((d) => removeEntry(d, level, entry.key)) }] : [];
   return (
-    <li className={`${LINE} ${markClass(mark === "removed" ? undefined : mark)} ${proposedClass(offer, mark === "removed" ? undefined : mark)} pl-1`}>
+    <ListRow
+      rowKey={`person-${person.id}`}
+      name={row.name}
+      index={index}
+      count={count}
+      disabled={pending}
+      className={`${markClass(mark === "removed" ? undefined : mark)} ${proposedClass(offer, mark === "removed" ? undefined : mark)}`}
+      actions={clear}
+      onCite={row.onCite}
+      panel={row.panel}
+    >
+      <span className={LINE}>
       <PersonName id={person.id} name={person.name} struck={absent} />
       {absent ? <span>{absentWords(noun, false).toLowerCase()}</span> : <Plays name={person.name} picks={picks} stored={entry?.stored ?? []} startOpen={false} onChange={(instruments) => set({ instruments })} />}
       <Facts
@@ -137,53 +155,59 @@ export function PersonLine({ level, person, noun, where }: { level: LineupLevel;
       <button type="button" disabled={pending} aria-pressed={absent} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => toggleAbsent(d, level, who))}>
         {`${absentWords(noun, absent)}: ${person.name}`}
       </button>
-      {entry && !entry.absent ? <IconAction icon="remove" words={`Clear what is set for ${person.name} here`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} /> : null}
       {!entry && taken && !taken.absent ? (
         <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, taken.key, false))}>
           Keep {person.name} at this {noun}
         </button>
       ) : null}
-      <LineEnd entry={entry} where={where} marks={[mark, offer]} />
-    </li>
+      {row.mark}
+      <MarkWords draft={mark} proposed={offer} />
+      </span>
+    </ListRow>
   );
 }
 
-/** The end of a person's line: the entry's cite mark and menu, then the draft's and the proposal's marks (HSA-232). */
-function LineEnd({ entry, where, marks }: { entry: DraftLineupEntry | undefined; where: string; marks: [ChangeKind | undefined, ChangeKind | undefined] }) {
-  return (
-    <>
-      <EntryCite entry={entry} where={where} />
-      <MarkWords draft={marks[0]} proposed={marks[1]} />
-    </>
-  );
-}
-
-/** One guest of the show, a set or a song: the same line, with Remove. A removed stored guest can be put back. */
-export function GuestLine({ level, entry, noun, where }: { level: LineupLevel; entry: DraftLineupEntry; noun: Noun; where: string }) {
+/** One guest of the show, a set or a song: the same line, with Delete in its ⋯. A removed stored guest can be put back. */
+export function GuestLine({ level, entry, noun, where, index, count }: { level: LineupLevel; entry: DraftLineupEntry; noun: Noun; where: string; index: number; count: number }) {
   const { update, marks, proposed, pending } = useEditor();
   const name = entry.personLabel;
   const mark = marks.get(entry.key);
   const offer = proposed.marks.get(entry.key);
+  const row = useEntryRow(entry, name, where);
   if (entry.removed) {
     return (
-      <li className={`${LINE} ${markClass(mark ?? "removed")} pl-1`}>
-        <span className="line-through">{name}</span>
-        <MarkWord kind={mark ?? "removed"} />
-        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key, false))}>
-          Keep {name} at this {noun}
-        </button>
-      </li>
+      <ListRow rowKey={entry.key} name={row.name} index={index} count={count} className={markClass(mark ?? "removed")}>
+        <span className={LINE}>
+          <span className="line-through">{name}</span>
+          <MarkWord kind={mark ?? "removed"} />
+          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key, false))}>
+            Keep {name} at this {noun}
+          </button>
+        </span>
+      </ListRow>
     );
   }
   const set = (facts: LineupFacts) => update((d) => patchEntry(d, level, entry.key, facts));
   return (
-    <li className={`${LINE} ${markClass(mark)} ${proposedClass(offer, mark)} pl-1`}>
-      <PersonName id={entry.personId} name={name} struck={false} />
-      <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
-      <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
-      <IconAction icon="remove" words={`Remove ${name}`} disabled={pending} onClick={() => update((d) => removeEntry(d, level, entry.key))} />
-      <LineEnd entry={entry} where={where} marks={[mark, offer]} />
-    </li>
+    <ListRow
+      rowKey={entry.key}
+      name={row.name}
+      index={index}
+      count={count}
+      disabled={pending}
+      className={`${markClass(mark)} ${proposedClass(offer, mark)}`}
+      onCite={row.onCite}
+      panel={row.panel}
+      onDelete={() => update((d) => removeEntry(d, level, entry.key))}
+    >
+      <span className={LINE}>
+        <PersonName id={entry.personId} name={name} struck={false} />
+        <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
+        <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
+        {row.mark}
+        <MarkWords draft={mark} proposed={offer} />
+      </span>
+    </ListRow>
   );
 }
 
@@ -216,11 +240,11 @@ function Members({ level, band, bandId, people, noun, where }: MembersProps) {
         )}
       </p>
       {people.length === 0 ? null : (
-        <ul className="flex flex-col gap-2">
-          {people.map((person) => (
-            <PersonLine key={person.id} level={level} person={person} noun={noun} where={where} />
+        <RowList label={`Members ${where}`}>
+          {people.map((person, index) => (
+            <PersonLine key={person.id} level={level} person={person} noun={noun} where={where} index={index} count={people.length} />
           ))}
-        </ul>
+        </RowList>
       )}
     </div>
   );
@@ -269,11 +293,11 @@ function LineupControls({ level, bandId, noun, where }: { level: LineupLevel; ba
       <Members level={level} band={band} bandId={bandId} people={people} noun={noun} where={where} />
       <h4 className="font-semibold">Also at this {noun}</h4>
       {guests.length === 0 ? <p>No one else is recorded at this {noun}.</p> : null}
-      <ul className="flex flex-col gap-2">
-        {guests.map((entry) => (
-          <GuestLine key={entry.key} level={level} entry={entry} noun={noun} where={where} />
+      <RowList label={`Also ${where}`}>
+        {guests.map((entry, index) => (
+          <GuestLine key={entry.key} level={level} entry={entry} noun={noun} where={where} index={index} count={guests.length} />
         ))}
-      </ul>
+      </RowList>
       <GuestPicker level={level} noun={noun} />
     </div>
   );
