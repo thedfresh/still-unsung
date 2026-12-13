@@ -100,7 +100,7 @@ describe("buildSourceEdits", () => {
 
   it("saves the creators in the draft's order: a moved creator and every creator after it take new positions in place", () => {
     const creator = (id: number, name: string) => ({ key: `creator-${id}`, id, rev: 1, removed: false, name, creatorType: "author", personId: null, personLabel: "", position: id });
-    const base = { ...baseDraft(), creators: [creator(1, "A. Writer"), creator(2, "B. Writer"), creator(3, "C. Writer")] };
+    const base: SourceDraft = { ...baseDraft(), creators: [creator(1, "A. Writer"), creator(2, "B. Writer"), creator(3, "C. Writer")] };
     const draft = structuredClone(base);
     // C moves up above B: A stays, C stays at position 3, B moves after it. No row is made again.
     draft.creators = [draft.creators[0], draft.creators[2], draft.creators[1]];
