@@ -3,13 +3,15 @@
 import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
+import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 
 /**
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
  * notes, mentions, contents, bill, lineup. A row has a line of its main fields, a one-line summary
  * that opens the row's other fields in place (one row open at a time), and one ⋯ keyboard menu:
- * Move up, Move down, Cite this row, Delete in red. Where order matters, a drag handle and
+ * Move up, Move down, the row's own actions, Cite this row, its notes, mentions and changes, Delete
+ * in red. Where order matters, a drag handle and
  * Alt+↑/↓ move the row; no field holds a typed order number.
  */
 
@@ -58,8 +60,12 @@ interface RowProps {
   refused?: boolean;
   /** Where order matters: moves the row to an index. */
   onMove?: (to: number) => void;
+  /** The row's own actions, after Move: a lyric place's Split, a set's Join. */
+  actions?: MenuItem[];
   /** Opens the cite form for this row. */
   onCite?: () => void;
+  /** The row's record panel (notes, mentions and changes), for a stored row: the menu opens it under the row. */
+  panel?: EntryPanel;
   /** Deletes the row. */
   onDelete?: () => void;
   /** Why the row cannot be deleted. It shows beside the ⋯ instead of Delete. */
@@ -71,13 +77,14 @@ interface RowProps {
 }
 
 /** One row of a `RowList`. */
-export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, onCite, onDelete, blocked, disabled, className = "" }: RowProps) {
+export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "" }: RowProps) {
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
-  const panel = useId();
+  const detailsId = useId();
   const [dragging, setDragging] = useState(false);
   const summaryButton = useRef<HTMLButtonElement>(null);
   const handle = useRef<HTMLSpanElement>(null);
+  const record = useEntryPanel(name, panel);
   // Only a new refusal opens the row, not each render, so the row can be closed while the refusal
   // stands. The state adjusts while rendering. Each refused row opens, not only one.
   const refusal = useContext(SaveRefusal);
@@ -99,7 +106,9 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
     if (index > 0) items.push({ label: "Move up", onSelect: () => onMove(index - 1) });
     if (index < count - 1) items.push({ label: "Move down", onSelect: () => onMove(index + 1) });
   }
+  items.push(...actions);
   if (onCite) items.push({ label: "Cite this row", onSelect: onCite });
+  items.push(...record.items);
   if (onDelete && !blocked)
     items.push({
       label: "Delete",
@@ -163,7 +172,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
-        {items.length > 0 ? <MoreMenu name={name} items={items} disabled={disabled} /> : null}
+        {items.length > 0 ? <MoreMenu name={name} items={items} disabled={disabled} buttonRef={record.button} /> : null}
       </span>
       {details ? (
         <>
@@ -172,17 +181,18 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
             type="button"
             className="w-full min-w-0 text-left text-small text-muted underline-offset-2 hover:text-ink hover:underline"
             aria-expanded={open}
-            aria-controls={panel}
+            aria-controls={detailsId}
             aria-label={`Details of ${name}`}
             onClick={toggle}
           >
             {summary === "" ? "Details" : summary}
           </button>
-          <div id={panel} hidden={!open} className="flex w-full min-w-0 basis-full flex-col gap-3 border-t border-line pt-3">
+          <div id={detailsId} hidden={!open} className="flex w-full min-w-0 basis-full flex-col gap-3 border-t border-line pt-3">
             {open ? details : null}
           </div>
         </>
       ) : null}
+      {record.box}
     </li>
   );
 }

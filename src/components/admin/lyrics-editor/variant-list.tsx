@@ -22,7 +22,8 @@ import {
   variantsOf,
   variantVersionChoices,
 } from "@/lib/lyrics/draft-variants";
-import { AddButton, DeleteWithReason, VersionOptions } from "./lyric-controls";
+import { ListButton } from "@/components/admin/record-editor/controls";
+import { DeleteWithReason, VersionOptions } from "./lyric-controls";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { PromoteBar, PromoteTick, type PromoteTicking } from "./promote-ticks";
 import { recordCiteProps, type VersionProps } from "./version-cite";
@@ -182,9 +183,9 @@ export function VariantList({ promote, ...props }: VersionProps & { open: Varian
           );
         })}
       </ul>
-      <AddButton
-        label="+ Declare a variant"
-        locked={locked}
+      <ListButton
+        label="Declare a variant"
+        disabled={locked}
         onClick={() => {
           // One call: the new variant's key and the draft that holds it.
           const made = declareVariant(draft.doc, version.key);

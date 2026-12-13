@@ -3,13 +3,14 @@
 import { useId } from "react";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { Segmented } from "@/components/admin/ui/compact";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListButton } from "@/components/admin/record-editor/controls";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { versionName, type PassageChange, type VariantDraft, type VariantPassageDraft } from "@/lib/lyrics/draft";
 import { linesOf, passageName, patchPassage } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, patchVariantPassage, removeVariantPassage, variantName } from "@/lib/lyrics/draft-variants";
-import { AddButton, PassageSelect } from "./lyric-controls";
+import { PassageSelect } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
 
 type LineProps = Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft; line: VariantPassageDraft; number: number };
@@ -54,14 +55,12 @@ function NewPassageLabel({ draft, passageKey, label, number, variant }: Pick<Lin
   );
 }
 
-/** One passage the variant changes: the passage, how (changed, added, left out), its words, and ×. */
-function PassageLine(props: LineProps) {
-  const { draft, variant, line, number, marks, locked } = props;
+/** One passage the variant changes: the passage, how (changed, added, left out), its words, and the ⋯ with Delete. */
+function PassageLine(props: LineProps & { count: number }) {
+  const { draft, variant, line, number, count, marks, locked } = props;
   const wordsId = useId();
-  const passage = draft.doc.passages.find((p) => p.key === line.passageKey);
-  const name = passage ? passageName(passage, draft.relabels) : `line ${number}`;
   return (
-    <li className="flex flex-wrap items-start gap-2 border-b border-line py-2" aria-label={`Line ${number}: ${name}`}>
+    <ListRow rowKey={line.key} name={`line ${number} of ${variantName(variant)}`} index={number - 1} count={count} disabled={locked} onDelete={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))}>
       <LinePassage {...props} />
       <Segmented label="How" options={PASSAGE_CHANGE_OPTIONS} value={line.change} onChange={(v) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { change: v as PassageChange }))} />
       <span className="flex min-w-48 flex-1 flex-col">
@@ -84,8 +83,7 @@ function PassageLine(props: LineProps) {
         )}
       </span>
       <MarkWord kind={marks.get(line.key)} />
-      <IconAction icon="remove" words={`Remove ${name} from ${variantName(variant)}`} disabled={locked} onClick={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))} />
-    </li>
+    </ListRow>
   );
 }
 
@@ -95,14 +93,14 @@ export function VariantPassages(props: Pick<VersionProps, "draft" | "marks" | "l
   return (
     <div className="flex flex-col gap-1">
       {variant.passages.length === 0 ? <p className={HINT_CLASS}>No passage yet.</p> : null}
-      <ol aria-label={`Passages ${variantName(variant)} changes`} className="flex flex-col">
+      <RowList label={`Passages ${variantName(variant)} changes`}>
         {variant.passages.map((line, i) => (
-          <PassageLine key={line.key} {...props} line={line} number={i + 1} />
+          <PassageLine key={line.key} {...props} line={line} number={i + 1} count={variant.passages.length} />
         ))}
-      </ol>
-      <AddButton
-        label="+ Add a passage it changes"
-        locked={locked}
+      </RowList>
+      <ListButton
+        label="Add a passage it changes"
+        disabled={locked}
         hint={`"Added" may pick a passage the version does not sing, or make a new one. The words are private.`}
         onClick={() => draft.update((d) => addVariantPassage(d, variant.key).doc)}
       />

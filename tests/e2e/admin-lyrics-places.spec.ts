@@ -19,7 +19,8 @@ test.describe("the lyric page's places", () => {
     const words = (n: number) => page.getByRole("textbox", { name: new RegExp(`^Words of (.*, )?part ${n} of `) });
     await expect(words(1)).toHaveValue("line one of verse 1");
 
-    await words(1).focus();
+    // Alt ↓ moves a row from its drag handle; in the words box the keys stay the box's (HSA-512).
+    await page.getByRole("img", { name: /^Drag (.*, )?part 1 of / }).focus();
     await page.keyboard.press("Alt+ArrowDown");
     await expect(words(2)).toHaveValue("line one of verse 1");
 

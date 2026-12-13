@@ -1,17 +1,16 @@
 "use client";
 
-import { useId, useState, type DragEvent } from "react";
-import { altMoveKeys } from "@/components/admin/ui/alt-move";
+import { useId, useState } from "react";
 import { MarkWord } from "@/components/admin/drafts/marks";
-import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { LyricRecordPanel } from "./lyric-record-panel";
-import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { partWords } from "@/lib/data/wording/passages";
 import { versionName, type PlaceDraft } from "@/lib/lyrics/draft";
-import { addPassage, insertPlace, joinPlaces, linesOf, movePlace, movePlaceTo, otherPlacesOf, passageName, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
-import { AddButton, PassageSelect } from "./lyric-controls";
+import { addPassage, insertPlace, joinPlaces, linesOf, movePlaceTo, otherPlacesOf, passageName, patchPlace, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
+import { PassageSelect } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
 
 type PlaceProps = VersionProps & { place: PlaceDraft; number: number; count: number };
@@ -117,47 +116,43 @@ function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void 
   );
 }
 
-/** The drag data type of a place, so a drop of other text is left to the words box. */
-const PLACE_DRAG_TYPE = "application/x-lyric-place";
-
-/** One place: its number, passage, words, "starts a printed stanza", × and the shared entry ⋯. Alt ↑ and Alt ↓ move it. */
-function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
-  const { draft, data, version, place, number, count, marks, locked, onDrop } = props;
+/**
+ * One place on the one row pattern (HSA-512): its number, passage, words and "starts a printed
+ * stanza". Its ⋯ holds Move, Insert, Split, Join, its notes, mentions and changes, and Delete. The
+ * handle and Alt ↑ and Alt ↓ move it.
+ */
+function PlaceRow(props: PlaceProps) {
+  const { draft, data, version, place, number, count, marks, locked } = props;
   const [splitting, setSplitting] = useState(false);
   const wordsId = useId();
   const part = partOf(props);
   const name = `${part} of ${versionName(version)}`;
-  const move = (step: -1 | 1) => draft.update((d) => movePlace(d, version.key, place.key, step));
-  const onKey = altMoveKeys(move, locked);
   const actions = [
     { label: "Insert a place below", onSelect: () => draft.update((d) => insertPlace(d, version.key, place.key).doc) },
-    ...(number > 1 ? [{ label: "Move up (Alt ↑)", onSelect: () => move(-1) }] : []),
-    ...(number < count ? [{ label: "Move down (Alt ↓)", onSelect: () => move(1) }] : []),
     { label: "Split into two passages…", onSelect: () => setSplitting(true) },
     ...(number < count ? [{ label: "Join with the next place", onSelect: () => draft.update((d) => joinPlaces(d, version.key, place.key, data.passages)) }] : []),
   ];
   const stored = place.id !== null && draft.doc.panels[place.key];
   return (
-    <li
-      className="group/row flex flex-wrap items-start gap-2 border-b border-line py-2"
-      data-place={number}
-      onKeyDown={onKey}
-      onDragOver={(e: DragEvent) => {
-        if (!locked && e.dataTransfer.types.includes(PLACE_DRAG_TYPE)) e.preventDefault();
-      }}
-      onDrop={(e: DragEvent) => {
-        // Only a dragged place is handled; text dropped into the words box keeps its own drop.
-        if (locked || !e.dataTransfer.types.includes(PLACE_DRAG_TYPE)) return;
-        e.preventDefault();
-        onDrop(e.dataTransfer.getData(PLACE_DRAG_TYPE));
-      }}
+    <ListRow
+      rowKey={place.key}
+      name={name}
+      index={number - 1}
+      count={count}
+      disabled={locked}
+      onMove={locked ? undefined : (to) => draft.update((d) => movePlaceTo(d, version.key, place.key, to))}
+      actions={actions}
+      onDelete={() => draft.update((d) => removePlace(d, version.key, place.key))}
+      panel={
+        stored ? (
+          <>
+            <LyricRecordPanel data={data} draft={draft} recordKey={place.key} name={name} changesHeading="Changes to this place" marks={marks} locked={locked} />
+            <RecordFooter name={name} value={place} pending={locked} onChange={(patch) => draft.update((d) => patchPlace(d, version.key, place.key, patch))} />
+          </>
+        ) : null
+      }
     >
-      <span
-        draggable={!locked}
-        onDragStart={(e: DragEvent) => e.dataTransfer.setData(PLACE_DRAG_TYPE, place.key)}
-        className="w-8 cursor-grab text-right text-small text-muted"
-        title={`Drag to move ${part}, or use Alt ↑ and Alt ↓`}
-      >
+      <span className="w-6 self-center text-right text-small text-muted" data-place={number}>
         {number}
       </span>
       <PassagePicker {...props} />
@@ -172,28 +167,12 @@ function PlaceRow(props: PlaceProps & { onDrop: (key: string) => void }) {
         Starts a printed stanza
       </label>
       <MarkWord kind={marks.get(place.key)} />
-      <IconAction icon="remove" words={`Remove ${part}`} disabled={locked} onClick={() => draft.update((d) => removePlace(d, version.key, place.key))} />
-      <EntryMenu
-        name={name}
-        disabled={locked}
-        actions={actions}
-        panel={
-          stored
-            ? (
-                <>
-                  <LyricRecordPanel data={data} draft={draft} recordKey={place.key} name={name} changesHeading="Changes to this place" marks={marks} locked={locked} />
-                  <RecordFooter name={name} value={place} pending={locked} onChange={(patch) => draft.update((d) => patchPlace(d, version.key, place.key, patch))} />
-                </>
-              )
-            : null
-        }
-      />
       {splitting ? (
         <div className="basis-full">
           <SplitForm props={props} onClose={() => setSplitting(false)} />
         </div>
       ) : null}
-    </li>
+    </ListRow>
   );
 }
 
@@ -208,14 +187,14 @@ export function VersionPlaces(props: VersionProps) {
   return (
     <div className="flex flex-col gap-1">
       {count === 0 ? <p className={HINT_CLASS}>No places yet.</p> : null}
-      <ol aria-label={`Places of ${versionName(version)}`} className="flex flex-col">
+      <RowList label={`Places of ${versionName(version)}`} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
         {version.places.map((place, i) => (
-          <PlaceRow key={place.key} {...props} place={place} number={i + 1} count={count} onDrop={(key) => draft.update((d) => movePlaceTo(d, version.key, key, i))} />
+          <PlaceRow key={place.key} {...props} place={place} number={i + 1} count={count} />
         ))}
-      </ol>
-      <AddButton
-        label="+ Add a place"
-        locked={locked}
+      </RowList>
+      <ListButton
+        label="Add a place"
+        disabled={locked}
         hint="Picking a passage that is already listed is how a place repeats it."
         onClick={() => draft.update((d) => insertPlace(d, version.key, version.places.at(-1)?.key ?? null).doc)}
       />

@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { IconAction } from "@/components/admin/ui/icon-action";
-import { COMPACT_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { COMPACT_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import { versionName, type VersionDraft } from "@/lib/lyrics/draft";
 
@@ -62,22 +62,6 @@ export function DeleteWithReason({ words, label, refusal, locked, onDelete, chil
         </div>
       ) : null}
     </>
-  );
-}
-
-/** A "+ Add …" text button at the foot of a list, with an optional hint beside it. */
-export function AddButton({ label, locked, onClick, hint }: { label: string; locked: boolean; onClick: () => void; hint?: string }) {
-  const button = (
-    <button type="button" disabled={locked} className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onClick}>
-      {label}
-    </button>
-  );
-  if (!hint) return button;
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      {button}
-      <span className={HINT_CLASS}>{hint}</span>
-    </span>
   );
 }
 

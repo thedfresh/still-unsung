@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { Choice, DateText } from "@/lib/records/edit-types";
@@ -64,13 +64,24 @@ export function CheckField({ label, checked, onChange, compact = false, disabled
   );
 }
 
-/** The quiet "+ Add a <thing>" button at the end of a list. `disabled` while a save runs. */
-export function ListButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
-  return (
-    <button type="button" disabled={disabled} className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onClick}>
+/**
+ * The quiet "+ Add a <thing>" button at the end of a list. `disabled` while a save runs. `hint`
+ * shows beside it; `words` replaces its accessible name when the label alone is not enough.
+ */
+export function ListButton({ label, onClick, disabled, hint, id, words }: { label: string; onClick: () => void; disabled?: boolean; hint?: string; id?: string; words?: string }) {
+  const button = (
+    <button type="button" id={id} aria-label={words} disabled={disabled} className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onClick}>
       <span aria-hidden="true">+&nbsp;</span>
       {label}
     </button>
+  );
+  if (!hint) return button;
+  // A hint beside the button: what the new row may hold.
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {button}
+      <span className={HINT_CLASS}>{hint}</span>
+    </span>
   );
 }
 

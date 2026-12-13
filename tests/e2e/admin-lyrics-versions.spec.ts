@@ -21,7 +21,7 @@ test.describe("the lyric page", () => {
     await page.getByRole("navigation", { name: "Work or lyrics" }).getByRole("link", { name: "Lyrics", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Lyrics of ${work.title}`);
 
-    await page.getByRole("button", { name: "+ Add a version of the words" }).click();
+    await page.getByRole("button", { name: "Add a version of the words" }).click();
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Sung text");
     await page.getByRole("radio", { name: "Show Sung text by default" }).check();
     await page.getByRole("button", { name: /^Review and save \(\d+\)$/ }).click();

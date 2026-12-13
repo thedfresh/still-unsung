@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -98,9 +99,7 @@ function WordsTakenFrom({ choices, setChoices, locked, recordings }: PromoteStep
           </button>
         </div>
       ) : (
-        <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} disabled={locked || free.length === 0} onClick={() => setAdding(true)}>
-          + Cite a show or recording
-        </button>
+        <ListButton label="Cite a show or recording" disabled={locked || free.length === 0} onClick={() => setAdding(true)} />
       )}
     </Band>
   );

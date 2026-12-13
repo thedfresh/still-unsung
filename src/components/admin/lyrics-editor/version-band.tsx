@@ -8,8 +8,9 @@ import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
-import { IconAction } from "@/components/admin/ui/icon-action";
-import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { TrashIcon } from "@/components/admin/ui/icon-action";
+import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { VERSION_OF_OPTIONS } from "@/lib/data/wording/passages";
 import { deleteRefusal, patchVersion, removeVersion, restoreVersion, versionName, type VersionFields } from "@/lib/lyrics/draft";
@@ -24,54 +25,17 @@ import { Band } from "./lyric-controls";
 /** The version's ⋯: cite the whole version, and delete it. Delete waits, with its reason, while a row, place or variant uses it. */
 function VersionMenu(props: VersionProps & { onCite: () => void }) {
   const { draft, version, data, locked, onCite } = props;
-  const [open, setOpen] = useState(false);
-  const menuId = useId();
-  const reasonId = useId();
   const name = versionName(version);
   const refusal = version.id === null ? null : deleteRefusal(data.versions.find((v) => v.id === version.id)?.uses);
+  // A citation hangs from a saved record, so a new version has no "Cite" until its save.
+  const items: MenuItem[] = [];
+  if (version.id !== null) items.push({ label: "Cite the whole version…", onSelect: onCite });
+  if (refusal === null) items.push({ label: "Delete", onSelect: () => draft.update((d) => removeVersion(d, version.key)), danger: { icon: <TrashIcon /> } });
   return (
-    <div className="relative ml-auto">
-      <button type="button" aria-expanded={open} aria-controls={menuId} aria-label={`More for version ${name}`} className={`${TEXT_BUTTON_CLASS} no-underline`} disabled={locked} onClick={() => setOpen((o) => !o)}>
-        ⋯
-      </button>
-      {open ? (
-        <div id={menuId} className="absolute right-0 z-20 mt-1 flex w-72 flex-col gap-2 rounded-card border-2 border-ink bg-paper p-2 shadow-card">
-          {version.id === null ? (
-            <p className={HINT_CLASS}>Save the version first: a citation hangs from a saved record.</p>
-          ) : (
-            <button
-              type="button"
-              className={`${TEXT_BUTTON_CLASS} self-start`}
-              onClick={() => {
-                setOpen(false);
-                onCite();
-              }}
-            >
-              Cite the whole version…
-            </button>
-          )}
-          <span className="flex items-center gap-2">
-            <IconAction icon="delete"
-              words={`Delete version ${name}`}
-              disabled={refusal !== null || locked}
-              reasonId={refusal ? reasonId : undefined}
-              onClick={() => {
-                setOpen(false);
-                draft.update((d) => removeVersion(d, version.key));
-              }}
-            />
-            <span aria-hidden="true" className="text-small">
-              Delete version
-            </span>
-          </span>
-          {refusal ? (
-            <p id={reasonId} className={HINT_CLASS}>
-              {refusal}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-    </div>
+    <span className="ml-auto flex items-center gap-2">
+      {refusal ? <span className="max-w-64 text-small text-muted">{refusal}</span> : null}
+      {items.length > 0 ? <MoreMenu name={`version ${name}`} items={items} disabled={locked} /> : null}
+    </span>
   );
 }
 
