@@ -1,4 +1,4 @@
-import { draftOfData, type Change, type DraftDoc } from "./draft";
+import { draftOfData, type Change, type DraftDoc, type DraftSet } from "./draft";
 import { allLineup, type DraftLineupEntry } from "./draft-lineup";
 import { isNewRecord, NEW_RECORD_ID } from "@/lib/records/new-records";
 import { settleNewRecords } from "./draft-show";
@@ -75,6 +75,16 @@ function rebaseLyrics(work: DraftDoc, stored: DraftDoc, savedPassages: ShowEditD
         newPassages: lyrics.newPassages.filter((p) => !passageOf.has(p.key)),
       },
   };
+}
+
+/**
+ * A set's band after a save (HSA-513). A set that saved takes the stored band, so a new band made
+ * with it is the stored one now. An unsaved set that names the show's new band, saved with the
+ * show (`savedBand`), points at it too.
+ */
+function settleSetBand(set: DraftSet, saved: DraftSet | undefined, savedBand: number | null): DraftSet["band"] {
+  if (saved) return saved.band;
+  return savedBand !== null && set.band?.id === NEW_RECORD_ID ? { ...set.band, id: savedBand } : set.band;
 }
 
 /**
@@ -170,10 +180,7 @@ export function rebaseAfterSave(
         return s ? { ...g, ...made, ...parts, key: s.key, id: s.id, rev: s.rev } : { ...g, ...parts };
       });
       const s = ticked.has(set.key) ? storedSets.get(remap(set.key)!) : undefined;
-      const lineup = rebaseLineup(set.lineup);
-      // A new band saved with its set: the set now points at the stored band. An unsaved set that
-      // names the show's new band, saved with the show, points at it too.
-      const band = s ? s.band : savedBand !== null && set.band?.id === NEW_RECORD_ID ? { ...set.band, id: savedBand } : set.band;
+      const [lineup, band] = [rebaseLineup(set.lineup), settleSetBand(set, s, savedBand)];
       return s ? { ...set, key: s.key, id: s.id, rev: s.rev, position: s.position, band, segments, lineup } : { ...set, band, segments, lineup };
     }),
     lineup: rebaseLineup(work.lineup),
