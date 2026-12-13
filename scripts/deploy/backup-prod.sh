@@ -8,6 +8,7 @@
 #   manual   the default: the release gate (ci-gate.sh) and a backup by hand before a bulk
 #            change. Kept 90 days.
 #
+# After each checked upload it writes the time to <root>/state/last-backup (HSA-509).
 # Reads the database from <root>/env and the Dropbox settings (RCLONE_CONFIG_DROPBOX_*) from
 # <root>/backup.env. Holds no secrets. A release run shows this output in public, so it prints
 # only file names, sizes and results; error details go to <root>/state/backup.log.
@@ -60,6 +61,12 @@ rc copyto "$FILE" "$REMOTE$KIND/$NAME"
 REMOTE_SIZE="$(rc size --json "$REMOTE$KIND/$NAME" | grep -o '"bytes":[0-9]*' | cut -d: -f2)"
 [ "$REMOTE_SIZE" = "$SIZE" ]
 log "OK $KIND/$NAME, $SIZE bytes, $TABLES tables"
+
+# The time of this checked upload, for the health endpoint (BACKUP_STAMP_FILE) and the
+# "Backup watch" workflow (HSA-509). Written whole, so a reader never sees half a line.
+STAMP="$ROOT/state/last-backup"
+date -u +%FT%TZ > "$STAMP.tmp"
+mv -f "$STAMP.tmp" "$STAMP"
 
 # 3. Keep the first hourly copy of each UTC day as the daily copy.
 if [ "$KIND" = hourly ]; then
