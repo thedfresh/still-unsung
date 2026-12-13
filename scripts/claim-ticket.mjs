@@ -11,14 +11,9 @@
 //
 // Needs: JIRA_EMAIL, JIRA_TOKEN, TICKET. Optional: JIRA_SITE, MCP_URL, DRY_RUN=true (check, but do
 // not move).
-import { connectJira, payload } from "./jira-mcp.mjs";
+import { connectJira, payload, stopRun as stop } from "./jira-mcp.mjs";
 
 const { JIRA_EMAIL, JIRA_TOKEN, TICKET, JIRA_SITE = "dfresh.atlassian.net", MCP_URL, DRY_RUN = "" } = process.env;
-
-const stop = (message) => {
-  console.log(`::error::${message}`);
-  process.exit(1);
-};
 
 for (const [name, value] of Object.entries({ JIRA_EMAIL, JIRA_TOKEN, TICKET })) {
   if (!value) stop(`claim-ticket: ${name} is not set`);
@@ -48,7 +43,7 @@ try {
     process.exit(0);
   }
 
-  await tool("transitionJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: TICKET, transitionName: "In Progress" });
+  await tool("transitionJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: TICKET, targetStatus: { name: "In Progress" } });
   const now = payload(await tool("getJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: TICKET, fields: ["status"] })).fields?.status?.name;
   if (now !== "In Progress") stop(`claim-ticket: ${TICKET} did not move to In Progress (it is ${now ?? "unknown"}).`);
   console.log(`${TICKET} moved from Ready to In Progress.`);

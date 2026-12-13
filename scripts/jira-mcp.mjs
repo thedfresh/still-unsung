@@ -2,7 +2,7 @@
 //
 // The Claude Jira token is an MCP token: Jira's REST API rejects it (401) or treats the call as
 // anonymous (a search answers with no issues). So the workflow's scripts call Jira tools through
-// the same MCP server that Claude's own tools use. Used by scripts/claim-ticket.mjs and
+// the same MCP server that Claude's own tools use. Used by scripts/claim-ticket.mjs, scripts/close-merged-ticket.mjs and
 // scripts/next-ready-ticket.mjs.
 //
 // Needs: JIRA_EMAIL, JIRA_TOKEN. Optional: MCP_URL.
@@ -67,3 +67,9 @@ export async function connectJira({ email, token, url = "https://mcp.atlassian.c
 
 /** The answer's payload: tools wrap it in `data`, older answers in `issues.nodes`. */
 export const payload = (answer) => answer?.data ?? answer?.issues?.nodes?.[0] ?? answer;
+
+/** Prints a GitHub error annotation and stops the run with a failure. */
+export function stopRun(message) {
+  console.log(`::error::${message}`);
+  process.exit(1);
+}
