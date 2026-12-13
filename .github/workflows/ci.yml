@@ -18,7 +18,7 @@
 # src/app/, src/components/, any .tsx or .css file, public/, or the browser tests in tests/e2e/.
 # Every other change (infrastructure, scripts, schema, packages, config, src/lib/) skips them on
 # the pull request. A push to main runs them for any change but docs, so a page that a non-page
-# change broke shows up right after the merge, before staging refreshes and before a release
+# change broke shows up right after the merge, before a staging deploy and before a release
 # (a release needs a green run on main for its commit). (User, 2026-12-09.)
 #
 # The skips are job-level `if`s, not a path filter on the workflow: a workflow that never starts
