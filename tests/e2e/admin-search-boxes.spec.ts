@@ -6,7 +6,7 @@ import { entity } from "../support/show-builder";
 // HSA-406: an admin list narrows as you type and remembers its search. One smoke test (HSA-472). The
 // record picker is in `record-picker.test.tsx` (the options with "+ new" last, a pick, the chosen
 // record's display) and the drop-down's keys are in `combobox.test.tsx`. The list's stored search
-// is in `entity-list-pane.test.tsx`.
+// is in `entity-index.test.tsx`.
 // The public lists are in search-boxes.spec.ts. Invented data only.
 
 test("the box and the list agree after Back and after coming back by the address; × clears the search", async ({ page, context, baseURL }) => {

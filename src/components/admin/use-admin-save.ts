@@ -69,7 +69,7 @@ export function useAdminSave<I = SaveInput, R extends SaveResult = SaveResult>(
       const result = await action(input);
       if (result.ok && result.data.status === "saved") {
         router.refresh();
-        // The catalogue list beside the record reads again: a rename or a new record shows in it.
+        // An index that reads its list in this tab reads again: a rename or a new record shows in it.
         listChanged();
         onSaved?.(result.data as Extract<R, { status: "saved" }>);
         return;
