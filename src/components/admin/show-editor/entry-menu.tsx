@@ -44,14 +44,10 @@ export function EntryMenu({
       name={name}
       disabled={pending}
       actions={actions}
-      panel={entry.id === null ? null : (close) => (
+      panel={entry.id === null ? null : () => (
         <>
           <ShowPanel recordKey={entry.key} name={name} changesLabel={changesLabel} />
-          <RecordFooter name={name} value={pageOf(entry)} onChange={onPageChange ?? ((patch) => update((d) => patchEntryPage(d, entry.key, patch)))}>
-            <button type="button" className="underline" onClick={close}>
-              Close the notes, mentions and changes of {name}
-            </button>
-          </RecordFooter>
+          <RecordFooter name={name} value={pageOf(entry)} onChange={onPageChange ?? ((patch) => update((d) => patchEntryPage(d, entry.key, patch)))} />
         </>
       )}
     />

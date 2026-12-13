@@ -29,7 +29,10 @@ if (problem) {
   console.error(`open-pr: ${problem}`);
   process.exit(1);
 }
-const subject = execFileSync("git", ["log", "-1", "--format=%s"], { encoding: "utf8" }).trim();
+// A subject that starts with the ticket key already keeps it once: never "HSA-1: HSA-1: …".
+const subject = execFileSync("git", ["log", "-1", "--format=%s"], { encoding: "utf8" })
+  .trim()
+  .replace(new RegExp(`^${TICKET}:\\s*`), "");
 
 const response = await fetch(`https://api.github.com/repos/${GITHUB_REPOSITORY}/pulls`, {
   method: "POST",

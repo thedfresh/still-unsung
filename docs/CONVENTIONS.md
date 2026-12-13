@@ -134,6 +134,8 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Colour roles of the admin: the sand ground, white for what is edited, gold for Save only, one colour and tint for each state (doubt, unsaved, proposed, not public, delete, source in hand) | tokens in `src/app/globals.css`; `src/lib/colour-roles.ts`; shown on the admin design page (`src/components/admin/ui/facts-gallery.tsx`) | `src/app/colour-roles.test.ts` |
 | Cite popover: the one way the cite form opens, by a fact or from a ⋯ menu; the source in hand and its blue strip | `src/components/admin/citations/cite-popover.tsx`, `cite-mark.tsx`, `source-in-hand.tsx` | `src/components/admin/citations/cite-popover.test.tsx` |
 | Admin modal | `src/components/admin/ui/modal.tsx` | `tests/e2e/admin-modal.spec.ts` |
+| Close button of every pop-up box: place, size and label | `src/components/admin/ui/close-button.tsx` | `src/components/admin/ui/close-button.test.tsx` |
+| The text editor of page text and notes, the Public/Private switch, the `[[` suggestions and the check of links that match no record | `src/components/admin/ui/text-editor.tsx`, `text-editor-links.tsx`, `visibility-switch.tsx`; `src/lib/records/wikilink-text.ts`; `linkSuggestions` in `src/lib/data/text/suggest.ts`, `unmatchedLinks` in `src/lib/data/text/render.ts` | `src/components/admin/ui/text-editor.test.tsx`; `src/lib/records/wikilink-text.test.ts`; `tests/db/text-links.test.ts` |
 
 ## 1. Where code goes
 
@@ -277,6 +279,16 @@ ticket that builds the module. Before you write a decision about the data, find 
   (test: `tests/e2e/admin-person-band-editors.spec.ts`; review: R9)
 - An overlay that asks the curator to finish something is the shared `Modal`. A row's delete
   confirm stays inline beside its row. (test: `tests/e2e/admin-modal.spec.ts`)
+- Every box that opens over or beside the page (the cite popover, a flow panel, a record panel,
+  the modal, a drawer, and any other pop-up panel) has the one `CloseButton` in its top-right
+  corner: a 44 px target that reads "Close: <the box's title>". Escape closes the box too. A menu
+  is not a box: it closes on Escape or a choice and has no ×. A drawer's id is an exported
+  capitals constant that its button names in `aria-controls`. (test:
+  `src/components/admin/ui/close-button.test.tsx` reads every `role="dialog"` and every drawer of
+  the admin)
+- Page text, every note and the stored text of a source use the one `TextEditor`. Who sees a note
+  is the one `VisibilitySwitch` ("Private", "Public"); the record keeps its own visibility. (test:
+  `src/components/admin/ui/text-editor.test.tsx`)
 - A box that picks a record is the shared `Combobox`. A box that filters a list is a form with
   `useLiveForm`, so the address keeps every choice and the form works with no JavaScript. A list
   the browser filters with no request is the shared `InstantTable` (HSA-443): it keeps its state in

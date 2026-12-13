@@ -6,6 +6,7 @@ import { applyProposalAction, discardProposalAction, keepCopiedProposalAction, r
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { SaveProblems } from "@/components/admin/save-problems";
+import { BOX_TOP_CLASS, CloseButton } from "@/components/admin/ui/close-button";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
@@ -122,7 +123,8 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
     });
   };
   return (
-    <section id={PROPOSAL_DRAWER_ID} aria-labelledby="proposal-title" className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto rounded-card border-2 border-proposed bg-paper p-3">
+    <section id={PROPOSAL_DRAWER_ID} aria-labelledby="proposal-title" className={`${BOX_TOP_CLASS} flex max-h-[60vh] flex-col gap-3 overflow-y-auto rounded-card border-2 border-proposed bg-paper px-3 pb-3`}>
+      <CloseButton title="The agent's proposal" onClose={onClose} disabled={busy} />
       <div className="flex flex-wrap items-center gap-2">
         <h2 id="proposal-title" className="text-lg font-semibold">
           The agent&apos;s proposal{proposals.length > 1 ? ` (${index + 1} of ${proposals.length})` : ""}
@@ -182,9 +184,6 @@ export function ProposalDrawer({ showId, proposals, index, onIndex, unsaved, onA
         </button>
         <button type="button" disabled={busy} className={BUTTON_CLASS.danger} onClick={discard}>
           {discarding ? "Discarding…" : "Discard this proposal"}
-        </button>
-        <button type="button" disabled={busy} className={BUTTON_CLASS.secondary} onClick={onClose}>
-          Close
         </button>
       </div>
     </section>

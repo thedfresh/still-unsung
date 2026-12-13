@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { PageTextField } from "@/components/admin/record-editor/panel-text";
+import { PAGE_TEXT_HINT } from "@/components/admin/record-editor/panel-text";
+import { TextEditor } from "@/components/admin/ui/text-editor";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { PanelFields } from "@/lib/records/edit-types";
 
@@ -20,7 +21,7 @@ export interface RecordFooterProps {
  * The record footer (HSA-351) of a record of the show editor: the show, a set, the opened row,
  * and (HSA-358) a bill row, a lineup entry, a singer entry and a mention in their record panel.
  * One line with the "Public" check box and "+ Page text", which opens the record's Markdown page
- * text with its preview (the shared `PageTextField`). A record with page text opens with the text
+ * text with its preview (the shared `TextEditor`). A record with page text opens with the text
  * shown. Every change goes into the draft; the review lists it and the save writes it.
  */
 export function RecordFooter({ name, value, onChange, pending, children }: RecordFooterProps) {
@@ -65,7 +66,7 @@ export function RecordFooter({ name, value, onChange, pending, children }: Recor
       </div>
       {open ? (
         <div ref={box}>
-          <PageTextField label={`Page text of ${name}`} rows={5} value={value.pageText} onChange={(pageText) => onChange({ pageText })} />
+          <TextEditor label={`Page text of ${name}`} rows={5} hint={PAGE_TEXT_HINT} value={value.pageText} onChange={(pageText) => onChange({ pageText })} />
         </div>
       ) : null}
     </div>

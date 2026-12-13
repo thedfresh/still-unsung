@@ -27,12 +27,12 @@ export async function openRail(page: Page): Promise<void> {
   await expect(rail(page)).toBeVisible();
 }
 
-/** Close the rail's drawer with its Close button, if the rail is a drawer and open. */
+/** Close the rail's drawer with its shared ×, if the rail is a drawer and open. */
 export async function closeRail(page: Page): Promise<void> {
   if (!(await isDrawer(page))) return;
   const button = railButton(page);
   if ((await button.getAttribute("aria-expanded")) !== "true") return;
-  await rail(page).getByRole("button", { name: "Close the old site, public page, history and stored facts" }).click();
+  await rail(page).getByRole("button", { name: "Close: The old site, public page, history and stored facts" }).click();
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await expect(rail(page)).toBeHidden();
 }

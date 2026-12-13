@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { BOX_TOP_CLASS, CloseButton } from "@/components/admin/ui/close-button";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 
 interface Props {
@@ -46,17 +47,9 @@ export function EntryMenu({ name, disabled, actions = [], panel }: Props) {
     <>
       <MoreMenu name={name} items={items} disabled={disabled} buttonRef={button} />
       {open && panel ? (
-        <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={`Notes, mentions and changes of ${name}`} className="flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal">
-          {typeof panel === "function" ? (
-            panel(close)
-          ) : (
-            <>
-              {panel}
-              <button type="button" className="self-start underline" onClick={close}>
-                Close the notes, mentions and changes of {name}
-              </button>
-            </>
-          )}
+        <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={`Notes, mentions and changes of ${name}`} className={`${BOX_TOP_CLASS} flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal`}>
+          <CloseButton title={`Notes, mentions and changes of ${name}`} onClose={close} />
+          {typeof panel === "function" ? panel(close) : panel}
         </section>
       ) : null}
     </>

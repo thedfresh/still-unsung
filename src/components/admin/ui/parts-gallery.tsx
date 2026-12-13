@@ -4,6 +4,7 @@ import { FactsPart } from "@/components/admin/ui/facts-gallery";
 import { FieldsPart } from "@/components/admin/ui/fields-gallery";
 import { Part } from "@/components/admin/ui/gallery-part";
 import { ERROR_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
+import { TextPart } from "@/components/admin/ui/text-gallery";
 
 const VARIANTS = ["primary", "save", "secondary", "quiet", "danger"] as const;
 
@@ -113,6 +114,7 @@ export function AdminPartsGallery() {
       <ButtonsPart />
       <FieldsPart />
       <FactsPart />
+      <TextPart />
       <CardsPart />
       <MessagesPart />
     </>

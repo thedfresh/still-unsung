@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { BOX_TOP_CLASS, CloseButton } from "@/components/admin/ui/close-button";
 import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
@@ -49,7 +50,7 @@ export function RecordCite({ recordKey, name, aspects, onClose }: { recordKey: s
  * A panel in the flow under its line, a whole line wide: the ticked rows' "Lineup…" and "Cite
  * ticked…" (HSA-359). Opening moves the focus into it; the close button and Escape call `onClose`.
  */
-export function FlowPanel({ label, close, onClose, children }: { label: string; close: string; onClose: () => void; children: ReactNode }) {
+export function FlowPanel({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => section.current?.focus(), []);
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
@@ -58,11 +59,9 @@ export function FlowPanel({ label, close, onClose, children }: { label: string; 
     onClose();
   };
   return (
-    <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={label} className="flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal">
+    <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={label} className={`${BOX_TOP_CLASS} flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal`}>
+      <CloseButton title={label} onClose={onClose} />
       {children}
-      <button type="button" className="self-start underline" onClick={onClose}>
-        {close}
-      </button>
     </section>
   );
 }

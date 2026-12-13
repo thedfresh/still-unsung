@@ -9,8 +9,13 @@ import { replaceWikilinks, wikilinksOf, type Resolution, type Wikilink } from ".
 
 const PARTIAL_DATE = /^(\d{4})(?:-(\d{2}))?$/;
 
-/** The show a date names: a full date (first show, or the early or late one) or a partial date. Public shows only. */
-async function showOf(db: PrismaClient, date: string): Promise<Resolution | null> {
+/**
+ * The public show a date link names, and the date in words. A full date names the first show of
+ * the date, or the first early or late one. A partial date names a show only when exactly one
+ * show matches. Null: the text is no date. `id` null: no show, or several for a partial date.
+ * The `[[` suggestions ask it too, so they only offer a link that names the show offered.
+ */
+export async function showNamedBy(db: PrismaClient, date: string): Promise<{ id: number | null; label: string } | null> {
   const full = parseShowDate(date);
   const partial = PARTIAL_DATE.exec(date.trim());
   if (!full && !partial) return null;
@@ -25,10 +30,17 @@ async function showOf(db: PrismaClient, date: string): Promise<Resolution | null
     ...(full?.label ? { timeLabel: { equals: full.label, mode: "insensitive" as const } } : {}),
   };
   const ids = await orderedShowIds(db, allOf(visibleWhere("show"), where));
-  // A partial date links only when exactly one show matches; a full date links the first show.
-  if (ids.length === 0 || (!full && ids.length > 1)) return { label, path: null };
-  const show = await db.show.findUnique({ where: { id: ids[0] }, select: { slug: true } });
-  return { label, path: pathFor("Show", show?.slug) };
+  if (ids.length === 0 || (!full && ids.length > 1)) return { id: null, label };
+  return { id: ids[0], label };
+}
+
+/** The show a date names, as a resolution. Public shows only. */
+async function showOf(db: PrismaClient, date: string): Promise<Resolution | null> {
+  const named = await showNamedBy(db, date);
+  if (!named) return null;
+  if (named.id === null) return { label: named.label, path: null };
+  const show = await db.show.findUnique({ where: { id: named.id }, select: { slug: true } });
+  return { label: named.label, path: pathFor("Show", show?.slug) };
 }
 
 async function placeOf(db: PrismaClient, name: string): Promise<Resolution | null> {
@@ -96,6 +108,25 @@ export async function resolveLinks(markdown: string, db: PrismaClient = getPrism
   for (const link of wikilinksOf(markdown)) {
     if (out.has(link.raw)) continue;
     out.set(link.raw, (await answerFor(db, link)) ?? { label: link.text ?? link.target, path: null });
+  }
+  return out;
+}
+
+/**
+ * The wikilinks of a text that name no record the public page can link (HSA-505), as written, each
+ * once, in text order. The editor lists them before a save. It asks the same `answerFor` as the
+ * public page: an unknown type, a missing or private record, and a date with no show or with
+ * several (a partial date) all count. A source has no public address yet, so a found source does not.
+ */
+export async function unmatchedLinks(markdown: string, db: PrismaClient = getPrisma()): Promise<string[]> {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const link of wikilinksOf(markdown)) {
+    if (seen.has(link.raw)) continue;
+    seen.add(link.raw);
+    const answer = await answerFor(db, link);
+    const source = link.prefix !== null && kindOfPrefix(link.prefix) === "source";
+    if (!answer || (answer.path === null && !source)) out.push(link.raw);
   }
   return out;
 }

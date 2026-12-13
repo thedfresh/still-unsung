@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { KeptEntries } from "./citation-fields";
+import { BOX_TOP_CLASS, CloseButton } from "@/components/admin/ui/close-button";
 import { CiteForm, type CiteProps } from "./cite-form";
 
 /** Room the popover keeps from the window's edge, in px. */
@@ -75,11 +76,9 @@ export function CitePopover({ title, anchor, onClose, children }: { title: strin
     onClose();
   };
   return createPortal(
-    <div ref={panel} role="dialog" aria-label={title} tabIndex={-1} onKeyDown={onKey} style={style} className="fixed z-40 flex flex-col gap-3 overflow-y-auto rounded-card border-2 border-ink bg-editing p-3 text-base font-normal text-ink shadow-raised focus-visible:outline-2 focus-visible:outline-ink">
+    <div ref={panel} role="dialog" aria-label={title} tabIndex={-1} onKeyDown={onKey} style={style} className={`${BOX_TOP_CLASS} fixed z-40 flex flex-col gap-3 overflow-y-auto rounded-card border-2 border-ink bg-editing p-3 text-base font-normal text-ink shadow-raised focus-visible:outline-2 focus-visible:outline-ink`}>
+      <CloseButton title={title} onClose={onClose} />
       {children}
-      <button type="button" className="self-start underline" onClick={onClose}>
-        Close
-      </button>
     </div>,
     document.body,
   );

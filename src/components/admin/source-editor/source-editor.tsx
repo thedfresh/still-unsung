@@ -9,6 +9,7 @@ import { OtherNamesSection } from "@/components/admin/record-editor/text-list-se
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import type { ReactNode } from "react";
+import { TextEditor } from "@/components/admin/ui/text-editor";
 import { privatePillWords } from "@/lib/data/wording";
 import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
@@ -178,8 +179,9 @@ function PrivateText({ draft, update }: Props) {
     <Section id="text" title="Text (private)">
       <div className={useFieldBox()}>
         <p>The stored text of the source (OCR or a transcript). Only admins see it. The Zotero sync never changes it.</p>
-        <TextField
+        <TextEditor
           label="Stored text"
+          links={false}
           value={extractedText}
           rows={12}
           onChange={(value) => update((d) => ({ ...d, fields: { ...d.fields, extractedText: value } }))}
