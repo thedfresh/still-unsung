@@ -49,6 +49,17 @@ describe("the recordings found by the date of their show", () => {
     expect((await searchRecordings(String(year))).map((r) => r.id)).not.toContain(tapeNoYear);
   });
 
+  it("lists the shows of the searched day before the shows of only its year, so the limit does not hide them", async () => {
+    const year = 1700 + Math.floor(Math.random() * 100);
+    const yearOnly = await addShow({ slug: `crowd-${year}`, year });
+    for (let i = 0; i < 15; i++) await recordingOf(yearOnly, "AUD");
+    const onTheDay = await recordingOf(await addShow({ slug: `day-${year}`, year, month: 5, day: 23 }), "SBD");
+
+    const ids = (await searchRecordings(`${year}-05-23`)).map((r) => r.id);
+    expect(ids).toHaveLength(15);
+    expect(ids[0]).toBe(onTheDay);
+  });
+
   it("finds nothing for text that is not a date", async () => {
     expect(await searchRecordings("Winterland")).toEqual([]);
     expect(await searchRecordings("")).toEqual([]);
