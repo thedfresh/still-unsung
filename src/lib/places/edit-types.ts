@@ -1,4 +1,4 @@
-import type { Choice, CitationRow, NoteRow, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, CitationRow, FrameData, NoteRow, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the place editor reads and what its form holds, beyond the shared parts in
@@ -43,7 +43,7 @@ export interface PlaceDraft extends PanelDraft {
   names: PlaceNameRow[];
 }
 
-export interface PlaceEditData extends PanelData {
+export interface PlaceEditData extends PanelData, FrameData {
   id: number;
   rev: number;
   /** The latest name, for the page heading. */

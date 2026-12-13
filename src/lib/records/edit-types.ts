@@ -99,6 +99,14 @@ export interface ChangeLine {
   action: string;
 }
 
+/** What the record frame's header reads of a record (HSA-449): its public page, and the records beside it in its list's order. */
+export interface FrameData {
+  /** The public page, or null when readers do not see the record. */
+  publicHref: string | null;
+  /** The records just before and after this one in the list's order; null at an end. */
+  neighbours: { previous: Choice | null; next: Choice | null };
+}
+
 /** The lists the shared panel picks from, and what it shows and does not change. */
 export interface PanelData {
   linkSystems: Choice[];

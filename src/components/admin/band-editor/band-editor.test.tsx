@@ -8,6 +8,9 @@ import type { BandEditData } from "@/lib/bands/edit-types";
 // editor. What the save writes and counts is in `tests/db/person-band-editors.test.ts` and
 // `src/lib/bands/band-edits.test.ts`.
 
+// The frame scrolls a refusal into view; jsdom has no layout.
+Element.prototype.scrollIntoView = () => {};
+
 afterEach(cleanup);
 
 function data(over: Partial<BandEditData> = {}): BandEditData {
@@ -15,6 +18,8 @@ function data(over: Partial<BandEditData> = {}): BandEditData {
     id: 70,
     rev: 1,
     name: "Invented Band",
+    publicHref: null,
+    neighbours: { previous: null, next: null },
     draft: { fields: { pageText: "", publicMark: true, name: "Invented Band", displayName: "", isHunterBand: false }, members: [], notes: [], citations: [], externalIds: [], references: [] },
     instrumentChoices: [],
     showsHref: "/admin/shows?band=70",
@@ -51,10 +56,24 @@ describe("the members of a band", () => {
     expect(screen.queryByRole("textbox", { name: "Year of member 1" })).toBeNull();
   });
 
+  it("keeps the full date, the instruments and the citations behind the member's ⋯, and opens them in place", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
+    expect(screen.queryByRole("textbox", { name: "Month of member 1" })).toBeNull();
+    const more = screen.getByRole("button", { name: "More for member 1" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("textbox", { name: "Month of member 1" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "How sure is the date of member 1" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Instruments of member 1" })).toBeTruthy();
+    expect(screen.getByText("Save the new member first. Then cite a source for the membership.")).toBeTruthy();
+  });
+
   it("refuses a member with no person, with a message, and sends nothing", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review and save" }));
     expect(screen.getByText("Every member needs a person.")).toBeTruthy();
     expect(edge.save).not.toHaveBeenCalled();
   });

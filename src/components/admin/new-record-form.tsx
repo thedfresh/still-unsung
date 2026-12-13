@@ -24,7 +24,7 @@ const MADE_BY_SAVE: Record<NewRecordKindName, string> = {
  * pages (HSA-401): the name or title only, in the frame every "New …" form shares. One save
  * through the shared save; a good save opens the new record's editor at `editorPath`/<id>.
  */
-export function NewRecordForm({ kind, word, editorPath, recent, initialName = "", startOpen = false }: { kind: NewRecordKindName; word: string; editorPath: string; recent: RecentEvidence[]; initialName?: string; startOpen?: boolean }) {
+export function NewRecordForm({ kind, word, editorPath, recent, initialName = "" }: { kind: NewRecordKindName; word: string; editorPath: string; recent: RecentEvidence[]; initialName?: string }) {
   const router = useRouter();
   const [name, setName] = useState(initialName);
   const form = useAdminSave(createRecordAction);
@@ -36,7 +36,7 @@ export function NewRecordForm({ kind, word, editorPath, recent, initialName = ""
       word={word}
       intro={intro}
       recent={recent}
-      startOpen={startOpen}
+      listPath={editorPath}
       save={form}
       check={() => {
         const read = readNewName(kind, name);

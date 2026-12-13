@@ -1,4 +1,4 @@
-import type { Choice, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, DateText, FrameData, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 
 /**
  * What the source editor reads and what its form holds, beyond the shared parts in
@@ -51,7 +51,7 @@ export interface SourceDraft extends PanelDraft {
   contents: ContentRow[];
 }
 
-export interface SourceEditData extends PanelData {
+export interface SourceEditData extends PanelData, FrameData {
   id: number;
   rev: number;
   /** The title, for the page heading. */

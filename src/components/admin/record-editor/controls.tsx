@@ -86,7 +86,8 @@ export function AddRow<D, L extends keyof D>({ list, label, row, update }: { lis
 
 /** Remove a row: a stored row is marked for deletion, a new row leaves the list. */
 export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }: { list: L; rowKey: string; label: string; update: Update<D> }) {
-  return <IconAction icon="remove" words={label} className="self-start" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
+  // The × is 28 px; its hit area reaches 44 px (HSA-449).
+  return <IconAction icon="remove" words={label} className="relative self-start after:absolute after:-inset-2" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
 /** True inside the record frame (HSA-437): a section is then a card, so the boxes inside it fall away. */
@@ -131,18 +132,67 @@ export const CERTAINTIES: Array<[string, string]> = [
   ["UNKNOWN", "Unknown"],
 ];
 
+interface DateProps {
+  date: DateText;
+  onChange: (date: DateText) => void;
+  tag?: string;
+}
+const patcher = (date: DateText, onChange: (date: DateText) => void) => (patch: Partial<DateText>) => onChange({ ...date, ...patch });
+
+type DatePartKey = "year" | "month" | "day" | "endYear" | "endMonth" | "endDay";
+const ALL_PARTS: Array<[DatePartKey, string]> = [
+  ["year", "Year"],
+  ["month", "Month"],
+  ["day", "Day"],
+  ["endYear", "End year"],
+  ["endMonth", "End month"],
+  ["endDay", "End day"],
+];
+const MORE_PARTS = ALL_PARTS.filter(([part]) => part !== "year" && part !== "endYear");
+
+/** The number boxes of a date, one for each part named. */
+function DateParts({ date, parts, tag, set }: { date: DateText; parts: Array<[DatePartKey, string]>; tag: string; set: (patch: Partial<DateText>) => void }) {
+  return parts.map(([part, label]) => <TextField key={part} label={`${label}${tag}`} value={date[part]} inputMode="numeric" onChange={(value) => set({ [part]: value })} />);
+}
+
+/** The short part of a date in a row's line: the year, the end year, the date as written and how sure it is. The rest is `DateMore`. */
+export function DateLine({ date, onChange, tag = "" }: DateProps) {
+  const set = patcher(date, onChange);
+  return (
+    <>
+      <div className="w-24 min-w-0">
+        <TextField label={`Year${tag}`} value={date.year} inputMode="numeric" onChange={(year) => set({ year })} />
+      </div>
+      <div className="w-24 min-w-0">
+        <TextField label={`End year${tag}`} value={date.endYear} inputMode="numeric" onChange={(endYear) => set({ endYear })} />
+      </div>
+      <div className="w-44 min-w-0">
+        <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
+      </div>
+      <div className="w-32 min-w-0">
+        <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      </div>
+    </>
+  );
+}
+
+/** The rest of a date, opened from a row's ⋯: month, day, and the end's month and day. */
+export function DateMore({ date, onChange, tag = "" }: DateProps) {
+  const set = patcher(date, onChange);
+  return (
+    <div className="grid gap-3 sm:grid-cols-4">
+      <DateParts date={date} parts={MORE_PARTS} tag={tag} set={set} />
+    </div>
+  );
+}
+
 /** The partial date fields of a form: year, month, day, an end, the text as written and how sure. */
-export function DateFields({ date, onChange, tag = "" }: { date: DateText; onChange: (date: DateText) => void; tag?: string }) {
-  const set = (patch: Partial<DateText>) => onChange({ ...date, ...patch });
+export function DateFields({ date, onChange, tag = "" }: DateProps) {
+  const set = patcher(date, onChange);
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-3">
-        <TextField label={`Year${tag}`} value={date.year} inputMode="numeric" onChange={(year) => set({ year })} />
-        <TextField label={`Month${tag}`} value={date.month} inputMode="numeric" onChange={(month) => set({ month })} />
-        <TextField label={`Day${tag}`} value={date.day} inputMode="numeric" onChange={(day) => set({ day })} />
-        <TextField label={`End year${tag}`} value={date.endYear} inputMode="numeric" onChange={(endYear) => set({ endYear })} />
-        <TextField label={`End month${tag}`} value={date.endMonth} inputMode="numeric" onChange={(endMonth) => set({ endMonth })} />
-        <TextField label={`End day${tag}`} value={date.endDay} inputMode="numeric" onChange={(endDay) => set({ endDay })} />
+        <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
       </div>
       <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       <SelectField label={`How sure is the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />

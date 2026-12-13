@@ -1,4 +1,4 @@
-import type { Choice, CitationRow, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { Choice, CitationRow, DateText, FrameData, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import type { BandShowFact } from "@/lib/membership/band-checks";
 import type { Strip } from "./timeline";
@@ -34,7 +34,7 @@ export interface BandDraft extends PanelDraft {
   members: MemberRow[];
 }
 
-export interface BandEditData extends PanelData {
+export interface BandEditData extends PanelData, FrameData {
   id: number;
   rev: number;
   /** The name, for the page heading. */

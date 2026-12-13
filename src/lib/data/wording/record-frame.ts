@@ -3,7 +3,9 @@
  * Pure: no database. The counts come from the counting module, never from the page.
  */
 
-const showsText = (count: number) => `${count} ${count === 1 ? "show" : "shows"}`;
+import { monthDayWords } from "./dates";
+
+const showsText =(count: number) => `${count} ${count === 1 ? "show" : "shows"}`;
 
 /** The public pill: whether readers see the record. */
 export const publicPillWords = (readersSee: boolean): string => (readersSee ? "Public" : "Not public");
@@ -14,5 +16,31 @@ export const playedAtWords = (count: number): string => `Played at ${showsText(c
 /** A person's pill: the shows where the lineup rules put the person on stage. */
 export const appearedAtWords = (count: number): string => `On stage at ${showsText(count)}`;
 
+/** A place's pill: the shows at the place and inside it. */
+export const shownHereWords = (count: number): string => `${showsText(count)} here`;
+
 /** A band's pill: the shows billed under the band. */
 export const billedAtWords = (count: number): string => `Billed at ${showsText(count)}`;
+
+const countWords = (count: number, one: string, many: string): string | null => (count === 0 ? null : `${count} ${count === 1 ? one : many}`);
+
+/** The whole number of a typed date part, or null when it is empty or not a number. */
+const partOf = (text: string): number | null => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
+
+/**
+ * What a closed band-member line says about the fields behind its ⋯ (HSA-449): the month and day,
+ * the end's month and day, how sure the date is when it is not confirmed, and the counts of
+ * instruments and citations. An empty string when nothing is behind the ⋯.
+ */
+export function memberSummaryWords(row: { month: string; day: string; endMonth: string; endDay: string; instruments: number; citations: number }): string {
+  const start = monthDayWords(partOf(row.month), partOf(row.day));
+  const end = monthDayWords(partOf(row.endMonth), partOf(row.endDay));
+  return [start && end ? `${start} to ${end}` : start ? start : end ? `to ${end}` : null, countWords(row.instruments, "instrument", "instruments"), countWords(row.citations, "citation", "citations")]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** What a closed place-name line says about its notes and citations. An empty string for none. */
+export function nameSummaryWords(row: { notes: number; citations: number }): string {
+  return [countWords(row.notes, "note", "notes"), countWords(row.citations, "citation", "citations")].filter(Boolean).join(" · ");
+}

@@ -19,7 +19,7 @@ const INTRO =
  * the place or the band as known. The show editor's date box and its place and band pickers, in
  * the frame every "New …" form shares (`NewRecordFrame`), and one save through the shared save.
  */
-export function NewShowForm({ recent, startOpen = false }: { recent: RecentEvidence[]; startOpen?: boolean }) {
+export function NewShowForm({ recent }: { recent: RecentEvidence[] }) {
   const router = useRouter();
   const [fields, setFields] = useState<NewShowFields>(BLANK_NEW_SHOW);
   const form = useAdminSave(createShowAction);
@@ -33,7 +33,7 @@ export function NewShowForm({ recent, startOpen = false }: { recent: RecentEvide
       word="show"
       intro={INTRO}
       recent={recent}
-      startOpen={startOpen}
+      listPath="/admin/shows"
       save={form}
       check={() => {
         const read = readNewShow(fields);

@@ -16,8 +16,8 @@ async function EmptyShow({ searchParams }: Pick<PageProps<"/admin/shows">, "sear
   const adding = (await searchParams).new === "1";
   const recent = adding ? await recentEvidence(user.id) : [];
   return (
-    <AdminShell title="Shows" paned>
-      {adding ? <NewShowForm recent={recent} startOpen /> : <p>Pick a show from the list to edit it, or use “+ New show” to make one.</p>}
+    <AdminShell title="Shows" paned bare={adding}>
+      {adding ? <NewShowForm recent={recent} /> : <p>Pick a show from the list to edit it, or use “+ New show” to make one.</p>}
     </AdminShell>
   );
 }

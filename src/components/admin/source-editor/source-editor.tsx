@@ -4,9 +4,14 @@ import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-
 import { RecordPicker } from "@/components/admin/record-picker";
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import type { ReactNode } from "react";
+import { publicPillWords } from "@/lib/data/wording";
+import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { AddRow, CARD, choiceOptions, DateFields, ListButton, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { ROW_LINE } from "@/components/admin/record-editor/row-more";
+import { AddRow, BUTTON, CARD, choiceOptions, DateFields, patchRow, RemoveRow, SelectField, Section, SlugField, TextField, type Update } from "@/components/admin/record-editor/controls";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits } from "@/lib/sources/source-edits";
@@ -29,6 +34,7 @@ function Basics({ draft, update, data }: Props) {
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         {data.linked ? (
           <p>
+            <span className="mr-2 inline-flex items-center rounded-pill border border-line bg-surface px-3 py-0.5 text-small font-medium">Zotero</span>
             This source is linked to Zotero (key {data.zoteroKey}). Zotero gives its title, date and creators, so they are read-only here. Title: {fields.title}
           </p>
         ) : (
@@ -66,11 +72,19 @@ function Rights({ draft, update }: Props) {
 function CreatorCard({ row, index, update }: { row: CreatorRow; index: number; update: Update<SourceDraft> }) {
   const set = (patch: Partial<CreatorRow>) => update((d) => ({ ...d, creators: patchRow(d.creators, row.key, patch) }));
   return (
-    <li className={CARD}>
-      <TextField label={`Name of creator ${index + 1}`} value={row.name} onChange={(name) => set({ name })} />
-      <TextField label={`Type of creator ${index + 1}`} value={row.creatorType} onChange={(creatorType) => set({ creatorType })} hint="For example author, editor or contributor." />
-      <PersonField label={`Person of creator ${index + 1}`} emptyText="Not linked to a person" personId={row.personId} personLabel={row.personLabel} onChange={set} />
-      <RemoveRow list="creators" rowKey={row.key} label={`Remove creator ${index + 1}`} update={update} />
+    <li className={`${CARD} ${ROW_LINE}`}>
+      <div className="min-w-40 flex-1">
+        <TextField label={`Name of creator ${index + 1}`} value={row.name} onChange={(name) => set({ name })} />
+      </div>
+      <div className="w-40 min-w-0">
+        <TextField label={`Type of creator ${index + 1}`} value={row.creatorType} onChange={(creatorType) => set({ creatorType })} />
+      </div>
+      <div className="min-w-48 flex-1">
+        <PersonField label={`Person of creator ${index + 1}`} emptyText="Not linked to a person" personId={row.personId} personLabel={row.personLabel} onChange={set} />
+      </div>
+      <div className="ml-auto pb-0.5">
+        <RemoveRow list="creators" rowKey={row.key} label={`Remove creator ${index + 1}`} update={update} />
+      </div>
     </li>
   );
 }
@@ -79,12 +93,17 @@ function CreatorCard({ row, index, update }: { row: CreatorRow; index: number; u
 function Creators({ draft, update, data }: Props) {
   const shown = draft.creators.filter((c) => !c.removed);
   if (data.linked) {
-    return <FactList label="Creators (from Zotero)" items={shown.map((c) => `${c.name} (${c.creatorType})${c.personLabel ? `, linked to ${c.personLabel}` : ""}`)} empty="No creators." />;
+    // A card of its own, in the jump bar, as the editable creators are.
+    return (
+      <Section id="creators" title="Creators">
+        <FactList label="From Zotero (read-only)" items={shown.map((c) => `${c.name} (${c.creatorType})${c.personLabel ? `, linked to ${c.personLabel}` : ""}`)} empty="No creators." />
+      </Section>
+    );
   }
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
     <Section id="creators" title="Creators">
-      <p>The save cannot change a creator in place. A changed creator goes to the end of the list.</p>
+      <p>The save cannot change a creator in place. A changed creator goes to the end of the list. The type is for example author, editor or contributor.</p>
       <ul className="flex flex-col gap-3">
         {shown.map((row, index) => (
           <CreatorCard key={row.key} row={row} index={index} update={update} />
@@ -97,24 +116,38 @@ function Creators({ draft, update, data }: Props) {
 
 function ContentCard({ row, index, update }: { row: ContentRow; index: number; update: Update<SourceDraft> }) {
   const set = (patch: Partial<ContentRow>) => update((d) => ({ ...d, contents: patchRow(d.contents, row.key, patch) }));
+  const move = (way: "up" | "down") => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, way) }));
   return (
-    <li className={CARD}>
-      <RecordPicker
-        kind="work"
-        label={`Work of content ${index + 1}`}
-        emptyText="No work yet"
-        clearable={false}
-        value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
-        onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "" })}
-      />
-      <TextField label={`Version ID of content ${index + 1}`} value={row.versionId} inputMode="numeric" onChange={(versionId) => set({ versionId })} hint="Optional. A version of the work, by its ID." />
-      <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} hint="A track, a page or a date." />
-      <TextField label={`Order of content ${index + 1}`} value={row.position} inputMode="numeric" onChange={(position) => set({ position })} />
-      <div className="flex flex-wrap gap-3">
-        <ListButton label={`Move content ${index + 1} up`} onClick={() => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, "up") }))} />
-        <ListButton label={`Move content ${index + 1} down`} onClick={() => update((d) => ({ ...d, contents: moveContent(d.contents, row.key, "down") }))} />
+    <li className={`${CARD} ${ROW_LINE}`}>
+      <div className="min-w-48 flex-1">
+        <RecordPicker
+          kind="work"
+          label={`Work of content ${index + 1}`}
+          emptyText="No work yet"
+          clearable={false}
+          value={row.workId === null ? null : { id: row.workId, label: row.workLabel }}
+          onChange={(choice) => set({ workId: choice?.id ?? null, workLabel: choice?.label ?? "" })}
+        />
+      </div>
+      <div className="w-28 min-w-0">
+        <TextField label={`Version ID of content ${index + 1}`} value={row.versionId} inputMode="numeric" onChange={(versionId) => set({ versionId })} />
+      </div>
+      <div className="w-44 min-w-0">
+        <TextField label={`Where in the source, content ${index + 1}`} value={row.place} onChange={(place) => set({ place })} />
+      </div>
+      <div className="w-24 min-w-0">
+        <TextField label={`Order of content ${index + 1}`} value={row.position} inputMode="numeric" onChange={(position) => set({ position })} />
+      </div>
+      <div className="ml-auto flex items-center gap-2 pb-0.5">
+        <button type="button" className={BUTTON} aria-label={`Move content ${index + 1} up`} onClick={() => move("up")}>
+          ↑
+        </button>
+        <button type="button" className={BUTTON} aria-label={`Move content ${index + 1} down`} onClick={() => move("down")}>
+          ↓
+        </button>
         <RemoveRow list="contents" rowKey={row.key} label={`Remove content ${index + 1}`} update={update} />
       </div>
+      <p className="w-full text-small text-muted">Version ID is optional: a version of the work, by its ID. Where is a track, a page or a date.</p>
     </li>
   );
 }
@@ -154,11 +187,45 @@ function PrivateText({ draft, update }: Props) {
   );
 }
 
-/** The source editor. */
-export function SourceEditor(props: RecordEditorProps<SourceEditData>) {
+/** The jump bar of the source editor, in the order of its cards. */
+const sourceSections = (): JumpSection[] => [
+  { id: "fields", label: "The source" },
+  { id: "names", label: "Other names" },
+  { id: "creators", label: "Creators" },
+  { id: "contents", label: "Contents" },
+  { id: "rights", label: "Rights" },
+  { id: "text", label: "Text (private)" },
+  ...PANEL_JUMP,
+];
+
+const linkOf = (source: Choice | null) => (source ? { href: `/admin/sources/${source.id}`, label: source.label } : null);
+
+/** The source editor, in the record frame (HSA-449). */
+export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditData> & { merged?: ReactNode }) {
   const { data } = props;
   return (
-    <RecordEditor kind="source" {...props} build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work)}>
+    <RecordEditor
+      kind="source"
+      {...props}
+      build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work)}
+      head={{
+        kind: data.linked ? "Source · Zotero" : "Source",
+        name: data.name,
+        pills: [publicPillWords(data.draft.fields.publicMark), ...(data.linked ? ["Zotero"] : [])],
+        type: "Source",
+        noun: "source",
+        listPath: "/admin/sources",
+        id: data.id,
+        navLabel: "Sources in the sources list's order",
+        navNoun: "source",
+        previous: linkOf(data.neighbours.previous),
+        next: linkOf(data.neighbours.next),
+        publicHref: data.publicHref,
+        sections: sourceSections(),
+        recent: props.recent,
+        merged,
+      }}
+    >
       {(sections) => (
         <>
           <Basics {...sections} />

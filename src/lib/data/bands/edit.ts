@@ -6,8 +6,10 @@ import { instrumentChoices } from "@/lib/data/records/instruments";
 import { SHOW_ORDER_SELECT } from "@/lib/data/order/show-order";
 import type { BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { HUNTER_KEY } from "@/lib/people/hunter";
+import { listNeighbours } from "@/lib/data/entity-lists";
+import { showsByBand } from "@/lib/data/counting";
 import { sortByName } from "@/lib/order/names";
-import { showsListHref } from "@/lib/record-links";
+import { publicHref, showsListHref } from "@/lib/record-links";
 import { citationRows, dateTextOf, storedRow } from "@/lib/records/panel-rows";
 import { bandChecks } from "./checks";
 
@@ -25,7 +27,6 @@ function readBand(db: PrismaClient, id: number) {
       entity: { select: PANEL_ENTITY_SELECT },
       members: { orderBy: { id: "asc" }, include: { person: { select: { name: true } }, instruments: { orderBy: { id: "asc" } } } },
       worksFor: { select: { title: true } },
-      _count: { select: { shows: true } },
     },
   });
 }
@@ -50,7 +51,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
   const band = await readBand(db, id);
   if (!band) return null;
   const memberIds = band.members.map((m) => m.id);
-  const [panel, instruments, citations, defaults, hunter, shows] = await Promise.all([
+  const [panel, instruments, citations, defaults, hunter, shows, neighbours, counts] = await Promise.all([
     readPanel(db, id, "band"),
     instrumentChoices(db),
     // A member is its own record: its citations hang from its own entity.
@@ -59,6 +60,9 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     db.person.findUnique({ where: { key: HUNTER_KEY }, select: { id: true } }),
     // Every show of the band, private ones too: the editor checks the members against all of them.
     db.show.findMany({ where: { bandId: id }, select: SHOW_ORDER_SELECT }),
+    // The previous and next band in the bands list's order, and the counting module's show counts.
+    listNeighbours("bands", id, db),
+    showsByBand(db, "every"),
   ]);
   const cites = new Map<number, MemberCitations>();
   for (const c of citations) cites.set(c.entityId, [...(cites.get(c.entityId) ?? []), c]);
@@ -75,6 +79,8 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     id: band.id,
     rev: band.rev,
     name: band.name,
+    publicHref: panelFieldsOf(band.entity).publicMark ? publicHref("Band", band.slug) : null,
+    neighbours,
     draft: {
       ...panel.draft,
       fields: { slug: band.slug ?? "", name: band.name, displayName: band.displayName ?? "", isHunterBand: band.isHunterBand, ...panelFieldsOf(band.entity) },
@@ -82,7 +88,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     },
     instrumentChoices: instruments,
     showsHref: showsListHref({ band: id }),
-    showCount: band._count.shows,
+    showCount: counts.find((row) => row.bandId === id)?.total ?? 0,
     worksWrittenFor: sortByName(band.worksFor, (w) => w.title).map((w) => w.title),
     personInstruments,
     hunterId,

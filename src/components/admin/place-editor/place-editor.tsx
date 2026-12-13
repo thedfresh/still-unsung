@@ -4,8 +4,14 @@ import { AddRow, BUTTON, CARD, choiceOptions, patchRow, RemoveRow, SelectField, 
 import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import type { ReactNode } from "react";
+import { nameSummaryWords, publicPillWords, shownHereWords } from "@/lib/data/wording";
+import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
+import type { Choice } from "@/lib/records/edit-types";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
+import { ROW_LINE, RowMore } from "@/components/admin/record-editor/row-more";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
 import { nameInUseWords, nameYearsText } from "@/lib/data/wording/places";
@@ -61,20 +67,18 @@ function NameDetails({ row, index, aspects, update }: { row: PlaceNameRow; index
   const notes = row.notes.filter((n) => !n.removed);
   const citations = row.citations.filter((c) => !c.removed);
   return (
-    <details className="flex flex-col gap-3">
-      <summary className="cursor-pointer text-small font-semibold">
+    <div className="flex flex-col gap-3">
+      <h3 className="text-small font-semibold">
         Note and citations of name {index + 1} ({notes.length} {notes.length === 1 ? "note" : "notes"}, {citations.length} {citations.length === 1 ? "citation" : "citations"})
-      </summary>
-      <div className="mt-3 flex flex-col gap-3">
-        <ul className="flex flex-col gap-3">
-          {notes.map((note, i) => (
-            <NoteCard key={note.key} row={note} index={i} update={part} />
-          ))}
-        </ul>
-        <AddRow list="notes" label={`Add a note to name ${index + 1}`} update={part} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />
-        <PartCitations rows={row.citations} noun={`name ${index + 1}`} update={part} aspects={aspects} />
-      </div>
-    </details>
+      </h3>
+      <ul className="flex flex-col gap-3">
+        {notes.map((note, i) => (
+          <NoteCard key={note.key} row={note} index={i} update={part} />
+        ))}
+      </ul>
+      <AddRow list="notes" label={`Add a note to name ${index + 1}`} update={part} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />
+      <PartCitations rows={row.citations} noun={`name ${index + 1}`} update={part} aspects={aspects} />
+    </div>
   );
 }
 
@@ -96,25 +100,34 @@ function NameCard({ row, index, count, use, aspects, update }: CardProps) {
   const blocked = row.id !== null && use ? nameInUseWords(row.name, use) : null;
   const latest = index === count - 1;
   return (
-    <li className={CARD}>
-      <TextField label={`Name ${index + 1}`} value={row.name} onChange={(name) => set({ name })} hint={row.id === null ? "A new name is added after the latest name." : undefined} />
-      <p className="text-small">
+    <li className={`${CARD} ${ROW_LINE}`}>
+      <div className="min-w-48 flex-1">
+        <TextField label={`Name ${index + 1}`} value={row.name} onChange={(name) => set({ name })} hint={row.id === null ? "A new name is added after the latest name." : undefined} />
+      </div>
+      <p className="min-w-0 max-w-full pb-2 text-small">
         {row.id === null ? null : nameYearsText(use ?? { shows: 0, unnamed: 0, firstYear: null, lastYear: null })} {latest ? <strong>Latest name: the default for new shows.</strong> : null}
       </p>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <button type="button" className={BUTTON} disabled={index === 0} aria-label={`Move name ${index + 1} up`} onClick={() => move(index - 1)}>
           ↑
         </button>
         <button type="button" className={BUTTON} disabled={latest} aria-label={`Move name ${index + 1} down`} onClick={() => move(index + 1)}>
           ↓
         </button>
-        {blocked ? (
-          <span className="text-small text-muted">{blocked}</span>
-        ) : (
-          <RemoveRow list="names" rowKey={row.key} label={`Remove name ${index + 1}`} update={update} />
-        )}
       </div>
-      <NameDetails row={row} index={index} aspects={aspects} update={update} />
+      <RowMore
+        name={`name ${index + 1}`}
+        summary={nameSummaryWords({ notes: row.notes.filter((n) => !n.removed).length, citations: row.citations.filter((c) => !c.removed).length })}
+        refused={() => {
+          const found: string[] = [];
+          noteEdits(row.id ?? 0, { notes: [] }, row, found);
+          citationEdits(row.id ?? 0, { citations: [] }, row, found);
+          return found.length > 0;
+        }}
+        bar={blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : <RemoveRow list="names" rowKey={row.key} label={`Remove name ${index + 1}`} update={update} />}
+      >
+        <NameDetails row={row} index={index} aspects={aspects} update={update} />
+      </RowMore>
     </li>
   );
 }
@@ -157,11 +170,43 @@ function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }
   );
 }
 
-/** The place editor. */
-export function PlaceEditor(props: RecordEditorProps<PlaceEditData>) {
+/** The jump bar of the place editor, in the order of its cards. */
+export const PLACE_SECTIONS: JumpSection[] = [
+  { id: "fields", label: "The place" },
+  { id: "names", label: "Names" },
+  { id: "shows-by-name", label: "Shows here, by name" },
+  ...PANEL_JUMP,
+];
+
+const linkOf = (place: Choice | null) => (place ? { href: `/admin/places/${place.id}`, label: place.label } : null);
+
+/** The place editor, in the record frame (HSA-449). */
+export function PlaceEditor({ merged, ...props }: RecordEditorProps<PlaceEditData> & { merged?: ReactNode }) {
   const { data } = props;
   return (
-    <RecordEditor kind="place" {...props} kept={keptPlaceDraft(props.kept)} build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}>
+    <RecordEditor
+      kind="place"
+      {...props}
+      kept={keptPlaceDraft(props.kept)}
+      build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}
+      head={{
+        kind: "Place",
+        name: data.name,
+        pills: [publicPillWords(data.draft.fields.publicMark), shownHereWords(data.showCount)],
+        type: "Place",
+        noun: "place",
+        listPath: "/admin/places",
+        id: data.id,
+        navLabel: "Places in the places list's order",
+        navNoun: "place",
+        previous: linkOf(data.neighbours.previous),
+        next: linkOf(data.neighbours.next),
+        publicHref: data.publicHref,
+        sections: PLACE_SECTIONS,
+        recent: props.recent,
+        merged,
+      }}
+    >
       {(sections) => (
         <>
           <Basics {...sections} />
