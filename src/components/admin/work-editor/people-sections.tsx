@@ -77,8 +77,8 @@ export function CreditsSection(props: EditorProps) {
       {draft.fields.traditional ? <p>The work is marked traditional. A traditional work usually has no credit.</p> : null}
       {shown.length === 0 ? <p>No credits.</p> : null}
       <RowList label="Credits" onReorder={(from, to) => update((d) => moveCredit(d, from, to))}>
-        {shown.map((row, index) => (
-          <CreditCard key={row.key} row={row} index={index} count={shown.length} props={props} />
+        {shown.map((row, index, all) => (
+          <CreditCard key={row.key} row={row} index={index} count={all.length} props={props} />
         ))}
       </RowList>
       <AddRow list="credits" label="Add a credit" update={update} row={{ personId: null, personLabel: "", roleId: data.creditRoles[0]?.id ?? 0, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }} />

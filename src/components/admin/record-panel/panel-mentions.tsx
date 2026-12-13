@@ -1,7 +1,8 @@
 "use client";
 
 import { useId } from "react";
-import { markClass, MarkWord } from "@/components/admin/drafts/marks";
+import { MarkWord } from "@/components/admin/drafts/marks";
+import { panelRowProps } from "./panel-row";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { ListButton, SelectField, TextField } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
@@ -91,15 +92,7 @@ function MentionCard({ mention, index, count, props }: { mention: PanelMention; 
   const title = `mention ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchMention>[2]) => update((p) => patchMention(p, mention.key, patch));
   return (
-    <ListRow
-      rowKey={mention.key}
-      name={title}
-      index={index}
-      count={count}
-      disabled={pending}
-      className={mark ? `${markClass(mark)} pl-2` : ""}
-      onDelete={mention.removed ? undefined : () => update((p) => removeMention(p, mention.key))}
-    >
+    <ListRow name={title} index={index} count={count} {...panelRowProps(mention, mark, pending, () => update((p) => removeMention(p, mention.key)))}>
       {mention.removed ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <MarkWord kind={mark} />

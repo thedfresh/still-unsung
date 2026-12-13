@@ -2,7 +2,8 @@
 
 import { useId, useState } from "react";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
-import { markClass, MarkWord } from "@/components/admin/drafts/marks";
+import { MarkWord } from "@/components/admin/drafts/marks";
+import { panelRowProps } from "./panel-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -25,15 +26,7 @@ function NoteCard({ note, index, count, props }: { note: PanelNote; index: numbe
   const title = `note ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchNote>[2]) => update((p) => patchNote(p, note.key, patch));
   return (
-    <ListRow
-      rowKey={note.key}
-      name={title}
-      index={index}
-      count={count}
-      disabled={pending}
-      className={mark ? `${markClass(mark)} pl-2` : ""}
-      onDelete={note.removed ? undefined : () => update((p) => removeNote(p, note.key))}
-    >
+    <ListRow name={title} index={index} count={count} {...panelRowProps(note, mark, pending, () => update((p) => removeNote(p, note.key)))}>
       <div className="flex min-w-0 flex-1 basis-full flex-col gap-2">
         <MarkWord kind={mark} />
         {note.elsewhere.length > 0 ? <p>This note is also attached to {note.elsewhere.join("; ")}. An edit changes it there too.</p> : null}

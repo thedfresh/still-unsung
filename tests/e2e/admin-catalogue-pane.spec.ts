@@ -18,11 +18,14 @@ test("the Lists tab opens a list, saves a value at once, and shows the evidence 
   await expect(page.getByText("Evidence for every change on this list:")).toBeVisible();
 
   const name = `Invented set type ${randomBytes(4).toString("hex")}`;
+  // HSA-511: "+ Add a set type" at the end of the list opens the form.
+  await page.getByRole("button", { name: "Add a set type" }).click();
   await page.getByRole("form", { name: "Add a set type" }).getByRole("textbox", { name: "Name", exact: true }).fill(name);
   await page.getByRole("textbox", { name: "Display name (optional)" }).last().fill(name);
   await page.getByRole("button", { name: "Add set type" }).click();
-  // The page shows the new value as a row of the list, and the add form is empty again.
+  // The page shows the new value as a row of the list, and the add form closes again.
   await expect(page.getByRole("button", { name: `Edit ${name}`, exact: true })).toBeVisible();
-  await expect(page.getByRole("form", { name: "Add a set type" }).getByRole("textbox", { name: "Name", exact: true })).toHaveValue("");
+  await expect(page.getByRole("form", { name: "Add a set type" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add a set type" })).toBeVisible();
   await expect(list.getByRole("link", { name: "Set types" })).toHaveAttribute("aria-current", "page");
 });

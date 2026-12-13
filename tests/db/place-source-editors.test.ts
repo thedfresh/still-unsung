@@ -317,11 +317,15 @@ describe("the source editor", () => {
     expect(undone.draft.contents).toEqual([]);
   });
 
-  it("changes a creator by a new row at the end, and removes one", async () => {
+  it("changes a creator by new rows at the end that keep the order, moves one, and removes one", async () => {
     const id = await makeSource(false);
     await db.sourceCreator.createMany({ data: [{ sourceId: id, position: 1, name: "First Writer", creatorType: "author" }, { sourceId: id, position: 2, name: "Second Writer", creatorType: "author" }] });
+    const stored = async () => (await db.sourceCreator.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } })).map((c) => [c.name, c.creatorType, c.position]);
+    // HSA-511: a changed creator keeps its place; the creators after it are made again after it.
     await saveSource(id, (draft) => (draft.creators[0].creatorType = "editor"));
-    expect((await db.sourceCreator.findMany({ where: { sourceId: id }, orderBy: { position: "asc" } })).map((c) => [c.name, c.creatorType, c.position])).toEqual([["Second Writer", "author", 2], ["First Writer", "editor", 3]]);
+    expect(await stored()).toEqual([["First Writer", "editor", 3], ["Second Writer", "author", 4]]);
+    await saveSource(id, (draft) => (draft.creators = [draft.creators[1], draft.creators[0]]));
+    expect(await stored()).toEqual([["Second Writer", "author", 4], ["First Writer", "editor", 5]]);
     await saveSource(id, (draft) => (draft.creators[0].removed = true));
     expect(await db.sourceCreator.count({ where: { sourceId: id } })).toBe(1);
   });

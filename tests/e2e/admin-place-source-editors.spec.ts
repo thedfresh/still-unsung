@@ -58,8 +58,12 @@ test.describe("place and source editors", () => {
     await page.getByRole("img", { name: "Drag content 1" }).focus();
     await page.keyboard.press("Alt+ArrowDown");
     await expect(contents.getByRole("listitem").first()).toContainText(titles[1]);
+    // Two rows take new positions: the review lists both moves, and one save writes them.
     await saveFrameDraft(page);
-    await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
+    const review = page.getByRole("dialog", { name: "Review the changes" });
+    await expect(review.getByText("Changed 2 source works.")).toBeVisible();
+    await review.getByRole("button", { name: "Save 2 changes" }).click();
+    await expect(page.getByText("No unsaved changes")).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("list", { name: "Contents" }).getByRole("listitem").first()).toContainText(titles[1]);
