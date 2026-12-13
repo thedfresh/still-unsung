@@ -1,10 +1,12 @@
 "use client";
 
-import { AddRow, CARD, CheckField, DateLine, DateMore, patchRow, RemoveRow, Section, type Update } from "@/components/admin/record-editor/controls";
+import { useContext } from "react";
+import { AddRow, CheckField, DateLine, DateMore, dropRow, patchRow, Section, type Update } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { ROW_LINE, RowMore } from "@/components/admin/record-editor/row-more";
+import { SaveRefusal } from "@/components/admin/record-editor/row-more";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
@@ -23,19 +25,59 @@ interface Props {
  * sings. The cite mark by "how sure" cites the membership: a membership is its own record, so a
  * new member has none until its save. The ⋯ opens the full date and the instruments in place.
  */
-function MemberLine({ row, index, props }: { row: MemberRow; index: number; props: Props }) {
+function MemberLine({ row, index, count, props }: { row: MemberRow; index: number; count: number; props: Props }) {
   const { update, data } = props;
+  const refusal = useContext(SaveRefusal);
   const newPerson = useNewPerson();
   const set = (patch: Partial<MemberRow>) => update((d) => ({ ...d, members: patchRow(d.members, row.key, patch) }));
   // A person made here (item 152): the same typed name in two members is one new person.
   const makeNew = (name: string) =>
     update((d) => {
       const person = newPerson(name, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
-      return { ...d, members: patchRow(d.members, row.key, { personId: person.id, personLabel: person.label }) };
+      return {
+        ...d,
+        members: patchRow(d.members, row.key, {
+          personId: person.id,
+          personLabel: person.label,
+        }),
+      };
     });
   const tag = ` of member ${index + 1}`;
   return (
-    <li className={`${CARD} ${ROW_LINE}`}>
+    <ListRow
+      rowKey={row.key}
+      name={`member ${index + 1}`}
+      index={index}
+      count={count}
+      onDelete={() => update((d) => ({ ...d, members: dropRow(d.members, row.key) }))}
+      summary={memberSummaryWords({
+        month: row.date.month,
+        day: row.date.day,
+        endMonth: row.date.endMonth,
+        endDay: row.date.endDay,
+        instruments: row.instruments.length,
+        citations: row.citations.filter((c) => !c.removed).length,
+      })}
+      refused={(() => {
+        const found: string[] = [];
+        dateParts(row.date, found, "");
+        citationEdits(row.id ?? 0, { citations: [] }, row, found);
+        return found.length > 0 && refusal !== "";
+      })()}
+      details={
+        <>
+          <DateMore date={row.date} onChange={(date) => set({ date })} tag={tag} />
+          <InstrumentChecks
+            legend={`Instruments of member ${index + 1}`}
+            choices={data.instrumentChoices}
+            picks={row.instruments}
+            stored={data.draft.members.find((m) => m.key === row.key)?.instruments ?? []}
+            suggested={row.personId === null ? [] : (data.personInstruments[row.personId] ?? [])}
+            onChange={(instruments) => set({ instruments })}
+          />
+        </>
+      }
+    >
       <div className="min-w-48 flex-1">
         <PersonField label={`Person of member ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
       </div>
@@ -51,27 +93,7 @@ function MemberLine({ row, index, props }: { row: MemberRow; index: number; prop
       <div className="flex min-h-11 items-center">
         <CheckField label={`Member ${index + 1} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />
       </div>
-      <RowMore
-        name={`member ${index + 1}`}
-        summary={memberSummaryWords({ month: row.date.month, day: row.date.day, endMonth: row.date.endMonth, endDay: row.date.endDay, instruments: row.instruments.length, citations: row.citations.filter((c) => !c.removed).length })}
-        refused={() => {
-          const found: string[] = [];
-          dateParts(row.date, found, "");
-          citationEdits(row.id ?? 0, { citations: [] }, row, found);
-          return found.length > 0;
-        }}
-        bar={<RemoveRow list="members" rowKey={row.key} label={`Remove member ${index + 1}`} update={update} />}>
-        <DateMore date={row.date} onChange={(date) => set({ date })} tag={tag} />
-        <InstrumentChecks
-          legend={`Instruments of member ${index + 1}`}
-          choices={data.instrumentChoices}
-          picks={row.instruments}
-          stored={data.draft.members.find((m) => m.key === row.key)?.instruments ?? []}
-          suggested={row.personId === null ? [] : (data.personInstruments[row.personId] ?? [])}
-          onChange={(instruments) => set({ instruments })}
-        />
-      </RowMore>
-    </li>
+    </ListRow>
   );
 }
 
@@ -82,12 +104,25 @@ export function Members(props: Props) {
     <Section id="members" title="Members">
       <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>
       {shown.length === 0 ? <p>No members.</p> : null}
-      <ul className="flex flex-col gap-3">
+      <RowList>
         {shown.map((row, index) => (
-          <MemberLine key={row.key} row={row} index={index} props={props} />
+          <MemberLine key={row.key} row={row} index={index} count={shown.length} props={props} />
         ))}
-      </ul>
-      <AddRow list="members" label="Add a member" update={props.update} row={{ personId: null, personLabel: "", date: NO_DATE, certainty: "CONFIRMED", sings: false, instruments: [], citations: [] }} />
+      </RowList>
+      <AddRow
+        list="members"
+        label="Add a member"
+        update={props.update}
+        row={{
+          personId: null,
+          personLabel: "",
+          date: NO_DATE,
+          certainty: "CONFIRMED",
+          sings: false,
+          instruments: [],
+          citations: [],
+        }}
+      />
     </Section>
   );
 }

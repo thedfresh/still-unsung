@@ -240,7 +240,6 @@ export function GuestPicker({ level, noun, compact = false }: { level: LineupLev
         label={`Person to add to the ${noun}`}
         value={null}
         emptyText="Nobody picked yet"
-        compact={compact ? "inline" : false}
         onChange={(choice) => {
           if (!choice) return;
           if (entryOfPerson(doc, level, choice.id)) return fail(`${choice.label} is already in the lineup of this ${noun}.`);

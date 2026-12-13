@@ -47,7 +47,6 @@ export function NewShowForm({ recent }: { recent: RecentEvidence[] }) {
         label="Place"
         value={fields.place}
         emptyText="No place"
-        compact
         onChange={(choice) => set({ place: picked(choice) })}
         onNew={(text) => set({ place: made(text) })}
       />
@@ -56,7 +55,6 @@ export function NewShowForm({ recent }: { recent: RecentEvidence[] }) {
         label="Band"
         value={fields.band}
         emptyText="No band"
-        compact
         onChange={(choice) => set({ band: picked(choice) })}
         onNew={(text) => set({ band: made(text) })}
       />

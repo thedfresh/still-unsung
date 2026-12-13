@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The server's answer is the edge: the search of the picker.
 const searchPickerAction = vi.fn();
-vi.mock("@/app/admin/picker-action", () => ({ searchPickerAction: (input: unknown) => searchPickerAction(input) }));
+vi.mock("@/app/admin/picker-action", () => ({
+  searchPickerAction: (input: unknown) => searchPickerAction(input),
+}));
 
 import { RecordPicker } from "@/components/admin/record-picker";
+import { forgetPicks } from "@/components/admin/ui/recent-picks";
 
 // HSA-406, HSA-472: the record picker the editors share. It builds the option list from the matches
 // and "+ new", and it shows the record that was picked. These tests replace browser tests of the
@@ -40,9 +43,16 @@ describe("the options", () => {
     const list = await search("Invented Al");
     await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(3));
     const options = within(list).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual([expect.stringContaining("Invented Alpha"), expect.stringContaining("Invented Alphonse"), "+ new person: Invented Al"]);
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringContaining("Invented Alpha"),
+      expect.stringContaining("Invented Alphonse"),
+      "+ New person: Invented Al",
+    ]);
     expect(options[0].textContent).toContain("also Invented A.");
-    expect(searchPickerAction).toHaveBeenCalledWith({ kind: "person", q: "Invented Al" });
+    expect(searchPickerAction).toHaveBeenCalledWith({
+      kind: "person",
+      q: "Invented Al",
+    });
   });
 
   it("offer no + new where the caller gives no way to make one", async () => {
@@ -55,7 +65,13 @@ describe("the options", () => {
     searchPickerAction.mockResolvedValue({ ok: true, data: [] });
     pick();
     const list = await search("Nobody Known");
-    await waitFor(() => expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual(["+ new person: Nobody Known"]));
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual(["+ New person: Nobody Known"]),
+    );
   });
 
   it("do not offer + new for a blank search", async () => {
@@ -76,7 +92,11 @@ describe("a pick", () => {
   it("sends the typed name for + new", async () => {
     const { onNew, onChange } = pick();
     const list = await search("Invented Al");
-    fireEvent.click(await within(list).findByRole("option", { name: "+ new person: Invented Al" }));
+    fireEvent.click(
+      await within(list).findByRole("option", {
+        name: "+ New person: Invented Al",
+      }),
+    );
     expect(onNew).toHaveBeenCalledWith("Invented Al");
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -105,5 +125,25 @@ describe("the chosen record", () => {
   it("has no Clear button for a field that must have a value", () => {
     pick({ value: { id: 4, label: "Invented Alpha" }, clearable: false });
     expect(screen.queryByRole("button", { name: "Clear contributor" })).toBeNull();
+  });
+});
+
+describe("the one line (HSA-504)", () => {
+  it("keeps the typed text when the line closes and opens again", async () => {
+    pick();
+    await search("Invented Al");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search contributor by name" }), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Find contributor" }));
+    expect((screen.getByRole("combobox", { name: "Search contributor by name" }) as HTMLInputElement).value).toBe("Invented Al");
+  });
+
+  it("lists a lately picked record before the others", async () => {
+    forgetPicks();
+    const { onChange } = pick();
+    let list = await search("Invented Al");
+    fireEvent.click(await within(list).findByRole("option", { name: /Invented Alphonse/ }));
+    expect(onChange).toHaveBeenCalledWith(MATCHES[1]);
+    list = await search("Invented Al");
+    await waitFor(() => expect(within(list).getAllByRole("option")[0].textContent).toContain("Invented Alphonse"));
   });
 });

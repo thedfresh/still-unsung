@@ -49,6 +49,8 @@ function openMark() {
 }
 
 async function pickFrom(button: string, search: string, text: string, option: RegExp | string) {
+  // The popover moves the focus to itself a frame after it opens; wait for that, as a person does.
+  await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
   fireEvent.click(screen.getByRole("button", { name: button }));
   fireEvent.change(screen.getByRole("combobox", { name: search }), { target: { value: text } });
   const list = await screen.findByRole("listbox");
@@ -69,8 +71,8 @@ describe("a citation on a record", () => {
   it("is added with a new source made from the form, and a new person who relayed it", async () => {
     render(<Harness />);
     openMark();
-    await pickFrom("Find source", "Search source by name", "Test Flyer", "+ new source: Test Flyer");
-    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Pat Taper", "+ new person: Pat Taper");
+    await pickFrom("Find source", "Search source by name", "Test Flyer", "+ New source: Test Flyer");
+    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Pat Taper", "+ New person: Pat Taper");
     fireEvent.click(screen.getByRole("button", { name: ADD }));
     await waitFor(() => expect(latest).toHaveLength(1));
     expect(latest[0]).toMatchObject({ sourceId: -1, sourceTitle: "Test Flyer", contributorId: -1, contributorName: "Pat Taper" });
@@ -135,7 +137,7 @@ describe("a citation on a record", () => {
     render(<Both />);
     openMark();
     await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
-    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ new person: Bob");
+    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ New person: Bob");
     fireEvent.click(screen.getByRole("button", { name: ADD }));
     await waitFor(() => expect(latest[0]).toMatchObject({ contributorId: -1, contributorName: "Bob" }));
     expect(makeRow!("Alice")).toEqual({ id: -2, label: "Alice" });
@@ -147,7 +149,7 @@ describe("a citation on a record", () => {
     openMark();
     expect(makeRow!("Alice")).toEqual({ id: -1, label: "Alice" });
     await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
-    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ new person: Bob");
+    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ New person: Bob");
     fireEvent.click(screen.getByRole("button", { name: ADD }));
     await waitFor(() => expect(latest[0]).toMatchObject({ contributorId: -2, contributorName: "Bob" }));
   });

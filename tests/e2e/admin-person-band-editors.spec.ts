@@ -35,18 +35,18 @@ test.describe("person and band editors", () => {
     await expect(page.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
   });
 
-  test("a band's member is one line that fits the pane, opens its rest from the ⋯, and the page is clean", async ({ page }) => {
+  test("a band's member is one line that fits the pane, opens its rest from its summary, and the page is clean", async ({ page }) => {
     const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/bands/${id}`);
     await page.getByRole("button", { name: "Add a member" }).click();
-    await page.getByRole("button", { name: "More for member 1" }).click();
+    await page.getByRole("button", { name: "Details of member 1" }).click();
     await expect(page.getByRole("textbox", { name: "Month of member 1", exact: true })).toBeVisible();
     const members = page.locator("#members").locator("xpath=ancestor::section");
     expect(await members.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const row = members.getByRole("listitem").first();
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-    const remove = (await page.getByRole("button", { name: "Remove member 1" }).boundingBox())!;
-    expect(remove.height).toBeGreaterThanOrEqual(24);
+    const more = (await page.getByRole("button", { name: "More for member 1" }).boundingBox())!;
+    expect(more.height).toBeGreaterThanOrEqual(24);
     await expectCleanPage(page);
   });
 
@@ -65,17 +65,10 @@ test.describe("person and band editors", () => {
     await expect(members.getByText("May 12 · 4 instruments")).toBeVisible();
     await expect(members.getByRole("button", { name: "Confirmed, how sure: the date of member 1" })).toBeVisible();
     expect(await members.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-    // The × reaches 8 px past its box (an invisible 44 px area); the ⋯ is 44 px high with its own box.
+    // The ⋯ menu button is a target of at least 24 px (WCAG 2.2), with its own box.
     const more = (await page.getByRole("button", { name: "More for member 1" }).boundingBox())!;
-    const remove = (await page.getByRole("button", { name: "Remove member 1" }).boundingBox())!;
-    expect(more.height).toBeGreaterThanOrEqual(44);
-    expect(more.width).toBeGreaterThanOrEqual(44);
-    expect(remove.width + 16).toBeGreaterThanOrEqual(44);
-    expect(remove.height + 16).toBeGreaterThanOrEqual(44);
-    const [left, right] = more.x < remove.x ? [more, remove] : [remove, more];
-    const reach = left === remove ? 8 : 0;
-    const startReach = right === remove ? 8 : 0;
-    expect(right.x - startReach).toBeGreaterThanOrEqual(left.x + left.width + reach);
+    expect(more.height).toBeGreaterThanOrEqual(24);
+    expect(more.width).toBeGreaterThanOrEqual(24);
     await expectCleanPage(page);
   });
 

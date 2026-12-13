@@ -48,7 +48,15 @@ function data(): PlaceEditData {
 }
 
 const show = () => render(<PlaceEditor data={data()} recent={[]} kept={null} />);
-const disabled = (label: string) => (screen.getByRole("button", { name: label }) as HTMLButtonElement).matches(":disabled");
+/** The items of a row's ⋯ menu, which is closed again afterwards. */
+function menuOf(name: string): string[] {
+  const button = screen.queryByRole("button", { name: `More for ${name}` });
+  if (!button) return [];
+  fireEvent.click(button);
+  const items = screen.getAllByRole("menuitem").map((item) => item.textContent ?? "");
+  fireEvent.click(button);
+  return items;
+}
 
 describe("the names of a place", () => {
   it("shows each name in order, and marks only the last one as the latest", () => {
@@ -58,27 +66,27 @@ describe("the names of a place", () => {
     expect(screen.getAllByText("Latest name: the default for new shows.")).toHaveLength(1);
   });
 
-  it("disables Move name 1 up and the last name's Move down", () => {
+  it("offers no Move name 1 up and no last name's Move down in the ⋯ menu", () => {
     show();
-    expect(disabled("Move name 1 up")).toBe(true);
-    expect(disabled("Move name 1 down")).toBe(false);
-    expect(disabled("Move name 2 up")).toBe(false);
-    expect(disabled("Move name 3 down")).toBe(true);
+    expect(menuOf("name 1")).toEqual(["Move down"]);
+    expect(menuOf("name 2")).toEqual(["Move up", "Move down", "Delete"]);
+    expect(menuOf("name 3")).toEqual(["Move up", "Delete"]);
   });
 
   it("moves a name down, and the latest-name mark follows the new last name", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "Move name 3 up" }));
+    fireEvent.click(screen.getByRole("button", { name: "More for name 3" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
     expect((screen.getByRole("textbox", { name: "Name 2" }) as HTMLInputElement).value).toBe("Invented Dome");
     expect((screen.getByRole("textbox", { name: "Name 3" }) as HTMLInputElement).value).toBe("Invented Arena");
-    expect(disabled("Move name 3 down")).toBe(true);
+    expect(menuOf("name 3")).toEqual(["Move up", "Delete"]);
   });
 
   it("says why a name that shows use has no Remove button, and lets the others go", () => {
     show();
-    expect(screen.queryByRole("button", { name: "Remove name 1" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Remove name 2" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Remove name 3" })).toBeTruthy();
+    expect(menuOf("name 1")).not.toContain("Delete");
+    expect(menuOf("name 2")).toContain("Delete");
+    expect(menuOf("name 3")).toContain("Delete");
   });
 
   it("adds a new name after the latest one", () => {

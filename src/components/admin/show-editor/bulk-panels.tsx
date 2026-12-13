@@ -106,7 +106,6 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
         label="Person to add to the ticked rows"
         value={null}
         emptyText="Nobody picked yet"
-        compact="inline"
         onChange={(choice) => {
           if (choice && levels.length > 0) pick({ id: choice.id, label: choice.label }, choice.instrumentIds ?? []);
         }}

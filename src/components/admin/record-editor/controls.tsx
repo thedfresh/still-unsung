@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { Choice, DateText } from "@/lib/records/edit-types";
@@ -67,7 +67,8 @@ export function CheckField({ label, checked, onChange, compact = false, disabled
 /** The button that adds a row to a list, or removes one. */
 export function ListButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className={`${BUTTON} self-start`} onClick={onClick}>
+    <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onClick}>
+      <span aria-hidden="true">+&nbsp;</span>
       {label}
     </button>
   );

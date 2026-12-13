@@ -217,7 +217,7 @@ export function VocalsTable({ segment, name, passages }: { segment: DraftSegment
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
         <InlineChoice label="Add the next singer as" options={VOCAL_ROLES} value={role} onChange={setRole} />
-        <RecordPicker kind="person" label="Singer to add" value={null} emptyText="Nobody picked yet" compact="inline" onChange={(choice) => (choice ? add({ id: choice.id, label: choice.label }) : undefined)} />
+        <RecordPicker kind="person" label="Singer to add" value={null} emptyText="Nobody picked yet" onChange={(choice) => (choice ? add({ id: choice.id, label: choice.label }) : undefined)} />
         <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => add(null)}>
           + Unknown singer
         </button>

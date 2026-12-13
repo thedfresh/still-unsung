@@ -1,0 +1,144 @@
+"use client";
+
+import { createContext, useContext, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
+import { TrashIcon } from "@/components/admin/ui/icon-action";
+
+/**
+ * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
+ * notes, mentions, contents, bill, lineup. A row has a line of its main fields, a one-line summary
+ * that opens the row's other fields in place (one row open at a time), and one ⋯ keyboard menu:
+ * Move up, Move down, Cite this row, Delete in red. Where order matters, a drag handle and
+ * Alt+↑/↓ move the row; no field holds a typed order number.
+ */
+
+/** The row now open in a list: one at a time. */
+const OpenRow = createContext<{
+  open: string | null;
+  setOpen: (key: string | null) => void;
+} | null>(null);
+/** The list's move, for the drag handle: from one index to another. */
+const Reorder = createContext<((from: number, to: number) => void) | null>(null);
+
+/** A list of rows. `onReorder` turns on the drag handle. */
+export function RowList({ children, onReorder, label }: { children: ReactNode; onReorder?: (from: number, to: number) => void; label?: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <OpenRow.Provider value={{ open, setOpen }}>
+      <Reorder.Provider value={onReorder ?? null}>
+        <ul aria-label={label} className="flex flex-col gap-3">
+          {children}
+        </ul>
+      </Reorder.Provider>
+    </OpenRow.Provider>
+  );
+}
+
+interface RowProps {
+  /** The row's key: the list opens one row at a time by it. */
+  rowKey: string;
+  /** The row's name in the menu and the buttons, for example "member 1". */
+  name: string;
+  /** Where the row stands in its list, for Move and drag. */
+  index: number;
+  count: number;
+  /** The main fields, in the row's line. */
+  children: ReactNode;
+  /** What a closed row says about the fields behind it. Empty: the button reads "Details". */
+  summary?: string;
+  /** The fields that open in place. */
+  details?: ReactNode;
+  /** True when a field behind the summary is wrong: it keeps the row open. */
+  refused?: boolean;
+  /** Where order matters: moves the row to an index. */
+  onMove?: (to: number) => void;
+  /** Opens the cite form for this row. */
+  onCite?: () => void;
+  /** Deletes the row. */
+  onDelete?: () => void;
+  /** Why the row cannot be deleted. It shows beside the ⋯ instead of Delete. */
+  blocked?: string | null;
+}
+
+/** One row of a `RowList`. */
+export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, onCite, onDelete, blocked }: RowProps) {
+  const ctx = useContext(OpenRow);
+  const reorder = useContext(Reorder);
+  const panel = useId();
+  const [dragging, setDragging] = useState(false);
+  const open = refused || ctx?.open === rowKey;
+  const items: MenuItem[] = [];
+  if (onMove) {
+    if (index > 0) items.push({ label: "Move up", onSelect: () => onMove(index - 1) });
+    if (index < count - 1) items.push({ label: "Move down", onSelect: () => onMove(index + 1) });
+  }
+  if (onCite) items.push({ label: "Cite this row", onSelect: onCite });
+  if (onDelete && !blocked)
+    items.push({
+      label: "Delete",
+      onSelect: onDelete,
+      danger: { icon: <TrashIcon /> },
+    });
+
+  function onKey(event: KeyboardEvent<HTMLLIElement>) {
+    if (!onMove || !event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+    event.preventDefault();
+    const to = event.key === "ArrowUp" ? index - 1 : index + 1;
+    if (to >= 0 && to < count) onMove(to);
+  }
+
+  return (
+    <li
+      className={`min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${dragging ? "opacity-60" : ""}`}
+      onKeyDown={onKey}
+      onDragOver={reorder ? (event) => event.preventDefault() : undefined}
+      onDrop={
+        reorder
+          ? (event) => {
+              const from = Number(event.dataTransfer.getData("text/plain"));
+              if (Number.isInteger(from) && from !== index) reorder(from, index);
+            }
+          : undefined
+      }
+    >
+      {reorder ? (
+        <span
+          role="img"
+          aria-label={`Drag ${name}`}
+          title="Drag to move, or press Alt and ↑ or ↓ in the row"
+          draggable
+          className="cursor-grab select-none self-center px-1 text-muted"
+          onDragStart={(event) => {
+            event.dataTransfer.setData("text/plain", String(index));
+            setDragging(true);
+          }}
+          onDragEnd={() => setDragging(false)}
+        >
+          ⠿
+        </span>
+      ) : null}
+      <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
+      <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
+        {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
+        {items.length > 0 ? <MoreMenu name={name} items={items} /> : null}
+      </span>
+      {details ? (
+        <>
+          <button
+            type="button"
+            className="w-full min-w-0 text-left text-small text-muted underline-offset-2 hover:text-ink hover:underline"
+            aria-expanded={open}
+            aria-controls={panel}
+            aria-label={`Details of ${name}`}
+            onClick={() => ctx?.setOpen(open && !refused ? null : rowKey)}
+          >
+            {summary === "" ? "Details" : summary}
+          </button>
+          <div id={panel} hidden={!open} className="flex w-full min-w-0 basis-full flex-col gap-3 border-t border-line pt-3">
+            {open ? details : null}
+          </div>
+        </>
+      ) : null}
+    </li>
+  );
+}

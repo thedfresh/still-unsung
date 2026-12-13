@@ -13,7 +13,7 @@ import { newKey } from "./controls";
 /**
  * The one cite form of the record editors (HSA-454): the show editor's `CiteForm`, tied to a
  * list of the draft's citations. It finds a source or a person by name, makes a new one ("+ new
- * source", "+ new person"), and off a show finds a recording by the date of its show.
+ * source", "+ New person"), and off a show finds a recording by the date of its show.
  */
 
 /** What every cite form of one record editor shares: the user's recent evidence, the draft's evidence, and the new records the draft names. */

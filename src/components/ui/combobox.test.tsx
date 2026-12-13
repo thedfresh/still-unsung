@@ -45,7 +45,7 @@ function Picker({ onSelect, name }: { onSelect: (key: string) => void; name?: st
         onValueChange={setText}
         options={[
           { key: "stored", label: "Invented Alpha" },
-          { key: "new", label: `+ new band: ${text}` },
+          { key: "new", label: `+ New band: ${text}` },
         ]}
         onSelect={(option) => onSelect(option.key)}
         listLabel="Matching band"
@@ -61,7 +61,7 @@ describe("Combobox as a record picker", () => {
   it("shows the matches as you type, with the new record last", () => {
     render(<Picker onSelect={() => {}} />);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Invented Alpha" } });
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Invented Alpha", "+ new band: Invented Alpha"]);
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Invented Alpha", "+ New band: Invented Alpha"]);
   });
 
   it("picks with the arrow key and Enter", () => {
@@ -80,7 +80,7 @@ describe("Combobox as a record picker", () => {
     const pick = vi.fn();
     render(<Picker onSelect={pick} />);
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Inv" } });
-    fireEvent.click(screen.getByRole("option", { name: /^\+ new band/ }));
+    fireEvent.click(screen.getByRole("option", { name: /^\+ New band/ }));
     expect(pick).toHaveBeenCalledWith("new");
   });
 
@@ -91,7 +91,7 @@ describe("Combobox as a record picker", () => {
     fireEvent.keyDown(input, { key: "Escape" });
     expect(screen.queryByRole("listbox")).toBeNull();
     fireEvent.change(input, { target: { value: "Hall!" } });
-    expect(screen.getByRole("option", { name: "+ new band: Hall!" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "+ New band: Hall!" })).toBeTruthy();
   });
 
   it("never submits the form around it on Enter with no match chosen; a named box still submits", () => {

@@ -31,7 +31,6 @@ function SourceWork({ label, value, certainty, onPick, onCertainty }: { label: s
       label={label}
       value={value}
       emptyText="The work's own"
-      compact="inline"
       after={value ? <HowSure fact={label.toLowerCase()} value={certainty} onChange={onCertainty} /> : null}
       onChange={(choice) => onPick(choice ? { id: choice.id, label: choice.label } : null)}
     />
@@ -68,7 +67,6 @@ function TheWork({ setKey, segment, cite }: Omit<DetailProps, "name"> & { cite: 
         label={state === "talk" ? "Work it recites" : "Work"}
         value={values.workId === null ? null : { id: values.workId, label: segment.workLabel ?? "" }}
         emptyText={values.delivery === "SPOKEN" ? "No work (talk)" : "No work (unknown song)"}
-        compact
         after={
           <>
             {values.workId !== null || state === "newWork" ? <HowSure fact="the work" value={values.workCertainty} onChange={(v) => set({ workCertainty: v })} /> : null}

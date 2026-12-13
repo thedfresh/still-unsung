@@ -31,7 +31,7 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
           set({ recordingTypeId: typeId, typeLabel: recordingTypes.find((t) => t.id === typeId)?.label ?? null });
         }}
       />
-      <RecordPicker kind="person" label="Taper" value={r.taper} emptyText="No taper" compact onChange={(choice) => set({ taper: choice ? { id: choice.id, label: choice.label } : null })} />
+      <RecordPicker kind="person" label="Taper" value={r.taper} emptyText="No taper" onChange={(choice) => set({ taper: choice ? { id: choice.id, label: choice.label } : null })} />
       <Line label="Length (minutes)" htmlFor={`${ids}-length`}>
         <input id={`${ids}-length`} aria-label={`Length of ${name}, in minutes`} inputMode="numeric" value={r.length} disabled={pending} onChange={(e) => set({ length: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-20`} />
       </Line>
