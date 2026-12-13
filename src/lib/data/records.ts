@@ -239,7 +239,7 @@ export async function searchRecords(input: SearchInput): Promise<SearchHit[]> {
   });
   const hits: SearchHit[] = [];
   for (const row of rows) {
-    // A work found by name carries the title of the search module when it adds the writers (another work shares the title).
+    // A work found by name carries the title of the search module when it adds the slug's words (another work shares the title).
     const hitTitle = input.type === "Work" && typeof row.id === "number" ? names.get(row.id)?.label : undefined;
     const named = hitTitle !== undefined && hitTitle !== row.title ? `Work "${hitTitle}"` : undefined;
     hits.push({
