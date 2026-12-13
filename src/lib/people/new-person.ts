@@ -39,11 +39,11 @@ export const newPeopleOf = (rows: Array<{ id: number | null | undefined; label: 
 export const newPersonEdit = (person: PersonPick): Edit => ({ op: "create", type: "Person", ref: newPersonRef(person.id), fields: { name: person.label } });
 
 /**
- * The fields of an edit that name a person, on every record type the show draft saves: a singer,
- * a lineup entry, a taper, who spoke or transcribed a row, who said a mention, a citation's
- * contributor, a bill act.
+ * The fields of an edit that name a person, on every record type the show and lyric drafts save: a
+ * singer, a lineup entry, a taper, who spoke or transcribed a row, who said a mention, a citation's
+ * contributor, a bill act; and a version's or a variant's first known from, changed by and origin.
  */
-const PERSON_FIELDS: ReadonlySet<string> = new Set(["personId", "actPersonId", "taperId", "deliveredById", "transcribedById", "saidById", "contributorId"]);
+const PERSON_FIELDS: ReadonlySet<string> = new Set(["personId", "actPersonId", "taperId", "deliveredById", "transcribedById", "saidById", "contributorId", "firstKnownFromId", "changedById", "originId"]);
 
 /**
  * The changes, with each new person they name (a negative ID in a person field) as the `ref` of

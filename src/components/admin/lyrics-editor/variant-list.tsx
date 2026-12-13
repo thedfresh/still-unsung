@@ -129,8 +129,8 @@ function VariantPanel(props: VariantProps) {
       <OfTheVersion {...props} />
       <TextLine label="Description" value={variant.description} placeholder="what it changes, in a few words" onChange={(description) => set({ description })} />
       <Part label="Where from">
-        <FirstKnownPicker value={variant.firstKnownFrom} onChange={(firstKnownFrom) => set({ firstKnownFrom })} after={<CiteMark {...cite} aspect="VARIANT_FIRST_KNOWN_FROM" />} />
-        <OriginPicker value={variant.origin} certainty={variant.originCertainty} onChange={set} cite={<CiteMark {...cite} aspect="VARIANT_ORIGIN" />} />
+        <FirstKnownPicker value={variant.firstKnownFrom} onChange={(firstKnownFrom) => set({ firstKnownFrom })} after={<CiteMark {...cite} aspect="VARIANT_FIRST_KNOWN_FROM" />} makePerson={cite.makePerson} />
+        <OriginPicker value={variant.origin} certainty={variant.originCertainty} onChange={set} cite={<CiteMark {...cite} aspect="VARIANT_ORIGIN" />} makePerson={cite.makePerson} />
       </Part>
       <Part label="Passages it changes">
         <VariantPassages draft={draft} marks={marks} locked={locked} variant={variant} />

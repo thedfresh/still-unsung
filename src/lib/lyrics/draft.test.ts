@@ -55,6 +55,19 @@ describe("a citation of a version that names a new source and a new person (HSA-
     expect(edits.filter((e) => e.type === "Citation")).toHaveLength(2);
     expect(edits.filter((e) => e.op === "create" && (e.type === "Source" || e.type === "Person"))).toHaveLength(2);
   });
+
+  it("makes a new person picked as changed by or first known from once, and the version needs them (HSA-513)", () => {
+    const base = draftOfLyrics(data());
+    const person = { id: -1, label: "Pat Taper" };
+    let doc = patchVersion(base, "ver-21", { changedBy: person });
+    doc = patchVersion(doc, "ver-20", { firstKnownFrom: { kind: "person", ...person } });
+    const changes = lyricsChanges(base, doc, labels);
+    expect(changes[0]).toMatchObject({ key: "np-1", edits: [{ op: "create", type: "Person", ref: "new-person-1", fields: { name: "Pat Taper" } }] });
+    expect(changes.filter((c) => c.edits.some((e) => e.type === "Person"))).toHaveLength(1);
+    const versions = changes.filter((c) => c.edits.some((e) => e.type === "Version"));
+    expect(versions.map((c) => c.needs)).toEqual([["np-1"], ["np-1"]]);
+    expect(versions.map((c) => c.edits[0].fields)).toEqual([expect.objectContaining({ firstKnownFromId: { ref: "new-person-1" } }), expect.objectContaining({ changedById: { ref: "new-person-1" } })]);
+  });
 });
 
 describe("lyricsChanges", () => {
