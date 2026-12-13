@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { searchPickerAction } from "@/app/admin/picker-action";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { INPUT_CLASS } from "@/components/admin/ui/styles";
 import { PickerLine } from "@/components/admin/ui/picker-line";
 import { recentFirst, rememberPick, searchData } from "@/components/admin/ui/recent-picks";
 import type { PickerChoice, PickerKind } from "@/lib/data/picker";
+import { foldName } from "@/lib/fold-name";
 import { isNewRecord } from "@/lib/records/new-records";
 import { adminHref } from "@/lib/record-links";
 
@@ -38,6 +39,12 @@ interface Props {
 
 const NEW_KEY = "new";
 
+/** True when a record's name is the typed text, folded as the search folds it (`foldName`): case, accents and punctuation aside. */
+export function sameName(name: string, typed: string): boolean {
+  const folded = foldName(typed);
+  return folded !== "" && foldName(name) === folded;
+}
+
 /**
  * The search field and its matches: the shared predictive drop-down (HSA-406). Matches show as you
  * type, the lately picked first. The typed text stays while the line is closed. "+ New <kind>:
@@ -62,9 +69,15 @@ function SearchField({
   // The signal is not passed on: a Server Action takes only serializable arguments and cannot be
   // cancelled from the client. `useSuggestions` drops the answer of an aborted ask instead.
   const { items, problem } = useSuggestions(text, async (q) => searchData(await searchPickerAction({ kind, q })));
-  const ordered = items ? recentFirst(kind, items) : null;
-  const newOption: ComboOption[] = onNew && text.trim() !== "" ? [{ key: NEW_KEY, label: `+ New ${kind}: ${text.trim()}` }] : [];
+  const typed = text.trim();
+  const same = (choice: PickerChoice) => sameName(choice.label, typed);
+  // A record whose name is exactly the typed text comes first, and then "+ New" is not offered:
+  // the record already exists.
+  const ordered = items ? [...recentFirst(kind, items)].sort((a, b) => Number(same(b)) - Number(same(a))) : null;
+  const exact = ordered?.some(same) ?? false;
+  const newOption: ComboOption[] = onNew && typed !== "" && !exact ? [{ key: NEW_KEY, label: `+ New ${kind}: ${typed}` }] : [];
   // "+ New" waits for the matches, so a quick Enter never takes it before the stored records show.
+  // A search that fails still offers "+ New": the record can be made without the matches.
   const options: ComboOption[] | null = ordered
     ? [
         ...ordered.map((choice) => ({
@@ -74,7 +87,9 @@ function SearchField({
         })),
         ...newOption,
       ]
-    : null;
+    : problem
+      ? newOption
+      : null;
 
   return (
     <>
@@ -113,12 +128,6 @@ export function RecordPicker({ kind, label, noun, value, onChange, emptyText, cl
   const word = noun ?? label.toLowerCase();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const wrap = useId();
-
-  // A line that opens puts the cursor in its search field.
-  useEffect(() => {
-    if (open) document.querySelector<HTMLInputElement>(`[data-picker-id="${CSS.escape(wrap)}"] input`)?.focus();
-  }, [open, wrap]);
 
   function pick(choice: PickerChoice | null) {
     if (choice) rememberPick(kind, choice.id);
@@ -146,7 +155,7 @@ export function RecordPicker({ kind, label, noun, value, onChange, emptyText, cl
 
   return (
     // Escape closes the line and keeps what was typed.
-    <div data-picker-id={wrap} className="min-w-0" onKeyDown={(event) => (event.key === "Escape" && open ? setOpen(false) : undefined)}>
+    <div className="min-w-0" onKeyDown={(event) => (event.key === "Escape" && open ? setOpen(false) : undefined)}>
       <PickerLine
         label={label}
         word={word}

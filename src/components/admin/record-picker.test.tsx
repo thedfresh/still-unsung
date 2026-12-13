@@ -74,6 +74,24 @@ describe("the options", () => {
     );
   });
 
+  it("offer + new when the search fails, under the problem", async () => {
+    searchPickerAction.mockResolvedValue({ ok: false, error: { message: "The search failed." } });
+    pick();
+    const list = await search("Nobody Known");
+    expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual(["+ New person: Nobody Known"]);
+    expect(screen.getByRole("alert").textContent).toBe("The search failed.");
+  });
+
+  it("do not offer + new when a match has the typed name, and list that match first", async () => {
+    pick();
+    const list = await search("invented alphonse");
+    await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(2));
+    expect(within(list).getAllByRole("option").map((option) => option.textContent)).toEqual([
+      expect.stringContaining("Invented Alphonse"),
+      expect.stringContaining("Invented Alpha"),
+    ]);
+  });
+
   it("do not offer + new for a blank search", async () => {
     pick();
     fireEvent.click(screen.getByRole("button", { name: "Find contributor" }));
@@ -135,6 +153,26 @@ describe("the one line (HSA-504)", () => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Search contributor by name" }), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Find contributor" }));
     expect((screen.getByRole("combobox", { name: "Search contributor by name" }) as HTMLInputElement).value).toBe("Invented Al");
+  });
+
+  it("puts the focus in the search field when Find opens it", () => {
+    pick();
+    fireEvent.click(screen.getByRole("button", { name: "Find contributor" }));
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Search contributor by name" }));
+  });
+
+  it("returns the focus to the line after a pick", async () => {
+    pick();
+    const list = await search("Invented Al");
+    fireEvent.click(await within(list).findByRole("option", { name: /Invented Alphonse/ }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Find contributor" })));
+  });
+
+  it("returns the focus to the line after Escape", async () => {
+    pick();
+    await search("Invented Al");
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search contributor by name" }), { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Find contributor" })));
   });
 
   it("lists a lately picked record before the others", async () => {
