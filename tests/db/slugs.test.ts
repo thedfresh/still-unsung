@@ -160,6 +160,18 @@ describe("a typed slug (item 175)", () => {
     expect((await db.band.findUniqueOrThrow({ where: { id: band } })).slug).toBe("invented-band");
     expect(await resolve("/bands/invented", db)).toEqual({ type: "redirect", status: 301, to: "/bands/invented-band" });
   });
+  it("of a place stays when the same save renames the place", async () => {
+    const { id: place } = await db.entity.create({ data: { kind: "PLACE" } });
+    await db.place.create({ data: { id: place, slug: "invented-hall-springfield" } });
+    const { id: name } = await db.entity.create({ data: { kind: "PLACE_NAME" } });
+    await db.placeName.create({ data: { id: name, placeId: place, name: "Invented Hall", position: 1 } });
+    await save([
+      { op: "update", type: "PlaceName", id: name, rev: 1, fields: { name: "Invented Ballroom" } },
+      { op: "update", type: "Place", id: place, rev: 1, fields: { slug: "the-ballroom-springfield" } },
+    ]);
+    expect((await db.place.findUniqueOrThrow({ where: { id: place } })).slug).toBe("the-ballroom-springfield");
+    expect(await resolve("/places/invented-hall-springfield", db)).toEqual({ type: "redirect", status: 301, to: "/places/the-ballroom-springfield" });
+  });
 });
 
 describe("works that share a title (item 175)", () => {

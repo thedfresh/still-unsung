@@ -33,9 +33,11 @@ export class NamedPlaces {
    */
   async follow(tx: Tx, items: AppliedItem[]): Promise<void> {
     for (const [placeId, { base, index }] of this.places) {
+      const own = items.find((item) => item.type === "Place" && item.id === placeId && item.op !== "delete");
+      // A slug typed in the same call (item 175) wins over the name: the name does not set it again.
+      if (own?.op === "update" && own.before && own.after && own.before.slug !== own.after.slug) continue;
       const before = await readRow(tx, "Place", placeId);
       if (!before || !(await followSlug(tx, "Place", placeId, base))) continue;
-      const own = items.find((item) => item.type === "Place" && item.id === placeId && item.op !== "delete");
       if (own) {
         own.after = await readRow(tx, "Place", placeId);
         continue;
