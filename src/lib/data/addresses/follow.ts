@@ -116,13 +116,16 @@ export async function baseSlugOf(tx: Tx, kind: SlugKind, id: number): Promise<st
 /**
  * True when a slug is not free for this record: another record of the family has it, or it is an
  * old address of another record or of a deleted one (rule 8: such a path is never given away).
- * The one exception is `reclaim`: the records whose old address this record may take back.
+ * The exceptions: `reclaim`, the records whose old address this record may take back, and
+ * `freePaths`, addresses the one-time rename made in the same run (their record moved off them).
  */
-export function takenFor(tx: Tx, kind: SlugKind, id: number, reclaim: ReadonlySet<number> = new Set()) {
+export function takenFor(tx: Tx, kind: SlugKind, id: number, reclaim: ReadonlySet<number> = new Set(), freePaths: ReadonlySet<string> = new Set()) {
   return async (slug: string): Promise<boolean> => {
     const other = await delegateOf(tx, kind).findFirst({ where: { slug, NOT: { id } }, select: { id: true } });
     if (other) return true;
-    const address = await tx.address.findUnique({ where: { path: addressOf(kind, slug) as string }, select: { entityId: true } });
+    const path = addressOf(kind, slug) as string;
+    if (freePaths.has(path)) return false;
+    const address = await tx.address.findUnique({ where: { path }, select: { entityId: true } });
     return address !== null && address.entityId !== id && !(address.entityId !== null && reclaim.has(address.entityId));
   };
 }

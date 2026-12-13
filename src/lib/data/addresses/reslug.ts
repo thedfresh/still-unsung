@@ -1,5 +1,5 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
-import { currentOf, reclaimableFor, releasePath } from "./follow";
+import { currentOf, reclaimableFor, releasePath, takenFor } from "./follow";
 import { keepOldPath } from "./keep-old";
 import { addressOf } from "./paths";
 import { baseSlug, SLUG_KINDS, type SlugKind } from "./slugs";
@@ -28,20 +28,6 @@ async function slugsOf(tx: Tx, kinds: readonly SlugKind[]): Promise<Map<string, 
     }
   }
   return out;
-}
-
-/**
- * Like `takenFor`, but an address this run made is free (its record moved off it in the same run),
- * and so is a sharer's old address of the bare title for Hunter's work (item 188).
- */
-function takenThisRun(tx: Tx, kind: SlugKind, id: number, made: ReadonlySet<string>, reclaim: ReadonlySet<number>) {
-  return async (slug: string): Promise<boolean> => {
-    if (await delegateOf(tx, kind).findFirst({ where: { slug, NOT: { id } }, select: { id: true } })) return true;
-    const path = addressOf(kind, slug) as string;
-    if (made.has(path)) return false;
-    const address = await tx.address.findUnique({ where: { path }, select: { entityId: true } });
-    return address !== null && address.entityId !== id && !(address.entityId !== null && reclaim.has(address.entityId));
-  };
 }
 
 /** True when a record other than `entityId` holds `path` as its current path. */
@@ -108,7 +94,7 @@ export async function reslugRecords(tx: Tx, kinds: readonly SlugKind[] = SLUG_KI
       let target = await targetSlug(tx, kind, id);
       if (target === null) continue;
       const reclaim = await reclaimableFor(tx, kind, id);
-      const taken = takenThisRun(tx, kind, id, made, reclaim);
+      const taken = takenFor(tx, kind, id, reclaim, made);
       const stem = target;
       for (let n = 2; await taken(target); n += 1) target = `${stem}-${n}`;
       const slug = (await delegateOf(tx, kind).findUnique({ where: { id }, select: { slug: true } }))?.slug;
