@@ -41,7 +41,7 @@ function workValues(fields: WorkFields, names: NameRow[], problems: string[]): R
     traditional: fields.traditional,
     defaultDelivery: orNull(fields.defaultDelivery),
     writtenForBandId: fields.writtenForBandId,
-    writtenForPersonId: fields.writtenForPersonId,
+    writtenForPersonId: fields.writtenForPersonId === null ? null : personValue(fields.writtenForPersonId),
     writtenForCertainty: fields.writtenForCertainty,
     ...dateParts(fields.date, problems, "Date written"),
     placeWrittenId: fields.placeWrittenId,
@@ -68,11 +68,26 @@ function creditEdits(workId: number, base: WorkDraft, draft: WorkDraft, problems
     }
     return { ...coverColumns(workId, row), personId: personValue(row.personId), roleId: row.roleId, kind: row.kind, certainty: row.certainty, position: index };
   };
-  const credits = rowEdits("Credit", draft.credits, base.credits, values, true);
-  // A person made in the credits is created first, in the same save (item 152), once for each name.
-  const refs = new Set(credits.flatMap((edit) => ((edit.fields?.personId as { ref?: string } | undefined)?.ref ?? [])));
-  const made = newPeopleOf(draft.credits.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel }))).filter((person) => refs.has(newPersonRef(person.id)));
-  return [...made.map(newPersonEdit), ...credits];
+  return rowEdits("Credit", draft.credits, base.credits, values, true);
+}
+
+/**
+ * The people the work's draft names, in order: each live credit's person, then "Written for" the
+ * person. A "+ New person" in either gets a negative ID; one pass over both means one typed name
+ * is one new person (item 152, HSA-513).
+ */
+export function workPeopleOf(draft: WorkDraft): Array<{ id: number; label: string }> {
+  const credits = draft.credits.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel }));
+  return newPeopleOf([...credits, { id: draft.fields.writtenForPersonId, label: draft.fields.writtenForPersonLabel }]);
+}
+
+/** The creates of the new people the edits name, once for each name, to go first in the same save. */
+function newPeopleEdits(draft: WorkDraft, edits: readonly Edit[]): Edit[] {
+  const refOf = (value: unknown) => (value as { ref?: string } | null | undefined)?.ref ?? [];
+  const refs = new Set(edits.flatMap((edit) => [refOf(edit.fields?.personId), refOf(edit.fields?.writtenForPersonId)].flat()));
+  return workPeopleOf(draft)
+    .filter((person) => refs.has(newPersonRef(person.id)))
+    .map(newPersonEdit);
 }
 
 /**
@@ -96,9 +111,10 @@ export function buildWorkEdits(workId: number, rev: number, base: WorkDraft, dra
   const problems: string[] = [];
   const singers = rowEdits("WorkSinger", draft.singers, base.singers, (row) => ({ workId, personId: row.personId }), true);
   // A person made in a credit and in a citation is one new person: one create.
+  const own = [...workEdit(workId, rev, base, draft, problems), ...creditEdits(workId, base, draft, problems)];
   const edits = onceEach([
-    ...workEdit(workId, rev, base, draft, problems),
-    ...creditEdits(workId, base, draft, problems),
+    ...newPeopleEdits(draft, own),
+    ...own,
     ...singers,
     ...appearanceEdits(workId, base, draft, problems),
     ...panelEdits(workId, base, draft, problems),

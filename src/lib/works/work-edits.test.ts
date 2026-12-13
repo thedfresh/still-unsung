@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PanelNote } from "@/lib/records/record-panel";
 import { coverPatch, coverValue } from "./credit-cover";
 import type { AppearanceRow, CreditRow, WorkDraft } from "./edit-types";
-import { buildWorkEdits, nameLists } from "./work-edits";
+import { buildWorkEdits, nameLists, workPeopleOf } from "./work-edits";
 
 const date = { year: "", month: "", day: "", endYear: "", endMonth: "", endDay: "", asWritten: "", certainty: "CONFIRMED" };
 
@@ -49,6 +49,28 @@ describe("the work editor's new people (HSA-454)", () => {
     const { edits } = buildWorkEdits(5, 1, baseDraft(), draft);
     expect(edits.filter((e) => e.op === "create" && e.type === "Person")).toEqual([{ op: "create", type: "Person", ref: "new-person-1", fields: { name: "Gus Smith" } }]);
     expect(edits.filter((e) => e.type === "Credit" || e.type === "Citation")).toHaveLength(2);
+  });
+
+  it("makes one person when a credit and Written for name the same new person, before the work's update (HSA-513)", () => {
+    const draft = baseDraft();
+    draft.credits = [credit({ key: "credit-new1", id: null, personId: -1, personLabel: "Gus Smith" })];
+    draft.fields.writtenForPersonId = -1;
+    draft.fields.writtenForPersonLabel = "Gus Smith";
+    expect(workPeopleOf(draft)).toEqual([{ id: -1, label: "Gus Smith" }]);
+    const { edits } = buildWorkEdits(5, 1, baseDraft(), draft);
+    expect(edits.map((e) => [e.op, e.type])).toEqual([["create", "Person"], ["update", "Work"], ["create", "Credit"]]);
+    expect(edits[1].fields).toEqual({ writtenForPersonId: { ref: "new-person-1" } });
+  });
+
+  it("makes a new person named only in Written for", () => {
+    const draft = baseDraft();
+    draft.fields.writtenForPersonId = -1;
+    draft.fields.writtenForPersonLabel = "Ann Lee";
+    const { edits } = buildWorkEdits(5, 1, baseDraft(), draft);
+    expect(edits).toEqual([
+      { op: "create", type: "Person", ref: "new-person-1", fields: { name: "Ann Lee" } },
+      { op: "update", type: "Work", id: 5, rev: 1, fields: { writtenForPersonId: { ref: "new-person-1" } } },
+    ]);
   });
 });
 
