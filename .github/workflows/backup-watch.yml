@@ -1,0 +1,56 @@
+# Backup watch (HSA-509): fail, so GitHub emails the user, when prod's newest backup is late.
+#
+# The droplet cannot send mail, so a failed or stopped backup was silent. backup-prod.sh writes
+# the time of each checked upload to a stamp file; prod's /api/health reports it as
+# `backup.last`. nginx lets that one address skip prod's site password.
+#
+# This run fails when the health check does not answer 200, when `backup.last` is missing or not
+# a UTC time, or when it is older than MAX_AGE_MINUTES. Backups run hourly at :17, so 2 hours
+# means at least one missed run.
+#
+# Settings: the repository variable BACKUP_WATCH_URL, prod's health address
+# (https://<prod host>/api/health). Unset, the run only says so and passes: set it once prod
+# reports `backup.last`, and change it when the prod domain changes at launch.
+#
+# The log is public: it prints the status, the backup time and its age, nothing else.
+name: Backup watch
+
+on:
+  schedule:
+    - cron: "47 */2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      URL: ${{ vars.BACKUP_WATCH_URL }}
+      MAX_AGE_MINUTES: "120"
+    steps:
+      - name: Check prod's newest backup
+        run: |
+          set -euo pipefail
+          if [ -z "$URL" ]; then
+            echo "BACKUP_WATCH_URL is not set; nothing to check."
+            exit 0
+          fi
+          body="$(mktemp)"
+          code="$(curl -sS -m 30 --retry 3 --retry-all-errors -o "$body" -w '%{http_code}' "$URL")" || true
+          if [ "$code" != 200 ]; then
+            echo "::error::The prod health check answered $code, not 200."
+            exit 1
+          fi
+          last="$(jq -r '.backup.last // empty' "$body" 2>/dev/null || true)"
+          if ! [[ "$last" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]; then
+            echo "::error::The prod health check gives no backup time."
+            exit 1
+          fi
+          age=$(( ($(date -u +%s) - $(date -u -d "$last" +%s)) / 60 ))
+          echo "Newest prod backup: $last ($age minutes ago)."
+          if [ "$age" -gt "$MAX_AGE_MINUTES" ]; then
+            echo "::error::The newest prod backup is $age minutes old (limit $MAX_AGE_MINUTES)."
+            exit 1
+          fi

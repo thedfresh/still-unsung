@@ -20,3 +20,17 @@ export async function readLiveReleaseFile(): Promise<string | null> {
     return null;
   }
 }
+
+/**
+ * The text of the backup stamp file named by the setting BACKUP_STAMP_FILE (prod only), or null
+ * when the setting is unset or the file is missing (HSA-509).
+ */
+export async function readBackupStampFile(env: Record<string, string | undefined> = process.env): Promise<string | null> {
+  const path = env.BACKUP_STAMP_FILE?.trim();
+  if (!path) return null;
+  try {
+    return await readFile(path, "utf8");
+  } catch {
+    return null;
+  }
+}

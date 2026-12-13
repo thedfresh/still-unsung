@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildHealthReport, parseLiveRelease } from "@/lib/health";
+import { buildHealthReport, parseBackupStamp, parseLiveRelease } from "@/lib/health";
 
 describe("buildHealthReport", () => {
   it("keeps the old shape when no release is known", () => {
@@ -12,6 +12,13 @@ describe("buildHealthReport", () => {
   it("adds the live release tag and commit", () => {
     const release = { tag: "release-2026-12-10", commit: "a".repeat(40) };
     expect(buildHealthReport(true, "0.1.0", release).report.release).toEqual(release);
+  });
+
+  it("adds the newest backup time without changing the status", () => {
+    const ok = buildHealthReport(true, "0.1.0", null, "2026-12-13T16:17:06Z");
+    expect(ok.report.backup).toEqual({ last: "2026-12-13T16:17:06Z" });
+    expect(ok.report.status).toBe("ok");
+    expect(buildHealthReport(true, "0.1.0", null, null).report).not.toHaveProperty("backup");
   });
 
   it("fails with 503 when the database is down", () => {
@@ -29,5 +36,19 @@ describe("parseLiveRelease", () => {
     expect(parseLiveRelease(null)).toBeNull();
     expect(parseLiveRelease("not json")).toBeNull();
     expect(parseLiveRelease('{"tag":"release-2026-12-10"}')).toBeNull();
+  });
+});
+
+describe("parseBackupStamp", () => {
+  it("reads the one UTC time the backup script writes", () => {
+    expect(parseBackupStamp("2026-12-13T16:17:06Z\n")).toBe("2026-12-13T16:17:06Z");
+  });
+
+  it("returns null for a missing file or anything else", () => {
+    expect(parseBackupStamp(null)).toBeNull();
+    expect(parseBackupStamp("")).toBeNull();
+    expect(parseBackupStamp("2026-12-13 16:17")).toBeNull();
+    expect(parseBackupStamp("2026-13-45T99:99:99Z")).toBeNull();
+    expect(parseBackupStamp("2026-12-13T16:17:06Z\nsecret")).toBeNull();
   });
 });
