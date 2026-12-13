@@ -1,6 +1,6 @@
 # Release to new prod. Only the user starts it, in GitHub: Actions → Release → Run workflow.
 #
-# A merge into `main` never reaches prod (deploy.yml refreshes staging only). A release is a tag
+# A merge into `main` reaches neither staging nor prod (deploy.yml refreshes staging, by hand). A release is a tag
 # named by date: release-2026-12-10, or release-2026-12-10.2 for a second one that day.
 #
 # 1. "Plan" picks the commit (by default the one staging runs), checks that CI passed for it,
@@ -76,8 +76,8 @@ jobs:
           git fetch --tags --force origin
           commit="$COMMIT_INPUT"
           if [ -z "$commit" ]; then
-            # The commit staging runs: the head of the last green staging refresh on main.
-            # deploy.yml names each run "Refresh staging <commit>": the commit CI tested.
+            # The commit staging runs: the commit of the last green staging deploy.
+            # deploy.yml names each run "Refresh staging <commit>".
             commit=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy.yml --status success --limit 1 --json displayTitle --jq '.[0].displayTitle // empty' | grep -oE '[0-9a-f]{40}' | head -n 1 || true)
             if [ -z "$commit" ]; then echo "::error::No green staging refresh found. Give the commit id."; exit 1; fi
           fi

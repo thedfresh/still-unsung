@@ -164,12 +164,16 @@ requests. Setup and how it works: `docs/agent-workflow.md` in the private planni
 
 ## Deploy and release
 
-A merge into `main` goes to **staging only**. Prod changes only through a **release** that the
-user starts by hand. Server setup and the runbook are in the private planning repository.
+A merge into `main` deploys nothing. Staging and prod change only when the user starts a
+**staging deploy** or a **release** by hand. Server setup and the runbook are in the private
+planning repository.
 
-**Staging.** After a green CI run of a push to `main`, `.github/workflows/deploy.yml` runs
-`/srv/staging/refresh.sh <commit>` on the droplet, with the commit CI tested. It uses the GitHub
-environment `staging` and its own key.
+**Staging.** `.github/workflows/deploy.yml` (Actions → Deploy → Run workflow), by hand only. It
+takes a commit on `main` with a green CI run (empty: the head of `main`) and runs
+`/srv/staging/refresh.sh <commit>` on the droplet (`scripts/deploy/staging-refresh.sh`). That
+builds the commit, then restores the newest prod backup into staging, with staging's own
+sign-ins. It uses the GitHub environment `staging` and its own key. For quick checks of page
+changes, use `npm run dev` on the Mac.
 
 **Release to prod.** `.github/workflows/release.yml` (Actions → Release → Run workflow). No
 server builds the app.
