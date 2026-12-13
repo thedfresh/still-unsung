@@ -41,6 +41,22 @@ describe("draftOfLyrics", () => {
   });
 });
 
+describe("a citation of a version that names a new source and a new person (HSA-454)", () => {
+  it("makes each once, before the citation that uses it", () => {
+    const base = draftOfLyrics(data());
+    const cite = (key: string) => ({ key, id: null, rev: 0, aspect: null, sourceId: -1, recordingId: null, contributorId: -1, label: "", sourceTitle: "Test Flyer", contributorName: "Pat Taper", place: "", citedOn: "", excerpt: "", note: "", removed: false });
+    let doc = patchPanel(base, "ver-20", (p) => ({ ...p, citations: [cite("cite-new-a")] }));
+    doc = patchPanel(doc, "ver-21", (p) => ({ ...p, citations: [cite("cite-new-b")] }));
+    const edits = lyricsEdits(lyricsChanges(base, doc, labels));
+    expect(edits.slice(0, 2)).toEqual([
+      { op: "create", type: "Source", ref: "new-source-1", fields: { title: "Test Flyer" } },
+      { op: "create", type: "Person", ref: "new-person-1", fields: { name: "Pat Taper" } },
+    ]);
+    expect(edits.filter((e) => e.type === "Citation")).toHaveLength(2);
+    expect(edits.filter((e) => e.op === "create" && (e.type === "Source" || e.type === "Person"))).toHaveLength(2);
+  });
+});
+
 describe("lyricsChanges", () => {
   it("makes a new version with a ref, and the default points at that ref after it", () => {
     const base = draftOfLyrics(data());

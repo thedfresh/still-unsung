@@ -22,5 +22,21 @@ export async function seedSource(title: string): Promise<number> {
   return row.id;
 }
 
+/** A band with a name. */
+export async function seedBand(name: string): Promise<number> {
+  const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('BAND') RETURNING id`);
+  await query(`INSERT INTO bands (id, name, "updatedAt") VALUES ($1, $2, now())`, [row.id, name]);
+  return row.id;
+}
+
+/** A place with one name. */
+export async function seedPlace(name: string): Promise<number> {
+  const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PLACE') RETURNING id`);
+  await query(`INSERT INTO places (id, "updatedAt") VALUES ($1, now())`, [row.id]);
+  const [nameRow] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PLACE_NAME') RETURNING id`);
+  await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 1, now())`, [nameRow.id, row.id, name]);
+  return row.id;
+}
+
 /** 1 when the record is in its table, 0 when it is gone. */
 export const countRecord = async (table: string, id: number) => (await query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table} WHERE id = $1`, [id]))[0].n;

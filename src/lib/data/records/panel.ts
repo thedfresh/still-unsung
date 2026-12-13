@@ -46,6 +46,8 @@ export async function readPanel(db: PrismaClient, id: number, kind: PanelKind): 
     data: {
       linkSystems: choices(systems),
       referenceKinds: read.referenceKinds,
+      // A removed mention takes the citations of its own record (`ref-<id>`): the review counts them.
+      mentionCitations: Object.fromEntries(mentions.map((m) => [m.key, read.panels[m.key]?.citations.length ?? 0])),
       aspects: CITATION_ASPECTS[kind],
       oldAddresses: addresses.map((a) => a.path),
       backlinks: backlinks.map((b) => (b.fromGuidePage ? `Guide page: ${b.fromGuidePage.title}` : `Note: ${(b.fromNote?.body ?? "").slice(0, 80)}`)),

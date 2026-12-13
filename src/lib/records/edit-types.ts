@@ -97,6 +97,8 @@ export interface FrameData {
 export interface PanelData {
   linkSystems: Choice[];
   referenceKinds: Choice[];
+  /** The stored citations of each stored mention's own record, by the mention's key. A removed mention takes them, so the review says how many. */
+  mentionCitations?: Record<string, number>;
   /** The aspects a citation of this kind of record may name, as stored value and words. */
   aspects: Array<[string, string]>;
   /** The record's old public addresses. Read-only. */

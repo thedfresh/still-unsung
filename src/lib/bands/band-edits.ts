@@ -1,7 +1,7 @@
 import type { Edit } from "@/lib/shows/edit-edits";
 import { slugValue } from "@/lib/records/slug-edit";
 import { citationEdits, panelValues } from "@/lib/records/panel-edits";
-import { panelEdits } from "@/lib/records/record-edits";
+import { onceEach, panelEdits } from "@/lib/records/record-edits";
 import { changedFields, dateParts, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-edits";
 import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
@@ -93,13 +93,7 @@ export function buildBandEdits(bandId: number, rev: number, base: BandDraft, dra
   const members = memberEdits(bandId, base, draft, problems);
   const panel = panelEdits(bandId, base, draft, problems, draft.members.map((row) => row.citations));
   // A person made in a member row and one made in a citation may be the same new person: one create.
-  const refs = new Set<string>();
-  const edits = [...panel.filter((edit) => edit.op === "create" && edit.ref), ...newPersonEdits(draft, members), ...band, ...members, ...panel.filter((edit) => !(edit.op === "create" && edit.ref))].filter((edit) => {
-    if (edit.op !== "create" || !edit.ref) return true;
-    if (refs.has(edit.ref)) return false;
-    refs.add(edit.ref);
-    return true;
-  });
+  const edits = onceEach([...panel.filter((edit) => edit.op === "create" && edit.ref), ...newPersonEdits(draft, members), ...band, ...members, ...panel.filter((edit) => !(edit.op === "create" && edit.ref))]);
   const notes = touchedNotes(base, draft, check);
   return { edits, problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
 }

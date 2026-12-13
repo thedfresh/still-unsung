@@ -2,7 +2,8 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
-import { saveFrameDraft, seedSource } from "../support/record-editor-e2e";
+import { seedLyricWork } from "../support/lyric-work-seed";
+import { saveFrameDraft, seedBand, seedPlace, seedSource } from "../support/record-editor-e2e";
 
 // HSA-454: the record editors cite with the show editor's cite form, and take notes and mentions with
 // the show editor's record panel. No box asks for the number of a record. What the editors save is in
@@ -64,6 +65,46 @@ test.describe("the cite form on a record editor", () => {
       .poll(async () => (await query<{ title: string }>(`SELECT s.title FROM citations c JOIN sources s ON s.id = c."sourceId" WHERE c."entityId" = $1`, [personId])).map((row) => row.title))
       .toEqual([title]);
   });
+
+  // The same two checks on the work, band, place and source editors: find a source by name, and make a new one.
+  const editors: Array<{ name: string; path: string; seed: (tag: string) => Promise<number> }> = [
+    { name: "work", path: "works", seed: async () => (await seedLyricWork()).workId },
+    { name: "band", path: "bands", seed: (tag) => seedBand(`Cited Band ${tag}`) },
+    { name: "place", path: "places", seed: (tag) => seedPlace(`Cited Hall ${tag}`) },
+    { name: "source", path: "sources", seed: (tag) => seedSource(`Citing Source ${tag}`) },
+  ];
+  for (const editor of editors) {
+    test(`the ${editor.name} editor finds a source by name and makes a new source, with no typed ID`, async ({ page }) => {
+      const tag = randomBytes(4).toString("hex");
+      const recordId = await editor.seed(tag);
+      const found = `Found Notebook ${tag}`;
+      const made = `Made Flyer ${tag}`;
+      await seedSource(found);
+      await page.goto(`/admin/${editor.path}/${recordId}`);
+      await expect(page.getByRole("button", { name: "Find source" })).toBeVisible();
+      await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Find source" }).click();
+      await page.getByRole("combobox", { name: "Search source by name" }).fill(found);
+      await page.getByRole("option", { name: found, exact: true }).click();
+      await expectCleanPage(page);
+      await page.getByRole("button", { name: ADD }).click();
+      await expect(page.getByRole("list", { name: "Citations of the whole of this record" })).toContainText(`source "${found}"`);
+
+      await page.getByRole("button", { name: "Find source" }).click();
+      await page.getByRole("combobox", { name: "Search source by name" }).fill(made);
+      await page.getByRole("option", { name: `+ new source: ${made}` }).click();
+      await expect(page.getByText(`${made} (new source)`)).toBeVisible();
+      await expectCleanPage(page);
+      await page.getByRole("button", { name: ADD }).click();
+      await page.getByRole("button", { name: /^(Save 1 change|Review and save)$/ }).click();
+      await page.getByRole("button", { name: /^Save \d+ changes$/ }).click();
+
+      await expect
+        .poll(async () => (await query<{ title: string }>(`SELECT s.title FROM citations c JOIN sources s ON s.id = c."sourceId" WHERE c."entityId" = $1 ORDER BY s.title`, [recordId])).map((row) => row.title))
+        .toEqual([found, made]);
+    });
+  }
 
   test("a note has a preview, and a mention has 'said by' and a date", async ({ page }) => {
     const personId = await seedPerson(`Noted Person ${randomBytes(4).toString("hex")}`);

@@ -30,6 +30,25 @@ describe("the recordings found by the date of their show", () => {
     expect((await searchRecordings(String(year))).map((r) => r.id)).toEqual([tapeEarly, tapeLate]);
   });
 
+  it("finds shows of a partial date, a range and no year, and marks an uncertain date", async () => {
+    const year = 1850 + Math.floor(Math.random() * 40);
+    const yearOnly = await addShow({ slug: `yearonly-${year}`, year });
+    const run = await addShow({ slug: `run-${year}`, year, month: 5, day: 22 });
+    const wrongDay = await addShow({ slug: `wrong-${year}`, year, month: 5, day: 30 });
+    await db.show.update({ where: { id: run }, data: { dateEndYear: year, dateEndMonth: 5, dateEndDay: 24, dateCertainty: "PROBABLE" } });
+    const noYear = await addShow({ slug: `noyear-${year}`, year });
+    await db.show.update({ where: { id: noYear }, data: { dateYear: null } });
+    const [tapeYearOnly, tapeRun] = [await recordingOf(yearOnly, "SBD"), await recordingOf(run, "SBD")];
+    await recordingOf(wrongDay, "SBD");
+    const tapeNoYear = await recordingOf(noYear, "SBD");
+
+    const day = await searchRecordings(`${year}-05-23`);
+    expect(day.map((r) => r.id).sort()).toEqual([tapeYearOnly, tapeRun].sort());
+    expect(day.find((r) => r.id === tapeRun)?.label).toBe(`SBD recording #${tapeRun} of ${year}-05-22 to ${year}-05-24 (probable)`);
+    expect((await searchRecordings("undated")).map((r) => r.id)).toContain(tapeNoYear);
+    expect((await searchRecordings(String(year))).map((r) => r.id)).not.toContain(tapeNoYear);
+  });
+
   it("finds nothing for text that is not a date", async () => {
     expect(await searchRecordings("Winterland")).toEqual([]);
     expect(await searchRecordings("")).toEqual([]);

@@ -5,7 +5,7 @@ import { searchRecordingsAction } from "@/app/admin/picker-action";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
-import { showDateQuery, type RecordingChoice } from "@/lib/recordings/show-date-query";
+import { isUndatedQuery, RECORDING_LIMIT, showDateQuery, type RecordingChoice } from "@/lib/recordings/show-date-query";
 
 /**
  * Pick a recording by the date of its show (HSA-454): type `1978`, `1978-05` or `1978-05-23` and
@@ -16,7 +16,7 @@ export function RecordingPicker({ label = "Recording", value, onChange }: { labe
   const id = useId();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const asked = showDateQuery(text) ? text.trim() : "";
+  const asked = showDateQuery(text) || isUndatedQuery(text) ? text.trim() : "";
   const { items, problem } = useSuggestions(asked, async (q) => {
     const result = await searchRecordingsAction({ q });
     if (!result.ok) throw new Error(result.error.message);
@@ -48,7 +48,7 @@ export function RecordingPicker({ label = "Recording", value, onChange }: { labe
             listLabel="Matching recordings"
             emptyText="No recording of a show on that date."
             problem={problem}
-            placeholder="1978-05-23, 1978-05 or 1978"
+            placeholder="1978-05-23, 1978-05, 1978 or undated"
             onSelect={(option) => {
               const choice = items?.find((c) => String(c.id) === option.key);
               if (!choice) return;
@@ -58,7 +58,8 @@ export function RecordingPicker({ label = "Recording", value, onChange }: { labe
             }}
             inputClassName={INPUT_CLASS}
           />
-          <p className={HINT_CLASS}>Type the date of the show: a year, a month or a day.</p>
+          <p className={HINT_CLASS}>Type the date of the show: a year, a month or a day. A show with no date: type &quot;undated&quot;. A show with a range of days is on each of its days.</p>
+          {items && items.length >= RECORDING_LIMIT ? <p className={HINT_CLASS}>The list shows the first {RECORDING_LIMIT} recordings. Type a month or a day to narrow it.</p> : null}
         </div>
       ) : null}
     </div>

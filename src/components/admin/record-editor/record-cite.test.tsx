@@ -10,7 +10,8 @@ vi.mock("@/app/admin/picker-action", () => ({
   searchRecordingsAction: (input: unknown) => searchRecordingsAction(input),
 }));
 
-import { CiteTiesProvider, citedAspects, RecordCite } from "@/components/admin/record-editor/record-cite";
+import { CiteTiesProvider, citedAspects, RecordCite, useNewPerson } from "@/components/admin/record-editor/record-cite";
+import { newPeopleOf } from "@/lib/people/new-person";
 import type { PanelCitation } from "@/lib/citations/cite";
 import { OWN_KNOWLEDGE } from "@/lib/evidence-choice";
 
@@ -96,6 +97,47 @@ describe("a citation on a record", () => {
     expect(latest[0].removed).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /^Keep the citation / }));
     expect(latest[0].removed).toBe(false);
+  });
+
+  it("shares one counter of new people with a row of the draft, in both orders (HSA-454)", async () => {
+    let makeRow: ((name: string) => { id: number; label: string }) | null = null;
+    function Row() {
+      const newPerson = useNewPerson();
+      useEffect(() => {
+        makeRow = (name) => newPerson(name, newPeopleOf(rowPeople));
+      });
+      return null;
+    }
+    let rowPeople: Array<{ id: number; label: string }> = [];
+    function Both() {
+      const [rows, setRows] = useState<PanelCitation[]>([]);
+      useEffect(() => {
+        latest = rows;
+      }, [rows]);
+      return (
+        <CiteTiesProvider recent={[]} evidence={OWN_KNOWLEDGE} citations={rows} people={rowPeople}>
+          <Row />
+          <RecordCite name="this record" aspects={[null]} rows={rows} change={(edit) => setRows(edit)} />
+        </CiteTiesProvider>
+      );
+    }
+    // The citation makes Bob first: the row's Alice is not -1 again.
+    render(<Both />);
+    await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
+    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ new person: Bob");
+    fireEvent.click(screen.getByRole("button", { name: ADD }));
+    await waitFor(() => expect(latest[0]).toMatchObject({ contributorId: -1, contributorName: "Bob" }));
+    expect(makeRow!("Alice")).toEqual({ id: -2, label: "Alice" });
+    expect(makeRow!("Bob")).toEqual({ id: -1, label: "Bob" });
+    cleanup();
+    // The row makes Alice first (-1): the citation's Bob is -2.
+    rowPeople = [{ id: -1, label: "Alice" }];
+    render(<Both />);
+    expect(makeRow!("Alice")).toEqual({ id: -1, label: "Alice" });
+    await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
+    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Bob", "+ new person: Bob");
+    fireEvent.click(screen.getByRole("button", { name: ADD }));
+    await waitFor(() => expect(latest[0]).toMatchObject({ contributorId: -2, contributorName: "Bob" }));
   });
 
   it("takes the whole record first, then the record's facts", () => {

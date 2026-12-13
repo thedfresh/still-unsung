@@ -41,6 +41,17 @@ function baseDraft(): WorkDraft {
 const credit = (patch: Partial<CreditRow>): CreditRow => ({ key: "credit-1", id: 1, rev: 3, removed: false, personId: 7, personLabel: "A", roleId: 1, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED", ...patch });
 const note = (patch: Partial<PanelNote>): PanelNote => ({ key: "note-4", noteId: 9, noteRev: 2, removed: false, attachmentId: 4, body: "Text", publicMark: false, elsewhere: [], ...patch });
 
+describe("the work editor's new people (HSA-454)", () => {
+  it("makes one person when a credit and a citation name the same new person", () => {
+    const draft = baseDraft();
+    draft.credits = [credit({ key: "credit-new1", id: null, personId: -1, personLabel: "Gus Smith" })];
+    draft.citations = [{ key: "cite-new-1", id: null, rev: 0, removed: false, aspect: null, sourceId: 4, recordingId: null, contributorId: -1, contributorName: "Gus Smith", label: "", place: "", citedOn: "", excerpt: "", note: "" }];
+    const { edits } = buildWorkEdits(5, 1, baseDraft(), draft);
+    expect(edits.filter((e) => e.op === "create" && e.type === "Person")).toEqual([{ op: "create", type: "Person", ref: "new-person-1", fields: { name: "Gus Smith" } }]);
+    expect(edits.filter((e) => e.type === "Credit" || e.type === "Citation")).toHaveLength(2);
+  });
+});
+
 describe("the work editor's edits", () => {
   it("makes no edit when nothing changed", () => {
     expect(buildWorkEdits(5, 1, baseDraft(), baseDraft())).toEqual({ edits: [], problems: [] });

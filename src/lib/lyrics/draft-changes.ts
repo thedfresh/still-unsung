@@ -6,6 +6,8 @@ import type { Choice } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
 import { panelChanges } from "@/lib/records/record-panel";
+import { newPeopleOf, newPersonChangeKey, newPersonEdit, newPersonRef } from "@/lib/people/new-person";
+import { newSourceChangeKey, newSourceEdit, newSourceRef, newSourcesOf } from "@/lib/sources/new-source";
 import { NEW_VERSION_FIELDS, valueOf, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
 import { passageChanges, placeChanges } from "./draft-place-changes";
 import { draftRelabels } from "./draft-places";
@@ -198,6 +200,23 @@ function versionRemoval(base: LyricsDoc, old: VersionDraft): Change {
 }
 
 /**
+ * The sources and people that citations name as new (HSA-454), one change for each, first in the
+ * list. Only those a change of a live panel uses are made: a citation on a deleted record makes none.
+ */
+function newCitedChanges(work: LyricsDoc, panels: readonly Change[]): Change[] {
+  const used = JSON.stringify(panels.flatMap((change) => change.edits));
+  const kept = Object.values(work.panels)
+    .flatMap((panel) => panel.citations)
+    .filter((c) => !c.removed);
+  const sources = newSourcesOf(kept.map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" }))).filter((s) => used.includes(`"${newSourceRef(s.id)}"`));
+  const people = newPeopleOf(kept.map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }))).filter((p) => used.includes(`"${newPersonRef(p.id)}"`));
+  return [
+    ...sources.map((source): Change => ({ key: newSourceChangeKey(source.id), kind: "new", title: `New source: ${source.label}`, lines: [{ field: "Title", before: null, after: source.label }], edits: [newSourceEdit(source)], needs: [] })),
+    ...people.map((person): Change => ({ key: newPersonChangeKey(person.id), kind: "new", title: `New person: ${person.label}`, lines: [{ field: "Name", before: null, after: person.label }], edits: [newPersonEdit(person)], needs: [] })),
+  ];
+}
+
+/**
  * Every change the draft makes, in the order the edits must run. An empty list means the working
  * copy equals the base. `labels` words the kinds of evidence and of mention.
  */
@@ -220,6 +239,7 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
     ...work.variants.flatMap((v) => (v.id === null || v.removed ? [] : panelOf(v.key, `variant "${variantName(v)}"`))),
   ];
   return [
+    ...newCitedChanges(work, panels),
     ...versions.filter((c) => c.kind === "new"),
     ...passages.passages.filter((c) => c.kind === "new"),
     ...variants.variants.filter((c) => c.kind === "new"),

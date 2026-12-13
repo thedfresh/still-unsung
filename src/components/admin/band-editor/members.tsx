@@ -6,7 +6,8 @@ import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { ROW_LINE, RowMore } from "@/components/admin/record-editor/row-more";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
-import { newPeopleOf, newPersonNamed } from "@/lib/people/new-person";
+import { useNewPerson } from "@/components/admin/record-editor/record-cite";
+import { newPeopleOf } from "@/lib/people/new-person";
 import type { CitationRow } from "@/lib/records/edit-types";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
 import { citationEdits } from "@/lib/records/panel-edits";
@@ -42,11 +43,12 @@ function MemberCitations({ row, index, update }: { row: MemberRow; index: number
  */
 function MemberLine({ row, index, props }: { row: MemberRow; index: number; props: Props }) {
   const { update, data } = props;
+  const newPerson = useNewPerson();
   const set = (patch: Partial<MemberRow>) => update((d) => ({ ...d, members: patchRow(d.members, row.key, patch) }));
   // A person made here (item 152): the same typed name in two members is one new person.
   const makeNew = (name: string) =>
     update((d) => {
-      const person = newPersonNamed(name, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
+      const person = newPerson(name, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
       return { ...d, members: patchRow(d.members, row.key, { personId: person.id, personLabel: person.label }) };
     });
   const tag = ` of member ${index + 1}`;

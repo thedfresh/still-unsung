@@ -1,7 +1,7 @@
 import { changedFields, dateParts, rowEdits, orNull, type BuiltEdits } from "@/lib/records/edit-values";
 import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
 import { panelValues } from "@/lib/records/panel-edits";
-import { panelEdits } from "@/lib/records/record-edits";
+import { onceEach, panelEdits } from "@/lib/records/record-edits";
 import { slugValue } from "@/lib/records/slug-edit";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { coverColumns } from "./credit-cover";
@@ -95,12 +95,13 @@ function appearanceEdits(workId: number, base: WorkDraft, draft: WorkDraft, prob
 export function buildWorkEdits(workId: number, rev: number, base: WorkDraft, draft: WorkDraft): BuiltEdits {
   const problems: string[] = [];
   const singers = rowEdits("WorkSinger", draft.singers, base.singers, (row) => ({ workId, personId: row.personId }), true);
-  const edits = [
+  // A person made in a credit and in a citation is one new person: one create.
+  const edits = onceEach([
     ...workEdit(workId, rev, base, draft, problems),
     ...creditEdits(workId, base, draft, problems),
     ...singers,
     ...appearanceEdits(workId, base, draft, problems),
     ...panelEdits(workId, base, draft, problems),
-  ];
+  ]);
   return { edits, problems: [...new Set(problems)] };
 }

@@ -21,6 +21,16 @@ const changesWords = (count: number) => `${count} ${count === 1 ? "change" : "ch
 
 /** The note on a draft that the page opened from an earlier visit, with its Discard button. */
 function KeptNote({ draft, busy }: { draft: RecordDraft<unknown>; busy: boolean }) {
+  if (draft.unreadable) {
+    return (
+      <Message tone="info">
+        <p>A draft from an earlier version of this editor is kept, but this editor cannot open it. Nothing you change here is kept until you discard it.</p>
+        <button type="button" disabled={busy} className={`${BUTTON_CLASS.secondary} self-start`} onClick={draft.discard}>
+          Discard the draft
+        </button>
+      </Message>
+    );
+  }
   if (!draft.restored) return null;
   return (
     <Message tone="info">

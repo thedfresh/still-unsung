@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CitationRow, PanelDraft } from "./edit-types";
-import { newCitedEdits, panelEdits } from "./record-edits";
+import { newCitedEdits, panelEdits, panelNotes } from "./record-edits";
 import { addMention, patchMention, type PanelMention, type PanelNote } from "./record-panel";
 
 // Invented data only.
@@ -67,6 +67,17 @@ describe("the shared panel of a record editor (HSA-454)", () => {
     expect(edits).toEqual([
       { op: "create", type: "Reference", fields: expect.objectContaining({ fromId: 30, toId: 55, saidById: 9, dateYear: 1980, dateMonth: 2, dateDay: 4 }) },
     ]);
+  });
+
+  it("words a removed mention with what it takes, and names its kind and an outside ID's system", () => {
+    const stored = mention({ id: 40, rev: 1, key: "ref-40", referenceKindId: 2 });
+    const base = { ...empty, references: [stored] };
+    const removed = { ...empty, references: [{ ...stored, removed: true }] };
+    const words = { kinds: [{ id: 2, label: "Quoted in" }], systems: [], mentionCitations: { "ref-40": 3 } };
+    expect(panelNotes(30, base, removed, words)).toEqual([expect.stringContaining("Also deleted 3 citations")]);
+    expect(panelNotes(30, base, removed, words)[0]).toContain("Quoted in");
+    expect(panelNotes(30, base, removed, { ...words, mentionCitations: { "ref-40": 0 } })[0]).not.toContain("Also deleted");
+    expect(panelNotes(30, base, base, words)).toEqual([]);
   });
 
   it("asks for the record a mention names", () => {

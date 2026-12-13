@@ -5,7 +5,9 @@ import type { PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { PersonPick } from "@/lib/people/new-person";
 import { CiteTiesProvider } from "./record-cite";
+import type { PanelData, PanelDraft } from "@/lib/records/edit-types";
 import type { BuiltEdits } from "@/lib/records/edit-values";
+import { panelNotes } from "@/lib/records/record-edits";
 import type { DraftKind } from "@/lib/validation/drafts";
 import type { Update } from "./controls";
 import { EditorForm } from "./editor-form";
@@ -47,8 +49,15 @@ interface Props<T extends Stored> extends RecordEditorProps<T> {
 function Form<T extends Stored>({ kind, data, recent, kept, build, top, head, citationsOf, peopleOf, children }: Props<T>) {
   const record = useRecordDraft<T["draft"]>(kind, data, kept);
   const citations = citationsOf ? citationsOf(record.work) : ((record.work as { citations?: PanelCitation[] }).citations ?? []);
+  // The review names the kinds and systems, and counts what a removed mention takes (HSA-454).
+  const built = (): BuiltEdits => {
+    const result = build(record.rev, record.base, record.work);
+    const panel = data as Partial<PanelData>;
+    const notes = panelNotes(data.id, record.base as PanelDraft, record.work as PanelDraft, { kinds: panel.referenceKinds ?? [], systems: panel.linkSystems ?? [], mentionCitations: panel.mentionCitations });
+    return notes.length === 0 ? result : { ...result, notes: [...(result.notes ?? []), ...notes] };
+  };
   return (
-    <EditorForm draft={record} build={() => build(record.rev, record.base, record.work)} recent={recent} top={top?.(record.unsaved)} head={head}>
+    <EditorForm draft={record} build={built} recent={recent} top={top?.(record.unsaved)} head={head}>
       <CiteTiesProvider recent={recent} evidence={record.evidence} citations={citations} people={peopleOf?.(record.work)}>
         {children({ draft: record.work, update: record.setWork, data })}
       </CiteTiesProvider>

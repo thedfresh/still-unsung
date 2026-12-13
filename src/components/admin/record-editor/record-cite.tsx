@@ -36,6 +36,17 @@ export function CiteTiesProvider({ recent, evidence, citations, people = [], chi
   return <CiteTiesContext.Provider value={{ recent, evidence, citations, people, made }}>{children}</CiteTiesContext.Provider>;
 }
 
+/**
+ * The person for a typed name made outside a cite form (a member row, a credit row). `own` are the
+ * new people the row's list already names. The citations' new people and the session's `made` list
+ * are counted too, so one counter serves the whole draft and one name is one person.
+ */
+export function useNewPerson(): (name: string, own: readonly PersonPick[]) => PersonPick {
+  const ties = useContext(CiteTiesContext);
+  if (!ties) throw new Error("A new person of a record editor needs CiteTiesProvider.");
+  return (name, own) => newPersonNamed(name, [...own, ...newPeopleOf(ties.citations.filter((c) => !c.removed).map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" })))], ties.made.people);
+}
+
 /** The facts a record's cite form offers: the whole record first, then each aspect the record kind has. */
 export const citedAspects = (aspects: ReadonlyArray<readonly [string, string]>): Array<string | null> => aspects.map(([value]) => (value === "" ? null : value));
 

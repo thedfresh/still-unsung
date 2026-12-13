@@ -66,12 +66,16 @@ export function compareShows(a: ShowOrderKey, b: ShowOrderKey): number {
 }
 
 /**
- * The shows on a date typed as a year, a month or a day (`1978`, `1978-05`, `1978-05-23`): the
- * date parts it names must equal the show's. A show with a missing part is not on that date.
+ * The shows that may be on a date typed as a year (`1978`): those that start in that year or
+ * before and end in it or after. A show with no end ends in its own year. The caller then checks
+ * the month and the day (`showIsOnDate`), which depend on the show's partial parts.
  */
-export function showsOnDateWhere(date: { year: number; month?: number; day?: number }): Prisma.ShowWhereInput {
-  return { dateYear: date.year, ...(date.month === undefined ? {} : { dateMonth: date.month }), ...(date.day === undefined ? {} : { dateDay: date.day }) };
+export function showsInYearWhere(year: number): Prisma.ShowWhereInput {
+  return { dateYear: { lte: year }, OR: [{ dateEndYear: { gte: year } }, { dateEndYear: null, dateYear: { gte: year } }] };
 }
+
+/** The shows with no stored year. */
+export const UNDATED_SHOWS_WHERE: Prisma.ShowWhereInput = { dateYear: null };
 
 /**
  * The IDs of the shows that match `where`, in the one show order (`desc`: the exact reverse). One
