@@ -99,7 +99,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Rename: the wikilinks that name a record by its old name | `src/lib/data/compound/rename-links.ts` | `tests/db/rename-links.test.ts` |
 | Address: a record's path, what a public path answers, slugs | `src/lib/data/addresses/` (`paths.ts`, `resolve.ts`, `slugs.ts`, `keep-old.ts`, `reslug.ts`); `src/lib/records/slug-edit.ts` | `tests/db/addresses.test.ts`; `tests/db/slugs.test.ts` |
 | Wording: how a stored value reads | `src/lib/data/wording/` | `src/lib/data/wording/shows.test.ts`; lint |
-| Labels: what a record is called, the place line, the card; a shared work title's writers and slug words | `src/lib/data/labels/` | `src/lib/data/labels/labels.test.ts`; `src/lib/data/labels/work-title.test.ts` |
+| Labels: what a record is called, the place line, the card; the words a shared work title adds, in a pick list and a slug | `src/lib/data/labels/` | `src/lib/data/labels/labels.test.ts`; `src/lib/data/labels/work-title.test.ts` |
 | Membership: who is in the lineup, who sang | `src/lib/membership/`, `src/lib/data/membership/` | `src/lib/membership/lineup.test.ts`; `tests/db/membership.test.ts` |
 | A person's shows | `src/lib/people/appearances.ts` | `tests/db/public-bands.test.ts` |
 | Bill lines: how an act relates to Hunter's act | `src/lib/bills/lines.ts`, `src/lib/data/bills/index.ts` | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |

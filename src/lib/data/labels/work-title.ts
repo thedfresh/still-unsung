@@ -11,11 +11,12 @@ export interface TitleCredit {
   lastName: string | null;
 }
 
-/** A work as the title rule reads it. */
+/** A work as the title rule reads it: its kind's name, and its credits with Hunter marked. */
 export interface TitleWork {
   title: string;
+  kind: string;
   traditional: boolean;
-  credits: readonly TitleCredit[];
+  credits: readonly (TitleCredit & { isHunter: boolean })[];
 }
 
 /** The last name of a person: the stored last name, else the last word of the name. */
@@ -63,15 +64,18 @@ export function writerKind(work: { traditional: boolean; credits: readonly (Titl
 /**
  * The title of a work in a place where a song is picked from a list of matches: the search
  * results and suggestions, the pickers, the MCP search and the song list. When another work has
- * the same title (`shared`), it adds the writers' last names joined by "/", or "traditional".
- * A shared title with no writers and no traditional mark adds nothing; a unique title stays plain.
- * Setlists, show, song and person pages call nothing here: they keep the plain title.
+ * the same title (`shared`), it adds the same words as the slug (`sharedTitleSlugWords`, item 188),
+ * with "song" for Hunter's song, whose slug adds none: "Eagle Mall (song)", "Eagle Mall (suite)",
+ * "Talkin' Blues (Melton)", "Jesse James (traditional)". A kind reads in lower case. A unique
+ * title stays plain. Setlists, show, song and person pages call nothing here: they keep the plain
+ * title.
  */
 export function workTitleWithWriters(work: TitleWork, shared: boolean): string {
   if (!shared) return work.title;
-  if (work.traditional) return work.title + " (traditional)";
-  const writers = writerNames(work.credits);
-  return writers.length > 0 ? work.title + " (" + writers.join("/") + ")" : work.title;
+  const words = sharedTitleSlugWords(work);
+  const kind = work.kind.trim().toLowerCase();
+  if (words === null) return `${work.title} (${kind})`;
+  return `${work.title} (${words === work.kind ? kind : words})`;
 }
 
 /**

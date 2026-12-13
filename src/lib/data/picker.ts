@@ -45,7 +45,7 @@ export async function idsByName(db: PrismaClient, kind: NameKind, text: string, 
   return (await hitsByName(db, kind, text, limit)).map((hit) => hit.id);
 }
 
-/** The same match as `idsByName`, with each hit's label: a work's title adds its writers when another work shares it. */
+/** The same match as `idsByName`, with each hit's label: a work's title adds its slug's words (or its kind) when another work shares it. */
 function hitsByName(db: PrismaClient, kind: NameKind, text: string, limit: number): Promise<NameHit[]> {
   return matchNames(db, { text, kinds: [kind], viewer: "admin", scope: "all", limit, order: "name" });
 }

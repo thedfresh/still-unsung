@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sharedTitleSlugWords } from "@/lib/data/labels/work-title";
+import { sharedTitleSlugWords, workTitleWithWriters } from "@/lib/data/labels/work-title";
 
 // Item 188 (HSA-499): the words a slug adds when works share a title. Invented people only.
 
@@ -22,5 +22,19 @@ describe("sharedTitleSlugWords", () => {
     expect(sharedTitleSlugWords({ kind: "Song", traditional: true, credits: [] })).toBe("traditional");
     expect(sharedTitleSlugWords({ kind: "Poem", traditional: false, credits: [] })).toBe("Poem");
     expect(sharedTitleSlugWords({ kind: "Song", traditional: false, credits: [credit("Ada Bloom", "arrangement")] })).toBe("Song");
+  });
+});
+
+describe("workTitleWithWriters", () => {
+  const song = { title: "Eagle Mall", kind: "Song", traditional: false, credits: [hunter] };
+  it("keeps a unique title plain", () => {
+    expect(workTitleWithWriters(song, false)).toBe("Eagle Mall");
+  });
+
+  it("adds the slug's words to a shared title, song for Hunter's song, the kind in lower case", () => {
+    expect(workTitleWithWriters(song, true)).toBe("Eagle Mall (song)");
+    expect(workTitleWithWriters({ ...song, kind: "Suite" }, true)).toBe("Eagle Mall (suite)");
+    expect(workTitleWithWriters({ ...song, title: "Talkin' Blues", credits: [credit("Barry Melton")] }, true)).toBe("Talkin' Blues (Melton)");
+    expect(workTitleWithWriters({ ...song, title: "Jesse James", traditional: true, credits: [] }, true)).toBe("Jesse James (traditional)");
   });
 });

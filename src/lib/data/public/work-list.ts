@@ -40,7 +40,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
         slug: true,
         shownOtherNames: true,
         traditional: true,
-        workKind: { select: { tickedByDefault: true } },
+        workKind: { select: { tickedByDefault: true, name: true } },
         credits: {
           where: { ...visibleWhere("credit"), person: visibleWhere("person"), passageId: null, versionId: null },
           orderBy: [{ position: "asc" }, { id: "asc" }],
@@ -59,6 +59,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   const sangIds = new Set(sangFound?.people.map((person) => person.id));
   const withCredits = works.map((work) => ({
     ...work,
+    kind: work.workKind.name,
     credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, name: credit.person.name, lastName: credit.person.lastName, isHunter: isHunterKey(credit.person.key) })),
   }));
   const titles = listTitles(withCredits);

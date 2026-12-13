@@ -3,6 +3,7 @@ import { nameSortSql } from "@/lib/data/order";
 import { visibleSql, type Viewer } from "@/lib/data/visibility";
 import { workTitleWithWriters, type TitleCredit } from "@/lib/data/labels";
 import { foldName } from "@/lib/fold-name";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 import { foldSql } from "./fold";
 
 /**
@@ -31,7 +32,7 @@ export interface NameHit {
   id: number;
   /**
    * The record's own name: a work's title, a place's latest public name. A work whose title another
-   * work shares adds its writers or "traditional" (`workTitleWithWriters`): a hit is a pick from a list.
+   * work shares adds the words its slug adds, or its kind (`workTitleWithWriters`): a hit is a pick from a list.
    */
   label: string;
   slug: string | null;
@@ -53,7 +54,7 @@ export interface NameQuery {
 }
 
 /** A row of the match query: the hit, and for a work what its title rule reads. */
-type FoundRow = Omit<NameHit, "matched"> & { name: string; shared: boolean | null; traditional: boolean | null; credits: TitleCredit[] | null };
+type FoundRow = Omit<NameHit, "matched"> & { name: string; shared: boolean | null; traditional: boolean | null; workKind: string | null; credits: (TitleCredit & { isHunter: boolean })[] | null };
 
 /** The name rows of every kind asked for: `kind, id, label, slug, name, via`. Table names here are fixed words. */
 function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope): Prisma.Sql[] {
@@ -125,13 +126,14 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
   };
   // The title rule reads the shared titles and the credits of the hits in this one query: no query per row.
   const sharedTitle = Prisma.sql`EXISTS (SELECT 1 FROM works o WHERE o.id <> t.id AND ${foldSql(Prisma.sql`o.title`)} = ${foldSql(Prisma.sql`t.label`)} AND ${visibleSql("work", "o.id", query.viewer)})`;
-  const writing = Prisma.sql`(SELECT coalesce(json_agg(json_build_object('role', r.name, 'kind', c.kind, 'name', p.name, 'lastName', p."lastName") ORDER BY c.position, c.id), '[]'::json)
+  const writing = Prisma.sql`(SELECT coalesce(json_agg(json_build_object('role', r.name, 'kind', c.kind, 'name', p.name, 'lastName', p."lastName", 'isHunter', p.key = ${HUNTER_KEY}) ORDER BY c.position, c.id), '[]'::json)
     FROM credits c JOIN credit_roles r ON r.id = c."roleId" JOIN people p ON p.id = c."personId"
     WHERE c."workId" = t.id AND c."passageId" IS NULL AND c."versionId" IS NULL AND ${visibleSql("credit", "c.id", query.viewer)} AND ${visibleSql("person", "p.id", query.viewer)})`;
   const found = await db.$queryRaw<FoundRow[]>(Prisma.sql`
     SELECT t.kind, t.id, t.label, t.slug, t.name, t.via, t.rank,
       CASE WHEN t.kind = 'work' THEN ${sharedTitle} END AS shared,
       CASE WHEN t.kind = 'work' THEN (SELECT w.traditional FROM works w WHERE w.id = t.id) END AS traditional,
+      CASE WHEN t.kind = 'work' THEN (SELECT k.name FROM works w JOIN work_kinds k ON k.id = w."workKindId" WHERE w.id = t.id) END AS "workKind",
       CASE WHEN t.kind = 'work' THEN ${writing} END AS credits
     FROM (
       SELECT d.kind, d.id, d.label, d.slug, d.name, d.via, d.rank
@@ -150,9 +152,9 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
       LIMIT ${query.limit}
     ) t
     ORDER BY ${orderOf("t")}`);
-  return found.map(({ name, shared, traditional, credits, ...hit }) => ({
+  return found.map(({ name, shared, traditional, workKind, credits, ...hit }) => ({
     ...hit,
-    label: hit.kind === "work" ? workTitleWithWriters({ title: hit.label, traditional: traditional === true, credits: credits ?? [] }, shared === true) : hit.label,
+    label: hit.kind === "work" ? workTitleWithWriters({ title: hit.label, kind: workKind ?? "", traditional: traditional === true, credits: credits ?? [] }, shared === true) : hit.label,
     matched: name,
     rank: Number(hit.rank) as NameHit["rank"],
   }));
