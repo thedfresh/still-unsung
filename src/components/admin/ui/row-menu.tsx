@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { menuKeys } from "@/components/admin/ui/menu-keys";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
 import { BUTTON_CLASS, ROW_CONTROL_CLASS } from "./styles";
 
@@ -78,21 +79,10 @@ export function RowMenu({ label, children, items, disabled, buttonClass = BUTTON
   }
 
   function onMenuKey(event: KeyboardEvent<HTMLUListElement>) {
-    const all = entries();
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    const go = (i: number) => {
-      event.preventDefault();
-      all[(i + all.length) % all.length]?.focus();
-    };
-    if (event.key === "ArrowDown") go(at + 1);
-    else if (event.key === "ArrowUp") go(at - 1);
-    else if (event.key === "Home") go(0);
-    else if (event.key === "End") go(all.length - 1);
-    else if (event.key === "Escape") {
-      event.preventDefault();
+    menuKeys(event, entries(), (toOpener) => {
       setOpen(false);
-      button.current?.focus();
-    } else if (event.key === "Tab") setOpen(false);
+      if (toOpener) button.current?.focus();
+    });
   }
 
   function choose(item: MenuItem) {

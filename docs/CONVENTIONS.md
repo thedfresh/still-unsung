@@ -130,6 +130,9 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Recording import: which archive item is which recording of which show | `scripts/recordings/import-plan.ts` (`planRecordings`) | `scripts/recordings/import-plan.test.ts`; `tests/db/import-recordings.test.ts` |
 | A recording's link labels: an archive item by its name, its 24-bit copy as "FLAC 24" | `src/lib/recordings/archive-links.ts` | `src/lib/recordings/archive-links.test.ts` |
 | Source of truth: a marked database is never emptied by the import | `src/lib/data/source-of-truth/marker.ts` | `tests/db/source-of-truth.test.ts` |
+| How sure: the four levels and their one wording ("Not known"); the fact line, with the how-sure word and its keyboard menu | `src/lib/certainty.ts`; `src/components/admin/ui/fact-line.tsx` | `src/lib/certainty.test.ts`; `src/components/admin/ui/fact-line.test.tsx` |
+| Colour roles of the admin: the sand ground, white for what is edited, gold for Save only, one colour and tint for each state (doubt, unsaved, proposed, not public, delete, source in hand) | tokens in `src/app/globals.css`; `src/lib/colour-roles.ts`; shown on the admin design page (`src/components/admin/ui/facts-gallery.tsx`) | `src/app/colour-roles.test.ts` |
+| Cite popover: the one way the cite form opens, by a fact or from a ⋯ menu; the source in hand and its blue strip | `src/components/admin/citations/cite-popover.tsx`, `cite-mark.tsx`, `source-in-hand.tsx` | `src/components/admin/citations/cite-popover.test.tsx` |
 | Admin modal | `src/components/admin/ui/modal.tsx` | `tests/e2e/admin-modal.spec.ts` |
 
 ## 1. Where code goes

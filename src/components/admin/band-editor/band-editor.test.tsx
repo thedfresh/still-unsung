@@ -65,7 +65,7 @@ describe("the members of a band", () => {
     fireEvent.click(more);
     expect(more.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("textbox", { name: "Month of member 1" })).toBeTruthy();
-    expect(screen.getByRole("combobox", { name: "How sure is the date of member 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Confirmed, how sure: the date of member 1" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Instruments of member 1" })).toBeTruthy();
     expect(screen.getByText("Save the new member first. Then cite a source for the membership.")).toBeTruthy();
   });

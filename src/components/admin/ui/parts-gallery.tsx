@@ -1,5 +1,6 @@
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Badge, Button, ButtonLink, Card, DataTable, Message, PageHeader, Td, TextLink, Th } from "@/components/admin/ui/components";
+import { FactsPart } from "@/components/admin/ui/facts-gallery";
 import { FieldsPart } from "@/components/admin/ui/fields-gallery";
 import { Part } from "@/components/admin/ui/gallery-part";
 import { ERROR_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
@@ -111,6 +112,7 @@ export function AdminPartsGallery() {
     <>
       <ButtonsPart />
       <FieldsPart />
+      <FactsPart />
       <CardsPart />
       <MessagesPart />
     </>

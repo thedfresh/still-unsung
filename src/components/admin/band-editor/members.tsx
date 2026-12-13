@@ -1,6 +1,7 @@
 "use client";
 
-import { AddRow, CARD, CERTAINTIES, CheckField, DateLine, DateMore, patchRow, RemoveRow, SelectField, Section, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CARD, CheckField, DateLine, DateMore, patchRow, RemoveRow, Section, type Update } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { PartCitations } from "@/components/admin/record-editor/panel-links";
 import { PersonField } from "@/components/admin/record-editor/person-field";
@@ -58,8 +59,8 @@ function MemberLine({ row, index, props }: { row: MemberRow; index: number; prop
         <PersonField label={`Person of member ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
       </div>
       <DateLine date={row.date} onChange={(date) => set({ date })} tag={tag} />
-      <div className="w-40 min-w-0">
-        <SelectField label={`How sure is the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      <div className="flex min-h-11 min-w-0 items-end">
+        <HowSure fact={`the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
       </div>
       <div className="flex min-h-11 items-center">
         <CheckField label={`Member ${index + 1} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />

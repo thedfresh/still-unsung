@@ -17,6 +17,24 @@
   /* An agent's proposal in the show editor (HSA-232): apart from the draft's green, gold and red. */
   --color-proposed: #5b3fa0;
 
+  /* Colour roles of the admin (HSA-501). Ground: the sand of the work area. Editing: white, for
+     what is being edited (an open group, row or panel). Gold fills only the Save button. A state
+     colour is always shown with a word: doubt amber, unsaved green, proposed purple, not public
+     grey, delete red (danger). Each state has a text colour and a pale tint of its own. The blue
+     is the source in hand. Test: src/app/colour-roles.test.ts. */
+  --color-ground: #f9f7f2;
+  --color-editing: #ffffff;
+  --color-doubt: #8a4b08;
+  --color-doubt-tint: #fdf0d5;
+  --color-unsaved: #1e6b34;
+  --color-unsaved-tint: #e3f3e6;
+  --color-proposed-tint: #ece7f7;
+  --color-notpublic: #4b5563;
+  --color-notpublic-tint: #eceef1;
+  --color-danger-tint: #fbe6e6;
+  --color-source: #1d4e9e;
+  --color-source-tint: #e4eefb;
+
   /* Neutrals. */
   --color-ink: #222222;
   --color-body: #374151;

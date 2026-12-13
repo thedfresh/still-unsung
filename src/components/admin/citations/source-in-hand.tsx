@@ -1,0 +1,104 @@
+"use client";
+
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import type { CitationValues } from "@/lib/citations/cite";
+
+/**
+ * The source in hand (HSA-501): a source the curator keeps while citing many facts. While one is
+ * in hand, every cite mark cites it in one click, with the page and quote last used. It lasts until
+ * the curator stops it or the browser session ends (`sessionStorage`), across records.
+ */
+export interface SourceInHand {
+  sourceId: number;
+  title: string;
+  /** The page and the quote last used with it; the next citation starts from them. */
+  place: string;
+  excerpt: string;
+  note: string;
+}
+
+interface Hand {
+  hand: SourceInHand | null;
+  keep: (hand: SourceInHand) => void;
+  stop: () => void;
+}
+
+const KEY = "su-source-in-hand";
+const NONE: Hand = { hand: null, keep: () => undefined, stop: () => undefined };
+const HandContext = createContext<Hand>(NONE);
+
+/** The session's store: the stored text is the snapshot, so React compares plain strings. */
+const listeners = new Set<() => void>();
+let fallback: string | null = null;
+
+function readText(): string | null {
+  try {
+    return sessionStorage.getItem(KEY);
+  } catch {
+    return fallback;
+  }
+}
+
+function writeText(text: string | null) {
+  fallback = text;
+  try {
+    if (text === null) sessionStorage.removeItem(KEY);
+    else sessionStorage.setItem(KEY, text);
+  } catch {
+    // A browser with no storage still keeps it for the page's life.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+function parse(text: string | null): SourceInHand | null {
+  try {
+    const value = JSON.parse(text ?? "null") as Partial<SourceInHand> | null;
+    return value && typeof value.sourceId === "number" && typeof value.title === "string" ? { sourceId: value.sourceId, title: value.title, place: value.place ?? "", excerpt: value.excerpt ?? "", note: value.note ?? "" } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Holds the source in hand for the frame. A page outside it sees none. The server renders none. */
+export function SourceInHandProvider({ children }: { children: ReactNode }) {
+  const text = useSyncExternalStore(subscribe, readText, () => null);
+  const hand = useMemo(() => parse(text), [text]);
+  const keep = useCallback((next: SourceInHand) => writeText(JSON.stringify(next)), []);
+  const stop = useCallback(() => writeText(null), []);
+  const value = useMemo(() => ({ hand, keep, stop }), [hand, keep, stop]);
+  return <HandContext.Provider value={value}>{children}</HandContext.Provider>;
+}
+
+export const useSourceInHand = (): Hand => useContext(HandContext);
+
+/** The citation a one-click cite adds: the source in hand, with the page, quote and strength last used. */
+export function valuesOfHand(hand: SourceInHand): CitationValues {
+  return {
+    by: { sourceId: hand.sourceId, recordingId: null, contributorId: null, label: `source "${hand.title}"`, sourceTitle: hand.title },
+    place: hand.place,
+    citedOn: "",
+    excerpt: hand.excerpt,
+    note: hand.note,
+  };
+}
+
+/** The blue strip at the top of the frame, while a source is in hand. */
+export function SourceStrip() {
+  const { hand, stop } = useSourceInHand();
+  if (!hand) return null;
+  return (
+    <div role="status" data-source-strip className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 bg-source px-4 py-1 text-small text-white">
+      <span>
+        Citing: <strong className="font-semibold">{hand.title}</strong>
+      </span>
+      <button type="button" className="rounded-control px-2 font-semibold underline underline-offset-2 hover:bg-white/15" onClick={stop}>
+        Stop citing it
+      </button>
+    </div>
+  );
+}

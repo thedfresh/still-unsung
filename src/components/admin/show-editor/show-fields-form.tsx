@@ -7,7 +7,8 @@ import { SHOW_STATUS_OPTIONS } from "@/lib/data/wording/review";
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
-import { Choices, HowSure } from "@/components/admin/ui/choice-select";
+import { Choices } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
 import { RecordFooter } from "./record-footer";
@@ -45,7 +46,7 @@ export function ShowFieldsForm() {
         compact
         after={
           <>
-            {draft.placeId !== null ? <HowSure label="How sure of the place" value={draft.placeCertainty} onChange={(placeCertainty) => set({ placeCertainty })} /> : null}
+            {draft.placeId !== null ? <HowSure fact="the place" value={draft.placeCertainty} onChange={(placeCertainty) => set({ placeCertainty })} /> : null}
             <Cite recordKey="show" name="the show" aspect="SHOW_PLACE" />
           </>
         }
@@ -124,7 +125,7 @@ export function ShowFieldsForm() {
         onChange={(status) => set({ status })}
         after={
           <>
-            <HowSure label="How sure of the status" value={draft.statusCertainty} onChange={(statusCertainty) => set({ statusCertainty })} />
+            <HowSure fact="the status" value={draft.statusCertainty} onChange={(statusCertainty) => set({ statusCertainty })} />
             <Cite recordKey="show" name="the show" aspect="SHOW_STATUS" />
           </>
         }
@@ -190,7 +191,7 @@ function HunterFields({ draft, set }: { draft: ShowDraft; set: (patch: Partial<S
             {answer.text}
           </label>
         ))}
-        <HowSure label="How sure about Hunter's part" value={draft.hunterCertainty} onChange={(hunterCertainty) => set({ hunterCertainty })} />
+        <HowSure fact="Hunter's part" value={draft.hunterCertainty} onChange={(hunterCertainty) => set({ hunterCertainty })} />
         <Cite recordKey="show" name="the show" aspect="SHOW_HUNTER_PERFORMED" />
       </Line>
     </div>

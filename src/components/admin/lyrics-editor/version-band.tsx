@@ -1,11 +1,11 @@
 "use client";
 
 import { useId, useState } from "react";
-import { CiteForm } from "@/components/admin/citations/cite-form";
+import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
-import { HowSure } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
 import { IconAction } from "@/components/admin/ui/icon-action";
@@ -78,14 +78,7 @@ function VersionMenu(props: VersionProps & { onCite: () => void }) {
 /** The cite form of the whole version, from its ⋯, under its heading. */
 function WholeCite({ props, onClose }: { props: VersionProps; onClose: () => void }) {
   const cite = citeProps(props);
-  return (
-    <section aria-label={`Citations of ${cite.name}`} className="flex flex-col gap-3 rounded-card border-2 border-ink p-3">
-      <CiteForm {...cite} aspects={CITED_FACTS.version} />
-      <button type="button" className="self-start underline" onClick={onClose}>
-        Close the citations of {cite.name}
-      </button>
-    </section>
-  );
+  return <WholeCitePopover {...cite} aspects={CITED_FACTS.version} title={`Citations of ${cite.name}`} onClose={onClose} />;
 }
 
 /** A stored version deleted in the draft: one strip with Undo. */
@@ -154,7 +147,7 @@ export function VersionBand({ variantOpen, promote, ...props }: VersionProps & {
           value={version.date}
           placeholder="e.g. 1977"
           onChange={(date) => set({ date })}
-          after={<HowSure label="How sure of the date" value={version.dateCertainty} onChange={(v) => set({ dateCertainty: v })} />}
+          after={<HowSure fact="the date" value={version.dateCertainty} onChange={(v) => set({ dateCertainty: v })} />}
           hint={version.date.trim() === "" ? undefined : <LineHint>{"error" in preview ? preview.error : `Reads: ${preview.text}`}</LineHint>}
         />
         <TextLine label="Date as written" value={version.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />

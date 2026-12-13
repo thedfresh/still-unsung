@@ -1,7 +1,8 @@
 "use client";
 
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { AddRow, CARD, CERTAINTIES, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
+import { AddRow, CARD, choiceOptions, patchRow, RemoveRow, SelectField, Section } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
@@ -41,7 +42,9 @@ function CreditCard({ row, index, props }: { row: CreditRow; index: number; prop
           ["ATTRIBUTED", "Attributed"],
         ]}
       />
-      <SelectField label={`How sure is credit ${index + 1}`} value={row.certainty} onChange={(certainty) => set({ certainty })} options={CERTAINTIES} />
+      <div>
+        <HowSure fact={`credit ${index + 1}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
+      </div>
       <RemoveRow list="credits" rowKey={row.key} label={`Remove credit ${index + 1}`} update={update} />
     </li>
   );

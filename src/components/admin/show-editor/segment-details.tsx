@@ -11,7 +11,7 @@ import { rowState } from "@/lib/shows/setlist-row";
 import { WORDS_VERSION_LOCKED } from "@/lib/data/wording/passages";
 import { wordsVersionLocked } from "@/lib/shows/draft-lyrics";
 import type { SegmentDraft } from "@/lib/shows/edit-edits";
-import { HowSure } from "@/components/admin/ui/choice-select";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { BUTTON, useEditor } from "./editor-context";
 import { RecordFooter } from "./record-footer";
@@ -32,7 +32,7 @@ function SourceWork({ label, value, certainty, onPick, onCertainty }: { label: s
       value={value}
       emptyText="The work's own"
       compact="inline"
-      after={value ? <HowSure label={`How sure: ${label.toLowerCase()}`} value={certainty} onChange={onCertainty} /> : null}
+      after={value ? <HowSure fact={label.toLowerCase()} value={certainty} onChange={onCertainty} /> : null}
       onChange={(choice) => onPick(choice ? { id: choice.id, label: choice.label } : null)}
     />
   );
@@ -71,7 +71,7 @@ function TheWork({ setKey, segment, cite }: Omit<DetailProps, "name"> & { cite: 
         compact
         after={
           <>
-            {values.workId !== null || state === "newWork" ? <HowSure label="How sure of the work" value={values.workCertainty} onChange={(v) => set({ workCertainty: v })} /> : null}
+            {values.workId !== null || state === "newWork" ? <HowSure fact="the work" value={values.workCertainty} onChange={(v) => set({ workCertainty: v })} /> : null}
             {cite}
           </>
         }

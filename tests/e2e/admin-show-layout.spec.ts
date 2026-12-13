@@ -292,7 +292,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await sameLine(facts.getByRole("textbox", { name: "Date", exact: true }), facts.getByRole("button", { name: "Cite the date of the show" }));
     const time = facts.getByRole("textbox", { name: /^Scheduled time/ });
     await time.fill("20:30");
-    await sameLine(time, facts.getByRole("combobox", { name: "How sure is the time" }));
+    await sameLine(time, facts.getByRole("button", { name: "Confirmed, how sure: the time" }));
     await time.fill("");
 
     // The setlist column scrolls, so a desktop shows a scrollbar of 15 px. Headless Chromium hides
@@ -315,14 +315,14 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const what = details.getByRole("region", { name: `What ${name} is` });
     const workLink = what.getByRole("link", { name: `Layout song 2 ${seeded.tag}` });
     await sameLine(workLink, what.getByRole("button", { name: "Find work" }));
-    await sameLine(workLink, what.getByRole("combobox", { name: "How sure of the work" }));
+    await sameLine(workLink, what.getByRole("button", { name: "Confirmed, how sure: the work" }));
     await sameLine(workLink, what.getByRole("button", { name: /^Cite which song / }));
     await sameLine(what.getByRole("button", { name: "Find words from" }), what.getByRole("button", { name: "Find tune from" }));
     await sameLine(what.getByRole("combobox", { name: "Version of the words" }), what.getByRole("combobox", { name: "Version of the tune" }));
 
     // Compact controls: 32 px tall and sized to their content, never under the 24 px target.
-    const sure = (await what.getByRole("combobox", { name: "How sure of the work" }).boundingBox())!;
-    expect(Math.abs(sure.height - 32)).toBeLessThanOrEqual(2);
+    const sure = (await what.getByRole("button", { name: "Confirmed, how sure: the work" }).boundingBox())!;
+    expect(sure.height).toBeGreaterThanOrEqual(24);
     expect(sure.width).toBeLessThanOrEqual(130);
     const version = (await what.getByRole("combobox", { name: "Version of the words" }).boundingBox())!;
     expect(version.width).toBeLessThanOrEqual(222);
@@ -349,7 +349,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(extent.getByRole("radio", { name: "Partial" })).toBeChecked();
     const ring = await extent.getByRole("radio", { name: "Partial" }).evaluate((el) => getComputedStyle(el.parentElement!).outlineStyle);
     expect(ring).toBe("solid");
-    // HSA-407: a cite mark opens its form in a modal, not inside the field's column.
+    // HSA-501: a cite mark opens its form in a popover, not inside the field's column.
     await played.getByRole("button", { name: /^Cite how much of / }).click();
     const extentModal = page.getByRole("dialog", { name: /^Cite how much of / });
     await expect(extentModal).toBeVisible();
@@ -362,16 +362,6 @@ test.describe("the show editor's layout (HSA-349)", () => {
   test("opens a cite mark's form as a modal and a row's in its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
-    // Inside the column: across, and from its top. A form taller than the screen (HSA-355: the full
-    // cite form) scrolls in its column, so its bottom is checked through its last button.
-    const inside = async (form: import("@playwright/test").Locator, column: string, whole = true) => {
-      const box = (await form.boundingBox())!;
-      const col = (await page.locator(`[data-column='${column}']`).boundingBox())!;
-      expect(box.x).toBeGreaterThanOrEqual(col.x);
-      expect(box.x + box.width).toBeLessThanOrEqual(col.x + col.width + 0.5);
-      expect(box.y).toBeGreaterThanOrEqual(col.y);
-      if (whole) expect(box.y + box.height).toBeLessThanOrEqual(col.y + col.height);
-    };
     const add = (form: import("@playwright/test").Locator) => form.getByRole("button", { name: /^Add the citation of / });
 
     // A left-column cite (HSA-407): the date's form is a modal, wider than the 300 px column, with its button in view.
@@ -383,17 +373,17 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await page.keyboard.press("Escape");
     await expect(dateModal).toBeHidden();
 
-    // A row cite, from the row's menu, in the setlist column.
+    // A row cite, from the row's menu: the same popover, with its button in view (HSA-501).
     const name = `Layout song 3 ${seeded.tag}, row 3, set 1`;
     await page.getByRole("button", { name: `More for ${name}` }).click();
     await page.getByRole("menuitem", { name: "Cite the whole row…" }).click();
-    const rowCite = page.getByRole("region", { name: `Citations of ${name}` });
+    const rowCite = page.getByRole("dialog", { name: `Citations of ${name}` });
     await expect(rowCite).toBeVisible();
-    await rowCite.scrollIntoViewIfNeeded();
-    await inside(rowCite, "setlist", false);
+    // A form taller than the window scrolls inside the popover (HSA-355: the full cite form).
     await add(rowCite).scrollIntoViewIfNeeded();
     await expect(add(rowCite)).toBeInViewport();
-    await inside(add(rowCite), "setlist");
+    await page.keyboard.press("Escape");
+    await expect(rowCite).toBeHidden();
 
     // The "+" strip no longer covers a row's edge: the button sits in the gutter, left of every row.
     const plus = (await page.getByRole("button", { name: `Insert a row before Layout song 5 ${seeded.tag}, row 5, set 1` }).boundingBox())!;

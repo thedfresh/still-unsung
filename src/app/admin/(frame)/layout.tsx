@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { AdminFrameProvider } from "@/components/admin/admin-frame-context";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminRail } from "@/components/admin/admin-rail";
+import { SourceInHandProvider, SourceStrip } from "@/components/admin/citations/source-in-hand";
 import { requireAdminPage } from "@/components/admin/admin-shell";
 import { getCurrentUser } from "@/lib/current-user";
 import { adminCounts } from "@/lib/data/admin-counts";
@@ -44,7 +45,11 @@ async function Rail() {
 export default function AdminFrameLayout({ children }: { children: ReactNode }) {
   return (
     <AdminFrameProvider>
-      <div className="flex min-h-dvh split:h-dvh split:overflow-hidden">
+      <SourceInHandProvider>
+      {/* The blue strip of the source in hand (HSA-501), above the whole frame while one is kept. */}
+      <div className="flex min-h-dvh flex-col split:h-dvh split:overflow-hidden">
+      <SourceStrip />
+      <div className="flex min-h-0 flex-1 split:overflow-hidden">
         {/* The rail and the header read the path, which a route with a parameter knows only at run time. */}
         <Suspense fallback={<div aria-hidden className="w-[var(--spacing-rail)] shrink-0 bg-rail" />}>
           <Rail />
@@ -62,6 +67,8 @@ export default function AdminFrameLayout({ children }: { children: ReactNode }) 
           {children}
         </div>
       </div>
+      </div>
+      </SourceInHandProvider>
     </AdminFrameProvider>
   );
 }

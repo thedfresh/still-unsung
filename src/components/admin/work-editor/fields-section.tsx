@@ -1,6 +1,7 @@
 "use client";
 
-import { CERTAINTIES, CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { RecordPicker } from "@/components/admin/record-picker";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
@@ -59,7 +60,9 @@ function WrittenFor({ fields, set }: { fields: WorkFields; set: (patch: Partial<
         value={fields.writtenForPersonId === null ? null : { id: fields.writtenForPersonId, label: fields.writtenForPersonLabel }}
         onChange={(choice) => set({ writtenForPersonId: choice?.id ?? null, writtenForPersonLabel: choice?.label ?? "" })}
       />
-      <SelectField label="How sure is it" value={fields.writtenForCertainty} onChange={(writtenForCertainty) => set({ writtenForCertainty })} options={CERTAINTIES} />
+      <div>
+        <HowSure fact="who it was written for" value={fields.writtenForCertainty} onChange={(writtenForCertainty) => set({ writtenForCertainty })} />
+      </div>
     </div>
   );
 }
