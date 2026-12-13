@@ -1,7 +1,7 @@
 // Moves a merged pull request's ticket to Done (HSA-514).
 //
-// This runs from .github/workflows/close-merged-ticket.yml when a pull request into main is
-// merged. It replaces a Jira Automation rule, because the Jira plan allows only a few automation
+// This runs from .github/workflows/close-merged-ticket.yml when a pull request is merged into
+// any branch. It replaces a Jira Automation rule, because the Jira plan allows only a few automation
 // actions a month and the Ready trigger needs them.
 //
 // Rules:
@@ -42,7 +42,7 @@ try {
     process.exit(0);
   }
 
-  await tool("transitionJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: ticket, transitionName: "Done" });
+  await tool("transitionJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: ticket, targetStatus: { name: "Done" } });
   const after = await status();
   if (after !== "Done") stop(`close-merged-ticket: ${ticket} did not move to Done (it is ${after ?? "unknown"}).`);
   console.log(`${ticket} moved from ${before ?? "unknown"} to Done.`);

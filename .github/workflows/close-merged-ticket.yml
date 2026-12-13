@@ -1,12 +1,11 @@
 # Moves a merged pull request's ticket to Done (HSA-514): the first HSA-<n> in its title.
 # It replaces a Jira Automation rule, which used most of the plan's monthly automation actions.
-# It signs in to Jira as the user Claude. A title with no key, or a ticket already Done, passes.
+# It runs for a merge into any branch, as the rule did. It signs in to Jira as the user Claude. A title with no key, or a ticket already Done, passes.
 name: Close the merged ticket
 
 on:
   pull_request:
     types: [closed]
-    branches: [main]
 
 permissions: {}
 

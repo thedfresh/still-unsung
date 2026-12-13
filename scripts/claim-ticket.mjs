@@ -43,7 +43,7 @@ try {
     process.exit(0);
   }
 
-  await tool("transitionJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: TICKET, transitionName: "In Progress" });
+  await tool("transitionJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: TICKET, targetStatus: { name: "In Progress" } });
   const now = payload(await tool("getJiraIssue", { cloudId: JIRA_SITE, issueIdOrKey: TICKET, fields: ["status"] })).fields?.status?.name;
   if (now !== "In Progress") stop(`claim-ticket: ${TICKET} did not move to In Progress (it is ${now ?? "unknown"}).`);
   console.log(`${TICKET} moved from Ready to In Progress.`);

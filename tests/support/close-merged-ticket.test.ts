@@ -14,7 +14,7 @@ async function setup(ticket: { status: string; stuck?: boolean }) {
   const asked: string[] = [];
   const fake = await startFakeJira((call) => {
     if (call.name === "transitionJiraIssue") {
-      if (!ticket.stuck) status = String(call.args.transitionName);
+      if (!ticket.stuck) status = String((call.args.targetStatus as { name: string }).name);
       return { data: { key: String(call.args.issueIdOrKey) } };
     }
     asked.push(String(call.args.issueIdOrKey));
@@ -33,7 +33,7 @@ describe("close-merged-ticket", () => {
     const { url, calls } = await setup({ status: "In Progress" });
     const { code, out } = await run(url, { PR_TITLE: "HSA-7: Add the thing (#12)" });
     expect(code).toBe(0);
-    expect(transitions(calls).map((c) => c.args.transitionName)).toEqual(["Done"]);
+    expect(transitions(calls).map((c) => (c.args.targetStatus as { name: string }).name)).toEqual(["Done"]);
     expect(out).toContain("HSA-7 moved from In Progress to Done.");
   });
 

@@ -14,7 +14,7 @@ async function setup(ticket: { status: string; assignee: string | null }) {
   const fake = await startFakeJira((call) => {
     if (call.name === "atlassianUserInfo") return { data: { accountId: AGENT } };
     if (call.name === "transitionJiraIssue") {
-      status = String(call.args.transitionName);
+      status = String((call.args.targetStatus as { name: string }).name);
       return { data: { key: "HSA-7" } };
     }
     const assignee = ticket.assignee ? { accountId: ticket.assignee, displayName: ticket.assignee } : null;
