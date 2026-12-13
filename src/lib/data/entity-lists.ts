@@ -170,12 +170,15 @@ export async function listEntities(kind: EntityKind, q: string, sort: EntitySort
 
 /**
  * The previous and next record of one record in a catalogue list (HSA-449): the same rows, filter
- * and name order as the list shows. A place the default filter hides (a city) takes the "all
- * places" list. The editors' previous and next links read this, never a second sort.
+ * and name order as the list shows. A place the default filter hides (a city) takes the list of
+ * its own kind, or "No kind set". The editors' previous and next links read this, never a second sort.
  */
 export async function listNeighbours(kind: EntityKind, id: number, db: PrismaClient = getPrisma()) {
   let rows = await LOADERS[kind](db, "", "");
-  if (kind === "places" && !rows.some((row) => row.id === id)) rows = await LOADERS[kind](db, "", "all");
+  if (kind === "places" && !rows.some((row) => row.id === id)) {
+    const place = await db.place.findUnique({ where: { id }, select: { placeKind: { select: { name: true } } } });
+    rows = await LOADERS[kind](db, "", place?.placeKind ? place.placeKind.name.toLowerCase() : "none");
+  }
   return nameNeighbourChoices(rows, id);
 }
 

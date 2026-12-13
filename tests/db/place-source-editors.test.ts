@@ -72,6 +72,27 @@ afterAll(async () => {
 });
 
 describe("the place editor", () => {
+  it("takes previous and next from the list that shows the place: venues, or the place's own kind", async () => {
+    // The seeded lists have no "venue" kind; the list's default filter needs one.
+    const kind = async (name: string) => (await db.placeKind.upsert({ where: { name }, create: { name }, update: {} })).id;
+    const [venue, city] = [await kind("venue"), await kind("city")];
+    const place = async (name: string, placeKindId: number | null) => {
+      const { id } = await makePlace([name]);
+      await db.place.update({ where: { id }, data: { placeKindId } });
+      return id;
+    };
+    const hallA = await place("Invented Hall A", venue);
+    const townB = await place("Invented Town B", city);
+    const hallC = await place("Invented Hall C", venue);
+    const townD = await place("Invented Town D", city);
+    const loose = await place("Invented Field", null);
+
+    expect((await getPlaceEditData(hallA))!.neighbours).toEqual({ previous: null, next: { id: hallC, label: "Invented Hall C" } });
+    expect((await getPlaceEditData(townB))!.neighbours).toEqual({ previous: null, next: { id: townD, label: "Invented Town D" } });
+    expect((await getPlaceEditData(townD))!.neighbours).toEqual({ previous: { id: townB, label: "Invented Town B" }, next: null });
+    expect((await getPlaceEditData(loose))!.neighbours).toEqual({ previous: null, next: null });
+  });
+
   it("saves the kind, the parent and the names in one change, reads them back, and undoes them as one", async () => {
     const county = await makePlace(["Invented County"]);
     const hall = await makePlace(["Invented Hall"]);
