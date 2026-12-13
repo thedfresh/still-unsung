@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { FirstKnownPicker, OriginPicker } from "@/components/admin/lyrics-editor/version-facts";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { addRendition, lyricsOf, patchRendition, removeRendition, storedPassage, whichTimes, type DraftRendition, type LyricPassage, type RenditionFields } from "@/lib/shows/draft-lyrics";
@@ -12,7 +13,7 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage } from "@/lib/shows/edit-types";
 import { Cite } from "./cite";
 import { markClass, MarkWord, useEditor } from "./editor-context";
-import { EntryMenu } from "./entry-menu";
+import { useShowEntryPanel } from "./entry-menu";
 
 type RenditionProps = { segment: DraftSegment; rendition: DraftRendition; passages: EditPassage[] | null; name: string };
 
@@ -71,29 +72,44 @@ function RenditionDetails(props: RenditionProps) {
   );
 }
 
-/** One rendition: its description (needed), "+ Passage and words as sung", ×, and the one ⋯ menu. */
-function RenditionRow({ segment, rendition, number, passages, where }: Omit<RenditionProps, "name"> & { number: number; where: string }) {
+/**
+ * One rendition on the one row pattern (HSA-512): its description (needed) in the line; "Details"
+ * open the passage, how and the words as sung. The ⋯ opens its notes, mentions and changes, and
+ * deletes it.
+ */
+function RenditionRow({ segment, rendition, number, count, passages, where }: Omit<RenditionProps, "name"> & { number: number; count: number; where: string }) {
   const id = useId();
   const { update, pending, marks } = useEditor();
-  const hasDetails = rendition.passage !== null || rendition.change !== null || rendition.wording !== "" || rendition.firstKnownFrom !== null || rendition.origin !== null;
-  const [open, setOpen] = useState(hasDetails);
   const name = renditionWords(rendition, where);
+  const panel = useShowEntryPanel(rendition, name, "Changes to this rendition");
   const mark = marks.get(rendition.key) ?? (rendition.removed ? "removed" : undefined);
   const blank = rendition.description.trim() === "";
   if (rendition.removed) {
     return (
-      <li className={`flex flex-wrap items-center gap-2 ${markClass(mark)}`}>
-        <MarkWord kind={mark} />
-        <span className="line-through">{rendition.description}</span>
-        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeRendition(d, segment.key, rendition.key, false))}>
-          Keep the rendition {rendition.description.trim()}
-        </button>
-      </li>
+      <ListRow rowKey={rendition.key} name={name} index={number - 1} count={count} className={markClass(mark)}>
+        <span className="flex min-h-8 flex-wrap items-center gap-2">
+          <MarkWord kind={mark} />
+          <span className="line-through">{rendition.description}</span>
+          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeRendition(d, segment.key, rendition.key, false))}>
+            Keep the rendition {rendition.description.trim()}
+          </button>
+        </span>
+      </ListRow>
     );
   }
   return (
-    <li className={`flex flex-col gap-1 border-b border-line py-1 ${markClass(mark)}`}>
-      <span className="flex flex-wrap items-center gap-2">
+    <ListRow
+      rowKey={rendition.key}
+      name={name}
+      index={number - 1}
+      count={count}
+      disabled={pending}
+      className={markClass(mark)}
+      details={<RenditionDetails segment={segment} rendition={rendition} passages={passages} name={name} />}
+      panel={panel}
+      onDelete={() => update((d) => removeRendition(d, segment.key, rendition.key))}
+    >
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <label htmlFor={`${id}-description`} className="sr-only">
           Description of rendition {number} (needed)
         </label>
@@ -109,17 +125,9 @@ function RenditionRow({ segment, rendition, number, passages, where }: Omit<Rend
           onChange={(e) => update((d) => patchRendition(d, segment.key, rendition.key, { description: e.target.value }))}
         />
         <MarkWord kind={mark} />
-        {!open ? (
-          <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => setOpen(true)}>
-            + Passage and words as sung
-          </button>
-        ) : null}
-        <IconAction icon="remove" words={`Remove the rendition ${rendition.description.trim() || number}`} disabled={pending} onClick={() => update((d) => removeRendition(d, segment.key, rendition.key))} />
-        <EntryMenu entry={rendition} name={name} changesLabel="Changes to this rendition" />
+        {blank ? <LineHint id={`${id}-needed`}>A rendition needs a description.</LineHint> : null}
       </span>
-      {blank ? <LineHint id={`${id}-needed`}>A rendition needs a description.</LineHint> : null}
-      {open ? <RenditionDetails segment={segment} rendition={rendition} passages={passages} name={name} /> : null}
-    </li>
+    </ListRow>
   );
 }
 
@@ -133,19 +141,12 @@ export function Renditions({ segment, name, passages }: { segment: DraftSegment;
   return (
     <section aria-label={`Renditions on ${name}`} className="flex flex-col gap-1">
       <h4 className="text-small font-semibold">Renditions: changes in this performance only</h4>
-      {renditions.length > 0 ? (
-        <ul className="flex flex-col">
-          {renditions.map((rendition, i) => (
-            <RenditionRow key={rendition.key} segment={segment} rendition={rendition} number={i + 1} passages={passages} where={name} />
-          ))}
-        </ul>
-      ) : null}
-      <span className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={pending} className={`${TEXT_BUTTON_CLASS} self-start`} onClick={() => update((d) => addRendition(d, segment.key))}>
-          + Add a rendition
-        </button>
-        <span className={HINT_CLASS}>A description is enough. The rest can wait for the tape.</span>
-      </span>
+      <RowList label={`Renditions on ${name}`}>
+        {renditions.map((rendition, i) => (
+          <RenditionRow key={rendition.key} segment={segment} rendition={rendition} number={i + 1} count={renditions.length} passages={passages} where={name} />
+        ))}
+      </RowList>
+      <ListButton label="Add a rendition" disabled={pending} hint="A description is enough. The rest can wait for the tape." onClick={() => update((d) => addRendition(d, segment.key))} />
       <p className={HINT_CLASS}>A word change is a variant from the first show where it is heard: declare it, then tick it. A rendition is for what cannot be a variant.</p>
     </section>
   );

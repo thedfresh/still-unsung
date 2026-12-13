@@ -1,6 +1,7 @@
 "use client";
 
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { TextLink } from "@/components/admin/ui/components";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
@@ -48,9 +49,7 @@ function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null
           </li>
         ) : null}
       </ul>
-      <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={add}>
-        + Add a version of the {words ? "words" : "tune"}
-      </button>
+      <ListButton label={`Add a version of the ${words ? "words" : "tune"}`} onClick={add} />
     </section>
   );
 }

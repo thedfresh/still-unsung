@@ -1,67 +1,86 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { RecordLink } from "@/components/admin/ui/components";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import type { DraftBillEntry } from "@/lib/shows/draft";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { isNewRecord, newBandNamed } from "@/lib/records/new-records";
 import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import { newBandsInDraft } from "@/lib/shows/draft-show";
-import { addBill, canMove, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
+import { addBill, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
-import { EntryMenu } from "./entry-menu";
+import { useShowEntryPanel } from "./entry-menu";
 
 const ROLES = [
   ["HEADLINER", "Headliner"],
   ["OPENER", "Opener"],
   ["CO_BILL", "Co-bill"],
 ] as const;
-function BillRow({ entry }: { entry: DraftBillEntry }) {
-  const { doc, update, marks, proposed, pending } = useEditor();
+/** The act's name: a link to its record, or "(new band)" for one the save makes. */
+function ActName({ entry }: { entry: DraftBillEntry }) {
+  const name = entry.actName;
+  return <span className="font-semibold">{entry.act && isNewRecord(entry.act.id) ? `${name} (new ${entry.act.kind})` : <RecordLink href={entry.actHref}>{name}</RecordLink>}</span>;
+}
+
+/**
+ * One act of the bill on the one row pattern (HSA-512): the act, its role, how sure, and its cite
+ * mark. The handle, Alt ↑ and Alt ↓ and the ⋯ move it; the ⋯ also cites it, opens its notes,
+ * mentions and changes (HSA-352) and deletes it.
+ */
+function BillRow({ entry, index, count }: { entry: DraftBillEntry; index: number; count: number }) {
+  const { update, marks, proposed, pending } = useEditor();
+  const cite = useRef<CiteMarkHandle>(null);
   const mark = marks.get(entry.key);
   const offer = proposed.marks.get(entry.key);
   const name = entry.actName;
+  const rowName = `${name} on the bill`;
+  const panel = useShowEntryPanel(entry, rowName);
+  const stored = entry.id !== null;
   return (
-    <li className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-2`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="font-semibold">
-          {entry.act && isNewRecord(entry.act.id) ? `${name} (new ${entry.act.kind})` : <RecordLink href={entry.actHref}>{name}</RecordLink>}
-        </p>
-        {/* A stored row cites its own record, where the Sources view reads it (HSA-346), and has the entry menu (HSA-352). */}
-        {entry.id !== null && !entry.removed ? <Cite recordKey={entry.key} name={`${name} on the bill`} aspect="SHOW_BILLING" /> : null}
-        <span className="ml-auto" />
-        <EntryMenu entry={entry} name={`${name} on the bill`} />
-      </div>
+    <ListRow
+      rowKey={entry.key}
+      name={rowName}
+      index={index}
+      count={count}
+      disabled={pending}
+      className={`${markClass(mark)} ${proposedClass(offer, mark)}`}
+      onMove={(to) => update((d) => moveBill(d, index, to))}
+      onCite={stored ? () => cite.current?.cite() : undefined}
+      panel={panel}
+      onDelete={() => update((d) => removeBill(d, entry.key))}
+    >
+      <span className="flex min-h-11 items-center gap-2">
+        <ActName entry={entry} />
+        <MarkWord kind={mark} />
+        <ProposedWord kind={offer} />
+      </span>
+      <Choices label={`Role of ${name}`} options={ROLES} value={entry.role} onChange={(role) => update((d) => patchBill(d, entry.key, { role }))} />
+      <span className="flex min-h-11 items-center">
+        <HowSure fact={name} value={entry.certainty} onChange={(certainty) => update((d) => patchBill(d, entry.key, { certainty }))} />
+        {/* A stored row cites its own record, where the Sources view reads it (HSA-346). */}
+        {stored ? <Cite recordKey={entry.key} name={rowName} aspect="SHOW_BILLING" handle={cite} /> : null}
+      </span>
+    </ListRow>
+  );
+}
+
+/** A stored act deleted in the draft: struck through, with Keep, until the save. */
+function RemovedAct({ entry }: { entry: DraftBillEntry }) {
+  const { update, marks, pending } = useEditor();
+  const mark = marks.get(entry.key) ?? "removed";
+  return (
+    <li className={`flex flex-wrap items-center gap-2 ${markClass(mark)}`}>
+      <span className="line-through">{entry.actName}</span>
       <MarkWord kind={mark} />
-      <ProposedWord kind={offer} />
-      {entry.removed ? (
-        <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeBill(d, entry.key, false))}>
-            Keep {name} on the bill
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-3">
-            <Choices label={`Role of ${name}`} options={ROLES} value={entry.role} onChange={(role) => update((d) => patchBill(d, entry.key, { role }))} />
-            <HowSure fact={name} value={entry.certainty} onChange={(certainty) => update((d) => patchBill(d, entry.key, { certainty }))} />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={pending || !canMove(doc.bill, entry.key, -1, (e) => e.removed)} className={BUTTON} onClick={() => update((d) => moveBill(d, entry.key, -1))}>
-              Move up {name}
-            </button>
-            <button type="button" disabled={pending || !canMove(doc.bill, entry.key, 1, (e) => e.removed)} className={BUTTON} onClick={() => update((d) => moveBill(d, entry.key, 1))}>
-              Move down {name}
-            </button>
-            <IconAction icon="remove" words={`Remove ${name} from the bill`} disabled={pending} onClick={() => update((d) => removeBill(d, entry.key))} />
-          </div>
-        </>
-      )}
+      <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeBill(d, entry.key, false))}>
+        Keep {entry.actName} on the bill
+      </button>
     </li>
   );
 }
@@ -79,6 +98,8 @@ export function BillSection() {
   const [draft, setDraft] = useState<NewAct>(BLANK_ACT);
   const [actKind, setActKind] = useState<"band" | "person">("band");
   const [actLabel, setActLabel] = useState("");
+  const kept = doc.bill.filter((entry) => !entry.removed);
+  const removed = doc.bill.filter((entry) => entry.removed);
   return (
     <section aria-labelledby="bill" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -88,15 +109,19 @@ export function BillSection() {
         {/* The same fact as "Billed as": the show's billing (HSA-350). */}
         <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="the bill" />
       </div>
-      {doc.bill.length === 0 ? (
-        <p>No acts on the bill.</p>
-      ) : (
-        <ol className="flex flex-col gap-3">
-          {doc.bill.map((entry) => (
-            <BillRow key={entry.key} entry={entry} />
+      {doc.bill.length === 0 ? <p>No acts on the bill.</p> : null}
+      <RowList label="The bill" onReorder={pending ? undefined : (from, to) => update((d) => moveBill(d, from, to))}>
+        {kept.map((entry, index) => (
+          <BillRow key={entry.key} entry={entry} index={index} count={kept.length} />
+        ))}
+      </RowList>
+      {removed.length > 0 ? (
+        <ul aria-label="Acts taken off the bill" className="flex flex-col gap-2">
+          {removed.map((entry) => (
+            <RemovedAct key={entry.key} entry={entry} />
           ))}
-        </ol>
-      )}
+        </ul>
+      ) : null}
       <form
         aria-labelledby="add-act"
         className={`${SECTION_CARD} flex flex-col gap-3`}

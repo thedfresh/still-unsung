@@ -1,6 +1,7 @@
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { newKey, type DraftBillEntry, type DraftDoc, type DraftSegment, type DraftSet } from "./draft";
 import type { Placement, SegmentDraft } from "./edit-edits";
+import { moveItem as moveTo } from "@/lib/order/move-item";
 
 /**
  * What the editor does to the draft: each function takes the working copy and returns a new one.
@@ -8,20 +9,6 @@ import type { Placement, SegmentDraft } from "./edit-edits";
  */
 
 type Keyed = { key: string };
-
-/** Swap an item with its neighbour, skipping the items `skip` names (removed rows). */
-export function moveItem<T extends Keyed>(list: T[], key: string, direction: -1 | 1, skip: (item: T) => boolean = () => false): T[] {
-  const from = list.findIndex((item) => item.key === key);
-  let to = from + direction;
-  while (to >= 0 && to < list.length && skip(list[to])) to += direction;
-  if (from < 0 || to < 0 || to >= list.length) return list;
-  const next = [...list];
-  [next[from], next[to]] = [next[to], next[from]];
-  return next;
-}
-
-export const canMove = <T extends Keyed>(list: T[], key: string, direction: -1 | 1, skip: (item: T) => boolean = () => false): boolean =>
-  moveItem(list, key, direction, skip) !== list;
 
 const replace = <T extends Keyed>(list: T[], key: string, patch: Partial<T>): T[] => list.map((item) => (item.key === key ? { ...item, ...patch } : item));
 
@@ -42,7 +29,25 @@ export function removeBill(doc: DraftDoc, key: string, removed = true): DraftDoc
   return entry.id === null ? { ...doc, bill: doc.bill.filter((e) => e.key !== key) } : patchBill(doc, key, { removed });
 }
 
-export const moveBill = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc => ({ ...doc, bill: moveItem(doc.bill, key, direction, (e) => e.removed) });
+/**
+ * Move one item among the items an editor shows (not `skip`), from one shown index to another: a
+ * drag, Alt ↑ and Alt ↓, or Move up and Move down (HSA-512). A skipped item (a removed one) keeps
+ * its place. Nothing moved gives back the list itself.
+ */
+export function moveShown<T>(list: T[], from: number, to: number, skip: (item: T) => boolean): T[] {
+  const slots = list.flatMap((item, i) => (skip(item) ? [] : [i]));
+  const shown = slots.map((i) => list[i]);
+  const moved = moveTo(shown, from, to);
+  if (moved === shown) return list;
+  const out = [...list];
+  slots.forEach((slot, k) => {
+    out[slot] = moved[k];
+  });
+  return out;
+}
+
+/** Move an act of the bill from one shown index to another. */
+export const moveBill = (doc: DraftDoc, from: number, to: number): DraftDoc => ({ ...doc, bill: moveShown(doc.bill, from, to, (e) => e.removed) });
 
 // --- Sets ---
 
@@ -54,7 +59,8 @@ export function addSet(doc: DraftDoc, setTypeId: number): DraftDoc {
 
 export const patchSet = (doc: DraftDoc, key: string, patch: Partial<DraftSet>): DraftDoc => ({ ...doc, sets: replace(doc.sets, key, patch) });
 
-export const moveSet = (doc: DraftDoc, key: string, direction: -1 | 1): DraftDoc => ({ ...doc, sets: moveItem(doc.sets, key, direction, (set) => !!set.removed) });
+/** Move a set from one shown index to another; a removed set keeps its place. */
+export const moveSet = (doc: DraftDoc, from: number, to: number): DraftDoc => ({ ...doc, sets: moveShown(doc.sets, from, to, (set) => !!set.removed) });
 
 // --- Segments ---
 

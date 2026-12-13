@@ -1,27 +1,25 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { CheckField } from "@/components/admin/record-editor/controls";
+import { CheckField, ListButton } from "@/components/admin/record-editor/controls";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { Line } from "@/components/admin/ui/compact";
-import { IconAction } from "@/components/admin/ui/icon-action";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
-import { addRecording, deleteRefusal, lengthValue, nextRecordingKey, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
-import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
-import { EntryMenu } from "./entry-menu";
+import { addRecording, deleteRefusal, lengthValue, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
+import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
+import { useShowEntryPanel } from "./entry-menu";
 
 /** The fields of one recording, opened in place under its line. */
-function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: string }) {
+function RecordingForm({ recording: r }: { recording: DraftRecording }) {
   const { doc, update, pending, recordingTypes } = useEditor();
   const ids = useId();
   const name = recordingWords(r);
   const set = (patch: Parameters<typeof patchRecording>[2]) => update((d) => patchRecording(d, r.key, patch));
   const length = lengthValue(r.length);
-  const refusal = deleteRefusal(r);
-  const reasonId = `${ids}-reason`;
   return (
-    <div id={id} className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2">
       <Choices
         label="Type"
         options={[["", "Not known"], ...recordingTypes.map((type) => [String(type.id), type.label] as const)]}
@@ -50,90 +48,81 @@ function RecordingForm({ recording: r, id }: { recording: DraftRecording; id: st
       </Line>
       {/* A stored recording has a record panel, opened from its ⋯ menu: notes, mentions, outside IDs and changes. A new one gets it once saved. */}
       {r.id !== null && doc.panels[r.key] ? null : <p className={HINT_CLASS}>Save the recording first: its notes, mentions and outside IDs hang from a saved record.</p>}
-      <span className="flex items-center gap-2">
-        <IconAction icon="delete" words={`Delete ${name}`} disabled={pending || refusal !== null} reasonId={refusal ? reasonId : undefined} onClick={() => update((d) => removeRecording(d, r.key))} />
-        <span aria-hidden="true" className="text-small">
-          Delete recording
-        </span>
-      </span>
-      {refusal ? (
-        <p id={reasonId} className={HINT_CLASS}>
-          {refusal}
-        </p>
-      ) : null}
     </div>
   );
 }
 
-/** One recording: its line, which opens its fields in place, like a setlist row. */
-function RecordingRow({ recording: r, open, onToggle }: { recording: DraftRecording; open: boolean; onToggle: () => void }) {
+/**
+ * One recording on the one row pattern (HSA-512): its line (type · taper · length · in
+ * circulation · featured), whose "Details" open its fields in place, one recording at a time. The
+ * ⋯ opens its notes, mentions, outside IDs and changes, and deletes it.
+ */
+function RecordingRow({ recording: r, index, count }: { recording: DraftRecording; index: number; count: number }) {
   const { doc, update, marks, proposed, pending, linkSystems } = useEditor();
   const mark = marks.get(r.key);
   const offer = proposed.marks.get(r.key);
   const name = recordingWords(r);
+  const panel = useShowEntryPanel(doc.panels[r.key] ? r : undefined, name, "Changes to this recording", (patch) => update((d) => patchRecording(d, r.key, patch)));
   // With no taper, the line names where the recording is: the systems of its outside IDs.
   const sources = (doc.panels[r.key]?.externalIds ?? []).filter((e) => !e.removed).map((e) => linkSystems.find((s) => s.id === e.linkSystemId)?.label ?? "");
-  const formId = `${r.key}-form`;
-  return (
-    <li className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-2`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-expanded={open && !r.removed} aria-controls={open ? formId : undefined} disabled={r.removed} className="text-left font-semibold underline-offset-2 hover:underline disabled:no-underline" onClick={onToggle}>
-          {recordingLine(r, sources.filter(Boolean))}
-          <span className="sr-only"> ({name})</span>
-        </button>
-        <span className="ml-auto" />
-        {doc.panels[r.key] ? (
-          <EntryMenu entry={r} name={name} changesLabel="Changes to this recording" onPageChange={(patch) => update((d) => patchRecording(d, r.key, patch))} />
-        ) : null}
-      </div>
+  const line = (
+    <span className="flex min-h-11 flex-wrap items-center gap-2">
+      <span className={`font-semibold ${r.removed ? "line-through" : ""}`}>
+        {recordingLine(r, sources.filter(Boolean))}
+        <span className="sr-only"> ({name})</span>
+      </span>
       <MarkWord kind={mark} />
       <ProposedWord kind={offer} />
-      {r.removed ? (
-        <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((d) => removeRecording(d, r.key, false))}>
+    </span>
+  );
+  if (r.removed) {
+    return (
+      <ListRow rowKey={r.key} name={name} index={index} count={count} className={markClass(mark)}>
+        {line}
+        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeRecording(d, r.key, false))}>
           Keep {name}
         </button>
-      ) : open ? (
-        <RecordingForm recording={r} id={formId} />
-      ) : null}
-    </li>
+      </ListRow>
+    );
+  }
+  return (
+    <ListRow
+      rowKey={r.key}
+      name={name}
+      index={index}
+      count={count}
+      disabled={pending}
+      className={`${markClass(mark)} ${proposedClass(offer, mark)}`}
+      details={<RecordingForm recording={r} />}
+      panel={panel}
+      onDelete={() => update((d) => removeRecording(d, r.key))}
+      blocked={deleteRefusal(r)}
+    >
+      {line}
+    </ListRow>
   );
 }
 
 /**
- * The show's recordings (HSA-360): one line each (type · taper · length · in circulation ·
- * featured). "+ Add a recording" and a click on a line open the recording's fields in place, one
- * recording at a time, so the form's labels need not name it.
+ * The show's recordings (HSA-360): one line each. "Details" opens a recording's fields in place,
+ * one recording at a time, so the form's labels need not name it.
  * Every change goes into the draft; the review lists it and the save writes it.
  */
 export function RecordingsSection() {
   const { doc, update, pending } = useEditor();
-  const [open, setOpen] = useState<string | null>(null);
   const recordings = doc.recordings ?? [];
   return (
     <section aria-labelledby="recordings" className="flex flex-col gap-3">
       <h2 id="recordings" className="text-xl font-semibold">
         Recordings
       </h2>
-      {recordings.length === 0 ? (
-        <p>No recordings.</p>
-      ) : (
-        <ol className="flex flex-col gap-3">
-          {recordings.map((r) => (
-            <RecordingRow key={r.key} recording={r} open={open === r.key} onToggle={() => setOpen(open === r.key ? null : r.key)} />
-          ))}
-        </ol>
-      )}
-      <button
-        type="button"
-        disabled={pending}
-        className={`${BUTTON} self-start`}
-        onClick={() => {
-          setOpen(nextRecordingKey(doc));
-          update(addRecording);
-        }}
-      >
-        + Add a recording
-      </button>
+      {recordings.length === 0 ? <p>No recordings.</p> : null}
+      <RowList label="Recordings">
+        {recordings.map((r, index) => (
+          <RecordingRow key={r.key} recording={r} index={index} count={recordings.length} />
+        ))}
+      </RowList>
+      <ListButton label="Add a recording" disabled={pending} onClick={() => update(addRecording)} />
     </section>
   );
 }

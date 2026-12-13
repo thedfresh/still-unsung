@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { BOX_TOP_CLASS, CloseButton } from "@/components/admin/ui/close-button";
 import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
-import { CiteMark } from "@/components/admin/citations/cite-mark";
+import { CiteMark, type CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
 import { CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
 import { newPersonNamed } from "@/lib/people/new-person";
@@ -31,9 +31,9 @@ function useCite(recordKey: string, name: string): Omit<CiteProps, "aspects"> {
   };
 }
 
-/** The cite mark of one fact of a record of the show. */
-export function Cite({ recordKey, name, aspect, context }: { recordKey: string; name: string; aspect: string | null; context?: string }) {
-  return <CiteMark {...useCite(recordKey, name)} aspect={aspect} context={context} />;
+/** The cite mark of one fact of a record of the show. `handle` lets a row's "Cite this row" open it. */
+export function Cite({ recordKey, name, aspect, context, handle }: { recordKey: string; name: string; aspect: string | null; context?: string; handle?: Ref<CiteMarkHandle> }) {
+  return <CiteMark {...useCite(recordKey, name)} aspect={aspect} context={context} handle={handle} />;
 }
 
 /**

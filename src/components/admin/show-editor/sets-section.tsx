@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
-import { addSet, patchSet } from "@/lib/shows/draft-ops";
+import { addSet, moveSet, patchSet } from "@/lib/shows/draft-ops";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { SMALL_LABEL } from "@/components/ui/styles";
 import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
@@ -14,7 +14,8 @@ import { SetLineup } from "./lineup-section";
 import { RecordFooter } from "./record-footer";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { RowToolsProvider, useRowTools } from "./row-tools";
-import { SetMenu } from "./set-menu";
+import { useSetActions } from "./set-menu";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { SetRows } from "./set-rows";
 import { ShowPanel } from "./show-panel";
 
@@ -76,42 +77,26 @@ const DISCLOSURE = "open:order-last open:w-full";
 const DISCLOSURE_LINK = "inline-flex min-h-7 cursor-pointer items-center text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
 
 /**
- * What the set ⋯ menu opens (HSA-355): the set's cite form in the header, and the set's changes
- * in the History tab of the rail (HSA-357). Closing the cite form returns the focus to the menu.
+ * A set's header: one line with the name and row count, the set type and its cite mark, then one
+ * line of disclosure links (HSA-349). "Cite this row" in the set's ⋯ opens the set's cite form
+ * under the line; closing it returns the focus to the set's title.
  */
-function useSetMenuTargets() {
-  const [citing, setCiting] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null);
-  return {
-    citing,
-    menuButton,
-    openCite: () => setCiting(true),
-    closeCite: () => {
-      setCiting(false);
-      menuButton.current?.focus();
-    },
-  };
-}
-
-/**
- * A set's header: one line with the name and row count, the set type, its cite mark and the set ⋯
- * menu (HSA-355), then one line of disclosure links (HSA-349). "Cite the whole set…" opens the
- * set's cite form under the line.
- */
-function SetHeader({ set, index }: { set: DraftSet; index: number }) {
-  const { doc, update, marks, proposed, setTypes, incompleteReasons, openHistory } = useEditor();
-  const { citing, menuButton, openCite, closeCite } = useSetMenuTargets();
+function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; index: number; citing: boolean; onCloseCite: () => void; said: string | null }) {
+  const { doc, update, marks, proposed, setTypes, incompleteReasons } = useEditor();
+  const title = useRef<HTMLHeadingElement>(null);
   const mark = marks.get(set.key);
   const offer = proposed.marks.get(set.key);
   const typeName = setTypes.find((t) => t.id === set.setTypeId)?.label ?? "";
   const rows = setRowKeys(doc, set.key).length;
   const n = index + 1;
-  const stored = doc.panels[set.key];
-  const openChanges = () => openHistory(stored ? { id: stored.entityId, name: `set ${n}` } : null);
+  const closeCite = () => {
+    onCloseCite();
+    title.current?.focus();
+  };
   return (
     <div className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h3 id={`set-${set.key}-title`} className="text-base font-semibold">
+        <h3 ref={title} tabIndex={-1} id={`set-${set.key}-title`} className="text-base font-semibold">
           Set {n}: {typeName}
         </h3>
         <MarkWord kind={mark} />
@@ -121,7 +106,11 @@ function SetHeader({ set, index }: { set: DraftSet; index: number }) {
         </p>
         <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
         <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
-        <SetMenu set={set} n={n} onCite={openCite} onChanges={openChanges} buttonRef={menuButton} />
+        {said ? (
+          <span role="status" className="text-small">
+            {said}
+          </span>
+        ) : null}
         {citing ? <RecordCite recordKey={set.key} name={`set ${n}`} aspects={CITED_FACTS.set} onClose={closeCite} /> : null}
       </div>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
@@ -177,10 +166,58 @@ export function SetsSection() {
   );
 }
 
+/**
+ * One set on the one row pattern (HSA-512): its header is the row's line, its setlist rows follow
+ * under it. The handle, Alt ↑ and Alt ↓ and the ⋯ move the set; the ⋯ also joins it with the set
+ * above, cites it, copies its reference, opens its changes (HSA-357) and deletes it.
+ */
+function SetRow({ set, index, count }: { set: DraftSet; index: number; count: number }) {
+  const { doc, update, pending, openHistory } = useEditor();
+  const tools = useRowTools();
+  const [citing, setCiting] = useState(false);
+  const n = index + 1;
+  const stored = doc.panels[set.key];
+  const { actions, said } = useSetActions(set, n, () => openHistory(stored ? { id: stored.entityId, name: `set ${n}` } : null));
+  return (
+    <ListRow
+      rowKey={set.key}
+      name={`set ${n}`}
+      index={index}
+      count={count}
+      disabled={pending}
+      onMove={(to) => update((d) => moveSet(d, index, to))}
+      actions={actions}
+      onCite={stored ? () => setCiting(true) : undefined}
+      onDelete={() => tools.removeSetAsk(set.key)}
+      after={
+        <section
+          aria-labelledby={`set-${set.key}-title`}
+          className="flex flex-col gap-3"
+          onDragOver={(event) => {
+            if (tools.dragging()) event.preventDefault();
+          }}
+          onDrop={(event) => {
+            if (!tools.dragging()) return;
+            event.preventDefault();
+            tools.dropTo({ setKey: set.key, at: { kind: "end" } });
+          }}
+        >
+          {set.segments.length === 0 ? <p>No segments in this set.</p> : <SetRows set={set} />}
+          <AddRowButton set={set} position={n} />
+        </section>
+      }
+    >
+      <div className="w-full min-w-0">
+        <SetHeader set={set} index={index} citing={citing} onCloseCite={() => setCiting(false)} said={said} />
+      </div>
+    </ListRow>
+  );
+}
+
 function SetsBody() {
   const { doc, update, pending, setTypes } = useEditor();
-  const tools = useRowTools();
   const [newType, setNewType] = useState(setTypes[0]?.id ?? 0);
+  const live = liveSets(doc);
   return (
     <section aria-labelledby="sets" className="flex flex-col gap-4">
       {/* The setlist as a whole, above set 1, with its cite mark (HSA-350). */}
@@ -193,29 +230,12 @@ function SetsBody() {
       {liveSets(doc).length === 0 ? <p>This show has no sets.</p> : null}
       <UndoLine />
       <SelectionBar />
-      {doc.sets.map((set) => {
-        if (set.removed) return set.id === null ? null : <RemovedSet key={set.key} set={set} />;
-        const index = liveSets(doc).indexOf(set);
-        return (
-        <section
-          key={set.key}
-          aria-labelledby={`set-${set.key}-title`}
-          className="flex flex-col gap-3"
-          onDragOver={(event) => {
-            if (tools.dragging()) event.preventDefault();
-          }}
-          onDrop={(event) => {
-            if (!tools.dragging()) return;
-            event.preventDefault();
-            tools.dropTo({ setKey: set.key, at: { kind: "end" } });
-          }}
-        >
-          <SetHeader set={set} index={index} />
-          {set.segments.length === 0 ? <p>No segments in this set.</p> : <SetRows set={set} />}
-          <AddRowButton set={set} position={index + 1} />
-        </section>
-        );
-      })}
+      <RowList label="Sets" onReorder={pending ? undefined : (from, to) => update((d) => moveSet(d, from, to))}>
+        {live.map((set, index) => (
+          <SetRow key={set.key} set={set} index={index} count={live.length} />
+        ))}
+      </RowList>
+      {doc.sets.map((set) => (set.removed && set.id !== null ? <RemovedSet key={set.key} set={set} /> : null))}
       <form
         aria-labelledby="add-set"
         className={`${SECTION_CARD} flex flex-col gap-3`}

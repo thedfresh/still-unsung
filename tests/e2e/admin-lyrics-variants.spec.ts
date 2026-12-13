@@ -17,13 +17,13 @@ test.describe("the lyric page's variants", () => {
   test.fixme("declares a variant with a changed passage; the save stores it and it shows again after a reload", async ({ page }) => {
     const work = await seedBookText();
     await page.goto(`/admin/works/${work.workId}/lyrics`);
-    const declare = page.getByRole("button", { name: "+ Declare a variant" });
+    const declare = page.getByRole("button", { name: "Declare a variant" });
     // A click before the page hydrates is lost: wait until the button is live.
     await waitForHydration(declare);
     await declare.click();
     await page.getByRole("region", { name: "Variant the new variant" }).getByRole("textbox", { name: "Name" }).fill("Test change");
     const panel = page.getByRole("region", { name: "Variant Test change" });
-    await panel.getByRole("button", { name: "+ Add a passage it changes" }).click();
+    await panel.getByRole("button", { name: "Add a passage it changes" }).click();
     await panel.getByRole("combobox", { name: "Passage at line 1 of Test change" }).selectOption({ label: "verse 2" });
     await panel.getByRole("textbox", { name: "Words of Test change at line 1 (private)" }).fill("line one of verse 2, changed");
 

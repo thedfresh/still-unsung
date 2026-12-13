@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { IconAction } from "@/components/admin/ui/icon-action";
-import { COMPACT_INPUT_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TEXT_BUTTON_CLASS, TH_CLASS } from "@/components/admin/ui/styles";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { COMPACT_INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { vocalWords } from "@/lib/shows/draft-panels";
 import { addSinger, clashesAsSaved, removeVocal, setVocalDelivery, setVocalRole, setVocalScope, singerName, typeVocalNote, VOCAL_ROLES, type DraftVocal, type VocalScope } from "@/lib/shows/draft-vocals";
@@ -11,7 +13,7 @@ import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
 import { markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
-import { EntryMenu } from "./entry-menu";
+import { useShowEntryPanel } from "./entry-menu";
 import { DELIVERY } from "./segment-fields";
 
 /** A singer's delivery: the row's (blank), or one of the row's delivery choices. */
@@ -60,23 +62,18 @@ function lineNames(vocals: DraftVocal[]): Map<string, string> {
 
 const scopeValue = (vocal: DraftVocal) => (vocal.passage ? passageValue(vocal.passage) : vocal.scopeNote !== null ? NOTE : WHOLE);
 
-/** The cite mark of who sang and the entry menu, for a stored entry that stays (HSA-352). */
-function VocalMarks({ vocal, where, line }: { vocal: DraftVocal; where: string; line: string }) {
-  if (vocal.id === null || vocal.removed) return null;
-  const name = vocalWords(vocal, where, line);
-  return (
-    <>
-      <Cite recordKey={vocal.key} name={name} aspect="SEGMENT_VOCALS" />
-      <EntryMenu entry={vocal} name={name} />
-    </>
-  );
-}
-
-/** One singer's line: who, role, scope, delivery, then the cite mark, the ⋯ menu and Remove. */
-function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSegment; vocal: DraftVocal; passages: EditChoice[] | null; name: string; line: string }) {
+/**
+ * One singer's line on the one row pattern (HSA-512): who, role, scope, delivery and the cite mark
+ * of who sang. The ⋯ cites the entry, opens its notes, mentions and changes (HSA-352) and deletes it.
+ */
+function SingerRow({ segment, vocal, passages, name, line, index, count }: { segment: DraftSegment; vocal: DraftVocal; passages: EditChoice[] | null; name: string; line: string; index: number; count: number }) {
   const { doc, update, marks, proposed, pending, fail } = useEditor();
+  const cite = useRef<CiteMarkHandle>(null);
   const who = singerName(vocal);
   const on = `${line} on ${name}`;
+  const stored = vocal.id !== null && !vocal.removed;
+  const entryName = vocalWords(vocal, name, line);
+  const panel = useShowEntryPanel(vocal, entryName);
   const mark = marks.get(vocal.key) ?? (vocal.removed ? "removed" : undefined);
   const leadRefused = () => fail("This singer is already in the vocals with this role and part of the song. Change the role or the part.");
   const role = (next: string) => {
@@ -97,8 +94,18 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
     update((d) => setVocalScope(d, segment.key, vocal.key, next));
   };
   return (
-    <tr className={`${markClass(mark)} ${proposedClass(proposed.marks.get(vocal.key), mark)}`}>
-      <td className={TD_CLASS}>
+    <ListRow
+      rowKey={vocal.key}
+      name={entryName}
+      index={index}
+      count={count}
+      disabled={pending}
+      className={`${markClass(mark)} ${proposedClass(proposed.marks.get(vocal.key), mark)}`}
+      onCite={stored ? () => cite.current?.cite() : undefined}
+      panel={panel}
+      onDelete={vocal.removed ? undefined : () => update((d) => removeVocal(d, segment.key, vocal.key))}
+    >
+      <span className="flex min-h-8 items-center gap-1 text-small">
         <MarkWord kind={mark} />
         <ProposedWord kind={proposed.marks.get(vocal.key)} />
         {vocal.personId === null ? (
@@ -108,20 +115,15 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
         ) : (
           <span className={vocal.removed ? "line-through" : "font-semibold"}>{who}</span>
         )}
-      </td>
+      </span>
       {vocal.removed ? (
-        <td className={TD_CLASS} colSpan={4}>
-          <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} aria-label={`Keep ${on}`} onClick={keep}>
-            Keep {who} as {vocal.role.toLowerCase()}
-          </button>
-        </td>
+        <button type="button" disabled={pending} className={`${TEXT_BUTTON_CLASS} text-small`} aria-label={`Keep ${on}`} onClick={keep}>
+          Keep {who} as {vocal.role.toLowerCase()}
+        </button>
       ) : (
         <>
-          <td className={TD_CLASS}>
-            <CellChoice label={`Role of ${on}`} options={VOCAL_ROLES} value={vocal.role} onChange={role} />
-          </td>
-          <td className={TD_CLASS}>
-            <div className="flex min-w-0 flex-wrap items-center gap-1">
+          <CellChoice label={`Role of ${on}`} options={VOCAL_ROLES} value={vocal.role} onChange={role} />
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
               <CellChoice label={`Scope of ${on}`} className="max-w-[13.75rem]" options={scopeOptions(passages, vocal)} value={scopeValue(vocal)} onChange={scope} />
               {vocal.passage === null && vocal.scopeNote !== null ? (
                 <input
@@ -137,27 +139,19 @@ function SingerRow({ segment, vocal, passages, name, line }: { segment: DraftSeg
                   }}
                 />
               ) : null}
-            </div>
-          </td>
-          <td className={TD_CLASS}>
-            <CellChoice label={`Delivery of ${on}`} options={VOCAL_DELIVERY} value={vocal.delivery ?? ""} className={vocal.delivery === null ? "text-muted" : ""} onChange={(v) => update((d) => setVocalDelivery(d, segment.key, vocal.key, v || null))} />
-          </td>
-          <td className={TD_CLASS}>
-            <div className="flex flex-wrap items-center gap-1">
-              <VocalMarks vocal={vocal} where={name} line={line} />
-              <IconAction icon="remove" words={`Remove ${on} from the vocals`} disabled={pending} onClick={() => update((d) => removeVocal(d, segment.key, vocal.key))} />
-            </div>
-          </td>
+          </span>
+          <CellChoice label={`Delivery of ${on}`} options={VOCAL_DELIVERY} value={vocal.delivery ?? ""} className={vocal.delivery === null ? "text-muted" : ""} onChange={(v) => update((d) => setVocalDelivery(d, segment.key, vocal.key, v || null))} />
+          {stored ? <Cite recordKey={vocal.key} name={entryName} aspect="SEGMENT_VOCALS" handle={cite} /> : null}
         </>
       )}
-    </tr>
+    </ListRow>
   );
 }
 
 /**
  * "Sung by" in the opened row's Who band (HSA-353): one line per singer, with role, scope (the
  * whole row, a passage of the work, or a short description) and delivery (as the row, or the
- * singer's own). "+ Unknown singer" adds a singer who is not Hunter and not known. There is no
+ * singer's own). "+ Add an unknown singer" adds a singer who is not Hunter and not known. There is no
  * "how sure" on a singer: the model has none, and doubt goes in the singer's note. No entry: the
  * work's default singer sings it.
  */
@@ -182,45 +176,16 @@ export function VocalsTable({ segment, name, passages }: { segment: DraftSegment
         <h4 className="text-small font-semibold">Sung by</h4>
         <Cite recordKey={segment.key} name={name} aspect="SEGMENT_VOCALS" />
       </div>
-      {vocals.length === 0 ? (
-        <p className="text-small text-muted">Nobody recorded: the work&apos;s default singer sings it.</p>
-      ) : (
-        // `relative`: the hidden heading of the last column stays inside the scroll box on a phone.
-        <div className={`${TABLE_WRAP_CLASS} relative max-w-full`}>
-          <table className={TABLE_CLASS} aria-label={`Sung by on ${name}`}>
-            <thead>
-              <tr>
-                <th scope="col" className={TH_CLASS}>
-                  Singer
-                </th>
-                <th scope="col" className={TH_CLASS}>
-                  Role
-                </th>
-                <th scope="col" className={TH_CLASS}>
-                  Scope
-                </th>
-                <th scope="col" className={TH_CLASS}>
-                  Delivery
-                </th>
-                <th scope="col" className={TH_CLASS}>
-                  <span className="sr-only">Entry</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {vocals.map((vocal) => (
-                <SingerRow key={vocal.key} segment={segment} vocal={vocal} passages={passages} name={name} line={names.get(vocal.key) ?? singerName(vocal)} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {vocals.length === 0 ? <p className="text-small text-muted">Nobody recorded: the work&apos;s default singer sings it.</p> : null}
+      <RowList label={`Sung by on ${name}`}>
+        {vocals.map((vocal, index) => (
+          <SingerRow key={vocal.key} segment={segment} vocal={vocal} passages={passages} name={name} line={names.get(vocal.key) ?? singerName(vocal)} index={index} count={vocals.length} />
+        ))}
+      </RowList>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small">
         <InlineChoice label="Add the next singer as" options={VOCAL_ROLES} value={role} onChange={setRole} />
         <RecordPicker kind="person" label="Singer to add" value={null} emptyText="Nobody picked yet" onChange={(choice) => (choice ? add({ id: choice.id, label: choice.label }) : undefined)} />
-        <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => add(null)}>
-          + Unknown singer
-        </button>
+        <ListButton label="Add an unknown singer" disabled={pending} onClick={() => add(null)} />
       </div>
     </div>
   );

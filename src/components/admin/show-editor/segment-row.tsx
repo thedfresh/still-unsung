@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent } from "react";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { BADGE_CLASS } from "@/components/admin/ui/styles";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { bandMembersAt } from "@/lib/shows/draft-inherited";
@@ -39,9 +40,7 @@ function NotInCatalogue({ setKey, segment, name }: { setKey: string; segment: Dr
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2" role="group" aria-label={`${name} is not in the catalogue`}>
       <span className={BADGE_CLASS.warning}>Not in the catalogue</span>
-      <button type="button" id={newWorkButtonId(segment.key)} disabled={pending} className={BUTTON} aria-label={`New work from the title of ${name}`} onClick={() => choose((d) => chooseNewWork(d, setKey, segment.key))}>
-        New work
-      </button>
+      <ListButton id={newWorkButtonId(segment.key)} label="New work" words={`New work from the title of ${name}`} disabled={pending} onClick={() => choose((d) => chooseNewWork(d, setKey, segment.key))} />
       <button type="button" disabled={pending} className={BUTTON} aria-label={`Talk: ${name} is a spoken segment with no work`} onClick={() => choose((d) => chooseTalk(d, setKey, segment.key))}>
         Talk
       </button>

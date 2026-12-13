@@ -5,6 +5,7 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage } from "@/lib/shows/edit-types";
 import { inheritedAt } from "@/lib/shows/draft-inherited";
 import { peopleAt } from "@/lib/shows/draft-lineup";
+import { RowList } from "@/components/admin/ui/list-row";
 import { Cite } from "./cite";
 import { useEditor } from "./editor-context";
 import { GuestLine, GuestPicker, guestsAt, PersonLine } from "./lineup-section";
@@ -39,19 +40,19 @@ export function SegmentWho({ setKey, segment, name, passages }: { setKey: string
       {people.length === 0 ? (
         <p className="text-small">No one is in the lineup of this song&apos;s set yet.</p>
       ) : (
-        <ul className="flex flex-col gap-1">
-          {people.map((person) => (
-            <PersonLine key={person.id} level={level} person={person} noun="song" where={where} />
+        <RowList label={`From the show ${where}`}>
+          {people.map((person, index) => (
+            <PersonLine key={person.id} level={level} person={person} noun="song" where={where} index={index} count={people.length} />
           ))}
-        </ul>
+        </RowList>
       )}
       <h4 className="text-small font-semibold text-muted">Also on this song</h4>
       {guests.length === 0 ? <p className="text-small">No one else is recorded on this song.</p> : null}
-      <ul className="flex flex-col gap-1">
-        {guests.map((entry) => (
-          <GuestLine key={entry.key} level={level} entry={entry} noun="song" where={where} />
+      <RowList label={`Also ${where}`}>
+        {guests.map((entry, index) => (
+          <GuestLine key={entry.key} level={level} entry={entry} noun="song" where={where} index={index} count={guests.length} />
         ))}
-      </ul>
+      </RowList>
       <GuestPicker level={level} noun="song" compact />
       <VocalsTable segment={segment} name={name} passages={passages} />
     </section>
