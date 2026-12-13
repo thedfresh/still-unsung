@@ -6,7 +6,7 @@ import { MarkWord } from "@/components/admin/drafts/marks";
 import { panelRowProps } from "./panel-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import { noteLead } from "@/lib/data/text/lead";
@@ -99,11 +99,7 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
     return found;
   });
   if (!open) {
-    return (
-      <button type="button" disabled={pending} className={`${TEXT_BUTTON_CLASS} self-start`} aria-label={`Attach a note from elsewhere to ${name}`} onClick={() => setOpen(true)}>
-        + Attach a note from elsewhere
-      </button>
-    );
+    return <ListButton label={`Attach a note from elsewhere to ${name}`} disabled={pending} onClick={() => setOpen(true)} />;
   }
   const here = new Set(panel.notes.filter((n) => !n.removed).map((n) => n.noteId));
   // A note that is on the record already is not an option: attaching it again would do nothing.
