@@ -56,7 +56,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const heights = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
     for (const height of heights) expect(Math.abs(height - 36)).toBeLessThanOrEqual(2);
 
-    // The top bar holds the save; the show's facts and the old site sit beside the setlist.
+    // The save bar holds the save; the show's facts and the old site sit beside the setlist.
     await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeInViewport();
     const date = page.getByRole("textbox", { name: "Date", exact: true });
     await expect(date).toBeInViewport();
@@ -112,7 +112,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const boxes = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
     for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].top - boxes[i - 1].top).toBeLessThanOrEqual(40);
     const whole = boxes.filter((b) => b.top >= colBox.y && b.bottom <= colBox.y + colBox.height);
-    expect(whole.length).toBeGreaterThanOrEqual(15);
+    // The save bar at the foot of the window (HSA-451) takes 64 px of the column's height.
+    expect(whole.length).toBeGreaterThanOrEqual(14);
 
     // The "+" keeps its name and keyboard reach, and shows on focus.
     const insert = page.getByRole("button", { name: `Insert a row before Layout song 3 ${seeded.tag}, row 3, set 1` });
@@ -338,18 +339,34 @@ for (const size of [
       await expect(rows.first()).toBeInViewport();
       await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
 
-      // The top bar is one line: the title, the rail's button and the save share it.
+      // The show's header is one line: the title, the rail's button and the ⋯ menu share it, at 44 px.
       const button = page.getByRole("button", { name: "Old site · Public page · Stored facts" });
       const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
-      for (const part of [button, page.getByRole("button", { name: "Review and save" })]) {
+      for (const part of [button, page.getByRole("button", { name: "More for the show" })]) {
         const box = (await part.boundingBox())!;
         expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(6);
         expect(box.x + box.width).toBeLessThanOrEqual(setlist.x + setlist.width + 1);
+        expect(box.height).toBeGreaterThanOrEqual(43.5);
       }
-      // Everything fits: the title keeps some room, and the evidence is one short word.
       expect(title.width).toBeGreaterThanOrEqual(80);
-      const evidence = page.locator("summary").filter({ hasText: "Evidence" });
-      expect(await evidence.evaluate((el) => (el as HTMLElement).innerText.trim())).toBe("Evidence");
+      // The frame's header line holds the previous and next links and the public page.
+      const header = page.getByRole("banner");
+      const neighbours = header.getByRole("navigation", { name: "Shows in date order" });
+      await expect(neighbours).toBeVisible();
+      await expect(header.getByRole("link", { name: /^Public page/ })).toBeVisible();
+      // The save bar is fixed at the foot of the window and holds the evidence, the count, Discard and Review and save, each 44 px high.
+      const bar = page.getByRole("region", { name: "Unsaved changes" });
+      const barBox = (await bar.boundingBox())!;
+      expect(Math.abs(barBox.y + barBox.height - size.height)).toBeLessThanOrEqual(16);
+      for (const part of [page.getByRole("button", { name: "Review and save" }), page.getByRole("button", { name: "Discard" }), bar.locator("summary")]) {
+        const box = (await part.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(43.5);
+        expect(box.y).toBeGreaterThanOrEqual(barBox.y - 1);
+        expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+      }
+      await expect(bar.locator("summary")).toContainText("Evidence for the draft:");
+      // The bar does not cover the last control of the setlist: the setlist column ends above it.
+      expect(setlist.y + setlist.height).toBeLessThanOrEqual(barBox.y + 1);
 
       // Touch: no drag handle; ↑ ↓ at full strength at rest; every target of a row at least 24 px.
       const first = page.getByRole("article", { name: `Layout song 1 ${seeded.tag}, row 1, set 1` });
@@ -366,10 +383,10 @@ for (const size of [
       await expect(drawer).toBeVisible();
       await expect(page.getByRole("tab", { name: "Old site" })).toBeFocused();
       const box = (await drawer.boundingBox())!;
-      const bar = (await button.boundingBox())!;
+      const opener = (await button.boundingBox())!;
       expect(Math.abs(box.width - 360)).toBeLessThanOrEqual(2);
       expect(Math.abs(box.x + box.width - (setlist.x + setlist.width))).toBeLessThanOrEqual(2);
-      expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(box.y).toBeGreaterThanOrEqual(opener.y + opener.height);
       await expectCleanPage(page);
 
       // Esc closes it, and the focus goes back to the button.
@@ -391,3 +408,82 @@ for (const size of [
     });
   });
 }
+
+// HSA-451: the columns follow the pane's width. At 1440 × 900 (the list folded to its strip) the
+// facts, the setlist and the rail are all in view, and no row text is cut.
+test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
+  signInAdminAtSize({ width: 1440, height: 900 });
+
+  test("shows the facts, the setlist and the rail, with no clipped row text and no sideways scroll", async ({ page }) => {
+    const seeded = await seedLongShow(false, true);
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
+    await expect(rows).toHaveCount(ROWS);
+
+    // Three columns side by side, all in view; the rail is a column, so it has no drawer button.
+    const [facts, setlist, rail] = await Promise.all(["facts", "setlist", "rail"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
+    expect(facts.x + facts.width).toBeLessThanOrEqual(setlist.x);
+    expect(setlist.x + setlist.width).toBeLessThanOrEqual(rail.x);
+    expect(rail.x + rail.width).toBeLessThanOrEqual(1440);
+    await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
+    await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
+
+    // No sideways scroll: not in the window, the record pane or the columns.
+    const wide = await page.evaluate(() => {
+      const over = (el: Element) => el.scrollWidth - el.clientWidth;
+      return [document.documentElement, document.querySelector("main")!, document.querySelector("[data-column='setlist']")!, document.querySelector("[data-column='facts']")!].map(over);
+    });
+    for (const extra of wide) expect(extra).toBeLessThanOrEqual(0);
+
+    // A row's text is not cut: its title field shows the whole title, and every control of the row ends inside the row.
+    const name = `Layout song 1 ${seeded.tag}, row 1, set 1`;
+    const row = page.getByRole("article", { name });
+    const title = row.getByRole("combobox", { name: `Title of ${name}` });
+    expect(await title.evaluate((el) => (el as HTMLInputElement).scrollWidth - (el as HTMLInputElement).clientWidth)).toBeLessThanOrEqual(0);
+    const rowBox = (await row.boundingBox())!;
+    const parts = await row.locator("button:visible, input:visible, select:visible").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ left: r.left, right: r.right })));
+    for (const part of parts) {
+      expect(part.left).toBeGreaterThanOrEqual(rowBox.x - 0.5);
+      expect(part.right).toBeLessThanOrEqual(rowBox.x + rowBox.width + 0.5);
+    }
+    await expectCleanPage(page);
+  });
+});
+
+// HSA-451: on a phone the editor stacks in one column, and every control is in reach.
+test.describe("the show editor at phone width (HSA-451)", () => {
+  signInAdminAtSize({ width: 390, height: 844 });
+
+  test("stacks the facts, the setlist and the rail in one column, with the save bar in reach", async ({ page }) => {
+    const seeded = await seedLongShow();
+    await page.goto(`/admin/shows/${seeded.showId}`);
+    await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
+
+    // One column: each part starts below the one before. Nothing scrolls sideways.
+    const [facts, setlist, rail] = await Promise.all(["facts", "setlist", "rail"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
+    expect(setlist.y).toBeGreaterThanOrEqual(facts.y + facts.height - 1);
+    expect(rail.y).toBeGreaterThanOrEqual(setlist.y + setlist.height - 1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+    // The show's ⋯ menu and the save bar are in reach; the rail is in the stack, so it has no drawer button.
+    await expect(page.getByRole("button", { name: "More for the show" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar.getByRole("button", { name: "Review and save" })).toBeInViewport();
+
+    // At the end of the page the last part of the stack ends above the bar.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = (await page.locator("[data-column='rail']").boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(barBox.y + 1);
+
+    // A setlist row and the facts are in reach by scrolling.
+    const first = page.getByRole("article", { name: `Layout song 1 ${seeded.tag}, row 1, set 1` });
+    await first.scrollIntoViewIfNeeded();
+    await expect(first).toBeInViewport();
+    await page.getByRole("textbox", { name: "Date", exact: true }).scrollIntoViewIfNeeded();
+    await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
+    await expectCleanPage(page);
+  });
+});

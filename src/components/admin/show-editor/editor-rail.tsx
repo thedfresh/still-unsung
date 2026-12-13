@@ -6,7 +6,7 @@ import { Tabs } from "@/components/admin/ui/tabs";
 import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { LegacyPanel } from "./legacy-panel";
 
-/** The id of the rail's column, for the top bar's button that opens it as a drawer (HSA-362). */
+/** The id of the rail's column, for the header's button that opens it as a drawer (HSA-362). */
 export const RAIL_ID = "show-editor-rail";
 
 const TABS = [

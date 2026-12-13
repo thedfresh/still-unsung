@@ -6,33 +6,31 @@ import { adminHref } from "@/lib/record-links";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BADGE_CLASS, BUTTON_CLASS } from "@/components/admin/ui/styles";
-import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import { showReference } from "@/lib/data/labels/agent-reference";
-import { DraftBar } from "@/components/admin/drafts/draft-bar";
 import { choiceWords } from "@/components/admin/drafts/evidence-disclosure";
 import { useEditor } from "./editor-context";
-import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
+import { HeaderMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { RAIL_ID } from "./editor-rail";
 import { PROPOSAL_DRAWER_ID, proposalNotice } from "./proposal-drawer";
 import { ReviewPanel } from "./review-panel";
-import { ShowNeighbours } from "./show-header";
 import type { useShowDraft } from "./use-show-draft";
 
 /**
- * The editor's columns follow the width of the editor's own pane (a container query, HSA-439), not
- * the window. From 1100 px of pane: three, the left and right ones 272 px (300 px from 1160 px). Narrower, from 900 px of
- * window (HSA-362): two, the left one 280 px, and the rail is a drawer over the setlist. The
- * drawer under the top bar lines up with the setlist.
+ * The editor's columns follow the width of the editor's own pane (a container query, HSA-451), not
+ * the window. From 1236 px of pane (a 1400 px window with the list folded): three, the left and
+ * right ones 300 px. From 900 px of pane (HSA-362): two, the left one 280 px, and the rail is a
+ * drawer over the setlist. Narrower: one column. The drawer under the header lines up with the
+ * setlist.
  */
 export const COLUMNS_CLASS =
-  "flex flex-col gap-6 split:relative split:grid split:min-h-0 split:flex-1 split:grid-rows-[minmax(0,1fr)] split:grid-cols-[17.5rem_minmax(0,1fr)] split:gap-4 @editor:grid-cols-[17rem_minmax(0,1fr)_17rem] @editor-wide:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
+  "flex flex-col gap-6 @split:relative @split:grid @split:min-h-0 @split:flex-1 @split:grid-rows-[minmax(0,1fr)] @split:grid-cols-[17.5rem_minmax(0,1fr)] @split:gap-4 @editor:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
 const DRAWER_CLASS =
-  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 split:absolute split:top-full split:right-0 split:left-[18.5rem] split:z-40 split:max-h-[70dvh] split:rounded-card split:border-2 split:border-ink split:p-3 split:shadow-raised @editor:right-[18rem] @editor:left-[18rem] @editor-wide:right-[19.75rem] @editor-wide:left-[19.75rem]";
+  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 @split:absolute @split:top-full @split:right-0 @split:left-[18.5rem] @split:z-40 @split:max-h-[70dvh] @split:rounded-card @split:border-2 @split:border-ink @split:p-3 @split:shadow-raised @editor:right-[19.75rem] @editor:left-[19.75rem]";
 
-/** The button that opens the rail as a drawer, from 900 to 1279 px. */
+/** The button that opens the rail as a drawer, from 900 px of pane to the width of three columns. */
 export interface RailToggle {
   open: boolean;
   onToggle: () => void;
@@ -42,7 +40,6 @@ interface Props {
   show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref" | "place">;
   showMenu: ShowMenuActions;
   draft: ReturnType<typeof useShowDraft>;
-  recent: RecentEvidence[];
   rail: RailToggle;
   /** The rail's button, so the focus comes back to it when the drawer closes. */
   railButton: RefObject<HTMLButtonElement | null>;
@@ -68,17 +65,10 @@ function ProposalButton({ proposals, open, onToggle }: ProposalNotice) {
   );
 }
 
-/** The rail's button: shown only from 900 to 1279 px, where the rail is a drawer. */
+/** The rail's button: shown only where the rail is a drawer (two columns). */
 function RailButton({ open, onToggle, buttonRef }: RailToggle & { buttonRef: RefObject<HTMLButtonElement | null> }) {
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      aria-expanded={open}
-      aria-controls={RAIL_ID}
-      className={`${BUTTON_CLASS.secondary} shrink-0 max-split:hidden @editor:hidden split:@max-editor:px-3`}
-      onClick={onToggle}
-    >
+    <button ref={buttonRef} type="button" aria-expanded={open} aria-controls={RAIL_ID} className={`${BUTTON_CLASS.secondary} shrink-0 @max-split:hidden @editor:hidden`} onClick={onToggle}>
       Old site · Public page · Stored facts
     </button>
   );
@@ -112,21 +102,16 @@ function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug" | 
     { label: "Changes to this show", onSelect: actions.onChanges },
     { label: "Delete this show…", onSelect: actions.onDelete },
   ];
-  return (
-    <span className="flex shrink-0 items-center gap-1">
-      <MoreMenu name="the show" items={items} disabled={pending} buttonRef={actions.buttonRef} />
-      <CopiedStatus said={said} />
-    </span>
-  );
+  return <HeaderMenu label="More for the show" items={items} status={<CopiedStatus said={said} />} disabled={pending} buttonRef={actions.buttonRef} />;
 }
 
 /**
- * The editor's top bar, one line on a wide screen, and sticky: where the show is, the show's
- * title and band, the shows before and after, the public page, and the draft's count, evidence,
- * Discard and save. Problems, conflicts and the review open in a drawer under it, over the
- * setlist.
+ * The show's record header (HSA-451), one line: the show's title and band, the notice of an
+ * agent's proposal and the show's ⋯ menu. The previous and next links and the public page are in
+ * the frame's header line; the draft's count, evidence, Discard and save are in the save bar.
+ * Problems, conflicts and the review open in a drawer under it, over the setlist.
  */
-export function TopBar({ show, showMenu, draft, recent, rail, railButton, proposal }: Props) {
+export function RecordHeader({ show, showMenu, draft, rail, railButton, proposal }: Props) {
   const count = draft.changes.length;
   const reviewing = draft.reviewing && count > 0;
   const proposing = proposal.open && proposal.proposals.length > 0;
@@ -136,29 +121,16 @@ export function TopBar({ show, showMenu, draft, recent, rail, railButton, propos
   const drawer = draft.draftProblem !== null || problems.length > 0 || conflicts.length > 0 || proposing;
   const band = draft.doc.show.bandLabel;
   return (
-    <div className="relative z-30 border-b-2 border-line bg-paper md:sticky md:top-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 split:h-14 split:flex-nowrap split:max-xl:gap-x-2">
+    <div className="relative z-30 border-b-2 border-line bg-paper">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 @split:min-h-14">
         <h1 className="min-w-20 flex-1 truncate text-lead font-semibold text-ink" title={show.title}>
           <span className="sr-only">Edit </span>
           {show.title}
         </h1>
-        {/* From 900 to 1279 px the band shows in the left column only, so the top bar stays one line. */}
-        {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate split:max-xl:hidden`}>{band}</span> : null}
-        <ShowMenu show={show} actions={showMenu} />
-        <ShowNeighbours show={show} onLeave={draft.keep} />
-        <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
+        {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate`}>{band}</span> : null}
         <ProposalButton {...proposal} />
-        <DraftBar
-          count={count}
-          choice={draft.choice}
-          onChoice={draft.setChoice}
-          recent={recent}
-          pending={draft.busy}
-          reviewing={reviewing}
-          onDiscard={draft.discard}
-          onSaveOne={draft.saveOne}
-          onReview={draft.openReview}
-        />
+        <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
+        <ShowMenu show={show} actions={showMenu} />
       </div>
       {drawer ? (
         <div className={DRAWER_CLASS}>

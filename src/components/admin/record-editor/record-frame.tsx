@@ -6,7 +6,7 @@ import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { NeighbourLinks, type Neighbour } from "@/components/admin/ui/neighbour-links";
-import { RowMenu, type MenuItem } from "@/components/admin/ui/row-menu";
+import { HeaderMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { BUTTON_CLASS, HIT } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -86,14 +86,7 @@ function RecordMenu({ head, id, onMerge, onDelete }: { head: RecordHead; id: num
     { label: `Merge into another ${head.noun}…`, onSelect: onMerge },
     { label: `Delete this ${head.noun}…`, onSelect: onDelete, danger: { icon: <TrashIcon /> } },
   ];
-  return (
-    <span className="flex shrink-0 items-center gap-1">
-      <RowMenu label={`More for this ${head.noun}`} items={items}>
-        <span aria-hidden="true">⋯</span>
-      </RowMenu>
-      <CopiedStatus said={said} />
-    </span>
-  );
+  return <HeaderMenu label={`More for this ${head.noun}`} items={items} status={<CopiedStatus said={said} />} />;
 }
 
 interface Props {

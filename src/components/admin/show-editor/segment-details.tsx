@@ -135,7 +135,7 @@ export function SegmentDetails({ setKey, segment, name, chips, onClose }: Detail
   const read = useWorkPassages(segment.values.workId);
   const passages = read?.passages ?? null;
   return (
-    <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 split:max-h-[calc(100dvh-14rem)] split:overflow-y-auto [--line-label:6.25rem]">
+    <section aria-label={`Details of ${name}`} className="flex flex-col gap-2 border-t border-line px-3 py-2 @split:max-h-[calc(100dvh-14rem)] @split:overflow-y-auto [--line-label:6.25rem]">
       <RowChips name={name} chips={chips} all />
       <Band label="What">
         <WhatItIs setKey={setKey} segment={segment} name={name} />

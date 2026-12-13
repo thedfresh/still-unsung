@@ -19,6 +19,8 @@ interface Props {
   /** Save the one change straight from the bar. Without it, every draft goes through review. */
   onSaveOne?: () => void;
   onReview: () => void;
+  /** Where the bar is: at the top of a page (narrow, the default) or at the foot of the window (the save bar, which has room). */
+  place?: "top" | "foot";
 }
 
 /**
@@ -26,17 +28,18 @@ interface Props {
  * Discard, and the way to save. A draft of one change saves from here. Others go through review.
  * The evidence opens under the bar.
  */
-export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview }: Props) {
+export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview, place = "top" }: Props) {
   const [confirming, setConfirming] = useState(false);
   const waiting = count > 0 || unsaved;
+  const foot = place === "foot";
   return (
     <div role="region" aria-label="Unsaved changes" className="flex flex-wrap items-center gap-2 split:flex-nowrap">
-      <EvidenceDisclosure compact choice={choice} onChoice={onChoice} recent={recent} covers="for the draft" note="The draft names its evidence once. The choice stays until you change it." />
-      <div className="flex flex-wrap items-center gap-2 split:flex-nowrap split:[&>*]:shrink-0 split:max-xl:[&>button]:px-3">
-        {/* From 900 to 1279 px "unsaved" is for a screen reader only, so the top bar stays one line. */}
+      <EvidenceDisclosure compact={!foot} opens={foot ? "above" : "below"} choice={choice} onChoice={onChoice} recent={recent} covers="for the draft" note="The draft names its evidence once. The choice stays until you change it." />
+      <div className={`flex flex-wrap items-center gap-2 split:flex-nowrap split:[&>*]:shrink-0 ${foot ? "ml-auto" : "split:max-xl:[&>button]:px-3"}`}>
+        {/* From 900 to 1279 px "unsaved" is for a screen reader only, so a top bar stays one line. The save bar at the foot has room. */}
         <p className="whitespace-nowrap font-semibold">
           {count === 0 ? (unsaved ? "Some" : "No") : count}
-          <span className="split:max-xl:sr-only"> unsaved</span> {count === 1 ? "change" : "changes"}
+          <span className={foot ? undefined : "split:max-xl:sr-only"}> unsaved</span> {count === 1 ? "change" : "changes"}
         </p>
         {confirming ? (
           <>
