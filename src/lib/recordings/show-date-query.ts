@@ -51,3 +51,14 @@ export function showIsOnDate(show: DateRangeParts, query: ShowDateQuery): boolea
     : dayNumber(show.dateYear, show.dateMonth ?? 12, show.dateDay ?? 31);
   return start <= dayNumber(query.year, query.month ?? 12, query.day ?? 31) && end >= dayNumber(query.year, query.month ?? 1, query.day ?? 1);
 }
+
+/**
+ * 0 when the show's date is known at least as finely as the typed date, 1 when it is vaguer.
+ * A search for a day lists the shows of that day before the shows of only its month or year,
+ * so the limit never hides them.
+ */
+export function dateMatchRank(show: Pick<DateRangeParts, "dateMonth" | "dateDay">, query: ShowDateQuery): number {
+  if (query.day !== undefined && show.dateDay === null) return 1;
+  if (query.month !== undefined && show.dateMonth === null) return 1;
+  return 0;
+}

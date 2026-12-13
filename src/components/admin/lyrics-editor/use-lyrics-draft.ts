@@ -75,7 +75,8 @@ export interface JoinedView {
 export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft {
   const fresh = useMemo(() => draftOfLyrics(data), [data]);
   // A kept draft from before places and passages joined the page is not restored (HSA-370).
-  const usable = kept !== null && typeof kept === "object" && isCurrentDoc((kept as { work?: unknown }).work) && isCurrentDoc((kept as { base?: unknown }).base) ? kept : null;
+  // The lyric doc did not change shape when the record drafts went to version 2 (HSA-454): a kept draft of version 1 opens as it is.
+  const usable = kept !== null && typeof kept === "object" && isCurrentDoc((kept as { work?: unknown }).work) && isCurrentDoc((kept as { base?: unknown }).base) ? { ...kept, v: 2 } : null;
   // The kept draft, its restore, its stale check and its discard are the record editors' one hook.
   const record = useRecordDraft<LyricsDoc>("lyrics", { id: data.workId, rev: data.workRev, draft: fresh }, usable, false);
   const { base, work: doc, evidence, ref } = record;

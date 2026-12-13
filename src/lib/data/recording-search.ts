@@ -4,7 +4,7 @@ import { compareShows, SHOW_ORDER_SELECT, showsInYearWhere, UNDATED_SHOWS_WHERE 
 import { certaintyNote } from "@/lib/data/wording/dates";
 import { recordingRef } from "@/lib/data/wording/review";
 import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
-import { isUndatedQuery, RECORDING_LIMIT, showDateQuery, showIsOnDate, type RecordingChoice } from "@/lib/recordings/show-date-query";
+import { dateMatchRank, isUndatedQuery, RECORDING_LIMIT, showDateQuery, showIsOnDate, type RecordingChoice } from "@/lib/recordings/show-date-query";
 
 export type { RecordingChoice };
 
@@ -14,8 +14,9 @@ export type { RecordingChoice };
  * shows with no stored year. A show is on the date when its whole extent holds a day of it
  * (`showIsOnDate`): a show of only a year is on each day of that year, and a multi-day show is on
  * each of its days. A recording is read as "SBD recording #12 of 1978-05-23", with the show's
- * date marked when it is not certain. The recordings come in the one show order of their shows,
- * then by ID, the first `RECORDING_LIMIT`.
+ * date marked when it is not certain. Shows dated as finely as the search come first
+ * (`dateMatchRank`), then the one show order of their shows, then the recording ID; the first
+ * `RECORDING_LIMIT` are returned.
  */
 
 /** The recordings of the shows on that date. The caller has checked the sign-in. */
@@ -33,7 +34,7 @@ export async function searchRecordings(text: string, db: PrismaClient = getPrism
   });
   return rows
     .filter((row) => undated || showIsOnDate(row.show, date!))
-    .sort((a, b) => compareShows(a.show, b.show) || a.id - b.id)
+    .sort((a, b) => (undated ? 0 : dateMatchRank(a.show, date!) - dateMatchRank(b.show, date!)) || compareShows(a.show, b.show) || a.id - b.id)
     .slice(0, RECORDING_LIMIT)
     .map((row) => {
       const when = dateTextOf(spanOfColumns(row.show));

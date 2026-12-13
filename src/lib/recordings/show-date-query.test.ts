@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUndatedQuery, showDateQuery, showIsOnDate } from "./show-date-query";
+import { dateMatchRank, isUndatedQuery, showDateQuery, showIsOnDate } from "./show-date-query";
 
 // HSA-454: the text a recording search reads is the date of a show.
 
@@ -53,5 +53,16 @@ describe("the shows on a typed date", () => {
     expect(showIsOnDate(show(null), { year: 1978 })).toBe(false);
     expect(isUndatedQuery(" Undated ")).toBe(true);
     expect(isUndatedQuery("1978")).toBe(false);
+  });
+});
+
+describe("the shows dated as finely as the search", () => {
+  it("come before the shows of only a month or a year", () => {
+    const day = { year: 1978, month: 5, day: 23 };
+    expect(dateMatchRank({ dateMonth: 5, dateDay: 23 }, day)).toBe(0);
+    expect(dateMatchRank({ dateMonth: 5, dateDay: null }, day)).toBe(1);
+    expect(dateMatchRank({ dateMonth: null, dateDay: null }, day)).toBe(1);
+    expect(dateMatchRank({ dateMonth: 5, dateDay: null }, { year: 1978, month: 5 })).toBe(0);
+    expect(dateMatchRank({ dateMonth: null, dateDay: null }, { year: 1978 })).toBe(0);
   });
 });

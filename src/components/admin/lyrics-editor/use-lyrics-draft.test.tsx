@@ -9,14 +9,15 @@ vi.mock("@/app/admin/save-action", () => ({
   dropAdminPreviewAction: vi.fn(async () => ({ ok: true, data: { status: "dropped" } })),
   saveAdminChangesAction: vi.fn(),
 }));
+const discardDraftAction = vi.fn(async () => ({ ok: true }));
 vi.mock("@/app/admin/draft-action", () => ({
   saveDraftAction: vi.fn(async () => ({ ok: true })),
-  discardDraftAction: vi.fn(async () => ({ ok: true })),
+  discardDraftAction: () => discardDraftAction(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
 
 import { useLyricsDraft } from "./use-lyrics-draft";
-import { patchVersion, type LyricsEditData } from "@/lib/lyrics/draft";
+import { draftOfLyrics, patchVersion, type LyricsEditData } from "@/lib/lyrics/draft";
 import { storedVersion } from "@/lib/lyrics/test-objects";
 import { OWN_KNOWLEDGE } from "@/lib/evidence-choice";
 
@@ -86,5 +87,18 @@ describe("the lyric review and an incomplete evidence choice", () => {
     expect(previewAdminChangesAction).not.toHaveBeenCalled();
     expect(result.current.evidenceHeld).toBe(false);
     expect(result.current.evidence).not.toEqual(OWN_KNOWLEDGE);
+  });
+});
+
+// HSA-454: the record drafts went to version 2, but a lyric draft kept as version 1 has the same doc.
+describe("a lyric draft kept before the record drafts' version 2", () => {
+  it("opens with its change and is not deleted", async () => {
+    discardDraftAction.mockClear();
+    const base = draftOfLyrics(data);
+    const work = patchVersion(base, "ver-20", { name: "kept words" });
+    const { result } = renderHook(() => useLyricsDraft(data, { v: 1, rev: data.workRev, base, work, evidence: OWN_KNOWLEDGE }));
+    expect(result.current.restored).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(discardDraftAction).not.toHaveBeenCalled();
   });
 });
