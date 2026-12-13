@@ -3,8 +3,9 @@
 import { useId, useState } from "react";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
-import { IconAction } from "@/components/admin/ui/icon-action";
-import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, ROW_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { ListButton } from "@/components/admin/record-editor/controls";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import { noteLead } from "@/lib/data/text/lead";
@@ -13,38 +14,50 @@ import type { RecordPanelProps } from "./record-panel";
 
 const BUTTON = BUTTON_CLASS.secondary;
 
-/** One note: its text in the one editor, who sees it, where else it is attached, and Remove. */
-function NoteCard({ note, index, props }: { note: PanelNote; index: number; props: RecordPanelProps }) {
+/**
+ * One note, in the one row pattern (HSA-511): its text in the one editor, who sees it, where else
+ * it is attached, and Delete in the ⋯ menu. Notes have no order. A removed note has no menu, only
+ * Keep.
+ */
+function NoteCard({ note, index, count, props }: { note: PanelNote; index: number; count: number; props: RecordPanelProps }) {
   const { name, update, marks, pending } = props;
   const mark = marks.get(note.key);
   const title = `note ${index + 1} on ${name}`;
   const set = (patch: Parameters<typeof patchNote>[2]) => update((p) => patchNote(p, note.key, patch));
   return (
-    <li className={`${ROW_CLASS} ${markClass(mark)} flex flex-col gap-2`}>
-      <MarkWord kind={mark} />
-      {note.elsewhere.length > 0 ? <p>This note is also attached to {note.elsewhere.join("; ")}. An edit changes it there too.</p> : null}
-      {isAttaching(note) && !note.removed ? (
-        // A stored note attached in the draft: its text is edited where it is stored, once the attachment saves.
-        <>
-          <p className="whitespace-pre-wrap">{note.body}</p>
-          <p className={HINT_CLASS}>Attached from elsewhere when you save. {note.publicMark ? "Public." : "Private."}</p>
-          <IconAction icon="remove" words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
-        </>
-      ) : note.removed ? (
-        <>
-          <p className="whitespace-pre-wrap">{note.body}</p>
-          <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p) => removeNote(p, note.key, false))}>
-            Keep {title}
-          </button>
-        </>
-      ) : (
-        <>
-          <TextEditor label={`Text of ${title}`} rows={4} hint="Markdown with wikilinks." value={note.body} onChange={(body) => set({ body })} />
-          <VisibilitySwitch title={title} value={note.publicMark} onChange={(publicMark) => set({ publicMark })} />
-          <IconAction icon="remove" words={`Remove ${title}`} disabled={pending} className="self-start" onClick={() => update((p) => removeNote(p, note.key))} />
-        </>
-      )}
-    </li>
+    <ListRow
+      rowKey={note.key}
+      name={title}
+      index={index}
+      count={count}
+      disabled={pending}
+      className={mark ? `${markClass(mark)} pl-2` : ""}
+      onDelete={note.removed ? undefined : () => update((p) => removeNote(p, note.key))}
+    >
+      <div className="flex min-w-0 flex-1 basis-full flex-col gap-2">
+        <MarkWord kind={mark} />
+        {note.elsewhere.length > 0 ? <p>This note is also attached to {note.elsewhere.join("; ")}. An edit changes it there too.</p> : null}
+        {isAttaching(note) && !note.removed ? (
+          // A stored note attached in the draft: its text is edited where it is stored, once the attachment saves.
+          <>
+            <p className="whitespace-pre-wrap">{note.body}</p>
+            <p className={HINT_CLASS}>Attached from elsewhere when you save. {note.publicMark ? "Public." : "Private."}</p>
+          </>
+        ) : note.removed ? (
+          <>
+            <p className="whitespace-pre-wrap">{note.body}</p>
+            <button type="button" disabled={pending} className={`${BUTTON} self-start`} onClick={() => update((p) => removeNote(p, note.key, false))}>
+              Keep {title}
+            </button>
+          </>
+        ) : (
+          <>
+            <TextEditor label={`Text of ${title}`} rows={4} hint="Markdown with wikilinks." value={note.body} onChange={(body) => set({ body })} />
+            <VisibilitySwitch title={title} value={note.publicMark} onChange={(publicMark) => set({ publicMark })} />
+          </>
+        )}
+      </div>
+    </ListRow>
   );
 }
 
@@ -55,16 +68,12 @@ export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<Record
     <div className="flex flex-col gap-2">
       <h4 className="font-semibold">Notes</h4>
       {panel.notes.length === 0 ? <p>No notes on {name}.</p> : null}
-      <ul className="flex flex-col gap-2">
+      <RowList label={`Notes on ${name}`}>
         {panel.notes.map((note, index) => (
-          <NoteCard key={note.key} note={note} index={index} props={props} />
+          <NoteCard key={note.key} note={note} index={index} count={panel.notes.length} props={props} />
         ))}
-      </ul>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p, newKey) => addNote(p, newKey("note"), "", false))}>
-          Add a note to {name}
-        </button>
-      </div>
+      </RowList>
+      <ListButton label={`Add a note to ${name}`} disabled={pending} onClick={() => update((p, newKey) => addNote(p, newKey("note"), "", false))} />
       {props.findNotes ? <AttachNote {...props} findNotes={props.findNotes} panel={panel} /> : null}
     </div>
   );

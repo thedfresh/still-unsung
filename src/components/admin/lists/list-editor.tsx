@@ -7,6 +7,8 @@ import { ListRowView } from "@/components/admin/lists/list-row";
 import { EvidenceOnlyBar, SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button } from "@/components/admin/ui/components";
+import { RowList } from "@/components/admin/ui/list-row";
+import { ListButton } from "@/components/admin/record-editor/controls";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ListRow } from "@/lib/data/lists";
@@ -21,13 +23,15 @@ interface Props {
 }
 
 /**
- * One list page: the values in order, a form to add one, and one evidence choice for every
- * change made here. Every change is one save through the shared admin save.
+ * One list page: the values in order, "+ Add a …" at the end that opens a form for a new one, and
+ * one evidence choice for every change made here. Every change is one save through the shared admin save.
  */
 export function ListEditor({ config, rows, recent }: Props) {
   const [choice, setChoice] = useState<EvidenceChoice>(OWN_KNOWLEDGE);
   const [formError, setFormError] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => blankValues(config));
+  /** True while the form for a new value is open: "+ Add a …" at the end of the list opens it. */
+  const [adding, setAdding] = useState(false);
   const form = useAdminSave(saveAdminChangesAction);
 
   /** Send edits to the shared save with the chosen evidence. */
@@ -38,12 +42,22 @@ export function ListEditor({ config, rows, recent }: Props) {
     form.save({ edits, evidence: picked.evidence }, done);
   }
 
+  /** Move a value to an index: the move saves at once. A save that runs takes no second move. */
+  function move(id: number, to: number) {
+    if (form.pending) return;
+    const edits = moveEdits(config, rows, id, to);
+    if (edits.length > 0) send(edits);
+  }
+
   function add(event: React.FormEvent) {
     event.preventDefault();
     const problem = checkValues(config, draft);
     if (problem) return setFormError(problem);
     const next = rows.reduce((max, row) => Math.max(max, row.position), 0) + 1;
-    send([createEdit(config, draft, next)], () => setDraft(blankValues(config)));
+    send([createEdit(config, draft, next)], () => {
+      setDraft(blankValues(config));
+      setAdding(false);
+    });
   }
 
   const problems = [...(formError ? [formError] : []), ...form.messages];
@@ -66,33 +80,37 @@ export function ListEditor({ config, rows, recent }: Props) {
         {rows.length === 0 ? (
           <p>This list has no values yet.</p>
         ) : (
-          <ol className="flex flex-col gap-3">
+          <RowList label="Values" onReorder={(from, to) => move(rows[from].id, to)}>
             {rows.map((row, index) => (
               <ListRowView
                 key={`${row.id}-${row.rev}`}
                 config={config}
                 row={row}
-                first={index === 0}
-                last={index === rows.length - 1}
+                index={index}
+                count={rows.length}
                 busy={form.pending}
                 send={(edit, done) => send([edit], done)}
-                move={(direction) => send(moveEdits(config, rows, row.id, direction))}
+                move={(to) => move(row.id, to)}
                 fail={setFormError}
               />
             ))}
-          </ol>
+          </RowList>
         )}
-      </section>
-      <section aria-labelledby="add" className="flex flex-col gap-3">
-        <h2 id="add" className="text-xl font-semibold">
-          Add a {config.label}
-        </h2>
-        <form onSubmit={add} aria-labelledby="add" className="flex flex-col gap-3">
-          <ListFields config={config} values={draft} onChange={setDraft} idPrefix="add" />
-          <Button type="submit" variant="save" busy={form.pending} disabled={!form.ready} className="self-start">
-            {form.pending ? "Saving…" : `Add ${config.label}`}
-          </Button>
-        </form>
+        {adding ? (
+          <form onSubmit={add} aria-label={`Add a ${config.label}`} className="flex flex-col gap-3 border-t border-line pt-3">
+            <ListFields config={config} values={draft} onChange={setDraft} idPrefix="add" />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" variant="save" busy={form.pending} disabled={!form.ready}>
+                {form.pending ? "Saving…" : `Add ${config.label}`}
+              </Button>
+              <Button type="button" variant="secondary" disabled={form.pending} onClick={() => setAdding(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <ListButton label={`Add a ${config.label}`} disabled={form.pending} onClick={() => setAdding(true)} />
+        )}
       </section>
     </div>
   );

@@ -64,10 +64,10 @@ export function CheckField({ label, checked, onChange, compact = false, disabled
   );
 }
 
-/** The button that adds a row to a list, or removes one. */
-export function ListButton({ label, onClick }: { label: string; onClick: () => void }) {
+/** The quiet "+ Add a <thing>" button at the end of a list. `disabled` while a save runs. */
+export function ListButton({ label, onClick, disabled }: { label: string; onClick: () => void; disabled?: boolean }) {
   return (
-    <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onClick}>
+    <button type="button" disabled={disabled} className={`${TEXT_BUTTON_CLASS} self-start`} onClick={onClick}>
       <span aria-hidden="true">+&nbsp;</span>
       {label}
     </button>

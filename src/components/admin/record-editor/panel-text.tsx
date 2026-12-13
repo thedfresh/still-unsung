@@ -5,7 +5,8 @@ import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import type { NoteRow, PanelDraft } from "@/lib/records/edit-types";
 import { PanelMentions } from "@/components/admin/record-panel/panel-mentions";
 import { PanelNotes } from "@/components/admin/record-panel/panel-notes";
-import { CARD, CheckField, patchRow, RemoveRow, Section, useFieldBox, type Update } from "./controls";
+import { ListRow } from "@/components/admin/ui/list-row";
+import { CheckField, dropRow, patchRow, Section, useFieldBox, type Update } from "./controls";
 import { panelProps } from "./panel-adapter";
 import type { PanelProps } from "./panel-props";
 
@@ -25,20 +26,25 @@ export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelPr
   );
 }
 
-/** One note of a record, or of a part of a record that has its own notes (a place's name). */
-export function NoteCard<D extends { notes: NoteRow[] }>({ row, index, update }: { row: NoteRow; index: number; update: Update<D> }) {
+/**
+ * One note of a record, or of a part of a record that has its own notes (a place's name), as a row
+ * of a `RowList` (HSA-511). Notes have no order, so the ⋯ menu has only Delete: it takes the note
+ * off this record.
+ */
+export function NoteCard<D extends { notes: NoteRow[] }>({ row, index, count, update }: { row: NoteRow; index: number; count: number; update: Update<D> }) {
   const set = (patch: Partial<NoteRow>) => update((d) => ({ ...d, notes: patchRow(d.notes, row.key, patch) }));
   return (
-    <li className={CARD}>
-      {row.alsoAttachedTo > 0 ? (
-        <p>
-          This note is also attached to {row.alsoAttachedTo} other {row.alsoAttachedTo === 1 ? "record" : "records"}. An edit changes it there too.
-        </p>
-      ) : null}
-      <TextEditor label={`Text of note ${index + 1}`} rows={4} hint="Markdown with wikilinks." value={row.body} onChange={(body) => set({ body })} />
-      <VisibilitySwitch title={`note ${index + 1}`} value={row.publicMark} onChange={(publicMark) => set({ publicMark })} />
-      <RemoveRow list="notes" rowKey={row.key} label={`Remove note ${index + 1} from this record`} update={update} />
-    </li>
+    <ListRow rowKey={row.key} name={`note ${index + 1}`} index={index} count={count} onDelete={() => update((d) => ({ ...d, notes: dropRow(d.notes, row.key) }))}>
+      <div className="flex min-w-0 flex-1 basis-full flex-col gap-3">
+        {row.alsoAttachedTo > 0 ? (
+          <p>
+            This note is also attached to {row.alsoAttachedTo} other {row.alsoAttachedTo === 1 ? "record" : "records"}. An edit changes it there too.
+          </p>
+        ) : null}
+        <TextEditor label={`Text of note ${index + 1}`} rows={4} hint="Markdown with wikilinks." value={row.body} onChange={(body) => set({ body })} />
+        <VisibilitySwitch title={`note ${index + 1}`} value={row.publicMark} onChange={(publicMark) => set({ publicMark })} />
+      </div>
+    </ListRow>
   );
 }
 

@@ -64,10 +64,14 @@ interface RowProps {
   onDelete?: () => void;
   /** Why the row cannot be deleted. It shows beside the ⋯ instead of Delete. */
   blocked?: string | null;
+  /** True while a save runs: the ⋯ menu waits. */
+  disabled?: boolean;
+  /** More classes for the row, for example a draft's mark on its edge. */
+  className?: string;
 }
 
 /** One row of a `RowList`. */
-export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, onCite, onDelete, blocked }: RowProps) {
+export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, onCite, onDelete, blocked, disabled, className = "" }: RowProps) {
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
   const panel = useId();
@@ -114,7 +118,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
 
   return (
     <li
-      className={`min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${dragging ? "opacity-60" : ""}`}
+      className={`min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${dragging ? "opacity-60" : ""} ${className}`}
       onKeyDown={onKey}
       // A drop is taken only from this list's own handle: not text, a file or another list's row.
       onDragOver={
@@ -159,7 +163,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
-        {items.length > 0 ? <MoreMenu name={name} items={items} /> : null}
+        {items.length > 0 ? <MoreMenu name={name} items={items} disabled={disabled} /> : null}
       </span>
       {details ? (
         <>
