@@ -4,7 +4,10 @@ import { useState } from "react";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { NoteRow, PanelDraft } from "@/lib/records/edit-types";
-import { AddRow, BUTTON, CARD, CheckField, patchRow, RemoveRow, Section, TextField, useFieldBox, type Update } from "./controls";
+import { PanelMentions } from "@/components/admin/record-panel/panel-mentions";
+import { PanelNotes } from "@/components/admin/record-panel/panel-notes";
+import { BUTTON, CARD, CheckField, patchRow, RemoveRow, Section, TextField, useFieldBox, type Update } from "./controls";
+import { panelProps } from "./panel-adapter";
 import type { PanelProps } from "./panel-props";
 
 const PAGE_TEXT_HINT = "Markdown with wikilinks. It shows at the top of the public page. Leave it empty for none.";
@@ -47,7 +50,7 @@ export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelPr
 }
 
 /** One note of a record, or of a part of a record that has its own notes (a place's name). */
-export function NoteCard<D extends Pick<PanelDraft, "notes">>({ row, index, update }: { row: NoteRow; index: number; update: Update<D> }) {
+export function NoteCard<D extends { notes: NoteRow[] }>({ row, index, update }: { row: NoteRow; index: number; update: Update<D> }) {
   const set = (patch: Partial<NoteRow>) => update((d) => ({ ...d, notes: patchRow(d.notes, row.key, patch) }));
   return (
     <li className={CARD}>
@@ -63,18 +66,17 @@ export function NoteCard<D extends Pick<PanelDraft, "notes">>({ row, index, upda
   );
 }
 
-/** The record's notes. A new note and its link to the record save together. */
-export function NotesSection<D extends PanelDraft>({ draft, update }: PanelProps<D>) {
-  const shown = draft.notes.filter((n) => !n.removed);
+/**
+ * The record's notes and mentions, with the show editor's record panel parts (HSA-454): a note has
+ * a Markdown preview and "Attach a note from elsewhere"; a mention has a picker for the record it
+ * names, "said by" and a date. A new note and its link to the record save together.
+ */
+export function NotesSection<D extends PanelDraft>(props: PanelProps<D>) {
+  const panel = panelProps(props);
   return (
-    <Section id="notes" title="Notes">
-      {shown.length === 0 ? <p>No notes on this record.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {shown.map((row, index) => (
-          <NoteCard key={row.key} row={row} index={index} update={update} />
-        ))}
-      </ul>
-      <AddRow list="notes" label="Add a note" update={update} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />
+    <Section id="notes" title="Notes and mentions">
+      <PanelNotes {...panel} />
+      <PanelMentions {...panel} />
     </Section>
   );
 }

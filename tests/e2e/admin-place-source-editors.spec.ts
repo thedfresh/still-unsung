@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
-import { saveFrameDraft } from "../support/record-editor-e2e";
+import { saveFrameDraft, seedSource } from "../support/record-editor-e2e";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. Each
 // waits for what the page shows, never for a fixed time. What the editors save, refuse and switch
@@ -15,12 +15,6 @@ async function seedPlace(name: string): Promise<number> {
   await query(`INSERT INTO places (id, "updatedAt") VALUES ($1, now())`, [row.id]);
   const [nameRow] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('PLACE_NAME') RETURNING id`);
   await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 1, now())`, [nameRow.id, row.id, name]);
-  return row.id;
-}
-
-async function seedSource(title: string): Promise<number> {
-  const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('SOURCE') RETURNING id`);
-  await query(`INSERT INTO sources (id, key, title, "updatedAt") VALUES ($1, $2, $3, now())`, [row.id, `key-${randomBytes(4).toString("hex")}`, title]);
   return row.id;
 }
 

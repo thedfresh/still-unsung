@@ -7,7 +7,8 @@ import { recordDraftKey, type DraftKind, type DraftRef } from "@/lib/validation/
 
 /** What the server keeps of a record editor's draft. */
 interface KeptRecordDraft<D> {
-  v: 1;
+  /** 2: notes, citations and mentions are the show editor's rows (HSA-454); a draft of version 1 holds the old rows and is not opened. */
+  v: 2;
   /** The record as the draft read it: the edits carry its `rev`. */
   rev: number;
   base: D;
@@ -18,7 +19,7 @@ interface KeptRecordDraft<D> {
 function keptOf<D>(kept: unknown): KeptRecordDraft<D> | null {
   if (kept === null || typeof kept !== "object") return null;
   const value = kept as Partial<KeptRecordDraft<D>>;
-  return value.v === 1 && typeof value.rev === "number" && value.base !== undefined && value.work !== undefined && value.evidence ? (value as KeptRecordDraft<D>) : null;
+  return value.v === 2 && typeof value.rev === "number" && value.base !== undefined && value.work !== undefined && value.evidence ? (value as KeptRecordDraft<D>) : null;
 }
 
 export interface RecordDraft<D> {
@@ -57,7 +58,7 @@ export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: numb
   const [evidence, setEvidence] = useState<EvidenceChoice>(start?.evidence ?? OWN_KNOWLEDGE);
   const [restored, setRestored] = useState(start !== null);
   const ref = useMemo(() => ({ kind, key: recordDraftKey(data.id) }), [kind, data.id]);
-  const body = useMemo<KeptRecordDraft<D>>(() => ({ v: 1, rev: read.rev, base: read.base, work, evidence }), [read, work, evidence]);
+  const body = useMemo<KeptRecordDraft<D>>(() => ({ v: 2, rev: read.rev, base: read.base, work, evidence }), [read, work, evidence]);
   const empty = JSON.stringify(work) === JSON.stringify(read.base);
   const keeper = useKeptDraft(ref, body, empty, kept);
   return {

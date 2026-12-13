@@ -1,9 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL } from "@/lib/content-access";
 import { CITATION_ASPECTS, type PanelKind } from "@/lib/records/panel-aspects";
-import type { Choice, PanelData, PanelDraft } from "@/lib/records/edit-types";
-import { citationRows, externalIdRows, noteRows, referenceRows } from "@/lib/records/panel-rows";
+import type { PanelData, PanelDraft } from "@/lib/records/edit-types";
 import { CHANGE_ITEM_SELECT, changeLinesOf } from "./change-lines";
+import { byPosition, choices } from "./choices";
+import { readRecordPanels } from "./record-panels";
 
 /**
  * What the shared panel of every record editor reads, for one record (`id` is its `entities` ID):
@@ -17,20 +18,10 @@ const TABLE_OF: Record<PanelKind, string> = { work: MODEL.models.Work.table, per
 /** The most recent changes a panel lists for one record. */
 export const CHANGES_SHOWN = 20;
 
-const byPosition = { orderBy: [{ position: "asc" as const }, { id: "asc" as const }], select: { id: true as const, name: true as const } };
-export const choices = (rows: Array<{ id: number; name: string }>): Choice[] => rows.map((row) => ({ id: row.id, label: row.name }));
-export { byPosition };
+export { byPosition, choices };
 
-function readRows(db: PrismaClient, id: number) {
-  return Promise.all([
-    db.linkSystem.findMany(byPosition),
-    db.referenceKind.findMany(byPosition),
-    db.noteAttachment.findMany({ where: { entityId: id }, orderBy: { id: "asc" }, include: { note: { include: { _count: { select: { attachments: true } } } } } }),
-    db.citation.findMany({ where: { entityId: id }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
-    db.externalId.findMany({ where: { entityId: id }, orderBy: { id: "asc" } }),
-    db.reference.findMany({ where: { fromId: id }, orderBy: { id: "asc" }, include: { to: { select: { kind: true } } } }),
-  ]);
-}
+/** The one record's key in the read of its panel. */
+const KEY = "record";
 
 function readFacts(db: PrismaClient, id: number, kind: PanelKind) {
   return Promise.all([
@@ -47,12 +38,14 @@ function readFacts(db: PrismaClient, id: number, kind: PanelKind) {
 
 /** The panel's rows (without its two fields, which come from the record) and its data. */
 export async function readPanel(db: PrismaClient, id: number, kind: PanelKind): Promise<{ draft: Omit<PanelDraft, "fields">; data: PanelData }> {
-  const [[systems, referenceKinds, notes, citations, externalIds, references], [addresses, backlinks, items]] = await Promise.all([readRows(db, id), readFacts(db, id, kind)]);
+  // The notes, mentions, citations and outside IDs are read as the show editor reads them, so one set of controls edits both (HSA-454).
+  const [systems, read, [addresses, backlinks, items]] = await Promise.all([db.linkSystem.findMany(byPosition), readRecordPanels(db, new Map([[id, KEY]]), []), readFacts(db, id, kind)]);
+  const { notes, mentions, citations, externalIds } = read.panels[KEY];
   return {
-    draft: { notes: noteRows(notes), citations: citationRows(citations), externalIds: externalIdRows(externalIds), references: referenceRows(references) },
+    draft: { notes, citations, externalIds: externalIds ?? [], references: mentions },
     data: {
       linkSystems: choices(systems),
-      referenceKinds: choices(referenceKinds),
+      referenceKinds: read.referenceKinds,
       aspects: CITATION_ASPECTS[kind],
       oldAddresses: addresses.map((a) => a.path),
       backlinks: backlinks.map((b) => (b.fromGuidePage ? `Guide page: ${b.fromGuidePage.title}` : `Note: ${(b.fromNote?.body ?? "").slice(0, 80)}`)),

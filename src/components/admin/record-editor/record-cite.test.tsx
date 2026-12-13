@@ -1,0 +1,109 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect, useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The server's answer is the edge: the searches of the pickers.
+const searchPickerAction = vi.fn();
+const searchRecordingsAction = vi.fn();
+vi.mock("@/app/admin/picker-action", () => ({
+  searchPickerAction: (input: unknown) => searchPickerAction(input),
+  searchRecordingsAction: (input: unknown) => searchRecordingsAction(input),
+}));
+
+import { CiteTiesProvider, citedAspects, RecordCite } from "@/components/admin/record-editor/record-cite";
+import type { PanelCitation } from "@/lib/citations/cite";
+import { OWN_KNOWLEDGE } from "@/lib/evidence-choice";
+
+// HSA-454: the one cite form of a record editor. It finds a source by name, makes a new source or
+// person from the form, and finds a recording by the date of its show. No box takes an ID.
+// Invented data only.
+
+beforeEach(() => {
+  searchPickerAction.mockReset().mockResolvedValue({ ok: true, data: [{ id: 4, label: "Invented Notebook", hint: null }] });
+  searchRecordingsAction.mockReset().mockResolvedValue({ ok: true, data: [{ id: 80, label: "SBD recording #80 of 1980-02-04" }] });
+});
+afterEach(cleanup);
+
+const stored: PanelCitation = { key: "cite-1", id: 1, rev: 2, aspect: null, sourceId: 9, recordingId: null, contributorId: null, label: 'source "Stored Flyer"', sourceTitle: "Stored Flyer", place: "p. 1", citedOn: "", excerpt: "", note: "", removed: false };
+
+let latest: PanelCitation[] = [];
+/** The record's whole is the fact the form opens on, worded as the show editor words it. */
+const ADD = "Add the citation of the whole of this record";
+
+function Harness({ initial = [] }: { initial?: PanelCitation[] }) {
+  const [rows, setRows] = useState<PanelCitation[]>(initial);
+  useEffect(() => {
+    latest = rows;
+  }, [rows]);
+  return (
+    <CiteTiesProvider recent={[]} evidence={OWN_KNOWLEDGE} citations={rows}>
+      <RecordCite name="this record" aspects={[null]} rows={rows} change={(edit) => setRows(edit)} />
+    </CiteTiesProvider>
+  );
+}
+
+async function pickFrom(button: string, search: string, text: string, option: RegExp | string) {
+  fireEvent.click(screen.getByRole("button", { name: button }));
+  fireEvent.change(screen.getByRole("combobox", { name: search }), { target: { value: text } });
+  const list = await screen.findByRole("listbox");
+  fireEvent.click(await within(list).findByRole("option", { name: option }));
+}
+
+describe("a citation on a record", () => {
+  it("is added by finding a source by name", async () => {
+    render(<Harness />);
+    await pickFrom("Find source", "Search source by name", "Invented", /Invented Notebook/);
+    fireEvent.click(screen.getByRole("button", { name: ADD }));
+    await waitFor(() => expect(latest).toHaveLength(1));
+    expect(latest[0]).toMatchObject({ id: null, aspect: null, sourceId: 4, sourceTitle: "Invented Notebook" });
+    expect(searchPickerAction).toHaveBeenCalledWith({ kind: "source", q: "Invented" });
+  });
+
+  it("is added with a new source made from the form, and a new person who relayed it", async () => {
+    render(<Harness />);
+    await pickFrom("Find source", "Search source by name", "Test Flyer", "+ new source: Test Flyer");
+    await pickFrom("Find person who relayed it", "Search person who relayed it by name", "Pat Taper", "+ new person: Pat Taper");
+    fireEvent.click(screen.getByRole("button", { name: ADD }));
+    await waitFor(() => expect(latest).toHaveLength(1));
+    expect(latest[0]).toMatchObject({ sourceId: -1, sourceTitle: "Test Flyer", contributorId: -1, contributorName: "Pat Taper" });
+  });
+
+  it("finds a recording by the date of its show, not by a typed number", async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
+    expect(screen.queryByRole("combobox", { name: "Recording of this show" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Find recording" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Search recording by show date" }), { target: { value: "1980-02-04" } });
+    fireEvent.click(await screen.findByRole("option", { name: "SBD recording #80 of 1980-02-04" }));
+    fireEvent.click(screen.getByRole("button", { name: ADD }));
+    await waitFor(() => expect(latest).toHaveLength(1));
+    expect(latest[0]).toMatchObject({ recordingId: 80, sourceId: null, label: "SBD recording #80 of 1980-02-04" });
+    expect(searchRecordingsAction).toHaveBeenCalledWith({ q: "1980-02-04" });
+  });
+
+  it("does not search for a recording until the text is a date", async () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
+    fireEvent.click(screen.getByRole("button", { name: "Find recording" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Search recording by show date" }), { target: { value: "Winterland" } });
+    expect(searchRecordingsAction).not.toHaveBeenCalled();
+  });
+
+  it("lists a stored citation, and removes it with a Keep to take it back", () => {
+    render(<Harness initial={[stored]} />);
+    expect(screen.getByRole("list", { name: "Citations of the whole of this record" }).textContent).toContain('source "Stored Flyer", at p. 1');
+    fireEvent.click(screen.getByRole("button", { name: /^Remove the citation / }));
+    expect(latest[0].removed).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /^Keep the citation / }));
+    expect(latest[0].removed).toBe(false);
+  });
+
+  it("takes the whole record first, then the record's facts", () => {
+    expect(
+      citedAspects([
+        ["", "The whole record"],
+        ["WORK_CREDIT", "The credit"],
+      ]),
+    ).toEqual([null, "WORK_CREDIT"]);
+  });
+});

@@ -126,9 +126,13 @@ export function citedByOfEvidence(choice: EvidenceChoice, label: string | null):
     return { by: { ...by, label: label ?? citedByLabel(by) }, place: e.place ?? "" };
   }
   const id = Number(choice.id.trim());
-  if (!Number.isInteger(id) || id <= 0) return { error: "The draft's evidence has no ID yet. Enter it in the evidence at the bottom of the page." };
+  if (!Number.isInteger(id) || id <= 0) return { error: "The draft's evidence names no record yet. Pick it in the evidence at the bottom of the page." };
   const by = { sourceId: choice.type === "source" ? id : null, recordingId: choice.type === "recording" ? id : null, contributorId: choice.type === "contributor" ? id : null };
-  return { by: { ...by, label: citedByLabel(by) }, place: choice.place.trim() };
+  // The picker knows the name of what it picked: the citation shows it, not the ID.
+  const sourceTitle = choice.type === "source" ? (choice.label ?? null) : null;
+  const contributorName = choice.type === "contributor" ? (choice.label ?? null) : null;
+  const names = { ...(sourceTitle ? { sourceTitle } : {}), ...(contributorName ? { contributorName } : {}) };
+  return { by: { ...by, label: citedByLabel({ ...by, source: sourceTitle, contributor: contributorName }), ...names }, place: choice.place.trim() };
 }
 
 /**

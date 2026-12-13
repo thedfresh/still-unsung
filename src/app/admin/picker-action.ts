@@ -7,6 +7,7 @@ import { PICKER_KINDS, searchPicker, versionLyrics, workPassages, workVersions, 
 import type { EditVersion, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
 import { findNotes } from "@/lib/data/shows/note-search";
+import { searchRecordings, type RecordingChoice } from "@/lib/data/recording-search";
 import type { FoundNote } from "@/lib/records/record-panel";
 
 const search = defineAction({
@@ -62,6 +63,28 @@ const notes = defineAction({
 /** The stored notes whose text holds the typed text, for "Attach a note from elsewhere" (HSA-358). Read-only; ADMIN only. */
 export async function findNotesAction(input: { q: string; showId: number }): Promise<ActionResult<FoundNote[]>> {
   return notes(input);
+}
+
+const notesOfRecord = defineAction({
+  input: z.object({ q: z.string().max(100) }),
+  roles: ["ADMIN"],
+  run: (input) => findNotes(input.q),
+});
+
+/** The same search for a record editor, which has no show to leave out (HSA-454). Read-only; ADMIN only. */
+export async function findNotesForRecordAction(input: { q: string }): Promise<ActionResult<FoundNote[]>> {
+  return notesOfRecord(input);
+}
+
+const recordings = defineAction({
+  input: z.object({ q: z.string().max(20) }),
+  roles: ["ADMIN"],
+  run: (input) => searchRecordings(input.q),
+});
+
+/** The recordings of the shows on a date (`1978`, `1978-05` or `1978-05-23`), for a cite form off the show editor (HSA-454). Read-only; ADMIN only. */
+export async function searchRecordingsAction(input: { q: string }): Promise<ActionResult<RecordingChoice[]>> {
+  return recordings(input);
 }
 
 const searchWorks = defineAction({

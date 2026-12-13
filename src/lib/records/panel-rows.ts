@@ -1,7 +1,8 @@
 import { publicMarkOf } from "@/lib/data/visibility/filters";
 import { storedDateText } from "@/lib/data/wording/dates";
 import type { DateRangeParts } from "@/lib/people/appearances";
-import type { CitationRow, DateText, ExternalIdRow, NoteRow, ReferenceRow, Stored } from "./edit-types";
+import { citedByLabel } from "@/lib/citations/cite";
+import type { CitationRow, DateText, ExternalIdRow, NoteRow, Stored } from "./edit-types";
 
 /** The shared panel's rows, and a partial date, from what the database returns. Pure: no query here. */
 
@@ -55,14 +56,19 @@ export const citationRows = (
   >,
 ): CitationRow[] =>
   rows.map((c) => {
-    const kind = c.sourceId !== null ? "source" : c.recordingId !== null ? "recording" : "contributor";
-    const label = c.source ? (c.source.title ?? c.source.key) : c.contributor ? c.contributor.name : `Recording ${c.recordingId}`;
+    const sourceTitle = c.source ? (c.source.title ?? c.source.key) : null;
     return {
-      ...storedRow("citation", c),
-      aspect: c.aspect ?? "",
-      kind,
-      target: String(c.sourceId ?? c.recordingId ?? c.contributorId),
-      targetLabel: label,
+      key: `cite-${c.id}`,
+      id: c.id,
+      rev: c.rev,
+      removed: false,
+      aspect: c.aspect,
+      sourceId: c.sourceId,
+      recordingId: c.recordingId,
+      contributorId: c.contributorId,
+      label: citedByLabel({ ...c, source: sourceTitle, contributor: c.contributor?.name }),
+      sourceTitle,
+      contributorName: c.contributor?.name ?? null,
       place: c.place ?? "",
       citedOn: storedDateText(c.citedOn) ?? "",
       excerpt: c.excerpt ?? "",
@@ -72,13 +78,3 @@ export const citationRows = (
 
 export const externalIdRows = (rows: Array<Stored2 & { linkSystemId: number; value: string }>): ExternalIdRow[] =>
   rows.map((e) => ({ ...storedRow("external", e), linkSystemId: e.linkSystemId, value: e.value }));
-
-export const referenceRows = (rows: Array<Stored2 & { toId: number; to: { kind: string }; referenceKindId: number; certainty: string; note: string | null }>): ReferenceRow[] =>
-  rows.map((r) => ({
-    ...storedRow("reference", r),
-    target: String(r.toId),
-    targetLabel: `${r.to.kind.toLowerCase().replaceAll("_", " ")} ${r.toId}`,
-    referenceKindId: r.referenceKindId,
-    certainty: r.certainty,
-    note: r.note ?? "",
-  }));

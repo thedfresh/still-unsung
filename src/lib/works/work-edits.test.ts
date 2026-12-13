@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { NoteRow } from "@/lib/records/edit-types";
+import type { PanelNote } from "@/lib/records/record-panel";
 import { coverPatch, coverValue } from "./credit-cover";
 import type { AppearanceRow, CreditRow, WorkDraft } from "./edit-types";
 import { buildWorkEdits, nameLists } from "./work-edits";
@@ -39,7 +39,7 @@ function baseDraft(): WorkDraft {
 }
 
 const credit = (patch: Partial<CreditRow>): CreditRow => ({ key: "credit-1", id: 1, rev: 3, removed: false, personId: 7, personLabel: "A", roleId: 1, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED", ...patch });
-const note = (patch: Partial<NoteRow>): NoteRow => ({ key: "note-1", id: 9, rev: 2, removed: false, attachmentId: 4, body: "Text", publicMark: false, alsoAttachedTo: 0, ...patch });
+const note = (patch: Partial<PanelNote>): PanelNote => ({ key: "note-4", noteId: 9, noteRev: 2, removed: false, attachmentId: 4, body: "Text", publicMark: false, elsewhere: [], ...patch });
 
 describe("the work editor's edits", () => {
   it("makes no edit when nothing changed", () => {
@@ -156,7 +156,7 @@ describe("the work editor's edits", () => {
 
   it("deletes a removed note with its attachment, and keeps a note that another record uses", () => {
     const own = { ...baseDraft(), notes: [note({})] };
-    const shared = { ...baseDraft(), notes: [note({ alsoAttachedTo: 2 })] };
+    const shared = { ...baseDraft(), notes: [note({ elsewhere: ["set 2", "the show"] })] };
     const gone = (d: WorkDraft): WorkDraft => ({ ...d, notes: d.notes.map((n) => ({ ...n, removed: true })) });
     expect(buildWorkEdits(5, 1, own, gone(own)).edits).toEqual([
       { op: "delete", type: "NoteAttachment", id: 4 },

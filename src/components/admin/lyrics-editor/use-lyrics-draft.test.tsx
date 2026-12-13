@@ -61,13 +61,13 @@ describe("the lyric review and an incomplete evidence choice", () => {
     expect(result.current.review.readout).toBeNull();
     expect(result.current.review.ready).toBe(false);
     expect(result.current.evidenceHeld).toBe(true);
-    expect(result.current.problems).toContain("Enter the source ID as a whole number.");
+    expect(result.current.problems).toContain("Pick the source of the evidence.");
     expect(previewAdminChangesAction).toHaveBeenCalledTimes(1);
 
     // A typed value that is not a whole number keeps it held.
     act(() => result.current.setEvidence({ kind: "other", type: "recording", id: "12x", place: "" }));
     expect(result.current.evidenceHeld).toBe(true);
-    expect(result.current.problems).toContain("Enter the recording ID as a whole number.");
+    expect(result.current.problems).toContain("Pick the recording of the evidence.");
     expect(previewAdminChangesAction).toHaveBeenCalledTimes(1);
 
     // A whole number makes the preview again, with that evidence.

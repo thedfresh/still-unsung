@@ -172,13 +172,13 @@ describe("the place editor", () => {
     const source = await db.source.create({ data: { id: await entity("SOURCE"), key: "invented-article", title: "Invented article" } });
     const result = await savePlace(hall.id, (draft) => {
       draft.names[1].notes.push({ key: "note-new-1", id: null, rev: 1, removed: false, attachmentId: null, body: "Renamed after a sale.", publicMark: true, alsoAttachedTo: 0 });
-      draft.names[1].citations.push({ key: "citation-new-1", id: null, rev: 1, removed: false, aspect: "", kind: "source", target: String(source.id), targetLabel: "", place: "p. 4", citedOn: "", excerpt: "", note: "" });
+      draft.names[1].citations.push({ key: "cite-new-1", id: null, rev: 1, removed: false, aspect: null, sourceId: source.id, recordingId: null, contributorId: null, label: "", place: "p. 4", citedOn: "", excerpt: "", note: "" });
     });
     if (result.status !== "saved") throw new Error(JSON.stringify(result));
     const back = (await getPlaceEditData(hall.id))!;
     expect(back.draft.names[0].notes).toEqual([]);
     expect(back.draft.names[1].notes.map((n) => [n.body, n.publicMark])).toEqual([["Renamed after a sale.", true]]);
-    expect(back.draft.names[1].citations.map((c) => [c.target, c.place])).toEqual([[String(source.id), "p. 4"]]);
+    expect(back.draft.names[1].citations.map((c) => [c.sourceId, c.place])).toEqual([[source.id, "p. 4"]]);
     // The note is on the name's own record, not on the place.
     expect(back.draft.notes).toEqual([]);
 

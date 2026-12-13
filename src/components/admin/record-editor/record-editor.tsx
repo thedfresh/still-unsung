@@ -1,7 +1,10 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { PersonPick } from "@/lib/people/new-person";
+import { CiteTiesProvider } from "./record-cite";
 import type { BuiltEdits } from "@/lib/records/edit-values";
 import type { DraftKind } from "@/lib/validation/drafts";
 import type { Update } from "./controls";
@@ -35,13 +38,20 @@ interface Props<T extends Stored> extends RecordEditorProps<T> {
   top?: (unsaved: boolean) => ReactNode;
   /** The record frame's header and jump bar (HSA-437). Without it, the editor keeps its plain form with a Save button. */
   head?: RecordHead;
+  /** Every citation of the draft, when parts of the record have their own (a place's names, a band's members). Default: the draft's own list. */
+  citationsOf?: (draft: T["draft"]) => PanelCitation[];
+  /** The new people the draft makes outside its citations (a band's new member), so a citation never takes their placeholder. */
+  peopleOf?: (draft: T["draft"]) => PersonPick[];
 }
 
-function Form<T extends Stored>({ kind, data, recent, kept, build, top, head, children }: Props<T>) {
+function Form<T extends Stored>({ kind, data, recent, kept, build, top, head, citationsOf, peopleOf, children }: Props<T>) {
   const record = useRecordDraft<T["draft"]>(kind, data, kept);
+  const citations = citationsOf ? citationsOf(record.work) : ((record.work as { citations?: PanelCitation[] }).citations ?? []);
   return (
     <EditorForm draft={record} build={() => build(record.rev, record.base, record.work)} recent={recent} top={top?.(record.unsaved)} head={head}>
-      {children({ draft: record.work, update: record.setWork, data })}
+      <CiteTiesProvider recent={recent} evidence={record.evidence} citations={citations} people={peopleOf?.(record.work)}>
+        {children({ draft: record.work, update: record.setWork, data })}
+      </CiteTiesProvider>
     </EditorForm>
   );
 }

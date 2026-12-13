@@ -20,7 +20,7 @@ const likeText = (text: string) => text.replace(/[\\%_]/g, "\\$&");
  * comes with the records it is attached to now, by name (`describeTarget`; `showId` leaves the
  * page's own show date out). One query. The caller has already checked the sign-in.
  */
-export async function findNotes(text: string, showId: number, db: PrismaClient = getPrisma()): Promise<FoundNote[]> {
+export async function findNotes(text: string, showId?: number, db: PrismaClient = getPrisma()): Promise<FoundNote[]> {
   const q = text.trim();
   if (q.length < NOTE_SEARCH_MIN) return [];
   const rows = await db.note.findMany({

@@ -57,7 +57,7 @@ describe("buildPlaceEdits", () => {
   it("saves a name's note and citation on the name's own record, not the place's", () => {
     const built = build((d) => {
       d.names[0].notes.push({ key: "note-new-1", id: null, rev: 1, removed: false, attachmentId: null, body: " Renamed in 1971. ", publicMark: true, alsoAttachedTo: 0 });
-      d.names[0].citations.push({ key: "citation-new-1", id: null, rev: 1, removed: false, aspect: "", kind: "source", target: "9", targetLabel: "", place: "p. 2", citedOn: "", excerpt: "", note: "" });
+      d.names[0].citations.push({ key: "cite-new-1", id: null, rev: 1, removed: false, aspect: null, sourceId: 9, recordingId: null, contributorId: null, label: "", place: "p. 2", citedOn: "", excerpt: "", note: "" });
     });
     expect(built.problems).toEqual([]);
     expect(built.edits).toEqual([

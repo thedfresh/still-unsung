@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { citedByLabel } from "@/lib/citations/cite";
 import { storedDateText } from "@/lib/data/wording/dates";
 import { changeLinesOf, recentChangeItems } from "@/lib/data/records/change-lines";
-import { byPosition, choices } from "@/lib/data/records/panel";
+import { byPosition, choices } from "@/lib/data/records/choices";
 import { describeTarget } from "@/lib/data/shows/review-map";
 import { JOIN, loadReferences, TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { NOTE_FLAG, panelFieldsOf, publicMarkOf } from "@/lib/data/visibility/filters";

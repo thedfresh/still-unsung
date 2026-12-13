@@ -1,0 +1,37 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { getPrisma } from "@/lib/db";
+import { searchRecordings } from "@/lib/data/recording-search";
+import { addShow, entity } from "../support/show-builder";
+
+// HSA-454: a cite form off the show editor finds a recording by the date of its show. Invented data only.
+
+const db = getPrisma();
+afterAll(async () => {
+  await db.$disconnect();
+});
+
+async function recordingOf(showId: number, typeName: string | null): Promise<number> {
+  const type = typeName === null ? null : await db.recordingType.upsert({ where: { name: typeName }, create: { name: typeName }, update: {} });
+  return (await db.recording.create({ data: { id: await entity("RECORDING"), showId, recordingTypeId: type?.id ?? null } })).id;
+}
+
+describe("the recordings found by the date of their show", () => {
+  it("finds them by a day, a month or a year, in the show order, each worded by its show's date", async () => {
+    const year = 1850 + Math.floor(Math.random() * 40);
+    const late = await addShow({ slug: `late-${year}`, year, month: 6, day: 2 });
+    const early = await addShow({ slug: `early-${year}`, year, month: 5, day: 23 });
+    const other = await addShow({ slug: `other-${year}`, year: year + 100, month: 5, day: 23 });
+    const [tapeLate, tapeEarly] = [await recordingOf(late, "SBD"), await recordingOf(early, "AUD")];
+    await recordingOf(other, "SBD");
+
+    const day = await searchRecordings(`${year}-05-23`);
+    expect(day).toEqual([{ id: tapeEarly, label: `AUD recording #${tapeEarly} of ${year}-05-23` }]);
+    expect((await searchRecordings(`${year}-05`)).map((r) => r.id)).toEqual([tapeEarly]);
+    expect((await searchRecordings(String(year))).map((r) => r.id)).toEqual([tapeEarly, tapeLate]);
+  });
+
+  it("finds nothing for text that is not a date", async () => {
+    expect(await searchRecordings("Winterland")).toEqual([]);
+    expect(await searchRecordings("")).toEqual([]);
+  });
+});

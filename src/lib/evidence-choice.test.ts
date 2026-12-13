@@ -32,7 +32,7 @@ describe("the evidence a list page sends for the choice in its bar (HSA-472)", (
   });
 
   it("asks for a whole number while the ID is incomplete", () => {
-    expect(evidenceOf({ kind: "other", type: "source", id: "", place: "" })).toEqual({ error: "Enter the source ID as a whole number." });
-    expect(evidenceOf({ kind: "other", type: "contributor", id: "1.5", place: "" })).toEqual({ error: "Enter the contributor ID as a whole number." });
+    expect(evidenceOf({ kind: "other", type: "source", id: "", place: "" })).toEqual({ error: "Pick the source of the evidence." });
+    expect(evidenceOf({ kind: "other", type: "contributor", id: "1.5", place: "" })).toEqual({ error: "Pick the contributor of the evidence." });
   });
 });

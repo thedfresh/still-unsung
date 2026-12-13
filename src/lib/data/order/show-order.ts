@@ -66,6 +66,14 @@ export function compareShows(a: ShowOrderKey, b: ShowOrderKey): number {
 }
 
 /**
+ * The shows on a date typed as a year, a month or a day (`1978`, `1978-05`, `1978-05-23`): the
+ * date parts it names must equal the show's. A show with a missing part is not on that date.
+ */
+export function showsOnDateWhere(date: { year: number; month?: number; day?: number }): Prisma.ShowWhereInput {
+  return { dateYear: date.year, ...(date.month === undefined ? {} : { dateMonth: date.month }), ...(date.day === undefined ? {} : { dateDay: date.day }) };
+}
+
+/**
  * The IDs of the shows that match `where`, in the one show order (`desc`: the exact reverse). One
  * query for the keys, then `compareShows`. Use it where a Prisma read needs the order.
  */

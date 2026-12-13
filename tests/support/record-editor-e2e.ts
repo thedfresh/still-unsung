@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { query } from "./auth-fixtures";
 
@@ -12,6 +13,13 @@ export async function saveFrameDraft(page: Page) {
 export async function chooseFromMenu(page: Page, noun: string, item: string) {
   await page.getByRole("button", { name: `More for this ${noun}` }).click();
   await page.getByRole("menuitem", { name: item }).click();
+}
+
+/** A source with a title, for the editors that cite or edit one. */
+export async function seedSource(title: string): Promise<number> {
+  const [row] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('SOURCE') RETURNING id`);
+  await query(`INSERT INTO sources (id, key, title, "updatedAt") VALUES ($1, $2, $3, now())`, [row.id, `key-${randomBytes(4).toString("hex")}`, title]);
+  return row.id;
 }
 
 /** 1 when the record is in its table, 0 when it is gone. */
