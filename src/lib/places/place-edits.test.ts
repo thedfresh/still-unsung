@@ -32,6 +32,15 @@ describe("buildPlaceEdits", () => {
     expect(build((d) => (d.parentId = null)).edits).toEqual([{ op: "update", type: "Place", id: 7, rev: 3, fields: { parentId: null } }]);
   });
 
+  it("makes a new place of Inside first and points the place at it; a cleared Inside makes none (HSA-515)", () => {
+    expect(build((d) => ((d.parentId = -1), (d.parentLabel = "Invented County"))).edits).toEqual([
+      { op: "create", type: "Place", ref: "new-place", fields: {} },
+      { op: "create", type: "PlaceName", ref: "new-place-name", fields: { placeId: { ref: "new-place" }, name: "Invented County", position: 1 } },
+      { op: "update", type: "Place", id: 7, rev: 3, fields: { parentId: { ref: "new-place" } } },
+    ]);
+    expect(build((d) => ((d.parentId = -1), (d.parentLabel = "Invented County"), (d.parentId = null))).edits).toEqual([{ op: "update", type: "Place", id: 7, rev: 3, fields: { parentId: null } }]);
+  });
+
   it("renames a name with its own rev, and adds a name after the latest one", () => {
     const built = build((d) => {
       d.names[0].name = " Old Hall East ";

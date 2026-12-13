@@ -63,6 +63,8 @@ export interface SourceEditData extends PanelData, FrameData {
   zoteroKey: string;
   draft: SourceDraft;
   kindChoices: Choice[];
+  /** The kind a new work of a content takes (the usual one); null when the list is empty, so no content offers "+ New work". */
+  newWorkKindId: number | null;
   /** The records that cite the source, as lines of text. Read-only. */
   citedBy: string[];
 }

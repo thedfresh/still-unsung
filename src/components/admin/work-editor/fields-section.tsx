@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { DraftCiteMark, useNewPerson, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { workPeopleOf } from "@/lib/works/work-edits";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
@@ -54,13 +55,13 @@ function WrittenFor({ fields, set, onNewPerson }: { fields: WorkFields; set: (pa
   return (
     <div className={useFieldBox()}>
       <p>Written for a band or a person, not both.</p>
-      {/* No "+ New band": the work draft makes no band (HSA-515). */}
       <RecordPicker
         kind="band"
         label="Band"
         emptyText="No band"
         value={fields.writtenForBandId === null ? null : { id: fields.writtenForBandId, label: fields.writtenForBandLabel }}
         onChange={(choice) => set({ writtenForBandId: choice?.id ?? null, writtenForBandLabel: choice?.label ?? "" })}
+        onNew={(name) => set({ writtenForBandId: NEW_RECORD_ID, writtenForBandLabel: typedName(name) })}
       />
       <RecordPicker
         kind="person"
@@ -85,13 +86,13 @@ function When({ fields, set, cite }: { fields: WorkFields; set: (patch: Partial<
         <span>Sources of the date</span>
         {cite}
       </p>
-      {/* No "+ New": the work draft cannot make a place. */}
       <RecordPicker
         kind="place"
         label="Place written"
         emptyText="No place"
         value={fields.placeWrittenId === null ? null : { id: fields.placeWrittenId, label: fields.placeWrittenLabel }}
         onChange={(choice) => set({ placeWrittenId: choice?.id ?? null, placeWrittenLabel: choice?.label ?? "" })}
+        onNew={(name) => set({ placeWrittenId: NEW_RECORD_ID, placeWrittenLabel: typedName(name) })}
       />
       <TextField label="Time written" value={fields.timeWritten} onChange={(timeWritten) => set({ timeWritten })} />
     </div>

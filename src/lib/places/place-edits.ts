@@ -2,7 +2,8 @@ import { changedFields, rowEdits, type BuiltEdits } from "@/lib/records/edit-val
 import { slugValue } from "@/lib/records/slug-edit";
 import { uniquePositions } from "@/lib/order/list-positions";
 import { citationEdits, noteEdits, panelValues } from "@/lib/records/panel-edits";
-import { panelEdits } from "@/lib/records/record-edits";
+import { newFieldEdits, panelEdits } from "@/lib/records/record-edits";
+import { recordValue } from "@/lib/records/new-records";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { latestNameChangeWords, nameInUseWords } from "@/lib/data/wording/places";
 import type { PlaceDraft, PlaceNameUse } from "./edit-types";
@@ -18,7 +19,7 @@ import type { PlaceDraft, PlaceNameUse } from "./edit-types";
 
 function placeValues(draft: PlaceDraft, problems: string[] = []): Record<string, unknown> {
   const { fields } = draft;
-  return { ...slugValue(fields, problems), placeKindId: fields.placeKindId === "" ? null : Number(fields.placeKindId), parentId: draft.parentId, ...panelValues(fields) };
+  return { ...slugValue(fields, problems), placeKindId: fields.placeKindId === "" ? null : Number(fields.placeKindId), parentId: recordValue("place", draft.parentId), ...panelValues(fields) };
 }
 
 /** Every edit of one save. */
@@ -53,5 +54,7 @@ export function buildPlaceEdits(placeId: number, rev: number, base: PlaceDraft, 
     const old = baseOf.get(row.key);
     return row.id === null || !old ? [] : [...noteEdits(row.id, old, row, problems), ...citationEdits(row.id, old, row, problems)];
   });
-  return { edits: [...place, ...names, ...parts, ...panelEdits(placeId, base, draft, problems, kept.map((row) => row.citations))], problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
+  // A new place of "Inside" is made first, in the same save (HSA-515); a cleared field makes none.
+  const parent = newFieldEdits("place", draft.parentId, draft.parentLabel);
+  return { edits: [...parent, ...place, ...names, ...parts, ...panelEdits(placeId, base, draft, problems, kept.map((row) => row.citations))], problems: [...new Set(problems)], ...(notes.length === 0 ? {} : { notes }) };
 }

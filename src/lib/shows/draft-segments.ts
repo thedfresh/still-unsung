@@ -12,7 +12,7 @@ import type { EditChoice } from "./edit-types";
 import { describeAttached, summarizeSet } from "./draft-moves";
 import { positionsOf } from "./draft-positions";
 import { rowState, type RowState } from "./setlist-row";
-import { isNewRecord, newBandChangeKey, recordValue } from "@/lib/records/new-records";
+import { isNewRecord, NEW_WORK_NEEDS_KIND, newBandChangeKey, recordValue } from "@/lib/records/new-records";
 
 /** A set whose band the save makes needs that band's change (HSA-513), as a bill act does. */
 const bandNeeds = (set: DraftSet): string[] => (set.band && isNewRecord(set.band.id) ? [newBandChangeKey(set.band.id)] : []);
@@ -84,7 +84,7 @@ function rowError(segment: DraftSegment, state: RowState, workKindId: number | n
     const typed = textOrNull(segment.typed ?? "");
     return typed === null ? "Type a title, or choose Talk or Unknown song." : `"${typed}" is not in the catalogue. Choose New work, Talk or Unknown song.`;
   }
-  if (state === "newWork" && workKindId === null) return "A new work needs a work kind. Add one in the lists first.";
+  if (state === "newWork" && workKindId === null) return NEW_WORK_NEEDS_KIND;
   return null;
 }
 
