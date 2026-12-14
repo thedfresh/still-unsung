@@ -1,6 +1,6 @@
 "use client";
 
-import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, useRowChanges, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { WorkVersionField } from "@/components/admin/record-editor/work-version-field";
 import { PersonField } from "@/components/admin/record-editor/person-field";
@@ -104,6 +104,7 @@ function CreatorCard({ row, index, count, update }: { row: CreatorRow; index: nu
 function Creators({ draft, update, data }: Props) {
   const shown = draft.creators.filter((c) => !c.removed);
   const note = countNote(shown.length, "creator");
+  const changes = useRowChanges(draft, (d) => d.creators);
   if (data.linked) {
     // A card of its own, as the editable creators are.
     return (
@@ -115,8 +116,8 @@ function Creators({ draft, update, data }: Props) {
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
     <Section id="creators" title="Creators" note={note}>
-      <p>The creators are in order. Drag a creator, or use its ⋯ menu, to move it. The type is for example author, editor or contributor.</p>
-      <RowList label="Creators" onReorder={(from, to) => update((d) => moveCreator(d, from, to))}>
+      <p>The creators are in order. Drag a creator by its handle, or use ↑ ↓, to move it. The type is for example author, editor or contributor.</p>
+      <RowList label="Creators" changes={changes} onReorder={(from, to) => update((d) => moveCreator(d, from, to))}>
         {shown.map((row, index) => (
           <CreatorCard key={row.key} row={row} index={index} count={shown.length} update={update} />
         ))}
@@ -175,9 +176,9 @@ function Contents({ draft, update, data }: Props) {
   const shown = draft.contents.filter((c) => !c.removed);
   return (
     <Section id="contents" title="Contents" kind="words" note={countNote(shown.length, "work")}>
-      <p>The works the source carries, in order. Drag a content, or use its ⋯ menu, to move it. The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
+      <p>The works the source carries, in order. Drag a content by its handle, or use ↑ ↓, to move it. The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
       {shown.length === 0 ? <p>No contents.</p> : null}
-      <RowList label="Contents" onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
+      <RowList label="Contents" changes={useRowChanges(draft, (d) => d.contents)} onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
         {shown.map((row, index) => (
           <ContentCard key={row.key} row={row} index={index} count={shown.length} update={update} canMakeWork={data.newWorkKindId !== null} />
         ))}

@@ -8,7 +8,7 @@ import { Line } from "@/components/admin/ui/compact";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { addRecording, deleteRefusal, lengthValue, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
-import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
+import { BUTTON, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
@@ -74,13 +74,12 @@ function RecordingRow({ recording: r, index, count }: { recording: DraftRecordin
         {recordingLine(r, sources.filter(Boolean))}
         <span className="sr-only"> ({name})</span>
       </span>
-      <MarkWord kind={mark} />
       <ProposedWord kind={offer} />
     </span>
   );
   if (r.removed) {
     return (
-      <ListRow rowKey={r.key} name={name} index={index} count={count} className={markClass(mark)}>
+      <ListRow rowKey={r.key} name={name} index={index} count={count} change={mark}>
         {line}
         <button type="button" disabled={pending} className={BUTTON} onClick={() => update((d) => removeRecording(d, r.key, false))}>
           Keep {name}
@@ -95,7 +94,8 @@ function RecordingRow({ recording: r, index, count }: { recording: DraftRecordin
       index={index}
       count={count}
       disabled={pending}
-      className={`${markClass(mark)} ${proposedClass(offer, mark)}`}
+      change={mark}
+      className={proposedClass(offer, mark)}
       details={<RecordingForm recording={r} />}
       panel={panel}
       onDelete={() => update((d) => removeRecording(d, r.key))}

@@ -76,14 +76,15 @@ describe("a source with no Zotero record", () => {
     expect(screen.getByRole("button", { name: "Add a creator" })).toBeTruthy();
   });
 
-  it("adds contents that move in the ⋯ menu, with no typed order, and can be deleted", () => {
+  it("adds contents that move with ↑ ↓, with no typed order, and can be deleted", () => {
     show(false);
     expect(screen.getByText("No contents.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Add a content" }));
     fireEvent.click(screen.getByRole("button", { name: "Add a content" }));
     expect(screen.queryByRole("textbox", { name: /^Order of content/ })).toBeNull();
-    expect(menuOf("content 1")).toEqual(["Move down", "Delete"]);
-    expect(menuOf("content 2")).toEqual(["Move up", "Delete"]);
+    expect((screen.getByRole("button", { name: "Move down content 1" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Move down content 2" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(menuOf("content 1")).toEqual(["Delete"]);
     fireEvent.click(screen.getByRole("button", { name: "More for content 2" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     fireEvent.click(screen.getByRole("button", { name: "More for content 1" }));
@@ -91,13 +92,12 @@ describe("a source with no Zotero record", () => {
     expect(screen.getByText("No contents.")).toBeTruthy();
   });
 
-  it("moves a creator down from its ⋯ menu", () => {
+  it("moves a creator down with its ↓ button", () => {
     const two = data(false);
     two.draft.creators.push({ key: "creator-2", id: 2, rev: 1, removed: false, name: "Invented Editor", creatorType: "editor", personId: null, personLabel: "", position: 2 });
     render(<SourceEditor data={two} recent={[]} kept={null} />);
     openGroups();
-    fireEvent.click(screen.getByRole("button", { name: "More for creator 1" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move down creator 1" }));
     expect((screen.getByRole("textbox", { name: "Name of creator 1" }) as HTMLInputElement).value).toBe("Invented Editor");
     expect((screen.getByRole("textbox", { name: "Name of creator 2" }) as HTMLInputElement).value).toBe("Invented Author");
   });

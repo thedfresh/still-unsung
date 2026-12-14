@@ -1,10 +1,10 @@
 "use client";
 
 import { useId, useState } from "react";
-import { MarkWord } from "@/components/admin/drafts/marks";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { rowChanges } from "@/lib/order/row-changes";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { partWords } from "@/lib/data/wording/passages";
@@ -118,8 +118,8 @@ function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void 
 
 /**
  * One place on the one row pattern (HSA-512): its number, passage, words and "starts a printed
- * stanza". Its ⋯ holds Move, Insert, Split, Join, its notes, mentions and changes, and Delete. The
- * handle and Alt ↑ and Alt ↓ move it.
+ * stanza". Its ⋯ holds Insert, Split, Join, its notes, mentions and changes, and Delete. The
+ * handle, ↑ ↓ and Alt ↑ and Alt ↓ move it.
  */
 function PlaceRow(props: PlaceProps) {
   const { draft, data, version, place, number, count, marks, locked } = props;
@@ -166,7 +166,6 @@ function PlaceRow(props: PlaceProps) {
         <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={place.startsStanza} onChange={(e) => draft.update((d) => patchPlace(d, version.key, place.key, { startsStanza: e.target.checked }))} />
         Starts a printed stanza
       </label>
-      <MarkWord kind={marks.get(place.key)} />
       {splitting ? (
         <div className="basis-full">
           <SplitForm props={props} onClose={() => setSplitting(false)} />
@@ -184,10 +183,13 @@ function PlaceRow(props: PlaceProps) {
 export function VersionPlaces(props: VersionProps) {
   const { draft, version, locked } = props;
   const count = version.places.length;
+  // The save renumbers every place after a move, so a place's mark says "changed" for each one. The
+  // list compares with the version as the draft read it instead: only the place that moved is green.
+  const saved = draft.base.versions.find((v) => v.key === version.key)?.places ?? [];
   return (
     <div className="flex flex-col gap-1">
       {count === 0 ? <p className={HINT_CLASS}>No places yet.</p> : null}
-      <RowList label={`Places of ${versionName(version)}`} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
+      <RowList label={`Places of ${versionName(version)}`} changes={(moved) => rowChanges(saved, version.places, moved)} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
         {version.places.map((place, i) => (
           <PlaceRow key={place.key} {...props} place={place} number={i + 1} count={count} />
         ))}

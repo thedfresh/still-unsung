@@ -22,6 +22,8 @@ export interface EditorApi {
   update: (change: (doc: DraftDoc) => DraftDoc) => void;
   /** The kind of change of each record that differs from the stored one, by key. */
   marks: ReadonlyMap<string, ChangeKind>;
+  /** The rows whose only change is that the user moved them (HSA-528): their mark says "moved". */
+  onlyMoved: ReadonlySet<string>;
   /** HSA-232: the marks of the agent's proposal that the drawer shows; empty while it is closed. */
   proposed: ProposalMarks;
   setTypes: EditChoice[];

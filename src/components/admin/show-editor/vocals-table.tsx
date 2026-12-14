@@ -12,7 +12,7 @@ import { addSinger, clashesAsSaved, removeVocal, setVocalDelivery, setVocalRole,
 import type { EditChoice, EditPassage } from "@/lib/shows/edit-types";
 import { CellChoice, InlineChoice } from "@/components/admin/ui/choice-select";
 import { Cite } from "./cite";
-import { markClass, MarkWord, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
+import { proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 import { DELIVERY } from "./segment-fields";
 
@@ -100,13 +100,13 @@ function SingerRow({ segment, vocal, passages, name, line, index, count }: { seg
       index={index}
       count={count}
       disabled={pending}
-      className={`${markClass(mark)} ${proposedClass(proposed.marks.get(vocal.key), mark)}`}
+      change={mark}
+      className={proposedClass(proposed.marks.get(vocal.key), mark)}
       onCite={stored ? () => cite.current?.cite() : undefined}
       panel={panel}
       onDelete={vocal.removed ? undefined : () => update((d) => removeVocal(d, segment.key, vocal.key))}
     >
       <span className="flex min-h-8 items-center gap-1 text-small">
-        <MarkWord kind={mark} />
         <ProposedWord kind={proposed.marks.get(vocal.key)} />
         {vocal.personId === null ? (
           <span>

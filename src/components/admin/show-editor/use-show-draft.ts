@@ -9,8 +9,9 @@ import type { ProposalOutcome } from "@/lib/data/changes/pending";
 import { choiceOfEvidence, evidenceWords, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { copyProposal, settleConflict } from "@/lib/shows/draft-proposal";
 import { same } from "@/lib/same-value";
-import { chosenJoinedEdits, rebaseLyricParts, resetKeepingLyricParts, showDraftChanges } from "@/lib/drafts/joined";
-import { describeStaleness, draftOfData, marksOf, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
+import { chosenJoinedEdits, movedInShowDraft, rebaseLyricParts, resetKeepingLyricParts, showDraftChanges } from "@/lib/drafts/joined";
+import { countedChanges } from "@/lib/order/row-changes";
+import { describeStaleness, draftOfData, staleSince, toggleChange, type Change, type DraftDoc } from "@/lib/shows/draft";
 import { openKeptShowDraft, type KeptShowDraft } from "@/lib/shows/draft-kept";
 import { rebaseAfterSave } from "@/lib/shows/draft-rebase";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -158,7 +159,7 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
 
   // HSA-373: the lyric pages opened from the rows share this draft; their changes come first.
   const changes = useMemo(() => showDraftChanges(show, docs), [show, docs]);
-  const marks = useMemo(() => marksOf(changes), [changes]);
+  const counted = useMemo(() => countedChanges(changes, movedInShowDraft(docs)), [changes, docs]);
   const ticked = useMemo(() => new Set(changes.filter((c) => !unticked.has(c.key)).map((c) => c.key)), [changes, unticked]);
   const body = useMemo(() => ({ v: 1, base: docs.base, work: docs.work, choice }), [docs, choice]);
   const keeper = useKeptDraft(ref, body, changes.length === 0, kept);
@@ -226,9 +227,12 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
       setDocs((d) => ({ ...d, work: change(d.work) }));
     },
     changes,
+    /** The changes as the user made them (HSA-528): a move of one row counts one, whatever the save renumbers; that row says "moved". */
+    count: counted.count,
+    onlyMoved: counted.onlyMoved,
     /** Keep the draft on the server now, before the editor leaves the page. */
     keep: keeper.flush,
-    marks,
+    marks: counted.marks,
     ticked,
     toggle: (key: string, on: boolean) => {
       const next = toggleChange(changes, ticked, key, on);

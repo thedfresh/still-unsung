@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { MarkWord } from "@/components/admin/drafts/marks";
 import { Segmented } from "@/components/admin/ui/compact";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -69,7 +68,7 @@ function PassageLine(props: LineProps & { count: number }) {
   const { draft, variant, line, number, count, marks, locked } = props;
   const wordsId = useId();
   return (
-    <ListRow rowKey={line.key} name={`line ${number} of ${variantName(variant)}`} index={number - 1} count={count} disabled={locked} onDelete={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))}>
+    <ListRow rowKey={line.key} name={`line ${number} of ${variantName(variant)}`} index={number - 1} count={count} disabled={locked} change={marks.get(line.key)} onDelete={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))}>
       <LinePassage {...props} />
       <Segmented label="How" options={PASSAGE_CHANGE_OPTIONS} value={line.change} onChange={(v) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { change: v as PassageChange }))} />
       <span className="flex min-w-48 flex-1 flex-col">
@@ -91,7 +90,6 @@ function PassageLine(props: LineProps & { count: number }) {
           </>
         )}
       </span>
-      <MarkWord kind={marks.get(line.key)} />
     </ListRow>
   );
 }

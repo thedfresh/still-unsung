@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { discardDraftAction } from "@/app/admin/draft-action";
 import { useKeptDraft } from "@/components/admin/drafts/use-kept-draft";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
-import { lyricsPartOf, rowPlaceWords, showChangeBlocks, showDraftChanges, showRowHref, withLyricsPart, type JoinedLyrics } from "@/lib/drafts/joined";
+import { countedChanges } from "@/lib/order/row-changes";
+import { lyricsPartOf, movedInShowDraft, rowPlaceWords, showChangeBlocks, showDraftChanges, showRowHref, withLyricsPart, type JoinedLyrics } from "@/lib/drafts/joined";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
 import { changeProblems, lyricsChanges } from "@/lib/lyrics/draft-changes";
 import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
@@ -69,6 +70,7 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
   const changes = useMemo(() => lyricsChanges(part.base, part.work, labels), [part, labels]);
   const relabels = useMemo(() => draftRelabels(part.base, part.work), [part]);
   const all = useMemo(() => showDraftChanges(show, body), [show, body]);
+  const count = useMemo(() => countedChanges(all, movedInShowDraft(body)).count, [all, body]);
   const ref = useMemo(() => ({ kind: "show" as const, key: recordDraftKey(show.id) }), [show.id]);
   const keeper = useKeptDraft(ref, body, all.length === 0, open.kept);
   const review = useServerReview();
@@ -169,6 +171,7 @@ export function useJoinedLyricsDraft(data: LyricsEditData, open: JoinedOpen): Ly
     keep: keeper.flush,
     busy: review.pending,
     reviewChanges: all,
+    count,
     joined,
   };
 }

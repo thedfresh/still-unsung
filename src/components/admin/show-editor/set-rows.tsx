@@ -51,10 +51,11 @@ export function SetRows({ set }: { set: DraftSet }) {
   };
   return (
     <ol className="flex flex-col pl-6">
-      {set.segments.map((segment) => {
+      {/* One flat list keyed by record (HSA-528): a moved row keeps its component, so its focus stays. */}
+      {set.segments.flatMap((segment) => {
         if (segment.removed) {
           const run = strips.get(segment.key);
-          return run ? <DeletedStrip key={segment.key} run={run} /> : null;
+          return run ? [<DeletedStrip key={segment.key} run={run} />] : [];
         }
         const at = live.indexOf(segment);
         return [

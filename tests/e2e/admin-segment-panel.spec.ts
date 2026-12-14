@@ -79,11 +79,13 @@ for (const size of [
         await expect(panel(page).getByRole("button", { name: group, exact: true })).toHaveAttribute("aria-expanded", "false");
       }
 
-      // Only the selected row shows → segue, ↑, ↓ and ⋯; delete is in the ⋯ menu, in red.
+      // Only the selected row shows → segue and ⋯; every row shows ↑ ↓ (HSA-528). Delete is in the ⋯ menu, in red.
       await expect(firstRow.getByRole("button", { name: /^Segue: / })).toHaveAttribute("aria-pressed", "true");
       await expect(firstRow.getByRole("button", { name: /^Move down / })).toBeVisible();
       const secondRow = page.getByRole("article", { name: name(other, 2) });
-      await expect(secondRow.getByRole("button", { name: /^Move down / })).toHaveCount(0);
+      await expect(secondRow.getByRole("button", { name: /^Move down / })).toBeVisible();
+      await expect(secondRow.getByRole("button", { name: /^Segue: / })).toHaveCount(0);
+      await expect(secondRow.getByRole("button", { name: /^More for / })).toHaveCount(0);
       await expect(secondRow.getByRole("checkbox", { name: /^Tick / })).toBeVisible();
       await firstRow.getByRole("button", { name: /^More for / }).click();
       for (const item of ["Insert above", "Insert below", "Delete"]) await expect(page.getByRole("menuitem", { name: item })).toBeVisible();

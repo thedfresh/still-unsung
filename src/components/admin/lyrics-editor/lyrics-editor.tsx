@@ -84,7 +84,7 @@ function ChangeList({ changes }: { changes: Change[] }) {
 function LyricsSaveBar({ draft, recent, reviewing, onReview }: { draft: LyricsDraft; recent: RecentEvidence[]; reviewing: boolean; onReview: () => void }) {
   return (
     <SaveBar
-      count={draft.reviewChanges.length}
+      count={draft.count}
       unsaved={draft.changes.length > 0}
       choice={draft.evidence}
       onChoice={draft.setEvidence}

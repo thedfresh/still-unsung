@@ -156,7 +156,8 @@ export function TitleField({ setKey, segment, name }: Props) {
 
   return (
     // The box keeps room for its whole text (about 0.7 ch a letter, plus its padding). A row whose chips leave less room wraps them to a second line: the chips can drop, the title is never cut (HSA-451).
-    <div className="relative min-w-0 flex-1 basis-48" style={{ minWidth: `min(100%, calc(${text.length * 0.7}ch + 1.25rem))` }}>
+    // Its basis is 160 px, so a short title, ↑ and ↓ (44 px each, HSA-528) share one line in the 420 px column.
+    <div className="relative min-w-0 flex-1 basis-40" style={{ minWidth: `min(100%, calc(${text.length * 0.7}ch + 1.25rem))` }}>
       <input
         ref={input}
         id={titleId(segment.key)}

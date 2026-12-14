@@ -1,7 +1,6 @@
 "use client";
 
 import { useId } from "react";
-import { MarkWord } from "@/components/admin/drafts/marks";
 import { panelRowProps } from "./panel-row";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { ListButton, SelectField, TextField } from "@/components/admin/record-editor/controls";
@@ -96,7 +95,6 @@ function MentionCard({ mention, index, count, props }: { mention: PanelMention; 
     <ListRow name={title} index={index} count={count} {...panelRowProps(mention, mark, pending, () => update((p) => removeMention(p, mention.key)))}>
       {mention.removed ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <MarkWord kind={mark} />
           <span>{mention.target?.label}</span>
           <button type="button" disabled={pending} className={BUTTON} onClick={() => update((p) => removeMention(p, mention.key, false))}>
             Keep {title}
@@ -104,7 +102,6 @@ function MentionCard({ mention, index, count, props }: { mention: PanelMention; 
         </div>
       ) : (
         <div className="flex min-w-0 flex-1 basis-full flex-col gap-2">
-          <MarkWord kind={mark} />
           <SelectField label={`Kind of ${title}`} value={String(mention.referenceKindId)} options={referenceKinds.map((k) => [String(k.id), k.label])} onChange={(v) => set({ referenceKindId: Number(v) })} />
           <MentionTarget mention={mention} title={title} set={set} update={update} />
           {/* "+ New person" only where the editor gives `makePerson`: the other record drafts make new people for citations only. */}

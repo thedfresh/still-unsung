@@ -69,11 +69,16 @@ describe("the names of a place", () => {
     expect(screen.getAllByText("Latest name: the default for new shows.")).toHaveLength(1);
   });
 
-  it("offers no Move name 1 up and no last name's Move down in the ⋯ menu", () => {
+  // HSA-528: each name has its own ↑ ↓ buttons; the ⋯ menu holds no move.
+  it("has ↑ ↓ on every name, with name 1's ↑ and the last name's ↓ waiting", () => {
     show();
-    expect(menuOf("name 1")).toEqual(["Move down", "Cite this row"]);
-    expect(menuOf("name 2")).toEqual(["Move up", "Move down", "Cite this row", "Delete"]);
-    expect(menuOf("name 3")).toEqual(["Move up", "Cite this row", "Delete"]);
+    const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+    expect(button("Move up name 1").disabled).toBe(true);
+    expect(button("Move down name 1").disabled).toBe(false);
+    expect(button("Move up name 3").disabled).toBe(false);
+    expect(button("Move down name 3").disabled).toBe(true);
+    expect(menuOf("name 1")).toEqual(["Cite this row"]);
+    expect(menuOf("name 2")).toEqual(["Cite this row", "Delete"]);
   });
 
   it("opens the cite form of a name from Cite this row in the ⋯ menu", () => {
@@ -83,13 +88,20 @@ describe("the names of a place", () => {
     expect(screen.getByRole("dialog", { name: /^Cite .*name 2$/ })).toBeTruthy();
   });
 
-  it("moves a name down, and the latest-name mark follows the new last name", () => {
+  it("moves a name up with ↑, only the moved row turns green, and the latest-name mark follows the new last name", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "More for name 3" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move up name 3" }));
     expect((screen.getByRole("textbox", { name: "Name 2" }) as HTMLInputElement).value).toBe("Invented Dome");
     expect((screen.getByRole("textbox", { name: "Name 3" }) as HTMLInputElement).value).toBe("Invented Arena");
-    expect(menuOf("name 3")).toEqual(["Move up", "Cite this row", "Delete"]);
+    const row = (name: string) => screen.getByRole("textbox", { name }).closest("li")!;
+    // Only the name whose ↑ was used is moved (HSA-528 review): the name it passed only shifted.
+    expect(row("Name 2").getAttribute("data-change")).toBe("moved");
+    expect(row("Name 3").getAttribute("data-change")).toBeNull();
+    expect(row("Name 1").getAttribute("data-change")).toBeNull();
+    expect(row("Name 3").textContent).toContain("Latest name");
+    // Moved back, the list is as saved: no row is green.
+    fireEvent.click(screen.getByRole("button", { name: "Move down name 2" }));
+    expect(document.querySelectorAll("li[data-change]")).toHaveLength(0);
   });
 
   it("says why a name that shows use has no Remove button, and lets the others go", () => {

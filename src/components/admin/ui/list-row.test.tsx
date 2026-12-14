@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { moveItem } from "@/lib/order/move-item";
+import { rowChanges } from "@/lib/order/row-changes";
 
 // HSA-504: the one pattern for a list inside a record.
 
@@ -39,31 +42,127 @@ describe("the summary", () => {
   });
 });
 
-describe("the ⋯ menu", () => {
-  it("lists Move up, Move down and Delete for a middle row, and only what fits at the ends", () => {
-    list({ onMove: () => {}, onDelete: () => {} });
-    fireEvent.click(screen.getByRole("button", { name: "More for row 1" }));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Move down", "Delete"]);
-    cleanup();
-    list({ onMove: () => {}, onDelete: () => {} });
+// HSA-528: every row of an ordered list has its own ↑ and ↓ buttons; the ⋯ menu holds no move.
+describe("the ↑ and ↓ buttons", () => {
+  it("move a row one place, and wait at the ends", () => {
+    const onMove = vi.fn();
+    list({ onMove, onDelete: () => {} });
+    fireEvent.click(screen.getByRole("button", { name: "Move up row 2" }));
+    expect(onMove).toHaveBeenLastCalledWith(0);
+    fireEvent.click(screen.getByRole("button", { name: "Move down row 2" }));
+    expect(onMove).toHaveBeenLastCalledWith(2);
+    expect((screen.getByRole("button", { name: "Move up row 1" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Move down row 3" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "More for row 2" }));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Move up", "Move down", "Delete"]);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
   });
 
-  it("moves and deletes through the menu", () => {
-    const onMove = vi.fn();
+  it("are not there in a list with no order", () => {
+    list({ onDelete: () => {} });
+    expect(screen.queryByRole("button", { name: /^Move / })).toBeNull();
+  });
+});
+
+describe("a changed row", () => {
+  it("has the unsaved fill and a green dot with its word, read from the list's changes", () => {
+    render(
+      <RowList
+        changes={
+          new Map([
+            ["one", "moved"],
+            ["two", "changed"],
+            ["three", "removed"],
+          ])
+        }
+      >
+        {["one", "two", "three", "four"].map((name, index) => (
+          <ListRow key={name} rowKey={name} name={`row ${index + 1}`} index={index} count={4}>
+            <span>{name}</span>
+          </ListRow>
+        ))}
+      </RowList>,
+    );
+    const row = (name: string) => screen.getByText(name).closest("li")!;
+    expect(row("one").className).toContain("bg-unsaved-tint");
+    expect(row("one").textContent).toContain("moved");
+    expect(row("two").getAttribute("data-change")).toBe("changed");
+    expect(row("two").textContent).toContain("changed");
+    // A removed row keeps its own mark, and an unchanged row has none.
+    for (const name of ["three", "four"]) {
+      expect(row(name).className).not.toContain("bg-unsaved-tint");
+      expect(row(name).querySelector("[data-change]")).toBeNull();
+    }
+  });
+
+  it("takes the row's own change first", () => {
+    render(
+      <RowList>
+        <ListRow rowKey="one" name="row 1" index={0} count={1} change="new">
+          <span>one</span>
+        </ListRow>
+      </RowList>,
+    );
+    expect(screen.getByText("one").closest("li")!.getAttribute("data-change")).toBe("new");
+  });
+});
+
+/** A list that moves its own rows and marks them from the saved order, as an editor does (HSA-528). */
+function Moving() {
+  const saved = ["one", "two", "three"].map((key) => ({ key }));
+  const [rows, setRows] = useState(saved);
+  return (
+    <RowList changes={(moved) => rowChanges(saved, rows, moved)}>
+      {rows.map((row, index) => (
+        <ListRow key={row.key} rowKey={row.key} name={`row ${index + 1}`} index={index} count={rows.length} onMove={(to) => setRows(moveItem(rows, index, to))}>
+          <span>{row.key}</span>
+        </ListRow>
+      ))}
+    </RowList>
+  );
+}
+
+describe("one move", () => {
+  const marked = () => [...document.querySelectorAll("li[data-change]")].map((row) => `${row.textContent?.replace(/moved.*/, "")}: ${row.getAttribute("data-change")}`);
+
+  it("marks only the row whose ↑ or ↓ was used, not the neighbour it swapped with", () => {
+    render(<Moving />);
+    fireEvent.click(screen.getByRole("button", { name: "Move down row 1" }));
+    expect(marked()).toEqual(["one: moved"]);
+    fireEvent.click(screen.getByRole("button", { name: "Move up row 2" }));
+    expect(marked()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Move up row 2" }));
+    expect(marked()).toEqual(["two: moved"]);
+  });
+
+  it("gives the focus to the other arrow when the row reaches the top or the bottom", () => {
+    render(<Moving />);
+    // A click in a browser focuses the button first.
+    const press = (name: string) => {
+      const button = screen.getByRole("button", { name });
+      button.focus();
+      fireEvent.click(button);
+    };
+    press("Move up row 2");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move down row 1" }));
+    press("Move down row 2");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move up row 3" }));
+    // A step that does not reach an end leaves the focus on the button used.
+    press("Move up row 3");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move up row 2" }));
+  });
+});
+
+describe("the ⋯ menu", () => {
+  it("deletes through the menu", () => {
     const onDelete = vi.fn();
-    list({ onMove, onDelete });
-    fireEvent.click(screen.getByRole("button", { name: "More for row 2" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Move up" }));
-    expect(onMove).toHaveBeenCalledWith(0);
+    list({ onMove: () => {}, onDelete });
     fireEvent.click(screen.getByRole("button", { name: "More for row 2" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
   // HSA-512: a row's own actions and its record panel join the one menu, so a row has one ⋯.
-  it("holds the row's own actions after Move, then Cite, the notes and Delete", () => {
+  it("holds the row's own actions, then Cite, the notes and Delete", () => {
     render(
       <RowList>
         <ListRow rowKey="a" name="place 1" index={0} count={2} onMove={() => {}} actions={[{ label: "Split", onSelect: () => {} }]} onCite={() => {}} panel={<p>the notes</p>} onDelete={() => {}} after={<p>the rows of place 1</p>}>
@@ -73,7 +172,7 @@ describe("the ⋯ menu", () => {
     );
     expect(screen.getByText("the rows of place 1")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More for place 1" }));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Move down", "Split", "Cite this row", "Notes, mentions and changes", "Delete"]);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Split", "Cite this row", "Notes, mentions and changes", "Delete"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Notes, mentions and changes" }));
     expect(screen.getByText("the notes")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close: Notes, mentions and changes of place 1" }));
@@ -139,41 +238,70 @@ function ordered(onReorder: (from: number, to: number) => void, over: { onMove?:
   );
 }
 
-/** A stand-in for the browser's drag data: what `setData` put in. */
-function transfer(data: Record<string, string> = {}) {
-  return {
-    setData: (type: string, value: string) => {
-      data[type] = value;
-    },
-    getData: (type: string) => data[type] ?? "",
-    get types() {
-      return Object.keys(data);
-    },
-    effectAllowed: "all",
-  };
+/** Rows 40 px high from the top of the page, as jsdom lays out nothing: row i spans 40·i to 40·i + 40. */
+function layOut() {
+  document.querySelectorAll<HTMLElement>("li[data-row-index]").forEach((row) => {
+    const top = 40 * Number(row.dataset.rowIndex);
+    row.getBoundingClientRect = () => ({ top, bottom: top + 40, height: 40, left: 0, right: 400, width: 400, x: 0, y: top, toJSON: () => ({}) });
+  });
+}
+
+/** A drag by touch with pointer events (HSA-528): press on the handle, move to `y`, and lift. */
+function touchDrag(handle: HTMLElement, from: number, to: number, lift = true) {
+  fireEvent.pointerDown(handle, { pointerId: 7, pointerType: "touch", button: 0, clientY: from });
+  fireEvent.pointerMove(handle, { pointerId: 7, pointerType: "touch", clientY: to });
+  if (lift) fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch", clientY: to });
+}
+
+/** Row 3 dragged by touch to the top of the list, still held: the row lifts. */
+function holdRow3AtTop() {
+  const onReorder = vi.fn();
+  ordered(onReorder);
+  layOut();
+  const handle = screen.getByRole("img", { name: "Drag row 3" });
+  touchDrag(handle, 100, 10, false);
+  expect(screen.getByText("three").closest("li")!.className).toContain("shadow-raised");
+  return { onReorder, handle };
 }
 
 describe("the drag", () => {
-  it("moves a row dragged by its handle to the row it is dropped on", () => {
-    const onReorder = vi.fn();
-    ordered(onReorder);
-    const dataTransfer = transfer();
-    fireEvent.dragStart(screen.getByRole("img", { name: "Drag row 3" }), { dataTransfer });
-    const target = screen.getByText("one").closest("li")!;
-    fireEvent.dragOver(target, { dataTransfer });
-    fireEvent.drop(target, { dataTransfer });
+  it("moves a row dragged up by touch, with the gold line where it drops while it moves", () => {
+    const { onReorder, handle } = holdRow3AtTop();
+    // The gold line is at the top of row 1.
+    expect(screen.getByText("one").closest("li")!.querySelector("[data-testid=drop-line]")).toBeTruthy();
+    fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch", clientY: 10 });
     expect(onReorder).toHaveBeenCalledWith(2, 0);
+    expect(document.querySelector("[data-testid=drop-line]")).toBeNull();
   });
 
-  it("takes no drop of text or of another list's row", () => {
+  it("moves a row dragged down past the middle of the next row", () => {
     const onReorder = vi.fn();
     ordered(onReorder);
-    const target = screen.getByText("one").closest("li")!;
-    fireEvent.drop(target, { dataTransfer: transfer({ "text/plain": "2" }) });
+    layOut();
+    touchDrag(screen.getByRole("img", { name: "Drag row 1" }), 20, 70);
+    expect(onReorder).toHaveBeenCalledWith(0, 1);
+  });
+
+  it("does not move on a tap, or on a drop back in its own place", () => {
+    const onReorder = vi.fn();
+    ordered(onReorder);
+    layOut();
+    const handle = screen.getByRole("img", { name: "Drag row 2" });
+    touchDrag(handle, 60, 62);
+    touchDrag(handle, 60, 50);
     expect(onReorder).not.toHaveBeenCalled();
   });
 
-  it("takes no drop of a row from another list", () => {
+  it("ends as a cancelled drag when the handle loses the pointer, so no row stays lifted", () => {
+    const { onReorder, handle } = holdRow3AtTop();
+    fireEvent.lostPointerCapture(handle, { pointerId: 7, pointerType: "touch" });
+    expect(screen.getByText("three").closest("li")!.className).not.toContain("shadow-raised");
+    expect(document.querySelector("[data-testid=drop-line]")).toBeNull();
+    fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch", clientY: 10 });
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  it("drops only among the rows of its own list", () => {
     const first = vi.fn();
     const second = vi.fn();
     render(
@@ -189,11 +317,9 @@ describe("the drag", () => {
         ))}
       </>,
     );
-    const dataTransfer = transfer();
-    fireEvent.dragStart(screen.getByRole("img", { name: "Drag row 2 of list 1" }), { dataTransfer });
-    fireEvent.drop(screen.getByText("one of list 2").closest("li")!, { dataTransfer });
+    layOut();
+    touchDrag(screen.getByRole("img", { name: "Drag row 2 of list 1" }), 60, 5);
     expect(second).not.toHaveBeenCalled();
-    fireEvent.drop(screen.getByText("one of list 1").closest("li")!, { dataTransfer });
     expect(first).toHaveBeenCalledWith(1, 0);
   });
 });

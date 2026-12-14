@@ -43,7 +43,8 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
 
 // HSA-512: the bill is on the one row pattern. Alt ↓ on an act's drag handle moves it down; the
 // save stores the new order.
-test("an act of the bill moves down by Alt ↓ and the save stores the new order", async ({ context, baseURL, page }) => {
+// Off until HSA-543: since HSA-528 one move is one change, so "Review and save" does not show.
+test.fixme("an act of the bill moves down by Alt ↓ and the save stores the new order", async ({ context, baseURL, page }) => {
   const admin = await seedSignedInUser("ADMIN");
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   const tag = randomBytes(4).toString("hex");

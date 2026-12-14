@@ -126,7 +126,7 @@ function EntryRow({ segment, entry, label, number, count, where }: { segment: Dr
       index={number - 1}
       count={count}
       disabled={pending}
-      className={markClass(mark)}
+      change={mark}
       onMove={(to) => update((d) => moveEntryTo(d, segment.key, entry.key, to))}
       panel={panel}
       onDelete={() => update((d) => leaveOut(d, segment.key, entry.key))}
@@ -135,7 +135,6 @@ function EntryRow({ segment, entry, label, number, count, where }: { segment: Dr
         <span className="w-6 text-right text-muted">{number}</span>
         <span className="font-semibold">{entry.passage.label}</span>
         {entry.passage.ref.startsWith("p-") ? null : <span className={HINT_CLASS}>new passage, made in this save</span>}
-        <MarkWord kind={mark} />
       </span>
     </ListRow>
   );

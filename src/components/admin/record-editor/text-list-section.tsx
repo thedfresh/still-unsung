@@ -2,23 +2,28 @@
 
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveItem } from "@/lib/order/move-item";
+import { valueChanges } from "@/lib/order/row-changes";
+import { useSavedDraft } from "./record-editor";
 import { countNote } from "@/lib/data/wording/record-groups";
 import { ListButton, Section, TextField, type Update } from "./controls";
 
 /** The record's other names, for an editor whose draft has `otherNames` (a person, a source). */
 export function OtherNamesSection<D extends { otherNames: string[] }>({ draft, update }: { draft: D; update: Update<D> }) {
-  return <TextListSection id="names" title="Other names" noun="other name" items={draft.otherNames} onChange={(otherNames) => update((d) => ({ ...d, otherNames }))} />;
+  const saved = useSavedDraft<D>();
+  return <TextListSection id="names" title="Other names" noun="other name" items={draft.otherNames} saved={saved?.otherNames} onChange={(otherNames) => update((d) => ({ ...d, otherNames }))} />;
 }
 
 /**
  * A list of plain texts in order, one box each, in the one row pattern (HSA-511): drag, Alt+↑/↓
- * and the ⋯ menu move a text, the menu deletes it. `noun` is the singular ("other name").
+ * and ↑ ↓ move a text, the ⋯ menu deletes it. `noun` is the singular ("other name"). `saved` is
+ * the list as saved: a text that differs from it is a changed row (HSA-528).
  */
-export function TextListSection({ id, title, noun, items, onChange }: { id: string; title: string; noun: string; items: string[]; onChange: (items: string[]) => void }) {
+export function TextListSection({ id, title, noun, items, saved, onChange }: { id: string; title: string; noun: string; items: string[]; saved?: string[]; onChange: (items: string[]) => void }) {
   const move = (from: number, to: number) => onChange(moveItem(items, from, to));
+  const changes = saved ? valueChanges(saved, items, (index) => `${id}-${index}`) : undefined;
   return (
     <Section id={id} title={title} note={countNote(items.length, noun)}>
-      <RowList label={title} onReorder={move}>
+      <RowList label={title} onReorder={move} changes={changes}>
         {items.map((item, index) => (
           // A text has no key of its own: its place in the list is its key.
           <ListRow key={index} rowKey={`${id}-${index}`} name={`${noun} ${index + 1}`} index={index} count={items.length} onMove={(to) => move(index, to)} onDelete={() => onChange(items.filter((_, at) => at !== index))}>

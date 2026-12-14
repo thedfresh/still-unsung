@@ -31,7 +31,7 @@ import { adminHref } from "@/lib/record-links";
 import { CellChoice } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
-import { markClass, MarkWord, MarkWords, proposedClass, useEditor } from "./editor-context";
+import { MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
@@ -139,7 +139,9 @@ export function PersonLine({ level, person, noun, where, index, count }: { level
       index={index}
       count={count}
       disabled={pending}
-      className={`${markClass(mark === "removed" ? undefined : mark)} ${proposedClass(offer, mark === "removed" ? undefined : mark)}`}
+      // A member line stays when its entry goes: the word says "Removed", the line keeps no edge.
+      change={mark === "removed" ? undefined : mark}
+      className={proposedClass(offer, mark === "removed" ? undefined : mark)}
       actions={clear}
       onCite={row.onCite}
       panel={row.panel}
@@ -163,7 +165,8 @@ export function PersonLine({ level, person, noun, where, index, count }: { level
         </button>
       ) : null}
       {row.mark}
-      <MarkWords draft={mark} proposed={offer} />
+      {mark === "removed" ? <MarkWord kind={mark} /> : null}
+      <ProposedWord kind={offer} />
       </span>
     </ListRow>
   );
@@ -178,10 +181,9 @@ export function GuestLine({ level, entry, noun, where, index, count }: { level: 
   const row = useEntryRow(entry, name, where);
   if (entry.removed) {
     return (
-      <ListRow rowKey={entry.key} name={row.name} index={index} count={count} className={markClass(mark ?? "removed")}>
+      <ListRow rowKey={entry.key} name={row.name} index={index} count={count} change={mark ?? "removed"}>
         <span className={LINE}>
           <span className="line-through">{name}</span>
-          <MarkWord kind={mark ?? "removed"} />
           <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeEntry(d, level, entry.key, false))}>
             Keep {name} at this {noun}
           </button>
@@ -197,7 +199,8 @@ export function GuestLine({ level, entry, noun, where, index, count }: { level: 
       index={index}
       count={count}
       disabled={pending}
-      className={`${markClass(mark)} ${proposedClass(offer, mark)}`}
+      change={mark}
+      className={proposedClass(offer, mark)}
       onCite={row.onCite}
       panel={row.panel}
       onDelete={() => update((d) => removeEntry(d, level, entry.key))}
@@ -207,7 +210,7 @@ export function GuestLine({ level, entry, noun, where, index, count }: { level: 
         <Plays name={name} picks={entry.instruments} stored={entry.stored} startOpen={entry.id === null} onChange={(instruments) => set({ instruments })} />
         <Facts name={name} sings={entry.sings} memberOverride={entry.memberOverride ?? null} certainty={entry.certainty} set={set} />
         {row.mark}
-        <MarkWords draft={mark} proposed={offer} />
+        <ProposedWord kind={offer} />
       </span>
     </ListRow>
   );
