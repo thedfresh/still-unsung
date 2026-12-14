@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { OptionList } from "@/components/admin/ui/choice-select";
 import { FILTER_CHIP_CLASS } from "@/components/admin/ui/styles";
 
 /**
@@ -71,11 +72,7 @@ function Choice({ chip }: { chip: ChoiceChip }) {
         }}
         className={dashed ? `${FILTER_CHIP_CLASS} cursor-pointer appearance-none pr-8` : RAISED_CLASS}
       >
-        {chip.options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        <OptionList options={chip.options} />
       </select>
       <span aria-hidden="true" className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-small">
         ▾
