@@ -118,6 +118,17 @@ export async function listDrafts(actor: Actor): Promise<DraftLine[]> {
   }));
 }
 
+/**
+ * Which of these records of one kind hold a kept draft of the actor's: their keys. A song's
+ * performance list marks the rows whose show holds one (HSA-535). One query. The body is not read.
+ */
+export async function keptDraftKeys(actor: Actor, kind: DraftKind, keys: readonly string[]): Promise<Set<string>> {
+  assertEditor(actor);
+  if (keys.length === 0) return new Set();
+  const rows = await getPrisma().draft.findMany({ where: { userId: actor.id, kind, recordKey: { in: [...keys] } }, select: { recordKey: true } });
+  return new Set(rows.map((row) => row.recordKey));
+}
+
 /** How many drafts the actor keeps. One query. */
 export async function countKeptDrafts(actor: Actor): Promise<number> {
   assertEditor(actor);

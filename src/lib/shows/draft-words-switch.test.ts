@@ -3,9 +3,10 @@ import { countedChanges } from "@/lib/order/row-changes";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { liveEntries } from "./draft-lyrics";
-import { fillFromVersion, placeSwitches, setPlaceState } from "./draft-words-switch";
+import { placeStates } from "@/lib/data/progress/rules";
+import { draftSquares, fillFromVersion, placeSwitches, portionMarks, setPlaceState } from "./draft-words-switch";
 import type { EditSegment } from "./edit-types";
-import { editSegment, editShowData } from "./test-objects";
+import { editSegment, editSegmentDetails, editShowData } from "./test-objects";
 
 // HSA-534: the words-sung switch writes the row's portion (item 190). Invented data only.
 
@@ -103,5 +104,42 @@ describe("the words-sung switch", () => {
     const base = open({ portion: [{ id: 50, rev: 1, position: 1, passage: CHORUS, notHeard: false, pageText: "", publicMark: true }, { id: 51, rev: 1, position: 2, passage: VERSE_1, notHeard: false, pageText: "", publicMark: true }] });
     expect(placeSwitches(row(base), [VERSE_1, CHORUS])).toBeNull();
     expect(setPlaceState(base, SEG, [VERSE_1, CHORUS], 0, "notSung")).toBe(base);
+  });
+});
+
+describe("the squares of a song's performance (HSA-535)", () => {
+  /** The stored portion as the song's list reads it: each entry's passage and its not-heard mark, in order. */
+  const stored = (entries: Array<{ passage: { id: number; label: string }; notHeard: boolean }>) => entries.map((entry) => ({ passageId: entry.passage.id, notHeard: entry.notHeard }));
+  const entry = (id: number, position: number, passage: { id: number; label: string }, notHeard = false) => ({ id, rev: 1, position, passage, notHeard, pageText: "", publicMark: true });
+  const places = PLACES.map((place) => ({ passageId: place.id }));
+
+  it("read the same states as the panel's switches: both lay the portion on the places with one rule", () => {
+    const portion = [entry(50, 1, VERSE_1, true), entry(51, 2, VERSE_2)];
+    const base = open({ portion });
+    expect(placeStates(places, stored(portion))).toEqual(states(base));
+    expect(placeStates(places, stored(portion))).toEqual(["notHeard", "notSung", "sung", "notSung"]);
+    // After a switch, the draft's own portion reads the same through the rule.
+    const changed = setPlaceState(base, SEG, PLACES, 3, "sung");
+    expect(placeStates(places, portionMarks(row(changed)))).toEqual(states(changed));
+  });
+
+  it("read the draft's own portion for the open row, and say when the draft names another words version", () => {
+    const portion = [entry(50, 1, VERSE_1, true)];
+    const base = open({ portion, details: { ...editSegmentDetails(), wordsVersion: { id: 3, label: "Standard version" } } });
+    const version = { id: 3, places: PLACES.map((place) => place.id) };
+    expect(draftSquares(row(open({ portion })), version)).toBeNull();
+    const changed = setPlaceState(base, SEG, PLACES, 2, "sung");
+    expect(draftSquares(row(changed), version)).toEqual(states(changed));
+    expect(draftSquares(row(changed), { ...version, id: version.id + 1 })).toBe("new version");
+    expect(draftSquares(row(changed), null)).toBe("new version");
+  });
+
+  it("are none when the portion leaves the version's order or repeats a passage, where the panel shows the ordered list", () => {
+    const portion = [entry(50, 1, CHORUS), entry(51, 2, VERSE_1, true)];
+    expect(placeSwitches(row(open({ portion })), [VERSE_1, CHORUS])).toBeNull();
+    expect(placeStates([VERSE_1, CHORUS].map((place) => ({ passageId: place.id })), stored(portion))).toBeNull();
+    // A chorus sung twice where the version has it once.
+    const repeated = [entry(50, 1, VERSE_1), entry(51, 2, CHORUS), entry(52, 3, CHORUS)];
+    expect(placeStates([VERSE_1, CHORUS].map((place) => ({ passageId: place.id })), stored(repeated))).toBeNull();
   });
 });

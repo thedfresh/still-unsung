@@ -6,7 +6,7 @@ import type { WorkEditData } from "@/lib/works/edit-types";
 export function ReadOnlySection({ data }: { data: WorkEditData }) {
   return (
     <FactsSection data={data} record="work">
-      <ShowsLink count={data.playedAtShows} href={data.playedAtHref} />
+      <ShowsLink count={data.playedAt.shows} href={data.playedAtHref} />
       <FactList label="Part of" items={data.partOf.map((suite) => suite.label)} empty="Not part of a suite." />
       {data.suiteStructure ? (
         <FactList

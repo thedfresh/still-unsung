@@ -91,10 +91,11 @@ export interface WorkEditData extends PanelData {
   suiteParts: SuitePartFact[];
   /** The suites this work is a part of. */
   partOf: Choice[];
-  /** How many shows played the work, and the address of the list of those shows. */
-  playedAtShows: number;
+  /** The shows of the work's own page, with the years of the first and last that have a year (`workShowSpan`). */
+  playedAt: { shows: number; first: number | null; last: number | null };
+  /** The address of the Shows index filtered by the work. */
   playedAtHref: string;
-  /** HSA-503: every show with a segment of the work, oldest first; each opens the show's segment panel at the work's row. */
+  /** HSA-535: every segment of the work, oldest show first; each opens its segment panel beside the list. */
   performances: WorkPerformance[];
   /** The public page, or null when readers do not see the record. */
   publicHref: string | null;

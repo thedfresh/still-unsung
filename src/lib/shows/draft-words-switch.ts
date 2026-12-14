@@ -1,4 +1,4 @@
-import { placeMarks, type PassageState } from "@/lib/data/progress/rules";
+import { placeMarks, placeStates, type PassageState, type PerformanceSquares } from "@/lib/data/progress/rules";
 import type { DraftDoc, DraftSegment } from "./draft";
 import { addEntry, keepEntry, leaveOut, liveEntries, lyricsOf, moveEntryTo, setNotHeard, storedPassage, type DraftPortionEntry } from "./draft-lyrics";
 import { segmentOf, withSegment } from "./draft-segment";
@@ -21,12 +21,32 @@ export interface PlaceSwitch {
 /** The stored passage an entry covers; null for a passage this draft makes. */
 const passageIdOf = (entry: DraftPortionEntry): number | null => (entry.passage.ref.startsWith("p-") ? Number(entry.passage.ref.slice(2)) : null);
 
+/**
+ * The row's portion as the rules read it (`placeMarks`, `placeStates`): each live entry's passage,
+ * its not-heard mark and the place the switch gave it. A song's performance list reads the stored
+ * portion the same way (HSA-535).
+ */
+export const portionMarks = (segment: DraftSegment) => liveEntries(segment).map((entry) => ({ passageId: passageIdOf(entry), notHeard: entry.notHeard === true, place: entry.place }));
+
+/**
+ * The squares of a row of a song's performance list as the show's draft has them (HSA-535), so
+ * the open performance's row shows what its switches show before a save. `version` is the stored
+ * words version with its places. "new version" when the draft names another words version, whose
+ * places the list does not have.
+ */
+export function draftSquares(segment: DraftSegment, version: { id: number; places: readonly number[] } | null): PerformanceSquares | "new version" {
+  const chosen = segment.values.wordsVersion;
+  if (!chosen) return null;
+  if (!version || version.id !== chosen.id) return "new version";
+  return placeStates(version.places.map((passageId) => ({ passageId })), portionMarks(segment)) ?? "order";
+}
+
 /** The switches of a row, one per place of its words version; null when its portion does not follow the version's order. */
 export function placeSwitches(segment: DraftSegment, places: readonly EditChoice[]): PlaceSwitch[] | null {
   const live = liveEntries(segment);
   const marks = placeMarks(
     places.map((place) => ({ passageId: place.id })),
-    live.map((entry) => ({ passageId: passageIdOf(entry), notHeard: entry.notHeard === true, place: entry.place })),
+    portionMarks(segment),
   );
   return marks && marks.map((mark, at) => ({ place: places[at], state: mark.state, entryKey: mark.entry === null ? null : live[mark.entry].key }));
 }
