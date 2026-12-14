@@ -17,25 +17,28 @@ async function signInAsCurator(context: BrowserContext, baseURL: string | undefi
 }
 
 test.describe("public show page", () => {
-  test("the Compact, Complete and Sources views pass checkPage at both widths, each with the canonical link to the plain address", async ({ page, context, baseURL }) => {
-    await signInAsCurator(context, baseURL);
-    const fixture = await seedPublicShow();
-    for (const view of ["", "?view=complete", "?view=sources"]) {
+  // One test per view: checkPage scans each at four widths, and three views in one test do not fit
+  // the 15 s limit (docs/TESTING.md → Speed).
+  for (const [name, view] of [["Compact", ""], ["Complete", "?view=complete"], ["Sources", "?view=sources"]] as const) {
+    test(`the ${name} view passes checkPage at every width, with the canonical link to the plain address`, async ({ page, context, baseURL }) => {
+      await signInAsCurator(context, baseURL);
+      const fixture = await seedPublicShow();
       await page.goto(`/shows/${fixture.slug}${view}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("link", { name: { "": "Compact", "?view=complete": "Complete", "?view=sources": "Sources" }[view], exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
       const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
       expect(new URL(canonical!).pathname + new URL(canonical!).search).toBe(`/shows/${fixture.slug}`);
       await checkPage(page, `/shows/${fixture.slug}${view}`);
-    }
-  });
+    });
+  }
 
   test("the Compact view has no song numbers, and the Complete view keeps them", async ({ page }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);
     const setlist = page.locator('section[aria-labelledby="setlist"]');
     await expect(setlist).toBeVisible();
-    expect(await setlist.innerText()).not.toMatch(/\b\d+\.\s*\S/);
+    // A song number starts its line. A note's random tag can end in digits and a full stop (HSA-542).
+    expect(await setlist.innerText()).not.toMatch(/^\s*\d+\.\s*\S/m);
     await page.goto(`/shows/${fixture.slug}?view=complete`);
     await expect(page.locator('section[aria-labelledby="setlist"]')).toContainText(/1\.\s*Alpha/);
   });
@@ -238,30 +241,11 @@ test.describe("public show page", () => {
     await expect(hero).not.toContainText("Complete setlist");
   });
 
-  test("a song Hunter sat out stays in its place in grey with its footnote; a set he sat out is grey with no footnote per row; axe is clean (HSA-400)", async ({ page }) => {
-    const tag = randomBytes(4).toString("hex");
-    const hunter = await hunterId();
-    const song = await songWorkKind();
-    const work = async (title: string) => {
-      const id = await entity("WORK");
-      await row("works", ["id", "title", "slug", "workKindId"], [id, `${title} ${tag}`, `test-${title.toLowerCase()}-${tag}`, song]);
-      return `${title} ${tag}`;
-    };
-    const [kept, satOut, setSong] = [await work("Kept"), await work("Sat Out"), await work("Set Song")];
-    const workId = async (title: string) => (await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [title]))[0].id;
-    const date = await freeDate();
-    const slug = `sat-out-${tag}`;
-    const showId = await addShow({ slug, ...date });
-    const first = await addSet(showId, await testSetType(tag), 1);
-    await addSegment(first, "a", { workId: await workId(kept) });
-    const satOutId = await addSegment(first, "b", { workId: await workId(satOut) });
-    const absent = async (level: "segmentId" | "setId", id: number) => row("lineup_entries", ["id", "personId", level, "absent"], [await entity("LINEUP_ENTRY"), hunter, id, true]);
-    await absent("segmentId", satOutId);
-    const second = await addSet(showId, await testSetType(`${tag}b`), 2);
-    const setSongId = await addSegment(second, "a", { workId: await workId(setSong) });
-    await absent("setId", second);
+  // HSA-400, in two tests: each checkPage scans at four widths, and two in one test do not fit the
+  // 15 s limit (docs/TESTING.md → Speed).
+  test("Compact: a song Hunter sat out stays in its place in grey with its footnote; a set he sat out is grey; axe is clean (HSA-400)", async ({ page }) => {
+    const { slug, satOutId, kept, satOut, setSong } = await seedSatOut();
     const MUTED = "rgb(107, 114, 128)";
-
     await page.goto(`/shows/${slug}`);
     const setlist = page.locator('section[aria-labelledby="setlist"]');
     await expect(setlist).toContainText(new RegExp(`${kept}, ${satOut}`));
@@ -271,7 +255,10 @@ test.describe("public show page", () => {
     await expect(setlist.getByRole("link", { name: setSong, exact: true })).toHaveCSS("color", MUTED);
     await expect(page.locator("[data-sat-out-line]")).toHaveText(`Hunter did not perform on: ${satOut}.`);
     await checkPage(page, `/shows/${slug}`);
+  });
 
+  test("Complete: a song Hunter sat out is grey with its note; a set he sat out is grey with no note per row; axe is clean (HSA-400)", async ({ page }) => {
+    const { slug, satOutId, setSongId } = await seedSatOut();
     await page.goto(`/shows/${slug}?view=complete`);
     const satOutRow = page.locator(`tr#segment-${satOutId}`);
     await expect(satOutRow).toHaveAttribute("data-muted", "true");
@@ -282,6 +269,35 @@ test.describe("public show page", () => {
     await checkPage(page, `/shows/${slug}?view=complete`);
   });
 });
+
+/**
+ * An invented show where Hunter sat out one song of the first set ("Sat Out") and the whole second
+ * set ("Set Song"). "Kept" is the song he played.
+ */
+async function seedSatOut() {
+  const tag = randomBytes(4).toString("hex");
+  const hunter = await hunterId();
+  const song = await songWorkKind();
+  const work = async (title: string) => {
+    const id = await entity("WORK");
+    await row("works", ["id", "title", "slug", "workKindId"], [id, `${title} ${tag}`, `test-${title.toLowerCase()}-${tag}`, song]);
+    return `${title} ${tag}`;
+  };
+  const [kept, satOut, setSong] = [await work("Kept"), await work("Sat Out"), await work("Set Song")];
+  const workId = async (title: string) => (await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [title]))[0].id;
+  const date = await freeDate();
+  const slug = `sat-out-${tag}`;
+  const showId = await addShow({ slug, ...date });
+  const first = await addSet(showId, await testSetType(tag), 1);
+  await addSegment(first, "a", { workId: await workId(kept) });
+  const satOutId = await addSegment(first, "b", { workId: await workId(satOut) });
+  const absent = async (level: "segmentId" | "setId", id: number) => row("lineup_entries", ["id", "personId", level, "absent"], [await entity("LINEUP_ENTRY"), hunter, id, true]);
+  await absent("segmentId", satOutId);
+  const second = await addSet(showId, await testSetType(`${tag}b`), 2);
+  const setSongId = await addSegment(second, "a", { workId: await workId(setSong) });
+  await absent("setId", second);
+  return { slug, satOutId, setSongId, kept, satOut, setSong };
+}
 
 /** Robert Hunter's person record by his key, made once when the database has none. */
 async function hunterId(): Promise<number> {

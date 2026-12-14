@@ -6,14 +6,21 @@ import { checkPage } from "../support/public-page";
 // The test that sets its own widths is in public-bands.desktop.spec.ts.
 test.describe("public band and people pages", () => {
 
-  test("the band and people pages have no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
-    const fixture = await seedPublicBands();
-    for (const path of [`/bands/${fixture.slugs.bandA}`, `/people/${fixture.slugs.jane}`, `/people/${fixture.slugs.gus}`]) {
+  // One test per page: checkPage scans each at four widths, and several pages in one test do not
+  // fit the 15 s limit (docs/TESTING.md → Speed). The band page's test below checks the band page.
+  type Slugs = Awaited<ReturnType<typeof seedPublicBands>>["slugs"];
+  const PAGES = [
+    ["page of a member", (slugs: Slugs) => `/people/${slugs.jane}`],
+    ["page of a guest", (slugs: Slugs) => `/people/${slugs.gus}`],
+  ] as const;
+  for (const [name, pathOf] of PAGES) {
+    test(`the ${name} has no WCAG 2.2 AA violations and no sideways scroll`, async ({ page }) => {
+      const path = pathOf((await seedPublicBands()).slugs);
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await checkPage(page, path);
-    }
-  });
+    });
+  }
 
   test("a band page has its tiles, its members and its shows by year as cards", async ({ page }) => {
     const fixture = await seedPublicBands();
