@@ -51,7 +51,9 @@ export async function AdminShell({ title, wide = false, list, side, paned = fals
       {bare ? (
         children
       ) : wide ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6 split:relative split:overflow-hidden">{children}</div>
+        // From 900 px the columns scroll on their own and run to the card's lower edge: no padding
+        // below them, so the sand around the card (HSA-525) costs the show's setlist no row.
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6 split:relative split:overflow-hidden split:pb-0">{children}</div>
       ) : (
         <div className="flex flex-col gap-6 px-4 py-6 sm:px-8 split:py-5">
           <PageHeader title={title} />
