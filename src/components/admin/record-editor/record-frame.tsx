@@ -63,6 +63,9 @@ interface Props {
   children: ReactNode;
 }
 
+/** Why the header's links wait: Back, previous and next. */
+const UNSAVED_WAITS = "Save or discard your changes first.";
+
 /** Open the group that holds an element and bring the element into view, once the group has drawn. */
 function revealById(id: string) {
   const target = document.getElementById(id);
@@ -110,10 +113,11 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
         editing={id !== undefined}
         stripe={head.stripe}
         pills={head.pills}
+        waits={unsaved ? UNSAVED_WAITS : null}
         tools={head.lyricsHref && id !== undefined ? <WorkSwitch workHref={`${head.listPath}/${id}`} lyricsHref={head.lyricsHref} current="work" /> : null}
         steps={
           head.steps && head.navNoun
-            ? { ...head.steps, label: stepsLabel(head.listPath), noun: head.navNoun, waits: unsaved ? "Save or discard your changes first." : null }
+            ? { ...head.steps, label: stepsLabel(head.listPath), noun: head.navNoun, waits: unsaved ? UNSAVED_WAITS : null }
             : null
         }
         menu={menu}

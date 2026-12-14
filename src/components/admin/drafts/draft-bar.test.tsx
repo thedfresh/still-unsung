@@ -47,6 +47,13 @@ describe("the count", () => {
     expect((screen.getByRole("button", { name: "Discard" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("turns Discard off when it would drop nothing: the lyric page with changes only on its show (HSA-517)", () => {
+    bar({ count: 2, discardLabel: "Discard the lyric changes", discardable: false });
+    expect((screen.getByRole("button", { name: "Discard the lyric changes" }) as HTMLButtonElement).disabled).toBe(true);
+    // The show's changes still save from the page.
+    expect((screen.getByRole("button", { name: "Review and save" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("says Some unsaved changes for a credit that builds no edit yet, and keeps Discard and Review on", () => {
     bar({ count: 0, unsaved: true });
     expect(countLine()).toBe("Some unsaved changes");

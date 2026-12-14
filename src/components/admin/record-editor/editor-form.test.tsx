@@ -108,6 +108,14 @@ describe("the header of a record", () => {
     expect(within(screen.getByRole("navigation", { name: "Work or lyrics" })).getByRole("link", { name: "Lyrics" }).getAttribute("href")).toBe("/admin/works/12/lyrics");
   });
 
+  it("makes Back to the list wait while the draft has unsaved changes, as previous and next do (HSA-517)", () => {
+    form({ draft: { unsaved: true } });
+    const back = screen.getByRole("link", { name: "Back to Songs" });
+    expect(back.getAttribute("aria-disabled")).toBe("true");
+    expect(back.getAttribute("href")).toBeNull();
+    expect(back.getAttribute("title")).toBe("Save or discard your changes before you go back.");
+  });
+
   it("has no jump bar (HSA-517): the groups are the way through the record", () => {
     form();
     expect(screen.queryByRole("navigation", { name: "Sections of this record" })).toBeNull();

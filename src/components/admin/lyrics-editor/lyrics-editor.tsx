@@ -15,7 +15,7 @@ import { DISPLAY_CHANGE_KEY, ROWS_KEEP_THEIR_VERSION } from "@/lib/lyrics/draft-
 import type { LyricsDoc, LyricsEditData } from "@/lib/lyrics/draft";
 import { declareVariant, variantVersionChoices } from "@/lib/lyrics/draft-variants";
 import { LyricsHeader } from "./lyrics-header";
-import { LyricsRail, type LyricsRailTab } from "./lyrics-rail";
+import { LyricsHistory, WhereItVariedGroup } from "./where-it-varied";
 import { usePromotion } from "./promote-flow";
 import { PassageList } from "./passage-list";
 import { useJoinedLyricsDraft, type JoinedOpen } from "./use-joined-lyrics-draft";
@@ -93,6 +93,8 @@ function LyricsSaveBar({ draft, recent, reviewing, onReview }: { draft: LyricsDr
       onDiscard={draft.discard}
       onReview={onReview}
       discardLabel={draft.joined ? discardDraftWording(true) : undefined}
+      // Opened from a show, Discard drops only this page's changes: with none, it is off (HSA-517).
+      discardable={draft.changes.length > 0}
     />
   );
 }
@@ -174,9 +176,9 @@ function ReviewDrawer({ draft, recent, onBack }: { draft: LyricsDraft; recent: R
 }
 
 /**
- * A work's lyric page (HSA-369). Three columns at 1280 px and wider: the work and its versions on
- * the left, the opened version in the centre, and the rail ("Where it varied", History) on the
- * right; narrower screens stack them. One draft, kept on the server; nothing saves on its own.
+ * A work's lyric page (HSA-369). Two columns at 1024 px and wider: on the left the groups that
+ * start as summaries (HSA-517): the versions, the passages and "Where it varied"; the opened
+ * version on the right. History opens from the ⋯ menu, in the modal. One draft, kept on the server; nothing saves on its own.
  * Review and save shows the server's preview, and Save applies it as one change.
  */
 export function LyricsEditor({ joined = null, ...props }: PageProps & { kept: unknown; joined?: JoinedOpen | null }) {
@@ -219,20 +221,13 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
     draft.closeReview();
     setReviewing(false);
   };
-  const [railTab, setRailTab] = useState<LyricsRailTab>("varied");
+  const [history, setHistory] = useState(false);
 
   return (
-    // The wide admin frame does not scroll the window from 900 px: the page scrolls in its own box. Its foot keeps room for the save bar.
+    // The wide admin frame does not scroll the window from 900 px: the page scrolls in its own box, once. Its foot keeps room for the save bar.
     <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto split:px-1 ${SAVE_BAR_ROOM}`}>
-      <LyricsHeader
-        data={data}
-        draft={draft}
-        steps={steps}
-        onHistory={() => {
-          setRailTab("history");
-          document.querySelector<HTMLElement>("[data-column='rail']")?.scrollIntoView({ block: "start" });
-        }}
-      />
+      <LyricsHeader data={data} draft={draft} steps={steps} onHistory={() => setHistory(true)} />
+      {history ? <LyricsHistory data={data} leave={draft.keep} unsaved={draft.reviewChanges.length > 0} onClose={() => setHistory(false)} /> : null}
       {draft.keepProblem ? <Message tone="error">{draft.keepProblem}</Message> : null}
       <StandaloneDraft draft={draft} />
       {draft.restored ? (
@@ -242,13 +237,22 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
         </Message>
       ) : null}
       {reviewing ? <ReviewDrawer draft={draft} recent={recent} onBack={back} /> : null}
-      <fieldset disabled={locked} className="m-0 grid min-w-0 gap-6 border-0 p-0 xl:grid-cols-[18rem_minmax(0,1fr)_18rem]">
+      <fieldset disabled={locked} className="m-0 grid min-w-0 gap-6 border-0 p-0 lg:grid-cols-[20rem_minmax(0,1fr)]">
         <div className="min-w-0" data-column="versions">
           {/* While a promotion is open, the versions and the passages wait: a change here would move under it. */}
           <fieldset disabled={promotion.panel !== null} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
             <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={promotion.listed === null ? openKey : null} onOpen={setOpenKey} promoted={promotion.listed} />
             <PassageList data={data} draft={draft} marks={marks} locked={locked} onOpenVersion={setOpenKey} />
           </fieldset>
+          {/* The variants and the renditions: a group of the left column, not a side column (HSA-517). */}
+          <WhereItVariedGroup
+            data={data}
+            doc={draft.doc}
+            version={opened}
+            onOpenVariant={setOpenVariant}
+            unsaved={draft.reviewChanges.length > 0}
+            convert={{ evidence: draft.evidence, setEvidence: draft.setEvidence, recent }}
+          />
         </div>
         <div className="min-w-0" data-column="version">
           {/* Keyed by the version: its menu and cite form close when another version opens. */}
@@ -259,19 +263,6 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
           ) : (
             <p className={HINT_CLASS}>Open a version on the left, or add one.</p>
           )}
-        </div>
-        <div className="min-w-0" data-column="rail">
-          <LyricsRail
-            data={data}
-            doc={draft.doc}
-            version={opened}
-            onOpenVariant={setOpenVariant}
-            leave={draft.keep}
-            unsaved={draft.reviewChanges.length > 0}
-            convert={{ evidence: draft.evidence, setEvidence: draft.setEvidence, recent }}
-            tab={railTab}
-            onTab={setRailTab}
-          />
         </div>
       </fieldset>
       <LyricsSaveBar

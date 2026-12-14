@@ -35,6 +35,9 @@ export interface RecordMenu {
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }
 
+/** Why "Back to <list>" waits: its own words, so they never read twice beside the previous and next links' note. */
+const BACK_WAITS = "Save or discard your changes before you go back.";
+
 /** The items of the ⋯ menu, in the one order. */
 export function recordMenuItems(menu: RecordMenu): MenuItem[] {
   const { noun, publicHref } = menu;
@@ -77,6 +80,8 @@ interface Props {
   pills?: string[];
   /** Instead of "Back to <list>": the lyric page opened from a show goes back to the show's row. */
   back?: ReactNode;
+  /** Why "Back to <list>" waits (unsaved changes), when the header has no previous and next links to say it. */
+  waits?: string | null;
   steps?: RecordSteps | null;
   /** Controls of the record between the name and the links: the Work / Lyrics switch, a notice. */
   tools?: ReactNode;
@@ -101,13 +106,14 @@ interface Props {
  * index results; and the one ⋯ menu. It draws in the page, not in the frame's header line, so its
  * links are there as soon as the page is (HSA-496).
  */
-export function RecordHeader({ kind, name, editing = true, stripe, pills = [], back, steps, tools, menu, children, inset = true, compact = false, sticky = false }: Props) {
+export function RecordHeader({ kind, name, editing = true, stripe, pills = [], back, waits, steps, tools, menu, children, inset = true, compact = false, sticky = false }: Props) {
   // In a page that has its own side padding, the header keeps only the room beside the stripe.
   const side = `${inset ? "px-4 sm:px-6" : "pl-3"} ${stripe ?? ""}`;
   const pad = `${inset ? "border-b border-line" : ""} ${side}`;
   const above = (
     <>
-      {back ?? <BackToIndex />}
+      {/* Back waits as the previous and next links do, and keeps the show's draft as they do (HSA-517). */}
+      {back ?? <BackToIndex waits={(waits ?? steps?.waits) ? BACK_WAITS : null} onLeave={steps?.onLeave} />}
       <p className={SMALL_HEADING}>{kind}</p>
       {pills.length > 0 ? (
         <ul aria-label="Facts" className="flex flex-wrap gap-2">
