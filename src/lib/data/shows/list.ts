@@ -3,7 +3,7 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { bandGroup, type BandGroup } from "@/lib/band-group";
 import { bandStripeClass } from "@/lib/band-theme";
-import { orderedShowIds, orderedShowYears } from "@/lib/data/order";
+import { orderedShowIds, orderedShowYears, showsInYearWhere } from "@/lib/data/order";
 import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
 import { hiddenWhere, publicMarkOf } from "@/lib/data/visibility";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
@@ -135,9 +135,10 @@ export async function listShows(
   sort: ShowSort = DEFAULT_SHOW_SORT,
   filter: ShowsFilter = {},
 ): Promise<ShowList> {
-  // The year links offer every year of the other filters, so the year filter is added last.
+  // The year links offer every year of the other filters, so the year filter is added last. A show
+  // that runs into the new year is in both years (the show-order module's `showsInYearWhere`).
   const base: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
-  const where: Prisma.ShowWhereInput = filter.year === undefined ? base : { AND: [base, { dateYear: filter.year }] };
+  const where: Prisma.ShowWhereInput = filter.year === undefined ? base : { AND: [base, showsInYearWhere(filter.year)] };
   const [orderedIds, years] = await Promise.all([sortedIds(db, where, sort), orderedShowYears(db, base)]);
   const total = orderedIds.length;
   const { rows: pageIds, page: current, pages: pageCount } = cutPage(orderedIds, page, SHOWS_PER_PAGE);
