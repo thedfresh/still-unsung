@@ -179,6 +179,14 @@ describe("the show list", () => {
     expect(kindOf("1977-studio-session-test")).toBe("Studio Session");
     expect(kindOf("1977-interview-test")).toBe("Interview");
     expect(kindOf(fixture.shows[2])).toBeNull();
+    // The card of a show that does not count lists its song, with no count (HSA-522).
+    const cardOf = (slug: string) => result.cards.find((card) => card.slug === slug)!;
+    for (const slug of ["1977-studio-session-test", "1977-interview-test"]) {
+      expect(cardOf(slug).counted).toBe(false);
+      expect(cardOf(slug).setlist.sets.flatMap((set) => set.songs.map((song) => song.title))).toEqual([fixture.names.alpha]);
+      expect(cardOf(slug).count.songs).toBe(0);
+    }
+    expect(cardOf(fixture.shows[2]).counted).toBe(true);
     // The song filter finds the play in the studio set; the counted shows do not change.
     expect(await slugsOf({ song: fixture.names.alpha })).toEqual([...shows(2, 4), "1977-studio-session-test", "1977-interview-test"]);
     const counted = new Set(await countedShowIds(db));

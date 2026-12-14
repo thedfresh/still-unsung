@@ -4,7 +4,7 @@ import { showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
-import { countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, playedOrHeardWhere, showThatWasNotWhere } from "./where";
+import { atUncountedShowWhere, countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, PLAYED_EXTENTS, playedOrHeardWhere, showThatWasNotWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -247,4 +247,29 @@ export async function countedIn(db: PrismaClient, showIds: number[]): Promise<Ma
     select: { id: true, extent: true, set: { select: { setType: { select: { includeInStats: true } } } } },
   });
   return new Map(rows.map((row) => [row.id, playedOrHeardMark(row)]));
+}
+
+/**
+ * The marks of a show card's setlist (item 189): the counting marks (`countedIn`), plus, at a show
+ * whose type does not count, how each performed song would read if the show counted. A card lists
+ * those songs, marked as not counted; nothing counts them. `notCounted`: the shows whose type does
+ * not count and that have a song, whose cards say so and carry no song count. One query.
+ */
+export async function cardMarks(db: PrismaClient, showIds: number[]): Promise<{ marks: Map<number, CountingMark>; notCounted: Set<number> }> {
+  const inShows = { set: { showId: { in: showIds } } };
+  const rows = await db.segment.findMany({
+    where: { OR: [playedOrHeardWhere({ showId: { in: showIds } }), allOf(atUncountedShowWhere(), inShows)] },
+    select: { id: true, extent: true, set: { select: { showId: true, setType: { select: { includeInStats: true } }, show: { select: { showType: { select: { includeInStats: true } } } } } } },
+  });
+  const notCounted = new Set<number>();
+  const marks = new Map<number, CountingMark>();
+  for (const row of rows) {
+    const asIfCounted = (PLAYED_EXTENTS as readonly string[]).includes(row.extent) ? "played" : row.extent === "ABORTED" ? "aborted" : "fragment";
+    if (row.set.show.showType.includeInStats) marks.set(row.id, playedOrHeardMark(row));
+    else {
+      marks.set(row.id, asIfCounted);
+      notCounted.add(row.set.showId);
+    }
+  }
+  return { marks, notCounted };
 }

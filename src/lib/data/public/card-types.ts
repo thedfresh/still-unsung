@@ -27,6 +27,8 @@ export interface PublicShowCard {
   statusWords: string | null;
   /** The show type when it is not a public performance (`showTypeNote`): "Studio Session", "Interview". */
   kind: string | null;
+  /** False at a show whose type does not count (item 189): its setlist line is marked as not counted, and `count` is empty. */
+  counted: boolean;
   setlist: CompactSetlist;
   /** The show's count of songs and fragments, by the counting rules (`countSongs`). */
   count: SongCount;
