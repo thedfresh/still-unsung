@@ -2,7 +2,7 @@
 
 import { useContext, useRef } from "react";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
-import { AddRow, CheckField, dropRow, patchRow, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CheckField, DateEndBoxes, dropRow, patchRow, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { PersonField } from "@/components/admin/record-editor/person-field";
@@ -25,16 +25,11 @@ interface Props {
 }
 
 /** One end of a membership: when the person joined or left, as year, month and day, each labelled with the person's name. */
-function DateEnd({ legend, verb, date, parts, onChange }: { legend: string; verb: string; date: DateText; parts: ["year" | "endYear", "month" | "endMonth", "day" | "endDay"]; onChange: (patch: Partial<DateText>) => void }) {
-  const [year, month, day] = parts;
+function DateEnd({ legend, verb, date, end, onChange }: { legend: string; verb: string; date: DateText; end: boolean; onChange: (date: DateText) => void }) {
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
       <legend className="mb-1 text-small font-semibold">{legend}</legend>
-      <div className="grid min-w-0 grid-cols-3 gap-2">
-        <TextField label={`Year ${verb}`} value={date[year]} inputMode="numeric" onChange={(value) => onChange({ [year]: value })} />
-        <TextField label={`Month ${verb}`} value={date[month]} inputMode="numeric" onChange={(value) => onChange({ [month]: value })} />
-        <TextField label={`Day ${verb}`} value={date[day]} inputMode="numeric" onChange={(value) => onChange({ [day]: value })} />
-      </div>
+      <DateEndBoxes date={date} end={end} tag={` ${verb}`} onChange={onChange} />
     </fieldset>
   );
 }
@@ -48,8 +43,8 @@ function MemberFields({ row, name, props, makeNew }: { row: MemberRow; name: str
     <>
       <PersonField label={`Who ${name} is`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
       <div className="grid min-w-0 gap-3 @2xl:grid-cols-2">
-        <DateEnd legend={`When ${name} joined`} verb={`${name} joined`} date={row.date} parts={["year", "month", "day"]} onChange={setDate} />
-        <DateEnd legend={`When ${name} left`} verb={`${name} left`} date={row.date} parts={["endYear", "endMonth", "endDay"]} onChange={setDate} />
+        <DateEnd legend={`When ${name} joined`} verb={`${name} joined`} date={row.date} end={false} onChange={(date) => set({ date })} />
+        <DateEnd legend={`When ${name} left`} verb={`${name} left`} date={row.date} end onChange={(date) => set({ date })} />
       </div>
       <div className="grid min-w-0 items-end gap-3 @2xl:grid-cols-2">
         <TextField label="Joined, as the source words it" value={row.date.asWritten} onChange={(asWritten) => setDate({ asWritten })} hint="For example: spring of 1977." />
