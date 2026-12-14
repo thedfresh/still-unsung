@@ -13,7 +13,7 @@ import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { allOf, hiddenWhere } from "@/lib/data/visibility";
-import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, NO_LIST_FILTER, type EntityKind, type EntitySort, type ListFilter, type SongFacts } from "@/lib/entity-lists";
+import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, NO_LIST_FILTER, placeKindLabel, type EntityKind, type EntitySort, type ListFilter, type SongFacts } from "@/lib/entity-lists";
 import { compareNamedRecords } from "@/lib/order/names";
 
 export type { EntityRow } from "@/lib/data/entity-facts";
@@ -257,11 +257,9 @@ const DELEGATE = { works: "work", people: "person", bands: "band", places: "plac
 /** The choices of the places list's kind chip: venues first, then the other kinds, all, none. */
 export async function placeTypeOptions(db: PrismaClient = getPrisma()): Promise<Array<{ value: string; label: string }>> {
   const kinds = await db.placeKind.findMany({ orderBy: { position: "asc" }, select: { name: true } });
-  const plural = (name: string) => (name.endsWith("y") ? `${name.slice(0, -1)}ies` : `${name}s`);
-  const label = (name: string) => plural(name).replace(/^./, (c) => c.toUpperCase());
   const names = kinds.map((k) => k.name.toLowerCase());
   const ordered = names.includes(DEFAULT_PLACE_TYPE) ? [DEFAULT_PLACE_TYPE, ...names.filter((n) => n !== DEFAULT_PLACE_TYPE)] : names;
-  return [...ordered.map((n) => ({ value: n, label: label(n) })), { value: "all", label: "All places" }, { value: "none", label: "No kind set" }];
+  return [...ordered, "all", "none"].map((value) => ({ value, label: placeKindLabel(value) }));
 }
 
 /** The choices of the sources list's kind chip (HSA-532): every kind (the default), each kind, none. */

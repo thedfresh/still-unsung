@@ -4,7 +4,7 @@ import { CatalogueFrame, useCatalogueRead, type CatalogueRead } from "@/componen
 import { NameCell, PageTextPill, TextCell, YearCell } from "@/components/admin/catalogue/record-cells";
 import type { FilterChip } from "@/components/admin/index/filter-chips";
 import type { GridColumn, GridRow } from "@/components/admin/index/index-grid";
-import type { EntityKind, ListPaneRow } from "@/lib/entity-lists";
+import { kindChoiceFromAddress, type EntityKind, type ListPaneRow } from "@/lib/entity-lists";
 import { PERSON_ROLE_PLURALS, PERSON_ROLES } from "@/lib/people/roles";
 
 /** The kinds on this index; the works have the song list (`SongsIndex`). */
@@ -73,16 +73,17 @@ const FACTS_TINT = "border-kind-facts bg-kind-facts-tint text-kind-facts";
 
 /**
  * The kind chip of the places and sources lists, from the choices the list read gives. Places: a
- * raised choice, venues by default. Sources: a dashed choice, every kind by default, in its tint
- * with ✕ when a kind is chosen. None while the first read runs.
+ * raised choice, venues by default. Sources: a dashed choice, every kind by default. A kind other
+ * than the default is in force: its tint, with ✕ back to the default. While the first read runs,
+ * the kind in the address shows at once (`kindChoiceFromAddress`); the default shows nothing.
  */
-function kindChip({ address, data }: CatalogueRead, dashed: boolean): FilterChip[] {
-  const types = data?.types;
+function kindChip(kind: "places" | "sources", { address, data, query }: CatalogueRead): FilterChip[] {
+  const types = data?.types ?? kindChoiceFromAddress(kind, query.type);
   if (!types) return [];
   const href = (value: string) => address.withParam("type", value === types.defaultValue ? null : value);
   const options = types.options.map((option) => ({ ...option, href: href(option.value) }));
-  const chip: FilterChip = { kind: "choice", key: "type", label: "Kind", value: types.value, options };
-  return [dashed ? { ...chip, tint: FACTS_TINT, clearHref: href(types.defaultValue), dashed } : chip];
+  const chip: FilterChip = { kind: "choice", key: "type", label: "Kind", value: types.value, options, dashed: kind === "sources" };
+  return [types.value === types.defaultValue ? chip : { ...chip, tint: FACTS_TINT, clearHref: href(types.defaultValue) }];
 }
 
 /** The chips of each list (HSA-532). */
@@ -96,8 +97,8 @@ function chipsOf(kind: RecordKind, read: CatalogueRead): FilterChip[] {
     return [role, noPageText];
   }
   if (kind === "bands") return [noPageText];
-  if (kind === "places") return [...kindChip(read, false), noPageText];
-  return [...kindChip(read, true), address.toggle("notCited", "Not cited yet", query.notCited === "1", SOURCES_TINT)];
+  if (kind === "places") return [...kindChip(kind, read), noPageText];
+  return [...kindChip(kind, read), address.toggle("notCited", "Not cited yet", query.notCited === "1", SOURCES_TINT)];
 }
 
 /** The noun of each list's count: "1 person", "3 people". */

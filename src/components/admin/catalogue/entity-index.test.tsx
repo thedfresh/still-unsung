@@ -152,16 +152,32 @@ describe("the places list", () => {
     expect(cellOf("places", hall, "pageText").textContent).toBe("Written");
   });
 
-  it("offers the kinds from a raised chip, venues by default, and the default leaves the address", async () => {
-    data = page([], { types: { ...types, value: "city" } });
-    address = "type=city&q=invented";
+  it("offers the kinds from a raised chip, venues by default", async () => {
+    data = page([], { types });
+    address = "q=invented";
     await shown("places");
     const kind = screen.getByRole("combobox", { name: "Kind" }) as HTMLSelectElement;
     expect([...kind.options].map((option) => option.textContent)).toEqual(["Venues", "Cities", "All places", "No kind set"]);
-    expect(kind.value).toBe("city");
-    fireEvent.change(kind, { target: { value: "venue" } });
-    expect(push).toHaveBeenLastCalledWith("/admin/places?q=invented", { scroll: false });
+    expect(kind.value).toBe("venue");
+    fireEvent.change(kind, { target: { value: "city" } });
+    expect(push).toHaveBeenLastCalledWith("/admin/places?q=invented&type=city", { scroll: false });
+  });
+
+  it("shows a kind other than venues in force, with ✕ back to venues; the default leaves the address", async () => {
+    data = page([], { types: { ...types, value: "city" } });
+    address = "type=city&q=invented";
+    await shown("places");
+    expect(screen.queryByRole("combobox", { name: "Kind" })).toBeNull();
+    expect(chipLink("Clear the filter: Cities")).toBe("/admin/places?q=invented");
     expect(chipLink("No page text")).toBe("/admin/places?type=city&q=invented&noPageText=1");
+  });
+
+  it("shows the kind in the address at once, before the first read ends", () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    address = "type=city";
+    pathname = "/admin/places";
+    render(<EntityIndex kind="places" />);
+    expect(chipLink("Clear the filter: Cities")).toBe("/admin/places");
   });
 });
 
@@ -188,6 +204,14 @@ describe("the sources list", () => {
     await shown("sources");
     expect(chipLink("Clear the filter: Book")).toBe("/admin/sources?q=invented&notCited=1");
     expect(chipLink("Clear the filter: Not cited yet")).toBe("/admin/sources?q=invented&type=book");
+  });
+
+  it("shows the kind in the address at once, before the first read ends", () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    address = "type=tape list";
+    pathname = "/admin/sources";
+    render(<EntityIndex kind="sources" />);
+    expect(chipLink("Clear the filter: Tape list")).toBe("/admin/sources");
   });
 });
 

@@ -154,6 +154,25 @@ export interface RecordFacts {
 /** Places list: venues by default (user, 2026-11-27: cities and states are rarely edited). */
 export const DEFAULT_PLACE_TYPE = "venue";
 
+/** The kind chip's words for a place kind as the address holds it: "Venues", "Cities", "All places", "No kind set". */
+export function placeKindLabel(value: string): string {
+  if (value === "all") return "All places";
+  if (value === "none") return "No kind set";
+  const plural = value.endsWith("y") ? `${value.slice(0, -1)}ies` : `${value}s`;
+  return plural.replace(/^./, (c) => c.toUpperCase());
+}
+
+/**
+ * The kind chip's choice from the address alone, while the list read runs (HSA-532): a kind in
+ * force always shows. The one choice is the kind in the address; the read replaces it with every
+ * kind. A source kind shows as the address writes it, with a capital ("Tape list").
+ */
+export function kindChoiceFromAddress(kind: "places" | "sources", type: string): { options: Array<{ value: string; label: string }>; value: string; defaultValue: string } | null {
+  if (type === "") return null;
+  const label = kind === "places" ? placeKindLabel(type) : type === "none" ? "No kind set" : type.replace(/^./, (c) => c.toUpperCase());
+  return { options: [{ value: type, label }], value: type, defaultValue: kind === "places" ? DEFAULT_PLACE_TYPE : "" };
+}
+
 export const ENTITIES_PER_PAGE = 50;
 
 /** One row of the list pane, as the browser gets it: no dates, only what the row shows. */
