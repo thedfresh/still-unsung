@@ -12,6 +12,7 @@ import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { evidenceOf } from "@/lib/evidence-choice";
 import type { BuiltEdits } from "@/lib/records/edit-values";
+import { countedEdits } from "@/lib/order/row-changes";
 import { RecordFrame, type RecordHead } from "./record-frame";
 import { SaveRefusal } from "./row-more";
 import type { RecordDraft } from "./use-record-draft";
@@ -136,7 +137,7 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
           foot={
             <SaveBar
               place="panel"
-              count={build().edits.length}
+              count={countedEdits(build().edits, draft.base, draft.work)}
               unsaved={draft.unsaved}
               problemCount={problemCount}
               onShowProblems={showNotices}

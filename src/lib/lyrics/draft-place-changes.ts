@@ -140,7 +140,7 @@ export function passageChanges(base: LyricsDoc, work: LyricsDoc, relabels: Reado
     return old && old.label.trim() !== r.to ? [{ ...r, from: old.label.trim() }] : [];
   });
   const labels: Change | null =
-    renames.length === 0 ? null : { key: LABELS_CHANGE_KEY, kind: "changed", title: `Labels: ${relabelWords(renames)}`, lines: [], edits: labelEdits, needs: [], ...(clash !== null && baseOf.has(clash.key) ? clashError : {}) };
+    renames.length === 0 ? null : { key: LABELS_CHANGE_KEY, kind: "changed", title: `Labels: ${relabelWords(renames)}`, lines: [], edits: labelEdits, needs: [], follows: true, ...(clash !== null && baseOf.has(clash.key) ? clashError : {}) };
   const removals = work.passages
     .filter((p) => p.removed && baseOf.has(p.key))
     .map((p): Change => {

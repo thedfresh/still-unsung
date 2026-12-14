@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { moveItem } from "@/lib/order/move-item";
+import { rowChanges } from "@/lib/order/row-changes";
 
 // HSA-504: the one pattern for a list inside a record.
 
@@ -100,6 +103,52 @@ describe("a changed row", () => {
       </RowList>,
     );
     expect(screen.getByText("one").closest("li")!.getAttribute("data-change")).toBe("new");
+  });
+});
+
+/** A list that moves its own rows and marks them from the saved order, as an editor does (HSA-528). */
+function Moving() {
+  const saved = ["one", "two", "three"].map((key) => ({ key }));
+  const [rows, setRows] = useState(saved);
+  return (
+    <RowList changes={(moved) => rowChanges(saved, rows, moved)}>
+      {rows.map((row, index) => (
+        <ListRow key={row.key} rowKey={row.key} name={`row ${index + 1}`} index={index} count={rows.length} onMove={(to) => setRows(moveItem(rows, index, to))}>
+          <span>{row.key}</span>
+        </ListRow>
+      ))}
+    </RowList>
+  );
+}
+
+describe("one move", () => {
+  const marked = () => [...document.querySelectorAll("li[data-change]")].map((row) => `${row.textContent?.replace(/moved.*/, "")}: ${row.getAttribute("data-change")}`);
+
+  it("marks only the row whose ↑ or ↓ was used, not the neighbour it swapped with", () => {
+    render(<Moving />);
+    fireEvent.click(screen.getByRole("button", { name: "Move down row 1" }));
+    expect(marked()).toEqual(["one: moved"]);
+    fireEvent.click(screen.getByRole("button", { name: "Move up row 2" }));
+    expect(marked()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Move up row 2" }));
+    expect(marked()).toEqual(["two: moved"]);
+  });
+
+  it("gives the focus to the other arrow when the row reaches the top or the bottom", () => {
+    render(<Moving />);
+    // A click in a browser focuses the button first.
+    const press = (name: string) => {
+      const button = screen.getByRole("button", { name });
+      button.focus();
+      fireEvent.click(button);
+    };
+    press("Move up row 2");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move down row 1" }));
+    press("Move down row 2");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move up row 3" }));
+    // A step that does not reach an end leaves the focus on the button used.
+    press("Move up row 3");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Move up row 2" }));
   });
 });
 
@@ -204,15 +253,21 @@ function touchDrag(handle: HTMLElement, from: number, to: number, lift = true) {
   if (lift) fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch", clientY: to });
 }
 
+/** Row 3 dragged by touch to the top of the list, still held: the row lifts. */
+function holdRow3AtTop() {
+  const onReorder = vi.fn();
+  ordered(onReorder);
+  layOut();
+  const handle = screen.getByRole("img", { name: "Drag row 3" });
+  touchDrag(handle, 100, 10, false);
+  expect(screen.getByText("three").closest("li")!.className).toContain("shadow-raised");
+  return { onReorder, handle };
+}
+
 describe("the drag", () => {
   it("moves a row dragged up by touch, with the gold line where it drops while it moves", () => {
-    const onReorder = vi.fn();
-    ordered(onReorder);
-    layOut();
-    const handle = screen.getByRole("img", { name: "Drag row 3" });
-    touchDrag(handle, 100, 10, false);
-    // The row lifts, and the gold line is at the top of row 1.
-    expect(screen.getByText("three").closest("li")!.className).toContain("shadow-raised");
+    const { onReorder, handle } = holdRow3AtTop();
+    // The gold line is at the top of row 1.
     expect(screen.getByText("one").closest("li")!.querySelector("[data-testid=drop-line]")).toBeTruthy();
     fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch", clientY: 10 });
     expect(onReorder).toHaveBeenCalledWith(2, 0);
@@ -234,6 +289,15 @@ describe("the drag", () => {
     const handle = screen.getByRole("img", { name: "Drag row 2" });
     touchDrag(handle, 60, 62);
     touchDrag(handle, 60, 50);
+    expect(onReorder).not.toHaveBeenCalled();
+  });
+
+  it("ends as a cancelled drag when the handle loses the pointer, so no row stays lifted", () => {
+    const { onReorder, handle } = holdRow3AtTop();
+    fireEvent.lostPointerCapture(handle, { pointerId: 7, pointerType: "touch" });
+    expect(screen.getByText("three").closest("li")!.className).not.toContain("shadow-raised");
+    expect(document.querySelector("[data-testid=drop-line]")).toBeNull();
+    fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch", clientY: 10 });
     expect(onReorder).not.toHaveBeenCalled();
   });
 

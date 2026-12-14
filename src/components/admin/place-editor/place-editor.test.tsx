@@ -88,15 +88,15 @@ describe("the names of a place", () => {
     expect(screen.getByRole("dialog", { name: /^Cite .*name 2$/ })).toBeTruthy();
   });
 
-  it("moves a name up with ↑, the moved rows turn green, and the latest-name mark follows the new last name", () => {
+  it("moves a name up with ↑, only the moved row turns green, and the latest-name mark follows the new last name", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Move up name 3" }));
     expect((screen.getByRole("textbox", { name: "Name 2" }) as HTMLInputElement).value).toBe("Invented Dome");
     expect((screen.getByRole("textbox", { name: "Name 3" }) as HTMLInputElement).value).toBe("Invented Arena");
     const row = (name: string) => screen.getByRole("textbox", { name }).closest("li")!;
-    // The two names that swapped places are moved; name 1 kept its place.
+    // Only the name whose ↑ was used is moved (HSA-528 review): the name it passed only shifted.
     expect(row("Name 2").getAttribute("data-change")).toBe("moved");
-    expect(row("Name 3").getAttribute("data-change")).toBe("moved");
+    expect(row("Name 3").getAttribute("data-change")).toBeNull();
     expect(row("Name 1").getAttribute("data-change")).toBeNull();
     expect(row("Name 3").textContent).toContain("Latest name");
     // Moved back, the list is as saved: no row is green.

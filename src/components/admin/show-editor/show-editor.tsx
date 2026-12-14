@@ -104,7 +104,7 @@ function KeptNote({ draft, count }: { draft: ReturnType<typeof useShowDraft>; co
 
 /** The draft's count, evidence, Discard and Review and save, in the frame's save bar (HSA-451). */
 function DraftSaveBar({ draft, recent, drawerRef }: { draft: ReturnType<typeof useShowDraft>; recent: RecentEvidence[]; drawerRef: RefObject<HTMLDivElement | null> }) {
-  const count = draft.changes.length;
+  const count = draft.count;
   const { problems, conflicts } = drawerProblems(draft);
   const problemCount = problems.length + conflicts.length + (draft.draftProblem ? 1 : 0);
   // The problems open in the header's drawer, which scrolls away from the bar: the bar says so and leads there.
@@ -191,7 +191,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
       return mine;
     },
   }));
-  const count = draft.changes.length;
+  const count = draft.count;
   // The History drawer (HSA-517). Open, the focus goes to its first control; closed, back to the Show ⋯ menu.
   const [historyOpen, setHistoryOpen] = useState(false);
   const [madeNew] = useState<EditorApi["madeNew"]>(() => ({ people: [], sources: [] }));
@@ -231,7 +231,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
   // A closed group of the show's facts compares its part of the draft with the show as read (HSA-517).
   const groupDraft = useGroupDraft(draft.base, draft.doc);
   return (
-    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
+    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, onlyMoved: draft.onlyMoved, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
       {/* The pane's own width, not the window's, sets the columns (HSA-451). The inner box scrolls when the pane is short and the columns stack. Its foot keeps room for the save bar: 64 px beside the columns, more when the bar wraps on a phone. */}
       <div className="show-editor @container flex flex-col split:min-h-0 split:flex-1">
         <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto @split:gap-0 @split:overflow-visible pb-40 @split:pb-16`}>

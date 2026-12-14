@@ -4,7 +4,7 @@ import type { SyntheticEvent } from "react";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { newKey } from "@/lib/shows/draft";
 import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow, type Destination } from "@/lib/shows/draft-moves";
-import { HANDLE, MOVE_BUTTON } from "@/components/admin/ui/list-row";
+import { HANDLE, MoveButtons } from "@/components/admin/ui/list-row";
 import { usePointerDrag, type DropAt } from "@/components/admin/ui/pointer-drag";
 import { addBlankRow, chooseTalk, toggleSegue } from "@/lib/shows/draft-rows";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
@@ -118,12 +118,8 @@ export function RowTail({ segment, setKey, name, selected, onCite }: { segment: 
           <span aria-hidden="true">→ segue</span>
         </button>
       ) : null}
-      <button type="button" className={MOVE_BUTTON} disabled={pending || !canStep(doc, segment.key, -1)} aria-label={`Move up ${name}`} onFocus={keep} onClick={(event) => (keep(event), step(-1))}>
-        <span aria-hidden="true">↑</span>
-      </button>
-      <button type="button" className={MOVE_BUTTON} disabled={pending || !canStep(doc, segment.key, 1)} aria-label={`Move down ${name}`} onFocus={keep} onClick={(event) => (keep(event), step(1))}>
-        <span aria-hidden="true">↓</span>
-      </button>
+      {/* At the top or the bottom of the setlist the button used is disabled: the other arrow takes the focus. */}
+      <MoveButtons name={name} canUp={!pending && canStep(doc, segment.key, -1)} canDown={!pending && canStep(doc, segment.key, 1)} onStep={step} keep={keep} />
       {selected ? <RowMenu segment={segment} setKey={setKey} name={name} onCite={onCite} /> : null}
     </>
   );

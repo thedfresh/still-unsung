@@ -184,12 +184,12 @@ export function VersionPlaces(props: VersionProps) {
   const { draft, version, locked } = props;
   const count = version.places.length;
   // The save renumbers every place after a move, so a place's mark says "changed" for each one. The
-  // list compares with the version as the draft read it instead: only the places that moved are green.
+  // list compares with the version as the draft read it instead: only the place that moved is green.
   const saved = draft.base.versions.find((v) => v.key === version.key)?.places ?? [];
   return (
     <div className="flex flex-col gap-1">
       {count === 0 ? <p className={HINT_CLASS}>No places yet.</p> : null}
-      <RowList label={`Places of ${versionName(version)}`} changes={rowChanges(saved, version.places)} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
+      <RowList label={`Places of ${versionName(version)}`} changes={(moved) => rowChanges(saved, version.places, moved)} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
         {version.places.map((place, i) => (
           <PlaceRow key={place.key} {...props} place={place} number={i + 1} count={count} />
         ))}

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import type { ChangeKind } from "@/lib/changes/draft-change";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import type { RowChange } from "@/lib/order/row-changes";
@@ -46,24 +46,34 @@ interface ReorderState {
 }
 const Reorder = createContext<ReorderState | null>(null);
 const Changes = createContext<ReadonlyMap<string, RowMark> | undefined>(undefined);
+/** Tells the list which row the user moved by its ↑, ↓, handle or Alt+↑/↓. */
+const MovedByHand = createContext<(key: string) => void>(() => {});
+
+/** The changed rows of a list, or a function of the row the user moved last, so a swap marks that row. */
+export type ListChanges = ReadonlyMap<string, RowMark> | ((moved: ReadonlySet<string>) => ReadonlyMap<string, RowMark>);
 
 /**
  * A list of rows. `onReorder` turns on the drag handle. `changes` names the rows that differ from
- * the saved record, by row key, read from the draft.
+ * the saved record, by row key, read from the draft. As a function, it gets the row the user moved
+ * last: the draft alone cannot tell ↑ on one row from ↓ on its neighbour.
  */
-export function RowList({ children, onReorder, label, changes }: { children: ReactNode; onReorder?: (from: number, to: number) => void; label?: string; changes?: ReadonlyMap<string, RowMark> }) {
+export function RowList({ children, onReorder, label, changes }: { children: ReactNode; onReorder?: (from: number, to: number) => void; label?: string; changes?: ListChanges }) {
   const [open, setOpen] = useState<string | null>(null);
   const [drag, setDrag] = useState<ReorderState["drag"]>(null);
+  const [byHand, setByHand] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const rows = (without: number) => [...(list.current?.querySelectorAll<HTMLElement>(":scope > li[data-row-index]") ?? [])].filter((row) => row.dataset.rowIndex !== String(without));
+  const marks = typeof changes === "function" ? changes(new Set(byHand === null ? [] : [byHand])) : changes;
   return (
     <OpenRow.Provider value={{ open, setOpen }}>
       <Reorder.Provider value={onReorder ? { move: onReorder, drag, setDrag, rows } : null}>
-        <Changes.Provider value={changes}>
+        <MovedByHand.Provider value={setByHand}>
+        <Changes.Provider value={marks}>
           <ul ref={list} aria-label={label} className="flex flex-col gap-3">
             <LabelsLeft value={false}>{children}</LabelsLeft>
           </ul>
         </Changes.Provider>
+        </MovedByHand.Provider>
       </Reorder.Provider>
     </OpenRow.Provider>
   );
@@ -91,6 +101,49 @@ export function ChangeDot({ mark }: { mark: RowMark | undefined }) {
 /** The ↑ and ↓ buttons of an ordered row: 44 × 40 px, the size a finger needs (HSA-528). */
 export const MOVE_BUTTON =
   "inline-flex h-10 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-paper text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-ink";
+
+/**
+ * A row's ↑ and ↓ buttons (HSA-528), in the shared list and the setlist. After the render that
+ * moved the row, the button used takes the focus again. When the move took the row to the top or
+ * the bottom and that button is now disabled, the other arrow takes it: the focus never falls
+ * back to the page. `keep` runs first on a click and on the focus (the setlist keeps the row unselected).
+ */
+export function MoveButtons({ name, canUp, canDown, onStep, keep }: { name: string; canUp: boolean; canDown: boolean; onStep: (direction: -1 | 1) => void; keep?: (event: SyntheticEvent) => void }) {
+  const up = useRef<HTMLButtonElement>(null);
+  const down = useRef<HTMLButtonElement>(null);
+  const used = useRef<HTMLButtonElement | null>(null);
+  // The move may land in a later render than the click, and both arrows wait while a draft is busy:
+  // the check runs each time an arrow turns on or off, until the other arrow can take the focus.
+  // It stops when the focus went to another control, so it never takes the focus from it.
+  useEffect(() => {
+    const first = used.current;
+    if (!first) return;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body && active !== up.current && active !== down.current) {
+      used.current = null;
+      return;
+    }
+    const other = first === up.current ? down.current : up.current;
+    if (!first.disabled || !other || other.disabled) return;
+    used.current = null;
+    other.focus();
+  }, [canUp, canDown]);
+  const press = (event: SyntheticEvent, direction: -1 | 1) => {
+    keep?.(event);
+    used.current = event.currentTarget as HTMLButtonElement;
+    onStep(direction);
+  };
+  return (
+    <>
+      <button ref={up} type="button" className={MOVE_BUTTON} aria-label={`Move up ${name}`} disabled={!canUp} onFocus={keep} onClick={(event) => press(event, -1)}>
+        <span aria-hidden="true">↑</span>
+      </button>
+      <button ref={down} type="button" className={MOVE_BUTTON} aria-label={`Move down ${name}`} disabled={!canDown} onFocus={keep} onClick={(event) => press(event, 1)}>
+        <span aria-hidden="true">↓</span>
+      </button>
+    </>
+  );
+}
 
 /**
  * The 3 px gold line where a dragged row drops: in the gap above or below the row it drops beside.
@@ -150,15 +203,23 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
   const listChanges = useContext(Changes);
+  const movedByHand = useContext(MovedByHand);
   const mark = change ?? listChanges?.get(rowKey);
   const detailsId = useId();
+  /** Move this row by hand: the list marks it, not the neighbour it swapped with. */
+  const moveTo = (to: number) => {
+    movedByHand(rowKey);
+    onMove?.(to);
+  };
   const drag = usePointerDrag({
     disabled: disabled || !reorder,
     rows: () => reorder?.rows(index) ?? [],
     onStep: (step) => reorder?.setDrag(step && { from: index, dy: step.dy, over: step.over && { index: Number(step.over.element.dataset.rowIndex), side: step.over.side } }),
     onDrop: (at) => {
       const to = dropIndex(index, Number(at.element.dataset.rowIndex), at.side);
-      if (to !== index) reorder?.move(index, to);
+      if (to === index) return;
+      movedByHand(rowKey);
+      reorder?.move(index, to);
     },
   });
   const lifted = reorder?.drag?.from === index ? reorder.drag : null;
@@ -204,7 +265,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
     if (event.target !== summaryButton.current && event.target !== handle.current) return;
     event.preventDefault();
     const to = event.key === "ArrowUp" ? index - 1 : index + 1;
-    if (to >= 0 && to < count) onMove(to);
+    if (to >= 0 && to < count) moveTo(to);
   }
 
   return (
@@ -235,16 +296,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
         {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={mark} />}
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
-        {onMove ? (
-          <>
-            <button type="button" className={MOVE_BUTTON} aria-label={`Move up ${name}`} disabled={disabled || index === 0} onClick={() => onMove(index - 1)}>
-              <span aria-hidden="true">↑</span>
-            </button>
-            <button type="button" className={MOVE_BUTTON} aria-label={`Move down ${name}`} disabled={disabled || index >= count - 1} onClick={() => onMove(index + 1)}>
-              <span aria-hidden="true">↓</span>
-            </button>
-          </>
-        ) : null}
+        {onMove ? <MoveButtons name={name} canUp={!disabled && index > 0} canDown={!disabled && index < count - 1} onStep={(direction) => moveTo(index + direction)} /> : null}
         {items.length > 0 ? <MoreMenu name={name} items={items} disabled={disabled} buttonRef={record.button} /> : null}
       </span>
       {details ? (

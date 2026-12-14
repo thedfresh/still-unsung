@@ -36,6 +36,12 @@ export interface Change {
   needs: string[];
   /** A problem that stops this change from saving, in words. */
   error?: string;
+  /**
+   * True for a change the code makes only because of the user's other changes (the passage labels
+   * proposed after a move, HSA-528): the review lists it and the save writes it, but the save
+   * bar's count leaves it out (`countedChanges`).
+   */
+  follows?: true;
 }
 
 /** The lines whose before and after differ. */

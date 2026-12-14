@@ -80,11 +80,12 @@ const SavedDraft = createContext<unknown>(undefined);
 
 /**
  * The changed rows of one list of a record editor's draft (HSA-528): `rowChanges` between the
- * list as saved and the list now. `pick` takes the list from a draft.
+ * list as saved and the list now. `pick` takes the list from a draft. The shared list passes the
+ * row the user moved, so a swap marks that row (`RowList`'s `changes`).
  */
-export function useRowChanges<D, T extends { key: string; removed?: boolean }>(draft: D, pick: (draft: D) => readonly T[]): Map<string, RowChange> {
+export function useRowChanges<D, T extends { key: string; removed?: boolean }>(draft: D, pick: (draft: D) => readonly T[]): (moved: ReadonlySet<string>) => Map<string, RowChange> {
   const saved = useSavedDraft<D>();
-  return saved === undefined ? new Map() : rowChanges(pick(saved), pick(draft));
+  return (moved) => (saved === undefined ? new Map() : rowChanges(pick(saved), pick(draft), moved));
 }
 
 /** The same for a list whose rows have no key (a work's other names, a text list): a row is keyed by its index. */

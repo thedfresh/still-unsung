@@ -72,7 +72,7 @@ function RowNumber({ number, name, selected, onOpen }: { number: string; name: s
  * green dot, from the draft's marks.
  */
 export function SegmentRow({ setKey, segment, number }: Props) {
-  const { doc, marks, proposed, lineupBands, hunter } = useEditor();
+  const { doc, marks, onlyMoved, proposed, lineupBands, hunter } = useEditor();
   const tools = useRowTools();
   const selected = tools.open === segment.key;
   const lifted = tools.drag?.key === segment.key ? tools.drag : null;
@@ -89,6 +89,8 @@ export function SegmentRow({ setKey, segment, number }: Props) {
     requestAnimationFrame(() => article.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus());
   };
   const mark = marks.get(segment.key);
+  // The row the user moved says "moved"; the rows it only shifted have no mark (HSA-528).
+  const shown = mark === "changed" && onlyMoved.has(segment.key) ? "moved" : mark;
   const offer = proposed.marks.get(segment.key);
   const name = segmentNameWords(number, segment.workLabel, liveSets(doc).findIndex((set) => set.key === setKey) + 1);
   const tags = rowTags(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
@@ -105,7 +107,7 @@ export function SegmentRow({ setKey, segment, number }: Props) {
         data-setlist-drop=""
         data-drop-key={segment.key}
         data-set-key={setKey}
-        data-change={mark && mark !== "removed" ? mark : undefined}
+        data-change={shown && shown !== "removed" ? shown : undefined}
         style={lifted ? liftedStyle(lifted.dy) : undefined}
         className={`group/row min-w-0 rounded-card border shadow-card ${mark && mark !== "removed" ? changedRowClass(mark) : "bg-paper"} ${selected ? "border-ink ring-1 ring-ink" : "border-line"} ${mark === "removed" ? markClass(mark) : ""} ${proposedClass(offer, mark)} ${lifted ? LIFTED_ROW : ""}`}
         onFocus={select}
@@ -122,7 +124,7 @@ export function SegmentRow({ setKey, segment, number }: Props) {
           <CiteCount recordKey={segment.key} />
           {/* In the 420 px column the tools may wrap under the title: they keep to the right, so the ⋯ menu opens inside the column. */}
           <span className="ml-auto flex shrink-0 items-center gap-x-1">
-            {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={mark} />}
+            {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={shown} />}
             <RowTail segment={segment} setKey={setKey} name={name} selected={selected} onCite={() => setCiting(true)} />
           </span>
         </div>

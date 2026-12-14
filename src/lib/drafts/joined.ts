@@ -9,6 +9,7 @@ import { chosenEdits, numberSegments, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
 import { liveSets } from "@/lib/shows/draft-moves";
 import type { ShowEditData } from "@/lib/shows/edit-types";
+import { movedInDraft } from "@/lib/order/row-changes";
 
 /**
  * One draft for a show and the lyric pages opened from it (HSA-373; lyrics design review,
@@ -47,6 +48,20 @@ export const lyricsPartOf = (doc: DraftDoc, workId: number): JoinedLyrics | unde
 
 /** The lyric parts of a show's draft. `DraftDoc.lyrics` is opaque to `src/lib/shows/`; this module owns its shape. */
 const partsOf = (doc: DraftDoc): Record<string, JoinedLyrics> => (doc.lyrics ?? {}) as Record<string, JoinedLyrics>;
+
+/**
+ * The keys of the rows the user moved in a show's draft and its lyric parts (HSA-528): the show's
+ * own lists against the show as read, and each lyric part's lists against its own base, under
+ * joined keys. `countedChanges` counts and marks with them.
+ */
+export function movedInShowDraft(docs: { base: DraftDoc; work: DraftDoc }): Set<string> {
+  const withoutLyrics = (doc: DraftDoc) => ({ ...doc, lyrics: undefined });
+  const keys = new Set(movedInDraft(withoutLyrics(docs.base), withoutLyrics(docs.work)).keys());
+  for (const [id, part] of Object.entries(partsOf(docs.work))) {
+    for (const key of movedInDraft(part.base, part.work).keys()) keys.add(joinedKey(Number(id), key));
+  }
+  return keys;
+}
 
 /** The show's draft with the lyric part of a work set, or taken out when `part` is null. */
 export function withLyricsPart(doc: DraftDoc, workId: number, part: JoinedLyrics | null): DraftDoc {

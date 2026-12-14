@@ -8,6 +8,7 @@ import { evidenceOf, type EvidenceChoice } from "@/lib/evidence-choice";
 import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
 import { draftOfLyrics, isCurrentDoc, type LyricsDoc, type LyricsEditData } from "@/lib/lyrics/draft";
 import { draftRelabels } from "@/lib/lyrics/draft-places";
+import { countedChanges, movedInDraft } from "@/lib/order/row-changes";
 import type { Relabel } from "@/lib/lyrics/labels";
 import { useEvidenceHold } from "./use-evidence-hold";
 import type { PersonPick } from "@/lib/people/new-person";
@@ -53,6 +54,8 @@ export interface LyricsDraft {
   busy: boolean;
   /** What Review and save lists and saves: the page's changes, or, opened from a show, the show draft's changes too (HSA-373). */
   reviewChanges: Change[];
+  /** How many of `reviewChanges` the user made: a move of one place is one, whatever the save renumbers (HSA-528). */
+  count: number;
   /** Set when the page was opened from a show row: the show's draft holds this page's draft (HSA-373). */
   joined: JoinedView | null;
 }
@@ -87,6 +90,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
   const labels = useMemo(() => ({ evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds }), [data.evidenceKinds, data.referenceKinds]);
   const changes = useMemo(() => lyricsChanges(base, doc, labels), [base, doc, labels]);
   const relabels = useMemo(() => draftRelabels(base, doc), [base, doc]);
+  const count = useMemo(() => countedChanges(changes, movedInDraft(base, doc).keys()).count, [changes, base, doc]);
 
   const ask = (choice: EvidenceChoice) => {
     const found = changeProblems(changes);
@@ -136,6 +140,7 @@ export function useLyricsDraft(data: LyricsEditData, kept: unknown): LyricsDraft
     keep: record.flush,
     busy: review.pending,
     reviewChanges: changes,
+    count,
     joined: null,
   };
 }
