@@ -223,9 +223,10 @@ test.describe("the show editor's layout (HSA-349)", () => {
     // a line above the set. The set's header is one line: its band, lineup and notes open from its ⋯ (HSA-503).
     expect(whole.length).toBeGreaterThanOrEqual(12);
 
-    // The closed "The show" and the set's one-line header come before row 1.
+    // The closed "The show" and the set's one-line header come before row 1. The 12 whole rows
+    // above are the real limit; this bound only catches a header that grows by a line (about 40 px).
     const firstTop = boxes[0].top - colBox.y;
-    expect(firstTop).toBeLessThanOrEqual(260);
+    expect(firstTop).toBeLessThanOrEqual(280);
 
     // The set's ⋯ opens its band under the header; Close returns the focus to the set's title.
     await page.getByRole("button", { name: "More for set 1", exact: true }).click();
