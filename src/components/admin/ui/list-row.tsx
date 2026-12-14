@@ -1,11 +1,12 @@
 "use client";
 
-import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { LabelsLeft } from "@/components/admin/ui/compact";
+import { revealInGroup } from "@/components/admin/ui/record-group";
 
 /**
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
@@ -98,6 +99,11 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
     setForced(refusal !== "" && Boolean(refused));
   }
   const open = forced || ctx?.open === rowKey;
+  // A refused row inside a closed group (HSA-517) opens the group too, once for each new refusal.
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (forced) revealInGroup(row.current);
+  }, [forced, seen]);
   function toggle() {
     if (open) {
       setForced(false);
@@ -130,6 +136,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
 
   return (
     <li
+      ref={row}
       className={`min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${dragging ? "opacity-60" : ""} ${className}`}
       onKeyDown={onKey}
       // A drop is taken only from this list's own handle: not text, a file or another list's row.

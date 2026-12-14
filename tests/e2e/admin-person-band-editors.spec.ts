@@ -76,6 +76,24 @@ test.describe("person and band editors", () => {
     await expectCleanPage(page);
   });
 
+  test("a save that refuses a member's date opens the closed Members group and the member's row", async ({ page }) => {
+    const bandId = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
+    const personId = await seed("PERSON", `Test Person ${randomBytes(4).toString("hex")}`);
+    const [entry] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('LINEUP_ENTRY') RETURNING id`);
+    await query(`INSERT INTO lineup_entries (id, "bandId", "personId", "dateYear", "dateMonth", "updatedAt") VALUES ($1, $2, $3, 1970, 5, now())`, [entry.id, bandId, personId]);
+    await page.goto(`/admin/bands/${bandId}`);
+    await openGroup(page, "Members");
+    await page.getByRole("button", { name: "Details of member 1" }).click();
+    await page.getByRole("textbox", { name: "Month of member 1", exact: true }).fill("13");
+    // Close the group, then save: the refusal must open it again.
+    const members = page.locator("[data-record-group] h2").getByRole("button", { name: "Members", exact: true });
+    await members.click();
+    await expect(members).toHaveAttribute("aria-expanded", "false");
+    await saveFrameDraft(page);
+    await expect(members).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("textbox", { name: "Month of member 1", exact: true })).toBeVisible();
+  });
+
   test("the new-band pane has one h1 and no accessibility violation", async ({ page }) => {
     await page.goto("/admin/bands?new=1");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
