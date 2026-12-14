@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isTownKind, isVenueKind } from "@/lib/data/wording";
 import { compareNames } from "@/lib/order/names";
-import { countedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
+import { listedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
 import { insideOf, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
 import { currentName, lineOf, treeLineOf } from "./place-lines";
 import {
@@ -73,7 +73,9 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     loadMentions(db, place.id),
     loadWorkLinks(db, place.id),
   ]);
-  const order = await countedShowsAtPlaces(db, insideOf(places.children, place.id));
+  // The page lists every listed show (item 189); its totals, first and last, and names count only the counted ones.
+  const listed = await listedShowsAtPlaces(db, insideOf(places.children, place.id));
+  const order: PlaceShowRow[] = listed.filter((row) => row.counted).map((row) => ({ showId: row.showId, placeId: row.placeId as number, placeNameId: row.placeNameId }));
   const counts = new Map([...countRows].map(([id, count]) => [id, count.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
@@ -82,7 +84,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   for (const use of placeNameUses(place, direct)) {
     for (const showId of [use.firstShowId, use.lastShowId]) if (showId !== null) wanted.add(showId);
   }
-  const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), cardPage(order, page, db)]);
+  const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), cardPage(listed, page, db)]);
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
@@ -107,6 +109,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     names: buildNames(place, direct, labelByShow, notes),
     directShows: direct.length,
     totalShows: order.length,
+    listedShows: listed.length,
     first: labelByShow.get(order[0]?.showId ?? -1) ?? null,
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
     venueCount: isTownKind(kind) ? inside.length : 0,

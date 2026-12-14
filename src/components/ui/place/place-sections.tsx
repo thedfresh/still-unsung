@@ -3,7 +3,7 @@ import { ShowsCount } from "@/components/ui/list/count-link";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDateLink, ShowDate } from "@/components/ui/list/show-date";
+import { ShowDateKind, ShowDate } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { DataTable, type DataColumn } from "@/components/ui/data-table";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
@@ -14,7 +14,9 @@ import {
   PLACE_SHOW_COLUMNS,
   RECORD_FACT_LABELS,
   kindText,
+  listedShowsLead,
   nameUseText,
+  notCountedNote,
   placeChildrenHeading,
   placeShowsCaption,
   publicDate,
@@ -109,7 +111,7 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
  * years of the first and last show, and for a town the number of its venues.
  */
 export function PlaceTiles({ place }: { place: PublicPlacePage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows) }];
+  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows), note: notCountedNote(place.totalShows, place.listedShows) }];
   const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
   if (place.venueCount > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.venueCount) });
@@ -119,7 +121,7 @@ export function PlaceTiles({ place }: { place: PublicPlacePage }) {
 /** One show as the cells of the place's table: the date, the band, the venue line and the song count. */
 function cellsOf(card: PublicShowCard, slug: string) {
   return {
-    date: <ShowDateLink show={card} />,
+    date: <ShowDateKind show={card} kind={card.kind} />,
     band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
     venue: <VenueLine line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
     songs: songCountCell(card.count),
@@ -127,7 +129,7 @@ function cellsOf(card: PublicShowCard, slug: string) {
 }
 
 /**
- * Every counted show at the place and inside it, in date order, in a full-width table. The
+ * Every listed show at the place and inside it (item 189), in date order, in a full-width table. The
  * venue column shows only on a page above a venue (a town, a region), where the shows differ in it.
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
@@ -144,9 +146,9 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       id="shows-section"
       title="Shows"
       record={{ kind: "Place", slug: place.slug }}
-      total={place.totalShows}
+      total={place.listedShows}
       empty="The archive records no show here yet."
-      intro={`${showsText(place.totalShows)} at ${place.name}${inside}. ${UNCOUNTED_SHOWS}`}
+      intro={`${listedShowsLead(place.totalShows, place.listedShows, `at ${place.name}${inside}`)} ${UNCOUNTED_SHOWS}`}
       table={<DataTable caption={caption} columns={columns} rows={place.shows.rows.map((card) => ({ key: String(card.id), cells: cellsOf(card, place.slug), band: card.band }))} />}
       page={place.shows.page}
       pages={place.shows.pages}

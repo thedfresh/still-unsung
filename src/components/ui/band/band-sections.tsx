@@ -1,5 +1,5 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
-import { RECORD_FACT_LABELS, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, listedShowsLead, notCountedNote, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
@@ -14,7 +14,7 @@ import { HEADING } from "@/components/ui/styles";
  * and last show, and the people in its lineup.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows) }];
+  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows), note: notCountedNote(band.totalShows, band.listedShows) }];
   const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
   if (band.memberCount > 0) tiles.push({ label: RECORD_FACT_LABELS.members, value: String(band.memberCount) });
@@ -78,7 +78,7 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
 }
 
 /**
- * Every counted show of the band, in date order, grouped by year: the year list's cards
+ * Every listed show of the band (item 189), in date order, grouped by year: the year list's cards
  * (`TimelineCard`), each year heading a link to that year's page.
  */
 export function BandShows({ band }: { band: PublicBandPage }) {
@@ -87,9 +87,9 @@ export function BandShows({ band }: { band: PublicBandPage }) {
       id="shows-section"
       title="Shows"
       record={{ kind: "Band", slug: band.slug }}
-      total={band.totalShows}
+      total={band.listedShows}
       empty="The archive records no show by this band yet."
-      intro={`${showsText(band.totalShows)} by ${band.name}. ${UNCOUNTED_SHOWS}`}
+      intro={`${listedShowsLead(band.totalShows, band.listedShows, `by ${band.name}`)} ${UNCOUNTED_SHOWS}`}
       table={<ShowsByYear cards={band.shows.rows} />}
       page={band.shows.page}
       pages={band.shows.pages}

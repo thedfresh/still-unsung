@@ -5,7 +5,7 @@ import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDateLink } from "@/components/ui/list/show-date";
+import { ShowDateKind, ShowDateLink } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import type { PublicPersonPage, PublicPersonShow } from "@/lib/data/public/band-types";
 import {
@@ -18,6 +18,7 @@ import {
   publicCertaintyWords,
   instrumentsText,
   membershipText,
+  notCountedNote,
   personRolesText,
   personShowsIntro,
   setlistsText,
@@ -31,8 +32,10 @@ import {
  */
 export function PersonTiles({ person }: { person: PublicPersonPage }) {
   const tiles: FactTile[] = [];
+  if (person.totalShows === 0 && person.listedShows > 0) tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(0), note: notCountedNote(0, person.listedShows) });
   if (person.totalShows > 0 && person.first && person.last) {
-    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
+    const notCounted = notCountedNote(person.totalShows, person.listedShows);
+    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: [personRolesText(person.asMember, person.asGuest), notCounted].filter(Boolean).join("; ") });
     if (person.totalShows === 1) tiles.push({ label: PERSON_FACT_LABELS.only, value: <ShowDateLink show={person.first} /> });
     else tiles.push({ label: PERSON_FACT_LABELS.first, value: <ShowDateLink show={person.first} /> }, { label: PERSON_FACT_LABELS.last, value: <ShowDateLink show={person.last} /> });
   }
@@ -88,7 +91,7 @@ function SangCell({ row }: { row: PublicPersonShow }) {
 /** One appearance as the cells of a table row. */
 function showCells(row: PublicPersonShow) {
   return {
-    date: <ShowDateLink show={row.show} />,
+    date: <ShowDateKind show={row.show} kind={row.kind} />,
     band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "",
     venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
     role: appearanceRoleText(row.role, row.certainty),
@@ -98,7 +101,7 @@ function showCells(row: PublicPersonShow) {
 }
 
 /**
- * Every counted show the person played at (round 3, HSA-388), in date order, in a full-width
+ * Every listed show the person played at (item 189) (round 3, HSA-388), in date order, in a full-width
  * table: the date, the band, the venue line with its town, member or guest, the instruments and
  * the songs sung there. Under 640 px each row is a block (`DataTable`). All rows come from the
  * page's one read: no query per row.
@@ -109,7 +112,7 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
       id="shows-section"
       title={PERSON_SHOWS_TITLE}
       record={{ kind: "Person", slug: person.slug }}
-      total={person.totalShows}
+      total={person.listedShows}
       empty="The archive records no show with this person yet."
       intro={personShowsIntro(UNCOUNTED_SHOWS)}
       table={<DataTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row), band: row.showBand }))} />}

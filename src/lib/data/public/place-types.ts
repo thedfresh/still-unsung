@@ -94,6 +94,8 @@ export interface PublicPlacePage {
   directShows: number;
   /** Counted shows at the place and at every place inside it. */
   totalShows: number;
+  /** Listed shows there (item 189): the counted ones and the studio sessions and interviews. The rows of the shows list. */
+  listedShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   /** The number of venues in a town (its places inside that have shows); 0 for any other place. */

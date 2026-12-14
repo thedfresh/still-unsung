@@ -37,6 +37,70 @@ export async function listedShowsWithWorks(db: PrismaClient, workIds: number[]):
   return (await db.show.findMany({ where: listedShowWithPlayWhere({ workId: { in: workIds } }), select: { id: true } })).map((row) => row.id);
 }
 
+/** A listed show (item 189) and whether it counts: a page lists every listed show and counts only the counted ones. */
+export interface ListedShowRow {
+  showId: number;
+  placeId: number | null;
+  placeNameId: number | null;
+  /** True for a counted show (`countedShowWhere`): a listed show whose show type counts. */
+  counted: boolean;
+  /** The show type's name, for the mark on a row that does not count ("Studio Session"). */
+  showType: string;
+}
+
+/**
+ * The listed shows that also match `where`, in the show order, each marked counted or not. The
+ * counted ones are exactly what `countedShowWhere` gives, so a page reads its rows and its totals
+ * from this one query. One query and the show index.
+ */
+async function listedShowsInOrder(db: PrismaClient, where: Prisma.ShowWhereInput): Promise<ListedShowRow[]> {
+  const [index, rows] = await Promise.all([
+    showIndex(db),
+    db.show.findMany({
+      where: allOf(listedShowWhere(), where),
+      select: { id: true, placeId: true, placeNameId: true, showType: { select: { name: true, includeInStats: true } } },
+    }),
+  ]);
+  return index.sort(rows, (row) => row.id).map((row) => ({
+    showId: row.id,
+    placeId: row.placeId,
+    placeNameId: row.placeNameId,
+    counted: row.showType.includeInStats,
+    showType: row.showType.name,
+  }));
+}
+
+/** The listed shows at the public places among `placeIds` (a place and every place inside it), in the show order. */
+export function listedShowsAtPlaces(db: PrismaClient, placeIds: readonly number[]): Promise<ListedShowRow[]> {
+  return listedShowsInOrder(db, { placeId: { in: [...placeIds] }, place: visibleWhere("place") });
+}
+
+/** The listed shows of one public band, as billed, in the show order. */
+export function bandListedShows(db: PrismaClient, bandId: number): Promise<ListedShowRow[]> {
+  return listedShowsInOrder(db, { bandId, band: visibleWhere("band") });
+}
+
+/** The listed shows of another band where this public band played a public set, in the show order. Never counted for the band. */
+export async function bandSetOnlyListedShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
+  const rows = await listedShowsInOrder(db, {
+    OR: [{ bandId: null }, { bandId: { not: bandId } }],
+    sets: { some: allOf(visibleWhere("set"), { bandId, band: visibleWhere("band") }) },
+  });
+  return rows.map((row) => row.showId);
+}
+
+/** A listed show's facts for the lineup rules, with whether it counts and its show type. */
+export type ListedShowFact = ShowFact & { counted: boolean; showType: string };
+
+/** Every listed show with its band and date: a person page's rows. The counted ones give its totals. One query. */
+export async function listedShowFacts(db: PrismaClient): Promise<ListedShowFact[]> {
+  const rows = await db.show.findMany({
+    where: listedShowWhere(),
+    select: { id: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } }, showType: { select: { name: true, includeInStats: true } } },
+  });
+  return rows.map(({ band, showType, ...show }) => ({ ...show, isHunterBand: band?.isHunterBand ?? false, counted: showType.includeInStats, showType: showType.name }));
+}
+
 /** Why a show does not count: its status and whether Hunter was absent. Words come from `showNotice` (wording). */
 export interface UncountedShowFact {
   status: ShowStatus;
@@ -167,25 +231,6 @@ export async function setBandPairs(db: PrismaClient): Promise<{ showId: number; 
     select: { showId: true, bandId: true },
   });
   return sets.flatMap((set) => (set.bandId === null ? [] : [{ showId: set.showId, bandId: set.bandId }]));
-}
-
-/** The counted shows of one public band, as billed, in the show order. One query and the show index. */
-export async function bandShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
-  const rows = await countedShowsInOrder(db, { bandId, band: visibleWhere("band") });
-  return rows.map((row) => row.id);
-}
-
-/**
- * The counted shows of another band where this public band played a public set, in the show order.
- * They do not count toward the band's totals; the band page lists them apart. One query and the
- * show index.
- */
-export async function bandSetOnlyShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
-  const rows = await countedShowsInOrder(db, {
-    OR: [{ bandId: null }, { bandId: { not: bandId } }],
-    sets: { some: allOf(visibleWhere("set"), { bandId, band: visibleWhere("band") }) },
-  });
-  return rows.map((row) => row.id);
 }
 
 /** How a segment counts in its show: a counted play, a heard word, or not at all (talk, a recording played, a private part). */

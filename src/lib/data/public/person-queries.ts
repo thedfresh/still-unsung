@@ -10,7 +10,7 @@ import { INSTRUMENT_NAMES, JOIN } from "./selects";
  *
  * The counted shows and the lineup entries come from the counting module (`src/lib/data/counting/`).
  */
-export { countedShowFacts as loadCountedShowFacts, loadLineupFacts } from "@/lib/data/counting";
+export { countedShowFacts as loadCountedShowFacts, listedShowFacts as loadListedShowFacts, loadLineupFacts } from "@/lib/data/counting";
 
 /** A person's name parts, instruments and flag. Never the email. */
 const PERSON_LINE = {

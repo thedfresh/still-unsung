@@ -8,6 +8,7 @@
 
 /** The kinds of place that are areas, not venues: the levels above a venue. */
 import { publicCertaintyNote } from "./dates";
+import { notCountedSentence } from "./people";
 
 const AREA_KINDS = new Set(["country", "region", "city", "village"]);
 const TOWN_KINDS = new Set(["city", "village"]);
@@ -34,6 +35,20 @@ export function placeShowsCaption(name: string): string {
 export function showsText(count: number): string {
   if (count === 0) return "No shows";
   return `${count} ${count === 1 ? "show" : "shows"}`;
+}
+
+/**
+ * The first sentence of a record's shows list (item 189): the listed shows and, when some do not
+ * count, how many do. "3 shows by Comfort." "14 shows at Rolling Thunder; 2 counted."
+ */
+export function listedShowsLead(counted: number, listed: number, where: string): string {
+  if (listed <= counted) return `${showsText(counted)} ${where}.`;
+  return `${showsText(listed)} ${where}; ${counted === 0 ? "none" : counted} counted.`;
+}
+
+/** The note under a show total when the list also holds shows that do not count: "1 more listed, not counted". */
+export function notCountedNote(counted: number, listed: number): string | undefined {
+  return listed > counted ? `${listed - counted} more listed, not counted` : undefined;
 }
 
 /**
@@ -144,6 +159,8 @@ interface SummaryFacts {
   isVenue: boolean;
   parent: string | null;
   totalShows: number;
+  /** Listed shows that do not count: studio sessions and interviews (item 189). */
+  notCounted?: number;
   /** The first and last show date in words. */
   first: string | null;
   last: string | null;
@@ -156,9 +173,10 @@ export function placeSummary(facts: SummaryFacts): string {
   const inside = facts.parent ? ` in ${facts.parent}` : "";
   const what = `${facts.name} is ${article} ${kind}${inside}.`;
   const here = facts.isVenue ? "at it" : "there";
-  if (facts.totalShows === 0 || !facts.first || !facts.last) return `${what} The archive records no show ${here} yet.`;
-  if (facts.totalShows === 1) return `${what} The archive records one show ${here}, on ${facts.first}.`;
-  return `${what} The archive records ${facts.totalShows} shows ${here}, from ${facts.first} to ${facts.last}.`;
+  const extra = notCountedSentence(facts.totalShows, facts.notCounted ?? 0, here);
+  if (facts.totalShows === 0 || !facts.first || !facts.last) return `${what} The archive records no show ${here} yet.${extra}`;
+  if (facts.totalShows === 1) return `${what} The archive records one show ${here}, on ${facts.first}.${extra}`;
+  return `${what} The archive records ${facts.totalShows} shows ${here}, from ${facts.first} to ${facts.last}.${extra}`;
 }
 
 /** The place list's words (HSA-443): its table's name, its search box and its column headings. */
