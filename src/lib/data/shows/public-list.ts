@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { groupsOfBands, type BandGroup } from "@/lib/band-group";
-import { countedShowIds, loadLineupFacts, setBandPairs, showsWithPlays } from "@/lib/data/counting";
+import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { publicPlacesInside, tree } from "@/lib/data/places";
 import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-range";
@@ -10,8 +10,9 @@ import { publicBands, type PublicBand } from "./public-list-find";
 /**
  * The public show list (HSA-293; design 2.12): a filter on the show index, in the one show order.
  * Nothing is counted or hidden here by its own rule. The shows are the visible shows of the index;
- * the counted ones come from the counting module (`countedShowIds`) unless the list wants every
- * show. Filters combine with "and".
+ * the listed ones (item 189: any show type, studio sessions and interviews too) come from the
+ * counting module (`listedShowIds`) unless the list wants every show. Every number here is a count
+ * of results, not a stat. Filters combine with "and".
  *
  * A show belongs to a band when it is billed as that band or a public set of it is by that band.
  * `bandGroup` maps each band to one of the six groups (`src/lib/band-group.ts`).
@@ -19,7 +20,7 @@ import { publicBands, type PublicBand } from "./public-list-find";
 
 /** Every filter of the list, resolved to IDs and parts. `null` means "no filter". */
 export interface ShowListFilter {
-  /** Every visible show with a page, not only the counted ones. */
+  /** Every visible show with a page, not only the listed ones: the shows that weren't too. */
   all: boolean;
   /** The shows whose whole date lies in the range; `"never"` is a date the list cannot read: no show. */
   date: { from: PartialDateParts; to: PartialDateParts } | "never" | null;
@@ -27,7 +28,7 @@ export interface ShowListFilter {
   onDay: { month: number; day: number } | null;
   /** Shows at these places and at every place inside them. */
   placeIds: number[] | null;
-  /** Shows with a counted play of these works. */
+  /** Listed shows where one of these works is played, in a set of any type (item 189). */
   workIds: number[] | null;
   /** Shows of these bands, or with these people on stage. */
   who: { bandIds: number[]; personIds: number[] } | null;
@@ -83,18 +84,18 @@ function groupOfShow(show: IndexedShow, bands: Map<number, PublicBand>): BandGro
 
 /** The shows that pass the filter, in the show order. The filter runs in memory on the show index. */
 export async function filterShows(db: PrismaClient, filter: ShowListFilter, known?: PublicBand[]): Promise<ShowListResult> {
-  const [index, counted, sets, bandList] = await Promise.all([
+  const [index, listed, sets, bandList] = await Promise.all([
     showIndex(db),
-    filter.all ? null : countedShowIds(db).then((ids) => new Set(ids)),
+    filter.all ? null : listedShowIds(db).then((ids) => new Set(ids)),
     setBandPairs(db),
     known ?? publicBands(db),
   ]);
   const bands = new Map(bandList.map((band) => [band.id, band]));
-  const base = index.shows.filter((show) => show.hasPage && (counted === null || counted.has(show.id)));
+  const base = index.shows.filter((show) => show.hasPage && (listed === null || listed.has(show.id)));
   const bandsOfShow = bandsOfShows(base, sets, bands);
   const [inPlaces, played, ofPeople] = await Promise.all([
     filter.placeIds ? tree(db).then((places) => publicPlacesInside(places, filter.placeIds ?? [])) : null,
-    filter.workIds ? showsWithPlays(db, filter.workIds).then((ids) => new Set(ids)) : null,
+    filter.workIds ? listedShowsWithWorks(db, filter.workIds).then((ids) => new Set(ids)) : null,
     filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
   ]);
   const { date, onDay, who } = filter;
@@ -133,7 +134,7 @@ export function countByYear(shows: readonly IndexedShow[]): { year: number; coun
   return [...out].sort((a, b) => a[0] - b[0]).map(([year, count]) => ({ year, count }));
 }
 
-/** Every year with a visible show that has a page and counts, earliest first: the year pages. */
+/** Every year with a listed show that has a page, earliest first: the year pages. */
 export async function showYears(db: PrismaClient): Promise<number[]> {
   const { shows } = await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
   return countByYear(shows).map((one) => one.year);

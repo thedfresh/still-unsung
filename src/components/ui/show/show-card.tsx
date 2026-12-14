@@ -74,6 +74,7 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
         <VenueLine line={card.placeLine} certainty={card.placeCertainty} />
         {card.band && <Named name={card.band.name} href={publicHref("Band", card.band.slug)} />}
         {card.billedAs && <span className="italic">billed as {card.billedAs}</span>}
+        {card.kind && <span className="font-semibold text-ink">{card.kind}</span>}
         {card.statusWords && <span className="font-semibold text-ink">{card.statusWords}</span>}
       </p>
       <SetLines card={card} />

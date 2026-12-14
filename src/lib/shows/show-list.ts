@@ -48,7 +48,7 @@ export function todayMonthDay(now: Date = new Date()): MonthDay {
 
 /** The label of the check box that adds the shows that do not count (data-model item 149). */
 export const ALL_SHOWS_WORDS =
-  "Also list the shows that do not count: canceled, spurious, shows Hunter did not perform, and studio dates.";
+  "Also list the shows that weren't: canceled, spurious, and shows Hunter did not perform.";
 
 /** The empty query: the whole list, page 1. */
 export const PLAIN_SHOW_LIST: ShowListQuery = { band: [], date: "", on: "", place: "", who: "", song: "", all: false, page: 1 };

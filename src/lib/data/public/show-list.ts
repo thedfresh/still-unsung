@@ -64,7 +64,7 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
   };
 }
 
-/** Every year with a counted public show: each has a year page (D1), for the sitemap. */
+/** Every year with a listed public show (item 189): each has a year page (D1), for the sitemap. */
 export function listPublicShowYears(db: PrismaClient = getPrisma()): Promise<number[]> {
   return showYears(db);
 }
@@ -75,7 +75,7 @@ function bandChips(counts: Map<BandGroup, number>, chosen: readonly BandGroup[])
 }
 
 /**
- * The shows index: every counted show as a card in date order, with no paging; each year with
+ * The shows index: every listed show (item 189) as a card in date order, with no paging; each year with
  * its number of shows, for the jump links; and the six band-group chips with their counts. With a
  * group chosen, the cards, years and counts are for that group. A count is what the year's page
  * lists under the same choice. The chip counts add up to "All bands". The cards load only with

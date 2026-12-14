@@ -25,6 +25,8 @@ export interface PublicShowCard {
   band: PublicShow["band"];
   /** "Canceled", "Spurious (possible)"; null for a show that took place. */
   statusWords: string | null;
+  /** The show type when it is not a public performance (`showTypeNote`): "Studio Session", "Interview". */
+  kind: string | null;
   setlist: CompactSetlist;
   /** The show's count of songs and fragments, by the counting rules (`countSongs`). */
   count: SongCount;

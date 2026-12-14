@@ -238,7 +238,7 @@ export async function workPlaysAndSummary(db: PrismaClient, workId: number, opti
   return { plays, summary: summaryOf(plays, playedSegments) };
 }
 
-/** The IDs of the shows with a counted play of any of these works: the show list's song filter. One query. */
+/** The IDs of the counted shows with a counted play of any of these works. One query. The show list's song filter reads `listedShowsWithWorks` (item 189). */
 export async function showsWithPlays(db: PrismaClient, workIds: number[]): Promise<number[]> {
   const rows = await db.show.findMany({ where: showWithCountedPlayWhere({ workId: { in: workIds } }), select: { id: true } });
   return rows.map((row) => row.id);

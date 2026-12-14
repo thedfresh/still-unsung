@@ -6,6 +6,9 @@ import { Pager } from "./pager";
 /** The words under every list whose counts follow the counting rules. */
 export const PROVISIONAL = "The counts are provisional: some counting rules are still open.";
 
+/** The words after a list of shows (item 189): which shows it lists, and which it leaves out. */
+export const LISTED_SHOWS = "Studio sessions and interviews are listed and marked; they add nothing to song counts. Spurious and canceled shows, and shows Hunter did not play, are not listed.";
+
 /** The words after a count of shows: which shows do not count. */
 export const UNCOUNTED_SHOWS = "Spurious and canceled shows and studio dates are not counted.";
 
