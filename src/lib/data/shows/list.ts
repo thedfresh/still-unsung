@@ -104,9 +104,9 @@ async function filterWhere(filter: ShowsFilter, db: PrismaClient): Promise<Prism
 
 /**
  * The shows of one band group (HSA-502), by the band-group module: the show's own band, public or
- * not. A show with no band is Ad Hoc, as its colour is.
+ * not. A show with no band is Ad Hoc, as its colour is. The song list's "Played by" chip reads it too.
  */
-async function groupWhere(group: BandGroup, db: PrismaClient): Promise<Prisma.ShowWhereInput> {
+export async function groupWhere(group: BandGroup, db: PrismaClient): Promise<Prisma.ShowWhereInput> {
   const bands = await db.band.findMany({ select: { id: true, slug: true, isHunterBand: true } });
   const ids = bands.filter((band) => bandGroup(band) === group).map((band) => band.id);
   const inGroup: Prisma.ShowWhereInput = { bandId: { in: ids } };
