@@ -11,7 +11,7 @@ import { Button, Message } from "@/components/admin/ui/components";
  */
 export function PasskeyButton({
   action,
-  redirectTo = "/admin",
+  redirectTo = "/admin/shows",
   children,
 }: {
   action: "authenticate" | "register";

@@ -7,6 +7,7 @@ import { getPrisma } from "@/lib/db";
 import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
+import { hiddenWhere } from "@/lib/data/visibility";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
 import { compareNamedRecords, nameNeighbourChoices } from "@/lib/order/names";
 
@@ -23,7 +24,8 @@ export interface EntityRow {
 }
 
 export interface EntityList {
-  rows: EntityRow[];
+  /** Each row says whether the public may not see the record (`hidden`). */
+  rows: Array<EntityRow & { hidden: boolean }>;
   total: number;
   page: number;
   pageCount: number;
@@ -162,10 +164,27 @@ export function sortRows(rows: EntityRow[], sort: EntitySort): EntityRow[] {
  * One page of a catalogue list. One query finds the matches (names only), then the sort and the
  * page cut run in code, because the sort ignores a leading article and no column holds that form.
  */
-export async function listEntities(kind: EntityKind, q: string, sort: EntitySort, page: number, type = "", db: PrismaClient = getPrisma()): Promise<EntityList> {
-  const all = sortRows(await LOADERS[kind](db, q, type), sort);
-  const { pages, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
-  return { ...cut, pageCount: pages };
+export async function listEntities(
+  kind: EntityKind,
+  q: string,
+  sort: EntitySort,
+  page: number,
+  type = "",
+  db: PrismaClient = getPrisma(),
+  notPublic = false,
+): Promise<EntityList> {
+  const [loaded, hidden] = await Promise.all([LOADERS[kind](db, q, type), hiddenIds(kind, db)]);
+  // The Public filter (HSA-502): only the records the public may not see, by the visibility rule.
+  const kept = notPublic ? loaded.filter((row) => hidden.has(row.id)) : loaded;
+  const all = sortRows(kept, sort);
+  const { pages, rows, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
+  return { ...cut, rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id) })), pageCount: pages };
+}
+
+/** The IDs of the records of a kind that the public may not see: one query, by the visibility rule. */
+async function hiddenIds(kind: EntityKind, db: PrismaClient): Promise<Set<number>> {
+  const delegate = db[DELEGATE[kind]] as unknown as { findMany(args: object): Promise<Array<{ id: number }>> };
+  return new Set((await delegate.findMany({ where: hiddenWhere(DELEGATE[kind]), select: { id: true } })).map((row) => row.id));
 }
 
 /**

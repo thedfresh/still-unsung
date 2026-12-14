@@ -1,15 +1,27 @@
 import { z } from "zod";
+import { BAND_GROUPS } from "@/lib/band-group";
+import type { ShowsFilter } from "@/lib/record-links";
 import { idSchema } from "@/lib/ids";
 import { SHOW_STATUS_VALUES } from "@/lib/data/wording/review";
 
-/** How the show list sorts: by date, newest or oldest first. */
-export const SHOW_SORTS = ["newest", "oldest"] as const;
+/**
+ * How the show list sorts (HSA-502): in the show order, oldest first by default; newest first; or
+ * the most recently changed show first.
+ */
+export const SHOW_SORTS = ["oldest", "newest", "recent"] as const;
 export type ShowSort = (typeof SHOW_SORTS)[number];
+
+/** The sort of the Shows index when the address names none. */
+export const DEFAULT_SHOW_SORT: ShowSort = "oldest";
 
 /** The query string of the admin show list: a short search text, a sort and a page number. */
 export const showListParamsSchema = z.object({
   q: z.string().trim().max(100).catch(""),
-  sort: z.enum(SHOW_SORTS).catch("newest"),
+  sort: z.enum(SHOW_SORTS).catch(DEFAULT_SHOW_SORT),
+  /** One band group: the band chips (HSA-502). An unknown value is ignored. */
+  group: z.enum(BAND_GROUPS).optional().catch(undefined),
+  /** One year: the year links (HSA-502). */
+  year: z.coerce.number().int().min(1).max(9999).optional().catch(undefined),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
   /** Filters that a count of shows links to (HSA-186). A bad ID is ignored. */
   place: idSchema.optional().catch(undefined),
@@ -26,6 +38,23 @@ export const showListParamsSchema = z.object({
   /** The change that deleted a show (HSA-393): the list says what went, with an Undo link. */
   deleted: idSchema.optional().catch(undefined),
 });
+
+export type ShowListParams = z.infer<typeof showListParamsSchema>;
+
+/** The filters of a parsed show-list address: the list route and the Shows index read the same. */
+export function showsFilterOf(query: ShowListParams): ShowsFilter {
+  return {
+    place: query.place,
+    direct: query.direct === "1",
+    band: query.band,
+    work: query.work,
+    placeName: query.placeName,
+    notPublic: query.notPublic === "1",
+    status: query.status,
+    group: query.group,
+    year: query.year,
+  };
+}
 
 /** What the show editor's delete sends (HSA-393): the show, the version its review read, and the evidence. */
 export const deleteShowInputSchema = z.object({

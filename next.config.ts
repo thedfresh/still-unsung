@@ -29,7 +29,9 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     // The editor of a record lives at its bare address; the old `/edit` address answers with one permanent redirect.
-    return [{ source: "/admin/:kind(works|people|bands|places|sources|shows)/:id/edit", destination: "/admin/:kind/:id", permanent: true }];
+    return [
+      { source: "/admin/:kind(works|people|bands|places|sources|shows)/:id/edit", destination: "/admin/:kind/:id", permanent: true },
+    ];
   },
   /* config options here */
   cacheComponents: true,

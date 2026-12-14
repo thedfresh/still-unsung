@@ -1,13 +1,15 @@
 import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { orderedShowIds } from "@/lib/data/order";
+import { bandGroup, type BandGroup } from "@/lib/band-group";
+import { bandStripeClass } from "@/lib/band-theme";
+import { orderedShowIds, orderedShowYears } from "@/lib/data/order";
 import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
-import { hiddenWhere } from "@/lib/data/visibility";
+import { hiddenWhere, publicMarkOf } from "@/lib/data/visibility";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
-import { shortDate } from "@/lib/data/wording";
+import { shortDate, showIndexTags, type IndexTag } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
-import type { ShowSort } from "@/lib/validation/shows";
+import { DEFAULT_SHOW_SORT, type ShowSort } from "@/lib/validation/shows";
 import { chosenPlaceName } from "@/lib/data/labels";
 import { JOIN, LATEST_PLACE_NAME } from "./review-queries";
 
@@ -23,6 +25,10 @@ export interface ShowListRow {
   segmentCount: number;
   placeId: number | null;
   bandId: number | null;
+  /** The row's band colour classes (`bandStripeClass`): the 4 px bar of the show's band group. */
+  stripe: string;
+  /** What differs from a usual show, in words (`showIndexTags`); empty for a usual show. */
+  tags: IndexTag[];
   /** The public page of the show, or null when it has none (no slug, or the show is private). */
   publicHref: string | null;
 }
@@ -40,6 +46,8 @@ export interface ShowList {
   total: number;
   page: number;
   pageCount: number;
+  /** The years of the shows the other filters keep, in the show order: the year links. */
+  years: number[];
 }
 
 /** The `where` for a search text: a date prefix (`1980`, `1980-11`, `1980-11-14`) or a place name. */
@@ -80,7 +88,26 @@ async function filterWhere(filter: ShowsFilter, db: PrismaClient): Promise<Prism
   if (filter.work !== undefined) and.push(showsWithWork(filter.work));
   if (filter.notPublic) and.push(hiddenWhere("show"));
   if (filter.status !== undefined) and.push({ status: filter.status });
+  if (filter.group !== undefined) and.push(await groupWhere(filter.group, db));
   return and.length > 0 ? { AND: and } : {};
+}
+
+/**
+ * The shows of one band group (HSA-502), by the band-group module: the show's own band, public or
+ * not. A show with no band is Ad Hoc, as its colour is.
+ */
+async function groupWhere(group: BandGroup, db: PrismaClient): Promise<Prisma.ShowWhereInput> {
+  const bands = await db.band.findMany({ select: { id: true, slug: true, isHunterBand: true } });
+  const ids = bands.filter((band) => bandGroup(band) === group).map((band) => band.id);
+  const inGroup: Prisma.ShowWhereInput = { bandId: { in: ids } };
+  return group === bandGroup(null) ? { OR: [inGroup, { bandId: null }] } : inGroup;
+}
+
+/** The IDs of the shows that match, in the list's sort: the show order, or the last change first. */
+async function sortedIds(db: PrismaClient, where: Prisma.ShowWhereInput, sort: ShowSort): Promise<number[]> {
+  if (sort !== "recent") return orderedShowIds(db, where, sort === "newest" ? "desc" : "asc");
+  const rows = await db.show.findMany({ where, select: { id: true }, orderBy: [{ updatedAt: "desc" }, { id: "asc" }] });
+  return rows.map((row) => row.id);
 }
 
 async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowListFilterNames> {
@@ -97,18 +124,21 @@ async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowL
 }
 
 /**
- * One page of shows in the one show order, newest first by default. A plain query: no trigram index work yet. Three queries
- * (the count, the shows, the sets with their segment counts), whatever the page holds.
+ * One page of shows in the one show order, oldest first by default (HSA-502). A plain query: no
+ * trigram index work yet. A fixed number of queries (the order, the years, the shows, the sets with
+ * their segment counts, the band groups when a chip is on), whatever the page holds.
  */
 export async function listShows(
   query: string,
   page: number,
   db: PrismaClient = getPrisma(),
-  sort: ShowSort = "newest",
+  sort: ShowSort = DEFAULT_SHOW_SORT,
   filter: ShowsFilter = {},
 ): Promise<ShowList> {
-  const where: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
-  const orderedIds = await orderedShowIds(db, where, sort === "newest" ? "desc" : "asc");
+  // The year links offer every year of the other filters, so the year filter is added last.
+  const base: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
+  const where: Prisma.ShowWhereInput = filter.year === undefined ? base : { AND: [base, { dateYear: filter.year }] };
+  const [orderedIds, years] = await Promise.all([sortedIds(db, where, sort), orderedShowYears(db, base)]);
   const total = orderedIds.length;
   const { rows: pageIds, page: current, pages: pageCount } = cutPage(orderedIds, page, SHOWS_PER_PAGE);
   const found = await db.show.findMany({
@@ -122,12 +152,14 @@ export async function listShows(
       dateMonth: true,
       dateDay: true,
       dateAsWritten: true,
+      dateCertainty: true,
+      status: true,
       slug: true,
       entity: { select: { isPublic: true } },
       placeNameId: true,
       placeName: { select: { name: true } },
       place: { select: LATEST_PLACE_NAME },
-      band: { select: { name: true } },
+      band: { select: { name: true, slug: true, isHunterBand: true } },
       showType: { select: { name: true } },
     },
   });
@@ -142,17 +174,30 @@ export async function listShows(
     const entry = counts.get(set.showId) ?? { sets: 0, segments: 0 };
     counts.set(set.showId, { sets: entry.sets + 1, segments: entry.segments + set._count.segments });
   }
-  const rows = shows.map((show) => ({
-    id: show.id,
-    date: shortDate(show),
-    placeName: chosenPlaceName(show),
-    band: show.band?.name ?? null,
-    placeId: show.placeId,
-    bandId: show.bandId,
-    showType: show.showType.name,
-    setCount: counts.get(show.id)?.sets ?? 0,
-    segmentCount: counts.get(show.id)?.segments ?? 0,
-    publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,
-  }));
-  return { filters: await filterNames(filter, db), rows, total, page: current, pageCount };
+  const rows = shows.map((show) => {
+    const segmentCount = counts.get(show.id)?.segments ?? 0;
+    const shown = publicMarkOf(show.entity);
+    return {
+      id: show.id,
+      date: shortDate(show),
+      placeName: chosenPlaceName(show),
+      band: show.band?.name ?? null,
+      placeId: show.placeId,
+      bandId: show.bandId,
+      showType: show.showType.name,
+      setCount: counts.get(show.id)?.sets ?? 0,
+      segmentCount,
+      // The admin shows the show's own band, public or not, so the stripe follows the band named in the row.
+      stripe: bandStripeClass(show.band),
+      tags: showIndexTags({
+        dayUnknown: show.dateYear !== null && show.dateDay === null,
+        dateCertainty: show.dateCertainty,
+        status: show.status,
+        segmentCount,
+        hidden: !shown,
+      }),
+      publicHref: shown ? publicHref("Show", show.slug) : null,
+    };
+  });
+  return { filters: await filterNames(filter, db), rows, total, page: current, pageCount, years };
 }

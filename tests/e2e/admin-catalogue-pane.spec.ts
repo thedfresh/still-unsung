@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { seedSignedInUser } from "../support/auth-fixtures";
 
-// HSA-435: the catalogue's list pane beside the record. One smoke test (HSA-472): the Lists tab
-// opens, a value saves at once, and the page shows it. The test reads the page, not the database.
-// The tabs, the pane's rows, search and deleted line are in `entity-list-pane.test.tsx`,
+// HSA-435: the Lists pane beside a list (under Settings since HSA-502). One smoke test (HSA-472):
+// Lists opens, a value saves at once, and the page shows it. The test reads the page, not the
+// database. The index rows, search and deleted line are in `entity-index.test.tsx`,
 // `tab-nav.test.tsx` and `new-record-form.test.tsx`. The saves are in `tests/db/admin-lists.test.ts`.
 // Invented data only.
 

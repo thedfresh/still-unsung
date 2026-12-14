@@ -1,0 +1,84 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { getPrisma } from "@/lib/db";
+import { listEntities } from "@/lib/data/entity-lists";
+import { listShows } from "@/lib/data/shows/list";
+import { query } from "../support/auth-fixtures";
+import { resetDatabase } from "../support/reset-database";
+import { addShow, entity } from "../support/show-builder";
+
+// HSA-502 on invented records: the full-width indexes of the admin. The Shows index opens oldest
+// first in the show order, has band chips (the band-group module), year links and a "Recently
+// changed" sort; its rows carry the band stripe and tags only for what differs. Every catalogue
+// index has the Public filter.
+
+const db = getPrisma();
+const shows = { roadhog: 0, noDay: 0, guest: 0 };
+const bands = { shown: 0, hidden: 0 };
+
+async function addBand(name: string, slug: string, isHunterBand: boolean, isPublic = true): Promise<number> {
+  const id = await entity("BAND", isPublic);
+  await query(`INSERT INTO bands (id, name, slug, "isHunterBand", "updatedAt") VALUES ($1, $2, $3, $4, now())`, [id, name, slug, isHunterBand]);
+  return id;
+}
+
+beforeAll(async () => {
+  await resetDatabase(db);
+  bands.shown = await addBand("Roadhog", "roadhog", true);
+  bands.hidden = await addBand("Invented Hidden Guests", "invented-hidden-guests", false, false);
+  // Made out of the show order.
+  shows.guest = await addShow({ slug: "1980-02-02", year: 1980, month: 2, day: 2, bandId: bands.hidden });
+  shows.noDay = await addShow({ slug: "1980-01", year: 1980, month: 1, isPublic: false });
+  shows.roadhog = await addShow({ slug: "1979-05-01", year: 1979, month: 5, day: 1, bandId: bands.shown });
+});
+
+const ids = async (...args: Parameters<typeof listShows> extends [unknown, unknown, ...infer Rest] ? Rest : never) =>
+  (await listShows("", 1, ...args)).rows.map((row) => row.id);
+
+describe("the Shows index (HSA-502)", () => {
+  it("opens oldest first, in the show order; newest first is the exact reverse", async () => {
+    expect(await ids(db)).toEqual([shows.roadhog, shows.noDay, shows.guest]);
+    expect(await ids(db, "newest")).toEqual([shows.guest, shows.noDay, shows.roadhog]);
+  });
+
+  it("sorts the most recently changed show first", async () => {
+    await query(`UPDATE shows SET "updatedAt" = now() + interval '1 hour' WHERE id = $1`, [shows.noDay]);
+    expect((await ids(db, "recent"))[0]).toBe(shows.noDay);
+  });
+
+  it("keeps the shows of one band group: a show with no band is Ad Hoc, a band not Hunter's is a guest", async () => {
+    expect(await ids(db, "oldest", { group: "roadhog" })).toEqual([shows.roadhog]);
+    expect(await ids(db, "oldest", { group: "ad-hoc" })).toEqual([shows.noDay]);
+    expect(await ids(db, "oldest", { group: "guest-appearances" })).toEqual([shows.guest]);
+    expect(await ids(db, "oldest", { group: "comfort" })).toEqual([]);
+  });
+
+  it("keeps the shows of one year, and still offers every year of the other filters", async () => {
+    const list = await listShows("", 1, db, "oldest", { year: 1980 });
+    expect(list.rows.map((row) => row.id)).toEqual([shows.noDay, shows.guest]);
+    expect(list.total).toBe(2);
+    expect(list.years).toEqual([1979, 1980]);
+    expect((await listShows("", 1, db, "oldest", { group: "roadhog" })).years).toEqual([1979]);
+  });
+
+  it("gives each row its band stripe and only the tags of what differs", async () => {
+    const rows = new Map((await listShows("", 1, db)).rows.map((row) => [row.id, row]));
+    expect(rows.get(shows.roadhog)!.stripe).toBe("band-roadhog band-stripe");
+    expect(rows.get(shows.guest)!.stripe).toBe("band-guest-appearances band-stripe");
+    expect(rows.get(shows.noDay)!.stripe).toBe("band-ad-hoc band-stripe");
+    expect(rows.get(shows.noDay)!.tags.map((tag) => tag.word)).toEqual(["day not known", "no setlist", "not public"]);
+    expect(rows.get(shows.roadhog)!.tags.map((tag) => tag.word)).toEqual(["no setlist"]);
+  });
+});
+
+describe("the Public filter of a catalogue index (HSA-502)", () => {
+  it("keeps only the records the public may not see, and marks each row", async () => {
+    const all = await listEntities("bands", "", "name", 1, "", db);
+    expect(all.rows.map((row) => [row.id, row.hidden])).toEqual([
+      [bands.hidden, true],
+      [bands.shown, false],
+    ]);
+    const hidden = await listEntities("bands", "", "name", 1, "", db, true);
+    expect(hidden.rows.map((row) => row.id)).toEqual([bands.hidden]);
+    expect(hidden.total).toBe(1);
+  });
+});

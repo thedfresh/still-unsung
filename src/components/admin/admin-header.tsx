@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminCrumb } from "@/components/admin/admin-crumb";
+import { BackToIndex } from "@/components/admin/back-to-index";
 import { HEADER_SLOT_ID, useFrameHeading } from "@/components/admin/admin-frame-context";
 import { HIT } from "@/components/admin/ui/styles";
 
@@ -11,7 +12,10 @@ export function AdminHeader({ account }: { account: ReactNode }) {
   const { publicHref } = useFrameHeading();
   return (
     <header className="flex min-h-[var(--spacing-header)] flex-wrap items-center justify-between gap-x-4 border-b border-line bg-paper px-4 split:h-[var(--spacing-header)] split:flex-nowrap">
-      <AdminCrumb />
+      <div className="flex min-w-0 items-center gap-4 text-small">
+        <BackToIndex />
+        <AdminCrumb />
+      </div>
       <div className="flex min-w-0 items-center gap-3 text-small text-muted">
         {/* Controls of the page: the show editor's previous and next links (HSA-451). */}
         <div id={HEADER_SLOT_ID} className="flex items-center gap-2" />

@@ -17,6 +17,8 @@ describe("the settings list", () => {
   it("has one link for each page of the Settings job, in order", () => {
     render(<SettingsList />);
     expect(links().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      // HSA-502: Lists moved under Settings.
+      ["Lists", "/admin/lists"],
       ["Users", "/admin/users"],
       ["Agent tokens", "/admin/tokens"],
       ["Import rules", "/admin/import-rules"],

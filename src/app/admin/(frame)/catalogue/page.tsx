@@ -1,19 +1,8 @@
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell } from "@/components/admin/admin-shell";
-import { JobLinks } from "@/components/admin/job-links";
-import { ADMIN_NAV } from "@/lib/admin-nav";
+import { AdminForward } from "@/components/admin/admin-forward";
 
-export const metadata = { title: "Catalogue" };
+export const metadata = { title: "Admin" };
 
-// Until the catalogue has its own list pane, this page links every record type, the lists and the
-// sources, and the open previews.
+/** The Catalogue step is gone (HSA-502): `/admin/catalogue` opens the first catalogue index. */
 export default function CataloguePage() {
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <AdminShell title="Catalogue">
-        <JobLinks job="catalogue" extra={ADMIN_NAV.filter((item) => item.href === "/admin/changes/pending")} />
-      </AdminShell>
-    </Suspense>
-  );
+  return <AdminForward from="/admin/catalogue" />;
 }

@@ -13,7 +13,7 @@ export const metadata = { title: "Sign in" };
 async function signInWithGoogle() {
   "use server";
   if (!signInLimiter().hit(clientKey(await headers()))) redirect("/admin/sign-in?error=rate_limited");
-  await signIn("google", { redirectTo: "/admin" });
+  await signIn("google", { redirectTo: "/admin/shows" });
 }
 
 const MESSAGES: Record<string, string> = {
@@ -29,7 +29,7 @@ async function SignInForm({ error }: { error: Promise<string | undefined> }) {
     if (err instanceof AppError) return null;
     throw err;
   });
-  if (current?.via === "session" && current.role === "ADMIN") redirect("/admin");
+  if (current?.via === "session" && current.role === "ADMIN") redirect("/admin/shows");
   return (
     <>
       {code ? (

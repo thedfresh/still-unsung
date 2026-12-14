@@ -402,6 +402,11 @@ Every admin edit goes through the same save as an agent edit.
 - Never add a static `src/app/admin/works/` folder: it hides the `[kind]` route of every work.
   (review: R3)
 - Every admin page is listed once in `src/lib/admin-nav.ts`. (test: `src/lib/admin-nav.test.ts`)
+- Every record type has one full-width index at `/admin/<kind>`, built from the shared parts in
+  `src/components/admin/index/index-parts.tsx`. No list sits beside a record. The index keeps its
+  filters, sort and page in the address. A record opened from it carries them, and its
+  "Back to <list>" link returns with `at`, the row to scroll to. Only `src/lib/admin-index.ts` builds
+  these addresses. (test: `src/lib/admin-index.test.ts`, `tests/e2e/admin-indexes.spec.ts`)
 - An editable list is one entry in `LIST_CONFIGS`. Only the admin path updates or deletes a list
   value. (test: `tests/db/admin-lists.test.ts`)
 - One record type's editor never imports another's. (build: folder boundaries)

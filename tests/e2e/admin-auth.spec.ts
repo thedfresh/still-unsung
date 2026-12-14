@@ -47,7 +47,7 @@ test.describe("Google sign-in (Google is a fake)", () => {
     await chooseGoogleUser(context, email);
     await page.goto("/admin/sign-in");
     await page.getByRole("button", { name: "Sign in with Google" }).click();
-    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page).toHaveURL(/\/admin\/shows$/);
     await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { IndexTag } from "@/lib/data/wording/review";
 import type { NewRecordKindName } from "@/lib/records/new-record";
 
 /**
@@ -55,6 +56,8 @@ export const entityListParamsSchema = z.object({
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
   /** Places only: a place kind ("venue", "city"…), "all" or "none" (no kind). Empty: the default. */
   type: z.string().trim().toLowerCase().max(40).catch(""),
+  /** Only the records the public may not see (HSA-502, the Public filter of every index). */
+  notPublic: z.enum(["1"]).optional().catch(undefined),
 });
 
 /** Places list: venues by default (user, 2026-11-27: cities and states are rarely edited). */
@@ -70,6 +73,8 @@ export interface ListPaneRow {
   shows: number | null;
   /** A band row's colour classes (`bandStripeClass`): the 4 px bar. Other kinds have none. */
   stripe?: string;
+  /** What differs from the usual record: "not public" (HSA-502). */
+  tags: IndexTag[];
 }
 
 /** One page of a catalogue list for the list pane (HSA-435). */

@@ -84,7 +84,7 @@ test.describe("the picker line", () => {
     await expect
       .poll(async () => (await query<{ name: string }>(`SELECT n.name FROM places p JOIN place_names n ON n."placeId" = p."parentId" WHERE p.id = $1`, [id])).map((row) => row.name))
       .toEqual([parent]);
-    await expect(page.getByRole("link", { name: parent })).toBeVisible();
+    await expect(page.getByRole("link", { name: parent, exact: true })).toBeVisible();
   });
 
   test("a recording's taper in a show makes a new person with + New; after the save and a reload the person exists once", async ({ page }) => {
