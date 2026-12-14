@@ -105,6 +105,19 @@ describe("every kind of record is named through its owner, with a link", () => {
   }
 });
 
+describe("a segment, and a row of a segment, open that row in the show's segment panel", () => {
+  const empty = Object.fromEntries(Object.keys(TARGET_SELECT).map((key) => [key, null]));
+  const named = (kind: string, id: number) => describeTarget({ ...empty, id, kind, ...BY_KIND[kind as EntityKind] } as unknown as Parameters<typeof describeTarget>[0]);
+  it("a segment links to its own row", () => {
+    expect(named("SEGMENT", 11).href).toBe("/admin/shows/7?row=seg-11");
+  });
+  for (const kind of ["PORTION_ENTRY", "SEGMENT_VARIANT", "RENDITION", "APPEARANCE"]) {
+    it(`${kind} links to the row it is on`, () => {
+      expect(named(kind, 11).href).toBe("/admin/shows/7?row=seg-9");
+    });
+  }
+});
+
 describe("a mention and a period with no band", () => {
   const empty = Object.fromEntries(Object.keys(TARGET_SELECT).map((key) => [key, null]));
   it("a mention reads through the record it is on, in lower case, and links to it", () => {

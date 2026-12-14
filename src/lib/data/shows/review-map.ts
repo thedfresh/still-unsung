@@ -2,6 +2,7 @@ import { describeRecord, segmentLabel, setLabel } from "@/lib/changes/labels";
 import { typeOfKind } from "@/lib/data/changes/describe";
 import { adminHref, lyricsHref } from "@/lib/record-links";
 import { pathFor } from "@/lib/data/addresses/paths";
+import { showRowHref } from "@/lib/drafts/joined";
 import { adminShowName } from "@/lib/data/labels";
 import {
   capitalize,
@@ -60,7 +61,7 @@ function ownedTarget(to: NamedRecord, dateIn: (showId: number, show: DateRow) =>
   const row = to.portionEntry ?? to.segmentVariant ?? to.rendition ?? to.appearance;
   if (row) {
     const { set, work, summary } = row.segment;
-    return { name: `${kind} of ${segmentLabel(work?.title ?? null, dateIn(set.showId, set.show), { summary })}`, href: `/admin/shows/${set.showId}#segment-${row.segmentId}` };
+    return { name: `${kind} of ${segmentLabel(work?.title ?? null, dateIn(set.showId, set.show), { summary })}`, href: showRowHref(set.showId, `seg-${row.segmentId}`) };
   }
   if (to.credit) {
     const c = to.credit;
@@ -99,7 +100,7 @@ export function describeTarget(to: NamedRecord, pageShowId?: number): { name: st
   if (to.segment) {
     const { set, work, summary } = to.segment;
     const name = segmentLabel(work?.title ?? null, dateIn(set.showId, set.show), { summary });
-    return { name, href: `/admin/shows/${set.showId}#segment-${to.id}` };
+    return { name, href: showRowHref(set.showId, `seg-${to.id}`) };
   }
   // A work, person, band, place or source links to its admin page (HSA-186, HSA-402); the ID of the shared record is its own.
   const linked = to.work ? "Work" : to.person ? "Person" : to.band ? "Band" : to.place ? "Place" : to.source ? "Source" : null;
