@@ -23,6 +23,11 @@ interface Props {
   place?: "top" | "foot";
   /** The Discard button's words when Discard drops only part of the count: "Discard the lyric changes". */
   discardLabel?: string;
+  /**
+   * False when Discard would drop nothing although the count is not 0: the lyric page opened from a
+   * show, with changes only on the show (HSA-517). Discard is then off.
+   */
+  discardable?: boolean;
 }
 
 /** "Discard the lyric changes" → "Yes, discard the lyric changes". */
@@ -33,7 +38,7 @@ const yesTo = (label: string) => `Yes, ${label.charAt(0).toLowerCase()}${label.s
  * Discard, and the way to save. A draft of one change saves from here. Others go through review.
  * The evidence opens under the bar.
  */
-export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview, place = "top", discardLabel }: Props) {
+export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview, place = "top", discardLabel, discardable = true }: Props) {
   const [confirming, setConfirming] = useState(false);
   const waiting = count > 0 || unsaved;
   const foot = place === "foot";
@@ -56,7 +61,7 @@ export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pen
             </button>
           </>
         ) : (
-          <button type="button" disabled={pending || !waiting} className={BUTTON_CLASS.secondary} onClick={() => setConfirming(true)}>
+          <button type="button" disabled={pending || !waiting || !discardable} className={BUTTON_CLASS.secondary} onClick={() => setConfirming(true)}>
             {discardLabel ?? "Discard"}
           </button>
         )}

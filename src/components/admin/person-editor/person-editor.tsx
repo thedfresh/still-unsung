@@ -1,12 +1,12 @@
 "use client";
 
-import { Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { fieldPaths, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
-import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import { appearedAtWords, privatePillWords } from "@/lib/data/wording";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
-import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import type { PersonDraft, PersonEditData, PersonFields } from "@/lib/people/edit-types";
@@ -26,7 +26,12 @@ function Basics({ draft, update, data }: Props) {
   const fieldBox = useFieldBox();
   return (
     <>
-      <Section id="fields" title="The person">
+      <Section
+        id="fields"
+        title="The person"
+        summary={summaryWords([fields.name, fields.key ? `key ${fields.key}` : null])}
+        changes={["citations", ...fieldPaths("name", "slug", "firstName", "lastName", "key", "email")]}
+      >
         <div className={fieldBox}>
           <WholeRecordCite noun="person" draft={draft} update={update} />
           <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
@@ -49,8 +54,9 @@ function Basics({ draft, update, data }: Props) {
 
 function Instruments({ draft, update, data }: Props) {
   const fieldBox = useFieldBox();
+  const names = draft.instruments.map((pick) => data.instrumentChoices.find((choice) => choice.id === pick.instrumentId)?.label ?? "");
   return (
-    <Section id="instruments" title="Default instruments">
+    <Section id="instruments" title="Default instruments" summary={summaryWords([namesPart("Instruments", names, 3)])} changes={["instruments"]}>
       <div className={fieldBox}>
         <p>An aid when a lineup is entered. A lineup can name other instruments.</p>
         <InstrumentChecks
@@ -85,16 +91,8 @@ function BandLinks({ bands }: { bands: PersonEditData["bands"] }) {
   );
 }
 
-/** The jump bar of the person editor, in the order of its cards. */
-export const PERSON_SECTIONS: JumpSection[] = [
-  { id: "fields", label: "The person" },
-  { id: "names", label: "Other names" },
-  { id: "instruments", label: "Instruments" },
-  ...PANEL_JUMP,
-];
-
 /** The person editor, in the record frame (HSA-437). */
-export function PersonEditor({ merged, steps, ...props }: EditorPageProps<PersonEditData>) {
+export function PersonEditor(props: EditorPageProps<PersonEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -108,13 +106,7 @@ export function PersonEditor({ merged, steps, ...props }: EditorPageProps<Person
         type: "Person",
         noun: "person",
         listPath: "/admin/people",
-        id: data.id,
         navNoun: "person",
-        steps,
-        publicHref: data.publicHref,
-        sections: PERSON_SECTIONS,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (
@@ -122,7 +114,7 @@ export function PersonEditor({ merged, steps, ...props }: EditorPageProps<Person
           <Basics {...sections} />
           <Instruments {...sections} />
           <PanelSections {...sections} />
-          <FactsSection data={data} record="person">
+          <FactsSection data={data} record="person" summary={[appearedAtWords(data.shows), namesPart("Bands", data.bands.map((band) => band.line))]}>
             <BandLinks bands={data.bands} />
             <FactList label="Where the person appears" items={data.appearances} empty="No appearances." />
             <FactList label="Credited in sources" items={data.creditedIn} empty="Not a source creator." />

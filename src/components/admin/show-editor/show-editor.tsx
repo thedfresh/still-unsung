@@ -14,12 +14,14 @@ import { CITED_FACTS } from "@/lib/citations/cite";
 import { BillSection } from "./bill-section";
 import { RecordCite } from "./cite";
 import { EditorProvider, type EditorApi } from "./editor-context";
-import { EditorRail, RAIL_ID, type RailTab } from "./editor-rail";
+import { HistoryDrawer } from "./history-drawer";
 import { HistoryRail, type HistoryRecord } from "./history-rail";
+import { LegacyPanel } from "./legacy-panel";
 import { LineupSection } from "./lineup-section";
 import { RecordingsSection } from "./recordings-section";
 import { ShowDelete } from "./show-delete";
-import { ShowPanel } from "./show-panel";
+import { ShowPanelGroup } from "./show-panel";
+import { GroupDraft, RecordGroup, useGroupDraft } from "@/components/admin/ui/record-group";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
 import { ShowReference } from "./show-header";
@@ -31,26 +33,38 @@ import { useShowDraft } from "./use-show-draft";
 const COLUMN = "flex min-w-0 flex-col gap-6 @split:relative @split:min-h-0 @split:overflow-x-hidden @split:overflow-y-auto @split:px-1 @split:py-3";
 
 /**
- * The rail's column. From 900 px of pane to the width of three columns it is a drawer of 360 px
- * (HSA-362): closed, it is hidden; open, it lies over the setlist on the right, under the header.
- * At three columns it is the third column, and under 900 px it comes last in the stack.
+ * The History drawer (HSA-517): closed, it is hidden; open, it lies over the setlist on the right,
+ * 360 px wide, under the header. Under 900 px of pane it comes last in the stack.
  */
-const railClass = (open: boolean) =>
-  `${COLUMN} bg-paper ${open ? "@split:@max-editor:absolute @split:@max-editor:inset-y-0 @split:@max-editor:right-0 @split:@max-editor:z-20 @split:@max-editor:w-[22.5rem] @split:@max-editor:border-l-2 @split:@max-editor:border-ink @split:@max-editor:px-3 @split:@max-editor:shadow-raised" : "@split:@max-editor:hidden"}`;
+const historyClass = (open: boolean) =>
+  // Not COLUMN: its `relative` would win over `absolute` and put the drawer in the grid.
+  open
+    ? "flex min-w-0 flex-col gap-6 bg-paper @split:absolute @split:inset-y-0 @split:right-0 @split:z-20 @split:w-[22.5rem] @split:overflow-x-hidden @split:overflow-y-auto @split:border-l-2 @split:border-ink @split:px-3 @split:py-3 @split:shadow-raised"
+    : "hidden";
 
-/** The rail's open tab, and its History tab (HSA-357): a "Changes to this …" link opens it on one record. */
-function useRailTabs(toggleRail: (open: boolean) => void) {
-  const [railTab, setRailTab] = useState<RailTab>("old");
+/** The History drawer's state (HSA-357): a "Changes to this …" link opens it on one record. */
+function useHistory(toggle: (open: boolean) => void) {
   const [historyRecord, setHistoryRecord] = useState<HistoryRecord | null>(null);
   const openHistory = useCallback(
     (record: HistoryRecord | null) => {
       setHistoryRecord(record);
-      setRailTab("history");
-      toggleRail(true);
+      toggle(true);
     },
-    [toggleRail],
+    [toggle],
   );
-  return { railTab, setRailTab, historyRecord, setHistoryRecord, openHistory };
+  return { historyRecord, setHistoryRecord, openHistory };
+}
+
+/** The read-only groups of the show's facts (HSA-517): the old site's entry and the facts kept elsewhere, opened on demand. */
+function KeptElsewhere({ legacy, stored }: { legacy: ShowEditData["legacy"]; stored: ReactNode }) {
+  return (
+    <>
+      <LegacyPanel parts={legacy} />
+      <RecordGroup id="stored-facts" title="Facts kept elsewhere" summary="The show as stored, read-only, with where each part came from">
+        {stored}
+      </RecordGroup>
+    </>
+  );
 }
 
 /** The note on a draft that an earlier visit left: how many changes it holds, and its Discard button. */
@@ -138,10 +152,10 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
  * action. The save bar saves a draft of one change; "Review and save" lists every change with a
  * tick and shows the server's preview of the ticked ones, which Save applies as one changeset.
  *
- * The layout follows the width of the editor's pane (HSA-451). From 1236 px (HSA-349): the show's
- * header, then three columns. The show's facts are on the left, the setlist in the centre, the old
- * site and the public page on the right. From 900 px (tablet landscape, HSA-362): two columns, and
- * the right rail is a drawer that a button in the header opens. Narrower: one column, in that order.
+ * The layout follows the width of the editor's pane (HSA-451). From 900 px (tablet landscape,
+ * HSA-362): the show's header, then two columns: the show's facts on the left, as groups that start
+ * as summaries (HSA-517), and the setlist. The old site's entry and the stored facts are groups of
+ * the facts; History opens from the ⋯ menu in a drawer over the setlist. Narrower: one column.
  */
 export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, proposals = [] }: { show: ShowEditData; steps?: IndexSteps; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
   const draft = useShowDraft(show, kept);
@@ -158,27 +172,26 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
     },
   }));
   const count = draft.changes.length;
-  // The rail's drawer (a pane from 900 px to the width of three columns). Open, the focus goes to its tab; closed, back to its button.
-  const [railOpen, setRailOpen] = useState(false);
+  // The History drawer (HSA-517). Open, the focus goes to its first control; closed, back to the Show ⋯ menu.
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [madeNew] = useState<EditorApi["madeNew"]>(() => ({ people: [], sources: [] }));
-  const railButton = useRef<HTMLButtonElement>(null);
-  const railBox = useRef<HTMLElement>(null);
+  const historyBox = useRef<HTMLElement>(null);
   const problemsDrawer = useRef<HTMLDivElement>(null);
-  const toggleRail = useCallback((open: boolean) => {
-    setRailOpen(open);
+  const showMenuButton = useRef<HTMLButtonElement>(null);
+  const toggleHistory = useCallback((open: boolean) => {
+    setHistoryOpen(open);
     requestAnimationFrame(() => {
-      if (open) railBox.current?.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
-      else railButton.current?.focus();
+      if (open) historyBox.current?.querySelector<HTMLElement>("select, button")?.focus();
+      else showMenuButton.current?.focus();
     });
   }, []);
   const router = useRouter();
-  const { railTab, setRailTab, historyRecord, setHistoryRecord, openHistory } = useRailTabs(toggleRail);
+  const { historyRecord, setHistoryRecord, openHistory } = useHistory(toggleHistory);
   // The Show ⋯ menu (HSA-355): "Cite the whole show…" opens the show's cite form at the top of the
-  // left column; "Changes to this show" opens the History tab on the show. Closed, the focus goes back to the menu.
+  // left column; "Changes to this show" opens History on the show. Closed, the focus goes back to the menu.
   const [citingShow, setCitingShow] = useState(false);
   // "Delete this show…" (HSA-393) opens the delete review at the top of the left column.
   const [deletingShow, setDeletingShow] = useState(false);
-  const showMenuButton = useRef<HTMLButtonElement>(null);
   const showMenu = {
     onCite: () => setCitingShow(true),
     onHistory: () => openHistory(null),
@@ -195,69 +208,50 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
   const closeShowDelete = closing(setDeletingShow);
   // A save reads the show again, so the outside links follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
+  // A closed group of the show's facts compares its part of the draft with the show as read (HSA-517).
+  const groupDraft = useGroupDraft(draft.base, draft.doc);
   return (
     <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
       {/* The pane's own width, not the window's, sets the columns (HSA-451). The inner box scrolls when the pane is short and the columns stack. Its foot keeps room for the save bar: 64 px beside the columns, more when the bar wraps on a phone. */}
       <div className="show-editor @container flex flex-col split:min-h-0 split:flex-1">
         <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto @split:gap-0 @split:overflow-visible pb-40 @split:pb-16`}>
-          <ShowHeader show={show} steps={steps} showMenu={showMenu} draft={draft} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} drawerRef={problemsDrawer} />
+          <ShowHeader show={show} steps={steps} showMenu={showMenu} draft={draft} proposal={proposal.notice} drawerRef={problemsDrawer} />
           <div className={COLUMNS_CLASS}>
-            {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
+            {/* The 280 or 320 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
             <div className={`${COLUMN} editor-form-grid @split:[--how-sure:6.25rem] @split:[--line-label:6rem]`} data-column="facts">
               <KeptNote draft={draft} count={count} />
               {deletingShow ? <ShowDelete showId={show.id} onClose={closeShowDelete} /> : null}
               {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
-              <ShowFieldsForm />
-              <BillSection />
-              <LineupSection />
-              <RecordingsSection />
-              <section aria-labelledby="show-panel" className="flex flex-col gap-3">
-                <h2 id="show-panel" className="text-xl font-semibold">
-                  Notes, mentions and changes of the show
-                </h2>
-                <ShowPanel recordKey="show" name="the show" changesLabel="Changes to this show" />
-              </section>
+              {/* The show's facts are groups that start as summaries (HSA-517), as every record's are. */}
+              <div className="flex flex-col">
+                <GroupDraft value={groupDraft}>
+                  <ShowFieldsForm />
+                  <BillSection />
+                  <LineupSection />
+                  <RecordingsSection />
+                  <ShowPanelGroup />
+                  <KeptElsewhere legacy={show.legacy} stored={stored} />
+                </GroupDraft>
+              </div>
               {/* The reference for an agent and the draft's note close the column, so the show's facts come first (HSA-361). */}
               <ShowReference show={show} count={count} />
             </div>
             <div className={COLUMN} data-column="setlist">
               <SetsSection />
             </div>
-            <section
-              ref={railBox}
-              id={RAIL_ID}
-              aria-label="Beside the show"
-              className={railClass(railOpen)}
-              data-column="rail"
-              onKeyDown={(event) => {
-                if (event.key === "Escape" && railOpen) {
-                  event.preventDefault();
-                  toggleRail(false);
-                }
-              }}
-            >
-              <EditorRail
-                tab={railTab}
-                onTab={setRailTab}
-                history={
-                  <HistoryRail
-                    showId={show.id}
-                    record={historyRecord}
-                    onClearRecord={() => setHistoryRecord(null)}
-                    stamp={show}
-                    unsaved={count > 0}
-                    onUndone={() => {
-                      draft.afterUndo();
-                      router.refresh();
-                    }}
-                  />
-                }
-                legacy={show.legacy}
-                publicHref={show.publicHref}
-                stored={stored}
-                onClose={railOpen ? () => toggleRail(false) : null}
+            <HistoryDrawer open={historyOpen} onClose={() => toggleHistory(false)} boxRef={historyBox} className={historyClass(historyOpen)}>
+              <HistoryRail
+                showId={show.id}
+                record={historyRecord}
+                onClearRecord={() => setHistoryRecord(null)}
+                stamp={show}
+                unsaved={count > 0}
+                onUndone={() => {
+                  draft.afterUndo();
+                  router.refresh();
+                }}
               />
-            </section>
+            </HistoryDrawer>
           </div>
         </div>
       </div>

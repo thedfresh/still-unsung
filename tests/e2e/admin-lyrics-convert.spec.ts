@@ -1,8 +1,9 @@
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { entity, seedBookText } from "../support/lyric-work-seed";
+import { openGroups } from "../support/record-editor-e2e";
 
-// HSA-374: a rendition becomes a variant from the rail's ⋯ on the lyric page. One smoke test
+// HSA-374: a rendition becomes a variant from its ⋯ on the lyric page. One smoke test
 // (HSA-471); the form's states are in rendition-variant-form.test.tsx, the save and its Undo in
 // tests/db/rendition-to-variant.test.ts. Invented data only.
 
@@ -22,6 +23,8 @@ test.describe("a rendition made a variant on the lyric page", () => {
       work.passages[1],
     ]);
     await page.goto(`/admin/works/${work.workId}/lyrics`);
+    // The renditions are in the group "Where it varied", which starts as a summary (HSA-517).
+    await openGroups(page);
 
     const renditions = page.getByRole("region", { name: "Renditions, by show date" });
     await renditions.getByRole("button", { name: /^More for the rendition / }).click();

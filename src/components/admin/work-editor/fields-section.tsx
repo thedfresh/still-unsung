@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckField, choiceOptions, DateFields, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
+import { CheckField, choiceOptions, DateFields, fieldPaths, SelectField, Section, SlugField, TextField, useFieldBox } from "@/components/admin/record-editor/controls";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import { RecordPicker } from "@/components/admin/record-picker";
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
+import { summaryWords } from "@/lib/data/wording/record-groups";
 
 const DELIVERIES: Array<[string, string]> = [
   ["", "None"],
@@ -109,15 +110,34 @@ export function FieldsSection({ draft, update, data }: EditorProps) {
       const person = newPerson(name, workPeopleOf(d));
       return { ...d, fields: { ...d.fields, writtenForPersonId: person.id, writtenForPersonLabel: person.label } };
     });
+  const { fields } = draft;
+  const kind = data.workKinds.find((choice) => choice.id === fields.workKindId)?.label;
+  const date = fields.date.asWritten || [fields.date.year, fields.date.endYear].filter(Boolean).join("–");
   return (
     <>
-      <Section id="fields" title="The work">
+      {/* The work's citations are the whole work's and its date's: a change to one marks both groups. */}
+      <Section
+        id="fields"
+        title="The work"
+        summary={summaryWords([fields.title, kind, fields.traditional ? "traditional" : null])}
+        changes={["citations", ...fieldPaths("title", "slug", "titleStatus", "workKindId", "defaultDelivery", "traditional", "displayVersionId")]}
+      >
         <Basics fields={draft.fields} data={data} set={set} cite={<WholeRecordCite noun="work" draft={draft} update={update} />} />
       </Section>
-      <Section id="written-for" title="Written for">
+      <Section
+        id="written-for"
+        title="Written for"
+        summary={summaryWords([fields.writtenForBandLabel, fields.writtenForPersonLabel])}
+        changes={fieldPaths("writtenForBandId", "writtenForBandLabel", "writtenForPersonId", "writtenForPersonLabel", "writtenForCertainty")}
+      >
         <WrittenFor fields={draft.fields} set={set} onNewPerson={makePerson} />
       </Section>
-      <Section id="when-where" title="When and where it was written">
+      <Section
+        id="when-where"
+        title="When and where it was written"
+        summary={summaryWords([date, fields.placeWrittenLabel, fields.timeWritten])}
+        changes={["citations", ...fieldPaths("date", "placeWrittenId", "placeWrittenLabel", "timeWritten")]}
+      >
         <When fields={draft.fields} set={set} cite={<DraftCiteMark name="the work" aspect="WORK_DATE" draft={draft} update={update} />} />
       </Section>
     </>

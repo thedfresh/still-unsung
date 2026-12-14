@@ -4,7 +4,7 @@ import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
 import { seedLyricWork } from "../support/lyric-work-seed";
-import { saveFrameDraft, seedBand, seedPlace, seedSource } from "../support/record-editor-e2e";
+import { openGroups, saveFrameDraft, seedBand, seedPlace, seedSource } from "../support/record-editor-e2e";
 
 // HSA-454: the record editors cite with the show editor's cite form, and take notes and mentions with
 // the show editor's record panel. No box asks for the number of a record. What the editors save is in
@@ -47,6 +47,7 @@ test.describe("the cite form on a record editor", () => {
     const sourceId = await seedSource(title);
     await page.goto(`/admin/people/${personId}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(`Cited Person ${tag}`);
+    await openGroups(page);
     await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
     await expectCleanPage(page);
     // No open cite form on the page: the form opens only from a cite mark.
@@ -73,6 +74,7 @@ test.describe("the cite form on a record editor", () => {
     const personId = await seedPerson(`Cited Person ${tag}`);
     const title = `Made Flyer ${tag}`;
     await page.goto(`/admin/people/${personId}`);
+    await openGroups(page);
 
     const popover = await openCite(page, "person");
     await page.getByRole("button", { name: "Find source" }).click();
@@ -104,6 +106,7 @@ test.describe("the cite form on a record editor", () => {
       const made = `Made Flyer ${tag}`;
       await seedSource(found);
       await page.goto(`/admin/${editor.path}/${recordId}`);
+      await openGroups(page);
       await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
 
       const popover = await openCite(page, editor.name);
@@ -135,6 +138,7 @@ test.describe("the cite form on a record editor", () => {
     // A mention needs a kind to start from: the browser test database has none.
     await query(`INSERT INTO reference_kinds (name, position) VALUES ('quotes', 1) ON CONFLICT (name) DO NOTHING`);
     await page.goto(`/admin/people/${personId}`);
+    await openGroups(page);
     await page.getByRole("button", { name: "Add a note to this record" }).click();
     await page.getByRole("textbox", { name: /^Text of note 1 on this record/ }).fill("A **bold** claim.");
     await page.getByRole("button", { name: "Preview note 1 on this record" }).click();

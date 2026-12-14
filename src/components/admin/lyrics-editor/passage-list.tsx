@@ -13,7 +13,8 @@ import { creditCountWords, PASSAGE_ROLE_OPTIONS, PASSAGE_USE_LABELS } from "@/li
 import { versionName, type LyricsEditData, type PassageDraft, type PassageRole } from "@/lib/lyrics/draft";
 import { addPassage, passageDeleteRefusal, passageName, patchPassage, placesOfPassage, removePassage, restorePassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
 import { TextLine } from "./version-facts";
-import { HEADING } from "./version-list";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import type { LyricsDraft } from "./use-lyrics-draft";
 
 interface Props {
@@ -184,11 +185,14 @@ export function PassageList(props: Props) {
       .filter((p) => p.version.key === draft.doc.displayKey)
       .map((p) => p.number)
       .join(", ");
+  const kept = passages.filter((p) => !p.removed);
   return (
-    <section aria-labelledby="passages" className="flex flex-col gap-1">
-      <h2 id="passages" className={HEADING}>
-        Passages {passages.filter((p) => !p.removed).length}
-      </h2>
+    <RecordGroup
+      id="passages"
+      title={`Passages ${kept.length}`}
+      summary={summaryWords([namesPart("Passages", kept.map((p) => passageName(p, draft.relabels)), 4)])}
+      changes={["passages", ...passages.map((p) => `panels.${p.key}`)]}
+    >
       {passages.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
       <RowList label="Passages">
         {passages.map((passage, index) => (
@@ -196,6 +200,6 @@ export function PassageList(props: Props) {
         ))}
       </RowList>
       <ListButton label="Add a passage" disabled={locked} onClick={() => draft.update((d) => addPassage(d).doc)} />
-    </section>
+    </RecordGroup>
   );
 }

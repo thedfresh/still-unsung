@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
-import { saveFrameDraft, seedBand, seedSource } from "../support/record-editor-e2e";
+import { openGroups, saveFrameDraft, seedBand, seedSource } from "../support/record-editor-e2e";
 
 // HSA-501: the fact line, the cite popover and the source in hand, on the admin design page. What each
 // part does in each state is in `fact-line.test.tsx` and `cite-popover.test.tsx`. Invented data only.
@@ -52,6 +52,7 @@ test("a source kept on one record cites in one click on a record of another type
 
   // Cite the source on a person, and keep it in hand.
   await page.goto(`/admin/people/${person.id}`);
+  await openGroups(page);
   await page.getByRole("button", { name: "Cite the whole of the person", exact: true }).click();
   const popover = page.getByRole("dialog", { name: "Cite the whole of the person" });
   await page.getByRole("button", { name: "Find source" }).click();
@@ -65,6 +66,7 @@ test("a source kept on one record cites in one click on a record of another type
 
   // On a band, the blue strip shows the source and one click cites it: no form opens.
   await page.goto(`/admin/bands/${bandId}`);
+  await openGroups(page);
   await expect(page.getByRole("status").filter({ hasText: `Citing: ${title}` })).toBeVisible();
   await page.getByRole("button", { name: `Cite the whole of the band from ${title}`, exact: true }).click();
   await expect(page.getByRole("button", { name: "Cited 1: the whole of the band" })).toBeVisible();

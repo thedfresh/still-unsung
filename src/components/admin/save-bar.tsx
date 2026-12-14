@@ -33,6 +33,8 @@ interface Props {
   onReview: () => void;
   /** The Discard button's words when Discard drops only part of the count (the lyric page opened from a show). */
   discardLabel?: string;
+  /** False when Discard would drop nothing: the lyric page opened from a show, with changes only on the show. */
+  discardable?: boolean;
 }
 
 /**

@@ -3,7 +3,7 @@ import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { waitForHydration } from "../support/hydrated";
 import { seedBookText, seedLyricWork } from "../support/lyric-work-seed";
-import { saveFrameDraft, seedPlace } from "../support/record-editor-e2e";
+import { openGroup, saveFrameDraft, seedPlace } from "../support/record-editor-e2e";
 import { entity, listValue, showTypeId } from "../support/show-builder";
 
 // HSA-513: every picker of the admin draws the one picker line. A passage is picked on it, and a
@@ -51,6 +51,7 @@ test.describe("the picker line", () => {
     await listValue("credit_roles", "name", "words");
     const name = `Invented Lyricist ${randomBytes(4).toString("hex")}`;
     await page.goto(`/admin/works/${work.workId}`);
+    await openGroup(page, "Credits");
 
     const add = page.getByRole("button", { name: "Add a credit" });
     await waitForHydration(add);
@@ -73,6 +74,7 @@ test.describe("the picker line", () => {
     const id = await seedPlace(`Invented Hall ${tag}`);
     const parent = `Invented County ${tag}`;
     await page.goto(`/admin/places/${id}`);
+    await openGroup(page, "The place");
 
     const find = page.getByRole("button", { name: "Find inside" });
     await waitForHydration(find);
@@ -100,6 +102,7 @@ test.describe("the picker line", () => {
     await query(`INSERT INTO recordings (id, "showId", "updatedAt") VALUES ($1, $2, now())`, [recordingId, showId]);
 
     await page.goto(`/admin/shows/${showId}`);
+    await openGroup(page, "Recordings");
     const recordings = page.getByRole("list", { name: "Recordings" });
     const details = recordings.getByRole("button", { name: /^Details of the / });
     await waitForHydration(details);
@@ -118,6 +121,7 @@ test.describe("the picker line", () => {
     await expect(bar).toContainText("No unsaved changes");
 
     await page.reload();
+    await openGroup(page, "Recordings");
     const again = page.getByRole("list", { name: "Recordings" });
     await waitForHydration(again.getByRole("button", { name: /^Details of the / }));
     await expect(again).toContainText(name);

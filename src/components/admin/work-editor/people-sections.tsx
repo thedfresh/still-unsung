@@ -12,6 +12,7 @@ import { moveKept } from "@/lib/order/move-item";
 import { coverPatch, coverValue } from "@/lib/works/credit-cover";
 import type { CreditRow, SingerRow, WorkDraft } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 
 /** Move a credit among the credits that stay: the save stores the credits in this order. */
 const moveCredit = (d: WorkDraft, from: number, to: number): WorkDraft => ({ ...d, credits: moveKept(d.credits, from, to) });
@@ -73,7 +74,7 @@ export function CreditsSection(props: EditorProps) {
   const { draft, update, data } = props;
   const shown = draft.credits.filter((c) => !c.removed);
   return (
-    <Section id="credits" title="Credits">
+    <Section id="credits" title="Credits" summary={summaryWords([draft.fields.traditional ? "Traditional" : null, namesPart("Credits", shown.map((c) => c.personLabel))])} changes={["credits"]}>
       {draft.fields.traditional ? <p>The work is marked traditional. A traditional work usually has no credit.</p> : null}
       {shown.length === 0 ? <p>No credits.</p> : null}
       <RowList label="Credits" onReorder={(from, to) => update((d) => moveCredit(d, from, to))}>
@@ -102,7 +103,7 @@ function SingerCard({ row, index, count, update }: { row: SingerRow; index: numb
 export function SingersSection({ draft, update }: EditorProps) {
   const shown = draft.singers.filter((s) => !s.removed);
   return (
-    <Section id="singers" title="Default singers">
+    <Section id="singers" title="Default singers" summary={summaryWords([namesPart("Singers", shown.map((s) => s.personLabel || "Unknown"))])} changes={["singers"]}>
       <p>A song may have several default lead singers. Each one sings it when that person is in the lineup. With none in the lineup, Hunter sings.</p>
       {shown.length === 0 ? <p>No default singers.</p> : null}
       <RowList label="Default singers">

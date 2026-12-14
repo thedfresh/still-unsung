@@ -1,5 +1,7 @@
+import type { ReactNode } from "react";
 import { TextLink } from "@/components/admin/ui/components";
-import type { PanelData } from "@/lib/records/edit-types";
+import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
+import type { ChangeLine, PanelData } from "@/lib/records/edit-types";
 import { Section } from "./controls";
 
 /** A titled list of read-only lines, or the words for "none". */
@@ -22,37 +24,40 @@ export function FactList({ label, items, empty }: { label: string; items: string
   );
 }
 
-/** The panel's read-only part: old addresses, links in, and the past changes, each with Undo. `record` is the noun ("work"). */
+/** The panel's read-only part: old addresses and links in. `record` is the noun ("work"). */
 export function PanelFacts({ data, record }: { data: PanelData; record: string }) {
   return (
     <>
       <FactList label="Old addresses" items={data.oldAddresses} empty="No old addresses." />
       <FactList label={`Links to this ${record} from notes and guide pages`} items={data.backlinks} empty="No links." />
-      <div id="record-changes" className="scroll-mt-32">
-        <h3 className="text-lg font-semibold">Changes</h3>
-        {data.changes.length === 0 ? (
-          <p>No changes are recorded.</p>
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {data.changes.map((change) => (
-              <li key={`${change.changesetId}-${change.action}`} className="break-words">
-                {change.when} · {change.action} · {change.summary}{" "}
-                <TextLink href={`/admin/changes/${change.changesetId}/undo`}>
-                  Undo<span className="sr-only"> change {change.changesetId}</span>
-                </TextLink>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </>
   );
 }
 
-/** The read-only part of an editor that has facts of its own: a section holding the lines and the panel's facts. */
-export function FactsSection({ data, record, children }: { data: PanelData; record: string; children?: React.ReactNode }) {
+/** The past changes of a record, newest first, each with Undo: the History box of the ⋯ menu (HSA-517). */
+export function ChangeList({ changes }: { changes: ChangeLine[] }) {
+  if (changes.length === 0) return <p>No changes are recorded.</p>;
   return (
-    <Section id="read-only" title="Facts kept elsewhere">
+    <ul className="flex flex-col gap-1">
+      {changes.map((change) => (
+        <li key={`${change.changesetId}-${change.action}`} className="break-words">
+          {change.when} · {change.action} · {change.summary}{" "}
+          <TextLink href={`/admin/changes/${change.changesetId}/undo`}>
+            Undo<span className="sr-only"> change {change.changesetId}</span>
+          </TextLink>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * The read-only group of a record page (HSA-517): the facts kept elsewhere, opened on demand.
+ * `summary` adds the editor's own parts before the panel's counts.
+ */
+export function FactsSection({ data, record, summary = [], children }: { data: PanelData; record: string; summary?: Array<string | null>; children?: ReactNode }) {
+  return (
+    <Section id="read-only" title="Facts kept elsewhere" summary={summaryWords([...summary, countPart("Old addresses", data.oldAddresses.length), countPart("Links in", data.backlinks.length)])}>
       {children}
       <PanelFacts data={data} record={record} />
     </Section>

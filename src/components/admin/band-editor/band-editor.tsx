@@ -4,11 +4,11 @@ import { RecordEditor, type EditorPageProps } from "@/components/admin/record-ed
 import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { newPeopleOf } from "@/lib/people/new-person";
-import { CheckField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { CheckField, fieldPaths, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { Members } from "./members";
-import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
-import type { JumpSection } from "@/components/admin/record-editor/record-frame";
+import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { billedAtWords, privatePillWords } from "@/lib/data/wording";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { TextLink } from "@/components/admin/ui/components";
@@ -25,7 +25,12 @@ function Basics({ draft, update }: Props) {
   const set = (patch: Partial<BandFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   const { fields } = draft;
   return (
-    <Section id="fields" title="What it is">
+    <Section
+      id="fields"
+      title="What it is"
+      summary={summaryWords([fields.name, fields.isHunterBand ? "Hunter's own band" : null])}
+      changes={["citations", ...fieldPaths("name", "slug", "displayName", "isHunterBand")]}
+    >
       <div className={useFieldBox()}>
         <WholeRecordCite noun="band" draft={draft} update={update} />
         <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
@@ -41,7 +46,11 @@ function Basics({ draft, update }: Props) {
 function OverTime({ data }: { data: BandEditData }) {
   const { strip, outside, undated } = data;
   return (
-    <Section id="over-time" title="Who was in the band over time">
+    <Section
+      id="over-time"
+      title="Who was in the band over time"
+      summary={summaryWords([outside.count === 0 && undated.length === 0 ? "No open checks" : null, countPart("Shows outside every member's dates", outside.count), countPart("Members with no dates", undated.length)])}
+    >
       <p className="text-small text-muted">Drawn from the saved members. Save a change to see it here.</p>
       {strip ? <MembersStrip strip={strip} /> : <p>No member has dates yet.</p>}
       <h3 className="text-lg font-semibold">Checks</h3>
@@ -97,16 +106,8 @@ function ShowsByYear({ data }: { data: BandEditData }) {
   );
 }
 
-/** The jump bar of the band editor, in the order of its cards. */
-export const BAND_SECTIONS: JumpSection[] = [
-  { id: "fields", label: "What it is" },
-  { id: "members", label: "Members" },
-  { id: "over-time", label: "Who was in the band over time" },
-  ...PANEL_JUMP,
-];
-
 /** The band editor, in the record frame (HSA-449), with the band's stripe on its header (HSA-516). */
-export function BandEditor({ merged, steps, ...props }: EditorPageProps<BandEditData>) {
+export function BandEditor(props: EditorPageProps<BandEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -123,13 +124,7 @@ export function BandEditor({ merged, steps, ...props }: EditorPageProps<BandEdit
         type: "Band",
         noun: "band",
         listPath: "/admin/bands",
-        id: data.id,
         navNoun: "band",
-        steps,
-        publicHref: data.publicHref,
-        sections: BAND_SECTIONS,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (
@@ -138,7 +133,7 @@ export function BandEditor({ merged, steps, ...props }: EditorPageProps<BandEdit
           <Members {...sections} />
           <OverTime data={data} />
           <PanelSections {...sections} />
-          <FactsSection data={data} record="band">
+          <FactsSection data={data} record="band" summary={[billedAtWords(data.showCount), countPart("Works written for the band", data.worksWrittenFor.length)]}>
             <p>
               <TextLink href={data.showsHref}>
                 Billed at {data.showCount} {data.showCount === 1 ? "show" : "shows"}, open the list

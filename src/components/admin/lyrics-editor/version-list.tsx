@@ -5,6 +5,8 @@ import { ListButton } from "@/components/admin/record-editor/controls";
 import { TextLink } from "@/components/admin/ui/components";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import type { ChangeKind } from "@/lib/changes/draft-change";
 import { addVersion, setDisplay, versionName, type LyricsDoc, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
 
@@ -33,11 +35,15 @@ function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null
     update((d) => addVersion(d, of).doc);
     onOpen(key);
   };
+  const shown = versions.filter((v) => !v.removed);
+  const summary = summaryWords([namesPart("Versions", shown.map(versionName), 3), words && promoted !== null ? promoted : null]);
+  // The list's versions by their place in the draft, with their panels; the words list also holds the default.
+  const changes = [
+    ...doc.versions.flatMap((v, index) => (v.versionOf === of ? [`versions.${index}`, `panels.${v.key}`] : [])),
+    ...(words ? ["displayKey"] : []),
+  ];
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className={HEADING}>
-        {heading}
-      </h2>
+    <RecordGroup id={id} title={heading} summary={summary} changes={changes}>
       {versions.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
       <ul className="flex flex-col gap-1">
         {versions.map((version) => (
@@ -50,7 +56,7 @@ function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null
         ) : null}
       </ul>
       <ListButton label={`Add a version of the ${words ? "words" : "tune"}`} onClick={add} />
-    </section>
+    </RecordGroup>
   );
 }
 

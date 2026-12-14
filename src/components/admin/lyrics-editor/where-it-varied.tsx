@@ -8,17 +8,11 @@ import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { RenditionVariantForm } from "./rendition-variant-form";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { Tabs } from "@/components/admin/ui/tabs";
+import { Modal } from "@/components/admin/ui/modal";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { versionName, type LyricsDoc, type LyricsEditData, type VersionDraft } from "@/lib/lyrics/draft";
 import { storedVariantOf, variantName, variantsOf } from "@/lib/lyrics/draft-variants";
-
-const TABS = [
-  { key: "varied", label: "Where it varied" },
-  { key: "history", label: "History" },
-] as const;
-
-/** The rail's tabs: "Where it varied" and "History". */
-export type LyricsRailTab = (typeof TABS)[number]["key"];
 
 interface VariedProps {
   data: LyricsEditData;
@@ -108,11 +102,13 @@ function WhereItVaried({ convert, unsaved, ...props }: VariedProps & { convert: 
   );
 }
 
-/** The newest changes of the work and its versions, each with Undo. Undo waits while the draft has unsaved changes. */
-function History({ data, leave, unsaved }: { data: LyricsEditData; leave: () => void; unsaved: boolean }) {
+/**
+ * The History box of the lyric page (HSA-517): the newest changes of the work and its versions,
+ * each with Undo. The header's ⋯ menu opens it. Undo waits while the draft has unsaved changes.
+ */
+export function LyricsHistory({ data, leave, unsaved, onClose }: { data: LyricsEditData; leave: () => void; unsaved: boolean; onClose: () => void }) {
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="font-semibold">Saved changes to these versions</h2>
+    <Modal title="Saved changes to these versions" onClose={onClose}>
       {data.history.length === 0 ? (
         <p>No changes saved yet.</p>
       ) : (
@@ -122,22 +118,20 @@ function History({ data, leave, unsaved }: { data: LyricsEditData; leave: () => 
           ))}
         </ul>
       )}
-    </div>
+    </Modal>
   );
 }
 
 /**
- * The right rail of the lyric page (HSA-369): "Where it varied", the variants of the opened
- * version and the renditions (HSA-371), and "History", the saved changes with Undo. ← and → move
- * between the tabs.
+ * "Where it varied" (HSA-369, HSA-517), a group of the lyric page: the variants of the opened
+ * version and the renditions (HSA-371). It starts as a summary, as every group does.
  */
-export function LyricsRail({ leave, unsaved, convert, tab, onTab, ...props }: VariedProps & { leave: () => void; unsaved: boolean; convert: ConvertContext; tab: LyricsRailTab; onTab: (tab: LyricsRailTab) => void }) {
+export function WhereItVariedGroup({ unsaved, convert, ...props }: VariedProps & { unsaved: boolean; convert: ConvertContext }) {
+  const variants = props.version ? variantsOf(props.doc, props.version.key).filter((variant) => !variant.removed).length : 0;
+  const summary = summaryWords([countPart("Variants of the open version", variants), countPart("Renditions", props.data.renditions.length)]);
   return (
-    <div className="flex flex-col gap-3">
-      {/* The page holds the open tab, so the header's ⋯ "History" opens it. */}
-      <Tabs tabs={TABS} label="Beside the versions" initial="varied" open={tab} onOpen={onTab}>
-        {(tab) => (tab === "varied" ? <WhereItVaried {...props} convert={convert} unsaved={unsaved} /> : <History data={props.data} leave={leave} unsaved={unsaved} />)}
-      </Tabs>
-    </div>
+    <RecordGroup id="where-it-varied" title="Where it varied" summary={summary} changes={["variants", ...props.doc.variants.map((v) => `panels.${v.key}`)]}>
+      <WhereItVaried {...props} convert={convert} unsaved={unsaved} />
+    </RecordGroup>
   );
 }

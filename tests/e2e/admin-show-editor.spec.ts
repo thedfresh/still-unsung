@@ -4,6 +4,7 @@ import { expectCleanPage } from "../support/clean-page";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { waitForHydration } from "../support/hydrated";
 import { entity } from "../support/show-builder";
+import { openGroup } from "../support/record-editor-e2e";
 
 // HSA-470: the one smoke test of the show editor. It opens the editor, changes one fact, saves,
 // and checks that the page shows the result. What the editor shows, sends and writes is tested in
@@ -19,6 +20,7 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
   await query(`INSERT INTO shows (id, "dateYear", "showTypeId", "updatedAt") VALUES ($1, 1980, $2, now())`, [showId, typeId]);
 
   await page.goto(`/admin/shows/${showId}`);
+  await openGroup(page, "The show");
   const form = page.getByRole("region", { name: "The show", exact: true });
   await expect(form.getByRole("textbox", { name: "Date", exact: true })).toHaveValue("1980");
   // A choice made before the page hydrates is lost: wait until the select is live.
@@ -35,6 +37,7 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
   expect((await query<{ showTypeId: number }>(`SELECT "showTypeId" FROM shows WHERE id = $1`, [showId]))[0].showTypeId).toBe(otherId);
 
   await page.reload();
+  await openGroup(page, "The show");
   await expect(page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" })).toHaveValue(String(otherId));
 });
 
@@ -57,6 +60,7 @@ test("an act of the bill moves down by Alt ↓ and the save stores the new order
   }
 
   await page.goto(`/admin/shows/${showId}`);
+  await openGroup(page, "The bill");
   const bill = page.getByRole("list", { name: "The bill" });
   const handle = bill.getByRole("img", { name: `Drag ${acts[0].name} on the bill` });
   await waitForHydration(handle);

@@ -52,10 +52,7 @@ const head: RecordHead = {
   steps: { previous: { href: "/admin/works/11?q=invented", label: "Invented Earlier" }, next: { href: "/admin/works/13?q=invented", label: "Invented Later" } },
   publicHref: "/songs/invented-song",
   lyricsHref: "/admin/works/12/lyrics",
-  sections: [
-    { id: "fields", label: "Fields" },
-    { id: "credits", label: "Credits" },
-  ],
+  changes: [],
   recent: [],
 };
 
@@ -111,13 +108,17 @@ describe("the header of a record", () => {
     expect(within(screen.getByRole("navigation", { name: "Work or lyrics" })).getByRole("link", { name: "Lyrics" }).getAttribute("href")).toBe("/admin/works/12/lyrics");
   });
 
-  it("has a jump bar with one link to each section", () => {
+  it("makes Back to the list wait while the draft has unsaved changes, as previous and next do (HSA-517)", () => {
+    form({ draft: { unsaved: true } });
+    const back = screen.getByRole("link", { name: "Back to Songs" });
+    expect(back.getAttribute("aria-disabled")).toBe("true");
+    expect(back.getAttribute("href")).toBeNull();
+    expect(back.getAttribute("title")).toBe("Save or discard your changes before you go back.");
+  });
+
+  it("has no jump bar (HSA-517): the groups are the way through the record", () => {
     form();
-    const jump = within(screen.getByRole("navigation", { name: "Sections of this record" })).getAllByRole("link");
-    expect(jump.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Fields", "#fields"],
-      ["Credits", "#credits"],
-    ]);
+    expect(screen.queryByRole("navigation", { name: "Sections of this record" })).toBeNull();
   });
 
   it("links the neighbours the page gives, with the index's params, and makes them wait while the draft has unsaved changes", () => {

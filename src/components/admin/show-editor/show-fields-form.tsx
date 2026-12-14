@@ -10,6 +10,8 @@ import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { summaryWords } from "@/lib/data/wording/record-groups";
 import { markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
 import { RecordFooter } from "./record-footer";
@@ -31,10 +33,8 @@ export function ShowFieldsForm() {
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <section aria-labelledby="show-fields" className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1 @split:px-2`}>
-      <h2 id="show-fields" className="text-lead font-semibold">
-        The show
-      </h2>
+    <RecordGroup id="show-fields" title="The show" summary={summaryWords([placeLabel, bandLabel, draft.billedAs])} changes={["show", "panels.show.citations"]}>
+    <div className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1 @split:px-2`}>
       <MarkWord kind={mark} />
       <ProposedWord kind={offer} />
       <DateFields draft={draft} set={set} cite={<Cite recordKey="show" name="the show" aspect="SHOW_DATE" />} />
@@ -128,7 +128,8 @@ export function ShowFieldsForm() {
       />
       <HunterFields draft={draft} set={set} />
       <RecordFooter name="the show" value={draft} onChange={set} />
-    </section>
+    </div>
+    </RecordGroup>
   );
 }
 

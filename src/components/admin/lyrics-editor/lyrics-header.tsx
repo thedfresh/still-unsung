@@ -34,6 +34,7 @@ export function LyricsHeader({ data, draft, steps, onHistory }: { data: LyricsEd
       name={`Lyrics of ${data.title}`}
       editing={false}
       back={draft.joined ? <BackToShow draft={draft} /> : undefined}
+      waits={unsaved ? "Save or discard your changes first." : null}
       tools={<WorkSwitch workHref={`/admin/works/${data.workId}`} lyricsHref={lyricsHref(data.workId)} current="lyrics" />}
       steps={{ ...steps, label: stepsLabel("/admin/works"), noun: "song", waits: unsaved ? "Save or discard your changes first." : null }}
       menu={{ noun: "work", publicHref: data.publicHref ?? null, onHistory }}

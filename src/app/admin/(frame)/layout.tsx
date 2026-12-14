@@ -4,6 +4,7 @@ import { AdminFrameProvider } from "@/components/admin/admin-frame-context";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { AdminRail } from "@/components/admin/admin-rail";
 import { SourceInHandProvider, SourceStrip } from "@/components/admin/citations/source-in-hand";
+import { OpenGroupsMemory } from "@/components/admin/ui/record-group";
 import { requireAdminPage } from "@/components/admin/admin-shell";
 import { getCurrentUser } from "@/lib/current-user";
 import { adminCounts } from "@/lib/data/admin-counts";
@@ -46,6 +47,7 @@ export default function AdminFrameLayout({ children }: { children: ReactNode }) 
   return (
     <AdminFrameProvider>
       <SourceInHandProvider>
+      <OpenGroupsMemory>
       {/* The blue strip of the source in hand (HSA-501), above the whole frame while one is kept. */}
       <div className="flex min-h-dvh flex-col split:h-dvh split:overflow-hidden">
       <SourceStrip />
@@ -68,6 +70,7 @@ export default function AdminFrameLayout({ children }: { children: ReactNode }) 
         </div>
       </div>
       </div>
+      </OpenGroupsMemory>
       </SourceInHandProvider>
     </AdminFrameProvider>
   );

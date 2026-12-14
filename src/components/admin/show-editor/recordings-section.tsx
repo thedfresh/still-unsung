@@ -10,6 +10,8 @@ import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin
 import { addRecording, deleteRefusal, lengthValue, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
 import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 
 /** The fields of one recording, opened in place under its line. */
 function RecordingForm({ recording: r }: { recording: DraftRecording }) {
@@ -113,10 +115,12 @@ export function RecordingsSection() {
   const { doc, update, pending } = useEditor();
   const recordings = doc.recordings ?? [];
   return (
-    <section aria-labelledby="recordings" className="flex flex-col gap-3">
-      <h2 id="recordings" className="text-xl font-semibold">
-        Recordings
-      </h2>
+    <RecordGroup
+      id="recordings"
+      title="Recordings"
+      summary={summaryWords([namesPart("Recordings", recordings.filter((r) => !r.removed).map((r) => r.typeLabel ?? "Type not known"), 3)])}
+      changes={["recordings", ...recordings.map((r) => `panels.${r.key}`)]}
+    >
       {recordings.length === 0 ? <p>No recordings.</p> : null}
       <RowList label="Recordings">
         {recordings.map((r, index) => (
@@ -124,6 +128,6 @@ export function RecordingsSection() {
         ))}
       </RowList>
       <ListButton label="Add a recording" disabled={pending} onClick={() => update(addRecording)} />
-    </section>
+    </RecordGroup>
   );
 }

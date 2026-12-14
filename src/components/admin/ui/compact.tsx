@@ -1,10 +1,19 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { createContext, useContext, useId, type ReactNode } from "react";
 import { LINE_LABEL_CLASS } from "./styles";
 
 // The compact parts of a dense editor (HSA-361): one fact on one line, with its label in a
 // column of 120 px on the left, and the control, how sure and the cite mark after it.
+
+/**
+ * True inside a group of a record page (HSA-517): a plain field (`TextField`, `SelectField`) then
+ * draws as a fact line, its label left of its box. A list's rows set it back to false: a row is
+ * one wrapping line of small fields, each with its label above.
+ */
+const LabelsLeftContext = createContext(false);
+export const LabelsLeft = LabelsLeftContext.Provider;
+export const useLabelsLeft = () => useContext(LabelsLeftContext);
 
 interface LineProps {
   /** The fact's name, in the label column. */

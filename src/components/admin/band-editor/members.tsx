@@ -14,6 +14,7 @@ import { newPeopleOf } from "@/lib/people/new-person";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
 import { citationEdits } from "@/lib/records/panel-edits";
 import { memberSummaryWords } from "@/lib/data/wording";
+import { namesPart, summaryWords, typedYear, yearSpanPart } from "@/lib/data/wording/record-groups";
 
 interface Props {
   draft: BandDraft;
@@ -105,8 +106,9 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
 /** The band's members: a lineup entry at band level for each, with dates, instruments, who sings and how sure. */
 export function Members(props: Props) {
   const shown = props.draft.members.filter((m) => !m.removed);
+  const years = shown.flatMap((m) => [typedYear(m.date.year), typedYear(m.date.endYear)]);
   return (
-    <Section id="members" title="Members">
+    <Section id="members" title="Members" summary={summaryWords([namesPart("Members", shown.map((m) => m.personLabel)), yearSpanPart(years)])} changes={["members"]}>
       <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>
       {shown.length === 0 ? <p>No members.</p> : null}
       <RowList>

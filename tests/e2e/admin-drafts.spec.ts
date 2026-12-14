@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
+import { openGroup } from "../support/record-editor-e2e";
 
 // HSA-310: an editor's draft is kept on the server, one per person per record, so a draft started on
 // one device opens on another. One smoke test (HSA-472): it needs two browsers. The keep and the
@@ -15,6 +16,7 @@ test("a draft started in one browser opens in another, for the same user", async
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
 
   await page.goto(`/admin/people/${entity.id}`);
+  await openGroup(page, "Other names");
   await page.getByRole("button", { name: "Add an other name" }).click();
   await page.getByRole("textbox", { name: "Other name 1" }).fill("Tex");
   await expect.poll(async () => (await query(`SELECT 1 FROM drafts WHERE "userId" = $1 AND "recordKey" = $2`, [admin.id, String(entity.id)])).length).toBe(1);
@@ -27,6 +29,10 @@ test("a draft started in one browser opens in another, for the same user", async
   const second = await other.newPage();
   await second.goto(`/admin/people/${entity.id}`);
   await expect(second.getByText("A draft from an earlier visit is open.")).toBeVisible();
+  // The groups start closed: the one that holds the draft's edits says so (HSA-517).
+  await expect(second.locator("#names-summary")).toHaveText("Names: Tex · changed");
+  await expect(second.locator("#fields-summary")).not.toContainText("changed");
+  await openGroup(second, "Other names");
   await expect(second.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
   await other.close();
 });

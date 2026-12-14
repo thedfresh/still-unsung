@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FlowPanel } from "@/components/admin/show-editor/cite";
-import { EditorRail } from "@/components/admin/show-editor/editor-rail";
+import { HistoryDrawer } from "@/components/admin/show-editor/history-drawer";
 import { EntryMenu } from "@/components/admin/record-panel/entry-menu";
 import { CloseButton } from "@/components/admin/ui/close-button";
 import { sourceFiles } from "@/lib/test-source-files";
@@ -37,16 +37,20 @@ describe("the close button of a pop-up box", () => {
     // a suggestion list takes a local id (`menuId`, `listId`), so it is not a drawer.
     const ids = new Set([...texts.values()].flatMap((text) => [...text.matchAll(/aria-controls=\{([A-Z][A-Z0-9_]*)\}/g)].map((m) => m[1])));
     const drawers = [...ids].map((id) => [...texts].find(([, text]) => new RegExp(`export const ${id}\\b`).test(text))?.[0] ?? id);
-    expect(drawers).toEqual(expect.arrayContaining(["src/components/admin/show-editor/editor-rail.tsx", "src/components/admin/show-editor/proposal-drawer.tsx"]));
+    expect(drawers).toEqual(expect.arrayContaining(["src/components/admin/show-editor/proposal-drawer.tsx"]));
     for (const file of drawers) {
       expect(texts.get(file) ?? "", `${file} draws a drawer and must use the shared CloseButton`).toContain("<CloseButton");
     }
   });
 
-  it("is in the show editor's rail while it is a drawer", () => {
+  it("is in the show's History drawer (HSA-517)", () => {
     const onClose = vi.fn();
-    render(<EditorRail tab="public" onTab={() => {}} history={null} legacy={null} publicHref={null} stored={null} onClose={onClose} />);
-    fireEvent.click(screen.getByRole("button", { name: "Close: The old site, public page, history and stored facts" }));
+    render(
+      <HistoryDrawer open onClose={onClose} boxRef={{ current: null }} className="">
+        {null}
+      </HistoryDrawer>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close: History of the show" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

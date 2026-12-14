@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import "@/components/admin/editor-edge-mocks";
+import { openGroups } from "@/components/admin/editor-edge-mocks";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 
@@ -46,7 +46,11 @@ function data(): PlaceEditData {
   };
 }
 
-const show = () => render(<PlaceEditor data={data()} recent={[]} kept={null} />);
+// The tests read the fields: every group opens first (HSA-517).
+const show = () => {
+  render(<PlaceEditor data={data()} recent={[]} kept={null} />);
+  openGroups();
+};
 /** The items of a row's ⋯ menu, which is closed again afterwards. */
 function menuOf(name: string): string[] {
   const button = screen.queryByRole("button", { name: `More for ${name}` });

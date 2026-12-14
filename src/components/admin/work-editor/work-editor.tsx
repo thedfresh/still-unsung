@@ -1,8 +1,7 @@
 "use client";
 
-import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
-import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import { playedAtWords, privatePillWords } from "@/lib/data/wording";
 import { lyricsHref } from "@/lib/record-links";
 import type { WorkEditData } from "@/lib/works/edit-types";
@@ -13,23 +12,11 @@ import { NamesSection } from "./names-section";
 import { CreditsSection, SingersSection } from "./people-sections";
 import { ReadOnlySection } from "./read-only-section";
 
-/** The jump bar of the work editor, in the order of its cards. */
-export const WORK_SECTIONS: JumpSection[] = [
-  { id: "fields", label: "The work" },
-  { id: "written-for", label: "Written for" },
-  { id: "when-where", label: "When and where" },
-  { id: "names", label: "Other names" },
-  { id: "credits", label: "Credits" },
-  { id: "singers", label: "Singers" },
-  { id: "appears-on", label: "Appears on" },
-  ...PANEL_JUMP,
-];
-
 /**
  * The work editor, in the record frame (HSA-437). Its previous and next links step through the
  * Songs index it was opened from (HSA-516); they wait while the draft has unsaved changes.
  */
-export function WorkEditor({ merged, steps, ...props }: EditorPageProps<WorkEditData>) {
+export function WorkEditor(props: EditorPageProps<WorkEditData>) {
   const { data } = props;
   const kind = data.workKinds.find((choice) => choice.id === data.draft.fields.workKindId)?.label;
   return (
@@ -45,14 +32,8 @@ export function WorkEditor({ merged, steps, ...props }: EditorPageProps<WorkEdit
         type: "Work",
         noun: "work",
         listPath: "/admin/works",
-        id: data.id,
         navNoun: "song",
-        steps,
-        publicHref: data.publicHref,
         lyricsHref: lyricsHref(data.id),
-        sections: WORK_SECTIONS,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (

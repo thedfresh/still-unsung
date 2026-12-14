@@ -2,9 +2,27 @@
 
 import { findNotesAction } from "@/app/admin/picker-action";
 import { RecordPanel } from "@/components/admin/record-panel/record-panel";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { mentionPanelKey, withPanel } from "@/lib/shows/draft-panels";
 import { Cite } from "./cite";
 import { useEditor, useNewPerson } from "./editor-context";
+
+/** The show's own notes, mentions and outside IDs, a group of the show's facts (HSA-517). */
+export function ShowPanelGroup() {
+  const { doc } = useEditor();
+  const panel = doc.panels.show;
+  const summary = summaryWords([
+    countPart("Notes", panel?.notes.filter((note) => !note.removed).length ?? 0),
+    countPart("Mentions", panel?.mentions.filter((mention) => !mention.removed).length ?? 0),
+    countPart("Outside IDs", panel?.externalIds?.filter((row) => !row.removed).length ?? 0),
+  ]);
+  return (
+    <RecordGroup id="show-panel" title="Notes, mentions and changes of the show" summary={summary} changes={["panels.show.notes", "panels.show.mentions", "panels.show.externalIds"]}>
+      <ShowPanel recordKey="show" name="the show" changesLabel="Changes to this show" />
+    </RecordGroup>
+  );
+}
 
 /**
  * The record panel of the show, a set, a segment or an entry, by the record's key in the draft.
