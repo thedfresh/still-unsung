@@ -92,5 +92,9 @@ export function usePointerDrag({ rows, onStep, onDrop, onStart, disabled = false
       if (press.current?.id === event.pointerId) end(true);
     },
     onPointerCancel: () => end(false),
+    // The handle lost the pointer before a pointerup (the system took it, or the handle left the
+    // page): the drag ends as a cancelled one, so a row is never left lifted. After a pointerup the
+    // press is already over, so this does nothing.
+    onLostPointerCapture: () => end(false),
   };
 }
