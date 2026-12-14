@@ -40,6 +40,18 @@ async function seedEach(): Promise<Array<{ kind: string; href: string }>> {
   ];
 }
 
+/** The elements of the page that scroll: their content is taller than they are, and their overflow lets them scroll. */
+async function scrollers(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>("body *"))
+      .filter((el) => {
+        const style = getComputedStyle(el);
+        return /(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1 && style.display !== "none";
+      })
+      .map((el) => el.id || el.getAttribute("aria-label") || el.tagName),
+  );
+}
+
 const listCard = (page: Page) => page.locator("[data-list-header]").locator("xpath=..");
 const panel = (page: Page) => page.locator("#record-panel");
 const headerFill = (page: Page) => page.locator("[data-list-header]").evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -71,6 +83,69 @@ for (const size of [
     });
   });
 }
+
+for (const size of [
+  { width: 1080, height: 810 },
+  { width: 1440, height: 900 },
+]) {
+  test.describe(`the one scroller at ${size.width} × ${size.height} (HSA-527)`, () => {
+    signInAdminAtSize(size);
+
+    test("a long record scrolls in the panel body only: no window scroll and no second scrollbar", async ({ page }) => {
+      const { id } = await seedLongPerson();
+      await page.goto(`/admin/people/${id}`);
+      const body = page.locator("#record-panel-body");
+      await waitForHydration(body);
+      expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      expect(await scrollers(page)).toEqual(["record-panel-body"]);
+      expect(await page.evaluate(() => document.scrollingElement!.scrollHeight <= document.scrollingElement!.clientHeight)).toBe(true);
+    });
+  });
+}
+
+test.describe("the save bar and the cards at 1080 × 810 (HSA-527)", () => {
+  signInAdminAtSize({ width: 1080, height: 810 });
+
+  test("with the Discard question open, the save bar wraps and its buttons stay inside the panel", async ({ page }) => {
+    const { id } = await seedLongPerson();
+    await page.goto(`/admin/people/${id}`);
+    const first = page.getByRole("textbox", { name: "First name" });
+    await waitForHydration(first);
+    await first.fill("Invented");
+    const bar = panel(page).getByRole("region", { name: "Unsaved changes" });
+    await bar.getByRole("button", { name: "Discard" }).click();
+    const right = (await panel(page).boundingBox())!;
+    for (const name of [/^Save 1 change$|^Review and save$/, /^Keep the draft$/, /^Yes, discard/]) {
+      const box = (await bar.getByRole("button", { name }).boundingBox())!;
+      expect(box.x + box.width, String(name)).toBeLessThanOrEqual(right.x + right.width);
+      expect(box.x, String(name)).toBeGreaterThanOrEqual(right.x);
+    }
+  });
+
+  test("the last member's ⋯ menu opens past the Members card's edge, every item on top and in view", async ({ page }) => {
+    const id = await seedBand(`Invented Shell Band ${randomBytes(4).toString("hex")}`);
+    await page.goto(`/admin/bands/${id}`);
+    const add = page.getByRole("button", { name: "Add a member" });
+    await waitForHydration(add);
+    await add.click();
+    await add.click();
+    await page.getByRole("button", { name: "More for member 2" }).click();
+    const items = page.getByRole("menu").getByRole("menuitem");
+    expect(await items.count()).toBeGreaterThan(0);
+    for (const item of await items.all()) {
+      await item.scrollIntoViewIfNeeded();
+      await expect(item).toBeInViewport({ ratio: 1 });
+      // The item is the topmost element at its centre: no card edge clips it, and no card covers it.
+      expect(
+        await item.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return top !== null && (el === top || el.contains(top));
+        }),
+      ).toBe(true);
+    }
+  });
+});
 
 test.describe("the record shell's look and behaviour (HSA-527)", () => {
   signInAdminAtSize({ width: 1180, height: 820 });
