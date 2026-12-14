@@ -14,7 +14,7 @@ import { rowState, rowTags } from "@/lib/shows/setlist-row";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { RecordCite } from "./cite";
 import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
-import { RowLead, RowTail } from "./row-controls";
+import { RowLead, RowTail, SegueSwitch } from "./row-controls";
 import { CiteCount, RowTags } from "./row-chips";
 import { useRowTools } from "./row-tools";
 import { SEGMENT_PANEL_ID } from "./segment-panel";
@@ -64,12 +64,20 @@ function RowNumber({ number, name, selected, onOpen }: { number: string; name: s
 }
 
 /**
- * One segment of a set (HSA-503): one line of 36 px. Every row shows the handle, the tick box, its
- * number, its title and the tags of what differs from the default. A click or the focus selects the
- * row and opens it in the segment panel beside the setlist. Every row shows ↑ and ↓ (HSA-528); only
- * the selected row shows "→ segue" and the ⋯ menu. A row is also a place to drop a dragged row:
- * the gold line shows where. A row that differs from the saved show has the unsaved fill and a
- * green dot, from the draft's marks.
+ * The one line of a setlist row (HSA-533): a grid of four cells, 44 px high, so the row with its
+ * border stays under 48 px. The lead (handle, tick box, number), the title in `minmax(0,1fr)`, the
+ * facts and tools, and the segue switch in its own cell at the end. Nothing in the title's cell
+ * keeps its width: a long title gives way and ends in "…".
+ */
+export const ROW_LINE = "grid h-11 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-1 pl-1 pr-1";
+
+/**
+ * One segment of a set (HSA-503): one line. Every row shows the handle, the tick box, its number,
+ * its title, the tags of what differs from the default, and the segue switch (HSA-533). A click or
+ * the focus selects the row and opens it in the segment panel. Only the selected row shows ↑ and ↓
+ * (HSA-528) and the ⋯ menu. A row is also a place to drop a dragged row: the gold line shows
+ * where. A row that differs from the saved show has the unsaved fill and a green dot, from the
+ * draft's marks.
  */
 export function SegmentRow({ setKey, segment, number }: Props) {
   const { doc, marks, onlyMoved, proposed, lineupBands, hunter } = useEditor();
@@ -113,20 +121,21 @@ export function SegmentRow({ setKey, segment, number }: Props) {
         onFocus={select}
         onClick={select}
       >
-        {/* One line of 40 px: the height of ↑ and ↓ (HSA-528). */}
-        <div className="flex min-h-10 flex-wrap items-center gap-x-1 gap-y-0.5 pl-1 pr-1">
-          <RowLead segment={segment} name={name} />
-          <RowNumber number={number} name={name} selected={selected} onOpen={() => tools.openRow(segment.key)} />
-          <TitleField setKey={setKey} segment={segment} name={name} />
-          {segment.values.joinsNext ? <span className="sr-only">Segue: runs into the next segment.</span> : null}
-          <RowTags name={name} tags={tags} onOpen={(group) => tools.openRow(segment.key, group)} />
-          <ProposedWord kind={offer} />
-          <CiteCount recordKey={segment.key} />
-          {/* In the 420 px column the tools may wrap under the title: they keep to the right, so the ⋯ menu opens inside the column. */}
-          <span className="ml-auto flex shrink-0 items-center gap-x-1">
-            {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={shown} />}
-            <RowTail segment={segment} setKey={setKey} name={name} selected={selected} onCite={() => setCiting(true)} />
+        {/* One line, never wrapped (HSA-533): the title's cell gives way first and its text ends in "…". */}
+        <div data-row-line="" className={ROW_LINE}>
+          <span className="flex items-center gap-x-1">
+            <RowLead segment={segment} name={name} />
+            <RowNumber number={number} name={name} selected={selected} onOpen={() => tools.openRow(segment.key)} />
           </span>
+          <TitleField setKey={setKey} segment={segment} name={name} />
+          <span className="flex min-w-0 items-center gap-x-1">
+            <RowTags name={name} tags={tags} onOpen={(group) => tools.openRow(segment.key, group)} />
+            <ProposedWord kind={offer} />
+            <CiteCount recordKey={segment.key} />
+            {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={shown} />}
+            {selected ? <RowTail segment={segment} setKey={setKey} name={name} onCite={() => setCiting(true)} /> : null}
+          </span>
+          <SegueSwitch segment={segment} setKey={setKey} name={name} />
         </div>
         {citing ? <RecordCite recordKey={segment.key} name={name} aspects={CITED_FACTS.segment} onClose={closeCite} /> : null}
         {rowState(segment) === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}

@@ -2,48 +2,49 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { BackToIndex } from "@/components/admin/back-to-index";
 import { SaveBar } from "@/components/admin/save-bar";
+import { LabelsAbove } from "@/components/admin/ui/compact";
 import { Message } from "@/components/admin/ui/components";
+import { CardGrid, RecordShell } from "@/components/admin/ui/record-shell";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { stepsLabel } from "@/lib/admin-index";
+import { editedShowBill } from "@/lib/bills/lines";
+import { CITED_FACTS } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { IndexSteps } from "@/lib/data/index-steps";
+import { shortDate, showCardKind } from "@/lib/data/wording";
 import { proposalMarks, type ProposalMarks } from "@/lib/shows/proposal-marks";
+import { panelRowKeys } from "@/lib/shows/segment-panel";
 import type { ShowEditData } from "@/lib/shows/edit-types";
-import { CITED_FACTS } from "@/lib/citations/cite";
 import { BillSection } from "./bill-section";
 import { RecordCite } from "./cite";
 import { EditorProvider, useEditor, type EditorApi } from "./editor-context";
-import { summaryWords } from "@/lib/data/wording/record-groups";
-import { RowToolsProvider } from "./row-tools";
-import { SegmentPanel } from "./segment-panel";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryPanel, type HistoryRecord } from "./history-panel";
-import { LegacyPanel } from "./legacy-panel";
 import { LineupSection } from "./lineup-section";
-import { RecordingsSection } from "./recordings-section";
-import { ShowDelete } from "./show-delete";
-import { ShowPanelGroup } from "./show-panel";
-import { GroupDraft, RecordGroup, useGroupDraft } from "@/components/admin/show-editor/record-group";
-import { SetsSection } from "./sets-section";
-import { ShowFieldsForm } from "./show-fields-form";
-import { ShowReference } from "./show-header";
 import { ProposalDrawer } from "./proposal-drawer";
-import { COLUMNS_CLASS, drawerProblems, ShowHeader, type ProposalNotice } from "./record-header";
+import { DRAFT_STAYS, drawerProblems, ProposalButton, ShowNotices, useShowMenu, type ProposalNotice, type ShowMenuActions } from "./record-header";
+import { RecordingsSection } from "./recordings-section";
+import { RowToolsProvider, useRowTools } from "./row-tools";
+import { SegmentPanel } from "./segment-panel";
+import { SetsSection } from "./sets-section";
+import { ShowDelete } from "./show-delete";
+import { WhenAndWhereCard } from "./show-fields-form";
+import { ShowReference } from "./show-header";
+import { PageTextCard, SourcesCard } from "./show-panel";
 import { useShowDraft } from "./use-show-draft";
-import labelsLeft from "./labels-left.module.css";
 
-/** Each column scrolls on its own from 900 px of pane, so the setlist never scrolls the segment panel away. It is positioned, so an absolute child (the segue `>`, hidden text) cannot escape its clip and grow the window. */
-const COLUMN = "flex min-w-0 flex-col gap-6 @split:relative @split:min-h-0 @split:overflow-x-hidden @split:overflow-y-auto @split:px-1 @split:py-3";
+type Draft = ReturnType<typeof useShowDraft>;
 
 /**
- * The History drawer (HSA-517): closed, it is hidden; open, it lies over the segment panel on the right,
- * 360 px wide, under the header. Under 900 px of pane it comes last in the stack.
+ * The History drawer (HSA-517): closed, it is hidden; open, it lies over the panel's body on the
+ * right (HSA-533), under the panel's header, 360 px wide or the whole panel when it is narrower.
  */
 const historyClass = (open: boolean) =>
-  // Not COLUMN: its `relative` would win over `absolute` and put the drawer in the grid.
   open
-    ? "flex min-w-0 flex-col gap-6 bg-paper @split:absolute @split:inset-y-0 @split:right-0 @split:z-20 @split:w-[22.5rem] @split:overflow-x-hidden @split:overflow-y-auto @split:border-l-2 @split:border-ink @split:px-3 @split:py-3 @split:shadow-raised"
+    ? "absolute bottom-0 right-0 top-0 z-20 flex w-[22.5rem] max-w-full flex-col gap-6 overflow-y-auto overflow-x-hidden rounded-r-admin-card border-l-2 border-ink bg-paper px-3 py-3 shadow-raised"
     : "hidden";
 
 /** The History drawer's state (HSA-357): a "Changes to this …" link opens it on one record. */
@@ -59,35 +60,8 @@ function useHistory(toggle: (open: boolean) => void) {
   return { historyRecord, setHistoryRecord, openHistory };
 }
 
-/** The read-only groups of the show's facts (HSA-517): the old site's entry and the facts kept elsewhere, opened on demand. */
-function KeptElsewhere({ legacy, stored }: { legacy: ShowEditData["legacy"]; stored: ReactNode }) {
-  return (
-    <>
-      <LegacyPanel parts={legacy} />
-      <RecordGroup id="stored-facts" title="Facts kept elsewhere" summary="The show as stored, read-only, with where each part came from">
-        {stored}
-      </RecordGroup>
-    </>
-  );
-}
-
-/**
- * "The show" (HSA-503): the show's own facts as one group above the setlist, closed by default, so
- * the setlist and the segment panel have the screen. Inside, the facts keep their own groups; the
- * date, place and band start open.
- */
-function TheShowGroup({ children }: { children: ReactNode }) {
-  const { doc } = useEditor();
-  const { placeLabel, bandLabel, fields } = doc.show;
-  return (
-    <RecordGroup id="the-show" title="The show" summary={summaryWords([placeLabel, bandLabel, fields.billedAs])} changes={["show", "bill", "lineup", "recordings", "panels.show"]}>
-      {children}
-    </RecordGroup>
-  );
-}
-
 /** The note on a draft that an earlier visit left: how many changes it holds, and its Discard button. */
-function KeptNote({ draft, count }: { draft: ReturnType<typeof useShowDraft>; count: number }) {
+function KeptNote({ draft, count }: { draft: Draft; count: number }) {
   if (!draft.restored || count === 0) return null;
   return (
     <Message tone="info">
@@ -102,18 +76,19 @@ function KeptNote({ draft, count }: { draft: ReturnType<typeof useShowDraft>; co
   );
 }
 
-/** The draft's count, evidence, Discard and Review and save, in the frame's save bar (HSA-451). */
-function DraftSaveBar({ draft, recent, drawerRef }: { draft: ReturnType<typeof useShowDraft>; recent: RecentEvidence[]; drawerRef: RefObject<HTMLDivElement | null> }) {
+/** The draft's count, evidence, Discard and Review and save, at the foot of the panel (HSA-451, HSA-533). */
+function DraftSaveBar({ draft, recent, drawerRef }: { draft: Draft; recent: RecentEvidence[]; drawerRef: RefObject<HTMLDivElement | null> }) {
   const count = draft.count;
   const { problems, conflicts } = drawerProblems(draft);
   const problemCount = problems.length + conflicts.length + (draft.draftProblem ? 1 : 0);
-  // The problems open in the header's drawer, which scrolls away from the bar: the bar says so and leads there.
+  // The problems are at the top of the panel's body, which scrolls away from the bar: the bar says so and leads there.
   const showProblems = () => {
     drawerRef.current?.scrollIntoView({ block: "start" });
     drawerRef.current?.focus({ preventScroll: true });
   };
   return (
     <SaveBar
+      place="panel"
       count={count}
       problemCount={problemCount}
       onShowProblems={showProblems}
@@ -137,7 +112,7 @@ const NO_STEPS: IndexSteps = { previous: null, next: null };
  * open, the editor marks what the shown proposal writes. A good apply starts the draft again
  * from the show the page reads next, as an undo does.
  */
-function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnType<typeof useShowDraft>) {
+function useProposal(showId: number, proposals: ShowProposal[], draft: Draft) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
   const shown = open ? proposals[Math.min(index, proposals.length - 1)] : undefined;
@@ -166,18 +141,46 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
 }
 
 /**
- * The show editor. Every part writes into one draft that the page holds, and the server keeps it,
- * so a draft started on one device opens on another. Nothing saves on each
- * action. The save bar saves a draft of one change; "Review and save" lists every change with a
- * tick and shows the server's preview of the ticked ones, which Save applies as one changeset.
- *
- * The layout follows the width of the editor's pane (HSA-451). From 900 px (tablet landscape,
- * HSA-362): the show's header, then two columns (HSA-503): the setlist, with the show's facts as one
- * group above it, and the segment panel of the selected row. The old site's entry and the stored
- * facts are groups of the facts; History opens from the ⋯ menu in a drawer over the panel.
- * Narrower: one column.
+ * "About this show" (HSA-533): the show's own facts as six open cards in a two-column grid. When
+ * and where, Bill, Lineup, Recordings, Page text and notes, and Sources. Each field's label sits
+ * above it, as on every record's cards.
  */
-export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, proposals = [] }: { show: ShowEditData; steps?: IndexSteps; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
+function AboutShow({ show, stored }: { show: ShowEditData; stored: ReactNode }) {
+  return (
+    <LabelsAbove value>
+      <CardGrid>
+        <WhenAndWhereCard />
+        <BillSection />
+        <LineupSection />
+        <RecordingsSection />
+        <PageTextCard />
+        <SourcesCard legacy={show.legacy} stored={stored} />
+      </CardGrid>
+    </LabelsAbove>
+  );
+}
+
+interface Props {
+  show: ShowEditData;
+  steps?: IndexSteps;
+  recent: RecentEvidence[];
+  kept: unknown;
+  stored: ReactNode;
+  proposals?: ShowProposal[];
+}
+
+/**
+ * The show editor. Every part writes into one draft that the page holds, and the server keeps it,
+ * so a draft started on one device opens on another. Nothing saves on each action. The save bar
+ * saves a draft of one change; "Review and save" lists every change with a tick and shows the
+ * server's preview of the ticked ones, which Save applies as one changeset.
+ *
+ * The layout is the one record shell (HSA-527, HSA-533): the list card holds the show's header in
+ * its band's colour, the "About this show" row and the setlist; the panel shows the show's own
+ * facts as cards, or the selected row in the segment panel. History opens from the ⋯ menu in a
+ * drawer over the panel.
+ */
+export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, proposals = [] }: Props) {
   const draft = useShowDraft(show, kept);
   const proposal = useProposal(show.id, proposals, draft);
   const wanted = useRef<string | null>(null);
@@ -196,7 +199,6 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
   const [historyOpen, setHistoryOpen] = useState(false);
   const [madeNew] = useState<EditorApi["madeNew"]>(() => ({ people: [], sources: [] }));
   const historyBox = useRef<HTMLElement>(null);
-  const problemsDrawer = useRef<HTMLDivElement>(null);
   const showMenuButton = useRef<HTMLButtonElement>(null);
   const toggleHistory = useCallback((open: boolean) => {
     setHistoryOpen(open);
@@ -207,80 +209,117 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
   }, []);
   const router = useRouter();
   const { historyRecord, setHistoryRecord, openHistory } = useHistory(toggleHistory);
+  // A save reads the show again, so the outside links follow it.
+  const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
+  const history = (
+    <HistoryDrawer open={historyOpen} onClose={() => toggleHistory(false)} boxRef={historyBox} className={historyClass(historyOpen)}>
+      <HistoryPanel
+        showId={show.id}
+        record={historyRecord}
+        onClearRecord={() => setHistoryRecord(null)}
+        stamp={show}
+        unsaved={count > 0}
+        onUndone={() => {
+          draft.afterUndo();
+          router.refresh();
+        }}
+      />
+    </HistoryDrawer>
+  );
+  return (
+    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, onlyMoved: draft.onlyMoved, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
+      <RowToolsProvider>
+        <ShowShell show={show} steps={steps} recent={recent} stored={stored} draft={draft} proposal={proposal.notice} openHistory={openHistory} menuButton={showMenuButton} history={history} />
+      </RowToolsProvider>
+    </EditorProvider>
+  );
+}
+
+interface ShellProps {
+  show: ShowEditData;
+  steps: IndexSteps;
+  recent: RecentEvidence[];
+  stored: ReactNode;
+  draft: Draft;
+  proposal: ProposalNotice;
+  openHistory: (record: HistoryRecord | null) => void;
+  menuButton: RefObject<HTMLButtonElement | null>;
+  history: ReactNode;
+}
+
+/**
+ * The show in the record shell (HSA-533). The list card: the band's colour, the band and the bill
+ * ("Comfort · opened for Big Band"), the date and time, the place; then "About this show" and the
+ * setlist. The panel: "About this show" while no row is selected, else the selected row.
+ */
+function ShowShell({ show, steps, recent, stored, draft, proposal, openHistory, menuButton, history }: ShellProps) {
+  const { doc } = useEditor();
+  const tools = useRowTools();
+  const problemsBox = useRef<HTMLDivElement>(null);
   // The Show ⋯ menu (HSA-355): "Cite the whole show…" opens the show's cite form at the top of the
-  // left column; "Changes to this show" opens History on the show. Closed, the focus goes back to the menu.
+  // panel; "Changes to this show" opens History on the show. Closed, the focus goes back to the menu.
   const [citingShow, setCitingShow] = useState(false);
-  // "Delete this show…" (HSA-393) opens the delete review at the top of the left column.
+  // "Delete this show…" (HSA-393) opens the delete review at the top of the panel.
   const [deletingShow, setDeletingShow] = useState(false);
-  const showMenu = {
+  const actions: ShowMenuActions = {
     onCite: () => setCitingShow(true),
     onHistory: () => openHistory(null),
     onChanges: () => openHistory({ id: show.id, name: "the show" }),
     onDelete: () => setDeletingShow(true),
-    buttonRef: showMenuButton,
+    buttonRef: menuButton,
   };
-  // Closed, the cite form and the delete review give the focus back to the Show ⋯ menu.
+  const menu = useShowMenu(show, actions);
   const closing = (close: (open: boolean) => void) => () => {
     close(false);
-    showMenuButton.current?.focus();
+    menuButton.current?.focus();
   };
-  const closeShowCite = closing(setCitingShow);
-  const closeShowDelete = closing(setDeletingShow);
-  // A save reads the show again, so the outside links follow it.
-  const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
-  // A closed group of the show's facts compares its part of the draft with the show as read (HSA-517).
-  const groupDraft = useGroupDraft(draft.base, draft.doc);
+  const about = tools.open === null;
+  const kind = showCardKind(doc.show.bandLabel, editedShowBill(show.bill, { bandId: show.band?.id ?? null, hunterId: show.hunter?.id ?? null }));
+  const date = shortDate({ dateYear: show.year, dateMonth: show.month, dateDay: show.day, dateAsWritten: show.dateAsWritten });
   return (
-    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, onlyMoved: draft.onlyMoved, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
-      {/* The pane's own width, not the window's, sets the columns (HSA-451). The inner box scrolls when the pane is short and the columns stack. Its foot keeps room for the save bar: 64 px beside the columns, more when the bar wraps on a phone. */}
-      <div className="show-editor @container flex flex-col split:min-h-0 split:flex-1">
-        <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto @split:gap-0 @split:overflow-visible pb-40 @split:pb-16`}>
-          <ShowHeader show={show} steps={steps} showMenu={showMenu} draft={draft} proposal={proposal.notice} drawerRef={problemsDrawer} />
-          <RowToolsProvider>
-          <div className={COLUMNS_CLASS}>
-            <div className={COLUMN} data-column="setlist">
-              <KeptNote draft={draft} count={count} />
-              {deletingShow ? <ShowDelete showId={show.id} onClose={closeShowDelete} /> : null}
-              {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
-              {/* The show's own facts: one group above the setlist, closed by default (HSA-503). Its 96 px label column and 100 px "how sure" keep a value and its how sure on one line. */}
-              <div className={`${labelsLeft.grid} flex flex-col @split:[--how-sure:6.25rem] @split:[--line-label:6rem]`} data-column="facts">
-                <GroupDraft value={groupDraft}>
-                  <TheShowGroup>
-                    <ShowFieldsForm />
-                    <BillSection />
-                    <LineupSection />
-                    <RecordingsSection />
-                    <ShowPanelGroup />
-                    <KeptElsewhere legacy={show.legacy} stored={stored} />
-                    {/* The reference for an agent closes the group, so the show's facts come first (HSA-361). */}
-                    <ShowReference show={show} count={count} />
-                  </TheShowGroup>
-                </GroupDraft>
-              </div>
-              <SetsSection />
-            </div>
-            <div className={COLUMN} data-column="panel">
-              <SegmentPanel steps={steps} onLeave={draft.keep} />
-            </div>
-            <HistoryDrawer open={historyOpen} onClose={() => toggleHistory(false)} boxRef={historyBox} className={historyClass(historyOpen)}>
-              <HistoryPanel
-                showId={show.id}
-                record={historyRecord}
-                onClearRecord={() => setHistoryRecord(null)}
-                stamp={show}
-                unsaved={count > 0}
-                onUndone={() => {
-                  draft.afterUndo();
-                  router.refresh();
-                }}
-              />
-            </HistoryDrawer>
+    <RecordShell
+      list={{
+        kind,
+        name: show.facts.timeLabel ? `${date} · ${show.facts.timeLabel}` : date,
+        summary: doc.show.placeLabel ?? "",
+        tone: { band: show.theme },
+        // The draft stays on the server, so Back never waits.
+        back: <BackToIndex onLeave={() => void draft.keep()} />,
+        about: { noun: "show", href: `/admin/shows/${show.id}`, note: "date, bill, sources", onSelect: () => tools.openRow(null) },
+        aboutSelected: about,
+        children: (
+          <div className="flex flex-col gap-3 px-2 pb-3">
+            <SetsSection />
           </div>
-          </RowToolsProvider>
-        </div>
-      </div>
-      {/* Outside the sized pane: a sized pane holds its fixed children, and the bar is fixed to the window. */}
-      <DraftSaveBar draft={draft} recent={recent} drawerRef={problemsDrawer} />
-    </EditorProvider>
+        ),
+      }}
+      panel={{
+        context: about ? "About this show" : "A segment of this show",
+        name: show.title,
+        tools: <ProposalButton {...proposal} />,
+        steps: { ...steps, label: stepsLabel("/admin/shows"), noun: "show", hover: DRAFT_STAYS, onLeave: draft.keep },
+        menu,
+        foot: <DraftSaveBar draft={draft} recent={recent} drawerRef={problemsBox} />,
+        overlay: history,
+        children: (
+          <>
+            <ShowNotices draft={draft} proposal={proposal} drawerRef={problemsBox} />
+            <KeptNote draft={draft} count={draft.count} />
+            {deletingShow ? <ShowDelete showId={show.id} onClose={closing(setDeletingShow)} /> : null}
+            {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closing(setCitingShow)} /> : null}
+            {about ? (
+              <>
+                {/* Opened from a song's performances, a show with no row of the song says so and steps on. */}
+                {tools.fromWork !== null && panelRowKeys(doc, tools.fromWork).length === 0 ? <SegmentPanel steps={steps} onLeave={draft.keep} /> : null}
+                <ShowReference show={show} count={draft.count} />
+                <AboutShow show={show} stored={stored} />
+              </>
+            ) : (
+              <SegmentPanel steps={steps} onLeave={draft.keep} />
+            )}
+          </>
+        ),
+      }}
+    />
   );
 }

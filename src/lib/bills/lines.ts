@@ -96,6 +96,37 @@ export interface ShowBill {
  * appearance's card is that band's. A name that is not confirmed carries its certainty note.
  */
 export function showBillOf(acts: readonly NamedBillAct[], ownBandId: number | null = null): ShowBill | null {
+  return billOfActs(acts, ownBandId);
+}
+
+/** One entry of a show's bill as the show editor reads it: the act by band or person, its name and how sure. */
+export interface EditedBillAct {
+  role: string;
+  actBandId: number | null;
+  actPersonId: number | null;
+  actName: string;
+  certainty: string;
+}
+
+/**
+ * The bill of one show in the show editor (HSA-533): the acts Hunter opened for, and the rest. The
+ * show's own band is Hunter's act, as is Hunter named as a person. Every act is named: the admin
+ * sees private records too.
+ */
+export function editedShowBill(entries: readonly EditedBillAct[], own: { bandId: number | null; hunterId: number | null }): ShowBill | null {
+  return billOfActs(
+    entries.map((entry) => ({
+      role: entry.role as BillRole,
+      isHunter: (entry.actBandId !== null && entry.actBandId === own.bandId) || (entry.actPersonId !== null && entry.actPersonId === own.hunterId),
+      bandId: entry.actBandId,
+      name: entry.actName,
+      certainty: entry.certainty,
+    })),
+    null,
+  );
+}
+
+function billOfActs(acts: readonly NamedBillAct[], ownBandId: number | null): ShowBill | null {
   const hunterOpened = acts.some((act) => act.isHunter && act.role === "OPENER");
   const out: ShowBill = { openedFor: [], with: [] };
   for (const act of acts) {

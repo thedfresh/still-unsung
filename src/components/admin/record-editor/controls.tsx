@@ -1,7 +1,6 @@
 "use client";
 
-import { createContext, useContext, useId, type ReactNode } from "react";
-import { Line, LineHint, LabelsLeft, useLabelsLeft } from "@/components/admin/ui/compact";
+import { createContext, useContext, type ReactNode } from "react";
 import { Card } from "@/components/admin/ui/record-shell";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS, type CardKind } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
@@ -21,19 +20,6 @@ const BOX = "flex min-w-0 flex-col gap-3 rounded-card border border-line bg-pape
 export const BUTTON = BUTTON_CLASS.secondary;
 
 export function TextField({ label, value, onChange, hint, rows, inputMode }: { label: string; value: string; onChange: (value: string) => void; hint?: string; rows?: number; inputMode?: "numeric" }) {
-  const id = useId();
-  if (useLabelsLeft()) {
-    // In a group of a record page (HSA-517): a fact line, the label left of the box.
-    return (
-      <Line label={label} htmlFor={id} hint={hint ? <LineHint>{hint}</LineHint> : undefined}>
-        {rows ? (
-          <textarea id={id} value={value} rows={rows} onChange={(e) => onChange(e.target.value)} className={`${INPUT_CLASS} w-full`} />
-        ) : (
-          <input id={id} value={value} inputMode={inputMode} onChange={(e) => onChange(e.target.value)} className={`${INPUT_CLASS} w-full`} />
-        )}
-      </Line>
-    );
-  }
   return (
     <label className={FIELD_CLASS}>
       {label}
@@ -53,9 +39,8 @@ export function SlugField({ value, onChange }: { value: string; onChange: (value
 }
 
 export function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<[string, string]> }) {
-  const id = useId();
   const select = (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={INPUT_CLASS}>
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={INPUT_CLASS}>
       {options.map(([optionValue, text]) => (
         <option key={optionValue} value={optionValue}>
           {text}
@@ -63,14 +48,6 @@ export function SelectField({ label, value, onChange, options }: { label: string
       ))}
     </select>
   );
-  // In a group of a record page (HSA-517): a fact line, the label left of the list.
-  if (useLabelsLeft()) {
-    return (
-      <Line label={label} htmlFor={id}>
-        {select}
-      </Line>
-    );
-  }
   return (
     <label className={FIELD_CLASS}>
       {label}
@@ -262,9 +239,7 @@ export function DateFields({ date, onChange, tag = "" }: DateProps) {
     <>
       {/* The six small boxes keep their labels above, in a grid of three. */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <LabelsLeft value={false}>
-          <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
-        </LabelsLeft>
+        <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
       </div>
       <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       <DateSure date={date} set={set} tag={tag} />

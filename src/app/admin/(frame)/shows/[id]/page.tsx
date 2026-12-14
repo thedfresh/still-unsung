@@ -37,7 +37,7 @@ async function ShowEditorBody({ params, searchParams }: Pick<PageProps<"/admin/s
   // HSA-516: the previous and next shows of the index the show was opened from.
   const steps = await indexSteps(`/admin/shows/${show.id}`, searchParamsOf(await searchParams));
   return (
-    <AdminShell title={`Edit ${show.title}`} wide paned>
+    <AdminShell title={`Edit ${show.title}`} paned shell>
       <ShowEditor
         show={show}
         steps={steps}

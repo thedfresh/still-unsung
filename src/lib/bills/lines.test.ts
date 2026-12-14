@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billLinesByBand, billLinesOf, showBillOf, type BillAct, type BillShow } from "./lines";
+import { billLinesByBand, billLinesOf, editedShowBill, showBillOf, type BillAct, type BillShow } from "./lines";
 
 const hunter = (role: BillAct["role"]): BillAct => ({ role, bandId: 1, personId: null, isHunter: true });
 const band = (bandId: number, role: BillAct["role"]): BillAct => ({ role, bandId, personId: null, isHunter: false });
@@ -58,6 +58,14 @@ describe("the bill line of one show", () => {
     expect(showBillOf([own, other], 5)).toEqual({ openedFor: [], with: ["Other Band"] });
     expect(showBillOf([own], 5)).toBeNull();
     expect(showBillOf([own, other])).toEqual({ openedFor: [], with: ["Host Band", "Other Band"] });
+  });
+
+  it("reads the show editor's bill: the show's own band, or Hunter as a person, is Hunter's act", () => {
+    const entry = (role: string, actName: string, actBandId: number | null, actPersonId: number | null = null) => ({ role, actName, actBandId, actPersonId, certainty: "CONFIRMED" });
+    const own = { bandId: 5, hunterId: 99 };
+    expect(editedShowBill([entry("OPENER", "Invented Band", 5), entry("HEADLINER", "Big Band", 6)], own)).toEqual({ openedFor: ["Big Band"], with: [] });
+    expect(editedShowBill([entry("OPENER", "Robert Hunter", null, 99), entry("HEADLINER", "Big Band", 6)], own)).toEqual({ openedFor: ["Big Band"], with: [] });
+    expect(editedShowBill([entry("HEADLINER", "Invented Band", 5)], own)).toBeNull();
   });
 
   it("gives no line for a bill of Hunter's acts and private acts only", () => {

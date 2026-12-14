@@ -331,6 +331,8 @@ export interface ShowEditData {
   slug: string | null;
   /** The colour classes of the show's own band (`bandStripeClass`): the stripe of the record header. */
   stripe: string;
+  /** The theme class of the show's own band (`bandThemeClass`): the colour of the list card's header (HSA-533). */
+  theme: string;
   year: number | null;
   month: number | null;
   day: number | null;

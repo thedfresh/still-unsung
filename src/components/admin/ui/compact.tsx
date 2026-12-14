@@ -1,28 +1,21 @@
 "use client";
 
 import { createContext, useContext, useId, type ReactNode } from "react";
-import { LABELS_LEFT_GRID } from "@/components/admin/show-editor/labels-left";
 import { LINE_LABEL_CLASS } from "./styles";
 
 // The compact parts of a dense editor (HSA-361): one fact on one line, with its label in a
 // column of 120 px on the left, and the control, how sure and the cite mark after it. Inside a
 // card of a record panel (HSA-527) the label sits above instead (`LabelsAbove`).
 
+/** A fact line's grid outside a card: the label in a column `--line-label` wide (120 px when unset); below 640 px, above. */
+const LABELS_LEFT_GRID = "grid min-w-0 gap-x-2 sm:grid-cols-[var(--line-label,7.5rem)_minmax(0,1fr)]";
+
 /**
  * True inside a record panel's cards (HSA-527): a fact line (`Line`, `FactLine`) puts its label
- * above its controls, as a plain field does. The show editor does not set it yet (HSA-533).
+ * above its controls, as a plain field does. The show's "About this show" cards set it (HSA-533).
  */
 const LabelsAboveContext = createContext(false);
 export const LabelsAbove = LabelsAboveContext.Provider;
-
-/**
- * True inside a group of a record page (HSA-517): a plain field (`TextField`, `SelectField`) then
- * draws as a fact line, its label left of its box. A list's rows set it back to false: a row is
- * one wrapping line of small fields, each with its label above.
- */
-const LabelsLeftContext = createContext(false);
-export const LabelsLeft = LabelsLeftContext.Provider;
-export const useLabelsLeft = () => useContext(LabelsLeftContext);
 
 interface LineProps {
   /** The fact's name, in the label column. */
@@ -40,8 +33,7 @@ interface LineProps {
 
 /**
  * One fact on one line: the label on the left, then its controls. They wrap inside their own
- * column, so the label column stays clear. Below 640 px the label sits above the controls. The
- * column's width is the show editor's (`LABELS_LEFT_GRID`). Inside a card (`LabelsAbove`) the
+ * column, so the label column stays clear. Below 640 px the label sits above the controls. Inside a card (`LabelsAbove`) the
  * label always sits above the controls.
  */
 export function Line({ label, htmlFor, labelId, hint, wideHint = false, children }: LineProps) {

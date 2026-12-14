@@ -8,7 +8,7 @@ import { HANDLE, MoveButtons } from "@/components/admin/ui/list-row";
 import { usePointerDrag, type DropAt } from "@/components/admin/ui/pointer-drag";
 import { addBlankRow, chooseTalk, toggleSegue } from "@/lib/shows/draft-rows";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
-import { ROW_CONTROL, useEditor } from "./editor-context";
+import { useEditor } from "./editor-context";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useRowTools } from "./row-tools";
 
@@ -82,16 +82,48 @@ function useMenuItems(segment: DraftSegment, setKey: string, onCite: () => void)
   return items;
 }
 
-/** The segue toggle when the row runs into the next one: filled green (gold is for Save only), so the state shows at rest. */
-const SEGUE_ON = "inline-flex h-7 shrink-0 items-center justify-center rounded-control border border-green-dark bg-green-dark px-2 text-small font-semibold text-paper";
-const SEGUE_OFF = `${ROW_CONTROL} px-2`;
+/**
+ * The segue switch at the end of every setlist row (HSA-533): 40 × 30 px, filled green with `>`
+ * when the row runs into the next segment, white when not. One tap sets "runs into the next
+ * segment" in the draft. It does not select the row, so the panel stays on what it shows.
+ */
+const SEGUE_SWITCH =
+  "inline-flex h-[30px] w-10 items-center justify-center rounded-control border text-base font-bold leading-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-60";
+const SEGUE_ON = `${SEGUE_SWITCH} border-green-dark bg-green-dark text-paper`;
+const SEGUE_OFF = `${SEGUE_SWITCH} border-line bg-paper text-muted hover:border-muted`;
+
+export function SegueSwitch({ segment, setKey, name }: { segment: DraftSegment; setKey: string; name: string }) {
+  const { update, pending } = useEditor();
+  const on = segment.values.joinsNext;
+  // The row selects itself on a click or a focus inside it: the switch keeps both to itself.
+  const keep = (event: SyntheticEvent) => event.stopPropagation();
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={`Segue: ${name} runs into the next segment`}
+      title={on ? "Runs into the next segment" : "Does not run into the next segment"}
+      data-segue-switch=""
+      disabled={pending}
+      className={on ? SEGUE_ON : SEGUE_OFF}
+      onFocus={keep}
+      onClick={(event) => {
+        keep(event);
+        update((d) => toggleSegue(d, setKey, segment.key));
+      }}
+    >
+      <span aria-hidden="true">{on ? ">" : ""}</span>
+    </button>
+  );
+}
 
 /**
- * A row's controls at its right end. The selected row (HSA-503) shows "→ segue", a labelled
- * toggle, and the ⋯ menu; every row shows ↑ and ↓ (HSA-528), 44 × 40 px, which step it one place,
- * across a set's edge too.
+ * The selected row's controls before its segue switch (HSA-533): ↑ and ↓ (HSA-528), 44 × 40 px,
+ * which step it one place, across a set's edge too, and the ⋯ menu. A row selects itself when a
+ * control in it takes the keyboard focus, so the keyboard reaches them too.
  */
-export function RowTail({ segment, setKey, name, selected, onCite }: { segment: DraftSegment; setKey: string; name: string; selected: boolean; onCite: () => void }) {
+export function RowTail({ segment, setKey, name, onCite }: { segment: DraftSegment; setKey: string; name: string; onCite: () => void }) {
   const { doc, update, pending, focus } = useEditor();
   /** Step one place. A row that crosses into another set mounts again, so it asks for the focus. */
   const step = (direction: -1 | 1) => {
@@ -99,28 +131,11 @@ export function RowTail({ segment, setKey, name, selected, onCite }: { segment: 
     if (setOfRow(next, segment.key)?.key !== setKey) focus.request(segment.key);
     update(() => next);
   };
-  const on = segment.values.joinsNext;
-  // A tap on ↑ or ↓ moves the row and does not select it (HSA-528): a selected row grows its segue
-  // toggle and ⋯, and the buttons must not shift under the finger before the tap ends.
-  const keep = (event: SyntheticEvent) => event.stopPropagation();
   return (
     <>
-      {selected ? (
-        <button
-          type="button"
-          aria-pressed={on}
-          aria-label={`Segue: ${name} runs into the next segment`}
-          title="Segue: runs into the next segment"
-          disabled={pending}
-          className={on ? SEGUE_ON : SEGUE_OFF}
-          onClick={() => update((d) => toggleSegue(d, setKey, segment.key))}
-        >
-          <span aria-hidden="true">→ segue</span>
-        </button>
-      ) : null}
       {/* At the top or the bottom of the setlist the button used is disabled: the other arrow takes the focus. */}
-      <MoveButtons name={name} canUp={!pending && canStep(doc, segment.key, -1)} canDown={!pending && canStep(doc, segment.key, 1)} onStep={step} keep={keep} />
-      {selected ? <RowMenu segment={segment} setKey={setKey} name={name} onCite={onCite} /> : null}
+      <MoveButtons name={name} canUp={!pending && canStep(doc, segment.key, -1)} canDown={!pending && canStep(doc, segment.key, 1)} onStep={step} />
+      <RowMenu segment={segment} setKey={setKey} name={name} onCite={onCite} />
     </>
   );
 }

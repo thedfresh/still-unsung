@@ -18,6 +18,7 @@ import { DropLine, ListRow, RowList } from "@/components/admin/ui/list-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SetRows } from "./set-rows";
+import { countNote } from "@/lib/data/wording/record-groups";
 
 /**
  * "+ Add a row to set N", the list's add button (HSA-503): a new blank row at the end of the set
@@ -100,9 +101,7 @@ function SetHeader({ set, index, citing, onCloseCite, said, part, onClosePart, l
         </h3>
         <MarkWord kind={mark} />
         <ProposedWord kind={offer} />
-        <p className="text-small text-muted">
-          {rows} {rows === 1 ? "row" : "rows"}
-        </p>
+        <p className="text-small text-muted">{countNote(rows, "segment")}</p>
         <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
         <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
         {said ? (

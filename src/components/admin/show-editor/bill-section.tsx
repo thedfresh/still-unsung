@@ -13,9 +13,10 @@ import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
-import { RecordGroup } from "@/components/admin/show-editor/record-group";
-import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
+import { Card } from "@/components/admin/ui/record-shell";
+import { countNote } from "@/lib/data/wording/record-groups";
 import { Cite } from "./cite";
+import { BillingFields } from "./show-fields-form";
 import { BUTTON, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 
@@ -94,7 +95,10 @@ interface NewAct {
 }
 const BLANK_ACT: NewAct = { act: null, role: "HEADLINER", certainty: "CONFIRMED" };
 
-/** The bill of the show: one ordered list of acts, with role and certainty (item 82). */
+/**
+ * The "Bill" card of "About this show" (HSA-533): billed as and the show's band, then one ordered
+ * list of acts, with role and certainty (item 82), and the form to add an act.
+ */
 export function BillSection() {
   const { doc, update, pending, fail, madeNew } = useEditor();
   const [draft, setDraft] = useState<NewAct>(BLANK_ACT);
@@ -103,7 +107,8 @@ export function BillSection() {
   const kept = doc.bill.filter((entry) => !entry.removed);
   const removed = doc.bill.filter((entry) => entry.removed);
   return (
-    <RecordGroup id="bill" title="The bill" summary={summaryWords([namesPart("Acts", kept.map((entry) => entry.actName))])} changes={["bill", ...doc.bill.map((entry) => `panels.${entry.key}`)]}>
+    <Card id="bill" title="Bill" kind="played" note={countNote(kept.length, "act")}>
+      <BillingFields />
       <div className="flex flex-wrap items-center gap-2">
         <span>Sources of the bill</span>
         {/* The same fact as "Billed as": the show's billing (HSA-350). */}
@@ -173,6 +178,6 @@ export function BillSection() {
           Add to the bill
         </button>
       </form>
-    </RecordGroup>
+    </Card>
   );
 }

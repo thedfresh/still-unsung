@@ -2,7 +2,6 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AdminTopBar } from "@/components/admin/admin-top-bar";
 import { SourceInHandProvider, SourceStrip } from "@/components/admin/citations/source-in-hand";
-import { OpenGroupsMemory } from "@/components/admin/show-editor/record-group";
 import { requireAdminPage } from "@/components/admin/admin-shell";
 import { getCurrentUser } from "@/lib/current-user";
 import { adminCounts } from "@/lib/data/admin-counts";
@@ -53,18 +52,16 @@ async function TopBar() {
 export default function AdminFrameLayout({ children }: { children: ReactNode }) {
   return (
     <SourceInHandProvider>
-      <OpenGroupsMemory>
-        {/* The sand ground of the admin (HSA-525): the panes are white cards on it. */}
-        <div className="flex min-h-dvh flex-col bg-ground split:h-dvh split:overflow-hidden">
-          {/* The blue strip of the source in hand (HSA-501), above the top bar while one is kept. */}
-          <SourceStrip />
-          {/* The top bar reads the path, which a route with a parameter knows only at run time. */}
-          <Suspense fallback={<div aria-hidden className="h-14 shrink-0 border-b border-ground-line bg-ground" />}>
-            <TopBar />
-          </Suspense>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col split:overflow-hidden">{children}</div>
-        </div>
-      </OpenGroupsMemory>
+      {/* The sand ground of the admin (HSA-525): the panes are white cards on it. */}
+      <div className="flex min-h-dvh flex-col bg-ground split:h-dvh split:overflow-hidden">
+        {/* The blue strip of the source in hand (HSA-501), above the top bar while one is kept. */}
+        <SourceStrip />
+        {/* The top bar reads the path, which a route with a parameter knows only at run time. */}
+        <Suspense fallback={<div aria-hidden className="h-14 shrink-0 border-b border-ground-line bg-ground" />}>
+          <TopBar />
+        </Suspense>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col split:overflow-hidden">{children}</div>
+      </div>
     </SourceInHandProvider>
   );
 }

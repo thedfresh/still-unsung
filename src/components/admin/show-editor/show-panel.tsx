@@ -2,25 +2,63 @@
 
 import { findNotesAction } from "@/app/admin/picker-action";
 import { RecordPanel } from "@/components/admin/record-panel/record-panel";
-import { RecordGroup } from "@/components/admin/show-editor/record-group";
-import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
+import type { ReactNode } from "react";
+import { Card } from "@/components/admin/ui/record-shell";
+import { citationCount, citationLine, factOf } from "@/lib/citations/cite";
 import { mentionPanelKey, withPanel } from "@/lib/shows/draft-panels";
+import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { Cite } from "./cite";
 import { useEditor, useNewPerson } from "./editor-context";
+import { LegacyPanel } from "./legacy-panel";
+import { ShowPageText } from "./show-fields-form";
 
-/** The show's own notes, mentions and outside IDs, a group of the show's facts (HSA-517). */
-export function ShowPanelGroup() {
-  const { doc } = useEditor();
-  const panel = doc.panels.show;
-  const summary = summaryWords([
-    countPart("Notes", panel?.notes.filter((note) => !note.removed).length ?? 0),
-    countPart("Mentions", panel?.mentions.filter((mention) => !mention.removed).length ?? 0),
-    countPart("Outside IDs", panel?.externalIds?.filter((row) => !row.removed).length ?? 0),
-  ]);
+/**
+ * "Page text and notes" (HSA-533), a card of "About this show": the show's public mark and page
+ * text, then its notes, mentions, outside IDs and the link to its changes.
+ */
+export function PageTextCard() {
   return (
-    <RecordGroup id="show-panel" title="Notes, mentions and changes of the show" summary={summary} changes={["panels.show.notes", "panels.show.mentions", "panels.show.externalIds"]}>
+    <Card id="show-panel" title="Page text and notes" kind="notes" wide>
+      <ShowPageText />
       <ShowPanel recordKey="show" name="the show" changesLabel="Changes to this show" />
-    </RecordGroup>
+    </Card>
+  );
+}
+
+/**
+ * "Sources · N" (HSA-533), the last card of "About this show": the citations of the show record,
+ * by source and fact, and the mark that cites the show as a whole. Each part of the show (a set,
+ * a row, a bill entry) lists its own. The old site's data and the facts kept elsewhere follow,
+ * read-only.
+ */
+export function SourcesCard({ legacy, stored }: { legacy: LegacyPart[] | null; stored: ReactNode }) {
+  const { doc } = useEditor();
+  const citations = (doc.panels.show?.citations ?? []).filter((citation) => !citation.removed);
+  return (
+    <Card id="show-sources" title={`Sources · ${citationCount(citations)}`} kind="sources" wide>
+      <p className="flex flex-wrap items-center gap-2">
+        <span>Sources of the show as a whole</span>
+        <Cite recordKey="show" name="the show" aspect={null} />
+      </p>
+      {citations.length === 0 ? (
+        <p className="text-small text-muted">Nothing cited for the show yet. Each fact&apos;s cite mark adds a source.</p>
+      ) : (
+        <ul aria-label="Citations of the show" className="flex flex-col gap-1">
+          {citations.map((citation) => (
+            <li key={citation.key}>
+              {citationLine(citation)} <span className="text-muted">· {factOf(citation.aspect, "the show")}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <LegacyPanel parts={legacy} />
+      <section aria-labelledby="stored-facts" className="flex flex-col gap-2">
+        <h3 id="stored-facts" className="font-semibold">
+          Facts kept elsewhere
+        </h3>
+        {stored}
+      </section>
+    </Card>
   );
 }
 

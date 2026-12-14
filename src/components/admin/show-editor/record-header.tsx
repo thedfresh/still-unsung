@@ -5,54 +5,31 @@ import type { ReactNode, RefObject } from "react";
 import { adminHref } from "@/lib/record-links";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
-import { BADGE_CLASS, BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import { showReference } from "@/lib/data/labels/agent-reference";
 import { choiceWords } from "@/components/admin/drafts/evidence-disclosure";
 import { useEditor } from "./editor-context";
-import { RecordHeader, type RecordMenu } from "@/components/admin/ui/record-header";
-import { stepsLabel } from "@/lib/admin-index";
-import type { IndexSteps } from "@/lib/data/index-steps";
+import type { RecordMenu } from "@/components/admin/ui/record-header";
 import { PROPOSAL_DRAWER_ID, proposalNotice } from "./proposal-drawer";
 import { ReviewPanel } from "./review-panel";
 import type { useShowDraft } from "./use-show-draft";
 
-/**
- * The editor's columns follow the width of the editor's own pane (a container query, HSA-451), not
- * the window. From 900 px of pane (HSA-503): two, the setlist on the left in a column sized to its
- * titles (420 px), with the show's own facts as one group above it, and the segment panel beside
- * it. Narrower: one column. History is a drawer over the panel (HSA-517). The drawer of problems
- * under the header lines up with the panel.
- */
-export const COLUMNS_CLASS =
-  "flex flex-col gap-6 @split:relative @split:grid @split:min-h-0 @split:flex-1 @split:grid-rows-[minmax(0,1fr)] @split:grid-cols-[26.25rem_minmax(0,1fr)] @split:gap-4";
-const DRAWER_CLASS =
-  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 @split:absolute @split:top-full @split:right-0 @split:left-[27.25rem] @split:z-40 @split:max-h-[70dvh] @split:rounded-card @split:border-2 @split:border-ink @split:p-3 @split:shadow-raised";
-
-interface Props {
-  show: Pick<ShowEditData, "id" | "slug" | "title" | "stripe" | "publicHref" | "place">;
-  /** The shows before and after this one in the index it was opened from (HSA-516). */
-  steps: IndexSteps;
-  showMenu: ShowMenuActions;
-  draft: ReturnType<typeof useShowDraft>;
-  proposal: ProposalNotice;
-  /** The drawer of problems, so the save bar can bring it into view. */
-  drawerRef?: RefObject<HTMLDivElement | null>;
-}
+type Draft = ReturnType<typeof useShowDraft>;
 
 /** HSA-232: the notice of an agent's open proposals on this show, and their drawer while it is open. */
 export interface ProposalNotice {
   proposals: ShowProposal[];
   open: boolean;
   onToggle: () => void;
-  /** The drawer, shown under the record header while `open`. */
+  /** The drawer, shown at the top of the panel while `open`. */
   drawer: ReactNode;
 }
 
-/** "An agent proposes 3 changes · View": the button opens the proposal drawer. Nothing shows without a proposal. */
-function ProposalButton({ proposals, open, onToggle }: ProposalNotice) {
+/** "An agent proposes 3 changes · View": the button in the panel's header opens the proposal drawer. Nothing shows without a proposal. */
+export function ProposalButton({ proposals, open, onToggle }: ProposalNotice) {
   if (proposals.length === 0) return null;
   return (
     <button type="button" aria-expanded={open} aria-controls={PROPOSAL_DRAWER_ID} className={`${BUTTON_CLASS.proposed} shrink-0`} onClick={onToggle}>
@@ -75,11 +52,11 @@ export interface ShowMenuActions {
 }
 
 /**
- * The Show ⋯ menu, the record header's one menu (HSA-355, HSA-516): cite the whole show, its
+ * The Show ⋯ menu, the panel header's one menu (HSA-355, HSA-516): cite the whole show, its
  * public page, its history and its own changes, the place, the reference an agent's tools take,
  * and its delete (HSA-393). A show has no merge. "Copied" says that the copy worked.
  */
-function useShowMenu(show: Pick<ShowEditData, "id" | "slug" | "place" | "publicHref">, actions: ShowMenuActions): RecordMenu {
+export function useShowMenu(show: Pick<ShowEditData, "id" | "slug" | "place" | "publicHref">, actions: ShowMenuActions): RecordMenu {
   const { doc, pending } = useEditor();
   const { said, copy } = useCopy();
   const router = useRouter();
@@ -103,8 +80,8 @@ function useShowMenu(show: Pick<ShowEditData, "id" | "slug" | "place" | "publicH
   };
 }
 
-/** The problems and conflicts the header's drawer shows. The review's own errors show in the modal: the drawer behind it does not repeat them. */
-export function drawerProblems(draft: Props["draft"]) {
+/** The problems and conflicts the panel's notices show. The review's own errors show in the modal: the notices behind it do not repeat them. */
+export function drawerProblems(draft: Draft) {
   const reviewing = draft.reviewing && draft.changes.length > 0;
   return {
     problems: reviewing ? draft.problems.filter((message) => !draft.review.messages.includes(message)) : draft.problems,
@@ -113,42 +90,22 @@ export function drawerProblems(draft: Props["draft"]) {
 }
 
 /** A previous or next link's hover words: the draft stays. */
-const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
+export const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
 
 /**
- * The show's record header: the one record header (HSA-516) with the show's band stripe, its band,
- * the notice of an agent's proposal, the previous and next shows of the index
- * and the show's ⋯ menu. The links never wait: they keep the draft on the server before they
- * open the other show. The draft's count, evidence, Discard and save are in the save bar.
- * Problems, conflicts and the review open in a drawer under it, over the setlist.
+ * The notices at the top of the show's panel (HSA-533): the draft's problems and conflicts, the
+ * agent's proposal while its drawer is open, and the review of the draft. The save bar's "Show
+ * problems" brings them into view (`drawerRef`).
  */
-export function ShowHeader({ show, steps, showMenu, draft, proposal, drawerRef }: Props) {
-  const count = draft.changes.length;
-  const reviewing = draft.reviewing && count > 0;
+export function ShowNotices({ draft, proposal, drawerRef }: { draft: Draft; proposal: ProposalNotice; drawerRef: RefObject<HTMLDivElement | null> }) {
+  const reviewing = draft.reviewing && draft.changes.length > 0;
   const proposing = proposal.open && proposal.proposals.length > 0;
   const { problems, conflicts } = drawerProblems(draft);
-  const drawer = draft.draftProblem !== null || problems.length > 0 || conflicts.length > 0 || proposing;
-  const band = draft.doc.show.bandLabel;
-  const menu = useShowMenu(show, showMenu);
+  const notices = draft.draftProblem !== null || problems.length > 0 || conflicts.length > 0 || proposing;
   return (
-    <div className="relative z-30 border-b-2 border-line bg-paper">
-      <RecordHeader
-        inset={false}
-        compact
-        kind="Show"
-        name={show.title}
-        stripe={show.stripe}
-        tools={
-          <>
-            {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate`}>{band}</span> : null}
-            <ProposalButton {...proposal} />
-          </>
-        }
-        steps={{ ...steps, label: stepsLabel("/admin/shows"), noun: "show", hover: DRAFT_STAYS, onLeave: draft.keep }}
-        menu={menu}
-      />
-      {drawer ? (
-        <div ref={drawerRef} tabIndex={-1} className={`${DRAWER_CLASS} focus:outline-none`}>
+    <>
+      {notices ? (
+        <div ref={drawerRef} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-2 focus:outline-none">
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}
           <SaveProblems messages={problems} conflicts={conflicts} />
           {proposing ? proposal.drawer : null}
@@ -167,6 +124,6 @@ export function ShowHeader({ show, steps, showMenu, draft, proposal, drawerRef }
           onBack={draft.closeReview}
         />
       ) : null}
-    </div>
+    </>
   );
 }
