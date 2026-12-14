@@ -132,17 +132,11 @@
   --text-welcome-phone: 1.15625rem;
   --text-welcome-phone--line-height: 1.5;
 
-  /* The admin frame (HSA-434): the rail's warm near-black, its text, and its width (60 px targets and an edge). */
-  --color-rail: #23211d;
-  --color-rail-ink: #d9d3c7;
-  --spacing-rail: 4.5rem;
-  --spacing-header: 3rem;
-
   /* The show editor's columns start here (900 px): tablet landscape, HSA-362. */
   --breakpoint-split: 56.25rem;
   /* The show editor's pane width (a container query, HSA-451) from which it has two columns. Narrower, it stacks in one column. */
   --container-split: 56.25rem;
-  /* The pane width from which the show editor has three columns and the rail is a column. A 1400 px window, less the frame's rail (72 px), the list's strip (44 px) and the record pane's padding (48 px), leaves 1236 px. Narrower, the rail is a drawer. */
+  /* The pane width from which the show editor has three columns, and the panel beside the show is a column. Narrower, that panel is a drawer. */
   --container-editor: 77.25rem;
 }
 

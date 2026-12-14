@@ -101,7 +101,7 @@ export function FactsPart() {
         <FactLineStates />
       </Part>
       <Part id="cite" title="Cite mark, cite popover and source in hand">
-        <p>The strip sits at the top of the frame, above the rail and the header, while a source is in hand.</p>
+        <p>The strip sits at the top of the frame, above the top bar, while a source is in hand.</p>
         <CiteStates />
       </Part>
     </>

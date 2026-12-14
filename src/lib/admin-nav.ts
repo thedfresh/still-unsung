@@ -1,20 +1,20 @@
 /**
- * Every admin page, in one list, sorted into the items of the rail (HSA-502). The rail, the header
- * breadcrumb and the settings list read it, so a new page is one new entry. A job is one item of
- * the rail.
+ * Every admin page, in one list, sorted into the jobs of the top bar (HSA-502, HSA-526). The top
+ * bar, its menu and the settings list read it, so a new page is one new entry. A job is one tab
+ * of the top bar, or one item of its menu.
  */
 export type AdminJobId = "shows" | "works" | "people" | "bands" | "places" | "sources" | "changes" | "settings";
 
 export interface AdminJob {
   id: AdminJobId;
   label: string;
-  /** Where the rail item goes. */
+  /** Where the tab or the menu item goes. */
   href: string;
-  /** The rail item sits at the foot of the rail, apart from the others. */
-  foot?: boolean;
+  /** The job is in the small menu at the right end of the top bar, not a tab. */
+  inMenu?: boolean;
 }
 
-/** The items of the rail, in order. Each record type has its own index; Settings is at the foot. */
+/** The jobs, in order: a tab for each record type, then Settings and Changes in the menu. */
 export const ADMIN_JOBS: readonly AdminJob[] = [
   { id: "shows", label: "Shows", href: "/admin/shows" },
   { id: "works", label: "Songs", href: "/admin/works" },
@@ -22,8 +22,8 @@ export const ADMIN_JOBS: readonly AdminJob[] = [
   { id: "bands", label: "Bands", href: "/admin/bands" },
   { id: "places", label: "Places", href: "/admin/places" },
   { id: "sources", label: "Sources", href: "/admin/sources" },
-  { id: "changes", label: "Changes", href: "/admin/changes" },
-  { id: "settings", label: "Settings", href: "/admin/settings", foot: true },
+  { id: "settings", label: "Settings", href: "/admin/settings", inMenu: true },
+  { id: "changes", label: "Changes", href: "/admin/changes", inMenu: true },
 ];
 
 export interface AdminNavItem {
@@ -63,8 +63,8 @@ export const ADMIN_FORWARDS: ReadonlyArray<{ source: string; destination: string
 ];
 
 /**
- * The job that a path belongs to: the rail marks it. The longest matching page wins. A path that
- * no listed page owns belongs to no job (null): the rail marks nothing.
+ * The job that a path belongs to: the top bar marks it. The longest matching page wins. A path that
+ * no listed page owns belongs to no job (null): the top bar marks nothing.
  */
 export function adminJobOf(pathname: string): AdminJobId | null {
   if (pathname === "/admin/settings") return "settings";

@@ -37,12 +37,12 @@ interface Loaded {
 }
 
 /**
- * The History tab of the show editor's rail (HSA-357): every saved change to the show and its
+ * The History tab of the panel beside the show (HSA-357): every saved change to the show and its
  * records, newest first, 20 at a time. Filters: who made the change, and the one record a
  * "Changes to this …" link opened it for. Each change can be undone here; the list then reads
  * again, with the undo as its newest change.
  */
-export function HistoryRail({ showId, record, onClearRecord, stamp, unsaved, onUndone }: Props) {
+export function HistoryPanel({ showId, record, onClearRecord, stamp, unsaved, onUndone }: Props) {
   const [who, setWho] = useState<AuthorFilter>("all");
   const [reads, setReads] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);

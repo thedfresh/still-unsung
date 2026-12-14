@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
-import { AdminHeading } from "@/components/admin/admin-frame-context";
 import { Pane } from "@/components/admin/pane";
 import { PaneGrid } from "@/components/admin/pane-grid";
 import { PageHeader } from "@/components/admin/ui/components";
@@ -38,10 +37,10 @@ interface ShellProps {
 }
 
 /**
- * The panes of one admin page (HSA-434). The rail, the header and the sign-in check of the frame
- * are in `(frame)/layout.tsx` and stay while the user moves between pages. This fills the header
- * line and draws the optional list, the record and an optional side column. From 900 px the
- * window does not scroll; each pane does. A `wide` page draws its own h1.
+ * The panes of one admin page (HSA-434). The top bar and the sign-in check of the frame are in
+ * `(frame)/layout.tsx` and stay while the user moves between pages. This draws the optional list,
+ * the record and an optional side column. From 900 px the window does not scroll; each pane does.
+ * A `wide` page draws its own h1.
  */
 export async function AdminShell({ title, wide = false, list, side, paned = false, bare = false, children }: ShellProps) {
   // The page keeps its own sign-in check: nothing is read before this call.
@@ -63,20 +62,10 @@ export async function AdminShell({ title, wide = false, list, side, paned = fals
     </Pane>
   );
   // A page inside a layout that draws the list pane (the catalogue, HSA-435) gives only its record.
-  if (paned) {
-    return (
-      <>
-        <AdminHeading title={title} />
-        {record}
-      </>
-    );
-  }
+  if (paned) return record;
   return (
-    <>
-      <AdminHeading title={title} />
-      <PaneGrid list={list} side={side}>
-        {record}
-      </PaneGrid>
-    </>
+    <PaneGrid list={list} side={side}>
+      {record}
+    </PaneGrid>
   );
 }

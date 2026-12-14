@@ -11,7 +11,7 @@ const drop = defineAction({
   roles: ["ADMIN"],
   run: async (ref, user) => {
     await discardDraft(user, ref);
-    // The rail badge counts the kept drafts: read the admin frame again.
+    // The Changes count counts the kept drafts: read the admin frame again.
     revalidatePath("/admin", "layout");
   },
 });

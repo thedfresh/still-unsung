@@ -10,7 +10,7 @@ import { newPeopleInDraft } from "@/lib/shows/draft-lineup";
 import type { ChangeKind, DraftDoc } from "@/lib/shows/draft";
 import type { EditChoice, EditLineupBand } from "@/lib/shows/edit-types";
 import type { ProposalMarks } from "@/lib/shows/proposal-marks";
-import type { HistoryRecord } from "./history-rail";
+import type { HistoryRecord } from "./history-panel";
 
 /** What every part of the show editor uses. The root component provides it. Nothing here saves. */
 export interface EditorApi {
@@ -36,7 +36,7 @@ export interface EditorApi {
   instruments: EditChoice[];
   /** What each record's panel shows and does not edit (outside links), by the record's key. */
   panelFacts: Record<string, PanelFacts>;
-  /** Open the rail's History tab (HSA-357), filtered to one record (its `entities` ID and name), or to the whole show. */
+  /** Open the History tab of the panel beside the show (HSA-357), filtered to one record (its `entities` ID and name), or to the whole show. */
   openHistory: (record: HistoryRecord | null) => void;
   /** The kinds a mention can have. */
   referenceKinds: EditChoice[];

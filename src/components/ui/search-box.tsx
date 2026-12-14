@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
+import { useSuggestions, type ComboOption } from "@/components/ui/combobox";
+import { SearchField } from "@/components/ui/search-field";
 
 interface Suggestions {
   date: { words: string; href: string } | null;
@@ -51,14 +52,10 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: { name
 
   return (
     <form action="/search" method="get" role="search" aria-label={name} className="w-full" onFocus={() => setTouched(true)}>
-      <label htmlFor={id} className="sr-only">
-        Search the archive
-      </label>
-      <Combobox
+      <SearchField
         id={id}
-        name="q"
-        value={text}
-        onValueChange={setText}
+        text={text}
+        setText={setText}
         options={options}
         listLabel="Suggestions"
         onSelect={(option) => {
@@ -77,12 +74,8 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: { name
             </button>
           ) : null
         }
-      >
-        <svg aria-hidden="true" viewBox="0 0 24 24" className={`pointer-events-none absolute text-muted ${large ? "left-5 top-4.5 size-5" : "left-4 top-3 size-4"}`} fill="none" stroke="currentColor">
-          <circle cx="11" cy="11" r="7" strokeWidth="2" />
-          <path d="M20 20l-4-4" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      </Combobox>
+        iconClassName={`text-muted ${large ? "left-5 top-4.5 size-5" : "left-4 top-3 size-4"}`}
+      />
     </form>
   );
 }

@@ -54,7 +54,7 @@ function VersionVariants({ data, doc, version, onOpenVariant }: VariedProps & { 
   );
 }
 
-/** What the rail's "Make a variant" form needs from the page (HSA-374). */
+/** What the side panel's "Make a variant" form needs from the page (HSA-374). */
 export interface ConvertContext {
   evidence: EvidenceChoice;
   setEvidence: (choice: EvidenceChoice) => void;

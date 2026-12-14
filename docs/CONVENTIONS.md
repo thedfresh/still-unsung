@@ -105,7 +105,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | A person's shows | `src/lib/people/appearances.ts` | `tests/db/public-bands.test.ts` |
 | Bill lines: how an act relates to Hunter's act | `src/lib/bills/lines.ts`, `src/lib/data/bills/index.ts` | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
 | Text: Markdown and wikilinks on public pages | `src/lib/data/text/` (`render.ts`, `rewrite.ts`); `src/components/ui/public-text.tsx` | `tests/db/text.test.ts` |
-| Search: which records a typed name or date finds | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
+| Search: which records a typed name or date finds, on public pages and in the admin top bar (`adminSearch`) | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`, `adminSearch`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
 | Lists: query, pages, the address of each view | `src/lib/lists/` | `src/lib/lists/lists.test.ts` |
 | Admin record steps: a record's previous and next records in the index it was opened from, with the index's address | `src/lib/data/index-steps.ts` (`indexSteps`); `stepHref` in `src/lib/admin-index.ts` | `tests/db/admin-list-filters.test.ts`; `src/lib/admin-index.test.ts`; `tests/e2e/admin-record-header.spec.ts` |
 | Admin record header: type, name, band stripe, Back, previous and next, the one ⋯ menu | `src/components/admin/ui/record-header.tsx` (`RecordHeader`, `recordMenuItems`) | `src/components/admin/ui/record-header.test.tsx`; `tests/e2e/admin-record-header.spec.ts` |
@@ -122,7 +122,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | The shared save: preview, apply, undo | `src/lib/data/changes/` (`write-edits.ts`, `preview.ts`, `apply.ts`, `undo-items.ts`, `admin-save.ts`) | `tests/db/admin-save.test.ts`; `tests/db/undo.test.ts` |
 | Hunter's key never changes or moves | `src/lib/people/hunter.ts`; `checkHunterKey` in `src/lib/data/changes/write-edits.ts` | `tests/db/person-band-editors.test.ts` |
 | Change lines, show history, recently added | `src/lib/data/changes/recent.ts`, `src/lib/data/shows/edit-history.ts`, `src/lib/data/changes/added.ts` | `tests/db/mcp-find-and-list.test.ts`; `tests/db/show-history.test.ts` |
-| What waits for the admin (the rail badge) | `src/lib/data/admin-counts/index.ts` | `tests/db/admin-counts.test.ts` |
+| What waits for the admin (the Changes count on the top bar's menu) | `src/lib/data/admin-counts/index.ts` | `tests/db/admin-counts.test.ts` |
 | Server drafts and the review step | `src/lib/data/drafts/index.ts`; `src/components/admin/drafts/` | `tests/db/review-step.test.ts`; `tests/db/proposal-copy.test.ts` |
 | One draft for a show and its lyric pages | `src/lib/drafts/joined.ts` | `src/lib/drafts/joined.test.ts` |
 | Editor panel: notes, citations, outside IDs, page text | `src/lib/records/panel-edits.ts`, `src/lib/data/records/panel.ts` | `tests/db/editor-mcp-sync.test.ts` |

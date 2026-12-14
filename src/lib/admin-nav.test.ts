@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ADMIN_FORWARDS, ADMIN_JOBS, ADMIN_NAV, adminJobOf } from "./admin-nav";
 
-// HSA-434, HSA-502: every admin path belongs to one item of the rail.
+// HSA-434, HSA-502, HSA-526: every admin path belongs to one job of the top bar.
 
-describe("the rail (HSA-502)", () => {
-  it("lists Shows, Songs, People, Bands, Places, Sources and Changes, with Settings at the foot", () => {
-    expect(ADMIN_JOBS.map((job) => job.label)).toEqual(["Shows", "Songs", "People", "Bands", "Places", "Sources", "Changes", "Settings"]);
-    expect(ADMIN_JOBS.filter((job) => job.foot).map((job) => job.label)).toEqual(["Settings"]);
+describe("the top bar's jobs (HSA-526)", () => {
+  it("has tabs for Shows, Songs, People, Bands, Places and Sources, and Settings and Changes in its menu", () => {
+    expect(ADMIN_JOBS.filter((job) => !job.inMenu).map((job) => job.label)).toEqual(["Shows", "Songs", "People", "Bands", "Places", "Sources"]);
+    expect(ADMIN_JOBS.filter((job) => job.inMenu).map((job) => job.label)).toEqual(["Settings", "Changes"]);
   });
 
   it("has no Home and no Catalogue; their old addresses forward", () => {
@@ -47,7 +47,7 @@ describe("adminJobOf", () => {
     expect(adminJobOf(path)).toBeNull();
   });
 
-  it("gives every listed page a job that the rail has", () => {
+  it("gives every listed page a job that the top bar has", () => {
     const ids = ADMIN_JOBS.map((job) => job.id);
     for (const item of ADMIN_NAV) expect(ids).toContain(item.job);
   });

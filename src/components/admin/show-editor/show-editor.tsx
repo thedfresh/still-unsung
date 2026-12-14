@@ -18,7 +18,7 @@ import { summaryWords } from "@/lib/data/wording/record-groups";
 import { RowToolsProvider } from "./row-tools";
 import { SegmentPanel } from "./segment-panel";
 import { HistoryDrawer } from "./history-drawer";
-import { HistoryRail, type HistoryRecord } from "./history-rail";
+import { HistoryPanel, type HistoryRecord } from "./history-panel";
 import { LegacyPanel } from "./legacy-panel";
 import { LineupSection } from "./lineup-section";
 import { RecordingsSection } from "./recordings-section";
@@ -262,7 +262,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
               <SegmentPanel steps={steps} onLeave={draft.keep} />
             </div>
             <HistoryDrawer open={historyOpen} onClose={() => toggleHistory(false)} boxRef={historyBox} className={historyClass(historyOpen)}>
-              <HistoryRail
+              <HistoryPanel
                 showId={show.id}
                 record={historyRecord}
                 onClearRecord={() => setHistoryRecord(null)}

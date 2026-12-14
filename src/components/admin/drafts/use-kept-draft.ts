@@ -90,7 +90,7 @@ export function useKeptDraft(ref: DraftRef, body: unknown, empty: boolean, kept:
     };
   }, [body, empty, write]);
 
-  // Leaving the editor by any way (rail, header, Back) sends the pending write now. The server
+  // Leaving the editor by any way (top bar, menu, Back) sends the pending write now. The server
   // action runs on after the editor is gone, so the last edit is not lost.
   useEffect(
     () => () => {

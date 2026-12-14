@@ -4,7 +4,7 @@ import { uncountedShowFacts } from "@/lib/data/counting";
 import { showDateLine } from "@/lib/data/labels";
 import { showOrderSql, withinDatesSql } from "@/lib/data/order";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
-import { visibleSql } from "@/lib/data/visibility";
+import { visibleSql, type Viewer } from "@/lib/data/visibility";
 import { showNotice } from "@/lib/data/wording";
 import { endKey, startKey, type PartialDateParts } from "@/lib/order/date-range";
 import type { DateRangeParts } from "@/lib/people/appearances";
@@ -38,12 +38,18 @@ interface ShowRow extends DateRangeParts {
 /** What picks the shows: a date (the shows whose whole known date lies inside it) or event names (the shows that hold them). */
 export type ShowPick = { date: PartialDateParts } | { eventNames: string[] };
 
+/** Who reads the results, and the most rows. The default is the public; the admin search sees every show (HSA-526). */
+export interface ShowReading {
+  viewer?: Viewer;
+  limit?: number;
+}
+
 /**
  * Public shows for a pick, in the show order (grouped by event for events). Every public show is
  * here, whether it counts or not: the browsing lists leave some out and search is how a reader
  * finds them (item 149). Two queries: the rows, then the reason for each show that does not count.
  */
-export async function showResults(db: PrismaClient, pick: ShowPick): Promise<ShowResult[]> {
+export async function showResults(db: PrismaClient, pick: ShowPick, { viewer = "public", limit = SHOW_LIMIT }: ShowReading = {}): Promise<ShowResult[]> {
   const byEvent = "eventNames" in pick;
   if (byEvent && pick.eventNames.length === 0) return [];
   const where = byEvent ? Prisma.sql`s."eventName" IN (${Prisma.join(pick.eventNames)})` : withinDatesSql("s", startKey(pick.date), endKey(pick.date));
@@ -52,11 +58,11 @@ export async function showResults(db: PrismaClient, pick: ShowPick): Promise<Sho
       s."dateAsWritten", s."dateCertainty", s."placeCertainty", pn.name AS "placeName", b.name AS band,
       ${byEvent ? Prisma.sql`s."eventName"` : Prisma.sql`NULL::text`} AS "eventName"
     FROM shows s
-    LEFT JOIN place_names pn ON pn.id = s."placeNameId" AND ${visibleSql("placeName", "pn.id")}
-    LEFT JOIN bands b ON b.id = s."bandId" AND ${visibleSql("band", "b.id")}
-    WHERE ${visibleSql("show", "s.id")} AND ${where}
+    LEFT JOIN place_names pn ON pn.id = s."placeNameId" AND ${visibleSql("placeName", "pn.id", viewer)}
+    LEFT JOIN bands b ON b.id = s."bandId" AND ${visibleSql("band", "b.id", viewer)}
+    WHERE ${visibleSql("show", "s.id", viewer)} AND ${where}
     ORDER BY ${byEvent ? Prisma.sql`s."eventName", ` : Prisma.empty}${showOrderSql("s")}
-    LIMIT ${SHOW_LIMIT}`);
+    LIMIT ${limit}`);
   const notices = await uncountedShowFacts(db, [...new Set(rows.map((row) => row.id))]);
   return rows.map((row) => {
     const facts = notices.get(row.id);

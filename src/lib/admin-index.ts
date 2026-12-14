@@ -78,7 +78,7 @@ export function backToIndex(pathname: string, params: URLSearchParams): { href: 
   return { href: `${record.index}?${query}`, label: `Back to ${indexLabel(record.index)}` };
 }
 
-/** The rail's word for an index ("Shows", "Songs"), or "the list". */
+/** The top bar's word for an index ("Shows", "Songs"), or "the list". */
 export function indexLabel(index: string): string {
   const job = adminJobOf(index);
   return job ? adminJob(job).label : "the list";

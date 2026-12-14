@@ -69,7 +69,7 @@ export interface StoredVariant extends PanelFields {
   usedAtWords: string;
 }
 
-/** A rendition of one of the work's rows, for the rail: its row, by show date, and its description. */
+/** A rendition of one of the work's rows, for the side panel: its row, by show date, and its description. */
 export interface RailRendition {
   id: number;
   line: string;

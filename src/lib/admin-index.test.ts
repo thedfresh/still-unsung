@@ -46,7 +46,7 @@ describe("backToIndex", () => {
     });
   });
 
-  it("names the index in the rail's words, from a lyric page too", () => {
+  it("names the index in the top bar's words, from a lyric page too", () => {
     expect(backToIndex("/admin/works/5/lyrics", new URLSearchParams("q=ripple"))).toEqual({ href: "/admin/works?q=ripple&at=5", label: "Back to Songs" });
     expect(backToIndex("/admin/places/7", new URLSearchParams())).toEqual({ href: "/admin/places?at=7", label: "Back to Places" });
   });

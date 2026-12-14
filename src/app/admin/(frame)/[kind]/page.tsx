@@ -26,7 +26,7 @@ async function KindIndex({ params, searchParams }: PageProps<"/admin/[kind]">) {
   const name = typeof query.name === "string" ? query.name.slice(0, 100) : "";
   const recent = adding ? await recentEvidence(user.id) : [];
   return (
-    // The rail's word for the kind: "Songs" for the works.
+    // The top bar's word for the kind: "Songs" for the works.
     <AdminShell title={adminJob(kind).label} paned bare={adding}>
       {adding ? (
         // A record made before any show uses it (HSA-401).
