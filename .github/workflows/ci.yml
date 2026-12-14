@@ -80,11 +80,8 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    # Playwright's image already has Node 26, Chromium and its system libraries, so a run never
-    # waits on Ubuntu's package servers. Keep the tag in step with @playwright/test.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-      options: --init --ipc=host
+    # No container image: the jobs run on the plain runner. Node comes from setup-node, and the
+    # Playwright jobs install Chromium only, cached per Playwright version (HSA-542).
     defaults:
       run:
         shell: bash
@@ -101,12 +98,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+        ports:
+          - 5432:5432
     env:
       # Throwaway database that exists only for this run. Not a secret.
-      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      DATABASE_URL: postgresql://still_unsung:still_unsung@localhost:5432/still_unsung_test
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+        timeout-minutes: 3
 
       - name: Set up the app
         uses: ./.github/actions/setup
@@ -140,9 +145,6 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-      options: --init --ipc=host
     defaults:
       run:
         shell: bash
@@ -158,11 +160,19 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+        ports:
+          - 5432:5432
     env:
-      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      DATABASE_URL: postgresql://still_unsung:still_unsung@localhost:5432/still_unsung_test
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+        timeout-minutes: 3
 
       - name: Set up the app
         uses: ./.github/actions/setup
@@ -192,15 +202,13 @@ jobs:
     # off, add `false &&` here and set E2E_ON=false in the "Build and test" job.
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A normal job takes about 4 minutes. 10 fails a stalled runner fast (HSA-542).
+    timeout-minutes: 10
     strategy:
       # Every width reports, even when one fails.
       fail-fast: false
       matrix:
         width: [phone, tablet, desktop]
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-      options: --init --ipc=host
     defaults:
       run:
         shell: bash
@@ -216,11 +224,19 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+        ports:
+          - 5432:5432
     env:
-      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      DATABASE_URL: postgresql://still_unsung:still_unsung@localhost:5432/still_unsung_test
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+        timeout-minutes: 3
 
       - name: Set up the app
         uses: ./.github/actions/setup
@@ -238,6 +254,24 @@ jobs:
       # The tests start `next start` on this build (playwright.config.ts), so nothing builds again.
       - name: Unpack the build
         run: tar -xzf release.tgz .next && rm release.tgz
+
+      # Chromium only, no --with-deps: the runner already has Chrome's system libraries, and
+      # --with-deps waits on Ubuntu's package servers (HSA-24). Cached per Playwright version.
+      - name: Find the Playwright version
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Chromium
+        id: chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+        timeout-minutes: 3
 
       - name: Playwright and accessibility tests (${{ matrix.width }})
         run: npm run test:e2e -- --project=${{ matrix.width }}
