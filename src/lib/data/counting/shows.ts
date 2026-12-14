@@ -216,6 +216,14 @@ export async function showsByBand(db: PrismaClient, rule: ShowRule = "counted"):
   return rows.flatMap((row) => (row.bandId === null ? [] : [{ bandId: row.bandId, total: row._count._all }]));
 }
 
+/**
+ * The IDs of one band's shows on the rule of the bands list's Shows column (`bandShowSpans`), in
+ * no order (HSA-536: the band's list card). One query.
+ */
+export async function bandShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
+  return (await db.show.findMany({ where: allOf(bandShowWhere("counted"), { bandId }), select: { id: true } })).map((row) => row.id);
+}
+
 /** The shows that count for their band, on the rule of `showsByBand`. */
 function bandShowWhere(rule: ShowRule): Prisma.ShowWhereInput {
   return rule === "counted" ? allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }) : { bandId: { not: null } };

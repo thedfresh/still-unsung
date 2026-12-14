@@ -8,6 +8,9 @@ import { getPrisma } from "@/lib/db";
 import { publicDate } from "@/lib/data/wording/dates";
 import { isHunterKey } from "@/lib/people/hunter";
 import type { PersonEditData } from "@/lib/people/edit-types";
+import { mainRole, personKindLine, roleLine } from "@/lib/people/role-groups";
+import { hasPageText } from "@/lib/data/text/page-text";
+import { personRoleGroups } from "./role-groups";
 
 /**
  * Everything the person editor shows, with the `rev` of each row it may change. A fixed number
@@ -46,7 +49,8 @@ function appearanceLines(person: Person): string[] {
 export async function getPersonEditData(id: number, db: PrismaClient = getPrisma()): Promise<PersonEditData | null> {
   const person = await readPerson(db, id);
   if (!person) return null;
-  const [panel, instruments, shows] = await Promise.all([readPanel(db, id, "person"), instrumentChoices(db), personShowCount(db, id)]);
+  const [panel, instruments, shows, groups] = await Promise.all([readPanel(db, id, "person"), instrumentChoices(db), personShowCount(db, id), personRoleGroups(db, id)]);
+  const roleGroups = groups ?? [];
   return {
     ...panel.data,
     id: person.id,
@@ -69,6 +73,7 @@ export async function getPersonEditData(id: number, db: PrismaClient = getPrisma
     },
     instrumentChoices: instruments,
     shows,
+    roles: { kind: personKindLine(roleGroups), line: roleLine(mainRole(roleGroups)?.group ?? null, hasPageText(person.entity.pageText)), groups: roleGroups },
     publicHref: panelFieldsOf(person.entity).publicMark ? publicHref("Person", person.slug) : null,
     bands: person.lineup.map((entry) => ({ bandId: entry.band?.id as number, line: `${entry.band?.name}, ${publicDate(entry).text}` })),
     appearances: appearanceLines(person),

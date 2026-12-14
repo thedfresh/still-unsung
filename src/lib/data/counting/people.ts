@@ -114,6 +114,15 @@ async function showsOfEveryone(db: PrismaClient, rule: ShowRule): Promise<Map<nu
 }
 
 /**
+ * The shows a person taped (HSA-536: "Recorded N shows"): each show with a recording whose taper
+ * is the person, once, public or not, in no order. One query.
+ */
+export async function taperShowIds(db: PrismaClient, personId: number): Promise<number[]> {
+  const rows = await db.recording.findMany({ where: { taperId: personId }, distinct: ["showId"], select: { showId: true } });
+  return rows.map((row) => row.showId);
+}
+
+/**
  * The shows of one person on the lineup rules of `personAppearances`, with every show counted,
  * public or not (the `every` rule): the admin record header's pill (HSA-437). It agrees with
  * `personShowCounts(db, "every")`.
