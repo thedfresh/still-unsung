@@ -16,6 +16,8 @@ export interface PublicShowLabel {
   /** "Venue, Town, ST" (`placeLine`): the name used, then the public places above it. Empty when the place is not public. */
   placeLine: PlaceLinePart[];
   placeCertainty: PublicCertainty;
+  /** The time qualifier as pages print it (`timeText`): "8 PM" or "Early"; null when the show has none. */
+  timeText: string | null;
 }
 
 /** A work named and linked from another work's page (a suite and its parts). */

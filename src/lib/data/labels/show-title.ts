@@ -1,4 +1,4 @@
-import { headingDate, placeLineText, placeText, publicDate, shortDate } from "@/lib/data/wording";
+import { dateWithTime, headingDate, placeLineText, placeText, publicDate, shortDate } from "@/lib/data/wording";
 import type { DateParts } from "@/lib/data/wording";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { chosenPlaceName, type ShowPlaceChoice } from "./place-name";
@@ -70,9 +70,9 @@ export function showTitle(show: { band: { name: string } | null; placeLine: read
  * A show in a line, for a list or a heading: "November 14, 1980, Test Radio (possible)". The date
  * is in words, then the name the show used for its place. The one text for a show that a line names.
  */
-export function showDateLine(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty }): string {
+export function showDateLine(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty; timeText?: string | null }): string {
   const place = placeText(show.placeName, show.placeCertainty);
-  const date = publicDate(show.date).text;
+  const date = dateWithTime(publicDate(show.date).text, show.timeText);
   return place ? `${date}, ${place}` : date;
 }
 
