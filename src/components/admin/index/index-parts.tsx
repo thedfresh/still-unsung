@@ -41,7 +41,7 @@ export function IndexTop({ deleted, newHref, newLabel, children }: { deleted: De
 export const INDEX_ROW_CLASS = "flex min-h-12 min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-paper px-3 py-1.5";
 
 /** The name of a row: the link that opens the record. */
-export const INDEX_LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
+export const INDEX_LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";
 
 const TONE: Record<IndexTag["tone"], string> = {
   doubt: "border-doubt bg-doubt-tint text-doubt",

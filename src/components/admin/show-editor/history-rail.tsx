@@ -97,7 +97,7 @@ export function HistoryRail({ showId, record, onClearRecord, stamp, unsaved, onU
       {record ? (
         <p className="flex flex-wrap items-center gap-2">
           <span>Only changes to {record.name}.</span>
-          <button type="button" className="text-small font-semibold text-gold-darker underline" onClick={onClearRecord}>
+          <button type="button" className="text-small font-semibold text-ink underline underline-offset-2 hover:decoration-2" onClick={onClearRecord}>
             Show every change to the show
           </button>
         </p>

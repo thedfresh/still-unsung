@@ -32,7 +32,7 @@ export function ListsPane({ lists }: { lists: ListsPaneItem[] }) {
               <Link
                 href={`/admin/lists/${list.slug}`}
                 aria-current={here ? "page" : undefined}
-                className="inline-flex min-h-11 items-center font-semibold text-gold-darker underline underline-offset-2 hover:text-ink"
+                className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2"
               >
                 {list.plural}
               </Link>
