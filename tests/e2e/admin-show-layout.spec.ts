@@ -284,13 +284,13 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(after.mainTop).toBe(0);
     expect(after.doc).toBeLessThanOrEqual(0);
     expect(after.main).toBeLessThanOrEqual(0);
-    await expect(page.getByText(/^Signed in as /)).toBeInViewport();
+    // The admin frame's top bar (HSA-526) stays in view.
+    await expect(page.getByRole("navigation", { name: "Admin", exact: true })).toBeInViewport();
   });
 
   test("keeps an opened row and the show's facts compact: one line per fact, small controls, the first screen (HSA-361)", async ({ page }) => {
-    // The admin frame's rail (72 px, HSA-434) takes width from the editor: add it to the window, so
-    // the setlist column keeps the width that its 420 px budget below was set for.
-    await page.setViewportSize({ width: 1440 + 72, height: 900 });
+    // The admin frame's top bar (HSA-526) takes no width from the editor.
+    await page.setViewportSize({ width: 1440, height: 900 });
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
@@ -469,7 +469,7 @@ for (const size of [
         expect(box.height).toBeGreaterThanOrEqual(39.5);
       }
       expect(title.width).toBeGreaterThanOrEqual(80);
-      // The frame's header line holds only the breadcrumb and the account: the record's links are in its own header.
+      // The frame's top bar holds no record links: the record's links are in its own header.
       await expect(page.getByRole("banner").getByRole("navigation", { name: "Shows in this list" })).toHaveCount(0);
       // The save bar is fixed at the foot of the window and holds the evidence, the count, Discard and Review and save, each at least 40 px high (the admin button, HSA-525).
       const bar = page.getByRole("region", { name: "Unsaved changes" });
@@ -551,11 +551,11 @@ test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
 });
 
 // HSA-451, HSA-502: the columns follow the pane, not the window. A show opens at the full width,
-// with no list beside it, so at 1800 px the pane is the window less the admin frame's rail.
+// with no list beside it, so at 1800 px the pane is the window's width (HSA-526: no rail beside it).
 test.describe("the show editor at the full width (HSA-502)", () => {
   signInAdminAtSize({ width: 1800, height: 1000 });
 
-  test("has no list beside it, and takes the window's width less the rail", async ({ page }) => {
+  test("has no list beside it, and takes the window's width", async ({ page }) => {
     const seeded = await seedRealisticShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.locator(ROW_ARTICLES)).toHaveCount(seeded.rows);
@@ -566,7 +566,7 @@ test.describe("the show editor at the full width (HSA-502)", () => {
     const editor = page.locator(".show-editor");
     await expect(editor).toBeVisible();
     const pane = (await editor.boundingBox())!.width;
-    expect(pane).toBeGreaterThan(1800 - 72 - 80);
+    expect(pane).toBeGreaterThan(1800 - 80);
     await expectNoSidewaysScroll(page);
   });
 });

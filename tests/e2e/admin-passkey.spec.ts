@@ -33,5 +33,7 @@ test("a signed-in user adds a passkey, then signs in with it", async ({ page, co
   await page.goto("/admin/sign-in");
   await page.getByRole("button", { name: "Sign in with a passkey" }).click();
   await expect(page).toHaveURL(/\/admin\/shows$/);
+  // Who is signed in is in the top bar's menu (HSA-526).
+  await page.getByRole("button", { name: /^Settings and Changes/ }).click();
   await expect(page.getByText(`Signed in as ${admin.email}`)).toBeVisible();
 });
