@@ -12,13 +12,14 @@ import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
 import { draftOfData, editsOf, type DraftDoc } from "@/lib/shows/draft";
 import { buildChanges } from "@/lib/shows/draft-changes";
+import { patchValues } from "@/lib/shows/draft-details";
 import { placeSwitches, setPlaceState } from "@/lib/shows/draft-words-switch";
 import { resetDatabase } from "../support/reset-database";
 import { addSegment, addSet, addShow, entity } from "../support/show-builder";
 
 // HSA-534: the words-sung switch of the segment panel. Each state saves through the shared save and
 // reads back as item 190 says: Sung is a portion entry, Not heard an entry marked `notHeard`, Not
-// sung no entry. Invented data only.
+// sung no entry. The "Cut at the start" and "Gaps" chips of the same panel save too. Invented data only.
 
 const db = getPrisma();
 let admin: CurrentUser;
@@ -87,5 +88,31 @@ describe("the words-sung switch (HSA-534)", () => {
     const notSung = await save(2, "notSung");
     expect(notSung.stored).toEqual([{ passageId: work.passages[0], notHeard: true }]);
     expect(notSung.switches).toEqual(["notHeard", "notSung", "notSung"]);
+  });
+});
+
+describe("the Cut at the start and Gaps chips (HSA-534)", () => {
+  it("save on, then off again, as one change of the row", async () => {
+    const showId = await addShow({ slug: "invented-chips-show", year: 1983, month: 3, day: 4 });
+    const setId = await addSet(showId, (await db.setType.findFirstOrThrow()).id, 1);
+    const segmentId = await addSegment(setId, "a", { workId: (await lyricWork()).id });
+    const stored = () => db.segment.findUniqueOrThrow({ where: { id: segmentId }, select: { cutAtStart: true, cutAtEnd: true, hasGaps: true } });
+    /** Open the stored show, tap both chips (`patchValues`, as the chips do), and save through the shared save. */
+    const tap = async (on: boolean) => {
+      const data = (await getShowEditData(showId))!;
+      const base = draftOfData(data);
+      const set = base.sets[0];
+      const rowKey = set.segments[0].key;
+      const work = patchValues(patchValues(base, set.key, rowKey, { cutAtStart: on }), set.key, rowKey, { hasGaps: on });
+      const changes = buildChanges(base, work, data.setTypes, null, [], data.instruments);
+      expect(changes.map((one) => one.key)).toEqual([rowKey]);
+      const result = await saveAdminChanges({ edits: editsOf(changes, new Set(changes.map((one) => one.key))), evidence: { ownKnowledge: true } }, asAdmin);
+      expect(result.status, JSON.stringify(result)).toBe("saved");
+    };
+    expect(await stored()).toEqual({ cutAtStart: false, cutAtEnd: false, hasGaps: false });
+    await tap(true);
+    expect(await stored()).toEqual({ cutAtStart: true, cutAtEnd: false, hasGaps: true });
+    await tap(false);
+    expect(await stored()).toEqual({ cutAtStart: false, cutAtEnd: false, hasGaps: false });
   });
 });
