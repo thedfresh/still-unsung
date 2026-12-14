@@ -55,7 +55,7 @@ export function SaveBar({ pending = false, reviewing = false, problemCount = 0, 
           </button>
         </p>
       ) : null}
-      <DraftBar place="foot" pending={pending} reviewing={reviewing} {...rest} />
+      <DraftBar place={place === "panel" ? "panel" : "foot"} pending={pending} reviewing={reviewing} {...rest} />
     </Frame>
   );
 }
