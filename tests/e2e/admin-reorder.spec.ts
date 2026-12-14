@@ -46,9 +46,15 @@ async function unsavedCount(page: Page): Promise<number> {
   return count === "No" ? 0 : count === "Some" || count === undefined ? NaN : Number(count);
 }
 
-/** Wait until the save bar counts more than `before`. */
-async function countRises(page: Page, before: number) {
-  await expect.poll(() => unsavedCount(page)).toBeGreaterThan(before);
+/**
+ * One move is one change (HSA-528 review): exactly one row of `rows` is marked, with "moved", and
+ * the save bar reads "1 unsaved change", though the save renumbers the rows around it.
+ */
+async function oneMove(page: Page, rows: Locator, moved: Locator) {
+  await expect(rows.and(page.locator("[data-change]"))).toHaveCount(1);
+  await expect(moved).toHaveAttribute("data-change", "moved");
+  await expect(moved).toContainText("moved");
+  await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("1 unsaved change", { exact: true })).toBeVisible();
 }
 
 /** Discard the draft from the save bar: the bar asks once. */
@@ -75,8 +81,6 @@ async function touchDrag(page: Page, handle: Locator, target: Locator) {
   await expect(page.getByTestId("drop-line")).toHaveCount(0);
 }
 
-const changed = (item: Locator) => expect(item).toHaveAttribute("data-change", /^(moved|changed|new)$/);
-
 for (const size of [
   { width: 1180, height: 820 },
   { width: 1440, height: 900 },
@@ -84,7 +88,7 @@ for (const size of [
   test.describe(`reordering at ${size.width} × ${size.height} (HSA-528)`, () => {
     signInAdminAtSize(size);
 
-    test("a place's names move by ↑ and by a touch drag; the moved rows turn green and count; Discard clears them", async ({ page }) => {
+    test("a place's names move by ↑ and by a touch drag; only the moved row turns green and counts one; Discard clears it", async ({ page }) => {
       const { id, names } = await seedPlaceNames();
       await page.goto(`/admin/places/${id}`);
       await openGroups(page);
@@ -94,7 +98,7 @@ for (const size of [
       await expect(list.locator("li[data-change]")).toHaveCount(0);
       expect(await unsavedCount(page)).toBe(0);
 
-      // ↑ on the last name: it swaps with name 2. Both rows turn green with a dot and its word.
+      // ↑ on the last name: it swaps with name 2. Only the name moved turns green, with a dot and "moved".
       const up = page.getByRole("button", { name: "Move up name 3" });
       await waitForHydration(up);
       const box = (await up.boundingBox())!;
@@ -102,11 +106,7 @@ for (const size of [
       expect(Math.round(box.height)).toBe(40);
       await up.click();
       await expect(page.getByRole("textbox", { name: "Name 2" })).toHaveValue(names[2]);
-      await changed(items.nth(1));
-      await changed(items.nth(2));
-      await expect(items.nth(1)).toContainText("moved");
-      await expect(items.nth(0)).not.toHaveAttribute("data-change");
-      await countRises(page, 0);
+      await oneMove(page, items, items.nth(1));
 
       await discard(page);
       await expect(list.locator("li[data-change]")).toHaveCount(0);
@@ -115,8 +115,7 @@ for (const size of [
       // A touch drag of name 3 to the top, with the gold line while it moves.
       await touchDrag(page, page.getByRole("img", { name: "Drag name 3" }), items.nth(0));
       await expect(page.getByRole("textbox", { name: "Name 1" })).toHaveValue(names[2]);
-      await expect(list.locator("li[data-change]")).toHaveCount(3);
-      await countRises(page, 0);
+      await oneMove(page, items, items.nth(0));
       await discard(page);
       await expect(list.locator("li[data-change]")).toHaveCount(0);
     });
@@ -129,13 +128,11 @@ for (const size of [
       const list = page.getByRole("list", { name: /^Places of / });
       const up = list.getByRole("button", { name: /^Move up (.*, )?part 2 of / });
       await waitForHydration(up);
-      const before = await unsavedCount(page);
+      expect(await unsavedCount(page)).toBe(0);
       await up.click();
       await expect(words(1)).toHaveValue("line one of verse 2");
-      await changed(list.locator(":scope > li").nth(0));
-      await changed(list.locator(":scope > li").nth(1));
-      await expect(list.locator(":scope > li").nth(2)).not.toHaveAttribute("data-change");
-      await countRises(page, before);
+      const places = list.locator(":scope > li");
+      await oneMove(page, places, places.nth(0));
     });
 
     test("a show's setlist rows move by ↑ and by a touch drag, turn green and count; Discard clears them", async ({ page }) => {
@@ -155,17 +152,16 @@ for (const size of [
       await waitForHydration(up);
       await up.click();
       await expect(rows.nth(0)).toHaveAccessibleName(new RegExp(`^${titles[1]}, row 1`));
-      await changed(article(titles[1]));
-      await expect(article(titles[2])).not.toHaveAttribute("data-change");
-      await countRises(page, 0);
+      await oneMove(page, rows, article(titles[1]));
+      // At the top its ↑ is disabled: the focus goes to its ↓, not to the page.
+      await expect(article(titles[1]).getByRole("button", { name: /^Move down / })).toBeFocused();
       await discard(page);
       await expect(page.locator("article[data-change]")).toHaveCount(0);
 
       // A touch drag of the last row to the top, with the gold line while it moves.
       await touchDrag(page, article(titles[2]).getByTestId("drag-handle"), article(titles[0]));
       await expect(rows.nth(0)).toHaveAccessibleName(new RegExp(`^${titles[2]}, row 1`));
-      await changed(article(titles[2]));
-      await countRises(page, 0);
+      await oneMove(page, rows, article(titles[2]));
       await discard(page);
       await expect(page.locator("article[data-change]")).toHaveCount(0);
     });
