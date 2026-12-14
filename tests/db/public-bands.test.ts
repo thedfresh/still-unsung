@@ -9,7 +9,8 @@ import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
 import { countedShowIds, showsByBand } from "@/lib/data/counting";
 import { HUNTER_KEY } from "@/lib/people/hunter";
-import { addSet, addShow, entity, row, testSetType } from "../support/show-builder";
+import { addSet, addShow, entity, listValue, row, testSetType } from "../support/show-builder";
+import { query } from "../support/auth-fixtures";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 
 const db = getPrisma();
@@ -124,6 +125,30 @@ describe("a band page in the round 3 style", () => {
     } finally {
       await counter.client.$disconnect();
     }
+  });
+});
+
+describe("studio sessions and interviews on the band and person pages (item 189)", () => {
+  it("lists a studio session of the band and its member, marked by type, and counts it in no total", async () => {
+    const bandA = (await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandA } })).id;
+    const slug = `1977-06-01-studio-${fixture.tag}`;
+    const id = await addShow({ slug, year: 1977, month: 6, day: 1, bandId: bandA });
+    const type = await listValue("show_types", "name", `Studio Session ${fixture.tag}`, { includeInStats: false });
+    await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [type, id]);
+
+    const a = await bandPage(fixture.slugs.bandA);
+    expect(a.totalShows).toBe(4);
+    expect(a.listedShows).toBe(5);
+    expect(a.first?.slug).toBe(fixture.showSlugs.first);
+    expect(a.shows.rows.find((card) => card.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
+
+    // Jane was a member on that date: the row is hers, marked, and her totals do not change.
+    const jane = await personPage(fixture.slugs.jane);
+    expect(jane.totalShows).toBe(2);
+    expect(jane.asMember).toBe(2);
+    expect(jane.listedShows).toBe(3);
+    expect(jane.shows.rows.find((row) => row.show.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
+    expect(jane.shows.rows.find((row) => row.show.slug === fixture.showSlugs.first)?.kind).toBeNull();
   });
 });
 

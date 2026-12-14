@@ -69,7 +69,7 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
 async function readPublicBandPage(slug: string, page: number, db: PrismaClient): Promise<PublicBandPage | null> {
   const band = await loadPublicBandRow(db, slug);
   if (!band || band.slug === null) return null;
-  const [order, setOnlyIds, memberRows, works, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+  const [listed, setOnlyIds, memberRows, works, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     loadBandShowOrder(db, band.id),
     loadBandSetOnlyShowIds(db, band.id),
     loadBandMembers(db, band.id),
@@ -81,8 +81,10 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     loadWorkLinks(db, band.id),
   ]);
   // The shows that need a label: the first and last, and the shared bills. The page's shows are cards.
+  // The page lists every listed show (item 189); its total, first and last count only the counted ones.
+  const order = listed.filter((row) => row.counted);
   const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
-  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), cardPage(order, page, db)]);
+  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), cardPage(listed, page, db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   return {
@@ -100,6 +102,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     })),
     memberCount: new Set(memberRows.map((row) => row.person.id)).size,
     totalShows: order.length,
+    listedShows: listed.length,
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
     shows,

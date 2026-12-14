@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { showTypeNote } from "@/lib/data/wording";
 import { showBandTheme } from "@/lib/band-theme";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
@@ -15,7 +16,7 @@ import type {
   PublicSungWork,
 } from "./band-types";
 import {
-  loadCountedShowFacts,
+  loadListedShowFacts,
   loadLineupFacts,
   loadPersonCredits,
   loadPublicPersonAddresses,
@@ -79,7 +80,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   const [index, entries, shows, sungRows, creditRows, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     showIndex(db),
     lineupRead,
-    loadCountedShowFacts(db),
+    loadListedShowFacts(db),
     sangAt(db, person, lineupRead),
     loadPersonCredits(db, person.id),
     billLinesFor(db, { personId: person.id }),
@@ -88,9 +89,12 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     loadMentions(db, person.id),
     loadWorkLinks(db, person.id),
   ]);
-  const counted = new Set(shows.map((show) => show.id));
-  const found = appearancesOf(entries, showsByBand(shows), counted);
-  // Every counted show is one Hunter played at, so his appearances are all of them (data-model item 127).
+  // The page lists every listed show (item 189); its totals, first and last count only the counted ones.
+  const listed = new Set(shows.map((show) => show.id));
+  const counted = new Set(shows.flatMap((show) => (show.counted ? [show.id] : [])));
+  const kindOf = new Map(shows.flatMap((show) => (show.counted ? [] : [[show.id, showTypeNote(show.showType)] as const])));
+  const found = appearancesOf(entries, showsByBand(shows), listed);
+  // Every listed show is one Hunter played at, so his appearances are all of them (data-model items 127 and 189).
   // The lineup rows keep their instruments; the other shows are "member" of a Hunter band or with no band, else "guest".
   if (isHunterKey(person.key)) {
     const have = new Set(found.map((row) => row.showId));
@@ -101,6 +105,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     }
   }
   const appearances = index.sort(found, (a) => a.showId);
+  const countedRows = appearances.filter((row) => counted.has(row.showId));
   // A guest has no band of their own on a row: the row shows the band of the show (one batch, no extra query).
   const showBand = new Map(shows.map((show) => [show.id, show.bandId]));
   const bandIdOf = (row: Appearance): number | null => row.bandId ?? showBand.get(row.showId) ?? null;
@@ -109,7 +114,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
 
   const { rows: shown, page: current, pages } = cutPage(appearances, page, PERSON_SHOWS_PER_PAGE);
   const wanted = new Set<number>(shown.map((row) => row.showId));
-  for (const row of [appearances[0], appearances.at(-1)]) if (row) wanted.add(row.showId);
+  for (const row of [countedRows[0], countedRows.at(-1)]) if (row) wanted.add(row.showId);
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const labels = await showLabelsFor(db, labelRows);
@@ -119,7 +124,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     const show = labels.get(row.showId);
     if (!show) return [];
     const band = bandLink(bands.get(bandIdOf(row) ?? -1));
-    return [{ show, role: row.role, band, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, sang: sungAt.get(row.showId) ?? [] }];
+    return [{ show, role: row.role, band, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null, sang: sungAt.get(row.showId) ?? [] }];
   };
   const memberOf: PublicPersonBand[] = entries.flatMap((entry) => {
     const band = bandLink(bands.get(entry.bandId ?? -1));
@@ -138,12 +143,13 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
       ...entries.flatMap((entry) => entry.instruments),
     ]),
     bands: memberOf,
-    totalShows: appearances.length,
-    asMember: appearances.filter((row) => row.role === "member").length,
-    asGuest: appearances.filter((row) => row.role === "guest").length,
-    bandCount: new Set(appearances.flatMap((row) => { const band = bandLink(bands.get(bandIdOf(row) ?? -1)); return band ? [band.id] : []; })).size,
-    first: labels.get(appearances[0]?.showId ?? -1) ?? null,
-    last: labels.get(appearances.at(-1)?.showId ?? -1) ?? null,
+    totalShows: countedRows.length,
+    listedShows: appearances.length,
+    asMember: countedRows.filter((row) => row.role === "member").length,
+    asGuest: countedRows.filter((row) => row.role === "guest").length,
+    bandCount: new Set(countedRows.flatMap((row) => { const band = bandLink(bands.get(bandIdOf(row) ?? -1)); return band ? [band.id] : []; })).size,
+    first: labels.get(countedRows[0]?.showId ?? -1) ?? null,
+    last: labels.get(countedRows.at(-1)?.showId ?? -1) ?? null,
     shows: { rows: shown.flatMap(rowFor), page: current, pages },
     sang: buildSang(sungRows),
     credits: buildCredits(creditRows),

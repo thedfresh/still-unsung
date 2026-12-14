@@ -25,6 +25,7 @@ function summaryOf(person: PublicPersonPage): string {
     asMember: person.asMember,
     asGuest: person.asGuest,
     totalShows: person.totalShows,
+    notCounted: person.listedShows - person.totalShows,
     first: person.first ? publicDate(person.first.date).text : null,
     last: person.last ? publicDate(person.last.date).text : null,
   });

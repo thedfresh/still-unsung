@@ -42,6 +42,19 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
     expect((await pageOf(fixture.slugs.country)).totalShows).toBe(6);
   });
 
+  it("lists the studio date, marked by its type, and keeps it out of the totals (item 189)", async () => {
+    const hall = await pageOf(fixture.slugs.hall);
+    expect(hall.totalShows).toBe(4);
+    expect(hall.listedShows).toBe(5);
+    const studio = hall.shows.rows.find((card) => card.slug === `1982-01-01-place-studio-${fixture.tag}`);
+    expect(studio?.kind).toBe(`studio ${fixture.tag}`);
+    // First and last still count only the counted shows.
+    expect(hall.last?.slug).toBe(fixture.showSlugs.hallDefault);
+    const city = await pageOf(fixture.slugs.city);
+    expect(city.totalShows).toBe(6);
+    expect(city.listedShows).toBe(7);
+  });
+
   it("gives the chain from the outermost place to the nearest", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     expect(hall.chain.map((one) => one.name)).toEqual([fixture.names.country, fixture.names.region, fixture.names.city]);
@@ -81,6 +94,7 @@ describe("a town page in the round 3 style", () => {
       fixture.showSlugs.club,
       fixture.showSlugs.hallNew,
       fixture.showSlugs.hallDefault,
+      `1982-01-01-place-studio-${fixture.tag}`,
       fixture.showSlugs.city,
     ]);
     // Each row is a show card: its venue line names the venue, and it carries the song count.

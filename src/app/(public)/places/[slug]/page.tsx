@@ -26,6 +26,7 @@ function summaryOf(place: PublicPlacePage): string {
     isVenue: place.isVenue,
     parent: place.chain.at(-1)?.name ?? null,
     totalShows: place.totalShows,
+    notCounted: place.listedShows - place.totalShows,
     first: place.first ? publicDate(place.first.date).text : null,
     last: place.last ? publicDate(place.last.date).text : null,
   });

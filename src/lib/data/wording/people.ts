@@ -13,15 +13,32 @@ export function membersText(count: number): string {
 
 interface Span {
   totalShows: number;
+  /** Listed shows that do not count: studio sessions and interviews (item 189). */
+  notCounted?: number;
   /** The first and last show date in words. */
   first: string | null;
   last: string | null;
 }
 
 function span(facts: Span, verb: string): string {
-  if (facts.totalShows === 0 || !facts.first || !facts.last) return `The archive records no show ${verb} yet.`;
-  if (facts.totalShows === 1) return `The archive records one show ${verb}, on ${facts.first}.`;
-  return `The archive records ${facts.totalShows} shows ${verb}, from ${facts.first} to ${facts.last}.`;
+  return countedSpan(facts.totalShows, facts.first, facts.last, verb) + notCountedSentence(facts.totalShows, facts.notCounted ?? 0, verb);
+}
+
+/** The sentence on the counted shows: "The archive records 3 shows at it, from … to …." */
+function countedSpan(total: number, first: string | null, last: string | null, verb: string): string {
+  if (total === 0 || !first || !last) return `The archive records no show ${verb} yet.`;
+  if (total === 1) return `The archive records one show ${verb}, on ${first}.`;
+  return `The archive records ${total} shows ${verb}, from ${first} to ${last}.`;
+}
+
+/**
+ * The listed shows that do not count (item 189), after the counted span. With no counted show it
+ * says the archive counts none yet: " It also lists 1 studio session or interview, not counted."
+ */
+export function notCountedSentence(total: number, notCounted: number, verb: string): string {
+  if (notCounted === 0) return "";
+  const what = notCounted === 1 ? "1 studio session or interview" : `${notCounted} studio sessions and interviews`;
+  return total === 0 ? ` It lists ${what} ${verb}, not counted.` : ` It also lists ${what}, not counted.`;
 }
 
 /** The summary paragraph at the top of a band page, built from the data (SEO rules, section 7). */

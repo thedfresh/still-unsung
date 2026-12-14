@@ -10,7 +10,7 @@ export const PROVISIONAL = "The counts are provisional: some counting rules are 
 export const LISTED_SHOWS = "Studio sessions and interviews are listed and marked; they add nothing to song counts. Spurious and canceled shows, and shows Hunter did not play, are not listed.";
 
 /** The words after a count of shows: which shows do not count. */
-export const UNCOUNTED_SHOWS = "Spurious and canceled shows and studio dates are not counted.";
+export const UNCOUNTED_SHOWS = "Studio sessions and interviews are listed and marked, but not counted. Spurious and canceled shows are not listed.";
 
 /**
  * The body of a list page: the count line, one row per record, and the pages. `count` is the

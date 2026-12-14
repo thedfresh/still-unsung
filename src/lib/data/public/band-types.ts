@@ -77,11 +77,13 @@ export interface PublicBandPage extends PublicRecordTail {
   /** The people who were ever a member: one person with two memberships counts once. */
   memberCount: number;
   totalShows: number;
+  /** Listed shows (item 189): the counted ones and the studio sessions and interviews. The rows of the shows list. */
+  listedShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   /** One page of shows as show cards (`getShowCards`, as the year list), in show order. */
   shows: { rows: PublicShowCard[]; page: number; pages: number };
-  /** Counted shows of another band where this band played a set only. They are not in `totalShows`. */
+  /** Listed shows of another band where this band played a set only. They are not in `totalShows`. */
   setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];
   bill: PublicBill;
@@ -132,6 +134,8 @@ export interface PublicPersonShow {
   instruments: string[];
   sings: boolean;
   certainty: PublicCertainty;
+  /** The show type when the show does not count ("Studio Session", "Interview"), else null (item 189). */
+  kind: string | null;
   /** The songs the person sang at this show (the membership module's "sang at"), by title. */
   sang: { workId: number; title: string; slug: string | null }[];
 }
@@ -160,7 +164,10 @@ export interface PublicPersonPage extends PublicRecordTail {
   name: string;
   instruments: string[];
   bands: PublicPersonBand[];
+  /** Counted shows the person played at: the totals, first and last. */
   totalShows: number;
+  /** Listed shows the person played at (item 189): the rows of the shows list. */
+  listedShows: number;
   asMember: number;
   asGuest: number;
   /** The number of public bands across the person's appearances, as member or guest (each band once). */

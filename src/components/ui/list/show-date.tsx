@@ -29,6 +29,20 @@ export function showDateText(show: Pick<ShowDateFacts, "date">): string {
 }
 
 /**
+ * A show's date in a table, with the show type under it when the show does not count ("Studio
+ * Session", item 189). The type comes from the read; null for a counted show.
+ */
+export function ShowDateKind({ show, kind }: { show: ShowDateFacts; kind: string | null }) {
+  if (!kind) return <ShowDateLink show={show} />;
+  return (
+    <span className="flex flex-col">
+      <ShowDateLink show={show} />
+      <span className="text-small font-semibold text-ink">{kind}</span>
+    </span>
+  );
+}
+
+/**
  * A show's date in a table (round 3): the quotable `YYYY-MM-DD` form, else the date in words, as a
  * plain title link to the show, at one segment when `segmentId` is given. Plain text when the show
  * has no page.
