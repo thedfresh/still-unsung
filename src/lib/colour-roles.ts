@@ -21,3 +21,25 @@ export const STATE_ROLES: readonly StateRole[] = [
   { token: "danger", word: "Delete", means: "a delete, or an error", className: "border-danger bg-danger-tint text-danger" },
   { token: "source", word: "Source in hand", means: "the source every cite mark cites", className: "border-source bg-source-tint text-source" },
 ];
+
+/**
+ * The heading strip of an admin detail card (HSA-525): one tint per kind of information, with its
+ * ink for the heading's words. The colours are tokens in `src/app/globals.css`
+ * (`--color-kind-<token>` and `--color-kind-<token>-tint`). The classes are `CARD_HEADING_CLASS`
+ * in `src/components/admin/ui/styles.ts`.
+ */
+export interface KindRole {
+  token: "played" | "words" | "notes" | "sources" | "facts";
+  /** A heading of that kind, as the design page shows it. */
+  heading: string;
+  /** What the cards of that kind hold. */
+  means: string;
+}
+
+export const KIND_ROLES: readonly KindRole[] = [
+  { token: "played", heading: "How it was played", means: "how a segment was played: how much, the recording, the segue, who sang" },
+  { token: "words", heading: "Words sung", means: "the words sung: passages, variants and renditions" },
+  { token: "notes", heading: "Notes", means: "notes and page text" },
+  { token: "sources", heading: "Sources", means: "sources and citations" },
+  { token: "facts", heading: "About this record", means: "the facts about a record" },
+];
