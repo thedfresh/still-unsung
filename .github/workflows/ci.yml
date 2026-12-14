@@ -66,8 +66,9 @@ jobs:
           other=$(echo "$files" | grep -v -E '(\.md$|^docs/|^LICENSE$)' | grep -v '^$' || true)
           if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
           if [ "$EVENT" = pull_request ]; then
-            # A pull request runs Playwright only for page content (see the top of this file).
-            app=$(echo "$other" | grep -v -E '\.test\.(ts|tsx|mjs)$' | grep -E '^src/(app|components)/|\.(tsx|css)$|^public/|^tests/e2e/' || true)
+            # A pull request runs Playwright only for page content (see the top of this file), the
+            # Playwright config, or the CI setup that runs it.
+            app=$(echo "$other" | grep -v -E '\.test\.(ts|tsx|mjs)$' | grep -E '^src/(app|components)/|\.(tsx|css)$|^public/|^tests/e2e/|^playwright\.config\.ts$|^\.github/workflows/ci\.yml$|^\.github/actions/' || true)
           else
             # main: every change but docs.
             app="$other"
