@@ -127,3 +127,44 @@ test("the search box finds a song, a person and a show date, and Enter opens the
   await box.press("Enter");
   await expect(page).toHaveURL(new RegExp(`/admin/shows/${showId}$`));
 });
+
+// HSA-526 review: the matches hang over the record pane's sticky header. A real click on a match
+// proves that nothing paints over the list: Playwright refuses a click that another element takes.
+test("on a show page and a song page, a click on a search match opens its record", async ({ page, context, baseURL }) => {
+  await signIn(context, baseURL);
+  const tag = Math.random().toString(36).slice(2, 8);
+  const workId = await entity("WORK");
+  await row("works", ["id", "title", "slug", "workKindId"], [workId, `Overlay Tune ${tag}`, `overlay-tune-${tag}`, await songWorkKind()]);
+  const personId = await entity("PERSON");
+  await row("people", ["id", "name", "key", "slug"], [personId, `Pia Clickwright ${tag}`, `pia-${tag}`, `pia-${tag}`]);
+  const date = await freeDate();
+  const iso = `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
+  const showId = await addShow({ slug: iso, year: date.year, month: date.month, day: date.day });
+
+  const box = page.getByRole("search", { name: "Archive" }).getByRole("combobox", { name: "Search the archive" });
+  const matches = page.getByRole("listbox", { name: "Matches" });
+  const record = page.getByRole("main", { name: "Record" });
+
+  async function clickMatch(query: string, name: string) {
+    // Wait for the record, so its header is in place under the matches.
+    await expect(record.getByText("Loading…")).toHaveCount(0);
+    await expect(record.getByRole("heading").first()).toBeVisible();
+    await box.fill(query);
+    const option = matches.getByRole("option", { name });
+    await expect(option).toBeVisible();
+    // The list hangs into the record pane, where the record's header is.
+    const list = (await matches.boundingBox())!;
+    const pane = (await record.boundingBox())!;
+    expect(list.y + list.height).toBeGreaterThan(pane.y);
+    await option.click();
+  }
+
+  // From a show page to a song.
+  await page.goto(`/admin/shows/${showId}`);
+  await clickMatch(`overlay tune ${tag}`, `Overlay Tune ${tag}`);
+  await expect(page).toHaveURL(new RegExp(`/admin/works/${workId}$`));
+
+  // From the song page to a person.
+  await clickMatch(`clickwright ${tag}`, `Pia Clickwright ${tag}`);
+  await expect(page).toHaveURL(new RegExp(`/admin/people/${personId}$`));
+});
