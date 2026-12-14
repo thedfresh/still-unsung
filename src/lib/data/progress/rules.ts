@@ -58,6 +58,39 @@ export interface WordsProgress {
   of: number;
 }
 
+/** One place of the words version on a segment, for the words-sung switch: the portion entry that covers it, and its state. */
+export interface PlaceMark {
+  /** The index of the covering entry in the portion; null when the place is not sung. */
+  entry: number | null;
+  state: PassageState;
+}
+
+/**
+ * The portion laid on the places of the words version, in order, for the words-sung switch (one
+ * switch per place). Each entry takes the next place of its passage, so the portion follows the
+ * version's order when every entry finds one. Null when it does not: a passage repeated more often
+ * than the version has it, a different order, or a passage the version does not have (`passageId`
+ * null: a new passage). The stored portion keeps only the order, so a portion that skips one of two
+ * places of a passage reads as the earlier place, unless the entry names its `place` (the editor's
+ * draft does, once the switch set it) and that place fits.
+ */
+export function placeMarks(places: ReadonlyArray<{ passageId: number }>, portion: ReadonlyArray<{ passageId: number | null; notHeard: boolean; place?: number }>): PlaceMark[] | null {
+  const marks: PlaceMark[] = places.map(() => ({ entry: null, state: "notSung" }));
+  let next = 0;
+  for (const [index, entry] of portion.entries()) {
+    const fits = entry.place !== undefined && entry.place >= next && places[entry.place]?.passageId === entry.passageId;
+    let at = fits ? entry.place! : next;
+    while (at < places.length && places[at].passageId !== entry.passageId) at++;
+    if (entry.passageId === null || at >= places.length) return null;
+    marks[at] = { entry: index, state: entry.notHeard ? "notHeard" : "sung" };
+    next = at + 1;
+  }
+  return marks;
+}
+
+/** The state after this one, as the switch cycles: sung, not heard, not sung, and sung again. */
+export const nextPassageState = (state: PassageState): PassageState => PASSAGE_STATES[(PASSAGE_STATES.indexOf(state) + 1) % PASSAGE_STATES.length];
+
 /** The progress of a list of segments, by the rules above. */
 export function wordsProgress(segments: readonly ProgressSegment[]): WordsProgress {
   const documentable = segments.filter(wordsDocumentable);

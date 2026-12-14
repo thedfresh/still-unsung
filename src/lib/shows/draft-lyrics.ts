@@ -33,6 +33,8 @@ export interface DraftPortionEntry extends Partial<PanelFields> {
   passage: LyricPassage;
   /** Item 190: sung, but the recording does not let you hear it. A draft kept before HSA-529 has none: heard. */
   notHeard?: boolean;
+  /** HSA-534: the place of the words version the words-sung switch set it at, in this draft only. The save keeps only the order. */
+  place?: number;
   /** A stored entry the curator removed: the passage was left out. It stays in the list until the draft saves. */
   removed: boolean;
 }
