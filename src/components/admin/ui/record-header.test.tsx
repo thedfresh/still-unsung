@@ -6,7 +6,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/admin/shows/7", useSear
 import { RecordHeader, recordMenuItems } from "./record-header";
 
 // HSA-516: the one record header of every record page. Each editor's use of it is in its own test
-// (`editor-form.test.tsx`, `work-editor.test.tsx`); the browser test is `tests/e2e/admin-record-header.spec.ts`.
+// (`editor-form.test.tsx`, `work-editor.test.tsx`); the browser test is `tests/e2e/admin-record-header.tablet.spec.ts`.
 
 afterEach(cleanup);
 

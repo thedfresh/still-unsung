@@ -25,13 +25,14 @@ export default defineConfig({
   // Public pages are checked at phone, tablet and desktop widths (mobile-first standard). The admin is
   // tested at the landscape tablet and at desktop: the phone project skips every admin-*.spec.ts file.
   // An admin test never goes in another file. (docs/TESTING.md; HSA-501: desktop added.)
-  // A *.desktop.spec.ts file runs at desktop only: its tests set their own widths, or one width is
-  // enough. Never skip a test on the project name; put it in such a file instead (HSA-542).
+  // A file named *.desktop.spec.ts or *.tablet.spec.ts runs in that project only: its tests set
+  // their own sizes, or one size is enough. Never skip a test on the project name; put it in such a
+  // file instead, so no project schedules a test only to skip it (HSA-542).
   projects: [
-    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: ["**/admin-*.spec.ts", "**/*.desktop.spec.ts"] },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: ["**/admin-*.spec.ts", "**/*.desktop.spec.ts", "**/*.tablet.spec.ts"] },
     // Landscape only: the admin is used on an iPad held sideways, never upright (user, 2026-12-08).
     { name: "tablet", use: { ...devices["iPad (gen 7) landscape"], browserName: "chromium" }, testIgnore: "**/*.desktop.spec.ts" },
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: "**/*.tablet.spec.ts" },
   ],
   // Runs against the production build. Skipped when BASE_URL points at a deployed site.
   webServer: process.env.BASE_URL

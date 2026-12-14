@@ -8,11 +8,14 @@ export const ADMIN_SIZES = [
   { name: "large desktop", width: 1920, height: 1080 },
 ];
 
-/** Run the tests of this describe block at one size, signed in as an admin. The admin browser tests run on the tablet project only (docs/TESTING.md); the size comes from the test, not the project. */
+/**
+ * Run the tests of this describe block at one size, signed in as an admin. The size comes from the
+ * test, not the project, so use it only in a `*.tablet.spec.ts` file: the tablet project alone runs
+ * those files, with its touch screen (playwright.config.ts, docs/TESTING.md).
+ */
 export function signInAdminAtSize(size: { width: number; height: number }) {
   test.use({ viewport: { width: size.width, height: size.height } });
-  test.beforeEach(async ({ context, baseURL }, testInfo) => {
-    test.skip(testInfo.project.name !== "tablet", "The admin browser tests run on the tablet project.");
+  test.beforeEach(async ({ context, baseURL }) => {
     const admin = await seedSignedInUser("ADMIN");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   });
