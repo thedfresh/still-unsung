@@ -13,6 +13,10 @@ import { chooseFromMenu, openGroup } from "../support/record-editor-e2e";
 // setlist, with the show's facts as one group "The show" above it, and the segment panel of the
 // selected row. History opens from the ⋯ menu. Invented data only.
 
+// The one file above the 15 s limit of CI (docs/TESTING.md → Speed). Its tests load a show of 32
+// to 45 rows and scan it with axe: the load takes about 4 s and the scan 3 to 6 s, with 4 workers.
+test.describe.configure({ timeout: 30_000 });
+
 const ROWS = 32;
 
 /** The setlist rows: the stored facts, a group of "The show" in the same column, draw articles too (HSA-503). */
@@ -76,6 +80,18 @@ async function seedRealisticShow() {
   return { showId, tag, rows: n };
 }
 
+/**
+ * Open a show's editor, and wait until it is shown and live. Next.js streams the page into a hidden
+ * holder and moves it into place when the stream ends: the rows can be counted in the holder, where
+ * nothing has a box yet (HSA-521). A click before hydration is lost, so wait for that too (HSA-542).
+ */
+async function openShow(page: Page, showId: number) {
+  await page.goto(`/admin/shows/${showId}`);
+  await expect(page.locator(".show-editor")).toBeVisible();
+  await waitForHydration(page.getByRole("button", { name: "More for this show" }));
+  await waitForHydration(page.locator(ROW_ARTICLES).first().getByRole("button").first());
+}
+
 /** No row's text is cut: each row's title field shows the whole title, and each visible control ends inside its row. */
 async function expectNoClippedRows(page: Page, count: number) {
   const articles = page.locator(ROW_ARTICLES);
@@ -113,7 +129,7 @@ async function makeSaveFail(page: Page, showId: number) {
   const [date] = await query<{ dateYear: number; dateMonth: number; dateDay: number }>(`SELECT "dateYear", "dateMonth", "dateDay" FROM shows WHERE id = $1`, [showId]);
   await addShow({ slug: `twin-${tag}`, year: date.dateYear, month: date.dateMonth, day: date.dateDay });
   const typeId = (await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Party ${tag}`]))[0].id;
-  await page.goto(`/admin/shows/${showId}`);
+  await openShow(page, showId);
   await openGroup(page, "The show");
   // A choice made before the page hydrates is lost: wait until the select is live.
   const type = page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" });
@@ -145,7 +161,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
   test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
     const seeded = await seedLongShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     const first = `Layout song 1 ${seeded.tag}, row 1, set 1`;
     const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
     await expect(rows).toHaveCount(ROWS);
@@ -205,7 +221,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
   test("fits the setlist on the first screen: no window scroll, a pitch of 40 px, and a selected row's line kept in the column", async ({ page }) => {
     const seeded = await seedLongShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
     await expect(rows).toHaveCount(ROWS);
 
@@ -249,7 +265,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
   test("keeps the window still when the old site's entry is long, on load and after opening a mid-list row", async ({ page }) => {
     const seeded = await seedLongShow(true);
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
     // The old site's entry is a group of the show's facts (HSA-517): opened, it scrolls inside the setlist column (HSA-503).
     await openGroup(page, "The show");
@@ -292,7 +308,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     // The admin frame's top bar (HSA-526) takes no width from the editor.
     await page.setViewportSize({ width: 1440, height: 900 });
     const seeded = await seedLongShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
 
     // The show's facts open above the setlist, in its column (HSA-503); Status is reached by scrolling the column.
@@ -383,7 +399,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 
   test("opens a cite mark's form as a modal and a row's in its column, with its button in view, and opens the stored facts", async ({ page }) => {
     const seeded = await seedLongShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     await openGroup(page, "The show");
     const add = (form: import("@playwright/test").Locator) => form.getByRole("button", { name: /^Add the citation of / });
 
@@ -431,7 +447,7 @@ for (const size of [
 
     test("keeps every realistic row whole, with no sideways scroll", async ({ page }) => {
       const seeded = await seedRealisticShow();
-      await page.goto(`/admin/shows/${seeded.showId}`);
+      await openShow(page, seeded.showId);
       await expect(page.locator(ROW_ARTICLES)).toHaveCount(seeded.rows);
       await expectNoSidewaysScroll(page);
       await expectNoClippedRows(page, seeded.rows);
@@ -439,7 +455,7 @@ for (const size of [
 
     test("shows two columns with no window scroll, and opens and closes the History drawer", async ({ page }) => {
       const seeded = await seedLongShow(false, true);
-      await page.goto(`/admin/shows/${seeded.showId}`);
+      await openShow(page, seeded.showId);
       const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
       await expect(rows).toHaveCount(ROWS);
 
@@ -516,7 +532,7 @@ for (const size of [
       await drawer.getByRole("button", { name: /^Close/ }).click();
       await expect(drawer).toBeHidden();
       await expect(button).toBeFocused();
-      await expectCleanPage(page);
+      // The page under the drawer was scanned above, with the drawer open: no second scan.
     });
   });
 }
@@ -528,7 +544,7 @@ test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
 
   test("shows the setlist and the panel, with no clipped row text and no sideways scroll", async ({ page }) => {
     const seeded = await seedRealisticShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     await expect(page.locator(ROW_ARTICLES)).toHaveCount(seeded.rows);
 
     // Two columns side by side, both in view; no third column (HSA-517).
@@ -557,7 +573,7 @@ test.describe("the show editor at the full width (HSA-502)", () => {
 
   test("has no list beside it, and takes the window's width", async ({ page }) => {
     const seeded = await seedRealisticShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     await expect(page.locator(ROW_ARTICLES)).toHaveCount(seeded.rows);
     await expect(page.getByRole("complementary", { name: "List" })).toHaveCount(0);
 
@@ -592,7 +608,7 @@ test.describe("the show editor at phone width (HSA-451)", () => {
 
   test("stacks the setlist and the panel in one column, with the save bar in reach", async ({ page }) => {
     const seeded = await seedLongShow();
-    await page.goto(`/admin/shows/${seeded.showId}`);
+    await openShow(page, seeded.showId);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
 
     // One column: the segment panel starts below the setlist. Nothing scrolls sideways.

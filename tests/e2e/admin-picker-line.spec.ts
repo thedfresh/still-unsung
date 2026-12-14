@@ -61,9 +61,11 @@ test.describe("the picker line", () => {
     await page.getByRole("option", { name: `+ New person: ${name}` }).click();
     await expect(page.getByText(`${name} (new person)`)).toBeVisible();
 
-    // The new person and the credit are two changes of one save.
+    // The new person and the credit are two changes of one save. Wait for the bar to say the save
+    // is done before the database is read (HSA-542).
     await saveFrameDraft(page);
     await page.getByRole("dialog", { name: "Review the changes" }).getByRole("button", { name: "Save 2 changes" }).click();
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("No unsaved changes");
     await expect
       .poll(async () => (await query<{ name: string }>(`SELECT p.name FROM credits c JOIN people p ON p.id = c."personId" WHERE c."workId" = $1`, [work.workId])).map((row) => row.name))
       .toContain(name);
@@ -86,6 +88,7 @@ test.describe("the picker line", () => {
     // The new place and the place's change are one save; a save that makes a record opens the review.
     await saveFrameDraft(page);
     await page.getByRole("dialog", { name: "Review the changes" }).getByRole("button", { name: /^Save \d+ changes?$/ }).click();
+    await expect(page.getByRole("region", { name: "Unsaved changes" })).toContainText("No unsaved changes");
     await expect
       .poll(async () => (await query<{ name: string }>(`SELECT n.name FROM places p JOIN place_names n ON n."placeId" = p."parentId" WHERE p.id = $1`, [id])).map((row) => row.name))
       .toEqual([parent]);

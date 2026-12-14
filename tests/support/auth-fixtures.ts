@@ -6,15 +6,29 @@ import { assertTestDatabase } from "./assert-test-database";
 // Browser tests use plain SQL, because Playwright cannot load the generated Prisma client.
 config({ path: ".env.test", quiet: true });
 
+/**
+ * One pool per database address. A seed makes hundreds of queries; a new connection for each one
+ * took seconds of a test's time limit (HSA-542). A database test's address can change between
+ * files, so the pool is per address.
+ */
+const pools = new Map<string, pg.Pool>();
+
+function poolFor(url: string): pg.Pool {
+  let pool = pools.get(url);
+  if (!pool) {
+    // allowExitOnIdle: an idle pool does not keep the test process alive.
+    pool = new pg.Pool({ connectionString: url, max: 4, allowExitOnIdle: true });
+    // The database tests drop their databases WITH (FORCE) at the end, which closes idle clients.
+    // The pool drops a closed client by itself; without a listener the error would stop the process.
+    pool.on("error", () => {});
+    pools.set(url, pool);
+  }
+  return pool;
+}
+
 export async function query<T extends pg.QueryResultRow>(text: string, values: unknown[] = []): Promise<T[]> {
   assertTestDatabase(process.env.DATABASE_URL);
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
-  await client.connect();
-  try {
-    return (await client.query<T>(text, values)).rows;
-  } finally {
-    await client.end();
-  }
+  return (await poolFor(process.env.DATABASE_URL!).query<T>(text, values)).rows;
 }
 
 /** A unique, obviously fake email, so parallel tests never collide. */
