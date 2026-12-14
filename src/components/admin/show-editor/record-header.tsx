@@ -21,14 +21,15 @@ import type { useShowDraft } from "./use-show-draft";
 
 /**
  * The editor's columns follow the width of the editor's own pane (a container query, HSA-451), not
- * the window. From 900 px of pane (HSA-362): two, the show's facts on the left (280 px, 320 px from
- * 1236 px) and the setlist. Narrower: one column. No side column (HSA-517): History is a drawer
- * over the setlist. The drawer of problems under the header lines up with the setlist.
+ * the window. From 900 px of pane (HSA-503): two, the setlist on the left in a column sized to its
+ * titles (420 px), with the show's own facts as one group above it, and the segment panel beside
+ * it. Narrower: one column. History is a drawer over the panel (HSA-517). The drawer of problems
+ * under the header lines up with the panel.
  */
 export const COLUMNS_CLASS =
-  "flex flex-col gap-6 @split:relative @split:grid @split:min-h-0 @split:flex-1 @split:grid-rows-[minmax(0,1fr)] @split:grid-cols-[17.5rem_minmax(0,1fr)] @split:gap-4 @editor:grid-cols-[20rem_minmax(0,1fr)]";
+  "flex flex-col gap-6 @split:relative @split:grid @split:min-h-0 @split:flex-1 @split:grid-rows-[minmax(0,1fr)] @split:grid-cols-[26.25rem_minmax(0,1fr)] @split:gap-4";
 const DRAWER_CLASS =
-  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 @split:absolute @split:top-full @split:right-0 @split:left-[18.5rem] @split:z-40 @split:max-h-[70dvh] @split:rounded-card @split:border-2 @split:border-ink @split:p-3 @split:shadow-raised @editor:left-[21rem]";
+  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 @split:absolute @split:top-full @split:right-0 @split:left-[27.25rem] @split:z-40 @split:max-h-[70dvh] @split:rounded-card @split:border-2 @split:border-ink @split:p-3 @split:shadow-raised";
 
 interface Props {
   show: Pick<ShowEditData, "id" | "slug" | "title" | "stripe" | "publicHref" | "place">;

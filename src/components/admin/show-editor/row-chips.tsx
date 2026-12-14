@@ -1,31 +1,49 @@
 "use client";
 
+import type { MouseEvent } from "react";
 import { citationCount } from "@/lib/citations/cite";
-import { BADGE_CLASS } from "@/components/admin/ui/styles";
+import type { PanelGroup, RowTag, TagTone } from "@/lib/shows/setlist-row";
 import { useEditor } from "./editor-context";
 
-/** How many chips a closed row shows before "+n". */
+/** How many tags a row shows before "+n". */
 const SHOWN = 3;
 
+const TAG_BASE = "inline-flex min-h-6 min-w-0 max-w-40 items-center rounded-pill border px-2 text-label font-semibold hover:underline focus-visible:outline-2";
+
+/** A tag's colours by its tone: the colour roles' doubt (amber) and not public (grey), each with its word. */
+const TONE_CLASS: Record<TagTone, string> = {
+  plain: "border-muted bg-surface text-body",
+  doubt: "border-doubt bg-doubt-tint text-doubt",
+  notpublic: "border-notpublic bg-notpublic-tint text-notpublic",
+};
+
 /**
- * The chips of a row: what differs from the default. On the closed row's line they are small
- * pills, the first three and "+n" for the rest; the opened row lists them all.
+ * The tags of a row (HSA-503): only what differs from the default, the first three and "+n" for
+ * the rest. A click on a tag opens the row in the segment panel, at the group that holds the fact.
  */
-export function RowChips({ name, chips, all = false }: { name: string; chips: string[]; all?: boolean }) {
-  if (chips.length === 0) return null;
-  const shown = all ? chips : chips.slice(0, SHOWN);
-  const rest = chips.slice(shown.length);
+export function RowTags({ name, tags, onOpen }: { name: string; tags: readonly RowTag[]; onOpen: (group: PanelGroup) => void }) {
+  if (tags.length === 0) return null;
+  const shown = tags.slice(0, SHOWN);
+  const rest = tags.slice(SHOWN);
+  // The row's own click selects it with no group: the tag's group must win.
+  const open = (event: MouseEvent, group: PanelGroup) => {
+    event.stopPropagation();
+    onOpen(group);
+  };
   return (
-    <ul aria-label={`Facts of ${name}`} className={all ? "flex flex-wrap gap-2" : "flex min-w-0 shrink items-center gap-1 overflow-hidden"}>
-      {shown.map((chip) => (
-        <li key={chip} title={chip} className={`${BADGE_CLASS.neutral} min-w-0 ${all ? "" : "max-w-40"}`}>
-          <span className="min-w-0 truncate">{chip}</span>
+    <ul aria-label={`Facts of ${name}`} className="flex min-w-0 shrink items-center gap-1 overflow-hidden">
+      {shown.map((tag) => (
+        <li key={tag.label} className="min-w-0">
+          <button type="button" title={tag.label} aria-label={`${tag.label}: open it in the details of ${name}`} className={`${TAG_BASE} ${TONE_CLASS[tag.tone]}`} onClick={(event) => open(event, tag.group)}>
+            <span className="min-w-0 truncate">{tag.label}</span>
+          </button>
         </li>
       ))}
       {rest.length > 0 ? (
-        <li title={rest.join(", ")} className={`${BADGE_CLASS.neutral} shrink-0`}>
-          <span aria-hidden="true">+{rest.length}</span>
-          <span className="sr-only">{rest.join(", ")}</span>
+        <li className="shrink-0">
+          <button type="button" title={rest.map((tag) => tag.label).join(", ")} aria-label={`${rest.map((tag) => tag.label).join(", ")}: open them in the details of ${name}`} className={`${TAG_BASE} ${TONE_CLASS.plain}`} onClick={(event) => open(event, rest[0].group)}>
+            <span aria-hidden="true">+{rest.length}</span>
+          </button>
         </li>
       ) : null}
     </ul>

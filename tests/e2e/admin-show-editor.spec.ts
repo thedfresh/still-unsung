@@ -60,6 +60,8 @@ test("an act of the bill moves down by Alt ↓ and the save stores the new order
   }
 
   await page.goto(`/admin/shows/${showId}`);
+  // The bill is a group inside "The show", above the setlist (HSA-503).
+  await openGroup(page, "The show");
   await openGroup(page, "The bill");
   const bill = page.getByRole("list", { name: "The bill" });
   const handle = bill.getByRole("img", { name: `Drag ${acts[0].name} on the bill` });

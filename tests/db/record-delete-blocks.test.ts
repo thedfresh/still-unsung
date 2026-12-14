@@ -31,7 +31,7 @@ describe("what blocks a record's delete from its editor (HSA-402)", () => {
 
     const plan = (await recordDeletePlan("Work", id))!;
     expect(plan.blocks).toEqual([
-      { link: "Segment.workId", target: "it", count: 1, places: [{ name: "Invented Song, 1979-05-04", href: `/admin/shows/${showId}#segment-${segment}` }] },
+      { link: "Segment.workId", target: "it", count: 1, places: [{ name: "Invented Song, 1979-05-04", href: `/admin/shows/${showId}?row=seg-${segment}` }] },
       { link: "Reference.toId", target: 'version "Invented words"', count: 1, places: [{ name: 'person "Invented Helper"', href: `/admin/people/${h.person}` }] },
     ]);
     const words = 'The work "Invented Song" cannot be deleted: 1 row plays it (Invented Song, 1979-05-04); 1 mention on another record names version "Invented words" (person "Invented Helper"). Move them to another record or delete them first.';
@@ -139,7 +139,7 @@ describe("what blocks a record's delete from its editor (HSA-402)", () => {
         'Segment.wordsVersionId:version "Invented words"',
       ].sort(),
     );
-    for (const group of plan.blocks) expect(group.places[0].href, group.link).toMatch(new RegExp(`^/admin/shows/${first.showId}#segment-\\d+$`));
+    for (const group of plan.blocks) expect(group.places[0].href, group.link).toMatch(new RegExp(`^/admin/shows/${first.showId}\\?row=seg-\\d+$`));
     await agentRefused("Work", id, plan.refusal!);
   });
 

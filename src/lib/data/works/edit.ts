@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { workShowCount } from "@/lib/data/counting";
+import { workPerformances } from "@/lib/data/shows/work-performances";
 import { dateTextOf } from "@/lib/records/panel-rows";
 import { compareNames, sortByName } from "@/lib/order/names";
 import { publicHref, showsListHref } from "@/lib/record-links";
@@ -61,7 +62,7 @@ function fieldsOf(work: Work): WorkFields {
 export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()): Promise<WorkEditData | null> {
   const work = await readWork(db, id);
   if (!work) return null;
-  const [panel, kinds, roles, played, credits, passages, onSources] = await Promise.all([
+  const [panel, kinds, roles, played, credits, passages, onSources, performances] = await Promise.all([
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
@@ -78,6 +79,8 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
       where: { workId: id },
       include: { source: { select: { title: true, dateYear: true, dateMonth: true, dateDay: true, sourceKind: { select: { name: true } } } } },
     }),
+    // HSA-503: the shows of "Every performance", each opening the show's segment panel.
+    workPerformances(id, db),
   ]);
   // By the source's date (a source with no year last), then its title.
   type OnSource = (typeof onSources)[number];
@@ -102,6 +105,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     partOf: sortByName(work.partOfSuites.map((p) => ({ id: p.suiteWork.id, label: p.suiteWork.title })), (c) => c.label),
     playedAtShows: played,
     playedAtHref: showsListHref({ work: id }),
+    performances,
     publicHref: panelFieldsOf(work.entity).publicMark ? publicHref("Work", work.slug) : null,
     versions: sortByName(work.versions.map((v) => ({ id: v.id, label: v.name })), (c) => c.label),
     creditVersions: sortByName(work.versions.map((v) => ({ id: v.id, label: versionChoiceLabel(v) })), (c) => c.label),

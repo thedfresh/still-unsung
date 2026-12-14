@@ -10,6 +10,7 @@ import { AppearancesSection } from "./appearances-section";
 import { FieldsSection } from "./fields-section";
 import { NamesSection } from "./names-section";
 import { CreditsSection, SingersSection } from "./people-sections";
+import { PerformancesSection } from "./performances-section";
 import { ReadOnlySection } from "./read-only-section";
 
 /**
@@ -43,6 +44,7 @@ export function WorkEditor(props: EditorPageProps<WorkEditData>) {
           <CreditsSection {...sections} />
           <SingersSection {...sections} />
           <AppearancesSection {...sections} />
+          <PerformancesSection data={props.data} />
           <PanelSections {...sections} />
           <ReadOnlySection data={props.data} />
         </>
