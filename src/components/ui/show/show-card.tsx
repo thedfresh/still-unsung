@@ -42,11 +42,22 @@ function SetLine({ set, label }: { set: CompactSet; label: string | null }) {
   );
 }
 
+/** The note under the songs of a show that does not count. */
+const NOT_COUNTED_SONGS = "Not counted: these songs add nothing to the song counts.";
+
 /** A card's compact setlist, one line per set; a set's name shows when there are several, or a band of its own. */
 export function SetLines({ card }: { card: PublicShowCard }) {
   const sets = card.setlist.sets;
   if (sets.length === 0) return <p className="text-small italic text-body">The archive holds no setlist for this show yet.</p>;
-  return sets.map((set) => <SetLine key={set.id} set={set} label={sets.length > 1 || set.band ? `${set.label}${set.band ? ` (${set.band})` : ""}` : null} />);
+  const lines = sets.map((set) => <SetLine key={set.id} set={set} label={sets.length > 1 || set.band ? `${set.label}${set.band ? ` (${set.band})` : ""}` : null} />);
+  if (card.counted) return lines;
+  // A show whose type does not count lists its songs, and says they add to no count (item 189).
+  return (
+    <>
+      {lines}
+      <p className="text-small italic text-body">{NOT_COUNTED_SONGS}</p>
+    </>
+  );
 }
 
 /** The show card (A2.1, A2.7): the date, the place, the band and the compact setlist. `children` go at its foot. */

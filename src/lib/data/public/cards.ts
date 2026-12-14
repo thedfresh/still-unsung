@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { cutPage } from "@/lib/lists/pages";
 import { cardStatusWords, showTypeNote, timeText } from "@/lib/data/wording";
-import { countedIn, hunterSatOutIds } from "@/lib/data/counting";
+import { cardMarks, hunterSatOutIds } from "@/lib/data/counting";
 import { showBandTheme } from "@/lib/band-theme";
 import { isShown, publicName } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
@@ -34,8 +34,9 @@ export async function cardPage(order: readonly { showId: number }[], page: numbe
 }
 
 /** The public sets of each show, with their segments built by the show page's rules. */
-async function setsByShow(db: PrismaClient, showIds: number[], batched: boolean): Promise<Map<number, PublicSet[]>> {
-  const [sets, counted, satOut] = await Promise.all([loadCardSets(db, showIds), countedIn(db, showIds), hunterSatOutIds(db, showIds)]);
+async function setsByShow(db: PrismaClient, showIds: number[], batched: boolean): Promise<{ sets: Map<number, PublicSet[]>; notCounted: Set<number> }> {
+  // A card's line lists the songs of a show that does not count too, marked as if it counted; its count stays empty (item 189).
+  const [sets, { marks: counted, notCounted }, satOut] = await Promise.all([loadCardSets(db, showIds), cardMarks(db, showIds), hunterSatOutIds(db, showIds)]);
   const structure = await loadSegmentStructure(db, sets.map((set) => set.id));
   const setIds = sets.map((set) => set.id);
   const details = await (batched ? loadPublicSegmentsBatched(db, setIds) : loadPublicSegments(db, setIds));
@@ -55,7 +56,7 @@ async function setsByShow(db: PrismaClient, showIds: number[], batched: boolean)
     };
   };
   for (const set of sets) out.set(set.showId, [...(out.get(set.showId) ?? []), built(set)]);
-  return out;
+  return { sets: out, notCounted };
 }
 
 /** Each reason once, in set order. */
@@ -73,7 +74,7 @@ function incompleteReasonsOf(sets: readonly PublicSet[]): string[] {
  */
 export async function getShowCards(ids: number[], db: PrismaClient = getPrisma(), options: { batched?: boolean } = {}): Promise<PublicShowCard[]> {
   if (ids.length === 0) return [];
-  const [rows, sets] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids, options.batched ?? false)]);
+  const [rows, { sets, notCounted }] = await Promise.all([loadCardShows(db, ids), setsByShow(db, ids, options.batched ?? false)]);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const labels = await showLabelsFor(db, rows);
   return ids.flatMap((id): PublicShowCard[] => {
@@ -99,7 +100,8 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         statusWords: cardStatusWords(row.status, row.statusCertainty),
         kind: row.showType ? showTypeNote(row.showType.name) : null,
         setlist: compactSetlist(showSets),
-        count: countSongs(showSets),
+        counted: !notCounted.has(row.id),
+        count: notCounted.has(row.id) ? countSongs([]) : countSongs(showSets),
         noteLead: note ? noteLead(note) : null,
         incompleteReasons: incompleteReasonsOf(showSets),
         bill: showBillFrom(row.bill, row.bandId),
