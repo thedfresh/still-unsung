@@ -1,7 +1,6 @@
 "use client";
 
 import { useId, useState } from "react";
-import { MarkWord } from "@/components/admin/drafts/marks";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -118,8 +117,8 @@ function SplitForm({ props, onClose }: { props: PlaceProps; onClose: () => void 
 
 /**
  * One place on the one row pattern (HSA-512): its number, passage, words and "starts a printed
- * stanza". Its ⋯ holds Move, Insert, Split, Join, its notes, mentions and changes, and Delete. The
- * handle and Alt ↑ and Alt ↓ move it.
+ * stanza". Its ⋯ holds Insert, Split, Join, its notes, mentions and changes, and Delete. The
+ * handle, ↑ ↓ and Alt ↑ and Alt ↓ move it.
  */
 function PlaceRow(props: PlaceProps) {
   const { draft, data, version, place, number, count, marks, locked } = props;
@@ -140,6 +139,7 @@ function PlaceRow(props: PlaceProps) {
       index={number - 1}
       count={count}
       disabled={locked}
+      change={marks.get(place.key)}
       onMove={locked ? undefined : (to) => draft.update((d) => movePlaceTo(d, version.key, place.key, to))}
       actions={actions}
       onDelete={() => draft.update((d) => removePlace(d, version.key, place.key))}
@@ -166,7 +166,6 @@ function PlaceRow(props: PlaceProps) {
         <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={place.startsStanza} onChange={(e) => draft.update((d) => patchPlace(d, version.key, place.key, { startsStanza: e.target.checked }))} />
         Starts a printed stanza
       </label>
-      <MarkWord kind={marks.get(place.key)} />
       {splitting ? (
         <div className="basis-full">
           <SplitForm props={props} onClose={() => setSplitting(false)} />

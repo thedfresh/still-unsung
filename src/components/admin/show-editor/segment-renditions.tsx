@@ -13,7 +13,7 @@ import { renditionWords } from "@/lib/shows/draft-panels";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage } from "@/lib/shows/edit-types";
 import { Cite } from "./cite";
-import { markClass, MarkWord, useEditor } from "./editor-context";
+import { useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 
 type RenditionProps = { segment: DraftSegment; rendition: DraftRendition; passages: EditPassage[] | null; name: string };
@@ -69,9 +69,8 @@ function RenditionRow({ segment, rendition, number, count, passages, where }: Om
   const blank = rendition.description.trim() === "";
   if (rendition.removed) {
     return (
-      <ListRow rowKey={rendition.key} name={name} index={number - 1} count={count} className={markClass(mark)}>
+      <ListRow rowKey={rendition.key} name={name} index={number - 1} count={count} change={mark}>
         <span className="flex min-h-8 flex-wrap items-center gap-2">
-          <MarkWord kind={mark} />
           <span className="line-through">{rendition.description}</span>
           <button type="button" disabled={pending} className={TEXT_BUTTON_CLASS} onClick={() => update((d) => removeRendition(d, segment.key, rendition.key, false))}>
             Keep the rendition {rendition.description.trim()}
@@ -87,7 +86,7 @@ function RenditionRow({ segment, rendition, number, count, passages, where }: Om
       index={number - 1}
       count={count}
       disabled={pending}
-      className={markClass(mark)}
+      change={mark}
       details={<RenditionDetails segment={segment} rendition={rendition} passages={passages} name={name} />}
       panel={panel}
       onDelete={() => update((d) => removeRendition(d, segment.key, rendition.key))}
@@ -107,7 +106,6 @@ function RenditionRow({ segment, rendition, number, count, passages, where }: Om
           className={`${COMPACT_INPUT_CLASS} min-w-48 flex-1`}
           onChange={(e) => update((d) => patchRendition(d, segment.key, rendition.key, { description: e.target.value }))}
         />
-        <MarkWord kind={mark} />
         {blank ? <LineHint id={`${id}-needed`}>A rendition needs a description.</LineHint> : null}
       </span>
     </ListRow>

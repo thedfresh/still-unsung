@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { TextLink } from "@/components/admin/ui/components";
@@ -129,9 +128,8 @@ function PassageRow(props: Props & { passage: PassageDraft; index: number; count
   if (passage.removed) {
     // A deleted stored passage stays listed until the save, with Undo.
     return (
-      <ListRow rowKey={passage.key} name={name} index={index} count={count} className={markClass(mark)}>
+      <ListRow rowKey={passage.key} name={name} index={index} count={count} change={mark}>
         <span className="text-small line-through">{passage.label}</span>
-        <MarkWord kind={mark} />
         <button type="button" disabled={locked} className={`${TEXT_BUTTON_CLASS} text-small`} onClick={() => draft.update((d) => restorePassage(d, passage.key))}>
           Undo the delete of {passage.label}
         </button>
@@ -147,7 +145,7 @@ function PassageRow(props: Props & { passage: PassageDraft; index: number; count
       name={name}
       index={index}
       count={count}
-      className={markClass(mark)}
+      change={mark}
       disabled={locked}
       details={<PassageFields {...props} refusal={refusal} />}
       onDelete={() => draft.update((d) => removePassage(d, passage.key))}
@@ -164,7 +162,6 @@ function PassageRow(props: Props & { passage: PassageDraft; index: number; count
       <span className="flex flex-wrap items-center gap-2 text-small">
         <span className="font-semibold">{label}</span>
         {at ? <span className={HINT_CLASS}>· at {at}</span> : null}
-        <MarkWord kind={mark} />
       </span>
     </ListRow>
   );

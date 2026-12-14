@@ -51,7 +51,8 @@ function BillRow({ entry, index, count }: { entry: DraftBillEntry; index: number
       index={index}
       count={count}
       disabled={pending}
-      className={`${markClass(mark)} ${proposedClass(offer, mark)}`}
+      change={mark}
+      className={proposedClass(offer, mark)}
       onMove={(to) => update((d) => moveBill(d, index, to))}
       onCite={stored ? () => cite.current?.cite() : undefined}
       panel={panel}
@@ -59,7 +60,6 @@ function BillRow({ entry, index, count }: { entry: DraftBillEntry; index: number
     >
       <span className="flex min-h-11 items-center gap-2">
         <ActName entry={entry} />
-        <MarkWord kind={mark} />
         <ProposedWord kind={offer} />
       </span>
       <Choices label={`Role of ${name}`} options={ROLES} value={entry.role} onChange={(role) => update((d) => patchBill(d, entry.key, { role }))} />

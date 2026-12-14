@@ -8,6 +8,7 @@ import { InstrumentChecks } from "@/components/admin/record-editor/instrument-ch
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { useRowChanges } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
@@ -110,7 +111,7 @@ export function Members(props: Props) {
     <Section id="members" title="Members" kind="played" note={countNote(shown.length, "member")}>
       <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>
       {shown.length === 0 ? <p>No members.</p> : null}
-      <RowList>
+      <RowList changes={useRowChanges(props.draft, (d) => d.members)}>
         {shown.map((row, index) => (
           <MemberLine key={row.key} row={row} index={index} count={shown.length} props={props} />
         ))}

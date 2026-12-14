@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useState } from "react";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
-import { MarkWord } from "@/components/admin/drafts/marks";
 import { panelRowProps } from "./panel-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -29,7 +28,6 @@ function NoteCard({ note, index, count, props }: { note: PanelNote; index: numbe
   return (
     <ListRow name={title} index={index} count={count} {...panelRowProps(note, mark, pending, () => update((p) => removeNote(p, note.key)))}>
       <div className="flex min-w-0 flex-1 basis-full flex-col gap-2">
-        <MarkWord kind={mark} />
         {note.elsewhere.length > 0 ? <p>This note is also attached to {note.elsewhere.join("; ")}. An edit changes it there too.</p> : null}
         {isAttaching(note) && !note.removed ? (
           // A stored note attached in the draft: its text is edited where it is stored, once the attachment saves.

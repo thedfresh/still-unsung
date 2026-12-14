@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ChangeKind } from "@/lib/changes/draft-change";
+import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import type { RowChange } from "@/lib/order/row-changes";
 import { dropIndex, liftedStyle, usePointerDrag } from "@/components/admin/ui/pointer-drag";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
@@ -204,7 +205,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       ref={row}
       data-row-index={index}
       data-change={mark && mark !== "removed" ? mark : undefined}
-      className={`relative min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${mark && mark !== "removed" ? `${changedRowClass(mark)} -mx-2 rounded-control px-2 pb-1` : ""} ${lifted ? LIFTED_ROW : ""} ${className}`}
+      className={`relative min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${mark === "removed" ? `${markClass(mark)} pl-2` : mark ? `${changedRowClass(mark)} -mx-2 rounded-control px-2 pb-1` : ""} ${lifted ? LIFTED_ROW : ""} ${className}`}
       style={lifted ? liftedStyle(lifted.dy) : undefined}
       onKeyDown={onKey}
     >
@@ -225,7 +226,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       ) : null}
       <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
-        <ChangeDot mark={mark} />
+        {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={mark} />}
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
         {onMove ? (
           <>

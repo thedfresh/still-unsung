@@ -1,7 +1,7 @@
 "use client";
 
 import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
-import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, useRowChanges, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { RecordCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
@@ -176,11 +176,7 @@ function Names({ draft, update, data }: Props) {
   return (
     <Section id="names" title="Names" note={countNote(shown.length, "name")}>
       <p>The names are in order, oldest first. The last name is the latest. A new show at the place takes the latest name. When a name was in use comes from the shows.</p>
-      <RowList
-        onReorder={(from, to) =>
-          update((d) => moveName(d, from, to))
-        }
-      >
+      <RowList label="Names" changes={useRowChanges(draft, (d) => d.names)} onReorder={(from, to) => update((d) => moveName(d, from, to))}>
         {shown.map((row, index) => (
           <NameCard key={row.key} row={row} index={index} count={shown.length} use={used.get(row.id ?? -1)} update={update} />
         ))}

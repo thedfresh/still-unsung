@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { PersonField } from "@/components/admin/record-editor/person-field";
+import { useRowChanges } from "@/components/admin/record-editor/record-editor";
 import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -77,7 +78,7 @@ export function CreditsSection(props: EditorProps) {
     <Section id="credits" title="Credits" note={draft.fields.traditional ? "Traditional" : countNote(shown.length, "credit")}>
       {draft.fields.traditional ? <p>The work is marked traditional. A traditional work usually has no credit.</p> : null}
       {shown.length === 0 ? <p>No credits.</p> : null}
-      <RowList label="Credits" onReorder={(from, to) => update((d) => moveCredit(d, from, to))}>
+      <RowList label="Credits" changes={useRowChanges(draft, (d) => d.credits)} onReorder={(from, to) => update((d) => moveCredit(d, from, to))}>
         {shown.map((row, index, all) => (
           <CreditCard key={row.key} row={row} index={index} count={all.length} props={props} />
         ))}

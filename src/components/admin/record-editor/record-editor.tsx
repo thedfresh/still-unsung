@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { rowChanges, valueChanges, type RowChange } from "@/lib/order/row-changes";
 import type { PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { IndexSteps } from "@/lib/data/index-steps";
@@ -68,11 +69,32 @@ function Form<T extends Stored>({ kind, data, recent, kept, merged, steps, build
   return (
     <EditorForm draft={record} build={built} recent={recent} top={top?.(record.unsaved)} head={fullHead}>
       <CiteTiesProvider recent={recent} evidence={record.evidence} citations={citations} people={peopleOf?.(record.work)}>
-        {children({ draft: record.work, update: record.setWork, data })}
+        <SavedDraft.Provider value={record.base}>{children({ draft: record.work, update: record.setWork, data })}</SavedDraft.Provider>
       </CiteTiesProvider>
     </EditorForm>
   );
 }
+
+/** The record as the draft read it: a list compares its rows with it (HSA-528). */
+const SavedDraft = createContext<unknown>(undefined);
+
+/**
+ * The changed rows of one list of a record editor's draft (HSA-528): `rowChanges` between the
+ * list as saved and the list now. `pick` takes the list from a draft.
+ */
+export function useRowChanges<D, T extends { key: string; removed?: boolean }>(draft: D, pick: (draft: D) => readonly T[]): Map<string, RowChange> {
+  const saved = useSavedDraft<D>();
+  return saved === undefined ? new Map() : rowChanges(pick(saved), pick(draft));
+}
+
+/** The same for a list whose rows have no key (a work's other names, a text list): a row is keyed by its index. */
+export function useValueChanges<D, V>(draft: D, pick: (draft: D) => readonly V[], keyOf: (index: number) => string): Map<string, RowChange> {
+  const saved = useSavedDraft<D>();
+  return saved === undefined ? new Map() : valueChanges(pick(saved), pick(draft), keyOf);
+}
+
+/** The record as the draft read it, inside a record editor; undefined elsewhere. */
+export const useSavedDraft = <D,>() => useContext(SavedDraft) as D | undefined;
 
 /**
  * The frame of a record editor (work, person, band, place, source): its draft, kept on the server
