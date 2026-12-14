@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { personAppearances, showsByBand, workPlaysAndSummary } from "@/lib/data/counting";
 import { placeCounts } from "@/lib/data/places/tree";
+import { getPublicPersonPage } from "@/lib/data/public/person";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 import { listEntities } from "@/lib/data/entity-lists";
 import type { EntityKind } from "@/lib/entity-lists";
 import { listShows } from "@/lib/data/shows/list";
@@ -421,5 +423,30 @@ describe("the people, bands, places and sources lists (HSA-532)", () => {
     } finally {
       await counter.client.$disconnect();
     }
+  });
+
+  // Hunter is at every listed show (data-model items 127 and 189), lineup entry or not. An invented
+  // person with his key, and shows with no lineup entry for him: the list must read his public page's numbers.
+  describe("Hunter's row", () => {
+    let hunter = 0;
+    beforeAll(async () => {
+      hunter = (await db.person.create({ data: { id: (await db.entity.create({ data: { kind: "PERSON" } })).id, name: "Zz Hunter", key: HUNTER_KEY, slug: "zz-hunter" } })).id;
+      // A show with no band, and a show of a band he is not in: neither has a lineup entry.
+      await addShow({ slug: "1985-05-01", year: 1985, month: 5, day: 1 });
+      await addShow({ slug: "1985-06-01", year: 1985, month: 6, day: 1, bandId: zz.quiet });
+    });
+
+    it("reads Shows, First and Last as his public page does, with shows that have no lineup entry", async () => {
+      const row = (await list("people", {}, "", "zz hunter")).rows.find((one) => one.id === hunter)!;
+      const page = (await getPublicPersonPage("zz-hunter", 1, db))!;
+      // His counted shows, on the counting module's rule: the page's total is their number.
+      const counted = await personAppearances(db, hunter);
+      expect(counted.length).toBe(page.totalShows);
+      // First and Last: the earliest and latest of those shows that have a year (a show with no year may open the page's list).
+      const years = (await db.show.findMany({ where: { id: { in: counted.map((one) => one.showId) }, dateYear: { not: null } }, select: { dateYear: true } })).map((one) => one.dateYear!);
+      expect(row.shows).toBeGreaterThanOrEqual(2);
+      expect([row.shows, row.facts?.first, row.facts?.last]).toEqual([page.totalShows, Math.min(...years), Math.max(...years)]);
+      expect(row.facts?.last).toBe(page.last?.date.dateYear);
+    });
   });
 });
