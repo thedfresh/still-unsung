@@ -87,7 +87,7 @@ function BandLinks({ bands }: { bands: PersonEditData["bands"] }) {
 }
 
 /** The person editor, in the record frame (HSA-437). */
-export function PersonEditor({ merged, steps, ...props }: EditorPageProps<PersonEditData>) {
+export function PersonEditor(props: EditorPageProps<PersonEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -101,13 +101,7 @@ export function PersonEditor({ merged, steps, ...props }: EditorPageProps<Person
         type: "Person",
         noun: "person",
         listPath: "/admin/people",
-        id: data.id,
         navNoun: "person",
-        steps,
-        publicHref: data.publicHref,
-        changes: data.changes,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (

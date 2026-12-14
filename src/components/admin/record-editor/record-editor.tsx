@@ -12,7 +12,8 @@ import { panelNotes } from "@/lib/records/record-edits";
 import type { DraftKind } from "@/lib/validation/drafts";
 import type { Update } from "./controls";
 import { EditorForm } from "./editor-form";
-import type { RecordHead } from "./record-frame";
+import { storedHead, type RecordHead } from "./record-frame";
+import type { ChangeLine } from "@/lib/records/edit-types";
 import { useRecordDraft } from "./use-record-draft";
 
 /** What the page gives a record editor: the stored record, the recent evidence and the kept draft. */
@@ -32,26 +33,30 @@ export interface SectionProps<D, T> {
   data: T;
 }
 
-/** The stored record as an editor reads it: its ID, its `rev` and its form values. */
-type Stored = { id: number; rev: number; draft: unknown };
+/** The stored record as an editor reads it: its ID, its `rev`, its form values, its public page and its past changes. */
+type Stored = { id: number; rev: number; draft: unknown; publicHref: string | null; changes: ChangeLine[] };
 
-interface Props<T extends Stored> extends RecordEditorProps<T> {
+/** What an editor tells the frame of its record: the kind, the name and the nouns. The editor fills the stored parts (`storedHead`). */
+export type EditorHead = Omit<RecordHead, "id" | "steps" | "publicHref" | "changes" | "recent" | "merged">;
+
+interface Props<T extends Stored> extends EditorPageProps<T> {
   kind: DraftKind;
   /** The edits of the draft. `rev` and `base` are the record as the draft read it. */
   build: (rev: number, base: T["draft"], work: T["draft"]) => BuiltEdits;
   children: (props: SectionProps<T["draft"], T>) => ReactNode;
   /** What goes above the sections, given whether the draft has unsaved changes (HSA-404). */
   top?: (unsaved: boolean) => ReactNode;
-  /** The record frame's header and jump bar (HSA-437). Without it, the editor keeps its plain form with a Save button. */
-  head?: RecordHead;
+  /** The record frame's header (HSA-437). Without it, the editor keeps its plain form with a Save button. */
+  head?: EditorHead;
   /** Every citation of the draft, when parts of the record have their own (a place's names, a band's members). Default: the draft's own list. */
   citationsOf?: (draft: T["draft"]) => PanelCitation[];
   /** The new people the draft makes outside its citations (a band's new member), so a citation never takes their placeholder. */
   peopleOf?: (draft: T["draft"]) => PersonPick[];
 }
 
-function Form<T extends Stored>({ kind, data, recent, kept, build, top, head, citationsOf, peopleOf, children }: Props<T>) {
+function Form<T extends Stored>({ kind, data, recent, kept, merged, steps, build, top, head, citationsOf, peopleOf, children }: Props<T>) {
   const record = useRecordDraft<T["draft"]>(kind, data, kept);
+  const fullHead: RecordHead | undefined = head && { ...head, ...storedHead(data, { steps, recent, merged }) };
   const citations = citationsOf ? citationsOf(record.work) : ((record.work as { citations?: PanelCitation[] }).citations ?? []);
   // The review names the kinds and systems, and counts what a removed mention takes (HSA-454).
   const built = (): BuiltEdits => {
@@ -61,7 +66,7 @@ function Form<T extends Stored>({ kind, data, recent, kept, build, top, head, ci
     return notes.length === 0 ? result : { ...result, notes: [...(result.notes ?? []), ...notes] };
   };
   return (
-    <EditorForm draft={record} build={built} recent={recent} top={top?.(record.unsaved)} head={head}>
+    <EditorForm draft={record} build={built} recent={recent} top={top?.(record.unsaved)} head={fullHead}>
       <CiteTiesProvider recent={recent} evidence={record.evidence} citations={citations} people={peopleOf?.(record.work)}>
         {children({ draft: record.work, update: record.setWork, data })}
       </CiteTiesProvider>

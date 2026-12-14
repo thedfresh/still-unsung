@@ -16,7 +16,7 @@ import { ReadOnlySection } from "./read-only-section";
  * The work editor, in the record frame (HSA-437). Its previous and next links step through the
  * Songs index it was opened from (HSA-516); they wait while the draft has unsaved changes.
  */
-export function WorkEditor({ merged, steps, ...props }: EditorPageProps<WorkEditData>) {
+export function WorkEditor(props: EditorPageProps<WorkEditData>) {
   const { data } = props;
   const kind = data.workKinds.find((choice) => choice.id === data.draft.fields.workKindId)?.label;
   return (
@@ -32,14 +32,8 @@ export function WorkEditor({ merged, steps, ...props }: EditorPageProps<WorkEdit
         type: "Work",
         noun: "work",
         listPath: "/admin/works",
-        id: data.id,
         navNoun: "song",
-        steps,
-        publicHref: data.publicHref,
         lyricsHref: lyricsHref(data.id),
-        changes: data.changes,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (

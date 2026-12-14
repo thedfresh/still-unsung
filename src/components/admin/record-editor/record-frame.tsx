@@ -52,6 +52,17 @@ export interface RecordHead {
   merged?: ReactNode;
 }
 
+/**
+ * The parts of a stored record's head that every editor reads the same way: its ID, the previous
+ * and next records, the public page, the past changes, the recent evidence and the merged line.
+ */
+export function storedHead(
+  data: { id: number; publicHref: string | null; changes: ChangeLine[] },
+  page: { steps?: IndexSteps; recent: RecentEvidence[]; merged?: ReactNode },
+): Pick<RecordHead, "id" | "steps" | "publicHref" | "changes" | "recent" | "merged"> {
+  return { id: data.id, steps: page.steps, publicHref: data.publicHref, changes: data.changes, recent: page.recent, merged: page.merged };
+}
+
 interface Props {
   head: RecordHead;
   /** True while the draft has unsaved changes: the previous and next links wait. */

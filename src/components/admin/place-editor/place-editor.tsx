@@ -218,7 +218,7 @@ function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }
 }
 
 /** The place editor, in the record frame (HSA-449). */
-export function PlaceEditor({ merged, steps, ...props }: EditorPageProps<PlaceEditData>) {
+export function PlaceEditor(props: EditorPageProps<PlaceEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -234,13 +234,7 @@ export function PlaceEditor({ merged, steps, ...props }: EditorPageProps<PlaceEd
         type: "Place",
         noun: "place",
         listPath: "/admin/places",
-        id: data.id,
         navNoun: "place",
-        steps,
-        publicHref: data.publicHref,
-        changes: data.changes,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (

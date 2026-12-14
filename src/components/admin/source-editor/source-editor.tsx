@@ -212,7 +212,7 @@ function PrivateText({ draft, update }: Props) {
 }
 
 /** The source editor, in the record frame (HSA-449). */
-export function SourceEditor({ merged, steps, ...props }: EditorPageProps<SourceEditData>) {
+export function SourceEditor(props: EditorPageProps<SourceEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -226,13 +226,7 @@ export function SourceEditor({ merged, steps, ...props }: EditorPageProps<Source
         type: "Source",
         noun: "source",
         listPath: "/admin/sources",
-        id: data.id,
         navNoun: "source",
-        steps,
-        publicHref: data.publicHref,
-        changes: data.changes,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (

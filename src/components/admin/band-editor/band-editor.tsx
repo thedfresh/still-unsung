@@ -102,7 +102,7 @@ function ShowsByYear({ data }: { data: BandEditData }) {
 }
 
 /** The band editor, in the record frame (HSA-449), with the band's stripe on its header (HSA-516). */
-export function BandEditor({ merged, steps, ...props }: EditorPageProps<BandEditData>) {
+export function BandEditor(props: EditorPageProps<BandEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -119,13 +119,7 @@ export function BandEditor({ merged, steps, ...props }: EditorPageProps<BandEdit
         type: "Band",
         noun: "band",
         listPath: "/admin/bands",
-        id: data.id,
         navNoun: "band",
-        steps,
-        publicHref: data.publicHref,
-        changes: data.changes,
-        recent: props.recent,
-        merged,
       }}
     >
       {(sections) => (
