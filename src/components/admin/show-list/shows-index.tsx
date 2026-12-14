@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { FilterChips, type FilterChip } from "@/components/admin/index/filter-chips";
+import { bandGroupChip, useIndexAddress } from "@/components/admin/index/index-address";
 import { IndexGrid, ProgressCell, ROW_ABOVE_CLASS, ROW_LINK_CLASS, type GridColumn, type GridRow } from "@/components/admin/index/index-grid";
 import { IndexTags, IndexTop, PUBLIC_OPTIONS, useScrollToRow } from "@/components/admin/index/index-parts";
 import { Pager } from "@/components/admin/list-controls";
@@ -11,13 +11,9 @@ import { SwitchNamesForm } from "@/components/admin/place-editor/switch-names-fo
 import { SearchForm } from "@/components/admin/search-form";
 import { RecordLink, TextLink } from "@/components/admin/ui/components";
 import { useListRead } from "@/components/admin/use-list-read";
-import { INDEX_AT, indexParams, recordFromIndexHref } from "@/lib/admin-index";
-import { BAND_GROUP_LABELS, BAND_GROUPS } from "@/lib/band-group";
-import { groupThemeClass } from "@/lib/band-theme";
 import type { ShowListPaneData } from "@/lib/data/shows/list-pane";
 import type { ShowListRow } from "@/lib/data/shows/list";
 import { segmentCountWords, SHOW_STATUS_OPTIONS } from "@/lib/data/wording/review";
-import { parseId } from "@/lib/ids";
 import { adminHref } from "@/lib/record-links";
 import { DEFAULT_SHOW_SORT, showListParamsSchema } from "@/lib/validation/shows";
 
@@ -138,35 +134,16 @@ function showCells(show: ShowListRow, href: string, switching: boolean): GridRow
  * from `/api/admin/show-list`, a GET that a newer read cancels; the old rows stay while new ones load.
  */
 export function ShowsIndex() {
-  const params = useSearchParams();
+  const address = useIndexAddress(INDEX);
+  const { params, at, withParam, rowHref, pageHref, toggle } = address;
   const query = showListParamsSchema.parse(Object.fromEntries(params));
-  const own = indexParams(INDEX, params);
-  own.delete(INDEX_AT);
+  const own = address.readParams;
   if (query.deleted !== undefined) own.set("deleted", String(query.deleted));
   const { data, failed } = useListRead<ShowListPaneData>(`/api/admin/show-list?${own}`);
-  const at = parseId(params.get(INDEX_AT) ?? "");
   useScrollToRow(at, data !== null);
-
-  /** The index with one param set (or removed), back on page 1. */
-  const withParam = (name: string, value: string | null) => {
-    const next = indexParams(INDEX, params);
-    next.delete("page");
-    if (value === null) next.delete(name);
-    else next.set(name, value);
-    const text = next.toString();
-    return text ? `${INDEX}?${text}` : INDEX;
-  };
-  const kept = Object.fromEntries(KEPT_FILTERS.flatMap((name) => (params.get(name) ? [[name, params.get(name)!]] : [])));
-  const rowHref = (id: number) => recordFromIndexHref(`${INDEX}/${id}`, INDEX, params);
-  const pageHref = (page: number) => {
-    const next = indexParams(INDEX, params);
-    if (page > 1) next.set("page", String(page));
-    else next.delete("page");
-    return `${INDEX}?${next}`;
-  };
+  const kept = address.kept(KEPT_FILTERS);
   const switching = data?.switching ?? null;
   const list = data?.list ?? null;
-  const toggle = (name: string, label: string, on: boolean, tint: string): FilterChip => ({ kind: "toggle", key: name, label, on, href: withParam(name, on ? null : "1"), tint });
 
   const chips: FilterChip[] = [
     {
@@ -178,16 +155,7 @@ export function ShowsIndex() {
       tint: YEAR_TINT,
       clearHref: withParam("year", null),
     },
-    {
-      kind: "choice",
-      key: "group",
-      label: "Band",
-      value: query.group ?? "",
-      options: [{ value: "", label: "Any band", href: withParam("group", null) }, ...BAND_GROUPS.map((group) => ({ value: group, label: BAND_GROUP_LABELS[group], href: withParam("group", group) }))],
-      tint: query.group ? `${groupThemeClass(query.group)} border-band-border bg-band-bg text-band-ink` : "",
-      clearHref: withParam("group", null),
-      dashed: true,
-    },
+    bandGroupChip(address, query.group, "Band", "Any band"),
     toggle("wordsNotDone", "Words not done", query.wordsNotDone === "1", WORDS_TINT),
     toggle("noSource", "No source", query.noSource === "1", SOURCES_TINT),
   ];

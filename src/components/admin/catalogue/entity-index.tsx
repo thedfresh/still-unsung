@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { INDEX_LINK_CLASS, IndexRow, IndexTags, IndexTop, PUBLIC_OPTIONS, useScrollToRow } from "@/components/admin/index/index-parts";
+import { INDEX_LINK_CLASS, IndexRow, IndexTags, IndexTop, NoMatchLine, PUBLIC_OPTIONS, useScrollToRow } from "@/components/admin/index/index-parts";
 import { listHref, Pager } from "@/components/admin/list-controls";
 import { SearchForm } from "@/components/admin/search-form";
-import { TextLink } from "@/components/admin/ui/components";
 import { useListRead } from "@/components/admin/use-list-read";
 import { INDEX_AT, recordFromIndexHref } from "@/lib/admin-index";
 import { ENTITY_CONFIGS, entityListParamsSchema, SORT_LABEL, sortsOf, type EntityKind, type ListPaneData } from "@/lib/entity-lists";
@@ -62,10 +61,7 @@ export function EntityIndex({ kind }: { kind: EntityKind }) {
             {data.total} {noun}. Page {data.page} of {data.pageCount}.
           </p>
           {data.rows.length === 0 ? (
-            <p>
-              No {config.singular} matches.{" "}
-              <TextLink href={`${base}?new=1${q ? `&name=${encodeURIComponent(q)}` : ""}`}>Make it as a new {config.newWord} instead</TextLink>
-            </p>
+            <NoMatchLine base={base} q={q} singular={config.singular} newWord={config.newWord} />
           ) : (
             <ul className="flex flex-col border-t border-line">
               {data.rows.map((row) => (
