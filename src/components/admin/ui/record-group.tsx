@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { LabelsLeft } from "./compact";
 
 /** The event that opens the group holding an element: `revealInGroup` sends it. */
@@ -32,16 +33,6 @@ export function OpenGroupsMemory({ children }: { children: ReactNode }) {
   return <MemoryContext.Provider value={memory}>{children}</MemoryContext.Provider>;
 }
 
-/** The group's key in the memory: the page's path and the group's id. Null on the server. */
-const memoryKey = (id: string) => (typeof window === "undefined" ? null : `${window.location.pathname}#${id}`);
-
-/** Open or close a group, and keep that in the memory. */
-function remember(memory: Memory | null, id: string, open: boolean, set: (open: boolean) => void) {
-  const key = memoryKey(id);
-  if (key !== null) memory?.set(key, open);
-  set(open);
-}
-
 interface Props {
   /** The id of the group's heading button; the section is named by it. */
   id: string;
@@ -60,20 +51,31 @@ interface Props {
 export function RecordGroup({ id, title, summary, children }: Props) {
   const startOpen = useContext(StartOpenContext);
   const memory = useContext(MemoryContext);
+  // The group's key in the memory: the page's path and the group's id. The path is the router's,
+  // not the window's: during a step to the next record, the window can still show the last one.
+  const key = `${usePathname() ?? ""}#${id}`;
   // On the first load the memory is empty, so the server and the browser draw the same group.
-  const [open, setOpenState] = useState(() => {
-    const key = memoryKey(id);
-    return (key === null ? undefined : memory?.get(key)) ?? startOpen;
-  });
-  const setOpen = (next: boolean) => remember(memory, id, next, setOpenState);
+  const recalled = () => memory?.get(key) ?? startOpen;
+  const [state, setState] = useState(() => ({ key, open: recalled() }));
+  // A step to another record can keep the group mounted: it then reads that record's memory.
+  if (state.key !== key) setState({ key, open: recalled() });
+  const open = state.key === key ? state.open : recalled();
+  /** Open or close the group, and keep that in the memory. */
+  const setOpen = useCallback(
+    (next: boolean) => {
+      memory?.set(key, next);
+      setState({ key, open: next });
+    },
+    [memory, key],
+  );
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     const element = box.current;
     if (!element) return;
-    const show = () => remember(memory, id, true, setOpenState);
+    const show = () => setOpen(true);
     element.addEventListener(OPEN_EVENT, show);
     return () => element.removeEventListener(OPEN_EVENT, show);
-  }, [memory, id]);
+  }, [setOpen]);
   const bodyId = `${id}-body`;
   const summaryId = `${id}-summary`;
   return (
