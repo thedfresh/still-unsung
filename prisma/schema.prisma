@@ -1383,7 +1383,8 @@ model Source {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
 
-  /// AGENT-READ-ONLY. Item 108: the admin sets it, the Zotero sync reads it.
+  /// Item 108, amended by item 184: the admin or an agent (through a preview) sets it; the Zotero sync reads it.
+  /// The key is 8 characters of Zotero's alphabet, and no other source holds it.
   zoteroKey    String?     @unique
   /// Item 42: short key ("gallagher-list") and other names, for "find source".
   key          String      @unique

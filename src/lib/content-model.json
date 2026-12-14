@@ -3064,8 +3064,7 @@
      "type": "String",
      "required": false,
      "list": false,
-     "hasDefault": false,
-     "agentReadOnly": true
+     "hasDefault": false
     },
     "key": {
      "type": "String",

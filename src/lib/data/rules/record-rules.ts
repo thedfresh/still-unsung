@@ -181,6 +181,31 @@ export function linkedSourceRefusal(type: string, before: Record<string, unknown
   return `this source is linked to Zotero, so its title and date are read-only (${changed.join(", ")}). Change them in Zotero.`;
 }
 
+/** The characters of a Zotero item key: the digits 2 to 9 and the capital letters without O. */
+const ZOTERO_KEY_FORM = /^[23456789ABCDEFGHIJKLMNPQRSTUVWXYZ]{8}$/;
+
+/** Why a value is not a Zotero key, or null. The server does not call Zotero, so it checks the form only. */
+export function zoteroKeyProblem(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value !== "string" || !ZOTERO_KEY_FORM.test(value)) {
+    return "A Zotero key is 8 characters: the digits 2 to 9 and the capital letters A to Z without O.";
+  }
+  return null;
+}
+
+/**
+ * A Zotero key that another source holds (item 184). Null when the source may take the key. The
+ * message names the holder. `ownId` is the source being changed; a new source has none.
+ */
+export async function zoteroKeyTakenRefusal(db: RuleDb, type: string, ownId: number | undefined, values: Record<string, unknown>): Promise<string | null> {
+  if (type !== "Source" || typeof values.zoteroKey !== "string") return null;
+  const holder = await db.source.findFirst({
+    where: { zoteroKey: values.zoteroKey, ...(ownId === undefined ? {} : { id: { not: ownId } }) },
+    select: { id: true, key: true, title: true },
+  });
+  return holder ? `Source ${holder.id} ("${holder.title}", key ${holder.key}) already holds the Zotero key ${values.zoteroKey}. Use that source, or give this one another key.` : null;
+}
+
 /**
  * Rule 22 for a merge of sources: a merge moves the loser's creators to the survivor, so it adds
  * creators to the survivor and takes them from the loser. Refused when either source is linked

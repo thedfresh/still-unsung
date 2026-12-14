@@ -99,8 +99,8 @@ export const SYSTEM_FIELDS = new Set(["id", "rev", "createdAt", "updatedAt", "le
 
 /**
  * Fields the agent never sets, per type: the schema's `AGENT-READ-ONLY` marks (HSA-269). A
- * Source's Zotero link and cache belong to the Zotero sync and to the admin, who sets the key
- * (item 108). A Show's `legacyData` is the private archive of the old site (item 120): only the
+ * Source's Zotero cache (`zoteroData`, `syncedAt`) belongs to the Zotero sync. The key is not
+ * on the list: the admin or an agent sets it through a preview (items 108, 184). A Show's `legacyData` is the private archive of the old site (item 120): only the
  * import writes it. The tools refuse them on create and update.
  */
 export const AGENT_FORBIDDEN_FIELDS = AGENT_READ_ONLY_FIELDS;
