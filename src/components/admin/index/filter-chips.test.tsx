@@ -36,6 +36,7 @@ const band = (value: string): FilterChip => ({
   ],
   tint: "band-comfort bg-band-bg",
   clearHref: "/list?cleared=band",
+  dashed: true,
 });
 const toggle = (on: boolean): FilterChip => ({ kind: "toggle", key: "todo", label: "Words not done", on, href: on ? "/list" : "/list?todo=1", tint: "bg-kind-words-tint" });
 
@@ -75,5 +76,9 @@ describe("FilterChips", () => {
     cleanup();
     render(<FilterChips title="Shows" chips={[band("")]} summary="" />);
     expect(screen.getByRole("combobox", { name: "Band" }).className).toContain("border-dashed");
+    cleanup();
+    // A tinted choice that is not dashed (the year) stays raised until a value is chosen.
+    render(<FilterChips title="Shows" chips={[{ ...band(""), dashed: false } as FilterChip]} summary="" />);
+    expect(screen.getByRole("combobox", { name: "Band" }).className).toContain("shadow-lift");
   });
 });

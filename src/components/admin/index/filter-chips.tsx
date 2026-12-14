@@ -11,9 +11,10 @@ import { FILTER_CHIP_CLASS } from "@/components/admin/ui/styles";
  * address, so the filters stay in it.
  *
  * - A choice chip (the year): white and raised, a list of choices.
- * - A filter in force: its tint, with ✕ that clears it.
- * - A filter not in force: a dashed outline. A choice with a tint (the band) is one too until a
- *   value is chosen.
+ * - A filter in force: its tint, with ✕ that clears it. A choice with a tint and `clearHref` (the
+ *   year, the band) becomes one when a value is chosen.
+ * - A filter not in force: a dashed outline. A `dashed` choice (the band) is one too until a value
+ *   is chosen.
  */
 
 interface ChoiceChip {
@@ -26,6 +27,8 @@ interface ChoiceChip {
   /** With a value chosen, show it as a filter in force in this tint, with ✕ to `clearHref`. */
   tint?: string;
   clearHref?: string;
+  /** Draw the chip as a filter not in force (a dashed outline) until a value is chosen; else raised. */
+  dashed?: boolean;
 }
 
 interface ToggleChip {
@@ -60,7 +63,7 @@ function Choice({ chip }: { chip: ChoiceChip }) {
   const router = useRouter();
   const chosen = chip.options.find((option) => option.value === chip.value);
   if (chip.tint && chip.clearHref && chip.value !== "" && chosen) return <ActiveChip label={chosen.label} href={chip.clearHref} tint={chip.tint} />;
-  const dashed = chip.tint !== undefined;
+  const dashed = chip.dashed === true;
   return (
     <span className="relative inline-flex">
       <select

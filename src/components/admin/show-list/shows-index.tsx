@@ -49,6 +49,18 @@ const TICK_COLUMN: GridColumn = { key: "tick", label: "Tick", width: "44px" };
 /** The tint of each filter in force: the words-sung teal and the sources blue. */
 const WORDS_TINT = "border-kind-words bg-kind-words-tint text-kind-words";
 const SOURCES_TINT = "border-kind-sources bg-kind-sources-tint text-kind-sources";
+/** The year in force: white, in the ink, like the raised year chip it replaces. */
+const YEAR_TINT = "border-ink bg-paper text-ink shadow-lift";
+
+/**
+ * The years to offer: those the read returns, and the year in force even when no show of it is
+ * left (another chip can empty it), so the chip never falls back to "All years" while it filters.
+ */
+export function yearChoices(years: readonly number[], chosen: number | undefined): number[] {
+  if (chosen === undefined || years.includes(chosen)) return [...years];
+  const newestFirst = years.length > 1 && years[0] > years[years.length - 1];
+  return [...years, chosen].sort((a, b) => (newestFirst ? b - a : a - b));
+}
 
 /** Says what the list is filtered by. Each name links to its record. */
 function FilterNote({ names, direct }: { names: ShowListPaneData["list"]["filters"]; direct: boolean }) {
@@ -162,7 +174,9 @@ export function ShowsIndex() {
       key: "year",
       label: "Year",
       value: query.year === undefined ? "" : String(query.year),
-      options: [{ value: "", label: "All years", href: withParam("year", null) }, ...(list?.years ?? []).map((year) => ({ value: String(year), label: String(year), href: withParam("year", String(year)) }))],
+      options: [{ value: "", label: "All years", href: withParam("year", null) }, ...yearChoices(list?.years ?? [], query.year).map((year) => ({ value: String(year), label: String(year), href: withParam("year", String(year)) }))],
+      tint: YEAR_TINT,
+      clearHref: withParam("year", null),
     },
     {
       kind: "choice",
@@ -172,6 +186,7 @@ export function ShowsIndex() {
       options: [{ value: "", label: "Any band", href: withParam("group", null) }, ...BAND_GROUPS.map((group) => ({ value: group, label: BAND_GROUP_LABELS[group], href: withParam("group", group) }))],
       tint: query.group ? `${groupThemeClass(query.group)} border-band-border bg-band-bg text-band-ink` : "",
       clearHref: withParam("group", null),
+      dashed: true,
     },
     toggle("wordsNotDone", "Words not done", query.wordsNotDone === "1", WORDS_TINT),
     toggle("noSource", "No source", query.noSource === "1", SOURCES_TINT),

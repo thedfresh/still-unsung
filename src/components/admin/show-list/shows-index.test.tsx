@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gridTemplate } from "@/components/admin/index/index-grid";
 import type { ShowListPaneData } from "@/lib/data/shows/list-pane";
-import { SHOW_COLUMNS, ShowsIndex } from "./shows-index";
+import { SHOW_COLUMNS, ShowsIndex, yearChoices } from "./shows-index";
 
 // HSA-439, HSA-404, HSA-502 and HSA-530: the full-width Shows index. One grid of shows with one
 // template, the filter chips (year, band, "Words not done", "No source") and the count; the filters
@@ -167,16 +167,33 @@ describe("ShowsIndex", () => {
     expect(chip.className).toContain("band-roadhog");
   });
 
+  it("shows the year in force as a chip with ✕, kept when another chip leaves it no shows", async () => {
+    address = "q=1980&page=2&year=1981&noSource=1";
+    data!.list.years = [1979, 1980];
+    await shown();
+    const chip = screen.getByRole("link", { name: "Clear the filter: 1981" });
+    expect(chip.getAttribute("href")).toBe("/admin/shows?q=1980&noSource=1");
+    expect(chip.textContent).toContain("✕");
+    expect(screen.queryByRole("combobox", { name: "Year" })).toBeNull();
+  });
+
+  it("adds the year in force to the years of the read, in their order", () => {
+    expect(yearChoices([1979, 1982], 1981)).toEqual([1979, 1981, 1982]);
+    expect(yearChoices([1982, 1979], 1981)).toEqual([1982, 1981, 1979]);
+    expect(yearChoices([1979, 1980], 1980)).toEqual([1979, 1980]);
+    expect(yearChoices([], 1981)).toEqual([1981]);
+    expect(yearChoices([1979], undefined)).toEqual([1979]);
+  });
+
   it("offers each year the read returns as a choice, and keeps the band", async () => {
-    address = "group=comfort&year=1980";
+    address = "group=comfort";
     await shown();
     const year = screen.getByRole("combobox", { name: "Year" }) as HTMLSelectElement;
     expect([...year.options].map((option) => option.textContent)).toEqual(["All years", "1979", "1980"]);
-    expect(year.value).toBe("1980");
+    expect(year.value).toBe("");
+    expect(year.className).not.toContain("border-dashed");
     fireEvent.change(year, { target: { value: "1979" } });
     expect(push).toHaveBeenLastCalledWith("/admin/shows?group=comfort&year=1979", { scroll: false });
-    fireEvent.change(year, { target: { value: "" } });
-    expect(push).toHaveBeenLastCalledWith("/admin/shows?group=comfort", { scroll: false });
   });
 
   it("sets \"Words not done\" and \"No source\" from dashed chips, and clears each with its ✕", async () => {
