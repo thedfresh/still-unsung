@@ -424,8 +424,9 @@ Every admin edit goes through the same save as an agent edit.
   sideways scroll. The panel's fields sit in open `Card`s (`Section` in the frame), each label
   above its field, and each card's strip is tinted by kind of information. No closed groups, no
   one-line summaries, no labels-left grid outside `src/components/admin/show-editor/`. The panel
-  body is the one scroll; its header and the save bar at its foot stay. History opens from the ⋯
-  menu. (test: `src/components/admin/work-editor/work-editor.test.tsx`,
+  body is the one scroll; its header and the save bar at its foot stay. The save bar there wraps
+  onto a second line when the panel is narrow. A card never clips its content, so a row's menu
+  opens past the card's edge. History opens from the ⋯ menu. (test: `src/components/admin/work-editor/work-editor.test.tsx`,
   `tests/e2e/admin-record-shell.spec.ts`)
 - The show editor keeps its `RecordGroup`s until HSA-533. Each group there starts as a one-line
   summary, with labels left of the fields. A save refusal opens the group that holds the refused
