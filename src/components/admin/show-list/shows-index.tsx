@@ -140,7 +140,7 @@ export function ShowsIndex() {
           ) : (
             <ul className="flex flex-col border-t border-line">
               {list.rows.map((show) => (
-                <IndexRow key={show.id} id={show.id} current={show.id === at} stripe={show.stripe}>
+                <IndexRow key={show.id} id={show.id} current={show.id === at} stripe={`${show.theme} band-stripe`}>
                   {switching ? (
                     <label className="flex min-h-11 items-center gap-2 text-small font-semibold">
                       <input type="checkbox" name="show" value={show.id} form={SWITCH_FORM_ID} className="size-6" />

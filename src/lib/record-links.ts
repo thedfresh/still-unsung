@@ -59,6 +59,10 @@ export interface ShowsFilter {
   group?: BandGroup;
   /** Only the shows of one year, the Shows index's year links (HSA-502). */
   year?: number;
+  /** Only the shows with a segment whose words are still to do, the "Words not done" chip (HSA-530). */
+  wordsNotDone?: boolean;
+  /** Only the shows with no citation on the show or its parts, the "No source" chip (HSA-530). */
+  noSource?: boolean;
 }
 
 /** The admin shows list with a filter set. This is where a count of shows links to. */
@@ -73,6 +77,8 @@ export function showsListHref(filter: ShowsFilter): string {
   if (filter.status !== undefined) query.set("status", filter.status);
   if (filter.group !== undefined) query.set("group", filter.group);
   if (filter.year !== undefined) query.set("year", String(filter.year));
+  if (filter.wordsNotDone) query.set("wordsNotDone", "1");
+  if (filter.noSource) query.set("noSource", "1");
   const text = query.toString();
   return text ? `/admin/shows?${text}` : "/admin/shows";
 }

@@ -60,13 +60,14 @@ describe("the Shows index (HSA-502)", () => {
     expect((await listShows("", 1, db, "oldest", { group: "roadhog" })).years).toEqual([1979]);
   });
 
-  it("gives each row its band stripe and only the tags of what differs", async () => {
+  it("gives each row its band theme and only the tags of what differs", async () => {
     const rows = new Map((await listShows("", 1, db)).rows.map((row) => [row.id, row]));
-    expect(rows.get(shows.roadhog)!.stripe).toBe("band-roadhog band-stripe");
-    expect(rows.get(shows.guest)!.stripe).toBe("band-guest-appearances band-stripe");
-    expect(rows.get(shows.noDay)!.stripe).toBe("band-ad-hoc band-stripe");
-    expect(rows.get(shows.noDay)!.tags.map((tag) => tag.word)).toEqual(["day not known", "no setlist", "not public"]);
-    expect(rows.get(shows.roadhog)!.tags.map((tag) => tag.word)).toEqual(["no setlist"]);
+    expect(rows.get(shows.roadhog)!.theme).toBe("band-roadhog");
+    expect(rows.get(shows.guest)!.theme).toBe("band-guest-appearances");
+    expect(rows.get(shows.noDay)!.theme).toBe("band-ad-hoc");
+    expect(rows.get(shows.noDay)!.tags.map((tag) => tag.word)).toEqual(["day not known", "not public"]);
+    expect(rows.get(shows.roadhog)!.tags).toEqual([]);
+    expect(rows.get(shows.roadhog)!.segmentCount).toBe(0);
   });
 
   // Last: it adds a show that the tests above do not expect.

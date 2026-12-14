@@ -2,15 +2,17 @@ import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { bandGroup, type BandGroup } from "@/lib/band-group";
-import { bandStripeClass } from "@/lib/band-theme";
+import { bandThemeClass } from "@/lib/band-theme";
 import { orderedShowIds, orderedShowYears, showsInYearWhere } from "@/lib/data/order";
 import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
+import { showWordsNotDoneWhere, showWordsProgress, type WordsProgress } from "@/lib/data/progress";
 import { hiddenWhere, publicMarkOf } from "@/lib/data/visibility";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
-import { shortDate, showIndexTags, type IndexTag } from "@/lib/data/wording";
+import { shortDate, showIndexTags, timeText, type IndexTag } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
 import { DEFAULT_SHOW_SORT, type ShowSort } from "@/lib/validation/shows";
 import { chosenPlaceName } from "@/lib/data/labels";
+import { showCitationCounts, showNoSourceWhere } from "./cited";
 import { JOIN, LATEST_PLACE_NAME } from "./review-queries";
 
 export const SHOWS_PER_PAGE = 50;
@@ -18,6 +20,8 @@ export const SHOWS_PER_PAGE = 50;
 export interface ShowListRow {
   id: number;
   date: string;
+  /** The time label or the confirmed time ("Early", "8 PM"), or null (`timeText`). */
+  time: string | null;
   placeName: string | null;
   band: string | null;
   showType: string;
@@ -25,8 +29,12 @@ export interface ShowListRow {
   segmentCount: number;
   placeId: number | null;
   bandId: number | null;
-  /** The row's band colour classes (`bandStripeClass`): the 4 px bar of the show's band group. */
-  stripe: string;
+  /** The band theme class (`bandThemeClass`): the colour of the band dot and of the row last opened. */
+  theme: string;
+  /** Words sung, documented: "N of M" segments, by the progress module (`showWordsProgress`). */
+  words: WordsProgress;
+  /** The citations on the show and on its parts (`showCitationCounts`). */
+  citations: number;
   /** What differs from a usual show, in words (`showIndexTags`); empty for a usual show. */
   tags: IndexTag[];
   /** The public page of the show, or null when it has none (no slug, or the show is private). */
@@ -89,6 +97,8 @@ async function filterWhere(filter: ShowsFilter, db: PrismaClient): Promise<Prism
   if (filter.notPublic) and.push(hiddenWhere("show"));
   if (filter.status !== undefined) and.push({ status: filter.status });
   if (filter.group !== undefined) and.push(await groupWhere(filter.group, db));
+  if (filter.wordsNotDone) and.push(showWordsNotDoneWhere());
+  if (filter.noSource) and.push(showNoSourceWhere());
   return and.length > 0 ? { AND: and } : {};
 }
 
@@ -144,7 +154,8 @@ async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowL
 /**
  * One page of shows in the one show order, oldest first by default (HSA-502). A plain query: no
  * trigram index work yet. A fixed number of queries (the order, the years, the shows, the sets with
- * their segment counts, the band groups when a chip is on), whatever the page holds.
+ * their segment counts, the words documented, the citations, the band groups when a chip is on),
+ * whatever the page holds.
  */
 export async function listShows(
   query: string,
@@ -169,6 +180,9 @@ export async function listShows(
       dateDay: true,
       dateAsWritten: true,
       dateCertainty: true,
+      timeLabel: true,
+      scheduledTime: true,
+      scheduledTimeCertainty: true,
       status: true,
       slug: true,
       entity: { select: { isPublic: true } },
@@ -181,10 +195,11 @@ export async function listShows(
   });
   const byId = new Map(found.map((show) => [show.id, show]));
   const shows = pageIds.map((id) => byId.get(id)!);
-  const sets = await db.set.findMany({
-    where: { showId: { in: shows.map((show) => show.id) } },
-    select: { showId: true, _count: { select: { segments: true } } },
-  });
+  const [sets, words, citations] = await Promise.all([
+    db.set.findMany({ where: { showId: { in: pageIds } }, select: { showId: true, _count: { select: { segments: true } } } }),
+    showWordsProgress(db, pageIds),
+    showCitationCounts(db, pageIds),
+  ]);
   const counts = new Map<number, { sets: number; segments: number }>();
   for (const set of sets) {
     const entry = counts.get(set.showId) ?? { sets: 0, segments: 0 };
@@ -196,6 +211,7 @@ export async function listShows(
     return {
       id: show.id,
       date: shortDate(show),
+      time: timeText(show),
       placeName: chosenPlaceName(show),
       band: show.band?.name ?? null,
       placeId: show.placeId,
@@ -203,13 +219,14 @@ export async function listShows(
       showType: show.showType.name,
       setCount: counts.get(show.id)?.sets ?? 0,
       segmentCount,
-      // The admin shows the show's own band, public or not, so the stripe follows the band named in the row.
-      stripe: bandStripeClass(show.band),
+      // The admin shows the show's own band, public or not, so the colour follows the band named in the row.
+      theme: bandThemeClass(show.band),
+      words: words.get(show.id) ?? { done: 0, of: 0 },
+      citations: citations.get(show.id) ?? 0,
       tags: showIndexTags({
         dayUnknown: show.dateYear !== null && show.dateDay === null,
         dateCertainty: show.dateCertainty,
         status: show.status,
-        segmentCount,
         hidden: !shown,
       }),
       publicHref: shown ? publicHref("Show", show.slug) : null,

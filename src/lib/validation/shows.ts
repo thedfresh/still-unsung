@@ -35,6 +35,10 @@ export const showListParamsSchema = z.object({
   notPublic: z.enum(["1"]).optional().catch(undefined),
   /** Only the shows with this status (HSA-404). An unknown value is ignored. */
   status: z.enum(SHOW_STATUS_VALUES).optional().catch(undefined),
+  /** Only the shows whose words are not all documented: the "Words not done" chip (HSA-530). */
+  wordsNotDone: z.enum(["1"]).optional().catch(undefined),
+  /** Only the shows with no citation on the show or its parts: the "No source" chip (HSA-530). */
+  noSource: z.enum(["1"]).optional().catch(undefined),
   /** The change that deleted a show (HSA-393): the list says what went, with an Undo link. */
   deleted: idSchema.optional().catch(undefined),
 });
@@ -53,6 +57,8 @@ export function showsFilterOf(query: ShowListParams): ShowsFilter {
     status: query.status,
     group: query.group,
     year: query.year,
+    wordsNotDone: query.wordsNotDone === "1",
+    noSource: query.noSource === "1",
   };
 }
 

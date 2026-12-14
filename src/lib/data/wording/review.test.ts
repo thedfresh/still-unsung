@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { showIndexTags, type ShowIndexFacts } from "./review";
+import { segmentCountWords, showIndexTags, type ShowIndexFacts } from "./review";
 
 // HSA-502: a row of the Shows index carries tags only for what differs from the usual show.
+// HSA-530: "no setlist" is the Segments column, not a tag.
 
-const usual: ShowIndexFacts = { dayUnknown: false, dateCertainty: "CONFIRMED", status: "TOOK_PLACE", segmentCount: 12, hidden: false };
+const usual: ShowIndexFacts = { dayUnknown: false, dateCertainty: "CONFIRMED", status: "TOOK_PLACE", hidden: false };
 
 describe("showIndexTags", () => {
   it("gives a usual show no tag", () => {
@@ -16,7 +17,6 @@ describe("showIndexTags", () => {
     [{ dateCertainty: "PROBABLE" }, "probable"],
     [{ dateCertainty: "UNKNOWN" }, "not known"],
     [{ status: "CANCELED" }, "canceled"],
-    [{ segmentCount: 0 }, "no setlist"],
   ])("tags %o as a doubt: %s", (over, word) => {
     expect(showIndexTags({ ...usual, ...over })).toEqual([{ word, tone: "doubt" }]);
   });
@@ -26,5 +26,12 @@ describe("showIndexTags", () => {
       { word: "day not known", tone: "doubt" },
       { word: "not public", tone: "notpublic" },
     ]);
+  });
+});
+
+describe("segmentCountWords", () => {
+  it("gives the number of segments, or \"no setlist\" for none", () => {
+    expect(segmentCountWords(16)).toBe("16");
+    expect(segmentCountWords(0)).toBe("no setlist");
   });
 });

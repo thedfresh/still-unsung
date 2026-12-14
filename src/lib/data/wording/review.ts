@@ -48,8 +48,15 @@ export interface ShowIndexFacts {
   dayUnknown: boolean;
   dateCertainty: string;
   status: string;
-  segmentCount: number;
   hidden: boolean;
+}
+
+/** The Segments column of the Shows index for a show with no segment (HSA-530). */
+export const NO_SETLIST_WORDS = "no setlist";
+
+/** The Segments column of the Shows index: the number of segments, or "no setlist". */
+export function segmentCountWords(segmentCount: number): string {
+  return segmentCount === 0 ? NO_SETLIST_WORDS : String(segmentCount);
 }
 
 /** A tag of an index row: its words and its state colour (doubt, or not public). */
@@ -63,15 +70,14 @@ export const NOT_PUBLIC_TAG: IndexTag = { word: "not public", tone: "notpublic" 
 
 /**
  * The tags of a row of the admin's Shows index (HSA-502): only what differs from the usual show.
- * "day not known", a doubtful date's word ("possible"), a status other than "took place", "no
- * setlist" and "not public". A usual show has none.
+ * "day not known", a doubtful date's word ("possible"), a status other than "took place" and "not
+ * public". A usual show has none. "No setlist" is in the Segments column (`segmentCountWords`).
  */
 export function showIndexTags(show: ShowIndexFacts): IndexTag[] {
   const doubts: string[] = [];
   if (show.dayUnknown) doubts.push("day not known");
   if (isDoubt(show.dateCertainty)) doubts.push(certaintyWord(show.dateCertainty).toLowerCase());
   if (show.status !== "TOOK_PLACE") doubts.push(showStatusWords(show.status));
-  if (show.segmentCount === 0) doubts.push("no setlist");
   const tags = doubts.map((word): IndexTag => ({ word, tone: "doubt" }));
   return show.hidden ? [...tags, NOT_PUBLIC_TAG] : tags;
 }
