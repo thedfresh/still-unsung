@@ -88,7 +88,7 @@ describe("get_lyrics", () => {
     const queries = counter.count();
     if (!data) throw new Error("no lyrics data");
 
-    expect(data.work).toEqual({ id: song.workId, rev: 1, title: "Test Song", displayVersionId: song.book });
+    expect(data.work).toEqual({ id: song.workId, rev: 1, title: "Test Song", displayVersionId: song.book, lyricsGroomed: false });
 
     // The versions: every field, where the words are taken from, the citation counts by aspect, what each is based on.
     const [book, sung] = data.versions;
