@@ -15,7 +15,8 @@ import { getRecord } from "@/lib/data/records";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { showHistory } from "@/lib/data/shows/edit-history";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
-import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay } from "@/lib/lyrics/draft";
+import { getLyricsData } from "@/lib/data/lyrics/read";
+import { addBasis, addVersion, draftOfLyrics, patchVersion, setDisplay, setGroomed } from "@/lib/lyrics/draft";
 import { lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-changes";
 import { LABELS_CHANGE_KEY } from "@/lib/lyrics/draft-place-changes";
 import { draftRelabels, passageDeleteRefusal, patchPassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
@@ -38,7 +39,7 @@ import { entryOfPerson, patchEntry, removeEntry, setFacts, toggleAbsent } from "
 import { newBandNamed } from "@/lib/records/new-records";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { addVocal, removeVocal, setVocalDelivery, setVocalScope } from "@/lib/shows/draft-vocals";
-import { addRendition, patchRendition, tickVariant } from "@/lib/shows/draft-lyrics";
+import { addEntry, addRendition, patchRendition, setNotHeard, tickVariant } from "@/lib/shows/draft-lyrics";
 import { workPassages } from "@/lib/data/picker";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { agentActor } from "../support/actors";
@@ -1355,5 +1356,58 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
       code: "invalid_input",
       message: (refusal as { messages: string[] }).messages.join("\n"),
     });
+  });
+
+  it("a not-heard mark and the Lyrics groomed mark save from the editors and the agent, show in history, undo and read back through MCP (HSA-529)", async () => {
+    const work = await lyricWork("Test Song");
+    const showId = await addShow({ slug: "1981-03-14", year: 1981, month: 3, day: 14 });
+    const segmentId = await addSegment(await addSet(showId, await setTypeId()), "m", { workId: work.id });
+    const entryId = (await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId, position: 1, passageId: work.v1 } })).id;
+    const adminRow = await addUser({ email: "admin@example.test", role: "ADMIN" });
+    const admin: CurrentUser = { id: adminRow.id, email: "admin@example.test", name: null, role: "ADMIN", via: "session" };
+    const marks = async () => (await db.portionEntry.findMany({ where: { segmentId }, orderBy: { position: "asc" }, select: { passageId: true, notHeard: true } })).map((e) => [e.passageId, e.notHeard]);
+
+    // The show editor: verse 1 is not heard, and the chorus is added as not heard.
+    const data = (await getShowEditData(showId))!;
+    const base = draftOfData(data);
+    const seg = `seg-${segmentId}`;
+    const doc = addEntry(setNotHeard(base, seg, `pe-${entryId}`, true), seg, { ref: `p-${work.chorus}`, label: "chorus" }, true);
+    const showEdits = buildChanges(base, doc, data.setTypes).flatMap((c) => c.edits) as unknown as Edit[];
+    const shown = await saveAdminChanges({ edits: showEdits, evidence }, async () => admin);
+    expect(shown.status).toBe("saved");
+    expect(await marks()).toEqual([[work.v1, true], [work.chorus, true]]);
+    // The editor reads them back and counts no change; the agent's get_record reads the mark.
+    const reread = (await getShowEditData(showId))!;
+    expect(reread.sets[0].segments[0].portion.map((e) => e.notHeard)).toEqual([true, true]);
+    expect(buildChanges(draftOfData(reread), draftOfData(reread), reread.setTypes)).toEqual([]);
+    expect(await getRecord("PortionEntry", { id: entryId })).toMatchObject({ notHeard: true });
+    // The change lists in the History tab, on the segment, and its undo puts verse 1 back as heard.
+    const [latest] = (await showHistory(showId, adminRow.id, { who: "all", recordId: segmentId, offset: 0 }))!.entries;
+    expect(latest).toMatchObject({ changesetId: (shown as { changesetId: number }).changesetId, applied: true });
+    expect((await undoAsAdmin(admin, latest.changesetId)).status).toBe("undone");
+    expect(await marks()).toEqual([[work.v1, false]]);
+
+    // The agent: the same mark through preview and apply.
+    await apply([{ op: "update", type: "PortionEntry", id: entryId, rev: (await db.portionEntry.findUniqueOrThrow({ where: { id: entryId } })).rev, fields: { notHeard: true } }]);
+    expect(await marks()).toEqual([[work.v1, true]]);
+
+    // The lyric page: Lyrics groomed saves, reads back in get_lyrics and the agent's get_record, lists in history and undoes.
+    const lyrics = (await getLyricsEditData(work.id))!;
+    expect(lyrics.lyricsGroomed).toBe(false);
+    const lyricBase = draftOfLyrics(lyrics);
+    const labels = { evidenceKinds: lyrics.evidenceKinds, referenceKinds: lyrics.referenceKinds };
+    const groomed = await saveAdminChanges({ edits: lyricsEdits(lyricsChanges(lyricBase, setGroomed(lyricBase, true), labels)), evidence }, async () => admin);
+    expect(groomed.status).toBe("saved");
+    expect((await getLyricsData(work.id, db))!.work.lyricsGroomed).toBe(true);
+    expect(await getRecord("Work", { id: work.id })).toMatchObject({ lyricsGroomed: true });
+    const after = (await getLyricsEditData(work.id))!;
+    expect(after.lyricsGroomed).toBe(true);
+    expect(after.history[0].changesetId).toBe((groomed as { changesetId: number }).changesetId);
+    expect(lyricsChanges(draftOfLyrics(after), draftOfLyrics(after), labels)).toEqual([]);
+    expect((await undoAsAdmin(admin, (groomed as { changesetId: number }).changesetId)).status).toBe("undone");
+    expect((await db.work.findUniqueOrThrow({ where: { id: work.id } })).lyricsGroomed).toBe(false);
+    // The agent sets it the same way.
+    await apply([{ op: "update", type: "Work", id: work.id, rev: (await db.work.findUniqueOrThrow({ where: { id: work.id } })).rev, fields: { lyricsGroomed: true } }]);
+    expect((await getLyricsEditData(work.id))!.lyricsGroomed).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBasis, addVersion, basisChoices, deleteRefusal, draftOfLyrics, patchPanel, patchVersion, removeBasis, removeVersion, restoreVersion, setDisplay, type LyricsEditData } from "./draft";
+import { addBasis, addVersion, basisChoices, deleteRefusal, draftOfLyrics, patchPanel, patchVersion, removeBasis, removeVersion, restoreVersion, setDisplay, setGroomed, type LyricsEditData } from "./draft";
 import { storedVersion } from "./test-objects";
 import { changeProblems, DISPLAY_CHANGE_KEY, lyricsChanges, lyricsEdits } from "./draft-changes";
 
@@ -17,6 +17,7 @@ function data(): LyricsEditData {
     workRev: 4,
     title: "Test Song",
     displayVersionId: 20,
+    lyricsGroomed: false,
     versions: [stored(20, "book words", { wordsFrom: "BOOK", wordsSource: { id: 5, label: "Test Book" }, wordsPlace: "p. 12" }), stored(21, "sung words", { basedOn: [{ id: 30, rev: 2, basedOnId: 20 }] })],
     passages: [],
     variants: [],
@@ -95,6 +96,21 @@ describe("lyricsChanges", () => {
     );
     expect(changes[1]).toMatchObject({ needs: [made.key], edits: [{ op: "update", type: "Work", id: 10, rev: 4, fields: { displayVersionId: { ref: made.key } } }] });
     expect(changes[1].lines).toEqual([{ field: "Shown by default", before: "book words", after: "Test words" }]);
+  });
+
+  it("saves the Lyrics groomed mark (item 192) in the same update of the work as the default; set back, it is no change", () => {
+    const base = draftOfLyrics(data());
+    expect(base.lyricsGroomed).toBe(false);
+    const groomed = setGroomed(base, true);
+    const alone = lyricsChanges(base, groomed, labels);
+    expect(alone).toEqual([expect.objectContaining({ key: DISPLAY_CHANGE_KEY, title: "Lyrics groomed", lines: [{ field: "Lyrics groomed", before: "No", after: "Yes" }] })]);
+    expect(lyricsEdits(alone)).toEqual([{ op: "update", type: "Work", id: 10, rev: 4, fields: { lyricsGroomed: true } }]);
+    // With a new default: one update of the work, so its rev is checked once.
+    const both = lyricsEdits(lyricsChanges(base, setDisplay(groomed, "ver-21"), labels));
+    expect(both).toEqual([{ op: "update", type: "Work", id: 10, rev: 4, fields: { displayVersionId: 21, lyricsGroomed: true } }]);
+    expect(lyricsChanges(base, setGroomed(groomed, false), labels)).toEqual([]);
+    // A draft kept before the mark existed has none: no change.
+    expect(lyricsChanges(base, { ...base, lyricsGroomed: undefined }, labels)).toEqual([]);
   });
 
   it("updates only the facts that changed; set back, it is no change", () => {

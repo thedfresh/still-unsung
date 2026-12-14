@@ -581,6 +581,9 @@ model PortionEntry {
   position  Int
   passageId Int
   passage   Passage @relation(fields: [passageId], references: [id], onDelete: Restrict)
+  /// Item 190: the passage was sung (it is in the portion), but the recording does not let you
+  /// hear it (the tape starts late, a gap). It still reads as sung.
+  notHeard  Boolean @default(false)
 
   rev       Int      @default(1)
   createdAt DateTime @default(now())
@@ -993,6 +996,9 @@ model Work {
   /// Items 26, 76: the reference version for display (a display choice, not a fact).
   displayVersionId Int?     @unique
   displayVersion   Version? @relation("WorkDisplayVersion", fields: [displayVersionId], references: [id], onDelete: Restrict)
+  /// Item 192: the curator says the song's lyrics (versions and passages) are checked. Set only
+  /// by the curator, never worked out from the data.
+  lyricsGroomed    Boolean  @default(false)
 
   slug      String?  @unique
   legacyId  String?

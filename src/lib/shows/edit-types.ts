@@ -101,6 +101,8 @@ export interface EditPortionEntry extends Partial<PanelFields> {
   rev: number;
   position: number;
   passage: EditChoice;
+  /** Item 190: sung, but the recording does not let you hear it. */
+  notHeard: boolean;
 }
 
 /** HSA-372: one variant a row ticks (`SegmentVariant`): a variant of the row's words version (rule 28). */
@@ -139,7 +141,7 @@ export interface EditRendition extends Partial<PanelFields> {
  * (`SegmentVariant`) and its renditions. The agent's `get_record` gives them; private wording too.
  */
 export interface SegmentLyricRecords {
-  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: string }>;
+  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: string; notHeard: boolean }>;
   variants: Array<{ id: number; rev: number; variantId: number; variant: string }>;
   renditions: Array<{
     id: number;

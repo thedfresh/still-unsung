@@ -31,6 +31,8 @@ export interface DraftPortionEntry extends Partial<PanelFields> {
   /** The stored position; 0 for a new entry. The save numbers the entries (`uniquePositions`). */
   position: number;
   passage: LyricPassage;
+  /** Item 190: sung, but the recording does not let you hear it. A draft kept before HSA-529 has none: heard. */
+  notHeard?: boolean;
   /** A stored entry the curator removed: the passage was left out. It stays in the list until the draft saves. */
   removed: boolean;
 }
@@ -98,7 +100,7 @@ export const storedPassage = (passage: EditChoice): LyricPassage => ({ ref: `p-$
 export function lyricsOfSegment(segment: Pick<EditSegment, "portion" | "variantTicks" | "renditions">): SegmentLyricsDraft {
   const entryKey = (id: number | null) => (id === null || !segment.portion.some((entry) => entry.id === id) ? null : `pe-${id}`);
   return {
-    portion: segment.portion.map((entry) => ({ key: `pe-${entry.id}`, id: entry.id, rev: entry.rev, position: entry.position, passage: storedPassage(entry.passage), removed: false, pageText: entry.pageText, publicMark: entry.publicMark })),
+    portion: segment.portion.map((entry) => ({ key: `pe-${entry.id}`, id: entry.id, rev: entry.rev, position: entry.position, passage: storedPassage(entry.passage), notHeard: entry.notHeard, removed: false, pageText: entry.pageText, publicMark: entry.publicMark })),
     ticks: segment.variantTicks.map((tick) => ({ key: `tick-${tick.id}`, id: tick.id, rev: tick.rev, variant: tick.variant, removed: false })),
     renditions: segment.renditions.map((r) => ({
       key: `rd-${r.id}`,
@@ -169,11 +171,15 @@ export function tickVariant(doc: DraftDoc, segmentKey: string, variant: EditChoi
 
 // --- Passages covered ---
 
-/** Add a passage of the work at the end of the passages covered. */
-export function addEntry(doc: DraftDoc, segmentKey: string, passage: LyricPassage): DraftDoc {
+/** Add a passage of the work at the end of the passages covered: sung, or sung but not heard (item 190). */
+export function addEntry(doc: DraftDoc, segmentKey: string, passage: LyricPassage, notHeard = false): DraftDoc {
   const { key, seq } = newKey(doc, "pe");
-  return withLyrics({ ...doc, seq }, segmentKey, (l) => ({ ...l, portion: [...l.portion, { key, id: null, rev: 0, position: 0, passage, removed: false }] }));
+  return withLyrics({ ...doc, seq }, segmentKey, (l) => ({ ...l, portion: [...l.portion, { key, id: null, rev: 0, position: 0, passage, notHeard, removed: false }] }));
 }
+
+/** Mark a passage covered as not heard (item 190), or as heard again. */
+export const setNotHeard = (doc: DraftDoc, segmentKey: string, entryKey: string, notHeard: boolean): DraftDoc =>
+  withLyrics(doc, segmentKey, (l) => ({ ...l, portion: l.portion.map((e) => (e.key === entryKey ? { ...e, notHeard } : e)) }));
 
 /** "Fill in from the words version": each place's passage, in order, while the list is empty. */
 export function fillFromVersion(doc: DraftDoc, segmentKey: string, places: readonly EditChoice[]): DraftDoc {

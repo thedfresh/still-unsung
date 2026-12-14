@@ -14,7 +14,7 @@ export function registerLyricsTools(server: McpServer, run: (work: () => Promise
     "get_lyrics",
     {
       description:
-        'Read a work\'s whole lyric state in one call, before any lyric grooming. It gives the work with displayVersionId (the standard version); its versions with every field, where the words are taken from (wordsFrom, wordsSource, wordsPlace: the page), citationCounts by aspect, basedOn, the places in order (passage, wording, startsStanza) and the variants (their passages, and usedAt: the rows that tick each, by show date, with the tick\'s id and rev; "used at no show" when none); its passages with "used" counts (places, variants, rows, renditions, singers, credits); and the renditions of its rows, by show date. Every record has the id and rev an update or delete takes. Private wording is included.',
+        'Read a work\'s whole lyric state in one call, before any lyric grooming. It gives the work with displayVersionId (the standard version) and lyricsGroomed (the curator\'s mark that the lyrics are done: set it only when the user says so); its versions with every field, where the words are taken from (wordsFrom, wordsSource, wordsPlace: the page), citationCounts by aspect, basedOn, the places in order (passage, wording, startsStanza) and the variants (their passages, and usedAt: the rows that tick each, by show date, with the tick\'s id and rev; "used at no show" when none); its passages with "used" counts (places, variants, rows, renditions, singers, credits); and the renditions of its rows, by show date. Every record has the id and rev an update or delete takes. Private wording is included.',
       inputSchema: { workId: z.number().int().positive() },
     },
     ({ workId }) =>

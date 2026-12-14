@@ -17,7 +17,7 @@ export const RENDITION_FIELDS = {
 } as const;
 
 /** The columns of a passage covered that the editor and the agent both read, with the passage's label (HSA-394: one select). */
-const PORTION_FIELDS = { id: true, rev: true, position: true, passageId: true, passage: { select: { label: true } } } as const;
+const PORTION_FIELDS = { id: true, rev: true, position: true, passageId: true, notHeard: true, passage: { select: { label: true } } } as const;
 
 /** The columns of a segment that the show editor reads: one query for every segment of the show. */
 export const SEGMENT_SELECT = {
@@ -99,7 +99,7 @@ export type SegmentRow = {
   wordsAsHeard: string | null;
   transcribedBy: Named;
   wordsPublic: boolean;
-  portion: Array<{ id: number; rev: number; position: number; passageId: number; passage: { label: string }; entity?: Parameters<typeof panelFieldsOf>[0] }>;
+  portion: Array<{ id: number; rev: number; position: number; passageId: number; notHeard: boolean; passage: { label: string }; entity?: Parameters<typeof panelFieldsOf>[0] }>;
   renditions: RenditionRow[];
   vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null; entity?: Parameters<typeof panelFieldsOf>[0] }>;
   variants: Array<{ id: number; rev: number; variantId: number; variant: { name: string } }>;
@@ -224,7 +224,7 @@ export function orderSegments(rows: SegmentRow[], lineups: ReadonlyMap<number, E
     details: detailsOf(row),
     lineup: lineups.get(row.id) ?? [],
     vocals: row.vocals.map(vocalOf),
-    portion: row.portion.map((p) => ({ id: p.id, rev: p.rev, position: p.position, passage: { id: p.passageId, label: p.passage.label }, ...(p.entity ? panelFieldsOf(p.entity) : {}) })),
+    portion: row.portion.map((p) => ({ id: p.id, rev: p.rev, position: p.position, passage: { id: p.passageId, label: p.passage.label }, notHeard: p.notHeard, ...(p.entity ? panelFieldsOf(p.entity) : {}) })),
     variantTicks: row.variants.map((tick) => ({ id: tick.id, rev: tick.rev, variant: { id: tick.variantId, label: tick.variant.name } })),
     renditions: row.renditions.map(renditionOf),
     attached: row.attached ?? [],

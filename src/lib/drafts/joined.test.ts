@@ -22,6 +22,7 @@ function lyricsData(): LyricsEditData {
     workRev: 2,
     title: "Song",
     displayVersionId: 20,
+    lyricsGroomed: false,
     versions: [storedVersion(20, "book words")],
     passages: [],
     variants: [storedVariant(50, 20, "Test change")],

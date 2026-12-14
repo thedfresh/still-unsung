@@ -184,6 +184,7 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     title: lyrics.work.title,
     publicHref: page && panelFieldsOf(page.entity).publicMark ? publicHref("Work", page.slug) : null,
     displayVersionId: lyrics.work.displayVersionId,
+    lyricsGroomed: lyrics.work.lyricsGroomed,
     versions,
     passages: fixed.map((passage) => ({
       id: passage.id,

@@ -36,6 +36,7 @@ function data(): LyricsEditData {
     workRev: 4,
     title: "Test Song",
     displayVersionId: 20,
+    lyricsGroomed: false,
     versions: [storedVersion(20, "book words", { places: [place(101, 1, 1), place(102, 2, 2)] }), storedVersion(21, "sung words"), storedVersion(22, "the tune", { versionOf: "TUNE" })],
     passages: [passage(1, "verse 1"), passage(2, "verse 2"), passage(3, "verse 3")],
     variants: [

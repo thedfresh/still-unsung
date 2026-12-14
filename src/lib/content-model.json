@@ -844,6 +844,13 @@
      "hasDefault": false,
      "fk": "Passage"
     },
+    "notHeard": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
+    },
     "rev": {
      "type": "Int",
      "required": true,
@@ -1991,6 +1998,13 @@
      "list": false,
      "hasDefault": false,
      "fk": "Version"
+    },
+    "lyricsGroomed": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
     },
     "slug": {
      "type": "String",

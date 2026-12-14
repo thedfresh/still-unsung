@@ -1,5 +1,5 @@
 import { diffLines, word, wordsLine, type Change, type ChangeLine, type Edit } from "@/lib/changes/draft-change";
-import { NEW_PASSAGE_NEEDS_WORK, PASSAGE_CHANGE_OPTIONS, passageLabelClashWords, RENDITION_NEEDS_DESCRIPTION, roleWords, whichTimeWords } from "@/lib/data/wording/passages";
+import { coveredWords, NEW_PASSAGE_NEEDS_WORK,PASSAGE_CHANGE_OPTIONS, passageLabelClashWords, RENDITION_NEEDS_DESCRIPTION, roleWords, whichTimeWords } from "@/lib/data/wording/passages";
 import { uniquePositions } from "@/lib/order/list-positions";
 import { orNull, same } from "@/lib/records/edit-values";
 import type { DraftDoc, DraftSegment } from "./draft";
@@ -118,8 +118,10 @@ function entryChanges({ lyrics, was, where, parent, needs }: RowContext): Change
   return live.flatMap((entry, i): Change[] => {
     const title = `Passage covered ${i + 1} of ${where}: ${entry.passage.label}`;
     if (entry.id === null) {
-      const edit: Edit = { op: "create", type: "PortionEntry", ref: entry.key, fields: { ...parent, position: positions.get(entry.key), passageId: passageValue(entry.passage) } };
-      const lines = [{ field: "Passage", before: null, after: entry.passage.label }, { field: "Place in the order", before: null, after: String(i + 1) }];
+      // Item 190: a new entry is heard unless marked, so only the mark is written.
+      const marked = entry.notHeard === true;
+      const edit: Edit = { op: "create", type: "PortionEntry", ref: entry.key, fields: { ...parent, position: positions.get(entry.key), passageId: passageValue(entry.passage), ...(marked ? { notHeard: true } : {}) } };
+      const lines = [{ field: "Passage", before: null, after: entry.passage.label }, { field: "Place in the order", before: null, after: String(i + 1) }, ...(marked ? [{ field: "Words sung", before: null, after: coveredWords(true) }] : [])];
       return [{ key: entry.key, kind: "new", title, lines, edits: [edit], needs: [...needs, ...passageNeeds(entry.passage)] }];
     }
     const old = baseOf.get(entry.key);
@@ -127,8 +129,11 @@ function entryChanges({ lyrics, was, where, parent, needs }: RowContext): Change
     const page = pageUpdate(old, entry);
     const fields: Record<string, unknown> = { ...page.fields };
     if (positions.get(entry.key) !== old.position) fields.position = positions.get(entry.key);
+    const [wasMarked, marked] = [old.notHeard === true, entry.notHeard === true];
+    if (marked !== wasMarked) fields.notHeard = marked;
     if (Object.keys(fields).length === 0) return [];
-    const lines = [...diffLines([["Place in the order", String(wasIndex.get(entry.key) ?? ""), String(i + 1)]]), ...page.lines];
+    const order: [string, string | null, string | null] = ["Place in the order", String(wasIndex.get(entry.key) ?? ""), String(i + 1)];
+    const lines = [...diffLines([order, ["Words sung", coveredWords(wasMarked), coveredWords(marked)]]), ...page.lines];
     return [{ key: entry.key, kind: "changed", title, lines, edits: [{ op: "update", type: "PortionEntry", id: entry.id, rev: old.rev, fields }], needs: [] }];
   });
 }
