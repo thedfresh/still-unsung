@@ -47,6 +47,8 @@
   --color-add-line: #c9bfac;
   --color-hairline: #ece5d8;
   --color-panel: #faf8f3;
+  /* The header strip of an index grid (HSA-530): the column names on a pale sand. */
+  --color-index-head: #f6f2ea;
   /* The heading strip of a detail card, by kind of information: a pale tint and its ink. */
   --color-kind-played: #4a6617;
   --color-kind-played-tint: #eaf2dd;
