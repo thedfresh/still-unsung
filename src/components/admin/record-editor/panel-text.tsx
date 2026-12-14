@@ -26,6 +26,43 @@ export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelPr
   );
 }
 
+/** Who sees the record, as the page text card's strip says it: "Public ▾". */
+function PublicChoice({ noun, value, onChange }: { noun: string; value: boolean; onChange: (publicMark: boolean) => void }) {
+  return (
+    <label className="inline-flex items-center gap-1">
+      <span className="sr-only">Who sees this {noun}</span>
+      <select value={value ? "public" : "private"} onChange={(event) => onChange(event.target.value === "public")} className="min-h-9 cursor-pointer rounded-control border-0 bg-transparent py-0 pl-1 pr-6 font-medium text-inherit">
+        <option value="public">Public</option>
+        <option value="private">Not public</option>
+      </select>
+    </label>
+  );
+}
+
+/**
+ * The page text as the largest card of a panel (HSA-536): the sand strip with who sees the record
+ * ("Public ▾"), then the short toolbar over the one text editor, with `[[` links.
+ */
+export function PageTextCard<D extends PanelDraft>({ draft, update, noun }: PanelProps<D> & { noun: string }) {
+  const setField = (patch: Partial<D["fields"]>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
+  return (
+    <Section id="page-text" title="Page text" kind="notes" note={<PublicChoice noun={noun} value={draft.fields.publicMark} onChange={(publicMark) => setField({ publicMark } as Partial<D["fields"]>)} />}>
+      <TextEditor toolbar label="Page text" rows={12} hint={`${PAGE_TEXT_HINT} Type [[ to link a show, song or person.`} value={draft.fields.pageText} onChange={(pageText) => setField({ pageText } as Partial<D["fields"]>)} />
+    </Section>
+  );
+}
+
+/** The record's notes and mentions, as one of the small cards under the page text (HSA-536). */
+export function NotesCard<D extends PanelDraft>(props: PanelProps<D>) {
+  const panel = panelProps(props);
+  return (
+    <Section id="notes" title="Notes" kind="notes" half>
+      <PanelNotes {...panel} />
+      <PanelMentions {...panel} />
+    </Section>
+  );
+}
+
 /**
  * One note of a record, or of a part of a record that has its own notes (a place's name), as a row
  * of a `RowList` (HSA-511). Notes have no order, so the ⋯ menu has only Delete: it takes the note

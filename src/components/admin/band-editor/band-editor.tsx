@@ -5,10 +5,11 @@ import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { CheckField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
-import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { Members } from "./members";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
-import { billedAtWords, privatePillWords } from "@/lib/data/wording";
+import { SourcesCard } from "@/components/admin/record-editor/panel-links";
+import { NotesCard, PageTextCard } from "@/components/admin/record-editor/panel-text";
+import { roleHead } from "@/components/admin/record-editor/role-list";
+import { CardRow } from "@/components/admin/ui/record-shell";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { TextLink } from "@/components/admin/ui/components";
 import { MembersStrip } from "./strip";
@@ -26,7 +27,6 @@ function Basics({ draft, update }: Props) {
   return (
     <Section id="fields" title="What it is" half>
       <div className={useFieldBox()}>
-        <WholeRecordCite noun="band" draft={draft} update={update} />
         <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
         <TextField label="Display name" value={fields.displayName} onChange={(displayName) => set({ displayName })} hint="Shown instead of the name when it is set. Leave it empty for none." />
@@ -96,7 +96,12 @@ function ShowsByYear({ data }: { data: BandEditData }) {
   );
 }
 
-/** The band editor, in the record shell (HSA-527), with the band's colour on its list card's header. */
+/**
+ * The band editor, in the record shell (HSA-527), with the band's colour on its list card's
+ * header. The list card lists the band's shows first, oldest first, then where else it appears
+ * (HSA-536). The panel holds the band's facts, its members, who was in the band over time, then
+ * the page text, the largest card of the text part, with the Notes and Sources cards.
+ */
 export function BandEditor(props: EditorPageProps<BandEditData>) {
   const { data } = props;
   return (
@@ -107,11 +112,9 @@ export function BandEditor(props: EditorPageProps<BandEditData>) {
       citationsOf={(draft) => [...draft.citations, ...draft.members.flatMap((row) => row.citations)]}
       peopleOf={(draft) => newPeopleOf(draft.members.filter((row) => !row.removed).map((row) => ({ id: row.personId, label: row.personLabel })))}
       head={{
-        kind: "Band",
-        name: data.name,
-        pills: [...privatePillWords(data.draft.fields.publicMark), billedAtWords(data.showCount)],
+        ...roleHead(data),
         tone: { band: data.theme },
-        aboutNote: "members, page text, sources",
+        aboutNote: "members, page text",
         type: "Band",
         noun: "band",
         listPath: "/admin/bands",
@@ -123,7 +126,11 @@ export function BandEditor(props: EditorPageProps<BandEditData>) {
           <Basics {...sections} />
           <Members {...sections} />
           <OverTime data={data} />
-          <PanelSections {...sections} />
+          <PageTextCard {...sections} noun="band" />
+          <CardRow>
+            <NotesCard {...sections} />
+            <SourcesCard {...sections} noun="band" />
+          </CardRow>
           <FactsSection data={data} record="band">
             <p>
               <TextLink href={data.showsHref}>

@@ -6,6 +6,7 @@ import type { Choice, ExternalIdRow, PanelDraft } from "@/lib/records/edit-types
 import { choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField } from "./controls";
 import type { PanelProps } from "./panel-props";
 import { countNote } from "@/lib/data/wording/record-groups";
+import { WholeRecordCite } from "./record-cite";
 
 /** What the outside-ID list needs: the rows, the systems to pick from, and the three steps on the draft. */
 export interface ExternalIdListProps {
@@ -61,19 +62,40 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
   );
 }
 
+/**
+ * The Sources card under the page text (HSA-536): the record's sources as a whole, by the cite
+ * mark, then its outside IDs.
+ */
+export function SourcesCard<D extends PanelDraft>({ noun, ...props }: PanelProps<D> & { noun: string }) {
+  return (
+    <Section id="sources" title="Sources" kind="sources" half>
+      <WholeRecordCite noun={noun} draft={props.draft} update={props.update} />
+      <h3 className="text-small font-semibold">Outside IDs</h3>
+      <OutsideIds {...props} />
+    </Section>
+  );
+}
+
+/** The outside-ID list of a record's draft. */
+function OutsideIds<D extends PanelDraft>({ draft, update, data }: PanelProps<D>) {
+  return (
+    <ExternalIdList
+      rows={draft.externalIds}
+      systems={data.linkSystems}
+      onAdd={() => update((d) => ({ ...d, externalIds: [...d.externalIds, { ...fresh("externalIds"), linkSystemId: data.linkSystems[0]?.id ?? 0, value: "" }] }))}
+      onPatch={(key, patch) => update((d) => ({ ...d, externalIds: patchRow<ExternalIdRow>(d.externalIds, key, patch) }))}
+      onRemove={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key) }))}
+      onKeep={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key, false) }))}
+    />
+  );
+}
+
 /** Outside IDs of the record. Its mentions are in the notes card, with the panel the show editor uses. */
 export function LinksSection<D extends PanelDraft>(props: PanelProps<D>) {
-  const { draft, update, data } = props;
+  const { draft } = props;
   return (
     <Section id="links" title="Outside IDs" kind="sources" note={countNote(draft.externalIds.filter((row) => !row.removed).length, "outside ID")}>
-      <ExternalIdList
-        rows={draft.externalIds}
-        systems={data.linkSystems}
-        onAdd={() => update((d) => ({ ...d, externalIds: [...d.externalIds, { ...fresh("externalIds"), linkSystemId: data.linkSystems[0]?.id ?? 0, value: "" }] }))}
-        onPatch={(key, patch) => update((d) => ({ ...d, externalIds: patchRow<ExternalIdRow>(d.externalIds, key, patch) }))}
-        onRemove={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key) }))}
-        onKeep={(key) => update((d) => ({ ...d, externalIds: dropRow(d.externalIds, key, false) }))}
-      />
+      <OutsideIds {...props} />
     </Section>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useContext, useRef } from "react";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
-import { AddRow, CheckField, DateLine, DateMore, dropRow, patchRow, Section, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, CheckField, dropRow, patchRow, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { PersonField } from "@/components/admin/record-editor/person-field";
@@ -13,8 +13,9 @@ import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types"
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
+import type { DateText } from "@/lib/records/edit-types";
 import { citationEdits } from "@/lib/records/panel-edits";
-import { memberSummaryWords } from "@/lib/data/wording";
+import { memberLineWords, memberName } from "@/lib/data/wording/bands";
 import { countNote } from "@/lib/data/wording/record-groups";
 
 interface Props {
@@ -23,83 +24,96 @@ interface Props {
   data: BandEditData;
 }
 
+/** One end of a membership: when the person joined or left, as year, month and day, each labelled with the person's name. */
+function DateEnd({ legend, verb, date, parts, onChange }: { legend: string; verb: string; date: DateText; parts: ["year" | "endYear", "month" | "endMonth", "day" | "endDay"]; onChange: (patch: Partial<DateText>) => void }) {
+  const [year, month, day] = parts;
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+      <legend className="mb-1 text-small font-semibold">{legend}</legend>
+      <div className="grid min-w-0 grid-cols-3 gap-2">
+        <TextField label={`Year ${verb}`} value={date[year]} inputMode="numeric" onChange={(value) => onChange({ [year]: value })} />
+        <TextField label={`Month ${verb}`} value={date[month]} inputMode="numeric" onChange={(value) => onChange({ [month]: value })} />
+        <TextField label={`Day ${verb}`} value={date[day]} inputMode="numeric" onChange={(value) => onChange({ [day]: value })} />
+      </div>
+    </fieldset>
+  );
+}
+
+/** The fields of an opened member, each labelled with the member's name ("When Robert Hunter joined"). */
+function MemberFields({ row, name, props, makeNew }: { row: MemberRow; name: string; props: Props; makeNew: (typed: string) => void }) {
+  const { update, data } = props;
+  const set = (patch: Partial<MemberRow>) => update((d) => ({ ...d, members: patchRow(d.members, row.key, patch) }));
+  const setDate = (patch: Partial<DateText>) => set({ date: { ...row.date, ...patch } });
+  return (
+    <>
+      <PersonField label={`Who ${name} is`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
+      <div className="grid min-w-0 gap-3 @2xl:grid-cols-2">
+        <DateEnd legend={`When ${name} joined`} verb={`${name} joined`} date={row.date} parts={["year", "month", "day"]} onChange={setDate} />
+        <DateEnd legend={`When ${name} left`} verb={`${name} left`} date={row.date} parts={["endYear", "endMonth", "endDay"]} onChange={setDate} />
+      </div>
+      <div className="grid min-w-0 items-end gap-3 @2xl:grid-cols-2">
+        <TextField label="Joined, as the source words it" value={row.date.asWritten} onChange={(asWritten) => setDate({ asWritten })} hint="For example: spring of 1977." />
+        <div className="flex min-h-11 flex-wrap items-end gap-x-4">
+          <HowSure fact={`the dates ${name} joined and left`} value={row.date.certainty} onChange={(certainty) => setDate({ certainty })} />
+          <HowSure fact={`the membership of ${name}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
+        </div>
+      </div>
+      <InstrumentChecks
+        legend="Plays"
+        choices={data.instrumentChoices}
+        picks={row.instruments}
+        stored={data.draft.members.find((m) => m.key === row.key)?.instruments ?? []}
+        suggested={row.personId === null ? [] : (data.personInstruments[row.personId] ?? [])}
+        onChange={(instruments) => set({ instruments })}
+      />
+      <CheckField label={`${name} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />
+    </>
+  );
+}
+
 /**
- * One member, in one line (HSA-449): the person, the dates, how sure the membership is and who
- * sings. The cite mark by "how sure" cites the membership: a membership is its own record, so a
- * new member has none until its save. The ⋯ opens the full date and the instruments in place.
+ * One member (HSA-536), named by the person: "Robert Hunter · vocals, guitar · 1977–1978 ›". A
+ * tap opens the fields in place, each labelled with that name. The cite mark by the line cites the
+ * membership: a membership is its own record, so a new member has none until its save.
  */
 function MemberLine({ row, index, count, props }: { row: MemberRow; index: number; count: number; props: Props }) {
   const { update, data } = props;
   const refusal = useContext(SaveRefusal);
   const newPerson = useNewPerson();
-  const set = (patch: Partial<MemberRow>) => update((d) => ({ ...d, members: patchRow(d.members, row.key, patch) }));
   // A person made here (item 152): the same typed name in two members is one new person.
-  const makeNew = (name: string) =>
+  const makeNew = (typed: string) =>
     update((d) => {
-      const person = newPerson(name, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
-      return {
-        ...d,
-        members: patchRow(d.members, row.key, {
-          personId: person.id,
-          personLabel: person.label,
-        }),
-      };
+      const person = newPerson(typed, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
+      return { ...d, members: patchRow(d.members, row.key, { personId: person.id, personLabel: person.label }) };
     });
-  const tag = ` of member ${index + 1}`;
+  const name = memberName(row.personLabel);
   const cite = useRef<CiteMarkHandle>(null);
+  const plays = row.instruments.flatMap((pick) => data.instrumentChoices.find((choice) => choice.id === pick.instrumentId)?.label ?? []);
   return (
     <ListRow
       rowKey={row.key}
-      name={`member ${index + 1}`}
+      name={name}
       index={index}
       count={count}
+      lineSummary
       onDelete={() => update((d) => ({ ...d, members: dropRow(d.members, row.key) }))}
       // A new member has no record to cite until its save.
       onCite={row.id === null ? undefined : () => cite.current?.cite()}
-      summary={memberSummaryWords({
-        month: row.date.month,
-        day: row.date.day,
-        endMonth: row.date.endMonth,
-        endDay: row.date.endDay,
-        instruments: row.instruments.length,
-        citations: row.citations.filter((c) => !c.removed).length,
-      })}
+      summary={memberLineWords({ personLabel: row.personLabel, instruments: plays, year: row.date.year, endYear: row.date.endYear, sings: row.sings })}
       refused={(() => {
         const found: string[] = [];
         dateParts(row.date, found, "");
         citationEdits(row.id ?? 0, { citations: [] }, row, found);
-        return found.length > 0 && refusal !== "";
+        return row.personId === null || (found.length > 0 && refusal !== "");
       })()}
-      details={
-        <>
-          <DateMore date={row.date} onChange={(date) => set({ date })} tag={tag} />
-          <InstrumentChecks
-            legend={`Instruments of member ${index + 1}`}
-            choices={data.instrumentChoices}
-            picks={row.instruments}
-            stored={data.draft.members.find((m) => m.key === row.key)?.instruments ?? []}
-            suggested={row.personId === null ? [] : (data.personInstruments[row.personId] ?? [])}
-            onChange={(instruments) => set({ instruments })}
-          />
-        </>
-      }
+      details={<MemberFields row={row} name={name} props={props} makeNew={makeNew} />}
     >
-      <div className="min-w-48 flex-1">
-        <PersonField label={`Person of member ${index + 1}`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
-      </div>
-      <DateLine date={row.date} onChange={(date) => set({ date })} tag={tag} />
-      <div className="flex min-h-11 min-w-0 items-end">
-        <HowSure fact={`the membership${tag}`} value={row.certainty} onChange={(certainty) => set({ certainty })} />
-        <RecordCiteMark
-          handle={cite}
-          name={`member ${index + 1}`}
-          rows={row.id === null ? undefined : row.citations}
-          change={(edit) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? { ...m, citations: edit(m.citations) } : m)) }))}
-        />
-      </div>
-      <div className="flex min-h-11 items-center">
-        <CheckField label={`Member ${index + 1} sings`} checked={row.sings} onChange={(sings) => set({ sings })} />
-      </div>
+      <RecordCiteMark
+        handle={cite}
+        name={name}
+        rows={row.id === null ? undefined : row.citations}
+        change={(edit) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? { ...m, citations: edit(m.citations) } : m)) }))}
+      />
     </ListRow>
   );
 }
