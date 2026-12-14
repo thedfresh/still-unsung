@@ -1,6 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { entity, seedBookText } from "../support/lyric-work-seed";
+import { openGroups } from "../support/record-editor-e2e";
 
 // HSA-376: promote variants into a new version on the lyric page. One smoke test (HSA-471); the
 // plan is in src/lib/lyrics/promote.test.ts, the flow's choices in promote-flow.test.ts, the two
@@ -25,6 +26,8 @@ test.describe("a version made from variants on the lyric page", () => {
     await query(`UPDATE segments SET "workId" = $1, "wordsVersionId" = $2 WHERE id = $3`, [work.workId, work.book, work.segmentId]);
     await query(`INSERT INTO segment_variants (id, "segmentId", "variantId") VALUES ($1, $2, $3)`, [await entity("SEGMENT_VARIANT"), work.segmentId, variantId]);
     await page.goto(`/admin/works/${work.workId}/lyrics`);
+    // The versions are groups that start as summaries (HSA-517); open, they stay open after the save.
+    await openGroups(page);
 
     await page.getByRole("checkbox", { name: "Tick Test change one" }).check();
     await page.getByRole("toolbar", { name: "Ticked variants" }).getByRole("button", { name: "Make a version from these…" }).click();

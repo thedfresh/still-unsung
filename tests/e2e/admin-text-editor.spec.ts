@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
+import { openGroup } from "../support/record-editor-e2e";
 
 // HSA-505: the one text editor. `[[` suggests a record and Enter writes its wikilink; a link that
 // matches no record is listed before the save, with a button that selects it. The other states of
@@ -17,6 +18,7 @@ test("the page text suggests a record after [[, and lists a link that matches no
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
 
   await page.goto(`/admin/people/${entity.id}`);
+  await openGroup(page, "Page text and visibility");
   const text = page.getByRole("textbox", { name: /^Page text/ });
   await text.click();
   await text.pressSequentially(`Heard with [[${name}`);

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
+import { openGroup } from "../support/record-editor-e2e";
 
 // HSA-408: Review and save opens in one modal frame. The page behind is dimmed and inert, Escape
 // closes it, and focus returns to the button that opened it. One smoke test (HSA-472), at the tablet
@@ -18,6 +19,7 @@ test("Review and save is a modal: the page behind is inert, and Escape closes it
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
 
   await page.goto(`/admin/people/${entity.id}`);
+  await openGroup(page, "The person");
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Modal Renamed Person");
   // One edit: the save bar's "Save 1 change". A new name changes the address, so the server asks for the review.
   const opener = page.getByRole("button", { name: "Save 1 change" });

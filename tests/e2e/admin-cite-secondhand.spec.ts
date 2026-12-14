@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { addShow } from "../support/show-builder";
+import { openGroup } from "../support/record-editor-e2e";
 
 // HSA-407: the citation form in the show editor, with the secondhand path (item 132): a source, the
 // person who relayed it, and a note. One smoke test (HSA-472). What the form does in each state is in
@@ -20,6 +21,7 @@ test("cites a date from a new source relayed by a new person, and shows both onc
   const person = `Relay Person ${tag}`;
   const note = `Relayed by ${person}; not seen by the curator`;
   await page.goto(`/admin/shows/${showId}`);
+  await openGroup(page, "The show");
   await page.getByRole("button", { name: "Cite the date of the show" }).click();
   const modal = page.getByRole("dialog", { name: "Cite the date of the show" });
 

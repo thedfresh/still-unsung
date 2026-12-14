@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { expectCleanPage } from "../support/clean-page";
-import { saveFrameDraft } from "../support/record-editor-e2e";
+import { expectUndoInHistory, openGroup, openGroups, saveFrameDraft } from "../support/record-editor-e2e";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. What the
 // editors save, refuse and count is in `tests/db/person-band-editors.test.ts` and
@@ -28,16 +28,19 @@ test.describe("person and band editors", () => {
     await page.goto(`/admin/people/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
 
+    await openGroup(page, "Other names");
     await page.getByRole("button", { name: "Add an other name" }).click();
     await page.getByRole("textbox", { name: "Other name 1" }).fill("Tex");
     await saveFrameDraft(page);
-    await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeVisible();
     await expect(page.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
+    await expectUndoInHistory(page, "person");
   });
 
   test("a band's member is one line that fits the pane, opens its rest from its summary, and the page is clean", async ({ page }) => {
     const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/bands/${id}`);
+    await openGroups(page);
     await page.getByRole("button", { name: "Add a member" }).click();
     await page.getByRole("button", { name: "Details of member 1" }).click();
     await expect(page.getByRole("textbox", { name: "Month of member 1", exact: true })).toBeVisible();
@@ -61,6 +64,7 @@ test.describe("person and band editors", () => {
     }
     await page.setViewportSize({ width: 1180, height: 900 });
     await page.goto(`/admin/bands/${bandId}`);
+    await openGroups(page);
     const members = page.locator("#members").locator("xpath=ancestor::section");
     await expect(members.getByText("May 12 · 4 instruments")).toBeVisible();
     await expect(members.getByRole("button", { name: "Confirmed, how sure: the date of member 1" })).toBeVisible();
@@ -88,9 +92,11 @@ test.describe("person and band editors", () => {
     const id = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
     await page.goto(`/admin/bands/${id}`);
 
+    await openGroup(page, "What it is");
     await page.getByRole("textbox", { name: /^Display name/ }).fill("The Test Band");
     await saveFrameDraft(page);
-    await expect(page.getByRole("link", { name: /Undo/ }).first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^Display name/ })).toHaveValue("The Test Band");
+    await expectUndoInHistory(page, "band");
   });
 });

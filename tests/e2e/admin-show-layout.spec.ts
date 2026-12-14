@@ -6,9 +6,11 @@ import { signInAdminAtSize } from "../support/admin-sizes";
 import { waitForHydration } from "../support/hydrated";
 import type { Page } from "@playwright/test";
 import { addSegment, addSet, addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
+import { chooseFromMenu, openGroup } from "../support/record-editor-e2e";
 
-// HSA-349: the show editor's three columns and one-line setlist rows, at 1440 × 900. Since HSA-502 a
-// show opens at the full width, with no list beside it.
+// HSA-349: the show editor's columns and one-line setlist rows, at 1440 × 900. Since HSA-502 a
+// show opens at the full width, with no list beside it. Since HSA-517 there are two columns, the
+// show's facts as groups that start as summaries and the setlist; History opens from the ⋯ menu.
 // Invented data only.
 
 const ROWS = 32;
@@ -92,11 +94,11 @@ async function expectNoClippedRows(page: Page, count: number) {
   expect(bad).toEqual([]);
 }
 
-/** No sideways scroll in the window, the record pane, the editor's inner box, the three columns and the rail. */
+/** No sideways scroll in the window, the record pane, the editor's inner box and the two columns. */
 async function expectNoSidewaysScroll(page: Page) {
   const wide = await page.evaluate(() => {
     const over = (el: Element | null) => (el ? el.scrollWidth - el.clientWidth : 0);
-    const names = ["facts", "setlist", "rail"].map((name) => document.querySelector(`[data-column='${name}']`));
+    const names = ["facts", "setlist"].map((name) => document.querySelector(`[data-column='${name}']`));
     return [document.documentElement, document.querySelector("main"), document.querySelector(".show-editor"), document.querySelector(".show-editor > div"), ...names].map(over);
   });
   for (const extra of wide) expect(extra).toBeLessThanOrEqual(0);
@@ -109,6 +111,7 @@ async function makeSaveFail(page: Page, showId: number) {
   await addShow({ slug: `twin-${tag}`, year: date.dateYear, month: date.dateMonth, day: date.dateDay });
   const typeId = (await query<{ id: number }>(`INSERT INTO show_types (name) VALUES ($1) RETURNING id`, [`Party ${tag}`]))[0].id;
   await page.goto(`/admin/shows/${showId}`);
+  await openGroup(page, "The show");
   // A choice made before the page hydrates is lost: wait until the select is live.
   const type = page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" });
   await waitForHydration(type);
@@ -155,13 +158,14 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const heights = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
     for (const height of heights) expect(Math.abs(height - 36)).toBeLessThanOrEqual(2);
 
-    // The save bar holds the save; the show's facts and the old site sit beside the setlist.
+    // The save bar holds the save; the show's facts sit beside the setlist, as groups that start
+    // as summaries. The old site's entry is a group of the facts, not a third column (HSA-517).
     await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Old site data", exact: true })).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("[data-column='rail']")).toHaveCount(0);
+    await openGroup(page, "The show");
     const date = page.getByRole("textbox", { name: "Date", exact: true });
     await expect(date).toBeInViewport();
-    await expect(page.getByRole("tab", { name: "Old site" })).toHaveAttribute("aria-selected", "true");
-    // The rail is a column here, so the top bar has no button for its drawer (HSA-362).
-    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
 
     // The setlist scrolls on its own: the last row comes into view and the show's facts stay.
     const last = page.getByRole("article", { name: new RegExp(`^Layout song ${ROWS} .*, row ${ROWS}, set 1$`) });
@@ -189,10 +193,13 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(details.getByRole("button", { name: `Close the details of ${second}` })).toBeInViewport();
     await expect(page.getByRole("combobox", { name: `Title of ${second}` })).toBeInViewport();
 
-    // The rail's other tab: the public page.
-    await page.getByRole("tab", { name: "Public page" }).click();
-    await expect(page.getByRole("link", { name: /^Open the public page/ })).toBeVisible();
+    // History opens from the ⋯ menu (HSA-517), and Escape closes it.
+    await chooseFromMenu(page, "show", "History");
+    const history = page.getByRole("dialog", { name: "History of the show" });
+    await expect(history).toBeVisible();
     await expectCleanPage(page);
+    await page.keyboard.press("Escape");
+    await expect(history).toBeHidden();
   });
 
   test("fits the setlist on the first screen: no window scroll, at least 15 rows, a pitch of 40 px, and an opened row's line kept at the top", async ({ page }) => {
@@ -240,27 +247,29 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const seeded = await seedLongShow(true);
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
+    // The old site's entry is a group of the facts (HSA-517): opened, it scrolls inside the facts column.
+    await openGroup(page, "Old site data");
     await expect(page.getByText("Line 120 of the old entry", { exact: false })).toHaveCount(1);
-    // Nothing scrolls the window or the page frame, and the rail scrolls inside its column.
+    // Nothing scrolls the window or the page frame.
     const still = () =>
       page.evaluate(() => {
         const main = document.querySelector("main")!;
-        const rail = document.querySelector("[role=tabpanel]")!.parentElement!.parentElement!;
+        const facts = document.querySelector("[data-column='facts']")!;
         return {
           doc: document.documentElement.scrollHeight - window.innerHeight,
           y: window.scrollY,
           main: main.scrollHeight - main.clientHeight,
           mainTop: main.scrollTop,
-          railScrolls: rail.scrollHeight > rail.clientHeight,
-          railBottom: rail.getBoundingClientRect().bottom,
+          factsScroll: facts.scrollHeight > facts.clientHeight,
+          factsBottom: facts.getBoundingClientRect().bottom,
           view: window.innerHeight,
         };
       });
     const before = await still();
     expect(before.doc).toBeLessThanOrEqual(0);
     expect(before.main).toBeLessThanOrEqual(0);
-    expect(before.railScrolls).toBe(true);
-    expect(before.railBottom).toBeLessThanOrEqual(before.view);
+    expect(before.factsScroll).toBe(true);
+    expect(before.factsBottom).toBeLessThanOrEqual(before.view);
 
     const mid = `Layout song 16 ${seeded.tag}, row 16, set 1`;
     await page.getByRole("button", { name: `Details of ${mid}` }).click();
@@ -270,7 +279,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(after.mainTop).toBe(0);
     expect(after.doc).toBeLessThanOrEqual(0);
     expect(after.main).toBeLessThanOrEqual(0);
-    await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Old site data", exact: true })).toBeInViewport();
     await expect(page.getByText(/^Signed in as /)).toBeInViewport();
   });
 
@@ -282,7 +291,8 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
 
-    // The show's facts down to Status are on the first screen, with no scroll.
+    // The show's facts down to Status are on the first screen, with no scroll, once the group is open.
+    await openGroup(page, "The show");
     const facts = page.getByRole("region", { name: "The show", exact: true });
     const status = facts.getByRole("combobox", { name: "Status", exact: true });
     await expect(status).toBeInViewport();
@@ -367,9 +377,10 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expectCleanPage(page);
   });
 
-  test("opens a cite mark's form as a modal and a row's in its column, with its button in view, and opens the Stored facts tab", async ({ page }) => {
+  test("opens a cite mark's form as a modal and a row's in its column, with its button in view, and opens the stored facts", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
+    await openGroup(page, "The show");
     const add = (form: import("@playwright/test").Locator) => form.getByRole("button", { name: /^Add the citation of / });
 
     // A left-column cite (HSA-407): the date's form is a modal, wider than the 300 px column, with its button in view.
@@ -398,14 +409,16 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const rowBox = (await page.getByRole("article", { name: `Layout song 5 ${seeded.tag}, row 5, set 1` }).boundingBox())!;
     expect(plus.x + plus.width).toBeLessThanOrEqual(rowBox.x);
 
-    // The rail's third tab opens.
-    await page.getByRole("tab", { name: "Stored facts" }).click();
-    await expect(page.getByRole("tab", { name: "Stored facts" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("heading", { name: "Facts kept elsewhere" })).toBeVisible();
+    // The stored facts are a group of the facts (HSA-517): it starts closed and opens in place.
+    const stored = page.getByRole("button", { name: "Facts kept elsewhere", exact: true });
+    await expect(stored).toHaveAttribute("aria-expanded", "false");
+    await openGroup(page, "Facts kept elsewhere");
+    await expect(stored).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByRole("region", { name: "Facts kept elsewhere" })).toBeVisible();
   });
 });
 
-// HSA-362: tablet landscape. Two columns, and the right rail is a drawer. The tablet project has a
+// HSA-362: tablet landscape. Two columns, and History is a drawer (HSA-517). The tablet project has a
 // touch screen, so the drag handles are hidden and the row controls are at full strength.
 for (const size of [
   { width: 1180, height: 820 },
@@ -421,29 +434,31 @@ for (const size of [
       await expectNoClippedRows(page, seeded.rows);
     });
 
-    test("shows two columns with no window scroll, and opens and closes the rail's drawer", async ({ page }) => {
+    test("shows two columns with no window scroll, and opens and closes the History drawer", async ({ page }) => {
       const seeded = await seedLongShow(false, true);
       await page.goto(`/admin/shows/${seeded.showId}`);
       const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
       await expect(rows).toHaveCount(ROWS);
 
-      // Two columns side by side; the rail is closed. The window does not scroll.
+      // Two columns side by side; History is closed. The window does not scroll.
       const facts = (await page.locator("[data-column='facts']").boundingBox())!;
       const setlist = (await page.locator("[data-column='setlist']").boundingBox())!;
       expect(Math.abs(facts.width - 280)).toBeLessThanOrEqual(2);
       expect(setlist.x).toBeGreaterThan(facts.x + facts.width);
       expect(setlist.x + setlist.width).toBeLessThanOrEqual(size.width);
-      await expect(page.locator("[data-column='rail']")).toBeHidden();
+      const drawer = page.getByRole("dialog", { name: "History of the show" });
+      await expect(drawer).toBeHidden();
       const doc = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
       expect(doc).toBeLessThanOrEqual(0);
       await expect(rows.first()).toBeInViewport();
+      await openGroup(page, "The show");
       await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
 
-      // The show's name line: the title, the rail's button, the previous and next links and the ⋯ menu share it, at 44 px (HSA-516).
-      const button = page.getByRole("button", { name: "Old site · Public page · Stored facts" });
+      // The show's name line: the title, the previous and next links and the ⋯ menu share it, at 44 px (HSA-516).
+      const button = page.getByRole("button", { name: "More for this show" });
       const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
       const neighbours = page.getByRole("main").getByRole("navigation", { name: "Shows in this list" });
-      for (const part of [button, neighbours, page.getByRole("button", { name: "More for this show" })]) {
+      for (const part of [neighbours, button]) {
         const box = (await part.boundingBox())!;
         expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(6);
         expect(box.x + box.width).toBeLessThanOrEqual(setlist.x + setlist.width + 1);
@@ -474,12 +489,10 @@ for (const size of [
       expect(targets.length).toBeGreaterThanOrEqual(7);
       for (const target of targets) expect(target).toBeGreaterThanOrEqual(24);
 
-      // The button opens the drawer: 360 px on the right, over the setlist, under the top bar.
-      await button.click();
-      await expect(button).toHaveAttribute("aria-expanded", "true");
-      const drawer = page.getByRole("region", { name: "Beside the show" });
+      // The ⋯ menu's History opens the drawer (HSA-517): 360 px on the right, over the setlist, under the header.
+      await chooseFromMenu(page, "show", "History");
       await expect(drawer).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Old site" })).toBeFocused();
+      await expect(drawer.locator(":focus")).toHaveCount(1);
       const box = (await drawer.boundingBox())!;
       const opener = (await button.boundingBox())!;
       expect(Math.abs(box.width - 360)).toBeLessThanOrEqual(2);
@@ -487,18 +500,13 @@ for (const size of [
       expect(box.y).toBeGreaterThanOrEqual(opener.y + opener.height);
       await expectCleanPage(page);
 
-      // Esc closes it, and the focus goes back to the button.
+      // Esc closes it, and the focus goes back to the ⋯ menu.
       await page.keyboard.press("Escape");
       await expect(drawer).toBeHidden();
       await expect(button).toBeFocused();
-      await expect(button).toHaveAttribute("aria-expanded", "false");
 
-      // The button again, and the Close button, close it too.
-      await button.click();
-      await expect(drawer).toBeVisible();
-      await button.click();
-      await expect(drawer).toBeHidden();
-      await button.click();
+      // The Close button closes it too.
+      await chooseFromMenu(page, "show", "History");
       await drawer.getByRole("button", { name: /^Close/ }).click();
       await expect(drawer).toBeHidden();
       await expect(button).toBeFocused();
@@ -507,27 +515,27 @@ for (const size of [
   });
 }
 
-// HSA-451: the columns follow the pane's width. At 1440 × 900 the facts, the setlist and the rail
-// are all in view, and no row text is cut.
+// HSA-451: the columns follow the pane's width. At 1440 × 900 the facts and the setlist are both in
+// view, and no row text is cut.
 test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
   signInAdminAtSize({ width: 1440, height: 900 });
 
-  test("shows the facts, the setlist and the rail, with no clipped row text and no sideways scroll", async ({ page }) => {
+  test("shows the facts and the setlist, with no clipped row text and no sideways scroll", async ({ page }) => {
     const seeded = await seedRealisticShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.locator("[data-column='setlist'] article")).toHaveCount(seeded.rows);
 
-    // Three columns side by side, all in view; the rail is a column, so it has no drawer button.
-    for (const name of ["facts", "setlist", "rail"]) await expect(page.locator(`[data-column='${name}']`)).toBeVisible();
-    const [facts, setlist, rail] = await Promise.all(["facts", "setlist", "rail"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
+    // Two columns side by side, both in view; no third column (HSA-517).
+    for (const name of ["facts", "setlist"]) await expect(page.locator(`[data-column='${name}']`)).toBeVisible();
+    const [facts, setlist] = await Promise.all(["facts", "setlist"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
     expect(facts.x + facts.width).toBeLessThanOrEqual(setlist.x);
-    expect(setlist.x + setlist.width).toBeLessThanOrEqual(rail.x);
-    expect(rail.x + rail.width).toBeLessThanOrEqual(1440);
+    expect(setlist.x + setlist.width).toBeLessThanOrEqual(1440);
+    await expect(page.locator("[data-column='rail']")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Old site data", exact: true })).toBeInViewport();
+    await openGroup(page, "The show");
     await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
-    await expect(page.getByRole("tab", { name: "Old site" })).toBeInViewport();
-    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
 
-    // No sideways scroll: not in the window, the record pane, the editor's inner box, the columns or the rail.
+    // No sideways scroll: not in the window, the record pane, the editor's inner box or the columns.
     await expectNoSidewaysScroll(page);
 
     // Every row's text is not cut: its title field shows the whole title, and every control of the row ends inside the row.
@@ -537,8 +545,7 @@ test.describe("the show editor at 1440 × 900 (HSA-451)", () => {
 });
 
 // HSA-451, HSA-502: the columns follow the pane, not the window. A show opens at the full width,
-// with no list beside it, so at 1800 px the pane is the window less the rail, and the rail is a
-// column, not a drawer.
+// with no list beside it, so at 1800 px the pane is the window less the admin frame's rail.
 test.describe("the show editor at the full width (HSA-502)", () => {
   signInAdminAtSize({ width: 1800, height: 1000 });
 
@@ -550,7 +557,6 @@ test.describe("the show editor at the full width (HSA-502)", () => {
 
     const pane = (await page.locator(".show-editor").boundingBox())!.width;
     expect(pane).toBeGreaterThan(1800 - 72 - 80);
-    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
     await expectNoSidewaysScroll(page);
   });
 });
@@ -574,26 +580,24 @@ for (const size of [
 test.describe("the show editor at phone width (HSA-451)", () => {
   signInAdminAtSize({ width: 390, height: 844 });
 
-  test("stacks the facts, the setlist and the rail in one column, with the save bar in reach", async ({ page }) => {
+  test("stacks the facts and the setlist in one column, with the save bar in reach", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ })).toHaveCount(ROWS);
 
-    // One column: each part starts below the one before. Nothing scrolls sideways.
-    const [facts, setlist, rail] = await Promise.all(["facts", "setlist", "rail"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
+    // One column: the setlist starts below the facts. Nothing scrolls sideways.
+    const [facts, setlist] = await Promise.all(["facts", "setlist"].map(async (name) => (await page.locator(`[data-column='${name}']`).boundingBox())!));
     expect(setlist.y).toBeGreaterThanOrEqual(facts.y + facts.height - 1);
-    expect(rail.y).toBeGreaterThanOrEqual(setlist.y + setlist.height - 1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
-    // The show's ⋯ menu and the save bar are in reach; the rail is in the stack, so it has no drawer button.
+    // The show's ⋯ menu and the save bar are in reach.
     await expect(page.getByRole("button", { name: "More for this show" })).toBeInViewport();
-    await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
     const bar = page.getByRole("region", { name: "Unsaved changes" });
     await expect(bar.getByRole("button", { name: "Review and save" })).toBeInViewport();
 
     // At the end of the page the last part of the stack ends above the bar.
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const last = (await page.locator("[data-column='rail']").boundingBox())!;
+    const last = (await page.locator("[data-column='setlist']").boundingBox())!;
     const barBox = (await bar.boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(barBox.y + 1);
 
@@ -601,6 +605,7 @@ test.describe("the show editor at phone width (HSA-451)", () => {
     const first = page.getByRole("article", { name: `Layout song 1 ${seeded.tag}, row 1, set 1` });
     await first.scrollIntoViewIfNeeded();
     await expect(first).toBeInViewport();
+    await openGroup(page, "The show");
     await page.getByRole("textbox", { name: "Date", exact: true }).scrollIntoViewIfNeeded();
     await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
     await expectCleanPage(page);

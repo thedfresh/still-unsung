@@ -1,6 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { query, seedSignedInUser } from "../support/auth-fixtures";
 import { seedLyricWork } from "../support/lyric-work-seed";
+import { openGroups } from "../support/record-editor-e2e";
 
 // HSA-369: a work's lyric page. One smoke test (HSA-471); the draft's rules (deletes, the default
 // version) are in src/lib/lyrics/draft.test.ts and the saves, refused deletes and Undo in
@@ -21,6 +22,8 @@ test.describe("the lyric page", () => {
     await page.getByRole("navigation", { name: "Work or lyrics" }).getByRole("link", { name: "Lyrics", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Lyrics of ${work.title}`);
 
+    // The versions are groups that start as summaries (HSA-517).
+    await openGroups(page);
     await page.getByRole("button", { name: "Add a version of the words" }).click();
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Sung text");
     await page.getByRole("radio", { name: "Show Sung text by default" }).check();
@@ -33,6 +36,7 @@ test.describe("the lyric page", () => {
     const [stored] = await query<{ name: string }>(`SELECT v.name FROM works w JOIN versions v ON v.id = w."displayVersionId" WHERE w.id = $1`, [work.workId]);
     expect(stored.name).toBe("Sung text");
     await page.reload();
+    await openGroups(page);
     await expect(page.getByRole("radio", { name: "Show Sung text by default" })).toBeChecked();
   });
 });
