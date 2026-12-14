@@ -7,7 +7,7 @@ import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { nextPassageState, type PassageState } from "@/lib/data/progress/rules";
 import { PASSAGE_STATE_WORDS } from "@/lib/data/wording/passages";
 import type { DraftSegment } from "@/lib/shows/draft";
-import { liveEntries } from "@/lib/shows/draft-lyrics";
+import { liveEntries, storedPassage } from "@/lib/shows/draft-lyrics";
 import { fillFromVersion, placeSwitches, setPlaceState, type PlaceSwitch } from "@/lib/shows/draft-words-switch";
 import type { EditChoice, EditPassage, EditVersionLyrics } from "@/lib/shows/edit-types";
 import { useEditor } from "./editor-context";
@@ -84,9 +84,14 @@ function listNote(segment: DraftSegment, found: EditVersionLyrics | null, switch
   if (!segment.values.wordsVersion) return "Pick the version of the words to mark each of its passages Sung, Not heard or Not sung.";
   if (found === null) return "Reading the passages of the words version…";
   if (found.places.length === 0) return "The words version lists no passages yet, so the passages covered show as a list.";
+  if (switches === null && hasOtherPassage(segment, found.places)) return "These passages include a passage that is not in this version, so they show as an ordered list.";
   if (switches === null) return "These passages repeat a passage or leave the words version's order, so they show as an ordered list.";
   return null;
 }
+
+/** True when a passage covered is not a place of the words version (another passage of the work, or a new one). */
+const hasOtherPassage = (segment: DraftSegment, places: readonly EditChoice[]): boolean =>
+  liveEntries(segment).some((entry) => !places.some((place) => storedPassage(place).ref === entry.passage.ref));
 
 /**
  * The body of the "Words sung" card (HSA-534): the switches of the words version's places, or the
@@ -95,7 +100,10 @@ function listNote(segment: DraftSegment, found: EditVersionLyrics | null, switch
  */
 export function WordsSung({ segment, name, passages, motifs }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; motifs: Motifs }) {
   const found = useVersionLyrics(segment.values.wordsVersion?.id ?? null);
-  const [asList, setAsList] = useState(false);
+  // The ordered-list view belongs to one row: ‹ › to another row shows its switches again.
+  const [listRow, setListRow] = useState<string | null>(null);
+  const asList = listRow === segment.key;
+  const setAsList = (on: boolean) => setListRow(on ? segment.key : null);
   const places = found?.places ?? [];
   const switches = places.length > 0 ? placeSwitches(segment, places) : null;
   const note = listNote(segment, found, switches);

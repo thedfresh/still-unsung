@@ -107,6 +107,30 @@ describe("the words-sung switch", () => {
     expect(screen.queryByRole("button", { name: /, place \d+ of \d+: / })).toBeNull();
     expect(screen.getByRole("list", { name: `Passages covered, in order, on ${ROW_2}` })).toBeTruthy();
   });
+
+  it("gives a passage that is not in the words version its own note", async () => {
+    openShow(editShowOfRows("TOOK_PLACE", [editSegment({ id: 30, sortKey: "a", number: "1", workId: 4, workTitle: "Song", details: { ...editSegmentDetails(), wordsVersion: STANDARD }, portion: [entry(50, 1, VERSE_1), entry(51, 2, { id: 99, label: "Bridge" })] })]));
+    fireEvent.click(rowOf(ROW_1));
+    expect(await screen.findByText(/a passage that is not in this version/)).toBeTruthy();
+    expect(screen.queryByText(/repeat a passage or leave the words version's order/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /, place \d+ of \d+: / })).toBeNull();
+  });
+
+  it("keeps the ordered-list view to its own row: the next row shows its switches", async () => {
+    open();
+    fireEvent.click(rowOf(ROW_1));
+    expect(await screen.findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit the passages as an ordered list" }));
+    expect(screen.queryByRole("button", { name: /, place \d+ of \d+: / })).toBeNull();
+    // ‹ › to row 2, which shows its list with its own note, then to row 3.
+    const next = () => fireEvent.click(screen.getByRole("button", { name: /^Next \w+: / }));
+    next();
+    expect(await screen.findByText(/repeat a passage or leave the words version's order/)).toBeTruthy();
+    next();
+    expect(document.getElementById("segment-panel-title")?.textContent).toBe("Song");
+    expect(await screen.findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit the passages as an ordered list" })).toBeTruthy();
+  });
 });
 
 describe("How it was played", () => {
