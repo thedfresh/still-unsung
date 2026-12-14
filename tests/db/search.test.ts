@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { find, suggest } from "@/lib/data/search";
+import { adminSearch, find, suggest } from "@/lib/data/search";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { query } from "../support/auth-fixtures";
@@ -105,5 +105,31 @@ describe("suggest", () => {
     const result = await suggest("cafe", counting);
     expect(result.items.map((item) => item.label)).toEqual(["Café Mélange"]);
     expect(count()).toBe(1);
+  });
+});
+
+// HSA-526: the admin top bar's box finds every record, private ones too, and opens its admin page.
+describe("adminSearch", () => {
+  it("finds records of each kind by any name, grouped by kind, each opening its admin page", async () => {
+    const groups = await adminSearch("cafe blend", db);
+    expect(groups.map((group) => group.heading)).toEqual(["Songs"]);
+    expect(groups[0].items).toEqual([{ label: "Café Mélange", detail: "Also: Cafe Blend", href: expect.stringMatching(/^\/admin\/works\/\d+$/) }]);
+    const people = await adminSearch("ana", db);
+    expect(people.find((group) => group.heading === "People")?.items.map((item) => item.label)).toEqual(["Ana Núñez"]);
+  });
+
+  it("finds private records, which the public search never shows", async () => {
+    expect((await adminSearch("secret sam", db)).flatMap((group) => group.items.map((item) => item.label))).toEqual(["Secret Sam"]);
+    expect((await adminSearch("hiddn waltz", db))[0].items[0].label).toBe("Hidden Waltz");
+  });
+
+  it("finds every show of a typed date, the private one too, each opening its admin page", async () => {
+    const groups = await adminSearch("2/4/80", db);
+    expect(groups.map((group) => group.heading)).toEqual(["Shows"]);
+    expect(groups[0].items.map((item) => item.href)).toEqual([ids.took, ids.canceled, ids.secretShow].map((id) => `/admin/shows/${id}`));
+  });
+
+  it("finds nothing for a blank text", async () => {
+    expect(await adminSearch("  ", db)).toEqual([]);
   });
 });

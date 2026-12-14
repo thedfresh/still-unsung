@@ -105,7 +105,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | A person's shows | `src/lib/people/appearances.ts` | `tests/db/public-bands.test.ts` |
 | Bill lines: how an act relates to Hunter's act | `src/lib/bills/lines.ts`, `src/lib/data/bills/index.ts` | `src/lib/bills/lines.test.ts`; `tests/db/bill-lines.test.ts` |
 | Text: Markdown and wikilinks on public pages | `src/lib/data/text/` (`render.ts`, `rewrite.ts`); `src/components/ui/public-text.tsx` | `tests/db/text.test.ts` |
-| Search: which records a typed name or date finds | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
+| Search: which records a typed name or date finds, on public pages and in the admin top bar (`adminSearch`) | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`, `adminSearch`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
 | Lists: query, pages, the address of each view | `src/lib/lists/` | `src/lib/lists/lists.test.ts` |
 | Admin record steps: a record's previous and next records in the index it was opened from, with the index's address | `src/lib/data/index-steps.ts` (`indexSteps`); `stepHref` in `src/lib/admin-index.ts` | `tests/db/admin-list-filters.test.ts`; `src/lib/admin-index.test.ts`; `tests/e2e/admin-record-header.spec.ts` |
 | Admin record header: type, name, band stripe, Back, previous and next, the one ⋯ menu | `src/components/admin/ui/record-header.tsx` (`RecordHeader`, `recordMenuItems`) | `src/components/admin/ui/record-header.test.tsx`; `tests/e2e/admin-record-header.spec.ts` |

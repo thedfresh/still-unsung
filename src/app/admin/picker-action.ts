@@ -11,6 +11,7 @@ import { searchRecordings, type RecordingChoice } from "@/lib/data/recording-sea
 import type { FoundNote } from "@/lib/records/record-panel";
 import { linkSuggestions, unmatchedLinks } from "@/lib/data/text";
 import type { LinkSuggestion } from "@/lib/records/wikilink-text";
+import { adminSearch, type AdminSearchGroup } from "@/lib/data/search";
 
 const search = defineAction({
   input: z.object({ kind: z.enum(PICKER_KINDS), q: z.string().max(100) }),
@@ -120,6 +121,17 @@ const linkSuggest = defineAction({
 /** The records a `[[` can name for the typed words, each with its wikilink (HSA-505). Read-only; ADMIN only. */
 export async function linkSuggestionsAction(input: { q: string }): Promise<ActionResult<LinkSuggestion[]>> {
   return linkSuggest(input);
+}
+
+const archiveSearch = defineAction({
+  input: z.object({ q: z.string().max(100) }),
+  roles: ["ADMIN"],
+  run: (input) => adminSearch(input.q),
+});
+
+/** The matches under the top bar's search box, grouped by kind, each with its admin page (HSA-526). Read-only; ADMIN only. */
+export async function adminSearchAction(input: { q: string }): Promise<ActionResult<AdminSearchGroup[]>> {
+  return archiveSearch(input);
 }
 
 const linkCheck = defineAction({
