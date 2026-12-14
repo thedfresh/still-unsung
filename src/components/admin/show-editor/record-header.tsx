@@ -15,28 +15,20 @@ import { useEditor } from "./editor-context";
 import { RecordHeader, type RecordMenu } from "@/components/admin/ui/record-header";
 import { stepsLabel } from "@/lib/admin-index";
 import type { IndexSteps } from "@/lib/data/index-steps";
-import { RAIL_ID } from "./editor-rail";
 import { PROPOSAL_DRAWER_ID, proposalNotice } from "./proposal-drawer";
 import { ReviewPanel } from "./review-panel";
 import type { useShowDraft } from "./use-show-draft";
 
 /**
  * The editor's columns follow the width of the editor's own pane (a container query, HSA-451), not
- * the window. From 1236 px of pane (a 1400 px window with the list folded): three, the left and
- * right ones 300 px. From 900 px of pane (HSA-362): two, the left one 280 px, and the rail is a
- * drawer over the setlist. Narrower: one column. The drawer under the header lines up with the
- * setlist.
+ * the window. From 900 px of pane (HSA-362): two, the show's facts on the left (280 px, 320 px from
+ * 1236 px) and the setlist. Narrower: one column. No side column (HSA-517): History is a drawer
+ * over the setlist. The drawer of problems under the header lines up with the setlist.
  */
 export const COLUMNS_CLASS =
-  "flex flex-col gap-6 @split:relative @split:grid @split:min-h-0 @split:flex-1 @split:grid-rows-[minmax(0,1fr)] @split:grid-cols-[17.5rem_minmax(0,1fr)] @split:gap-4 @editor:grid-cols-[18.75rem_minmax(0,1fr)_18.75rem]";
+  "flex flex-col gap-6 @split:relative @split:grid @split:min-h-0 @split:flex-1 @split:grid-rows-[minmax(0,1fr)] @split:grid-cols-[17.5rem_minmax(0,1fr)] @split:gap-4 @editor:grid-cols-[20rem_minmax(0,1fr)]";
 const DRAWER_CLASS =
-  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 @split:absolute @split:top-full @split:right-0 @split:left-[18.5rem] @split:z-40 @split:max-h-[70dvh] @split:rounded-card @split:border-2 @split:border-ink @split:p-3 @split:shadow-raised @editor:right-[19.75rem] @editor:left-[19.75rem]";
-
-/** The button that opens the rail as a drawer, from 900 px of pane to the width of three columns. */
-export interface RailToggle {
-  open: boolean;
-  onToggle: () => void;
-}
+  "flex max-h-[60dvh] flex-col gap-2 overflow-y-auto bg-paper py-2 @split:absolute @split:top-full @split:right-0 @split:left-[18.5rem] @split:z-40 @split:max-h-[70dvh] @split:rounded-card @split:border-2 @split:border-ink @split:p-3 @split:shadow-raised @editor:left-[21rem]";
 
 interface Props {
   show: Pick<ShowEditData, "id" | "slug" | "title" | "stripe" | "publicHref" | "place">;
@@ -44,9 +36,6 @@ interface Props {
   steps: IndexSteps;
   showMenu: ShowMenuActions;
   draft: ReturnType<typeof useShowDraft>;
-  rail: RailToggle;
-  /** The rail's button, so the focus comes back to it when the drawer closes. */
-  railButton: RefObject<HTMLButtonElement | null>;
   proposal: ProposalNotice;
   /** The drawer of problems, so the save bar can bring it into view. */
   drawerRef?: RefObject<HTMLDivElement | null>;
@@ -67,15 +56,6 @@ function ProposalButton({ proposals, open, onToggle }: ProposalNotice) {
   return (
     <button type="button" aria-expanded={open} aria-controls={PROPOSAL_DRAWER_ID} className={`${BUTTON_CLASS.proposed} shrink-0`} onClick={onToggle}>
       {proposalNotice(proposals)} · {open ? "Hide" : "View"}
-    </button>
-  );
-}
-
-/** The rail's button: shown only where the rail is a drawer (two columns). */
-function RailButton({ open, onToggle, buttonRef }: RailToggle & { buttonRef: RefObject<HTMLButtonElement | null> }) {
-  return (
-    <button ref={buttonRef} type="button" aria-expanded={open} aria-controls={RAIL_ID} className={`${BUTTON_CLASS.secondary} shrink-0 @max-split:hidden @editor:hidden`} onClick={onToggle}>
-      Old site · Public page · Stored facts
     </button>
   );
 }
@@ -136,12 +116,12 @@ const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the serve
 
 /**
  * The show's record header: the one record header (HSA-516) with the show's band stripe, its band,
- * the notice of an agent's proposal, the rail's button, the previous and next shows of the index
+ * the notice of an agent's proposal, the previous and next shows of the index
  * and the show's ⋯ menu. The links never wait: they keep the draft on the server before they
  * open the other show. The draft's count, evidence, Discard and save are in the save bar.
  * Problems, conflicts and the review open in a drawer under it, over the setlist.
  */
-export function ShowHeader({ show, steps, showMenu, draft, rail, railButton, proposal, drawerRef }: Props) {
+export function ShowHeader({ show, steps, showMenu, draft, proposal, drawerRef }: Props) {
   const count = draft.changes.length;
   const reviewing = draft.reviewing && count > 0;
   const proposing = proposal.open && proposal.proposals.length > 0;
@@ -161,7 +141,6 @@ export function ShowHeader({ show, steps, showMenu, draft, rail, railButton, pro
           <>
             {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate`}>{band}</span> : null}
             <ProposalButton {...proposal} />
-            <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
           </>
         }
         steps={{ ...steps, label: stepsLabel("/admin/shows"), noun: "show", hover: DRAFT_STAYS, onLeave: draft.keep }}

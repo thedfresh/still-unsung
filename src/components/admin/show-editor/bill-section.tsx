@@ -13,6 +13,8 @@ import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
@@ -101,11 +103,9 @@ export function BillSection() {
   const kept = doc.bill.filter((entry) => !entry.removed);
   const removed = doc.bill.filter((entry) => entry.removed);
   return (
-    <section aria-labelledby="bill" className="flex flex-col gap-3">
+    <RecordGroup id="bill" title="The bill" summary={summaryWords([namesPart("Acts", kept.map((entry) => entry.actName))])}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 id="bill" className="text-xl font-semibold">
-          The bill
-        </h2>
+        <span>Sources of the bill</span>
         {/* The same fact as "Billed as": the show's billing (HSA-350). */}
         <Cite recordKey="show" name="the show" aspect="SHOW_BILLING" context="the bill" />
       </div>
@@ -173,6 +173,6 @@ export function BillSection() {
           Add to the bill
         </button>
       </form>
-    </section>
+    </RecordGroup>
   );
 }

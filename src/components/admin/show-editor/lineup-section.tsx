@@ -33,6 +33,8 @@ import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { markClass, MarkWord, MarkWords, proposedClass, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 
 /** A lineup entry that is stored and stays: it has a cite mark and a record panel. */
 const storedEntry = (entry: DraftLineupEntry | undefined): DraftLineupEntry | undefined => (entry && entry.id !== null && !entry.removed ? entry : undefined);
@@ -306,15 +308,18 @@ function LineupControls({ level, bandId, noun, where }: { level: LineupLevel; ba
 /** The lineup of the whole show: the band, then the exceptions (data-model item 84). */
 export function LineupSection() {
   const { doc } = useEditor();
+  const entries = doc.lineup.filter((entry) => !entry.removed);
+  const summary = summaryWords([
+    doc.show.bandLabel ? `Band: ${doc.show.bandLabel}` : null,
+    namesPart("Absent", entries.filter((entry) => entry.absent).map((entry) => entry.personLabel)),
+    namesPart("Guests", entries.filter((entry) => !entry.absent).map((entry) => entry.personLabel)),
+  ]);
   return (
-    <section aria-labelledby="lineup" className="flex flex-col gap-3">
-      <h2 id="lineup" className="text-xl font-semibold">
-        Lineup for the show
-      </h2>
+    <RecordGroup id="lineup" title="Lineup for the show" summary={summary}>
       <Cite recordKey="show" name="the show" aspect="SHOW_LINEUP" />
       <p>The band&apos;s members play unless you mark them absent. Add a person who joined only for this show.</p>
       <LineupControls level="show" bandId={doc.show.fields.bandId} noun="show" where="at the show" />
-    </section>
+    </RecordGroup>
   );
 }
 
