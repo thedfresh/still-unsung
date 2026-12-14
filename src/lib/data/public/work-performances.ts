@@ -43,9 +43,11 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
   const labels = await showLabelsFor(db, showRows);
   const bands = new Map(showRows.map((row) => [row.id, row.band]));
   // The plays come in the show order.
+  // A row at a show whose type does not count is named by that type ("studio session", item 189).
   const dated = plays.flatMap((play) => {
     const show = labels.get(play.showId);
-    return show ? [{ ...play, show }] : [];
+    const kind = play.kind === "uncounted show" ? (play.showType ?? "show").toLowerCase() : play.kind;
+    return show ? [{ ...play, kind, show }] : [];
   });
   const played = dated.filter((play) => play.kind === "played");
   // The segments of every show, not of one page: the band column sorts the whole list.

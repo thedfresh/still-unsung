@@ -6,7 +6,7 @@ import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import type { ShowRule } from "./shows";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
-import { countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
+import { atUncountedShowWhere, countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
 /**
  * The counts of works (HSA-292; the design's module 2.11), on the rules of `where.ts`:
@@ -50,8 +50,10 @@ export interface WorkPlay {
   showId: number;
   /** The first counted segment of the work in the show; for a heard row, the first segment heard (or the quoting one). */
   segmentId: number;
-  /** "played" for a counted play, else the word for how it was heard. */
-  kind: "played" | HeardWord;
+  /** "played" for a counted play, "uncounted show" for a row at a show whose type does not count (item 189), else the word for how it was heard. */
+  kind: "played" | HeardWord | "uncounted show";
+  /** The show's type for an "uncounted show" row ("Studio Session"); null for any other row. */
+  showType: string | null;
   /** How sure we are the segment was played (item 126): a probable play counts. */
   playedCertainty: Certainty;
   /** The shows of the play index since the previous play. Null for the debut, a heard row, or a play off the index. */
@@ -78,6 +80,7 @@ interface ShowRow {
   segmentId: number;
   kind: WorkPlay["kind"];
   playedCertainty: Certainty;
+  showType?: string;
 }
 
 /** The first row of each show for each work, keeping the order the rows came in. */
@@ -96,7 +99,7 @@ const ofWorks = (workIds: number[]) => ({ workId: { in: workIds }, work: visible
 async function readWorkRows(db: PrismaClient, workIds: number[], { includeHeard = false, anyKind = false }: WorkPlayOptions) {
   const orderBy = segmentOrderBy();
   const select = { ...HEARD_SELECT, workId: true } as const;
-  const [played, heard, quotes] = await Promise.all([
+  const [played, heard, quotes, elsewhere] = await Promise.all([
     db.segment.findMany({ where: allOf(countedPlayWhere({ anyKind }), ofWorks(workIds)), orderBy, select }),
     includeHeard ? db.segment.findMany({ where: allOf(heardWhere({ anyKind }), ofWorks(workIds)), orderBy, select }) : [],
     includeHeard
@@ -105,6 +108,9 @@ async function readWorkRows(db: PrismaClient, workIds: number[], { includeHeard 
           orderBy: { id: "asc" },
           select: { fromId: true, toId: true, from: { select: { segment: { select: { playedCertainty: true, set: { select: { showId: true } } } } } } },
         })
+      : [],
+    includeHeard
+      ? db.segment.findMany({ where: allOf(atUncountedShowWhere({ anyKind }), ofWorks(workIds)), orderBy, select: { ...select, set: { select: { showId: true, show: { select: { showType: { select: { name: true } } } } } } } })
       : [],
   ]);
   const byWork = new Map<number, Map<number, ShowRow>>();
@@ -117,6 +123,10 @@ async function readWorkRows(db: PrismaClient, workIds: number[], { includeHeard 
       const segment = row.from.segment;
       return segment ? [{ workId: row.toId, showId: segment.set.showId, segmentId: row.fromId, kind: "quote" as const, playedCertainty: segment.playedCertainty }] : [];
     }),
+    byWork,
+  );
+  firstPerShow(
+    elsewhere.map((row) => ({ workId: row.workId!, showId: row.set.showId, segmentId: row.id, kind: "uncounted show" as const, playedCertainty: row.playedCertainty, showType: row.set.show.showType?.name ?? "Show" })),
     byWork,
   );
   return { byWork, playedSegments };
@@ -143,6 +153,7 @@ async function readWorks(db: PrismaClient, workIds: number[], options: WorkPlayO
         showId: row.showId,
         segmentId: row.segmentId,
         kind: row.kind,
+        showType: row.showType ?? null,
         playedCertainty: row.playedCertainty,
         gap: row.gap,
         debut: row.debut,

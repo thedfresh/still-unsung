@@ -165,6 +165,15 @@ export function listedShowWithPlayWhere(segment: Prisma.SegmentWhereInput = {}):
 }
 
 /**
+ * A performed song segment at a listed show whose type does not count (item 189): a studio
+ * session, an interview. Any extent and any set type. The song page lists it, marked with the show
+ * type; it counts in nothing.
+ */
+export function atUncountedShowWhere({ anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
+  return allOf(segmentLevel(anyKind), { set: allOf(setLevel(), { show: allOf(listedShowWhere(), { showType: { includeInStats: false } }) }) });
+}
+
+/**
  * Heard, never a play (item 146): a performed song segment at a counted show that is a fragment or
  * aborted, or any such segment of a set whose type does not count (a soundcheck). A quote is heard
  * too: see `quotedWhere`.

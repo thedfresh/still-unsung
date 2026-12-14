@@ -6,6 +6,7 @@ import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countedShowIds } from "@/lib/data/counting";
+import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { query } from "../support/auth-fixtures";
 import { addSetlist, addShow, listValue } from "../support/show-builder";
 import { resetDatabase } from "../support/reset-database";
@@ -162,6 +163,7 @@ describe("the show list", () => {
 
   it("lists a studio session and an interview, marked by type, and counts neither (item 189)", async () => {
     const alpha = (await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.alpha } })).id;
+    const before = await getPublicWorkPerformances(alpha, {}, db);
     const studioSet = await listValue("set_types", "name", "Studio session (test)", { displayName: "", includeInStats: false });
     const kinds: [string, number][] = [];
     for (const [name, month] of [["Studio Session", 10], ["Interview", 11]] as const) {
@@ -181,6 +183,13 @@ describe("the show list", () => {
     expect(await slugsOf({ song: fixture.names.alpha })).toEqual([...shows(2, 4), "1977-studio-session-test", "1977-interview-test"]);
     const counted = new Set(await countedShowIds(db));
     for (const [, id] of kinds) expect(counted.has(id)).toBe(false);
+    // The song page lists both rows, named by the show type, and counts neither.
+    const after = await getPublicWorkPerformances(alpha, {}, db);
+    expect(after.total).toBe(before.total);
+    const kindAt = (slug: string) => after.rows.find((row) => row.show.slug === slug)?.kind;
+    expect(kindAt("1977-studio-session-test")).toBe("studio session");
+    expect(kindAt("1977-interview-test")).toBe("interview");
+    expect(after.rows.find((row) => row.show.slug === "1977-studio-session-test")?.gap).toBeNull();
     // A canceled show is still left out of the default list.
     expect(result.cards.some((card) => card.slug === fixture.shows[6])).toBe(false);
   });
