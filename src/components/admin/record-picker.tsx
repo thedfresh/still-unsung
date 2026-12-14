@@ -12,7 +12,7 @@ import { foldName } from "@/lib/fold-name";
 import { isNewRecord } from "@/lib/records/new-records";
 import { adminHref } from "@/lib/record-links";
 
-const LINK = "font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
+const LINK = "font-semibold text-ink underline underline-offset-2 hover:decoration-2";
 
 interface Props {
   kind: PickerKind;

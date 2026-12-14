@@ -1,20 +1,68 @@
 // Class strings of the admin parts. Full class names, so Tailwind finds them.
-// Carried over from the design system (buttons, forms, data), not rule for rule:
-// primary uses gold-darker, because white on gold has too little contrast for small text.
-// Every control is at least 44 px tall (WCAG 2.2 target size, phone and tablet first).
+// The "warm cards" look (HSA-525): white cards on the sand ground, the sizes of the admin mockup
+// of 2026-12-14. A button is 40 px tall, a text box 44 px, a filter chip 40 px and a toggle chip
+// 36 px: all over the 24 px target of WCAG 2.2. Gold fills only Save. White on gold has too little
+// contrast, so Save's words are ink; under the pointer it turns gold-darker with white words.
 
 const BUTTON_BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control px-4 py-2 text-small font-semibold no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait";
+  "inline-flex min-h-10 items-center justify-center gap-2 rounded-button border px-3.5 py-1.5 text-small font-semibold no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-60 aria-busy:cursor-wait";
 
 export const BUTTON_CLASS = {
-  primary: `${BUTTON_BASE} border-2 border-gold-darker bg-gold-darker text-paper hover:border-ink hover:bg-ink`,
-  save: `${BUTTON_BASE} border-2 border-green-dark bg-green-dark text-paper hover:border-green-darker hover:bg-green-darker`,
-  secondary: `${BUTTON_BASE} border-2 border-muted bg-paper text-body hover:border-ink hover:bg-surface`,
-  quiet: `${BUTTON_BASE} border-2 border-transparent bg-transparent text-gold-darker hover:bg-surface`,
-  danger: `${BUTTON_BASE} border-2 border-danger bg-danger text-paper hover:border-danger-dark hover:bg-danger-dark`,
+  /** The main action of a form that is not a save ("Sign in", "Merge", "Next"): ink, never gold. */
+  primary: `${BUTTON_BASE} border-ink bg-ink text-paper hover:border-body hover:bg-body`,
+  /** Save: the only gold control of the admin. */
+  save: `${BUTTON_BASE} border-gold bg-gold text-ink hover:border-gold-darker hover:bg-gold-darker hover:text-paper`,
+  secondary: `${BUTTON_BASE} border-ground-line bg-paper text-ink hover:border-field-line hover:bg-panel`,
+  quiet: `${BUTTON_BASE} border-transparent bg-transparent text-ink underline underline-offset-2 hover:bg-panel`,
+  /** A button that adds a row or a part ("Add a note", "Add a name"): a dashed edge. */
+  add: `${BUTTON_BASE} border-dashed border-add-line bg-paper font-normal text-ground-muted hover:border-ground-muted hover:text-ink`,
+  danger: `${BUTTON_BASE} border-danger bg-danger text-paper hover:border-danger-dark hover:bg-danger-dark`,
   /** HSA-232: the show editor's notice of an agent's proposal, in the proposal's colour. */
-  proposed: `${BUTTON_BASE} border-2 border-proposed bg-paper text-proposed hover:bg-surface`,
+  proposed: `${BUTTON_BASE} border-proposed bg-paper text-proposed hover:bg-panel`,
 } as const;
+
+/**
+ * A filter chip of an index (year, band, "Words not done"): a 40 px pill. Set, it is white with a
+ * small lift; not set, it is a dashed outline. Use `aria-pressed` on a button for the state.
+ */
+export const FILTER_CHIP_CLASS =
+  "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-add-line bg-transparent px-3.5 text-small text-ground-muted transition-colors hover:border-ground-muted hover:text-ink aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-lift disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * A toggle chip in a card ("Cut at the start", "Gaps"): a 36 px pill. Off, it is a dashed outline
+ * in muted words; on, it is filled with the doubt tint and the word ends in ✓. Use `aria-pressed`.
+ */
+export const TOGGLE_CHIP_CLASS =
+  "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-add-line bg-paper px-3 text-small text-muted transition-colors hover:border-ground-muted hover:text-ink aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-doubt-tint aria-pressed:text-doubt disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * The cards of the admin. A list card and a panel card: white, 12 px corners, the soft shadow, on
+ * the sand ground. An inner card sits in a panel, on the panel colour: 10 px corners, a hairline
+ * edge. Its heading is a tinted strip by kind of information (`CARD_HEADING_CLASS`).
+ */
+export const ADMIN_CARD_CLASS = "min-w-0 overflow-hidden rounded-admin-card bg-editing shadow-soft";
+export const INNER_CARD_CLASS = "min-w-0 break-words overflow-hidden rounded-inner-card border border-hairline bg-editing px-4 pb-3.5 shadow-soft";
+/** The ground of a panel, under its inner cards. */
+export const PANEL_GROUND_CLASS = "bg-panel";
+
+const CARD_HEADING_BASE = "-mx-4 mb-3 px-4 py-2 text-small font-bold";
+/** The heading strip of an inner card, one tint per kind (`KIND_ROLES` in `src/lib/colour-roles.ts`). */
+export const CARD_HEADING_CLASS = {
+  played: `${CARD_HEADING_BASE} bg-kind-played-tint text-kind-played`,
+  words: `${CARD_HEADING_BASE} bg-kind-words-tint text-kind-words`,
+  notes: `${CARD_HEADING_BASE} bg-kind-notes-tint text-kind-notes`,
+  sources: `${CARD_HEADING_BASE} bg-kind-sources-tint text-kind-sources`,
+  facts: `${CARD_HEADING_BASE} bg-kind-facts-tint text-kind-facts`,
+} as const;
+export type CardKind = keyof typeof CARD_HEADING_CLASS;
+
+/**
+ * A row of a list in its states. Selected: the band tint, a little deeper, with a 1 px ring inside
+ * it (never an outline). Changed and not saved: the unsaved green, with its words in green ink.
+ * Put the band's theme class on the list, so the selected row takes the band's colour.
+ */
+export const SELECTED_ROW_CLASS = "bg-band-selected font-semibold inset-ring inset-ring-band-selected-ring";
+export const CHANGED_ROW_CLASS = "bg-unsaved-tint text-unsaved";
 
 /**
  * Adds 4 px above and below a 36 px control, so its hit area is 44 px (WCAG 2.2 target size)
@@ -33,9 +81,9 @@ export type ButtonVariant = keyof typeof BUTTON_CLASS;
 export const ROW_CONTROL_CLASS =
   "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-control border border-transparent px-1 text-small text-muted transition-colors hover:bg-surface group-hover/row:border-line group-hover/row:text-ink group-focus-within/row:border-line group-focus-within/row:text-ink focus-visible:border-ink focus-visible:text-ink max-xl:border-line max-xl:text-ink disabled:cursor-not-allowed disabled:opacity-60";
 
-/** Text input, select and textarea. */
+/** Text input, select and textarea: 44 px tall, 16 px words, 8 px corners. */
 export const INPUT_CLASS =
-  "min-h-11 w-full min-w-0 rounded-control border-2 border-muted bg-paper px-3 py-2 text-base font-normal text-ink placeholder:text-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted aria-invalid:border-danger";
+  "min-h-11 w-full min-w-0 rounded-button border border-field-line bg-paper px-3 py-2 text-base font-normal text-ink placeholder:text-muted focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-panel disabled:text-muted aria-invalid:border-2 aria-invalid:border-danger";
 
 /** A field: label above the control, hint and error below. */
 export const FIELD_CLASS = "flex min-w-0 flex-col gap-1 text-small font-semibold text-body";
@@ -45,31 +93,35 @@ export const ERROR_CLASS = "text-small font-semibold text-danger";
 
 /** A checkbox or radio with its label: the whole row is the touch target. */
 export const CHOICE_CLASS = "flex min-h-11 items-center gap-3 text-base";
-export const CHOICE_INPUT_CLASS = "size-6 shrink-0 accent-gold-darker";
+export const CHOICE_INPUT_CLASS = "size-6 shrink-0 accent-ink";
 
 // Compact controls (HSA-361), for dense editors on a wide screen: 32 px tall, sized to their
 // content, never under the 24 px target of WCAG 2.2. The 44 px controls above stay the default.
 
 /** A compact text input or select: 32 px tall, as wide as its content or its own width class. */
 export const COMPACT_INPUT_CLASS =
-  "h-8 min-w-0 max-w-full rounded-control border border-muted bg-paper px-2 py-0 text-small font-normal text-ink placeholder:text-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted aria-invalid:border-danger";
+  "h-8 min-w-0 max-w-full rounded-control border border-muted bg-paper px-2 py-0 text-small font-normal text-ink placeholder:text-muted focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted aria-invalid:border-danger";
 /** A compact textarea: the input's look, with its own height from `rows`. */
 export const COMPACT_TEXTAREA_CLASS =
-  "w-full min-w-0 rounded-control border border-muted bg-paper px-2 py-1 text-small font-normal text-ink placeholder:text-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface aria-invalid:border-danger";
+  "w-full min-w-0 rounded-control border border-muted bg-paper px-2 py-1 text-small font-normal text-ink placeholder:text-muted focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface aria-invalid:border-danger";
 /** A small text button ("Find work", "Clear work"): underlined words, 24 px tall. */
 export const TEXT_BUTTON_CLASS =
-  "inline-flex min-h-6 items-center rounded-control px-1 text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-6 items-center rounded-control px-1 text-small font-semibold text-ink underline underline-offset-2 hover:text-body disabled:cursor-not-allowed disabled:opacity-60";
 /** A compact check box or radio with its label, 24 px tall. */
 export const COMPACT_CHOICE_CLASS = "inline-flex min-h-6 items-center gap-1.5 text-small text-body";
-export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-gold-darker";
+export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-ink";
 /** The label column of a compact line: 120 px, beside the control from 640 px wide. */
 export const LINE_LABEL_CLASS = "flex min-h-8 items-center text-small font-semibold text-body";
 
-// The card and the table are shared with the public pages (Markdown text): one definition, in the shared styles.
-export { CARD_CLASS, TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
+// The table is shared with the public pages (Markdown text): one definition, in the shared styles.
+// The admin card has the warm-cards look; the public card keeps its own.
+export { TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
+/** A box of the admin: a white card with a hairline edge and the soft shadow. */
+export const CARD_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-4 shadow-soft";
 /** A row of a list: the table style for narrow screens. */
-export const ROW_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-3 shadow-card";
-export const LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
+export const ROW_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-3 shadow-soft";
+/** A link of the admin: ink, never gold (gold is for Save only). Under the pointer its line thickens. */
+export const LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";
 
 
 const BADGE_BASE = "inline-flex items-center rounded-pill border px-2 py-0.5 text-label font-semibold";

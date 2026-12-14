@@ -22,7 +22,7 @@
      colour is always shown with a word: doubt amber, unsaved green, proposed purple, not public
      grey, delete red (danger). Each state has a text colour and a pale tint of its own. The blue
      is the source in hand. Test: src/app/colour-roles.test.ts. */
-  --color-ground: #f9f7f2;
+  --color-ground: #e9e3d6;
   --color-editing: #ffffff;
   --color-doubt: #8a4b08;
   --color-doubt-tint: #fdf0d5;
@@ -34,6 +34,37 @@
   --color-danger-tint: #fbe6e6;
   --color-source: #1d4e9e;
   --color-source-tint: #e4eefb;
+
+  /* The admin's "warm cards" look (HSA-525): white cards on the darker sand ground. Admin only:
+     the public pages use none of these. Muted grey is too pale on the sand: quiet text on the ground
+     is ground-muted. The edge of a secondary button and of the top bar is ground-line; an "add"
+     button's dashed edge is add-line; an inner card's edge is hairline. A panel holds its inner
+     cards on the panel colour. */
+  --color-ground-line: #d8cfbd;
+  /* The edge of a text box or select: a warm grey at 3:1 on white, as a field's edge must be. */
+  --color-field-line: #948a78;
+  --color-ground-muted: #5a5244;
+  --color-add-line: #c9bfac;
+  --color-hairline: #ece5d8;
+  --color-panel: #faf8f3;
+  /* The heading strip of a detail card, by kind of information: a pale tint and its ink. */
+  --color-kind-played: #4a6617;
+  --color-kind-played-tint: #eaf2dd;
+  --color-kind-words: #1f5866;
+  --color-kind-words-tint: #e3f0f2;
+  --color-kind-notes: #7a5a12;
+  --color-kind-notes-tint: #f6efdc;
+  --color-kind-sources: #1d4e9e;
+  --color-kind-sources-tint: #e4eefb;
+  --color-kind-facts: #5a4a2a;
+  --color-kind-facts-tint: #f1ebe0;
+  /* A list or panel card: 12 px; a card inside a panel: 10 px; an admin button: 8 px. */
+  --radius-admin-card: 12px;
+  --radius-inner-card: 10px;
+  --radius-button: 8px;
+  /* The soft two-layer shadow of an admin card, and the small lift of a chip or the current tab. */
+  --shadow-soft: 0 1px 2px rgb(60 40 10 / 0.08), 0 6px 20px rgb(60 40 10 / 0.07);
+  --shadow-lift: 0 1px 2px rgb(60 40 10 / 0.12);
 
   /* Neutrals. */
   --color-ink: #222222;
@@ -194,6 +225,10 @@
   --color-band-border: var(--band-border);
   --color-band-ink: var(--band-ink);
   --color-band-sing: var(--band-sing);
+  /* The admin's selected row (HSA-525): the band tint a little deeper, with a pale band ring
+     inside it (an inset ring, never an outline). */
+  --color-band-selected: color-mix(in srgb, var(--band-bar) 10%, var(--band-bg));
+  --color-band-selected-ring: color-mix(in srgb, var(--band-border) 35%, white);
 }
 
 body {

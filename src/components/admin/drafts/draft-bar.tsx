@@ -70,7 +70,7 @@ export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pen
             {pending ? "Saving…" : "Save 1 change"}
           </button>
         ) : (
-          <button type="button" disabled={pending || !waiting || reviewing || confirming} className={BUTTON_CLASS.primary} onClick={onReview}>
+          <button type="button" disabled={pending || !waiting || reviewing || confirming} className={BUTTON_CLASS.save} onClick={onReview}>
             Review and save
           </button>
         )}

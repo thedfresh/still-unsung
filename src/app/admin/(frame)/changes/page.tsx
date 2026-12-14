@@ -32,7 +32,7 @@ function ChangeDetail({ change }: { change: ChangesetRow }) {
           {shows.map((show, index) => (
             <span key={show.id}>
               {index > 0 ? ", " : ""}
-              <Link href={`/admin/shows/${show.id}`} className="font-semibold text-gold-darker underline">
+              <Link href={`/admin/shows/${show.id}`} className="font-semibold text-ink underline underline-offset-2 hover:decoration-2">
                 {show.label}
               </Link>
             </span>

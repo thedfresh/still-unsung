@@ -19,7 +19,7 @@ export function SettingsList() {
                 aria-current={here ? "page" : undefined}
                 className={`relative flex min-h-11 items-center px-4 text-body no-underline hover:bg-paper focus-visible:outline-offset-[-3px] ${here ? "bg-paper font-semibold text-ink" : ""}`}
               >
-                {here ? <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gold" /> : null}
+                {here ? <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-ink" /> : null}
                 {item.label}
               </Link>
             </li>

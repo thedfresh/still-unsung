@@ -34,7 +34,7 @@ async function storedOnServer(sourceId: number): Promise<boolean | null> {
 /**
  * The small "cite" mark at the end of one fact's line (HSA-230, HSA-361, HSA-501). It is muted
  * text with a dotted underline that firms up on hover or focus; a cited fact shows "cited" and the
- * count in gold, and hovering or focusing it lists the sources. A click opens the one cite form in
+ * count in ink (gold is for Save only), and hovering or focusing it lists the sources. A click opens the one cite form in
  * a popover by the fact (`CitePopover`): focus moves in, Escape closes it and returns focus to the
  * mark. While a source is in hand, a click on an uncited fact cites that source at once, with the
  * page and quote last used; a cited fact still opens the popover, where each citation can be edited.
@@ -112,7 +112,7 @@ export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...
         data-quick={quick || undefined}
         disabled={blocked}
         className={`inline-flex min-h-6 items-center rounded-control px-1 text-small lowercase underline underline-offset-4 ${
-          cited.length > 0 ? "font-semibold text-gold-darker decoration-solid hover:text-ink" : quick ? "font-semibold text-source decoration-solid hover:text-ink" : "text-muted decoration-dotted decoration-2 hover:text-ink hover:decoration-solid focus-visible:text-ink"
+          cited.length > 0 ? "font-semibold text-ink decoration-solid hover:decoration-2" : quick ? "font-semibold text-source decoration-solid hover:text-ink" : "text-muted decoration-dotted decoration-2 hover:text-ink hover:decoration-solid focus-visible:text-ink"
         }`}
         onClick={click}
       >

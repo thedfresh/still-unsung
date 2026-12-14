@@ -16,7 +16,7 @@ export function AdminCrumb() {
   const here = !job || !title || title === job.label || pathname === job.href;
   return (
     <nav aria-label="Breadcrumb" className="min-w-0">
-      <ol className="flex min-w-0 items-center gap-2 text-small text-muted">
+      <ol className="flex min-w-0 items-center gap-2 text-small text-ground-muted">
         <li className="shrink-0">
           {here ? (
             <span aria-current="page" className="font-semibold text-ink">

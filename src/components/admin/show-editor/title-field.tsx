@@ -14,7 +14,7 @@ import { useEditor } from "./editor-context";
 
 /** The title box on the row's one line: 28 px tall, so a closed row is 36 px (HSA-349). */
 const TITLE_INPUT =
-  "h-7 w-full min-w-0 rounded-control border border-line bg-paper px-2 text-base font-semibold text-ink placeholder:font-normal placeholder:text-muted group-hover/row:border-muted focus-visible:border-gold-darker disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted";
+  "h-7 w-full min-w-0 rounded-control border border-line bg-paper px-2 text-base font-semibold text-ink placeholder:font-normal placeholder:text-muted group-hover/row:border-muted focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted";
 
 /** The title field id of a row, so a key press can move the focus to it. */
 export const titleId = (segmentKey: string) => `title-${segmentKey}`;

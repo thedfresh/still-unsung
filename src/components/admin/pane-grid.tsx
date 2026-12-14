@@ -12,21 +12,22 @@ const GRID = {
 
 /**
  * The grid of the panes: the optional list, the record and an optional side column. Each pane
- * scrolls on its own. A record of an index has no list beside it (HSA-502): its index opens full
- * width, and so does the record. The settings, the lists and the changes keep their list pane.
+ * scrolls on its own. From 900 px each pane is a white card on the sand ground, 12 px apart (HSA-525).
+ * A record of an index has no list beside it (HSA-502): its index opens full width, and so does the
+ * record. The settings, the lists and the changes keep their list pane.
  */
 export function PaneGrid({ list, side, children }: { list?: ReactNode; side?: ReactNode; children: ReactNode }) {
   const grid = list ? (side ? GRID.both : GRID.list) : side ? GRID.side : GRID.record;
   return (
-    <div className={`grid min-h-0 flex-1 split:grid-rows-[minmax(0,1fr)] ${grid}`}>
+    <div className={`grid min-h-0 flex-1 split:gap-3 split:grid-rows-[minmax(0,1fr)] split:p-3 ${grid}`}>
       {list ? (
-        <Pane as="aside" label="List" className="border-b border-line bg-surface split:border-b-0 split:border-r">
+        <Pane as="aside" label="List">
           {list}
         </Pane>
       ) : null}
       {children}
       {side ? (
-        <Pane as="aside" label="History and facts" className="hidden border-l border-line bg-surface min-[1800px]:block">
+        <Pane as="aside" label="History and facts" className="hidden min-[1800px]:block">
           {side}
         </Pane>
       ) : null}

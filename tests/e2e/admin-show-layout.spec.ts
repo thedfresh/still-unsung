@@ -457,7 +457,8 @@ for (const size of [
       await openGroup(page, "The show");
       await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
 
-      // The show's name line: the title, the previous and next links and the ⋯ menu share it, at 44 px (HSA-516).
+      // The show's name line: the title, the previous and next links and the ⋯ menu share it (HSA-516).
+      // The ⋯ menu is an admin button: 40 px since the warm-cards look (HSA-525).
       const button = page.getByRole("button", { name: "More for this show" });
       const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
       const neighbours = page.getByRole("main").getByRole("navigation", { name: "Shows in this list" });
@@ -465,18 +466,18 @@ for (const size of [
         const box = (await part.boundingBox())!;
         expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(6);
         expect(box.x + box.width).toBeLessThanOrEqual(setlist.x + setlist.width + 1);
-        expect(box.height).toBeGreaterThanOrEqual(43.5);
+        expect(box.height).toBeGreaterThanOrEqual(39.5);
       }
       expect(title.width).toBeGreaterThanOrEqual(80);
       // The frame's header line holds only the breadcrumb and the account: the record's links are in its own header.
       await expect(page.getByRole("banner").getByRole("navigation", { name: "Shows in this list" })).toHaveCount(0);
-      // The save bar is fixed at the foot of the window and holds the evidence, the count, Discard and Review and save, each 44 px high.
+      // The save bar is fixed at the foot of the window and holds the evidence, the count, Discard and Review and save, each at least 40 px high (the admin button, HSA-525).
       const bar = page.getByRole("region", { name: "Unsaved changes" });
       const barBox = (await bar.boundingBox())!;
       expect(Math.abs(barBox.y + barBox.height - size.height)).toBeLessThanOrEqual(16);
       for (const part of [page.getByRole("button", { name: "Review and save" }), page.getByRole("button", { name: "Discard" }), bar.locator("summary")]) {
         const box = (await part.boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(43.5);
+        expect(box.height).toBeGreaterThanOrEqual(39.5);
         expect(box.y).toBeGreaterThanOrEqual(barBox.y - 1);
         expect(box.y + box.height).toBeLessThanOrEqual(size.height);
       }
