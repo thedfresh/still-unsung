@@ -15,9 +15,6 @@ import { TheWork, WordsSources } from "./segment-what";
 import { SegmentWho } from "./segment-who";
 import type { EditPassage } from "@/lib/shows/edit-types";
 
-/** The id of who played and sang, which the "Sung by" chip opens. */
-const WHO_DETAILS = "segment-who-details";
-
 /** The portion note: its label, then a box that fills the rest of the line. */
 function PortionNote({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const id = useId();
@@ -35,7 +32,7 @@ function PortionNote({ value, onChange }: { value: string; onChange: (v: string)
  * The chips of "How it was played" (HSA-534), on one line that wraps: the extent, the cuts and the
  * gaps, the segue, and "Sung by …", which opens who played and sang. Each fact's cite mark follows it.
  */
-function PlayedChips({ setKey, segment, name, whoOpen, onWho }: DetailProps & { whoOpen: boolean; onWho: () => void }) {
+function PlayedChips({ setKey, segment, name, whoOpen, onWho, whoId }: DetailProps & { whoOpen: boolean; onWho: () => void; whoId: string }) {
   const { pending, hunter } = useEditor();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
@@ -53,7 +50,7 @@ function PlayedChips({ setKey, segment, name, whoOpen, onWho }: DetailProps & { 
       <Cite recordKey={segment.key} name={name} aspect="SEGMENT_CUT_MARKS" />
       <ToggleChip label="Runs into the next segment" on={values.joinsNext} disabled={pending} onChange={(joinsNext) => set({ joinsNext })} />
       <Cite recordKey={segment.key} name={name} aspect="SEGMENT_JOIN" />
-      <button type="button" aria-expanded={whoOpen} aria-controls={WHO_DETAILS} className={CHOICE_CHIP_CLASS} onClick={onWho}>
+      <button type="button" aria-expanded={whoOpen} aria-controls={whoId} className={CHOICE_CHIP_CLASS} onClick={onWho}>
         {sungByWords(segment, hunter?.label ?? "Robert Hunter")}
         <span aria-hidden="true">▾</span>
       </button>
@@ -77,9 +74,11 @@ export function HowItWasPlayed({ setKey, segment, name, passages, whoOpen, onWho
   const { update, pending } = useEditor();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
+  // Who played and sang opens in place under the chips: a local id, not a drawer's.
+  const whoId = useId();
   return (
     <section aria-label={`How ${name} was played`} className="flex min-w-0 flex-col gap-3">
-      <PlayedChips setKey={setKey} segment={segment} name={name} whoOpen={whoOpen} onWho={onWho} />
+      <PlayedChips setKey={setKey} segment={segment} name={name} whoOpen={whoOpen} onWho={onWho} whoId={whoId} />
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <ChipSelect label={`Delivery of ${name}`} options={deliveryChoices(segment.workDefaultDelivery)} value={values.delivery} disabled={pending} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
         <HowSure fact="it was played" value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} />
@@ -89,7 +88,7 @@ export function HowItWasPlayed({ setKey, segment, name, passages, whoOpen, onWho
       <TheWork setKey={setKey} segment={segment} name={name} />
       <WordsSources setKey={setKey} segment={segment} name={name} />
       {whoOpen ? (
-        <section id={WHO_DETAILS} aria-labelledby={PANEL_GROUP_IDS.who} className="flex min-w-0 flex-col gap-2 border-t border-hairline pt-3">
+        <section id={whoId} aria-labelledby={PANEL_GROUP_IDS.who} className="flex min-w-0 flex-col gap-2 border-t border-hairline pt-3">
           <h3 id={PANEL_GROUP_IDS.who} tabIndex={-1} className="text-small font-bold focus:outline-none">
             Who sang and played
           </h3>
