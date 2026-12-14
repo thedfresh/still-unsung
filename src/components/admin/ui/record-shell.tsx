@@ -39,6 +39,11 @@ export interface ShellList {
   aboutSelected: boolean;
   /** The screen's own list, under the About row. Empty until a later ticket gives the screen one. */
   children?: ReactNode;
+  /**
+   * The record's own save bar, at the list card's foot, while a row's panel takes the panel and
+   * the record has unsaved changes (a song with a performance open, HSA-535).
+   */
+  foot?: ReactNode;
   /** The list card's width class. Default 440 px; 400 px for people, bands and places. */
   width?: "narrow" | "wide";
 }
@@ -91,6 +96,7 @@ export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel:
           <AboutRow list={list} />
           {list.children}
         </div>
+        {list.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-4 py-2">{list.foot}</div> : null}
       </section>
       {/* A row of the list may bring a panel of its own: a song's performance opens the show's segment panel (HSA-535). */}
       {ownPanel ?? <ShellPanelSection panel={panel} />}

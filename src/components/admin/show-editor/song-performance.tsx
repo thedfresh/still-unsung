@@ -1,7 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import type { PerformanceSquares } from "@/lib/data/progress/rules";
+import { segmentOf } from "@/lib/shows/draft-segment";
+import { draftSquares } from "@/lib/shows/draft-words-switch";
 import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { ShellPanelSection } from "@/components/admin/ui/record-shell";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -18,6 +21,16 @@ import { useShowDraft } from "./use-show-draft";
 
 /** Beside a song's list no agent's proposal shows: the show page has its drawer. */
 const NO_PROPOSAL: ProposalNotice = { proposals: [], open: false, onToggle: () => {}, drawer: null };
+
+/** The open show's draft, as the song's list reads it: its unsaved count, and its squares by the segment's ID. */
+export interface OpenShowDraft {
+  showId: number;
+  count: number;
+  squares: Readonly<Record<number, PerformanceSquares | "new version">>;
+}
+
+/** How the open performance tells the song's list about its show's draft (HSA-535). The work editor provides it. */
+export const SongDraftReport = createContext<(draft: OpenShowDraft) => void>(() => {});
 
 /** "‹ Earlier" or "Later ›": the performance before or after this one in the song's list; plain words at an end. */
 function Step({ word, step, onLeave }: { word: "Earlier" | "Later"; step: IndexStep | null; onLeave: () => void }) {
@@ -45,6 +58,8 @@ interface Props {
   workId: number;
   workTitle: string;
   performance: WorkPerformance;
+  /** The song's rows at this show (two plays at one show are two rows); the open one by default. */
+  rows?: readonly WorkPerformance[];
   /** Where the performance is in the song's list, from 1, and the list's length. */
   position: number;
   count: number;
@@ -59,8 +74,21 @@ interface Props {
  * with the show's save bar at the panel's foot. The header says "Performance 6 of 9 · <band>",
  * the date and place, "open the show", and steps through the song's performances.
  */
-export function SongPerformance({ show, kept, recent, workId, workTitle, performance, position, count, earlier, later }: Props) {
+export function SongPerformance({ show, kept, recent, workId, workTitle, performance, rows = [performance], position, count, earlier, later }: Props) {
   const draft = useShowDraft(show, kept);
+  // The song's list marks the show's rows and draws their squares from this draft.
+  const report = useContext(SongDraftReport);
+  const squares = useMemo(
+    () =>
+      Object.fromEntries(
+        rows.flatMap((row) => {
+          const segment = segmentOf(draft.doc, `seg-${row.segmentId}`);
+          return segment ? [[row.segmentId, draftSquares(segment, row.version)] as const] : [];
+        }),
+      ),
+    [draft.doc, rows],
+  );
+  useEffect(() => report({ showId: show.id, count: draft.count, squares }), [report, show.id, draft.count, squares]);
   const router = useRouter();
   const problems = useRef<HTMLDivElement>(null);
   const keep = () => void draft.keep();

@@ -1,7 +1,7 @@
 import { address, edge, resetAddress } from "@/components/admin/editor-edge-mocks";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { countLine, panelReads } from "@/components/admin/show-editor/show-editor-screen";
+import { countLine, panelReads, PLACES } from "@/components/admin/show-editor/show-editor-screen";
 import { SongPerformance } from "@/components/admin/show-editor/song-performance";
 import { WorkEditor } from "@/components/admin/work-editor/work-editor";
 import type { IndexSteps } from "@/lib/data/index-steps";
@@ -86,13 +86,21 @@ const STEPS: IndexSteps = { previous: { href: "/admin/works/11", label: "Invente
 const show = (over: Partial<WorkEditData> = {}, steps = STEPS) => render(<WorkEditor data={data(over)} recent={[]} kept={null} steps={steps} />);
 /** The one-line summary under the name in the list card (HSA-527). */
 const summary = () => (document.querySelector("[data-list-header]")?.lastElementChild as HTMLElement).textContent;
+/** The kind line above the name in the list card. */
+const kindLine = () => document.querySelector("[data-list-header] > p")?.textContent;
 
 describe("the header of a work", () => {
   it("names the kind, the work, and the shows that played it: a public work says nothing of it", () => {
     show();
-    expect(screen.getByText("Work · Song")).toBeTruthy();
+    expect(kindLine()).toBe("Song");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
     expect(summary()).toBe("Played at 1 show");
+  });
+
+  it("names the whole work's credits in the kind line: Song · by Robert Hunter (HSA-535)", () => {
+    const credit = (id: number, personLabel: string, over: Record<string, unknown> = {}) => ({ key: `c${id}`, id, rev: 1, removed: false, personId: id, personLabel, roleId: 1, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED", ...over });
+    show({ draft: { ...data().draft, credits: [credit(1, "Robert Hunter"), credit(2, "Invented Versionwriter", { versionId: 4 })] } });
+    expect(kindLine()).toBe("Song · by Robert Hunter");
   });
 
   it("says Private for a work readers do not see, and counts shows in the plural", () => {
@@ -151,7 +159,10 @@ describe("every performance of a song, with its segment panel beside the list (H
     band: "Comfort",
     stripe: "",
     runsInto: n === 6 ? "Invented Next" : null,
-    squares: n === 6 ? ["notSung", "notSung", "notSung"] : n === 2 ? ["sung", "notHeard", "notSung"] : null,
+    version: n === 2 || n === 6 || n === 7 ? { id: STANDARD.id, places: [PLACES.VERSE_1.id, PLACES.CHORUS.id, PLACES.VERSE_2.id] } : null,
+    squares: n === 6 || n === 7 ? ["notSung", "notSung", "notSung"] : n === 2 ? ["sung", "notHeard", "notSung"] : null,
+    // The header leaves out a private show, a fragment, and the song's second row at show 1.
+    tag: n === 4 ? "private" : n === 8 ? "fragment" : n === 7 ? "not counted" : null,
     showHref: `/admin/shows/${200 + n}?work=12&row=seg-${n}`,
   }));
   const SHOW = editShowOfRows("TOOK_PLACE", [
@@ -161,14 +172,22 @@ describe("every performance of a song, with its segment panel beside the list (H
   ]);
   const href = (segmentId: number) => `/admin/works/12?q=invented&play=${segmentId}`;
   /** The song's page with `?play=<segmentId>`, as the page draws it: the list, and the performance's panel with its show's draft. */
-  const page = (segmentId: number | null) => {
+  const page = (segmentId: number | null, keptShows: number[] = [], performances = PERFORMANCES) => {
     address.query = segmentId === null ? "q=invented" : `q=invented&play=${segmentId}`;
-    const open = openSongPerformance(PERFORMANCES, segmentId, href);
-    const performance = open && { segmentId: open.performance.segmentId, panel: <SongPerformance key={open.performance.showId} show={SHOW} kept={null} recent={[]} workId={12} workTitle="Invented Song" {...open} /> };
-    return <WorkEditor data={data({ performances: PERFORMANCES })} recent={[]} kept={null} steps={STEPS} performance={performance} />;
+    const open = openSongPerformance(performances, segmentId, href);
+    const rowsOfShow = open ? performances.filter((one) => one.showId === open.performance.showId) : [];
+    const performance = open && {
+      segmentId: open.performance.segmentId,
+      panel: <SongPerformance key={open.performance.showId} show={SHOW} kept={null} recent={[]} workId={12} workTitle="Invented Song" rows={rowsOfShow} {...open} />,
+    };
+    return <WorkEditor data={data({ performances })} recent={[]} kept={null} steps={STEPS} performance={performance} keptShows={keptShows} />;
   };
   const rows = () => within(screen.getByRole("list", { name: "Every performance of Invented Song" })).getAllByRole("link");
   const selected = () => rows().findIndex((row) => row.getAttribute("aria-current") === "true");
+  /** The indexes of the rows with the changed dot. */
+  const marked = () => rows().flatMap((row, at) => (row.querySelector("[data-unsaved]") ? [at] : []));
+  /** Each square's state in one row. */
+  const squaresOf = (at: number) => [...rows()[at].querySelectorAll("[data-state]")].map((square) => square.getAttribute("data-state"));
 
   afterEach(resetAddress);
 
@@ -213,6 +232,63 @@ describe("every performance of a song, with its segment panel beside the list (H
     fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
     expect(screen.getByRole("button", { name: "Chorus, place 2 of 3: Sung" })).toBeTruthy();
     expect(countLine()).toBe("1 unsaved change");
+  });
+
+  it("marks each row whose show keeps a draft, while another show's panel is open", async () => {
+    // Show 203 (the third row) keeps a draft; show 1's panel is open, with no change yet.
+    render(page(30, [203]));
+    expect(marked()).toEqual([2]);
+    expect(rows()[2].querySelector("[data-unsaved]")?.getAttribute("title")).toBe("Unsaved changes in this show");
+    expect(rows()[2].textContent).toContain("Unsaved changes in this show.");
+    // A change in show 1's panel marks both of the song's rows at show 1 at once.
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
+    expect(marked()).toEqual([2, 5, 6]);
+  });
+
+  it("shows the song's own save bar beside an open performance while the song has unsaved changes", () => {
+    const view = render(page(null));
+    fireEvent.change(screen.getByRole("textbox", { name: /^Title/ }), { target: { value: "Invented Song, Changed" } });
+    view.rerender(page(30));
+    const songBar = screen.getByRole("group", { name: "Changes to this song" });
+    expect(within(songBar).getByRole("region", { name: "Unsaved changes" }).textContent).toContain("1 unsaved change");
+    // With no change to the song, the list card has no save bar.
+    cleanup();
+    render(page(30));
+    expect(screen.queryByRole("group", { name: "Changes to this song" })).toBeNull();
+  });
+
+  it("counts every row in the list's heading and the panel, and tags each row the header's count leaves out", () => {
+    render(page(30));
+    expect(screen.getByRole("heading", { name: "Every performance · 9" })).toBeTruthy();
+    expect(screen.getByText("Performance 6 of 9 · Comfort")).toBeTruthy();
+    const tags = rows().map((row) => row.querySelector("[data-tag]")?.textContent ?? null);
+    expect(tags).toEqual([null, null, null, "private", null, null, "not counted", "fragment", null]);
+    expect(rows()[3].querySelector("[data-tag]")?.getAttribute("title")).toBe("Not in Played at: readers do not see this show.");
+  });
+
+  it("draws the open row's squares from the show's draft, so they match the switches before a save", async () => {
+    render(page(30));
+    expect(squaresOf(5)).toEqual(["notSung", "notSung", "notSung"]);
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
+    expect(squaresOf(5)).toEqual(["notSung", "sung", "notSung"]);
+    // The song's other row at the same show keeps its own squares.
+    expect(squaresOf(6)).toEqual(["notSung", "notSung", "notSung"]);
+  });
+
+  it("fits 30 places in the row as words, and marks a portion out of the version's order", () => {
+    const many: WorkPerformance[] = [
+      { ...PERFORMANCES[0], squares: Array.from({ length: 30 }, (_, at) => (at < 12 ? "sung" : "notSung")) },
+      { ...PERFORMANCES[1], squares: Array.from({ length: 20 }, () => "sung") },
+      { ...PERFORMANCES[2], squares: "order" },
+    ];
+    render(page(null, [], many));
+    expect(rows()[0].querySelector("[data-squares]")?.textContent).toBe("12 of 30 sung");
+    expect(rows()[0].querySelectorAll("[data-state]")).toHaveLength(0);
+    // Up to 20 places show as squares, which shrink to share the column.
+    expect(rows()[1].querySelectorAll("[data-state]")).toHaveLength(20);
+    expect(rows()[1].querySelector("[data-state]")?.className).toContain("min-w-0");
+    expect(rows()[2].querySelector("[data-squares]")?.textContent).toBe("order");
+    expect(rows()[2].textContent).toContain("Words sung: the passages leave the version's order.");
   });
 });
 

@@ -21,7 +21,7 @@ import { getPersonEditData } from "@/lib/data/people/edit";
 import { getPlaceEditData } from "@/lib/data/places/edit";
 import { getSourceEditData } from "@/lib/data/sources/edit";
 import { getWorkEditData } from "@/lib/data/works/edit";
-import { loadDraft } from "@/lib/data/drafts";
+import { keptDraftKeys, loadDraft } from "@/lib/data/drafts";
 import { mergedRecordLine } from "@/lib/data/records/merge-record";
 import { ENTITY_CONFIGS, entityKindOf } from "@/lib/entity-lists";
 import { parseId } from "@/lib/ids";
@@ -52,7 +52,14 @@ async function songPerformance(work: WorkEditData, query: URLSearchParams, user:
   if (!open || !show) return null;
   const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(show.id) });
   // One component per show: another show's performance starts from that show's draft.
-  return { segmentId: open.performance.segmentId, panel: <SongPerformance key={show.id} show={show} kept={kept} recent={recent} workId={work.id} workTitle={work.title} {...open} /> };
+  return { segmentId: open.performance.segmentId, panel: <SongPerformance key={show.id} show={show} kept={kept} recent={recent} workId={work.id} workTitle={work.title} rows={work.performances.filter((one) => one.showId === show.id)} {...open} /> };
+}
+
+/** The shows of a song's performances that hold a kept draft of the user's: the list marks their rows (HSA-535). One query. */
+async function showsWithKeptDrafts(work: WorkEditData, user: CurrentUser): Promise<number[]> {
+  const showIds = [...new Set(work.performances.map((one) => one.showId))];
+  const kept = await keptDraftKeys(user, "show", showIds.map(recordDraftKey));
+  return showIds.filter((showId) => kept.has(recordDraftKey(showId)));
 }
 
 /** The editor of a kind: its heading and the editor itself, or null when the record does not exist. */
@@ -61,8 +68,8 @@ async function editorOf(kind: string, id: number, extras: Extras, page: { user: 
   if (kind === "works") {
     const work = await getWorkEditData(id);
     if (!work) return null;
-    const performance = await songPerformance(work, page.query, page.user, extras.recent);
-    return { title: work.title, editor: <WorkEditor data={work} {...extras} performance={performance} /> };
+    const [performance, keptShows] = await Promise.all([songPerformance(work, page.query, page.user, extras.recent), showsWithKeptDrafts(work, page.user)]);
+    return { title: work.title, editor: <WorkEditor data={work} {...extras} performance={performance} keptShows={keptShows} /> };
   }
   if (kind === "people") {
     const person = await getPersonEditData(id);

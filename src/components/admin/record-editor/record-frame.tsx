@@ -141,6 +141,14 @@ export function RecordFrame({ head, unsaved, locked, notices, foot, children }: 
           aboutSelected: !head.ownPanel,
           width: NARROW_LIST.has(head.type) ? "narrow" : "wide",
           children: head.list,
+          // A row's panel has its own save bar: the record's unsaved changes keep theirs in the list card.
+          foot:
+            head.ownPanel && unsaved ? (
+              <div role="group" aria-label={`Changes to this ${head.aboutNoun ?? head.noun}`} className="flex flex-col gap-1">
+                <p className="text-small font-semibold text-ground-muted">Changes to this {head.aboutNoun ?? head.noun}</p>
+                {foot}
+              </div>
+            ) : undefined,
         }}
         ownPanel={head.ownPanel}
         panel={{
