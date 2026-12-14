@@ -74,7 +74,7 @@ private planning repository.
 - **The admin:** one smoke test per editor, at two widths: the tablet project (an iPad in landscape,
   1080 px, the narrowest width the admin is used at) and the desktop project. Every admin test
   lives in a file named `admin-*.spec.ts`: `playwright.config.ts` skips those files in the phone
-  project.
+  project. An admin file that sets its own sizes (`signInAdminAtSize`) is `admin-*.tablet.spec.ts`.
   Never put an admin test in another file. Browser-only features (sign-in, passkeys) keep their
   own admin tests.
 - **A flaky test never blocks.** A test that fails and then passes on the same code twice is
@@ -89,6 +89,22 @@ private planning repository.
   address, so the rate limits of parallel tests do not collide. Use unique emails (`uniqueEmail`).
 - Use them only for what needs a browser. Logic that a unit or database test can prove does not
   belong here.
+
+### Speed
+
+Short runs, not longer time limits (HSA-542).
+
+- **Target:** the median e2e step of a CI job is at most 1.5 min for phone, 2.5 min for tablet and
+  2.5 min for desktop. A whole Playwright job takes at most 4 min.
+- **Limits in CI:** 4 workers, and 15 s for each test (`playwright.config.ts`). A test that
+  needs more is stuck, or does too much. Split it, or make it wait for what the page shows.
+  A file that cannot fit sets its own limit at its top, with the reason. Only
+  `admin-show-layout.tablet.spec.ts` does.
+- **A test runs only in the projects that need it.** A file named `*.desktop.spec.ts` or
+  `*.tablet.spec.ts` runs in that project only: its tests set their own sizes, or one size is
+  enough. Never call `test.skip` on the project name; move the test to such a file instead.
+- **No fixed sleeps.** Wait for the state that the test measures: the element shown, the page
+  hydrated (`tests/support/hydrated.ts`), the saved message.
 
 ## 2. UI component tests
 
