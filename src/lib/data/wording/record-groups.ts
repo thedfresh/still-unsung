@@ -50,6 +50,14 @@ export function yearSpanPart(years: ReadonlyArray<number | null>): string | null
   return first === last ? String(first) : `${first}–${last}`;
 }
 
+/**
+ * The note at the right of a card's heading strip (HSA-527): "3 members", "1 name", or "none".
+ * `plural` defaults to the singular with an "s".
+ */
+export function countNote(count: number, singular: string, plural = `${singular}s`): string {
+  return count === 0 ? "none" : `${count} ${count === 1 ? singular : plural}`;
+}
+
 /** The whole number of a typed year, or null when it is empty or not a number. */
 export function typedYear(text: string): number | null {
   return /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;

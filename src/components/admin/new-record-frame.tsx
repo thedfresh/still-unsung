@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
 import { SaveProblems } from "@/components/admin/save-problems";
-import { Section } from "@/components/admin/record-editor/controls";
-import { RecordFrame, type RecordHead } from "@/components/admin/record-editor/record-frame";
 import { Button } from "@/components/admin/ui/components";
+import { RecordHeader } from "@/components/admin/ui/record-header";
+import { Card } from "@/components/admin/ui/record-shell";
 import type { RecentEvidence, SaveConflict } from "@/lib/data/changes/admin-save";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { evidenceOf, OWN_KNOWLEDGE, type EvidenceChoice } from "@/lib/evidence-choice";
@@ -85,13 +85,17 @@ export function NewRecordFrame({
     </>
   );
 
-  // The form is a group of the record frame, as an editor's sections are (HSA-449). A new record's groups start open (HSA-517).
-  const head: RecordHead = { kind: "New record", name: `New ${word}`, pills: [], type: "", noun: word, listPath, publicHref: null };
+  // The form is one open card under the record header (HSA-527): a new record has no list and no saved facts yet.
   return (
-    <RecordFrame head={head} unsaved={false} locked={save.pending} notices={null}>
-      <Section id={headingId} title={`New ${word}`} summary={`The name of the new ${word}`}>
-        {body}
-      </Section>
-    </RecordFrame>
+    <div className="flex min-h-full flex-col">
+      <RecordHeader sticky kind="New record" name={`New ${word}`} editing={false} />
+      <div className="flex max-w-3xl flex-col gap-4 px-4 py-4 sm:px-6">
+        <fieldset disabled={save.pending} className="m-0 min-w-0 border-0 p-0">
+          <Card id={headingId} title={`New ${word}`}>
+            {body}
+          </Card>
+        </fieldset>
+      </div>
+    </div>
   );
 }

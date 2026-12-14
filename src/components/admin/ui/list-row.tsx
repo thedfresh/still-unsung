@@ -6,7 +6,7 @@ import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { LabelsLeft } from "@/components/admin/ui/compact";
-import { revealInGroup } from "@/components/admin/ui/record-group";
+import { revealInGroup } from "@/components/admin/ui/reveal-in-group";
 
 /**
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,

@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { draftChangedAt, GroupDraft, GroupsStartOpen, OpenGroupsMemory, RecordGroup, revealInGroup } from "@/components/admin/ui/record-group";
+import { SaveRefusal } from "@/components/admin/record-editor/row-more";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { draftChangedAt, GroupDraft, GroupsStartOpen, OpenGroupsMemory, RecordGroup, revealInGroup } from "@/components/admin/show-editor/record-group";
 
 let path = "/admin/bands/1";
 vi.mock("next/navigation", () => ({ usePathname: () => path }));
@@ -131,5 +133,24 @@ describe("a group of a record page", () => {
     path = "/admin/bands/1";
     rerender(page());
     expect(screen.getByRole("button", { name: "Members" }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("opens when a refused row inside it opens (HSA-517)", () => {
+    const inGroup = (refusal: string) => (
+      <RecordGroup id="members" title="Members" summary="Members: 1">
+        <SaveRefusal.Provider value={refusal}>
+          <RowList>
+            <ListRow rowKey="one" name="row 1" index={0} count={1} summary="summary 1" details={<p>details of one</p>} refused={refusal !== ""}>
+              <span>one</span>
+            </ListRow>
+          </RowList>
+        </SaveRefusal.Provider>
+      </RecordGroup>
+    );
+    const { rerender } = render(inGroup(""));
+    const heading = screen.getByRole("button", { name: "Members" });
+    expect(heading.getAttribute("aria-expanded")).toBe("false");
+    rerender(inGroup("The date of member 1 is not a date."));
+    expect(heading.getAttribute("aria-expanded")).toBe("true");
   });
 });

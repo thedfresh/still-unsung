@@ -24,13 +24,14 @@ import { LineupSection } from "./lineup-section";
 import { RecordingsSection } from "./recordings-section";
 import { ShowDelete } from "./show-delete";
 import { ShowPanelGroup } from "./show-panel";
-import { GroupDraft, RecordGroup, useGroupDraft } from "@/components/admin/ui/record-group";
+import { GroupDraft, RecordGroup, useGroupDraft } from "@/components/admin/show-editor/record-group";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
 import { ShowReference } from "./show-header";
 import { ProposalDrawer } from "./proposal-drawer";
 import { COLUMNS_CLASS, drawerProblems, ShowHeader, type ProposalNotice } from "./record-header";
 import { useShowDraft } from "./use-show-draft";
+import labelsLeft from "./labels-left.module.css";
 
 /** Each column scrolls on its own from 900 px of pane, so the setlist never scrolls the segment panel away. It is positioned, so an absolute child (the segue `>`, hidden text) cannot escape its clip and grow the window. */
 const COLUMN = "flex min-w-0 flex-col gap-6 @split:relative @split:min-h-0 @split:overflow-x-hidden @split:overflow-y-auto @split:px-1 @split:py-3";
@@ -242,7 +243,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
               {deletingShow ? <ShowDelete showId={show.id} onClose={closeShowDelete} /> : null}
               {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
               {/* The show's own facts: one group above the setlist, closed by default (HSA-503). Its 96 px label column and 100 px "how sure" keep a value and its how sure on one line. */}
-              <div className="editor-form-grid flex flex-col @split:[--how-sure:6.25rem] @split:[--line-label:6rem]" data-column="facts">
+              <div className={`${labelsLeft.grid} flex flex-col @split:[--how-sure:6.25rem] @split:[--line-label:6rem]`} data-column="facts">
                 <GroupDraft value={groupDraft}>
                   <TheShowGroup>
                     <ShowFieldsForm />

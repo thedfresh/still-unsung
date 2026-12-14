@@ -3,7 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { ButtonLink } from "@/components/admin/ui/components";
 import { CloseButton } from "@/components/admin/ui/close-button";
-import { RecordGroup, revealInGroup } from "@/components/admin/ui/record-group";
+import { RecordGroup, revealInGroup } from "@/components/admin/show-editor/record-group";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import { segmentNameWords } from "@/lib/data/wording";

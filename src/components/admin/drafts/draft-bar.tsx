@@ -47,7 +47,8 @@ export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pen
       <EvidenceDisclosure compact={!foot} opens={foot ? "above" : "below"} choice={choice} onChoice={onChoice} recent={recent} covers="for the draft" note="The draft names its evidence once. The choice stays until you change it." />
       <div className={`flex flex-wrap items-center gap-2 split:flex-nowrap split:[&>*]:shrink-0 ${foot ? "ml-auto" : "split:max-xl:[&>button]:px-3"}`}>
         {/* From 900 to 1279 px "unsaved" is for a screen reader only, so a top bar stays one line. The save bar at the foot has room. */}
-        <p className="whitespace-nowrap font-semibold">
+        {/* A change waits: the words turn the unsaved green (HSA-527). None waits: quiet ink. */}
+        <p className={`whitespace-nowrap ${waiting ? "font-semibold text-unsaved" : "text-ground-muted"}`}>
           {count === 0 ? (unsaved ? "Some" : "No") : count}
           <span className={foot ? undefined : "split:max-xl:sr-only"}> unsaved</span> {count === 1 ? "change" : "changes"}
         </p>

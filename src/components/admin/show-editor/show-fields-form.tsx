@@ -10,7 +10,7 @@ import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
-import { GroupsStartOpen, RecordGroup } from "@/components/admin/ui/record-group";
+import { GroupsStartOpen, RecordGroup } from "@/components/admin/show-editor/record-group";
 import { summaryWords } from "@/lib/data/wording/record-groups";
 import { markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";

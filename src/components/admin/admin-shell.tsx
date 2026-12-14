@@ -33,6 +33,8 @@ interface ShellProps {
   paned?: boolean;
   /** The page draws everything in the record pane, edge to edge: the record frame has its own header and padding (HSA-437). */
   bare?: boolean;
+  /** The page is a record shell (HSA-527): its list card and panel are cards of their own, so the pane draws none. */
+  shell?: boolean;
   children: ReactNode;
 }
 
@@ -42,12 +44,12 @@ interface ShellProps {
  * the record and an optional side column. From 900 px the window does not scroll; each pane does.
  * A `wide` page draws its own h1.
  */
-export async function AdminShell({ title, wide = false, list, side, paned = false, bare = false, children }: ShellProps) {
+export async function AdminShell({ title, wide = false, list, side, paned = false, bare = false, shell = false, children }: ShellProps) {
   // The page keeps its own sign-in check: nothing is read before this call.
   await requireAdminPage();
   const record = (
-    <Pane as="main" id="record" label="Record" className="flex flex-col">
-      {bare ? (
+    <Pane as="main" id="record" label="Record" card={!shell} className="flex flex-col">
+      {bare || shell ? (
         children
       ) : wide ? (
         // From 900 px the columns scroll on their own and run to the card's lower edge: no padding

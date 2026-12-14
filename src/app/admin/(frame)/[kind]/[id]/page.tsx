@@ -90,7 +90,7 @@ async function EditRecord({ params, searchParams }: Pick<PageProps<"/admin/[kind
   const found = await editorOf(kind, id, { recent, kept, merged, steps });
   if (!found) notFound();
   return (
-    <AdminShell title={`Edit ${found.title}`} paned bare>
+    <AdminShell title={`Edit ${found.title}`} paned shell>
       {found.editor}
     </AdminShell>
   );

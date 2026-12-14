@@ -16,7 +16,7 @@ function bar(over: Partial<Parameters<typeof DraftBar>[0]> = {}) {
 }
 
 /** The bar's count line, as the text reads: the word "unsaved" is there for every width. */
-const countLine = () => (document.querySelector("p.font-semibold")?.textContent ?? "").replace(/\s+/g, " ").trim();
+const countLine = () => (document.querySelector("[role='region'] p.whitespace-nowrap")?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 describe("Discard", () => {
   it("asks first, and Keep the draft goes back without a discard", () => {

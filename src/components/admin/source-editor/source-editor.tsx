@@ -7,11 +7,11 @@ import { PersonField } from "@/components/admin/record-editor/person-field";
 import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
-import { countPart, namesPart, summaryWords, wordCount } from "@/lib/data/wording/record-groups";
+import { countNote, wordCount } from "@/lib/data/wording/record-groups";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { privatePillWords } from "@/lib/data/wording";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { AddRow, choiceOptions, DateFields, dropRow, fieldPaths, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, DateFields, dropRow, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
@@ -29,14 +29,8 @@ interface Props {
 function Basics({ draft, update, data }: Props) {
   const set = (patch: Partial<SourceFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   const { fields } = draft;
-  const kind = data.kindChoices.find((choice) => String(choice.id) === fields.sourceKindId)?.label;
   return (
-    <Section
-      id="fields"
-      title="The source"
-      summary={summaryWords([fields.title, kind, draft.date.asWritten || draft.date.year])}
-      changes={["citations", "date", ...fieldPaths("key", "slug", "sourceKindId", "title")]}
-    >
+    <Section id="fields" title="The source" half>
       <div className={useFieldBox()}>
         <WholeRecordCite noun="source" draft={draft} update={update} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
@@ -68,12 +62,7 @@ const RIGHTS: Array<[keyof SourceFields, string]> = [
 
 function Rights({ draft, update }: Props) {
   return (
-    <Section
-      id="rights"
-      title="Rights"
-      summary={draft.fields.licenseCode ? `License: ${draft.fields.licenseCode}` : "License not known: the content stays private"}
-      changes={fieldPaths(...RIGHTS.map(([name]) => name))}
-    >
+    <Section id="rights" title="Rights" kind="sources" half note={draft.fields.licenseCode ? undefined : "License not known"}>
       <div className={useFieldBox()}>
         <p>An unknown license keeps the content private. Leave a field empty for not set.</p>
         {RIGHTS.map(([name, label]) => (
@@ -114,18 +103,18 @@ function CreatorCard({ row, index, count, update }: { row: CreatorRow; index: nu
 /** The creators, in order. A linked source has Zotero's creators, read-only. */
 function Creators({ draft, update, data }: Props) {
   const shown = draft.creators.filter((c) => !c.removed);
-  const summary = summaryWords([namesPart("Creators", shown.map((c) => c.name))]);
+  const note = countNote(shown.length, "creator");
   if (data.linked) {
-    // A group of its own, as the editable creators are.
+    // A card of its own, as the editable creators are.
     return (
-      <Section id="creators" title="Creators" summary={summary}>
+      <Section id="creators" title="Creators" half note={note}>
         <FactList label="From Zotero (read-only)" items={shown.map((c) => `${c.name} (${c.creatorType})${c.personLabel ? `, linked to ${c.personLabel}` : ""}`)} empty="No creators." />
       </Section>
     );
   }
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
-    <Section id="creators" title="Creators" summary={summary} changes={["creators"]}>
+    <Section id="creators" title="Creators" note={note}>
       <p>The creators are in order. Drag a creator, or use its ⋯ menu, to move it. The type is for example author, editor or contributor.</p>
       <RowList label="Creators" onReorder={(from, to) => update((d) => moveCreator(d, from, to))}>
         {shown.map((row, index) => (
@@ -185,7 +174,7 @@ function ContentCard({ row, index, count, update, canMakeWork }: { row: ContentR
 function Contents({ draft, update, data }: Props) {
   const shown = draft.contents.filter((c) => !c.removed);
   return (
-    <Section id="contents" title="Contents" summary={summaryWords([namesPart("Works", shown.map((c) => c.workLabel), 3)])} changes={["contents"]}>
+    <Section id="contents" title="Contents" kind="words" note={countNote(shown.length, "work")}>
       <p>The works the source carries, in order. Drag a content, or use its ⋯ menu, to move it. The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
       {shown.length === 0 ? <p>No contents.</p> : null}
       <RowList label="Contents" onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
@@ -205,7 +194,7 @@ function Contents({ draft, update, data }: Props) {
 function PrivateText({ draft, update }: Props) {
   const { extractedText } = draft.fields;
   return (
-    <Section id="text" title="Text (private)" summary={extractedText ? `Stored text: ${wordCount(extractedText)} words` : "No stored text"} changes={fieldPaths("extractedText")}>
+    <Section id="text" title="Text (private)" kind="notes" note={countNote(wordCount(extractedText), "word")}>
       <div className={useFieldBox()}>
         <p>The stored text of the source (OCR or a transcript). Only admins see it. The Zotero sync never changes it.</p>
         <TextEditor
@@ -221,7 +210,7 @@ function PrivateText({ draft, update }: Props) {
   );
 }
 
-/** The source editor, in the record frame (HSA-449). */
+/** The source editor, in the record shell (HSA-527). */
 export function SourceEditor(props: EditorPageProps<SourceEditData>) {
   const { data } = props;
   return (
@@ -233,6 +222,8 @@ export function SourceEditor(props: EditorPageProps<SourceEditData>) {
         kind: data.linked ? "Source · Zotero" : "Source",
         name: data.name,
         pills: [...privatePillWords(data.draft.fields.publicMark), ...(data.linked ? ["Zotero"] : [])],
+        tone: "facts",
+        aboutNote: "creators, contents, rights",
         type: "Source",
         noun: "source",
         listPath: "/admin/sources",
@@ -248,7 +239,7 @@ export function SourceEditor(props: EditorPageProps<SourceEditData>) {
           <Rights {...sections} />
           <PrivateText {...sections} />
           <PanelSections {...sections} />
-          <FactsSection data={data} record="source" summary={[countPart("Cited by", data.citedBy.length)]}>
+          <FactsSection data={data} record="source">
             <FactList label="Cited by" items={data.citedBy} empty="No record cites this source." />
           </FactsSection>
         </>

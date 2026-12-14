@@ -2,7 +2,7 @@
 
 import { findNotesAction } from "@/app/admin/picker-action";
 import { RecordPanel } from "@/components/admin/record-panel/record-panel";
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { mentionPanelKey, withPanel } from "@/lib/shows/draft-panels";
 import { Cite } from "./cite";

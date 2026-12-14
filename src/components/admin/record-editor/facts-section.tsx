@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { TextLink } from "@/components/admin/ui/components";
-import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
 import type { ChangeLine, PanelData } from "@/lib/records/edit-types";
 import { Section } from "./controls";
 
@@ -51,13 +50,10 @@ export function ChangeList({ changes }: { changes: ChangeLine[] }) {
   );
 }
 
-/**
- * The read-only group of a record page (HSA-517): the facts kept elsewhere, opened on demand.
- * `summary` adds the editor's own parts before the panel's counts.
- */
-export function FactsSection({ data, record, summary = [], children }: { data: PanelData; record: string; summary?: Array<string | null>; children?: ReactNode }) {
+/** The read-only card of a record page: the facts kept elsewhere. */
+export function FactsSection({ data, record, children }: { data: PanelData; record: string; children?: ReactNode }) {
   return (
-    <Section id="read-only" title="Facts kept elsewhere" summary={summaryWords([...summary, countPart("Old addresses", data.oldAddresses.length), countPart("Links in", data.backlinks.length)])}>
+    <Section id="read-only" title="Facts kept elsewhere" note="read-only">
       {children}
       <PanelFacts data={data} record={record} />
     </Section>

@@ -43,7 +43,8 @@ const edit = (id: number): Edit => ({ op: "update", type: "Work", id, rev: 1, fi
 const head: RecordHead = {
   kind: "Work · Song",
   name: "Invented Song",
-  pills: ["Played at 1 show"],
+  pills: ["Played at 1 show", "Not public"],
+  tone: "gold",
   type: "Work",
   noun: "work",
   listPath: "/admin/works",
@@ -89,13 +90,35 @@ function form(opts: { edits?: Edit[]; problems?: string[]; draft?: Partial<Recor
 }
 
 describe("the header of a record", () => {
-  it("shows the kind, the name and the pills, and keeps no header button of its own: History is in the ⋯ menu (HSA-516)", () => {
+  it("shows the kind, the name and a one-line summary in the list card, the name in the panel, and no History button: History is in the ⋯ menu (HSA-516, HSA-527)", () => {
     form();
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
-    expect(screen.getByText("Work · Song")).toBeTruthy();
-    const pills = within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem");
-    expect(pills.map((pill) => pill.textContent)).toEqual(["Played at 1 show"]);
+    const list = screen.getByRole("region", { name: "Work · Song: Invented Song" });
+    expect(within(list).getByText("Work · Song")).toBeTruthy();
+    expect(within(list).getByText("Played at 1 show · Not public")).toBeTruthy();
+    const panel = document.getElementById("record-panel") as HTMLElement;
+    expect(within(panel).getByText("About this work")).toBeTruthy();
+    expect(within(panel).getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
     expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("marks the About row as the selected row while the panel shows the record's facts (HSA-527)", () => {
+    form();
+    const about = screen.getByRole("link", { name: "About this work" });
+    expect(about.getAttribute("aria-current")).toBe("page");
+    expect(about.getAttribute("href")).toBe("/admin/works/12");
+  });
+
+  it("takes Hunter's gold for a song's header, and a band's theme for a band's (HSA-527)", () => {
+    form();
+    const header = () => document.querySelector("[data-list-header]") as HTMLElement;
+    expect(header().className).toContain("bg-band-bg");
+    expect(header().closest("section")?.className).not.toMatch(/band-/);
+    cleanup();
+    form({ head: { ...head, tone: { band: "band-comfort" } } });
+    expect(header().closest("section")?.className).toContain("band-comfort");
+    cleanup();
+    form({ head: { ...head, tone: "facts" } });
+    expect(header().className).toContain("bg-kind-facts-tint");
   });
 
   it("has Back to the list, with the filters of the address and the record to scroll to", () => {
@@ -162,11 +185,19 @@ describe("the ⋯ menu", () => {
 });
 
 describe("the save bar of a record", () => {
-  it("says No unsaved changes and keeps Review and save off when nothing changed", () => {
+  it("sits at the foot of the panel, says No unsaved changes and keeps Review and save off when nothing changed (HSA-527)", () => {
     form();
     const bar = screen.getByRole("region", { name: "Unsaved changes" });
+    expect(document.getElementById("record-panel")?.contains(bar)).toBe(true);
     expect(bar.textContent).toContain("No unsaved changes");
     expect((within(bar).getByRole("button", { name: "Review and save" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("turns its words green with the count once an edit waits (HSA-527)", () => {
+    form({ edits: [edit(12)] });
+    const words = within(screen.getByRole("region", { name: "Unsaved changes" })).getByText(/unsaved/).closest("p") as HTMLElement;
+    expect(words.textContent).toMatch(/1\s+unsaved\s+change/);
+    expect(words.className).toContain("text-unsaved");
   });
 
   it("saves one edit at once from the bar, with the draft's evidence, and opens no review", async () => {

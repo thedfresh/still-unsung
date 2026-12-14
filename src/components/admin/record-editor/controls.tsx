@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useId, type ReactNode } from "react";
 import { Line, LineHint, LabelsLeft, useLabelsLeft } from "@/components/admin/ui/compact";
-import { RecordGroup } from "@/components/admin/ui/record-group";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { Card } from "@/components/admin/ui/record-shell";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS, type CardKind } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { Choice, DateText } from "@/lib/records/edit-types";
@@ -136,24 +136,34 @@ export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }:
   return <IconAction icon="remove" words={label} className="relative self-start after:absolute after:-inset-2" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
-/** The draft paths of some of the record's own fields, for a group's `changes`: `fields.name`. */
-export const fieldPaths = (...names: string[]) => names.map((name) => `fields.${name}`);
-
-/** True inside the record frame (HSA-437): a section is then a group, so the boxes inside it fall away. */
+/** True inside the record frame (HSA-437): a section is then a card, so the boxes inside it fall away. */
 const CardsContext = createContext(false);
 export const CardSections = CardsContext.Provider;
 
+interface SectionProps {
+  id: string;
+  title: string;
+  /** The tint of the card's heading strip, by kind of information (HSA-525). Default: facts. */
+  kind?: CardKind;
+  /** A short note at the right of the strip. */
+  note?: ReactNode;
+  /** True: a small card that takes one column of the panel's grid where it has two. */
+  half?: boolean;
+  children: ReactNode;
+}
+
 /**
- * A section of an editor. In the record frame it is a `RecordGroup` (HSA-517): it starts closed,
- * as its one-line `summary`. Elsewhere (the design page) it is a plain titled section.
+ * A section of an editor. In the record panel it is an open `Card` (HSA-527): a tinted heading
+ * strip, then the fields, each under its label. Elsewhere (the design page) it is a plain titled
+ * section.
  */
-export function Section({ id, title, summary, changes, children }: { id: string; title: string; summary: ReactNode; changes?: readonly string[]; children: ReactNode }) {
+export function Section({ id, title, kind, note, half = false, children }: SectionProps) {
   const card = useContext(CardsContext);
   if (card) {
     return (
-      <RecordGroup id={id} title={title} summary={summary} changes={changes}>
+      <Card id={id} title={title} kind={kind} note={note} wide={!half}>
         {children}
-      </RecordGroup>
+      </Card>
     );
   }
   return (

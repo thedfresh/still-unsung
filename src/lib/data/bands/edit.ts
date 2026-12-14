@@ -6,7 +6,7 @@ import { instrumentChoices } from "@/lib/data/records/instruments";
 import { SHOW_ORDER_SELECT } from "@/lib/data/order/show-order";
 import type { BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { HUNTER_KEY } from "@/lib/people/hunter";
-import { bandStripeClass } from "@/lib/band-theme";
+import { bandThemeClass } from "@/lib/band-theme";
 import { showsByBand } from "@/lib/data/counting";
 import { sortByName } from "@/lib/order/names";
 import { publicHref, showsListHref } from "@/lib/record-links";
@@ -79,8 +79,8 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     rev: band.rev,
     name: band.name,
     publicHref: panelFieldsOf(band.entity).publicMark ? publicHref("Band", band.slug) : null,
-    // The band's own colour: the stripe of the record header.
-    stripe: bandStripeClass(band),
+    // The band's own colour: the filled header of its list card (HSA-527).
+    theme: bandThemeClass(band),
     draft: {
       ...panel.draft,
       fields: { slug: band.slug ?? "", name: band.name, displayName: band.displayName ?? "", isHunterBand: band.isHunterBand, ...panelFieldsOf(band.entity) },

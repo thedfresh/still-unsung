@@ -39,8 +39,8 @@ export interface BandEditData extends PanelData, FrameData {
   rev: number;
   /** The name, for the page heading. */
   name: string;
-  /** The band's colour classes (`bandStripeClass`): the stripe of the record header. */
-  stripe: string;
+  /** The band's theme class (`bandThemeClass`): the colour of its list card's header (HSA-527). */
+  theme: string;
   draft: BandDraft;
   instrumentChoices: Choice[];
   /** The address of the list of the band's shows. */

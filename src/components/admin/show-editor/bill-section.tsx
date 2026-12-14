@@ -13,7 +13,7 @@ import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { addBill, moveBill, patchBill, removeBill } from "@/lib/shows/draft-ops";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { HowSure } from "@/components/admin/ui/fact-line";
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { Cite } from "./cite";
 import { BUTTON, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
