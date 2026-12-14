@@ -33,7 +33,7 @@ import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { markClass, MarkWord, MarkWords, proposedClass, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 
 /** A lineup entry that is stored and stays: it has a cite mark and a record panel. */

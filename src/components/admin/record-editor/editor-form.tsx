@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GroupDraft, useGroupDraft } from "@/components/admin/ui/record-group";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
 import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
@@ -117,14 +116,11 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
     </>
   );
 
-  // A closed group compares its parts of the draft with the record as read (HSA-517).
-  const groupDraft = useGroupDraft(draft.base, draft.work);
-
   if (head) {
-    // In the record frame (HSA-437): the shared save bar holds the evidence, the count, Discard and the way to save.
+    // In the record shell (HSA-527): the save bar at the panel's foot holds the evidence, the count, Discard and the way to save.
     // The frame has no submit button, so the form has no submit handler.
     return (
-      <form onSubmit={(e) => e.preventDefault()}>
+      <form onSubmit={(e) => e.preventDefault()} className="flex min-h-0 min-w-0 flex-1 flex-col">
         <RecordFrame
           head={head}
           unsaved={draft.unsaved}
@@ -132,30 +128,31 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
           notices={
             <>
               <KeptNote draft={draft as RecordDraft<unknown>} busy={busy} />
-              <div id="record-notices" ref={noticesRef} tabIndex={-1} className="flex scroll-mt-32 flex-col gap-4 outline-none">
+              <div id="record-notices" ref={noticesRef} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-4 outline-none">
                 {messages}
               </div>
             </>
           }
+          foot={
+            <SaveBar
+              place="panel"
+              count={build().edits.length}
+              unsaved={draft.unsaved}
+              problemCount={problemCount}
+              onShowProblems={showNotices}
+              choice={draft.evidence}
+              onChoice={draft.setEvidence}
+              recent={recent}
+              pending={busy}
+              reviewing={reviewing}
+              onDiscard={draft.discard}
+              onSaveOne={() => save()}
+              onReview={() => save(true)}
+            />
+          }
         >
-          <GroupDraft value={groupDraft}>
-            <SaveRefusal.Provider value={problemCount > 0 ? problemKey : ""}>{children}</SaveRefusal.Provider>
-          </GroupDraft>
+          <SaveRefusal.Provider value={problemCount > 0 ? problemKey : ""}>{children}</SaveRefusal.Provider>
         </RecordFrame>
-        <SaveBar
-          count={build().edits.length}
-          unsaved={draft.unsaved}
-          problemCount={problemCount}
-          onShowProblems={showNotices}
-          choice={draft.evidence}
-          onChoice={draft.setEvidence}
-          recent={recent}
-          pending={busy}
-          reviewing={reviewing}
-          onDiscard={draft.discard}
-          onSaveOne={() => save()}
-          onReview={() => save(true)}
-        />
         {reviewing ? <ServerReviewPanel review={review} saveLabel={`Save ${changesWords(count)}`} onSave={() => review.apply()} onBack={review.close} /> : null}
       </form>
     );

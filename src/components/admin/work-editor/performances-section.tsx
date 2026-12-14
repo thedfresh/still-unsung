@@ -4,7 +4,7 @@ import Link from "next/link";
 import { INDEX_LINK_CLASS, IndexRow } from "@/components/admin/index/index-parts";
 import { Section } from "@/components/admin/record-editor/controls";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
-import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
+import { countNote } from "@/lib/data/wording/record-groups";
 import type { WorkEditData } from "@/lib/works/edit-types";
 
 /**
@@ -15,7 +15,7 @@ import type { WorkEditData } from "@/lib/works/edit-types";
 export function PerformancesSection({ data }: { data: Pick<WorkEditData, "title" | "performances"> }) {
   const { performances } = data;
   return (
-    <Section id="performances" title="Every performance" summary={summaryWords([countPart("Shows", performances.length), performances[0] ? `first ${performances[0].line}` : null])}>
+    <Section id="performances" title="Every performance" kind="played" note={countNote(performances.length, "show")}>
       {performances.length === 0 ? (
         <p className={HINT_CLASS}>No show has a segment of this work yet.</p>
       ) : (

@@ -8,7 +8,7 @@ import { SAVE_BAR_ROOM, SaveBar } from "@/components/admin/save-bar";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
-import { GroupDraft, useGroupDraft } from "@/components/admin/ui/record-group";
+import { LabelsAbove } from "@/components/admin/ui/compact";
 import type { Change, ChangeKind } from "@/lib/changes/draft-change";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { IndexSteps } from "@/lib/data/index-steps";
@@ -223,8 +223,6 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
     setReviewing(false);
   };
   const [history, setHistory] = useState(false);
-  // A closed group compares its part of the draft with the lyric page as read (HSA-517).
-  const groupDraft = useGroupDraft(draft.base, draft.doc);
 
   return (
     // The wide admin frame does not scroll the window from 900 px: the page scrolls in its own box, once. Its foot keeps room for the save bar.
@@ -241,14 +239,15 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
       ) : null}
       {reviewing ? <ReviewDrawer draft={draft} recent={recent} onBack={back} /> : null}
       <fieldset disabled={locked} className="m-0 grid min-w-0 gap-6 border-0 p-0 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <div className="min-w-0" data-column="versions">
-          <GroupDraft value={groupDraft}>
+        <div className="flex min-w-0 flex-col gap-5" data-column="versions">
+          {/* The lists are open cards, each label above its field (HSA-527). */}
+          <LabelsAbove value>
             {/* While a promotion is open, the versions and the passages wait: a change here would move under it. */}
             <fieldset disabled={promotion.panel !== null} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
               <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={promotion.listed === null ? openKey : null} onOpen={setOpenKey} promoted={promotion.listed} />
               <PassageList data={data} draft={draft} marks={marks} locked={locked} onOpenVersion={setOpenKey} />
             </fieldset>
-            {/* The variants and the renditions: a group of the left column, not a side column (HSA-517). */}
+            {/* The variants and the renditions: a card of the left column, not a side column (HSA-517). */}
             <WhereItVariedGroup
               data={data}
               doc={draft.doc}
@@ -257,7 +256,7 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
               unsaved={draft.reviewChanges.length > 0}
               convert={{ evidence: draft.evidence, setEvidence: draft.setEvidence, recent }}
             />
-          </GroupDraft>
+          </LabelsAbove>
         </div>
         <div className="min-w-0" data-column="version">
           {/* Keyed by the version: its menu and cite form close when another version opens. */}

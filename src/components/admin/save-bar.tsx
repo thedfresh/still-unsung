@@ -38,13 +38,15 @@ interface Props {
 }
 
 /**
- * The shared save bar of the admin frame (HSA-434): fixed at the foot of the window, across its
- * full width. It holds the evidence picker, "N unsaved changes", Discard, and "Review and save". An
- * editor that uses it adds `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
+ * The shared save bar (HSA-434): the evidence picker, "N unsaved changes", Discard, and "Review
+ * and save". In a record panel (HSA-527, `place="panel"`) it is the panel's foot. Elsewhere (the
+ * show editor, the lyric page) it is fixed at the foot of the window, across its full width: an
+ * editor that uses it there adds `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
  */
-export function SaveBar({ pending = false, reviewing = false, problemCount = 0, onShowProblems, ...rest }: Props) {
+export function SaveBar({ pending = false, reviewing = false, problemCount = 0, onShowProblems, place = "window", ...rest }: Props & { place?: "window" | "panel" }) {
+  const Frame = place === "panel" ? PanelFoot : BarFrame;
   return (
-    <BarFrame>
+    <Frame>
       {problemCount > 0 && onShowProblems ? (
         <p role="alert" className="mb-1 flex flex-wrap items-center gap-2 text-small font-semibold text-danger">
           {problemCount} {problemCount === 1 ? "problem" : "problems"} with the last save.
@@ -53,9 +55,14 @@ export function SaveBar({ pending = false, reviewing = false, problemCount = 0, 
           </button>
         </p>
       ) : null}
-      <DraftBar place="foot" pending={pending} reviewing={reviewing} {...rest} />
-    </BarFrame>
+      <DraftBar place={place === "panel" ? "panel" : "foot"} pending={pending} reviewing={reviewing} {...rest} />
+    </Frame>
   );
+}
+
+/** The save bar as a record panel's foot (HSA-527): in the flow, under the panel's cards. */
+function PanelFoot({ children }: { children: ReactNode }) {
+  return <div data-save-bar="panel">{children}</div>;
 }
 
 interface EvidenceOnlyProps {

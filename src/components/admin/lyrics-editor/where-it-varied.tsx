@@ -9,8 +9,7 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { RenditionVariantForm } from "./rendition-variant-form";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { Modal } from "@/components/admin/ui/modal";
-import { RecordGroup } from "@/components/admin/ui/record-group";
-import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
+import { Card } from "@/components/admin/ui/record-shell";
 import { versionName, type LyricsDoc, type LyricsEditData, type VersionDraft } from "@/lib/lyrics/draft";
 import { storedVariantOf, variantName, variantsOf } from "@/lib/lyrics/draft-variants";
 
@@ -123,15 +122,13 @@ export function LyricsHistory({ data, leave, unsaved, onClose }: { data: LyricsE
 }
 
 /**
- * "Where it varied" (HSA-369, HSA-517), a group of the lyric page: the variants of the opened
- * version and the renditions (HSA-371). It starts as a summary, as every group does.
+ * "Where it varied" (HSA-369), an open card of the lyric page (HSA-527): the variants of the
+ * opened version and the renditions (HSA-371).
  */
 export function WhereItVariedGroup({ unsaved, convert, ...props }: VariedProps & { unsaved: boolean; convert: ConvertContext }) {
-  const variants = props.version ? variantsOf(props.doc, props.version.key).filter((variant) => !variant.removed).length : 0;
-  const summary = summaryWords([countPart("Variants of the open version", variants), countPart("Renditions", props.data.renditions.length)]);
   return (
-    <RecordGroup id="where-it-varied" title="Where it varied" summary={summary} changes={["variants", ...props.doc.variants.map((v) => `panels.${v.key}`)]}>
+    <Card id="where-it-varied" title="Where it varied" kind="words">
       <WhereItVaried {...props} convert={convert} unsaved={unsaved} />
-    </RecordGroup>
+    </Card>
   );
 }

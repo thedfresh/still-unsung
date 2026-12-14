@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { LINE_LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { LABELS_LEFT_GRID } from "@/components/admin/show-editor/labels-left";
 import { useLabelsLeft } from "./compact";
 
 interface Props {
@@ -63,7 +64,7 @@ export function PickerLine({ label, word, chosen, emptyText, onClear, open, onOp
   );
   if (!left) return line;
   return (
-    <div className="grid min-w-0 gap-x-2 sm:grid-cols-[var(--line-label,7.5rem)_minmax(0,1fr)]" data-picker={word}>
+    <div className={LABELS_LEFT_GRID} data-picker={word}>
       <span className={`${LINE_LABEL_CLASS} self-start`}>{label}</span>
       {line}
     </div>

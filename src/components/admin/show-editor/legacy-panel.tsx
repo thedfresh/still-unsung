@@ -1,6 +1,6 @@
 "use client";
 
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import type { LegacyPart } from "@/lib/shows/legacy-view";
 

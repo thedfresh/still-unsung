@@ -79,19 +79,27 @@ function data(over: Partial<WorkEditData> = {}): WorkEditData {
 
 const STEPS: IndexSteps = { previous: { href: "/admin/works/11", label: "Invented Earlier" }, next: { href: "/admin/works/13", label: "Invented Later" } };
 const show = (over: Partial<WorkEditData> = {}, steps = STEPS) => render(<WorkEditor data={data(over)} recent={[]} kept={null} steps={steps} />);
-const pills = () => within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem").map((item) => item.textContent);
+/** The one-line summary under the name in the list card (HSA-527). */
+const summary = () => (document.querySelector("[data-list-header]")?.lastElementChild as HTMLElement).textContent;
 
 describe("the header of a work", () => {
-  it("names the kind, the work, and the pill of the shows that played it: a public work has no Public pill", () => {
+  it("names the kind, the work, and the shows that played it: a public work says nothing of it", () => {
     show();
     expect(screen.getByText("Work · Song")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
-    expect(pills()).toEqual(["Played at 1 show"]);
+    expect(summary()).toBe("Played at 1 show");
   });
 
   it("says Private for a work readers do not see, and counts shows in the plural", () => {
     show({ playedAtShows: 0, publicHref: null, draft: { ...data().draft, fields: { ...data().draft.fields, publicMark: false } } });
-    expect(pills()).toEqual(["Private", "Played at 0 shows"]);
+    expect(summary()).toBe("Private · Played at 0 shows");
+  });
+
+  it("takes Hunter's gold for its list card's header (HSA-527)", () => {
+    show();
+    const header = document.querySelector("[data-list-header]") as HTMLElement;
+    expect(header.className).toContain("bg-band-bg");
+    expect(header.closest("section")?.className).not.toMatch(/\bband-[a-z]/);
   });
 
   it("links the songs before and after in the index the page gives", () => {
@@ -109,7 +117,6 @@ describe("the header of a work", () => {
 
   it("makes the neighbour links wait once a field changes", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "The work" }));
     fireEvent.change(screen.getByRole("textbox", { name: /^Title/ }), { target: { value: "Invented Song, Changed" } });
     expect(screen.getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("aria-disabled")).toBe("true");
   });
@@ -121,12 +128,12 @@ describe("the header of a work", () => {
   });
 });
 
-describe("the groups of a work (HSA-517)", () => {
-  const groups = () => screen.getAllByRole("button", { expanded: false }).filter((button) => button.closest("[data-record-group]") && button.parentElement?.tagName === "H2");
+describe("the cards of a work (HSA-527)", () => {
+  const cards = () => Array.from(document.querySelectorAll("[data-card] h2"));
 
-  it("start closed, each as its title and a one-line summary", () => {
+  it("are open, each with its title in a tinted strip, and no group or one-line summary is left", () => {
     show({ draft: { ...data().draft, credits: [{ key: "c1", id: 1, rev: 1, removed: false, personId: 5, personLabel: "Robert Hunter", roleId: 1, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }] } });
-    expect(groups().map((button) => button.textContent?.replace(/^[▸▾]/, ""))).toEqual([
+    expect(cards().map((heading) => heading.textContent)).toEqual([
       "The work",
       "Written for",
       "When and where it was written",
@@ -140,21 +147,25 @@ describe("the groups of a work (HSA-517)", () => {
       "Outside IDs",
       "Facts kept elsewhere",
     ]);
-    expect(screen.getByText("Invented Song · Song")).toBeTruthy();
-    expect(screen.getByText("Credits: Robert Hunter")).toBeTruthy();
-    expect(screen.getByText("Page text: none · public")).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: /^Title/ })).toBeNull();
+    expect(document.querySelector("[data-record-group]")).toBeNull();
+    expect(screen.queryByText("Credits: Robert Hunter")).toBeNull();
+    // The strip's note counts the rows; the fields show at once.
+    expect(within(screen.getByRole("region", { name: "Credits" })).getByText("1 credit")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^Title/ })).toBeTruthy();
   });
 
-  it("opens a group on a click, and keeps several open, each label left of its box", () => {
+  it("tints each strip by kind of information: page text as notes, outside IDs as sources", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "The work" }));
-    fireEvent.click(screen.getByRole("button", { name: "Other names" }));
-    expect(screen.getByRole("button", { name: "The work" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("button", { name: "Other names" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("region", { name: "Page text and visibility" }).getAttribute("data-card")).toBe("notes");
+    expect(screen.getByRole("region", { name: "Outside IDs" }).getAttribute("data-card")).toBe("sources");
+    expect(screen.getByRole("region", { name: "The work" }).getAttribute("data-card")).toBe("facts");
+  });
+
+  it("puts each label above its field, not in a column on the left", () => {
+    show();
     const title = screen.getByRole("textbox", { name: "Title" });
-    // A fact line: the label is a `<label for>` in the column left of the box, not round it.
-    expect(title.closest("label")).toBeNull();
+    const line = title.closest("[class*='grid-cols-[var(']");
+    expect(line).toBeNull();
   });
 
   it("opens History from the ⋯ menu, as a box of the past changes with Undo", () => {

@@ -19,8 +19,12 @@ interface Props {
   /** Save the one change straight from the bar. Without it, every draft goes through review. */
   onSaveOne?: () => void;
   onReview: () => void;
-  /** Where the bar is: at the top of a page (narrow, the default) or at the foot of the window (the save bar, which has room). */
-  place?: "top" | "foot";
+  /**
+   * Where the bar is: at the top of a page (narrow, the default), at the foot of the window (the
+   * save bar, which has room), or at the foot of a record panel (HSA-527). A panel can be narrower
+   * than the bar, so there the bar wraps onto a second line.
+   */
+  place?: "top" | "foot" | "panel";
   /** The Discard button's words when Discard drops only part of the count: "Discard the lyric changes". */
   discardLabel?: string;
   /**
@@ -41,13 +45,17 @@ const yesTo = (label: string) => `Yes, ${label.charAt(0).toLowerCase()}${label.s
 export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview, place = "top", discardLabel, discardable = true }: Props) {
   const [confirming, setConfirming] = useState(false);
   const waiting = count > 0 || unsaved;
-  const foot = place === "foot";
+  const foot = place !== "top";
+  // A panel is about 600 px wide at 1080 px, and the bar with the Discard question is wider: it wraps there.
+  const oneLine = place === "panel" ? "" : "split:flex-nowrap";
+  const noShrink = place === "panel" ? "" : "split:[&>*]:shrink-0";
   return (
-    <div role="region" aria-label="Unsaved changes" className="flex flex-wrap items-center gap-2 split:flex-nowrap">
+    <div role="region" aria-label="Unsaved changes" className={`flex flex-wrap items-center gap-2 ${oneLine}`}>
       <EvidenceDisclosure compact={!foot} opens={foot ? "above" : "below"} choice={choice} onChoice={onChoice} recent={recent} covers="for the draft" note="The draft names its evidence once. The choice stays until you change it." />
-      <div className={`flex flex-wrap items-center gap-2 split:flex-nowrap split:[&>*]:shrink-0 ${foot ? "ml-auto" : "split:max-xl:[&>button]:px-3"}`}>
+      <div className={`flex flex-wrap items-center gap-2 ${oneLine} ${noShrink} ${foot ? "ml-auto" : "split:max-xl:[&>button]:px-3"}`}>
         {/* From 900 to 1279 px "unsaved" is for a screen reader only, so a top bar stays one line. The save bar at the foot has room. */}
-        <p className="whitespace-nowrap font-semibold">
+        {/* A change waits: the words turn the unsaved green (HSA-527). None waits: quiet ink. */}
+        <p className={`whitespace-nowrap ${waiting ? "font-semibold text-unsaved" : "text-ground-muted"}`}>
           {count === 0 ? (unsaved ? "Some" : "No") : count}
           <span className={foot ? undefined : "split:max-xl:sr-only"}> unsaved</span> {count === 1 ? "change" : "changes"}
         </p>

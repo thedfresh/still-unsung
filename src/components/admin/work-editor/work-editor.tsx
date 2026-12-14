@@ -14,7 +14,7 @@ import { PerformancesSection } from "./performances-section";
 import { ReadOnlySection } from "./read-only-section";
 
 /**
- * The work editor, in the record frame (HSA-437). Its previous and next links step through the
+ * The work editor, in the record shell (HSA-527). Its previous and next links step through the
  * Songs index it was opened from (HSA-516); they wait while the draft has unsaved changes.
  */
 export function WorkEditor(props: EditorPageProps<WorkEditData>) {
@@ -30,6 +30,8 @@ export function WorkEditor(props: EditorPageProps<WorkEditData>) {
         kind: kind ? `Work · ${kind}` : "Work",
         name: data.title,
         pills: [...privatePillWords(data.draft.fields.publicMark), playedAtWords(data.playedAtShows)],
+        tone: "gold",
+        aboutNote: "names, credits, page text",
         type: "Work",
         noun: "work",
         listPath: "/admin/works",

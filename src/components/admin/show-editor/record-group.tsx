@@ -3,18 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { GROUP_CHANGED } from "@/lib/data/wording/record-groups";
-import { LabelsLeft } from "./compact";
+import { LabelsLeft } from "@/components/admin/ui/compact";
+import { GROUP_OPEN_EVENT as OPEN_EVENT } from "@/components/admin/ui/reveal-in-group";
 
-/** The event that opens the group holding an element: `revealInGroup` sends it. */
-const OPEN_EVENT = "record-group-open";
+// The closed groups of the show editor (HSA-517). The other record screens use open cards
+// (`Card` in `ui/record-shell.tsx`, HSA-527); the show editor moves to them in HSA-533.
 
-/**
- * Open the group that holds an element, so a jump to it (the cite form of the whole record, a
- * problem) finds it on screen. An element outside a group is left as it is.
- */
-export function revealInGroup(element: Element | null) {
-  element?.closest("[data-record-group]")?.dispatchEvent(new Event(OPEN_EVENT));
-}
+export { revealInGroup } from "@/components/admin/ui/reveal-in-group";
 
 /** True: the groups start open. A new record has no summary to read yet, so its groups start open. */
 const StartOpenContext = createContext(false);

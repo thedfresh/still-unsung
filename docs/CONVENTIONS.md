@@ -108,7 +108,8 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Search: which records a typed name or date finds, on public pages and in the admin top bar (`adminSearch`) | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`, `adminSearch`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
 | Lists: query, pages, the address of each view | `src/lib/lists/` | `src/lib/lists/lists.test.ts` |
 | Admin record steps: a record's previous and next records in the index it was opened from, with the index's address | `src/lib/data/index-steps.ts` (`indexSteps`); `stepHref` in `src/lib/admin-index.ts` | `tests/db/admin-list-filters.test.ts`; `src/lib/admin-index.test.ts`; `tests/e2e/admin-record-header.spec.ts` |
-| Admin record header: type, name, band stripe, Back, previous and next, the one ⋯ menu | `src/components/admin/ui/record-header.tsx` (`RecordHeader`, `recordMenuItems`) | `src/components/admin/ui/record-header.test.tsx`; `tests/e2e/admin-record-header.spec.ts` |
+| Admin record header: type, name, band stripe, Back, previous and next, the one ⋯ menu. On a work, person, band, place or source the kind, name, colour and Back are in the list card's header, and the name, steps and ⋯ menu in the panel header | `src/components/admin/ui/record-shell.tsx` (`RecordShell`: list card and panel header); `src/components/admin/ui/record-header.tsx` (`recordMenuItems`; `RecordHeader` for the show, the lyric page and a new record) | `src/components/admin/ui/record-header.test.tsx`; `src/components/admin/record-editor/editor-form.test.tsx`; `tests/e2e/admin-record-header.spec.ts` |
+| Admin record shell: a list card (filled header in the band's colour, Hunter's gold or the sand facts tint; the "About this …" row; the screen's list) and a detail panel (header, open cards on the panel ground, the save bar at its foot) | `src/components/admin/ui/record-shell.tsx` (`RecordShell`, `Card`, `CardGrid`); `RecordFrame` in `src/components/admin/record-editor/record-frame.tsx`; `SaveBar` with `place="panel"` in `src/components/admin/save-bar.tsx`; `LabelsAbove` in `src/components/admin/ui/compact.tsx`; the cards' notes in `src/lib/data/wording/record-groups.ts` (`countNote`) | `src/components/admin/record-editor/editor-form.test.tsx`; `src/components/admin/work-editor/work-editor.test.tsx`; `tests/e2e/admin-record-shell.spec.ts` |
 | Show cards of a list | `src/lib/data/public/cards.ts` | `tests/db/home.test.ts` |
 | Record page frame | `src/components/ui/record/record-page.tsx` | `tests/e2e/public-bands.spec.ts` |
 | Pages with real content: the menu and the sitemap | `src/lib/data/menu/index.ts` | `tests/db/menu.test.ts` |
@@ -138,7 +139,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Cite popover: the one way the cite form opens, by a fact or from a ⋯ menu; the source in hand and its blue strip | `src/components/admin/citations/cite-popover.tsx`, `cite-mark.tsx`, `source-in-hand.tsx` | `src/components/admin/citations/cite-popover.test.tsx` |
 | The one record picker (the picked record as a link with ×, "None" in grey, search in place, lately picked first, "+ New <kind>: <text>" where the draft can make one, else a one-line comment at the call site; the recording picker and the picker of a list the draft holds, a passage or a version, draw the same line; no `<select>` picks a record by name) | `src/components/admin/record-picker.tsx`, `src/components/admin/recording-picker.tsx`, `src/components/admin/ui/choice-picker.tsx`, `src/components/admin/ui/picker-line.tsx`, `src/components/admin/ui/recent-picks.ts` | `src/components/admin/record-picker.test.tsx`; `src/components/admin/ui/choice-picker.test.tsx`; `src/components/admin/ui/recent-picks.test.ts` |
 | The one row pattern of a list in a record (summary opens fields in place, one row at a time; one ⋯ menu with Move up, Move down, the row's own actions, Cite this row, its notes, mentions and changes, Delete, so a row never has a second ⋯; a drag handle that only its own list takes, and Alt+↑/↓ on the summary or the handle; the quiet "+ Add a <thing>" button) | `src/components/admin/ui/list-row.tsx` (`RowList`, `ListRow`); the add button is `ListButton` in `src/components/admin/record-editor/controls.tsx` | `src/components/admin/ui/list-row.test.tsx` |
-| The one record group (a title button and a one-line summary that opens the fields in place; labels left of fields; several groups open at once; an open group stays open after a save; a closed group with unsaved changes says "· changed") and the words of its summary | `src/components/admin/ui/record-group.tsx` (`RecordGroup`, `revealInGroup`, `GroupsStartOpen`, `OpenGroupsMemory` in the admin frame's layout, `GroupDraft` and `useGroupDraft` in each editor); `LabelsLeft` in `src/components/admin/ui/compact.tsx`; wording in `src/lib/data/wording/record-groups.ts` | `src/components/admin/ui/record-group.test.tsx`; `src/lib/data/wording/record-groups.test.ts`; `tests/e2e/admin-record-groups.spec.ts` |
+| The show editor's record group, until the show moves to cards (HSA-533): a title button and a one-line summary that opens the fields in place; labels left of fields; several groups open at once; an open group stays open after a save; a closed group with unsaved changes says "· changed" | `src/components/admin/show-editor/record-group.tsx` (`RecordGroup`, `GroupsStartOpen`, `OpenGroupsMemory` in the admin frame's layout, `GroupDraft` and `useGroupDraft`); `revealInGroup` in `src/components/admin/ui/reveal-in-group.ts`; the labels-left grid in `src/components/admin/show-editor/labels-left.ts` and `labels-left.module.css`, used through `LabelsLeft` in `src/components/admin/ui/compact.tsx`; wording in `src/lib/data/wording/record-groups.ts` | `src/components/admin/show-editor/record-group.test.tsx`; `src/lib/data/wording/record-groups.test.ts` |
 | Admin modal | `src/components/admin/ui/modal.tsx` | `tests/e2e/admin-modal.spec.ts` |
 | Close button of every pop-up box: place, size and label | `src/components/admin/ui/close-button.tsx` | `src/components/admin/ui/close-button.test.tsx` |
 | The text editor of page text and notes, the Public/Private switch, the `[[` suggestions and the check of links that match no record | `src/components/admin/ui/text-editor.tsx`, `text-editor-links.tsx`, `visibility-switch.tsx`; `src/lib/records/wikilink-text.ts`; `linkSuggestions` in `src/lib/data/text/suggest.ts`, `unmatchedLinks` in `src/lib/data/text/render.ts` | `src/components/admin/ui/text-editor.test.tsx`; `src/lib/records/wikilink-text.test.ts`; `tests/db/text-links.test.ts` |
@@ -411,21 +412,25 @@ Every admin edit goes through the same save as an agent edit.
   filters, sort and page in the address. A record opened from it carries them, and its
   "Back to <list>" link returns with `at`, the row to scroll to. Only `src/lib/admin-index.ts` builds
   these addresses. (test: `src/lib/admin-index.test.ts`, `tests/e2e/admin-indexes.spec.ts`)
-- Every record page (each record type, the show and the lyric page) has one `RecordHeader` and one
-  `SaveBar` at its foot. The header holds the record's only previous and next links, from
-  `indexSteps`, and its only ⋯ menu. An editor adds no buttons or menus of its own to the header.
-  The frame's header line holds only the breadcrumb and the account. (test:
-  `tests/e2e/admin-record-header.spec.ts`)
+- Every record page has one header and one `SaveBar`. The show and the lyric page use
+  `RecordHeader` and the bar at the window's foot. The other record types use the record shell:
+  the panel header and the bar at the panel's foot (`place="panel"`). The header holds the
+  record's only previous and next links, from `indexSteps`, and its only ⋯ menu. An editor adds
+  no buttons or menus of its own to the header. (test: `tests/e2e/admin-record-header.spec.ts`)
 - "Back to <list>" and previous and next wait while the record has unsaved changes. (test:
-  `tests/e2e/admin-record-groups.spec.ts`)
-- A record page puts its fields in `RecordGroup`s. Each group starts as a one-line summary, and
-  labels sit left of the fields. A new record starts with its groups open. No jump bar and no side
-  column of old-site data or stored facts: these are groups too. History opens from the ⋯ menu.
-  A catalogue record has one scroll at tablet and desktop, between the header and the save bar.
-  Each editable group names the draft parts it edits (`changes`), so a closed group with unsaved
-  changes says "· changed". A save refusal opens the group that holds the refused row.
-  (test: `src/components/admin/ui/record-group.test.tsx`, `tests/e2e/admin-record-groups.spec.ts`,
-  `tests/e2e/admin-drafts.spec.ts`, `tests/e2e/admin-person-band-editors.spec.ts`)
+  `tests/e2e/admin-record-shell.spec.ts`)
+- A work, person, band, place or source page is one `RecordShell` (via `RecordFrame`): the list
+  card on the left, the detail panel on the right, side by side from 900 px with no page-level
+  sideways scroll. The panel's fields sit in open `Card`s (`Section` in the frame), each label
+  above its field, and each card's strip is tinted by kind of information. No closed groups, no
+  one-line summaries, no labels-left grid outside `src/components/admin/show-editor/`. The panel
+  body is the one scroll; its header and the save bar at its foot stay. The save bar there wraps
+  onto a second line when the panel is narrow. A card never clips its content, so a row's menu
+  opens past the card's edge. History opens from the ⋯ menu. (test: `src/components/admin/work-editor/work-editor.test.tsx`,
+  `tests/e2e/admin-record-shell.spec.ts`)
+- The show editor keeps its `RecordGroup`s until HSA-533. Each group there starts as a one-line
+  summary, with labels left of the fields. A save refusal opens the group that holds the refused
+  row. (test: `src/components/admin/show-editor/record-group.test.tsx`)
 - An editable list is one entry in `LIST_CONFIGS`. Only the admin path updates or deletes a list
   value. (test: `tests/db/admin-lists.test.ts`)
 - One record type's editor never imports another's. (build: folder boundaries)

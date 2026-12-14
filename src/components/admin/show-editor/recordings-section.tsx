@@ -10,7 +10,7 @@ import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin
 import { addRecording, deleteRefusal, lengthValue, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
 import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { RecordGroup } from "@/components/admin/show-editor/record-group";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 
 /** The fields of one recording, opened in place under its line. */

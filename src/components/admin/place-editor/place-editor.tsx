@@ -1,11 +1,11 @@
 "use client";
 
-import { AddRow, choiceOptions, dropRow, fieldPaths, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { RecordCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
-import { countPart, namesPart, summaryWords } from "@/lib/data/wording/record-groups";
+import { countNote } from "@/lib/data/wording/record-groups";
 import { useContext, useRef } from "react";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { nameSummaryWords, privatePillWords, shownHereWords } from "@/lib/data/wording";
@@ -34,14 +34,8 @@ interface Props {
 }
 
 function Basics({ draft, update, data }: Props) {
-  const kind = data.kindChoices.find((choice) => String(choice.id) === draft.fields.placeKindId)?.label;
   return (
-    <Section
-      id="fields"
-      title="The place"
-      summary={summaryWords([kind, draft.parentLabel ? `inside ${draft.parentLabel}` : null])}
-      changes={["citations", "parentId", "parentLabel", ...fieldPaths("slug", "placeKindId")]}
-    >
+    <Section id="fields" title="The place" half>
       <div className={useFieldBox()}>
         <WholeRecordCite noun="place" draft={draft} update={update} />
         <SlugField value={draft.fields.slug ?? ""} onChange={(slug) => update((d) => ({ ...d, fields: { ...d.fields, slug } }))} />
@@ -180,7 +174,7 @@ function Names({ draft, update, data }: Props) {
   const next = Math.max(0, ...draft.names.map((n) => n.position)) + 1;
   const used = new Map(data.namesUsed.map((n) => [n.nameId, n]));
   return (
-    <Section id="names" title="Names" summary={summaryWords([namesPart("Names", shown.map((n) => n.name), 3)])} changes={["names"]}>
+    <Section id="names" title="Names" note={countNote(shown.length, "name")}>
       <p>The names are in order, oldest first. The last name is the latest. A new show at the place takes the latest name. When a name was in use comes from the shows.</p>
       <RowList
         onReorder={(from, to) =>
@@ -201,7 +195,7 @@ function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }
   const used = new Map(data.namesUsed.map((n) => [n.nameId, n.shows]));
   const stored = draft.names.filter((n) => n.id !== null);
   return (
-    <Section id="shows-by-name" title="Shows here, by name" summary={summaryWords([countPart("Names used", stored.filter((row) => (used.get(row.id as number) ?? 0) > 0).length)])}>
+    <Section id="shows-by-name" title="Shows here, by name" kind="played" half>
       <ul className="flex flex-col gap-2">
         {stored.map((row) => (
           <li key={row.key}>
@@ -222,7 +216,7 @@ function ShowsByName({ draft, data }: { draft: PlaceDraft; data: PlaceEditData }
   );
 }
 
-/** The place editor, in the record frame (HSA-449). */
+/** The place editor, in the record shell (HSA-527). */
 export function PlaceEditor(props: EditorPageProps<PlaceEditData>) {
   const { data } = props;
   return (
@@ -236,6 +230,8 @@ export function PlaceEditor(props: EditorPageProps<PlaceEditData>) {
         kind: "Place",
         name: data.name,
         pills: [...privatePillWords(data.draft.fields.publicMark), shownHereWords(data.showCount)],
+        tone: "facts",
+        aboutNote: "names, page text, sources",
         type: "Place",
         noun: "place",
         listPath: "/admin/places",
@@ -248,7 +244,7 @@ export function PlaceEditor(props: EditorPageProps<PlaceEditData>) {
           <Names {...sections} />
           <ShowsByName draft={sections.draft} data={data} />
           <PanelSections {...sections} />
-          <FactsSection data={data} record="place" summary={[shownHereWords(data.showCount), countPart("Places inside", data.inside.length)]}>
+          <FactsSection data={data} record="place">
             <FactList label="Places above this one" items={data.chain} empty="No place above this one." />
             <FactList label="Places inside this one" items={data.inside} empty="No place is inside this one." />
             <p>

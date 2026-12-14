@@ -3,7 +3,7 @@
 import { ListButton, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveItem } from "@/lib/order/move-item";
-import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
+import { countNote } from "@/lib/data/wording/record-groups";
 import type { NameMark } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
@@ -19,7 +19,7 @@ export function NamesSection({ draft, update }: EditorProps) {
     update((d) => ({ ...d, names: d.names.map((name, at) => (at === index ? { ...name, ...patch } : name)) }));
   const move = (from: number, to: number) => update((d) => ({ ...d, names: moveItem(d.names, from, to) }));
   return (
-    <Section id="names" title="Other names" summary={summaryWords([namesPart("Names", draft.names.map((name) => name.text), 3)])} changes={["names"]}>
+    <Section id="names" title="Other names" note={countNote(draft.names.length, "name")}>
       <p>A name is shown on the page, found by search only, or kept as a private match spelling for paste and import.</p>
       <RowList label="Other names" onReorder={move}>
         {draft.names.map((name, index) => (

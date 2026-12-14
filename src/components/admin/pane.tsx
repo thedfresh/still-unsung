@@ -14,6 +14,7 @@ export function Pane({
   className = "",
   scroll = "split:overflow-y-auto",
   id,
+  card = true,
   children,
 }: {
   as?: ElementType;
@@ -22,10 +23,13 @@ export function Pane({
   /** The overflow classes, from 900 px. A folded list (HSA-439) replaces them, so its overlay is not clipped. */
   scroll?: string;
   id?: string;
+  /** False: the pane holds cards of its own (the record shell, HSA-527), so it draws no card and does not scroll. */
+  card?: boolean;
   children: ReactNode;
 }) {
+  const look = card ? `bg-editing split:rounded-admin-card split:shadow-soft ${scroll}` : "split:overflow-hidden";
   return (
-    <Tag id={id} tabIndex={0} aria-label={label} className={`relative min-h-0 min-w-0 bg-editing split:rounded-admin-card split:shadow-soft ${scroll} ${className}`}>
+    <Tag id={id} tabIndex={card ? 0 : undefined} aria-label={label} className={`relative min-h-0 min-w-0 ${look} ${className}`}>
       {children}
     </Tag>
   );

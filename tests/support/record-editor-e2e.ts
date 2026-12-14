@@ -10,27 +10,29 @@ export async function saveFrameDraft(page: Page) {
   await page.getByRole("button", { name: /^(Save 1 change|Review and save)$/ }).click();
 }
 
-/** The heading buttons of a record page's groups that are closed (HSA-517). */
+/** The heading buttons of the show editor's groups that are closed (HSA-517). */
 const closedGroups = (page: Page) => page.locator("[data-record-group] h2 > button[aria-expanded='false']");
 
 /**
- * Open every group of a record page (HSA-517): the groups start closed, as one-line summaries. A
- * click before hydration is lost, so the first button is hydrated first.
+ * Make every part of a record page ready to use. The show editor's groups start closed, as
+ * one-line summaries (HSA-517): each opens. The other record pages have open cards (HSA-527):
+ * nothing opens. A click or a fill before hydration is lost, so the first part is hydrated first.
  */
 export async function openGroups(page: Page) {
-  const first = page.locator("[data-record-group] h2 > button").first();
+  const first = page.locator("[data-record-group] h2 > button, [data-card] h2").first();
   await waitForHydration(first);
   for (let left = await closedGroups(page).count(); left > 0; left = await closedGroups(page).count()) {
     await closedGroups(page).first().click();
   }
 }
 
-/** Open one group of a record page by its title, when it is closed. */
+/** Open one group of the show editor by its title, when it is closed. An open card (HSA-527) of that title is only waited for. */
 export async function openGroup(page: Page, title: string) {
   // The button's name is the title alone: its ▸ is hidden from the name.
   const button = page.locator("[data-record-group] h2").getByRole("button", { name: title, exact: true });
-  await waitForHydration(button);
-  if ((await button.getAttribute("aria-expanded")) === "false") await button.click();
+  const card = page.locator("[data-card]").getByRole("heading", { level: 2, name: title, exact: true });
+  await waitForHydration(button.or(card).first());
+  if ((await button.count()) > 0 && (await button.getAttribute("aria-expanded")) === "false") await button.click();
 }
 
 /** Open an item of the record frame's ⋯ menu. `noun` is "work" or "person". */

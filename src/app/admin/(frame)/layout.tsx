@@ -2,7 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AdminTopBar } from "@/components/admin/admin-top-bar";
 import { SourceInHandProvider, SourceStrip } from "@/components/admin/citations/source-in-hand";
-import { OpenGroupsMemory } from "@/components/admin/ui/record-group";
+import { OpenGroupsMemory } from "@/components/admin/show-editor/record-group";
 import { requireAdminPage } from "@/components/admin/admin-shell";
 import { getCurrentUser } from "@/lib/current-user";
 import { adminCounts } from "@/lib/data/admin-counts";

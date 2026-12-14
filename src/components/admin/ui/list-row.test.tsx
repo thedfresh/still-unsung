@@ -2,7 +2,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { RecordGroup } from "@/components/admin/ui/record-group";
 
 // HSA-504: the one pattern for a list inside a record.
 
@@ -223,18 +222,6 @@ describe("a refused row", () => {
     expect(screen.queryByText("details of one")).toBeNull();
   });
 
-  it("opens the closed group that holds it (HSA-517)", () => {
-    const inGroup = (refusal: string) => (
-      <RecordGroup id="members" title="Members" summary="Members: 1">
-        {refusedList(refusal)}
-      </RecordGroup>
-    );
-    const { rerender } = render(inGroup(""));
-    const heading = screen.getByRole("button", { name: "Members" });
-    expect(heading.getAttribute("aria-expanded")).toBe("false");
-    rerender(inGroup("The date of member 1 is not a date."));
-    expect(heading.getAttribute("aria-expanded")).toBe("true");
-  });
 });
 
 describe("Cite this row", () => {

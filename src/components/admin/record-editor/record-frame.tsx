@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import { BackToIndex } from "@/components/admin/back-to-index";
 import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
-import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
+import { LabelsAbove } from "@/components/admin/ui/compact";
 import { Modal } from "@/components/admin/ui/modal";
-import { RecordHeader, type RecordMenu } from "@/components/admin/ui/record-header";
-import { GroupsStartOpen, revealInGroup } from "@/components/admin/ui/record-group";
+import type { RecordMenu } from "@/components/admin/ui/record-header";
+import { CardGrid, RecordShell, type ShellTone } from "@/components/admin/ui/record-shell";
 import { WorkSwitch } from "@/components/admin/ui/work-switch";
 import { stepsLabel } from "@/lib/admin-index";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -27,16 +28,18 @@ export interface RecordHead {
   /** The kind in the small line above the name: "Work · Song". */
   kind: string;
   name: string;
-  /** The pills beside the kind, made by the counting and wording modules. */
+  /** The record's short facts, made by the counting and wording modules: the list card's summary line. */
   pills: string[];
-  /** The band's colour classes, on a band's header (HSA-516). */
-  stripe?: string;
+  /** The colour of the list card's header (HSA-527): a band's theme, Hunter's gold, or the sand "facts" tint. */
+  tone: ShellTone;
+  /** What the "About this …" row holds, in a few words: "page text, names, sources". */
+  aboutNote?: string;
   /** The record type of the save and the merge ("Work"), the noun ("work"), and the list's path. */
   type: string;
   noun: string;
   listPath: string;
-  /** The stored record's ID. A new record has none: the header then has no ⋯ menu or previous and next links (HSA-449). */
-  id?: number;
+  /** The stored record's ID. */
+  id: number;
   /** What the previous and next links call the record: a work is a "song" there. */
   navNoun?: string;
   /** The records before and after this one in the index it was opened from (HSA-516). */
@@ -63,98 +66,106 @@ export function storedHead(
   return { id: data.id, steps: page.steps, publicHref: data.publicHref, changes: data.changes, recent: page.recent, merged: page.merged };
 }
 
+/** The record types whose list card is 400 px wide; the others take 440 px (HSA-527). */
+const NARROW_LIST = new Set(["Person", "Band", "Place"]);
+
 interface Props {
   head: RecordHead;
   /** True while the draft has unsaved changes: the previous and next links wait. */
   unsaved: boolean;
-  /** True while a save or the review is open: the groups are read-only, so a save applies what was sent. */
+  /** True while a save or the review is open: the cards are read-only, so a save applies what was sent. */
   locked: boolean;
-  /** The kept-draft note, the save's problems and the like, under the header. */
+  /** The kept-draft note, the save's problems and the like, at the top of the panel. */
   notices: ReactNode;
+  /** The save bar, at the foot of the panel. */
+  foot: ReactNode;
   children: ReactNode;
 }
 
 /** Why the header's links wait: Back, previous and next. */
 const UNSAVED_WAITS = "Save or discard your changes first.";
 
-/** Open the group that holds an element and bring the element into view, once the group has drawn. */
+/** Bring an element of the panel into view. */
 function revealById(id: string) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  revealInGroup(target);
-  requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
+  document.getElementById(id)?.scrollIntoView({ block: "start" });
 }
 
 /**
- * The frame of every catalogue record's editor (HSA-437): the one record header (HSA-516) and the
- * record's groups in one column (HSA-517). Each group starts as a one-line summary; a new record's
- * groups start open. The header sticks to the top of the record pane, which is the record's one
- * scroll. The save bar is the editor form's (`SaveBar`), fixed at the foot of the window;
- * `SAVE_BAR_ROOM` keeps it off the last group. History opens from the ⋯ menu, in the modal.
+ * The frame of every catalogue record's editor (HSA-437), in the one record shell (HSA-527): the
+ * list card with the record's kind, name and summary and the "About this …" row, and the detail
+ * panel with the record's cards and the save bar at its foot. Until a later ticket gives a screen
+ * its own list, the list card holds the header and the About row only, and the panel shows the
+ * record's own facts. History opens from the ⋯ menu, in the modal.
  */
-export function RecordFrame({ head, unsaved, locked, notices, children }: Props) {
+export function RecordFrame({ head, unsaved, locked, notices, foot, children }: Props) {
   const [open, setOpen] = useState<"merge" | "delete" | "history" | null>(null);
   const { said, copy } = useCopy();
   const cite = useRef<CiteMarkHandle>(null);
   const { id } = head;
   const close = () => setOpen(null);
-  const menu: RecordMenu | null =
-    id === undefined
-      ? null
-      : {
-          noun: head.noun,
-          onCite: () => {
-            revealById(WHOLE_RECORD_CITE_ID);
-            cite.current?.cite();
-          },
-          publicHref: head.publicHref,
-          // A catalogue record's history is its own changes: one item, not two.
-          onHistory: head.changes ? () => setOpen("history") : undefined,
-          more: [{ label: "Copy reference", onSelect: () => copy(recordReference(head.type, id)) }],
-          onMerge: () => setOpen("merge"),
-          onDelete: () => setOpen("delete"),
-          status: <CopiedStatus said={said} />,
-        };
+  const waits = unsaved ? UNSAVED_WAITS : null;
+  const menu: RecordMenu = {
+    noun: head.noun,
+    onCite: () => {
+      revealById(WHOLE_RECORD_CITE_ID);
+      cite.current?.cite();
+    },
+    publicHref: head.publicHref,
+    // A catalogue record's history is its own changes: one item, not two.
+    onHistory: head.changes ? () => setOpen("history") : undefined,
+    more: [{ label: "Copy reference", onSelect: () => copy(recordReference(head.type, id)) }],
+    onMerge: () => setOpen("merge"),
+    onDelete: () => setOpen("delete"),
+    status: <CopiedStatus said={said} />,
+  };
+  const recordHref = `${head.listPath}/${id}`;
   return (
-    <div className="flex min-h-full flex-col">
-      <RecordHeader
-        sticky
-        kind={head.kind}
-        name={head.name}
-        editing={id !== undefined}
-        stripe={head.stripe}
-        pills={head.pills}
-        waits={unsaved ? UNSAVED_WAITS : null}
-        tools={head.lyricsHref && id !== undefined ? <WorkSwitch workHref={`${head.listPath}/${id}`} lyricsHref={head.lyricsHref} current="work" /> : null}
-        steps={
-          head.steps && head.navNoun
-            ? { ...head.steps, label: stepsLabel(head.listPath), noun: head.navNoun, waits: unsaved ? UNSAVED_WAITS : null }
-            : null
-        }
-        menu={menu}
+    <>
+      <RecordShell
+        list={{
+          kind: head.kind,
+          name: head.name,
+          summary: head.pills.join(" · "),
+          tone: head.tone,
+          back: <BackToIndex waits={waits ? "Save or discard your changes before you go back." : null} />,
+          about: { noun: head.noun, href: recordHref, note: head.aboutNote },
+          // The panel shows the record's own facts until a screen has a list of its own.
+          aboutSelected: true,
+          width: NARROW_LIST.has(head.type) ? "narrow" : "wide",
+        }}
+        panel={{
+          context: `About this ${head.noun}`,
+          name: head.name,
+          tools: head.lyricsHref ? <WorkSwitch workHref={recordHref} lyricsHref={head.lyricsHref} current="work" /> : null,
+          steps: head.steps && head.navNoun ? { ...head.steps, label: stepsLabel(head.listPath), noun: head.navNoun, waits } : null,
+          menu,
+          foot,
+          children: (
+            <>
+              {head.merged}
+              {notices}
+              <p className="text-small text-ground-muted">One save is one change on the Changes page, with its evidence. You can undo it there.</p>
+              <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+                <WholeCiteHandle.Provider value={cite}>
+                  <CardSections value>
+                    <LabelsAbove value>
+                      <CardGrid>{children}</CardGrid>
+                    </LabelsAbove>
+                  </CardSections>
+                </WholeCiteHandle.Provider>
+              </fieldset>
+            </>
+          ),
+        }}
       />
-      <div className={`flex flex-col gap-4 px-4 pt-4 sm:px-6 ${SAVE_BAR_ROOM}`}>
-        {head.merged}
-        {notices}
-        {id === undefined ? null : <p className="text-small text-muted">One save is one change on the Changes page, with its evidence. You can undo it there.</p>}
-        <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
-          <WholeCiteHandle.Provider value={cite}>
-            <CardSections value>
-              <GroupsStartOpen value={id === undefined}>
-                <div className="flex max-w-5xl flex-col [--line-label:10rem]">{children}</div>
-              </GroupsStartOpen>
-            </CardSections>
-          </WholeCiteHandle.Provider>
-        </fieldset>
-      </div>
       {/* The reviews open from the ⋯ menu, in the shared modal; each reads its plan as it opens. */}
-      {open === "merge" && id !== undefined ? <RecordMerge fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
-      {open === "delete" && id !== undefined ? <RecordDelete fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
+      {open === "merge" ? <RecordMerge fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
+      {open === "delete" ? <RecordDelete fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
       {open === "history" && head.changes ? (
         <Modal title={`History of this ${head.noun}`} onClose={close}>
           <ChangeList changes={head.changes} />
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }
