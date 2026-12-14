@@ -58,7 +58,7 @@ function data(over: Partial<WorkEditData> = {}): WorkEditData {
     suiteStructure: null,
     suiteParts: [],
     partOf: [],
-    playedAtShows: 1,
+    playedAt: { shows: 1, first: null, last: null },
     playedAtHref: "/admin/shows?work=12",
     performances: [],
     publicHref: "/songs/invented-song",
@@ -91,8 +91,13 @@ describe("the header of a work", () => {
   });
 
   it("says Private for a work readers do not see, and counts shows in the plural", () => {
-    show({ playedAtShows: 0, publicHref: null, draft: { ...data().draft, fields: { ...data().draft.fields, publicMark: false } } });
+    show({ playedAt: { shows: 0, first: null, last: null }, publicHref: null, draft: { ...data().draft, fields: { ...data().draft.fields, publicMark: false } } });
     expect(summary()).toBe("Private · Played at 0 shows");
+  });
+
+  it("gives the years of the first and last show after the count (HSA-535)", () => {
+    show({ playedAt: { shows: 9, first: 1978, last: 1985 } });
+    expect(summary()).toBe("Played at 9 shows · 1978–1985");
   });
 
   it("takes Hunter's gold for its list card's header (HSA-527)", () => {

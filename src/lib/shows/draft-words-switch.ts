@@ -21,12 +21,19 @@ export interface PlaceSwitch {
 /** The stored passage an entry covers; null for a passage this draft makes. */
 const passageIdOf = (entry: DraftPortionEntry): number | null => (entry.passage.ref.startsWith("p-") ? Number(entry.passage.ref.slice(2)) : null);
 
+/**
+ * The row's portion as the rules read it (`placeMarks`, `placeStates`): each live entry's passage,
+ * its not-heard mark and the place the switch gave it. A song's performance list reads the stored
+ * portion the same way (HSA-535).
+ */
+export const portionMarks = (segment: DraftSegment) => liveEntries(segment).map((entry) => ({ passageId: passageIdOf(entry), notHeard: entry.notHeard === true, place: entry.place }));
+
 /** The switches of a row, one per place of its words version; null when its portion does not follow the version's order. */
 export function placeSwitches(segment: DraftSegment, places: readonly EditChoice[]): PlaceSwitch[] | null {
   const live = liveEntries(segment);
   const marks = placeMarks(
     places.map((place) => ({ passageId: place.id })),
-    live.map((entry) => ({ passageId: passageIdOf(entry), notHeard: entry.notHeard === true, place: entry.place })),
+    portionMarks(segment),
   );
   return marks && marks.map((mark, at) => ({ place: places[at], state: mark.state, entryKey: mark.entry === null ? null : live[mark.entry].key }));
 }

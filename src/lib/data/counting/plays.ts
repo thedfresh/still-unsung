@@ -4,7 +4,7 @@ import { isBustout, longestGap, markPlays, type LongestGap, type PlayMark } from
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
-import type { ShowRule } from "./shows";
+import type { ShowRule, ShowSpan } from "./shows";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
 import { atUncountedShowWhere, countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
@@ -318,9 +318,12 @@ async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): P
 }
 
 /**
- * How many shows have a segment of the work, public or not (the `every` rule): the admin record
- * header's "Played at N shows" (HSA-437). A show counts once, however many segments.
+ * The song screen's "Played at N shows · first–last" (HSA-535): the shows of the work's own page,
+ * the same rule as the song list's Shows column (`workPageSummaries`), with the years of the first
+ * and last of them that have a year. One query and the show index.
  */
-export async function workShowCount(db: PrismaClient, workId: number): Promise<number> {
-  return db.show.count({ where: { sets: { some: { segments: { some: { workId } } } } } });
+export async function workShowSpan(db: PrismaClient, workId: number): Promise<ShowSpan> {
+  const [index, sets] = await Promise.all([showIndex(db), db.set.findMany({ where: { segments: { some: allOf(countedPlayWhere({ anyKind: true }), { workId }) } }, select: { showId: true } })]);
+  const showIds = new Set(sets.map((set) => set.showId));
+  return { shows: showIds.size, ...index.yearSpan(showIds) };
 }

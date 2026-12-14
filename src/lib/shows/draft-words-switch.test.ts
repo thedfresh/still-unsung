@@ -3,7 +3,8 @@ import { countedChanges } from "@/lib/order/row-changes";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { liveEntries } from "./draft-lyrics";
-import { fillFromVersion, placeSwitches, setPlaceState } from "./draft-words-switch";
+import { placeStates } from "@/lib/data/progress/rules";
+import { fillFromVersion, placeSwitches, portionMarks, setPlaceState } from "./draft-words-switch";
 import type { EditSegment } from "./edit-types";
 import { editSegment, editShowData } from "./test-objects";
 
@@ -103,5 +104,28 @@ describe("the words-sung switch", () => {
     const base = open({ portion: [{ id: 50, rev: 1, position: 1, passage: CHORUS, notHeard: false, pageText: "", publicMark: true }, { id: 51, rev: 1, position: 2, passage: VERSE_1, notHeard: false, pageText: "", publicMark: true }] });
     expect(placeSwitches(row(base), [VERSE_1, CHORUS])).toBeNull();
     expect(setPlaceState(base, SEG, [VERSE_1, CHORUS], 0, "notSung")).toBe(base);
+  });
+});
+
+describe("the squares of a song's performance (HSA-535)", () => {
+  /** The stored portion as the song's list reads it: each entry's passage and its not-heard mark, in order. */
+  const stored = (entries: Array<{ passage: { id: number; label: string }; notHeard: boolean }>) => entries.map((entry) => ({ passageId: entry.passage.id, notHeard: entry.notHeard }));
+  const entry = (id: number, position: number, passage: { id: number; label: string }, notHeard = false) => ({ id, rev: 1, position, passage, notHeard, pageText: "", publicMark: true });
+  const places = PLACES.map((place) => ({ passageId: place.id }));
+
+  it("read the same states as the panel's switches: both lay the portion on the places with one rule", () => {
+    const portion = [entry(50, 1, VERSE_1, true), entry(51, 2, VERSE_2)];
+    const base = open({ portion });
+    expect(placeStates(places, stored(portion))).toEqual(states(base));
+    expect(placeStates(places, stored(portion))).toEqual(["notHeard", "notSung", "sung", "notSung"]);
+    // After a switch, the draft's own portion reads the same through the rule.
+    const changed = setPlaceState(base, SEG, PLACES, 3, "sung");
+    expect(placeStates(places, portionMarks(row(changed)))).toEqual(states(changed));
+  });
+
+  it("take each passage's state when the portion leaves the version's order, where the panel shows the ordered list", () => {
+    const portion = [entry(50, 1, CHORUS), entry(51, 2, VERSE_1, true)];
+    expect(placeSwitches(row(open({ portion })), [VERSE_1, CHORUS])).toBeNull();
+    expect(placeStates([VERSE_1, CHORUS].map((place) => ({ passageId: place.id })), stored(portion))).toEqual(["notHeard", "sung"]);
   });
 });

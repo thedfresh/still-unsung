@@ -2,7 +2,7 @@
 
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
 import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
-import { playedAtWords, privatePillWords } from "@/lib/data/wording";
+import { playedAtWords, privatePillWords, yearSpanText } from "@/lib/data/wording";
 import { lyricsHref } from "@/lib/record-links";
 import type { WorkEditData } from "@/lib/works/edit-types";
 import { buildWorkEdits, workPeopleOf } from "@/lib/works/work-edits";
@@ -20,6 +20,8 @@ import { ReadOnlySection } from "./read-only-section";
 export function WorkEditor(props: EditorPageProps<WorkEditData>) {
   const { data } = props;
   const kind = data.workKinds.find((choice) => choice.id === data.draft.fields.workKindId)?.label;
+  // "Played at 9 shows · 1978–1985": the count of the song list's Shows column (HSA-535).
+  const years = yearSpanText(data.playedAt.first, data.playedAt.last);
   return (
     <RecordEditor
       kind="work"
@@ -29,7 +31,7 @@ export function WorkEditor(props: EditorPageProps<WorkEditData>) {
       head={{
         kind: kind ? `Work · ${kind}` : "Work",
         name: data.title,
-        pills: [...privatePillWords(data.draft.fields.publicMark), playedAtWords(data.playedAtShows)],
+        pills: [...privatePillWords(data.draft.fields.publicMark), playedAtWords(data.playedAt.shows), ...(years ? [years] : [])],
         tone: "gold",
         aboutNote: "names, credits, page text",
         type: "Work",

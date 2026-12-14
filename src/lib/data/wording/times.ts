@@ -35,6 +35,12 @@ export function storedTimeText(value: unknown): string | null {
   return time === null || Number.isNaN(time.getTime()) ? null : clockText(time);
 }
 
+/** The letter of an early or late show (HSA-535): "E", "L"; null for any other label or none. Case and edge spaces do not count. */
+export function timeLetter(label: string | null): "E" | "L" | null {
+  const word = (label ?? "").trim().toLowerCase();
+  return word === "early" ? "E" : word === "late" ? "L" : null;
+}
+
 /**
  * The time of a show as a page prints it (item 95): the time only when it is confirmed, else the
  * label as the source states it ("Early"), else nothing. A label's default time is "possible", so

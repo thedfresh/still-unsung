@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
-import { workShowCount } from "@/lib/data/counting";
+import { workShowSpan } from "@/lib/data/counting";
 import { workPerformances } from "@/lib/data/shows/work-performances";
 import { dateTextOf } from "@/lib/records/panel-rows";
 import { compareNames, sortByName } from "@/lib/order/names";
@@ -66,7 +66,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
-    workShowCount(db, id),
+    workShowSpan(db, id),
     // The work's own credits (whole work or a passage) and the credits of its versions.
     db.credit.findMany({
       where: { OR: [{ workId: id }, { version: { workId: id } }] },
@@ -79,7 +79,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
       where: { workId: id },
       include: { source: { select: { title: true, dateYear: true, dateMonth: true, dateDay: true, sourceKind: { select: { name: true } } } } },
     }),
-    // HSA-503: the shows of "Every performance", each opening the show's segment panel.
+    // HSA-535: "Every performance", one row per segment of the work, oldest show first.
     workPerformances(id, db),
   ]);
   // By the source's date (a source with no year last), then its title.
@@ -103,7 +103,7 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     suiteStructure: work.suiteStructure,
     suiteParts: work.suiteParts.map((p) => ({ position: p.position, workId: p.partWork.id, title: p.partWork.title })),
     partOf: sortByName(work.partOfSuites.map((p) => ({ id: p.suiteWork.id, label: p.suiteWork.title })), (c) => c.label),
-    playedAtShows: played,
+    playedAt: played,
     playedAtHref: showsListHref({ work: id }),
     performances,
     publicHref: panelFieldsOf(work.entity).publicMark ? publicHref("Work", work.slug) : null,

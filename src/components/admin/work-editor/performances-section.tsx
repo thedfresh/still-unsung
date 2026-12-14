@@ -21,9 +21,9 @@ export function PerformancesSection({ data }: { data: Pick<WorkEditData, "title"
       ) : (
         <ol aria-label={`Every performance of ${data.title}`} className="flex flex-col">
           {performances.map((performance) => (
-            <IndexRow key={performance.showId} id={performance.showId} current={false} stripe={performance.stripe}>
-              <Link href={performance.href} className={INDEX_LINK_CLASS}>
-                {performance.line}
+            <IndexRow key={performance.segmentId} id={performance.segmentId} current={false} stripe={performance.stripe}>
+              <Link href={performance.showHref} className={INDEX_LINK_CLASS}>
+                {[performance.date, performance.place].filter(Boolean).join(" · ")}
               </Link>
               {performance.band ? <span className="text-small text-muted">{performance.band}</span> : null}
             </IndexRow>
