@@ -548,7 +548,11 @@ test.describe("the show editor at the full width (HSA-502)", () => {
     await expect(page.locator("[data-column='setlist'] article")).toHaveCount(seeded.rows);
     await expect(page.getByRole("complementary", { name: "List" })).toHaveCount(0);
 
-    const pane = (await page.locator(".show-editor").boundingBox())!.width;
+    // The rows above can be counted while the streamed page is still in its hidden holder: measure
+    // the editor only once it is shown, or its box is null (HSA-521).
+    const editor = page.locator(".show-editor");
+    await expect(editor).toBeVisible();
+    const pane = (await editor.boundingBox())!.width;
     expect(pane).toBeGreaterThan(1800 - 72 - 80);
     await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
     await expectNoSidewaysScroll(page);
