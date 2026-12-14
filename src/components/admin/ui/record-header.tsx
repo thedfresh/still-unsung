@@ -86,8 +86,6 @@ interface Props {
   /** Controls of the record between the name and the links: the Work / Lyrics switch, a notice. */
   tools?: ReactNode;
   menu?: RecordMenu | null;
-  /** Under the header line: the jump bar of the record's sections. */
-  children?: ReactNode;
   /** True: the header has its own side padding and bottom line. False in a page that has both (the show editor, the lyric page). */
   inset?: boolean;
   /** True: one line, Back and the kind before the name. The show editor keeps its height for the setlist. */
@@ -106,7 +104,7 @@ interface Props {
  * index results; and the one ⋯ menu. It draws in the page, not in the frame's header line, so its
  * links are there as soon as the page is (HSA-496).
  */
-export function RecordHeader({ kind, name, editing = true, stripe, pills = [], back, waits, steps, tools, menu, children, inset = true, compact = false, sticky = false }: Props) {
+export function RecordHeader({ kind, name, editing = true, stripe, pills = [], back, waits, steps, tools, menu, inset = true, compact = false, sticky = false }: Props) {
   // In a page that has its own side padding, the header keeps only the room beside the stripe.
   const side = `${inset ? "px-4 sm:px-6" : "pl-3"} ${stripe ?? ""}`;
   const pad = `${inset ? "border-b border-line" : ""} ${side}`;
@@ -145,7 +143,6 @@ export function RecordHeader({ kind, name, editing = true, stripe, pills = [], b
         ) : null}
         {menu ? <HeaderMenu label={`More for this ${menu.noun}`} items={recordMenuItems(menu)} status={menu.status ?? null} disabled={menu.disabled} buttonRef={menu.buttonRef} /> : null}
       </div>
-      {children}
     </div>
   );
   return sticky ? (
