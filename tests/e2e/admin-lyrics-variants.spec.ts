@@ -29,9 +29,11 @@ test.describe("the lyric page's variants", () => {
     await panel.getByRole("option", { name: "verse 2" }).click();
     await panel.getByRole("textbox", { name: "Words of Test change at line 1 (private)" }).fill("line one of verse 2, changed");
 
-    await page.getByRole("button", { name: /^Review and save \(\d+\)$/ }).click();
+    // The one save bar at the foot of the window (HSA-516).
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await bar.getByRole("button", { name: "Review and save" }).click();
     await page.getByRole("button", { name: /^Save \d+ changes?$/ }).click();
-    await expect(page.getByRole("button", { name: "Review and save (0)" })).toBeVisible();
+    await expect(bar.getByText("No unsaved changes")).toBeVisible();
     expect(await query(`SELECT vp.wording FROM variant_passages vp JOIN variants v ON v.id = vp."variantId" WHERE v."versionId" = $1`, [work.book])).toEqual([{ wording: "line one of verse 2, changed" }]);
 
     await page.reload();

@@ -36,8 +36,8 @@ async function Rail() {
 
 /**
  * The frame of every admin page (HSA-434), kept across navigation: the rail on the left, a header
- * line of 48 px, and under it the page. `/admin/sign-in` is outside this group. A page fills the
- * header line through `AdminShell`.
+ * line of 48 px, and under it the page. `/admin/sign-in` is outside this group. A page names its
+ * place in the header line through `AdminShell`; a record's own links are in its `RecordHeader`.
  *
  * Each page's own `requireAdminPage` is the gate. The layout's check is not: it streams inside
  * Suspense, so the page may render first. A job layout must not rely on it.

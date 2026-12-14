@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { listShows } from "@/lib/data/shows/list";
-import { getWorkEditData } from "@/lib/data/works/edit";
+import { indexSteps } from "@/lib/data/index-steps";
 import { query } from "../support/auth-fixtures";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
@@ -12,13 +12,14 @@ import { addShow, entity, songWorkKind } from "../support/show-builder";
 
 const db = getPrisma();
 const songs = { alpha: 0, beta: 0, gamma: 0 };
+const shows = { second: 0, third: 0, fourth: 0 };
 
 beforeAll(async () => {
   await resetDatabase(db);
   await addShow({ slug: "1980-01-01", year: 1980, month: 1, day: 1 });
-  await addShow({ slug: "1980-01-02", year: 1980, month: 1, day: 2, isPublic: false });
-  await addShow({ slug: "1980-01-03", year: 1980, month: 1, day: 3, status: "CANCELED" });
-  await addShow({ slug: "1980-01-04", year: 1980, month: 1, day: 4, status: "SPURIOUS", isPublic: false });
+  shows.second = await addShow({ slug: "1980-01-02", year: 1980, month: 1, day: 2, isPublic: false });
+  shows.third = await addShow({ slug: "1980-01-03", year: 1980, month: 1, day: 3, status: "CANCELED" });
+  shows.fourth = await addShow({ slug: "1980-01-04", year: 1980, month: 1, day: 4, status: "SPURIOUS", isPublic: false });
   const kind = await songWorkKind();
   const song = async (title: string) => {
     const id = await entity("WORK", false);
@@ -63,14 +64,39 @@ describe("the admin show list's filters (HSA-404)", () => {
   });
 });
 
-describe("the song editor's previous and next songs (HSA-404)", () => {
-  it("are the songs before and after in the works list's order, by sort title", async () => {
-    const middle = await getWorkEditData(songs.beta, db);
-    expect(middle?.neighbours).toEqual({ previous: { id: songs.alpha, label: "Invented Alpha" }, next: { id: songs.gamma, label: "Invented Gamma" } });
+const steps = (path: string, params = "") => indexSteps(path, new URLSearchParams(params), db);
+
+describe("a song's previous and next songs (HSA-404, HSA-516)", () => {
+  it("are the songs before and after in the Songs index as it opens, by sort title", async () => {
+    expect(await steps(`/admin/works/${songs.beta}`)).toEqual({
+      previous: { href: `/admin/works/${songs.alpha}`, label: "Invented Alpha" },
+      next: { href: `/admin/works/${songs.gamma}`, label: "Invented Gamma" },
+    });
   });
 
   it("are null at an end of the list", async () => {
-    expect((await getWorkEditData(songs.alpha, db))?.neighbours.previous).toBeNull();
-    expect((await getWorkEditData(songs.gamma, db))?.neighbours.next).toBeNull();
+    expect((await steps(`/admin/works/${songs.alpha}`)).previous).toBeNull();
+    expect((await steps(`/admin/works/${songs.gamma}`)).next).toBeNull();
+  });
+
+  it("follow the index the song was opened from, and carry its params on; a lyric page steps to a lyric page", async () => {
+    expect(await steps(`/admin/works/${songs.beta}/lyrics`, "sort=name-desc&q=invented&new=1")).toEqual({
+      previous: { href: `/admin/works/${songs.gamma}/lyrics?sort=name-desc&q=invented`, label: "Invented Gamma" },
+      next: { href: `/admin/works/${songs.alpha}/lyrics?sort=name-desc&q=invented`, label: "Invented Alpha" },
+    });
+  });
+
+  it("follow the index as it opens when the song is not in the results it was opened from", async () => {
+    expect((await steps(`/admin/works/${songs.beta}`, "q=gamma")).next).toEqual({ href: `/admin/works/${songs.gamma}`, label: "Invented Gamma" });
+  });
+});
+
+describe("a show's previous and next shows (HSA-516)", () => {
+  it("step through the filtered Shows index, private shows too, and carry its filters", async () => {
+    expect(await steps(`/admin/shows/${shows.second}`, "notPublic=1&sort=newest")).toEqual({
+      previous: { href: `/admin/shows/${shows.fourth}?notPublic=1&sort=newest`, label: "Show 1980-01-04" },
+      next: null,
+    });
+    expect((await steps(`/admin/shows/${shows.second}`)).next).toEqual({ href: `/admin/shows/${shows.third}`, label: "Show 1980-01-03" });
   });
 });

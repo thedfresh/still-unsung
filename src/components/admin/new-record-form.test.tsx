@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const createRecordAction = vi.fn();
 vi.mock("@/app/admin/(frame)/[kind]/new-record-action", () => ({ createRecordAction: (input: unknown) => createRecordAction(input) }));
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }), usePathname: () => "/admin/works", useSearchParams: () => new URLSearchParams("new=1") }));
 
 import { NewRecordForm } from "@/components/admin/new-record-form";
 

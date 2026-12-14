@@ -17,6 +17,9 @@ const TABS = [
   { key: "history", label: "History" },
 ] as const;
 
+/** The rail's tabs: "Where it varied" and "History". */
+export type LyricsRailTab = (typeof TABS)[number]["key"];
+
 interface VariedProps {
   data: LyricsEditData;
   doc: LyricsDoc;
@@ -128,10 +131,11 @@ function History({ data, leave, unsaved }: { data: LyricsEditData; leave: () => 
  * version and the renditions (HSA-371), and "History", the saved changes with Undo. ← and → move
  * between the tabs.
  */
-export function LyricsRail({ leave, unsaved, convert, ...props }: VariedProps & { leave: () => void; unsaved: boolean; convert: ConvertContext }) {
+export function LyricsRail({ leave, unsaved, convert, tab, onTab, ...props }: VariedProps & { leave: () => void; unsaved: boolean; convert: ConvertContext; tab: LyricsRailTab; onTab: (tab: LyricsRailTab) => void }) {
   return (
     <div className="flex flex-col gap-3">
-      <Tabs tabs={TABS} label="Beside the versions" initial="varied">
+      {/* The page holds the open tab, so the header's ⋯ "History" opens it. */}
+      <Tabs tabs={TABS} label="Beside the versions" initial="varied" open={tab} onOpen={onTab}>
         {(tab) => (tab === "varied" ? <WhereItVaried {...props} convert={convert} unsaved={unsaved} /> : <History data={props.data} leave={leave} unsaved={unsaved} />)}
       </Tabs>
     </div>

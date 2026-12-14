@@ -1,12 +1,10 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
-import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import { playedAtWords, privatePillWords } from "@/lib/data/wording";
 import { lyricsHref } from "@/lib/record-links";
-import type { Choice } from "@/lib/records/edit-types";
 import type { WorkEditData } from "@/lib/works/edit-types";
 import { buildWorkEdits, workPeopleOf } from "@/lib/works/work-edits";
 import { AppearancesSection } from "./appearances-section";
@@ -14,8 +12,6 @@ import { FieldsSection } from "./fields-section";
 import { NamesSection } from "./names-section";
 import { CreditsSection, SingersSection } from "./people-sections";
 import { ReadOnlySection } from "./read-only-section";
-
-const linkOf = (work: Choice | null) => (work ? { href: `/admin/works/${work.id}`, label: work.label } : null);
 
 /** The jump bar of the work editor, in the order of its cards. */
 export const WORK_SECTIONS: JumpSection[] = [
@@ -31,9 +27,9 @@ export const WORK_SECTIONS: JumpSection[] = [
 
 /**
  * The work editor, in the record frame (HSA-437). Its previous and next links step through the
- * works list (HSA-404); they wait while the draft has unsaved changes.
+ * Songs index it was opened from (HSA-516); they wait while the draft has unsaved changes.
  */
-export function WorkEditor({ merged, ...props }: RecordEditorProps<WorkEditData> & { merged?: ReactNode }) {
+export function WorkEditor({ merged, steps, ...props }: EditorPageProps<WorkEditData>) {
   const { data } = props;
   const kind = data.workKinds.find((choice) => choice.id === data.draft.fields.workKindId)?.label;
   return (
@@ -50,10 +46,8 @@ export function WorkEditor({ merged, ...props }: RecordEditorProps<WorkEditData>
         noun: "work",
         listPath: "/admin/works",
         id: data.id,
-        navLabel: "Songs in the works list's order",
         navNoun: "song",
-        previous: linkOf(data.neighbours.previous),
-        next: linkOf(data.neighbours.next),
+        steps,
         publicHref: data.publicHref,
         lyricsHref: lyricsHref(data.id),
         sections: WORK_SECTIONS,

@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import type { PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { IndexSteps } from "@/lib/data/index-steps";
 import type { PersonPick } from "@/lib/people/new-person";
 import { CiteTiesProvider } from "./record-cite";
 import type { PanelData, PanelDraft } from "@/lib/records/edit-types";
@@ -20,6 +21,9 @@ export interface RecordEditorProps<T> {
   recent: RecentEvidence[];
   kept: unknown;
 }
+
+/** What the record page gives an editor besides: the line after a merge, and the previous and next records of the index it was opened from (HSA-516). */
+export type EditorPageProps<T> = RecordEditorProps<T> & { merged?: ReactNode; steps?: IndexSteps };
 
 /** What every section of a record editor receives: the draft, a way to change it, and the stored data. */
 export interface SectionProps<D, T> {

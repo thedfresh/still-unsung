@@ -102,6 +102,4 @@ export interface WorkEditData extends PanelData {
   creditPassages: Choice[];
   workKinds: Choice[];
   creditRoles: Choice[];
-  /** The songs just before and after this one in the works list's order (by sort title), for the previous and next links; null at an end. */
-  neighbours: { previous: Choice | null; next: Choice | null };
 }

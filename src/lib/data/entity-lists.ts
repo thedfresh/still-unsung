@@ -9,7 +9,7 @@ import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { hiddenWhere } from "@/lib/data/visibility";
 import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
-import { compareNamedRecords, nameNeighbourChoices } from "@/lib/order/names";
+import { compareNamedRecords } from "@/lib/order/names";
 
 export interface EntityRow {
   id: number;
@@ -31,7 +31,8 @@ export interface EntityList {
   pageCount: number;
 }
 
-type Loader = (db: PrismaClient, q: string, type: string) => Promise<EntityRow[]>;
+/** `counted`: read the show counts. A page of the index and the "Most shows" sort need them; a record's previous and next do not. */
+type Loader = (db: PrismaClient, q: string, type: string, counted: boolean) => Promise<EntityRow[]>;
 
 /** The most records a catalogue list's search reads: far above the size of any one kind. */
 const LIST_MATCH_LIMIT = 5000;
@@ -42,48 +43,48 @@ const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 const detailOf = (parts: Array<string | null>, separator: string): string => parts.filter(Boolean).join(separator);
 
 const LOADERS: Record<EntityKind, Loader> = {
-  works: async (db, q) => {
+  works: async (db, q, _type, counted) => {
     const [rows, plays] = await Promise.all([
       db.work.findMany({
         // Other names (shown or not) and match spellings find a work. The row shows the title only.
         where: q ? { id: { in: await idsByName(db, "work", q, LIST_MATCH_LIMIT) } } : {},
         select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
       }),
-      allWorkSummaries(db, "every"),
+      counted ? allWorkSummaries(db, "every") : null,
     ]);
     return rows.map((row) => ({
       id: row.id,
       name: row.title,
       detail: detailOf([row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null], ", "),
       updatedAt: row.updatedAt,
-      shows: plays.get(row.id)?.timesPlayed ?? 0,
+      shows: plays ? (plays.get(row.id)?.timesPlayed ?? 0) : null,
     }));
   },
-  people: async (db, q) => {
+  people: async (db, q, _type, counted) => {
     const [rows, counts] = await Promise.all([
       db.person.findMany({
         where: q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
         select: { id: true, name: true, key: true, updatedAt: true },
       }),
-      personShowCounts(db, "every"),
+      counted ? personShowCounts(db, "every") : null,
     ]);
-    return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt, shows: counts.get(row.id) ?? 0 }));
+    return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt, shows: counts ? (counts.get(row.id) ?? 0) : null }));
   },
-  bands: async (db, q) => {
+  bands: async (db, q, _type, counted) => {
     const [rows, counts] = await Promise.all([
       db.band.findMany({
         where: q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {},
         select: { id: true, name: true, displayName: true, slug: true, isHunterBand: true, updatedAt: true },
       }),
-      showsByBand(db, "every"),
+      counted ? showsByBand(db, "every") : null,
     ]);
-    const totals = new Map(counts.map((count) => [count.bandId, count.total]));
+    const totals = counts ? new Map(counts.map((count) => [count.bandId, count.total])) : null;
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
       detail: row.displayName,
       updatedAt: row.updatedAt,
-      shows: totals.get(row.id) ?? 0,
+      shows: totals ? (totals.get(row.id) ?? 0) : null,
       band: { slug: row.slug, isHunterBand: row.isHunterBand },
     }));
   },
@@ -103,7 +104,7 @@ const LOADERS: Record<EntityKind, Loader> = {
       shows: null,
     }));
   },
-  places: async (db, q, type) => {
+  places: async (db, q, type, counted) => {
     // All places in one query (a few hundred rows): each row shows its full path (venue, city,
     // region, country), and the search also matches the places it is in ("Olympia" finds the
     // venues in Olympia). Venues by default; `type` picks another kind, "all" or "none".
@@ -118,7 +119,7 @@ const LOADERS: Record<EntityKind, Loader> = {
         },
       }),
       // The admin counts every show at the place and inside it (the place module's roll-up).
-      placeCounts(db, "every"),
+      counted ? placeCounts(db, "every") : null,
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const parents = new Map(rows.map((row) => [row.id, row.parentId]));
@@ -146,7 +147,7 @@ const LOADERS: Record<EntityKind, Loader> = {
             .filter(Boolean)
             .join(" · ") || null,
         updatedAt: row.updatedAt,
-        shows: counts.get(row.id)?.total ?? 0,
+        shows: counts ? (counts.get(row.id)?.total ?? 0) : null,
       }));
   },
 };
@@ -173,12 +174,34 @@ export async function listEntities(
   db: PrismaClient = getPrisma(),
   notPublic = false,
 ): Promise<EntityList> {
-  const [loaded, hidden] = await Promise.all([LOADERS[kind](db, q, type), hiddenIds(kind, db)]);
-  // The Public filter (HSA-502): only the records the public may not see, by the visibility rule.
-  const kept = notPublic ? loaded.filter((row) => hidden.has(row.id)) : loaded;
-  const all = sortRows(kept, sort);
+  const hidden = await hiddenIds(kind, db);
+  const all = await indexRows(kind, { q, sort, type, notPublic }, hidden, true, db);
   const { pages, rows, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
   return { ...cut, rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id) })), pageCount: pages };
+}
+
+/** The filters and sort of a catalogue index, as its address holds them. */
+export interface EntityIndexQuery {
+  q: string;
+  sort: EntitySort;
+  type: string;
+  notPublic: boolean;
+}
+
+/** Every row of an index in its order, over all its pages. The Public filter (HSA-502) keeps only the records in `hidden`. */
+async function indexRows(kind: EntityKind, query: EntityIndexQuery, hidden: Set<number> | null, counted: boolean, db: PrismaClient): Promise<EntityRow[]> {
+  const loaded = await LOADERS[kind](db, query.q, query.type, counted);
+  return sortRows(query.notPublic && hidden ? loaded.filter((row) => hidden.has(row.id)) : loaded, query.sort);
+}
+
+/**
+ * Every record of a catalogue index, in its order, over all its pages (HSA-516): the same rows,
+ * filters and sort as the index shows. A record's previous and next links step through these,
+ * never a second sort. Only the "Most shows" sort reads the counts.
+ */
+export async function entityIndexRows(kind: EntityKind, query: EntityIndexQuery, db: PrismaClient = getPrisma()): Promise<Array<{ id: number; name: string }>> {
+  const hidden = query.notPublic ? await hiddenIds(kind, db) : null;
+  return (await indexRows(kind, query, hidden, query.sort === "shows", db)).map((row) => ({ id: row.id, name: row.name }));
 }
 
 /** The IDs of the records of a kind that the public may not see: one query, by the visibility rule. */
@@ -187,18 +210,10 @@ async function hiddenIds(kind: EntityKind, db: PrismaClient): Promise<Set<number
   return new Set((await delegate.findMany({ where: hiddenWhere(DELEGATE[kind]), select: { id: true } })).map((row) => row.id));
 }
 
-/**
- * The previous and next record of one record in a catalogue list (HSA-449): the same rows, filter
- * and name order as the list shows. A place the default filter hides (a city) takes the list of
- * its own kind, or "No kind set". The editors' previous and next links read this, never a second sort.
- */
-export async function listNeighbours(kind: EntityKind, id: number, db: PrismaClient = getPrisma()) {
-  let rows = await LOADERS[kind](db, "", "");
-  if (kind === "places" && !rows.some((row) => row.id === id)) {
-    const place = await db.place.findUnique({ where: { id }, select: { placeKind: { select: { name: true } } } });
-    rows = await LOADERS[kind](db, "", place?.placeKind ? place.placeKind.name.toLowerCase() : "none");
-  }
-  return nameNeighbourChoices(rows, id);
+/** The kind of a place in the places index's kind filter: its own kind's name, or "none". */
+export async function placeTypeOf(id: number, db: PrismaClient = getPrisma()): Promise<string> {
+  const place = await db.place.findUnique({ where: { id }, select: { placeKind: { select: { name: true } } } });
+  return place?.placeKind ? place.placeKind.name.toLowerCase() : "none";
 }
 
 const DELEGATE = { works: "work", people: "person", bands: "band", places: "place", sources: "source" } as const;

@@ -92,18 +92,25 @@ export async function orderedShowIds(
 }
 
 /**
- * The years of the shows that match `where`, each once, in the show order (HSA-502: the year links
- * of the admin's Shows index). A show with no year adds none.
+ * The years of the shows that match `where`, each once, oldest first (HSA-502: the year links of
+ * the admin's Shows index). A show adds each year from its start to its end, so a show that runs
+ * into the new year is in both years, as `showsInYearWhere` finds it. A show with no year adds none.
  */
 export async function orderedShowYears(
-  db: { show: { findMany(args: { where?: Prisma.ShowWhereInput; select: typeof SHOW_ORDER_SELECT }): Promise<ShowOrderKey[]> } },
+  db: { show: { findMany(args: { where?: Prisma.ShowWhereInput; select: typeof YEAR_SPAN_SELECT }): Promise<Array<{ dateYear: number | null; dateEndYear: number | null }>> } },
   where: Prisma.ShowWhereInput = {},
 ): Promise<number[]> {
-  const rows = await db.show.findMany({ where, select: SHOW_ORDER_SELECT });
-  const years: number[] = [];
-  for (const row of rows.sort(compareShows)) if (row.dateYear !== null && years.at(-1) !== row.dateYear) years.push(row.dateYear);
-  return years;
+  const rows = await db.show.findMany({ where, select: YEAR_SPAN_SELECT });
+  const years = new Set<number>();
+  for (const row of rows) {
+    if (row.dateYear === null) continue;
+    const last = row.dateEndYear !== null && row.dateEndYear > row.dateYear ? row.dateEndYear : row.dateYear;
+    for (let year = row.dateYear; year <= last; year += 1) years.add(year);
+  }
+  return [...years].sort((a, b) => a - b);
 }
+
+const YEAR_SPAN_SELECT = { dateYear: true, dateEndYear: true } as const;
 
 /** The fields that place a show on its date and time. */
 export type DateAndTime = Pick<ShowOrderKey, "dateYear" | "dateMonth" | "dateDay" | "scheduledTime">;

@@ -21,14 +21,19 @@ interface Props {
   onReview: () => void;
   /** Where the bar is: at the top of a page (narrow, the default) or at the foot of the window (the save bar, which has room). */
   place?: "top" | "foot";
+  /** The Discard button's words when Discard drops only part of the count: "Discard the lyric changes". */
+  discardLabel?: string;
 }
+
+/** "Discard the lyric changes" → "Yes, discard the lyric changes". */
+const yesTo = (label: string) => `Yes, ${label.charAt(0).toLowerCase()}${label.slice(1)}`;
 
 /**
  * The draft's part of the top bar: how many changes wait, the evidence for the whole draft,
  * Discard, and the way to save. A draft of one change saves from here. Others go through review.
  * The evidence opens under the bar.
  */
-export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview, place = "top" }: Props) {
+export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pending, reviewing, onDiscard, onSaveOne, onReview, place = "top", discardLabel }: Props) {
   const [confirming, setConfirming] = useState(false);
   const waiting = count > 0 || unsaved;
   const foot = place === "foot";
@@ -44,7 +49,7 @@ export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pen
         {confirming ? (
           <>
             <button type="button" disabled={pending} className={BUTTON_CLASS.danger} onClick={() => (setConfirming(false), onDiscard())}>
-              {count === 0 ? "Yes, discard the changes" : `Yes, discard ${count} ${count === 1 ? "change" : "changes"}`}
+              {discardLabel ? yesTo(discardLabel) : count === 0 ? "Yes, discard the changes" : `Yes, discard ${count} ${count === 1 ? "change" : "changes"}`}
             </button>
             <button type="button" className={BUTTON_CLASS.secondary} onClick={() => setConfirming(false)}>
               Keep the draft
@@ -52,7 +57,7 @@ export function DraftBar({ count, unsaved = false, choice, onChoice, recent, pen
           </>
         ) : (
           <button type="button" disabled={pending || !waiting} className={BUTTON_CLASS.secondary} onClick={() => setConfirming(true)}>
-            Discard
+            {discardLabel ?? "Discard"}
           </button>
         )}
         {count === 1 && onSaveOne ? (

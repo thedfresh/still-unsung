@@ -5,6 +5,7 @@ import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPlaceEditData } from "@/lib/data/places/edit";
+import { indexSteps } from "@/lib/data/index-steps";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { switchShowNames } from "@/lib/data/places/switch-name";
 import { buildActionEdits } from "@/lib/data/compound/actions";
@@ -87,10 +88,13 @@ describe("the place editor", () => {
     const townD = await place("Invented Town D", city);
     const loose = await place("Invented Field", null);
 
-    expect((await getPlaceEditData(hallA))!.neighbours).toEqual({ previous: null, next: { id: hallC, label: "Invented Hall C" } });
-    expect((await getPlaceEditData(townB))!.neighbours).toEqual({ previous: null, next: { id: townD, label: "Invented Town D" } });
-    expect((await getPlaceEditData(townD))!.neighbours).toEqual({ previous: { id: townB, label: "Invented Town B" }, next: null });
-    expect((await getPlaceEditData(loose))!.neighbours).toEqual({ previous: null, next: null });
+    // HSA-516: opened with no index params, a place steps through the places index as it opens.
+    const steps = (id: number) => indexSteps(`/admin/places/${id}`, new URLSearchParams(), db);
+    expect(await steps(hallA)).toEqual({ previous: null, next: { href: `/admin/places/${hallC}`, label: "Invented Hall C" } });
+    // A city is not in the venues: it takes the index of its own kind, and its links keep that kind.
+    expect(await steps(townB)).toEqual({ previous: null, next: { href: `/admin/places/${townD}?type=city`, label: "Invented Town D" } });
+    expect(await steps(townD)).toEqual({ previous: { href: `/admin/places/${townB}?type=city`, label: "Invented Town B" }, next: null });
+    expect(await steps(loose)).toEqual({ previous: null, next: null });
   });
 
   it("saves the kind, the parent and the names in one change, reads them back, and undoes them as one", async () => {

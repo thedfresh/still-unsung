@@ -1,6 +1,6 @@
 "use client";
 
-import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { WorkVersionField } from "@/components/admin/record-editor/work-version-field";
 import { PersonField } from "@/components/admin/record-editor/person-field";
@@ -8,10 +8,8 @@ import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
-import type { ReactNode } from "react";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { privatePillWords } from "@/lib/data/wording";
-import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { AddRow, choiceOptions, DateFields, dropRow, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -222,10 +220,8 @@ const sourceSections = (): JumpSection[] => [
   ...PANEL_JUMP,
 ];
 
-const linkOf = (source: Choice | null) => (source ? { href: `/admin/sources/${source.id}`, label: source.label } : null);
-
 /** The source editor, in the record frame (HSA-449). */
-export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditData> & { merged?: ReactNode }) {
+export function SourceEditor({ merged, steps, ...props }: EditorPageProps<SourceEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -240,10 +236,8 @@ export function SourceEditor({ merged, ...props }: RecordEditorProps<SourceEditD
         noun: "source",
         listPath: "/admin/sources",
         id: data.id,
-        navLabel: "Sources in the sources list's order",
         navNoun: "source",
-        previous: linkOf(data.neighbours.previous),
-        next: linkOf(data.neighbours.next),
+        steps,
         publicHref: data.publicHref,
         sections: sourceSections(),
         recent: props.recent,

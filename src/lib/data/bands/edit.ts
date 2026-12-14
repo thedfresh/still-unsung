@@ -6,7 +6,7 @@ import { instrumentChoices } from "@/lib/data/records/instruments";
 import { SHOW_ORDER_SELECT } from "@/lib/data/order/show-order";
 import type { BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { HUNTER_KEY } from "@/lib/people/hunter";
-import { listNeighbours } from "@/lib/data/entity-lists";
+import { bandStripeClass } from "@/lib/band-theme";
 import { showsByBand } from "@/lib/data/counting";
 import { sortByName } from "@/lib/order/names";
 import { publicHref, showsListHref } from "@/lib/record-links";
@@ -51,7 +51,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
   const band = await readBand(db, id);
   if (!band) return null;
   const memberIds = band.members.map((m) => m.id);
-  const [panel, instruments, citations, defaults, hunter, shows, neighbours, counts] = await Promise.all([
+  const [panel, instruments, citations, defaults, hunter, shows, counts] = await Promise.all([
     readPanel(db, id, "band"),
     instrumentChoices(db),
     // A member is its own record: its citations hang from its own entity.
@@ -60,8 +60,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     db.person.findUnique({ where: { key: HUNTER_KEY }, select: { id: true } }),
     // Every show of the band, private ones too: the editor checks the members against all of them.
     db.show.findMany({ where: { bandId: id }, select: SHOW_ORDER_SELECT }),
-    // The previous and next band in the bands list's order, and the counting module's show counts.
-    listNeighbours("bands", id, db),
+    // The counting module's show counts.
     showsByBand(db, "every"),
   ]);
   const cites = new Map<number, MemberCitations>();
@@ -80,7 +79,8 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     rev: band.rev,
     name: band.name,
     publicHref: panelFieldsOf(band.entity).publicMark ? publicHref("Band", band.slug) : null,
-    neighbours,
+    // The band's own colour: the stripe of the record header.
+    stripe: bandStripeClass(band),
     draft: {
       ...panel.draft,
       fields: { slug: band.slug ?? "", name: band.name, displayName: band.displayName ?? "", isHunterBand: band.isHunterBand, ...panelFieldsOf(band.entity) },

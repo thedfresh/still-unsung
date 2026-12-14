@@ -43,6 +43,4 @@ export interface PersonEditData extends PanelData {
   shows: number;
   /** The public page, or null when readers do not see the record. */
   publicHref: string | null;
-  /** The people just before and after this one in the people list's order; null at an end. */
-  neighbours: { previous: Choice | null; next: Choice | null };
 }

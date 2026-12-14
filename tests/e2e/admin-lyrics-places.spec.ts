@@ -24,9 +24,11 @@ test.describe("the lyric page's places", () => {
     await page.keyboard.press("Alt+ArrowDown");
     await expect(words(2)).toHaveValue("line one of verse 1");
 
-    await page.getByRole("button", { name: /^Review and save \(\d+\)$/ }).click();
+    // The one save bar at the foot of the window (HSA-516).
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await bar.getByRole("button", { name: "Review and save" }).click();
     await page.getByRole("button", { name: /^Save \d+ changes?$/ }).click();
-    await expect(page.getByRole("button", { name: "Review and save (0)" })).toBeVisible();
+    await expect(bar.getByText("No unsaved changes")).toBeVisible();
     const stored = await query<{ wording: string }>(`SELECT wording FROM version_passages WHERE "versionId" = $1 ORDER BY position`, [work.book]);
     expect(stored[1].wording).toBe("line one of verse 1");
   });

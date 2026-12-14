@@ -2,21 +2,37 @@ import { randomBytes, randomInt } from "node:crypto";
 import { expect, test } from "../support/e2e";
 import { signInAdminAtSize } from "../support/admin-sizes";
 import { expectCleanPage } from "../support/clean-page";
+import { query } from "../support/auth-fixtures";
 import { addShow } from "../support/show-builder";
 
 // HSA-502: the full-width indexes. The Shows index scrolls on its own to its end, a show opens at
 // the full width, and "Back to Shows" opens the index with its filters and sort, scrolled to the
 // show. The page passes axe. At the tablet (1080 px) and a desktop. Invented data only.
 
-/** 60 shows in one year that no other test uses, so the index holds a full page of 50 rows. */
+const SEEDED = 60;
+
+/** How many shows the Shows index finds in a year: a show that runs into the next year is in both. */
+async function showsInYear(year: number): Promise<number> {
+  const rows = await query<{ n: number }>(`SELECT count(*)::int AS n FROM shows WHERE "dateYear" <= $1 AND COALESCE("dateEndYear", "dateYear") >= $1`, [year]);
+  return rows[0].n;
+}
+
+/**
+ * 60 shows in one year that no other seed holds, so the index holds a full page of 50 rows. The
+ * year must be empty before and hold only these shows after: two seeds that pick one year at once
+ * both see 120 shows and both try another year.
+ */
 async function seedYear(): Promise<{ year: number; ids: number[] }> {
-  const year = 1500 + randomInt(0, 300);
-  const tag = randomBytes(4).toString("hex");
-  const ids: number[] = [];
-  for (let i = 0; i < 60; i += 1) {
-    ids.push(await addShow({ slug: `invented-${tag}-${i}`, year, month: 1 + Math.floor(i / 28), day: 1 + (i % 28) }));
+  for (;;) {
+    const year = 1500 + randomInt(0, 300);
+    if ((await showsInYear(year)) > 0) continue;
+    const tag = randomBytes(4).toString("hex");
+    const ids: number[] = [];
+    for (let i = 0; i < SEEDED; i += 1) {
+      ids.push(await addShow({ slug: `invented-${tag}-${i}`, year, month: 1 + Math.floor(i / 28), day: 1 + (i % 28) }));
+    }
+    if ((await showsInYear(year)) === SEEDED) return { year, ids };
   }
-  return { year, ids };
 }
 
 for (const size of [

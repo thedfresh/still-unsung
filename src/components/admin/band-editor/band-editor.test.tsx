@@ -19,7 +19,7 @@ function data(over: Partial<BandEditData> = {}): BandEditData {
     rev: 1,
     name: "Invented Band",
     publicHref: null,
-    neighbours: { previous: null, next: null },
+    stripe: "band-guest-appearances band-stripe",
     draft: { fields: { pageText: "", publicMark: true, name: "Invented Band", displayName: "", isHunterBand: false }, members: [], notes: [], citations: [], externalIds: [], references: [] },
     instrumentChoices: [],
     showsHref: "/admin/shows?band=70",

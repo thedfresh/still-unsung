@@ -1,16 +1,15 @@
 "use client";
 
 import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
-import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { RecordCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
-import { useContext, useRef, type ReactNode } from "react";
+import { useContext, useRef } from "react";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { nameSummaryWords, privatePillWords, shownHereWords } from "@/lib/data/wording";
 import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
-import type { Choice } from "@/lib/records/edit-types";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -225,10 +224,8 @@ export const PLACE_SECTIONS: JumpSection[] = [
   ...PANEL_JUMP,
 ];
 
-const linkOf = (place: Choice | null) => (place ? { href: `/admin/places/${place.id}`, label: place.label } : null);
-
 /** The place editor, in the record frame (HSA-449). */
-export function PlaceEditor({ merged, ...props }: RecordEditorProps<PlaceEditData> & { merged?: ReactNode }) {
+export function PlaceEditor({ merged, steps, ...props }: EditorPageProps<PlaceEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -245,10 +242,8 @@ export function PlaceEditor({ merged, ...props }: RecordEditorProps<PlaceEditDat
         noun: "place",
         listPath: "/admin/places",
         id: data.id,
-        navLabel: "Places in the places list's order",
         navNoun: "place",
-        previous: linkOf(data.neighbours.previous),
-        next: linkOf(data.neighbours.next),
+        steps,
         publicHref: data.publicHref,
         sections: PLACE_SECTIONS,
         recent: props.recent,

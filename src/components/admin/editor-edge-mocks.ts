@@ -25,4 +25,5 @@ vi.mock("@/app/admin/save-action", () => ({
 vi.mock("@/app/admin/draft-action", () => ({ saveDraftAction: () => edge.keep(), discardDraftAction: () => edge.keep() }));
 vi.mock("@/app/admin/picker-action", () => ({ searchPickerAction: () => edge.search() }));
 vi.mock("@/app/admin/(frame)/changes/undo-action", () => ({ checkUndoAction: () => edge.checkUndo() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }) }));
+// The record header's "Back to <list>" reads the address: a record of the Songs index, with a search.
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/admin/works/12", useSearchParams: () => new URLSearchParams("q=invented") }));

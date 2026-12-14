@@ -39,7 +39,10 @@ test.describe("the picker line", () => {
     // The line shows the pick, the focus is back on its button, and the draft holds the change.
     await expect(find).toBeFocused();
     await expect(line).toContainText("verse 2");
-    await expect(page.getByRole("button", { name: /^Review and save \([1-9]\d*\)$/ })).toBeVisible();
+    // The one save bar at the foot holds the change (HSA-516).
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Review and save" })).toBeEnabled();
   });
 
   test("a credit makes a new person with + New, saved with the credit", async ({ page }) => {

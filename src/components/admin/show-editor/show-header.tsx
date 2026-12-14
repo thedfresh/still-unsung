@@ -1,32 +1,7 @@
 "use client";
 
 import { CopyButton } from "@/components/admin/copy-button";
-import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
-import { adminHref } from "@/lib/record-links";
-import type { EditChoice, ShowEditData } from "@/lib/shows/edit-types";
-
-/** What a previous or next link says on hover: the draft stays. */
-const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
-
-const linkOf = (show: EditChoice | null) => (show ? { href: adminHref("Show", show.id) ?? `/admin/shows/${show.id}`, label: show.label } : null);
-
-/**
- * The shows before and after this one in the one show order (S15), in the frame's header line
- * (HSA-451): an arrow and a word. They never wait: `onLeave` keeps the draft on the server before
- * the link opens the other show.
- */
-export function ShowNeighbours({ show, onLeave }: { show: Pick<ShowEditData, "neighbours">; onLeave: () => void }) {
-  return (
-    <NeighbourLinks
-      label="Shows in date order"
-      noun="show"
-      previous={linkOf(show.neighbours.previous)}
-      next={linkOf(show.neighbours.next)}
-      hover={DRAFT_STAYS}
-      onLeave={onLeave}
-    />
-  );
-}
+import type { ShowEditData } from "@/lib/shows/edit-types";
 
 /** One part of the show's reference, with its copy button. */
 function ReferencePart({ name, value }: { name: string; value: string | null }) {

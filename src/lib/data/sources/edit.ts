@@ -4,7 +4,6 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { getPrisma } from "@/lib/db";
 import { byPosition, choices, readPanel } from "@/lib/data/records/panel";
-import { nameNeighbourChoices } from "@/lib/order/names";
 import { publicHref } from "@/lib/record-links";
 import { versionChoiceLabel } from "@/lib/data/wording/passages";
 import { usualWorkKindId } from "@/lib/data/wording/songs";
@@ -66,13 +65,11 @@ async function citedByLines(db: PrismaClient, id: number, total: number): Promis
 export async function getSourceEditData(id: number, db: PrismaClient = getPrisma()): Promise<SourceEditData | null> {
   const source = await readSource(db, id);
   if (!source) return null;
-  const [panel, kinds, workKinds, citedBy, titles] = await Promise.all([
+  const [panel, kinds, workKinds, citedBy] = await Promise.all([
     readPanel(db, id, "source"),
     db.sourceKind.findMany(byPosition),
     db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     citedByLines(db, id, source._count.citedBy),
-    // Every source's title, for the previous and next source in the sources list's order.
-    db.source.findMany({ select: { id: true, title: true } }),
   ]);
   return {
     ...panel.data,
@@ -80,10 +77,6 @@ export async function getSourceEditData(id: number, db: PrismaClient = getPrisma
     rev: source.rev,
     name: source.title,
     publicHref: panelFieldsOf(source.entity).publicMark ? publicHref("Source", source.slug) : null,
-    neighbours: nameNeighbourChoices(
-      titles.map((row) => ({ id: row.id, name: row.title })),
-      id,
-    ),
     linked: source.zoteroKey !== null,
     zoteroKey: source.zoteroKey ?? "",
     draft: {

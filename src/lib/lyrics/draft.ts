@@ -180,6 +180,8 @@ export interface LyricsEditData {
   workId: number;
   workRev: number;
   title: string;
+  /** The work's public page, or null when readers do not see it. The page's read gives it; a draft does not need it. */
+  publicHref?: string | null;
   displayVersionId: number | null;
   versions: StoredVersion[];
   /** The fixed passages of the work (HSA-370); motifs are not edited here. */

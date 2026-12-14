@@ -5,7 +5,9 @@ import { byPosition, choices } from "@/lib/data/records/panel";
 import { readRecordPanels } from "@/lib/data/records/record-panels";
 import { shortDate } from "@/lib/data/wording/dates";
 import { recordingName } from "@/lib/data/wording/review";
+import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { getPrisma } from "@/lib/db";
+import { publicHref } from "@/lib/record-links";
 import { passageKey, placeKey, variantKey, versionKey, type FirstKnown, type LyricsEditData, type StoredVariant, type StoredVersion, type WordsFrom } from "@/lib/lyrics/draft";
 import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
 import type { ChangeLine } from "@/lib/records/edit-types";
@@ -105,7 +107,7 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
   ]);
   const variantsOf = (passageId: number) =>
     lyrics.versions.flatMap((version) => version.variants.filter((variant) => variant.passages.some((change) => change.passageId === passageId)).map((variant) => ({ id: variant.id, name: variant.name, version: version.name })));
-  const [rows, carried, evidenceKinds, recordings, history, read] = await Promise.all([
+  const [rows, carried, evidenceKinds, recordings, history, read, page] = await Promise.all([
     db.segment.findMany({ where: { OR: [{ wordsVersionId: { in: versionIds } }, { tuneVersionId: { in: versionIds } }] }, select: { wordsVersionId: true, tuneVersionId: true } }),
     db.sourceWork.findMany({ where: { versionId: { in: versionIds } }, orderBy: { id: "asc" }, select: { versionId: true, place: true, source: { select: { id: true, title: true } } } }),
     db.evidenceKind.findMany(byPosition),
@@ -117,6 +119,8 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     }),
     lyricsHistory(db, workId, versionIds, [...keyOf.keys()].filter((id) => !versionIds.includes(id)), variantIds),
     readRecordPanels(db, keyOf, [TABLES.version, TABLES.place, TABLES.passage, TABLES.variant]),
+    // The work's public page, for the ⋯ menu of the record header (HSA-516).
+    db.work.findUnique({ where: { id: workId }, select: { slug: true, entity: { select: PANEL_ENTITY_SELECT } } }),
   ]);
 
   const rowCount = (id: number) => rows.filter((row) => row.wordsVersionId === id || row.tuneVersionId === id).length;
@@ -177,6 +181,7 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
     workId,
     workRev: lyrics.work.rev,
     title: lyrics.work.title,
+    publicHref: page && panelFieldsOf(page.entity).publicMark ? publicHref("Work", page.slug) : null,
     displayVersionId: lyrics.work.displayVersionId,
     versions,
     passages: fixed.map((passage) => ({

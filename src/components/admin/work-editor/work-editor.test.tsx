@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, describe, expect, it } from "vitest";
 import "@/components/admin/editor-edge-mocks";
 import { WORK_SECTIONS, WorkEditor } from "@/components/admin/work-editor/work-editor";
+import type { IndexSteps } from "@/lib/data/index-steps";
 import type { WorkEditData } from "@/lib/works/edit-types";
 
 // HSA-437, HSA-404, HSA-472: the work editor tells its frame what the page reads: the pills, the
@@ -56,7 +57,6 @@ function data(over: Partial<WorkEditData> = {}): WorkEditData {
     creditPassages: [],
     workKinds: [{ id: 1, label: "Song" }],
     creditRoles: [],
-    neighbours: { previous: { id: 11, label: "Invented Earlier" }, next: { id: 13, label: "Invented Later" } },
     linkSystems: [],
     referenceKinds: [],
     aspects: [],
@@ -67,7 +67,8 @@ function data(over: Partial<WorkEditData> = {}): WorkEditData {
   } as WorkEditData;
 }
 
-const show = (over: Partial<WorkEditData> = {}) => render(<WorkEditor data={data(over)} recent={[]} kept={null} />);
+const STEPS: IndexSteps = { previous: { href: "/admin/works/11", label: "Invented Earlier" }, next: { href: "/admin/works/13", label: "Invented Later" } };
+const show = (over: Partial<WorkEditData> = {}, steps = STEPS) => render(<WorkEditor data={data(over)} recent={[]} kept={null} steps={steps} />);
 const pills = () => within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem").map((item) => item.textContent);
 
 describe("the header of a work", () => {
@@ -83,15 +84,15 @@ describe("the header of a work", () => {
     expect(pills()).toEqual(["Private", "Played at 0 shows"]);
   });
 
-  it("links the songs before and after in the works list's order", () => {
+  it("links the songs before and after in the index the page gives", () => {
     show();
-    const nav = screen.getByRole("navigation", { name: "Songs in the works list's order" });
+    const nav = screen.getByRole("navigation", { name: "Songs in this list" });
     expect(within(nav).getByRole("link", { name: "← Previous song: Invented Earlier" }).getAttribute("href")).toBe("/admin/works/11");
     expect(within(nav).getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("href")).toBe("/admin/works/13");
   });
 
   it("says so at the first and the last song", () => {
-    show({ neighbours: { previous: null, next: null } });
+    show({}, { previous: null, next: null });
     expect(screen.getByText("No earlier song: this is the first.")).toBeTruthy();
     expect(screen.getByText("No later song: this is the last.")).toBeTruthy();
   });
@@ -113,7 +114,7 @@ describe("the header of a work", () => {
   it("holds Public page in the ⋯ menu only when readers see the work", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "More for this work" }));
-    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Copy reference", "Public page", "Changes to this record", "Merge into another work…", "Delete this work…"]);
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cite the whole work…", "Public page", "History", "Copy reference", "Merge into another work…", "Delete this work…"]);
     cleanup();
     show({ publicHref: null });
     fireEvent.click(screen.getByRole("button", { name: "More for this work" }));

@@ -4,7 +4,9 @@ import { RecordLoading } from "@/components/admin/pane";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { LyricsEditor, type DeclareAsk } from "@/components/admin/lyrics-editor/lyrics-editor";
 import type { JoinedOpen } from "@/components/admin/lyrics-editor/use-joined-lyrics-draft";
+import { searchParamsOf } from "@/lib/admin-index";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
+import { indexSteps } from "@/lib/data/index-steps";
 import { loadDraft } from "@/lib/data/drafts";
 import { editedShowLine } from "@/lib/data/labels";
 import { getLyricsEditData } from "@/lib/data/lyrics/editor";
@@ -40,10 +42,12 @@ async function LyricsPage({ params, searchParams }: Pick<Route, "params" | "sear
   if (!data) notFound();
   const [kept, recent, query] = await Promise.all([loadDraft(user, { kind: "lyrics", key: recordDraftKey(id) }), recentEvidence(user.id), searchParams]);
   const joined = await joinedOpen(user, query, kept);
+  // HSA-516: the previous and next songs' lyric pages, through the Songs index the work was opened from.
+  const steps = await indexSteps(`/admin/works/${id}/lyrics`, searchParamsOf(query));
   return (
     <AdminShell title={`Lyrics of ${data.title}`} wide paned>
       {/* A save reads the work (and the show) again: the editor starts over from the stored records. */}
-      <LyricsEditor key={JSON.stringify([data, joined?.show ?? null])} data={data} recent={recent} kept={kept} declare={declareAsk(query)} joined={joined} />
+      <LyricsEditor key={JSON.stringify([data, joined?.show ?? null])} data={data} recent={recent} kept={kept} declare={declareAsk(query)} joined={joined} steps={steps} />
     </AdminShell>
   );
 }

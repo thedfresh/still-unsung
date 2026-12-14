@@ -31,6 +31,8 @@ interface Props {
   onSaveOne?: () => void;
   /** Opens the review modal (HSA-408). */
   onReview: () => void;
+  /** The Discard button's words when Discard drops only part of the count (the lyric page opened from a show). */
+  discardLabel?: string;
 }
 
 /**

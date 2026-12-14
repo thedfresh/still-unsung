@@ -42,6 +42,30 @@ export function recordFromIndexHref(recordPath: string, index: string, params: U
 }
 
 /**
+ * The address of the record at `position` (from 0) in an index's results, for a record's previous
+ * and next links (HSA-516). It keeps the index's params, with the page that holds the record, so
+ * "Back to <list>" opens that page.
+ */
+export function stepHref(recordPath: string, index: string, params: URLSearchParams, position: number, perPage: number): string {
+  const kept = indexParams(index, params);
+  const page = Math.floor(position / perPage) + 1;
+  if (page > 1) kept.set("page", String(page));
+  else kept.delete("page");
+  const text = kept.toString();
+  return text ? `${recordPath}?${text}` : recordPath;
+}
+
+/** A page's search params as `URLSearchParams`: a param given twice keeps its first value. */
+export function searchParamsOf(query: Record<string, string | string[] | undefined>): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    const first = Array.isArray(value) ? value[0] : value;
+    if (first !== undefined) params.set(name, first);
+  }
+  return params;
+}
+
+/**
  * "Back to <list>" of a record page: the index with the filters, sort and page that the record's
  * address carries, and `at` set to the record, so the index scrolls to its row. Null when the path
  * is not a record of an index.
@@ -49,8 +73,18 @@ export function recordFromIndexHref(recordPath: string, index: string, params: U
 export function backToIndex(pathname: string, params: URLSearchParams): { href: string; label: string } | null {
   const record = recordIndexOf(pathname);
   if (!record) return null;
-  const job = adminJobOf(record.index);
   const query = indexParams(record.index, params);
   query.set(INDEX_AT, String(record.id));
-  return { href: `${record.index}?${query}`, label: `Back to ${job ? adminJob(job).label : "the list"}` };
+  return { href: `${record.index}?${query}`, label: `Back to ${indexLabel(record.index)}` };
+}
+
+/** The rail's word for an index ("Shows", "Songs"), or "the list". */
+export function indexLabel(index: string): string {
+  const job = adminJobOf(index);
+  return job ? adminJob(job).label : "the list";
+}
+
+/** The name of a record's previous and next links (HSA-516): they step through this index's results. */
+export function stepsLabel(index: string): string {
+  return `${indexLabel(index)} in this list`;
 }

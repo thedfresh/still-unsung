@@ -26,8 +26,6 @@ interface ShellProps {
   title: string;
   /** The page draws its own h1 and fills the record pane. */
   wide?: boolean;
-  /** The public page of this record: the header shows "Public page ↗". */
-  publicHref?: string;
   /** The list pane, left of the record. A page with no list uses the full width. */
   list?: ReactNode;
   /** The third column, from 1800 px: history and facts kept elsewhere. */
@@ -45,7 +43,7 @@ interface ShellProps {
  * line and draws the optional list, the record and an optional side column. From 900 px the
  * window does not scroll; each pane does. A `wide` page draws its own h1.
  */
-export async function AdminShell({ title, wide = false, publicHref, list, side, paned = false, bare = false, children }: ShellProps) {
+export async function AdminShell({ title, wide = false, list, side, paned = false, bare = false, children }: ShellProps) {
   // The page keeps its own sign-in check: nothing is read before this call.
   await requireAdminPage();
   const record = (
@@ -66,14 +64,14 @@ export async function AdminShell({ title, wide = false, publicHref, list, side, 
   if (paned) {
     return (
       <>
-        <AdminHeading title={title} publicHref={publicHref} />
+        <AdminHeading title={title} />
         {record}
       </>
     );
   }
   return (
     <>
-      <AdminHeading title={title} publicHref={publicHref} />
+      <AdminHeading title={title} />
       <PaneGrid list={list} side={side}>
         {record}
       </PaneGrid>

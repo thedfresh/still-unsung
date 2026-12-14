@@ -68,6 +68,15 @@ describe("the Shows index (HSA-502)", () => {
     expect(rows.get(shows.noDay)!.tags.map((tag) => tag.word)).toEqual(["day not known", "no setlist", "not public"]);
     expect(rows.get(shows.roadhog)!.tags.map((tag) => tag.word)).toEqual(["no setlist"]);
   });
+
+  // Last: it adds a show that the tests above do not expect.
+  it("keeps a show that runs into the new year in both years, and offers both year links", async () => {
+    const newYear = await addShow({ slug: "1981-12-31", year: 1981, month: 12, day: 31 });
+    await query(`UPDATE shows SET "dateEndYear" = 1982, "dateEndMonth" = 1, "dateEndDay" = 1 WHERE id = $1`, [newYear]);
+    expect(await ids(db, "oldest", { year: 1981 })).toEqual([newYear]);
+    expect(await ids(db, "oldest", { year: 1982 })).toEqual([newYear]);
+    expect((await listShows("", 1, db)).years).toEqual([1979, 1980, 1981, 1982]);
+  });
 });
 
 describe("the Public filter of a catalogue index (HSA-502)", () => {

@@ -29,9 +29,10 @@ test("the song editor's Next link opens the song after, by sort title", async ({
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   const seeded = await seedThreeSongs();
   await page.goto(`/admin/works/${seeded.middle}`);
-  const nav = page.getByRole("navigation", { name: "Songs in the works list's order" });
+  // Opened with no index params: the links step through the Songs index as it opens (HSA-516).
+  const nav = page.getByRole("navigation", { name: "Songs in this list" });
   await expect(nav.getByRole("link", { name: `← Previous song: Grooming Song ${seeded.tag} A` })).toHaveAttribute("href", `/admin/works/${seeded.first}`);
   await nav.getByRole("link", { name: `Next → song: Grooming Song ${seeded.tag} C` }).click();
   await expect(page).toHaveURL(new RegExp(`/admin/works/${seeded.last}$`));
-  await expect(page.getByRole("navigation", { name: "Songs in the works list's order" }).getByRole("link", { name: `← Previous song: The Grooming Song ${seeded.tag} B` })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Songs in this list" }).getByRole("link", { name: `← Previous song: The Grooming Song ${seeded.tag} B` })).toBeVisible();
 });
