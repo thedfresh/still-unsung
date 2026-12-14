@@ -31,7 +31,7 @@ export function Pane({
   );
 }
 
-/** What the record pane shows while a page loads. The rail and the header stay. */
+/** What the record pane shows while a page loads. The top bar stays. */
 export function RecordLoading() {
   return (
     <Pane as="main" id="record" label="Record" className="p-8">

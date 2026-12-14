@@ -7,7 +7,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/admin/lists/set-types" 
 
 // The tabs of a list pane: the changes' four (HSA-438). They replace the browser tests that opened
 // each tab. Each tab has one address, written out here as a reader meets it; the current tab says
-// so. The catalogue's tabs went with HSA-502: each record type is an item of the rail.
+// so. The catalogue's tabs went with HSA-502: each record type is a tab of the top bar.
 
 afterEach(cleanup);
 

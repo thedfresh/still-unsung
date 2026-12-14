@@ -6,13 +6,13 @@ import type { Actor } from "@/lib/roles";
 export interface AdminCounts {
   previews: number;
   drafts: number;
-  /** The sum. The rail badge shows it. Rule breaks are not in it: the rule check runs only on request. */
+  /** The sum. The Changes count on the top bar's menu shows it. Rule breaks are not in it: the rule check runs only on request. */
   total: number;
 }
 
 /**
  * The one place that counts what waits for the admin (HSA-438): one query for the open previews
- * and one for the kept drafts of this admin. The rail badge reads it, and the admin home will read
+ * and one for the kept drafts of this admin. The Changes count reads it, and the admin home will read
  * the same function, so the number is calculated once.
  */
 export async function adminCounts(actor: Actor): Promise<AdminCounts> {

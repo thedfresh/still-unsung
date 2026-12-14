@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 /**
- * One set of tabs for the editors' rails: a tab list that ← and → move through, and the open
+ * One set of tabs for the editors' side panels: a tab list that ← and → move through, and the open
  * tab's panel. The show editor and the lyric page both use it, so the keys and the ARIA roles
  * are written once. `children` gets the open tab's key and returns its panel. The tabs hold their
  * own open tab; pass `open` and `onOpen` to let the parent hold it, so a link elsewhere can open one.

@@ -24,7 +24,7 @@ interface Props {
 }
 
 /**
- * "Make a variant" from a rendition's ⋯ in the rail (HSA-374; question 4). The form opens filled in
+ * "Make a variant" from a rendition's ⋯ in the side panel (HSA-374; question 4). The form opens filled in
  * from the rendition. Its save makes the variant (or uses an existing one that changes the same
  * passage), ticks it on the row and removes the rendition, as one change with one Undo. The page
  * refreshes after the save.

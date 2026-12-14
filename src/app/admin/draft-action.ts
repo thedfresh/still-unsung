@@ -10,7 +10,7 @@ const keep = defineAction({
   input: z.object({ ref: draftRefSchema, body: z.unknown() }),
   roles: ["ADMIN"],
   run: async (input, user) => {
-    // The rail badge counts the kept drafts. Read the admin frame again only when this keep made
+    // The Changes count counts the kept drafts. Read the admin frame again only when this keep made
     // the draft (0 to 1): an editor keeps often, and the frame holds heavy pages.
     if (await saveDraft(user, input.ref, input.body)) revalidatePath("/admin", "layout");
   },

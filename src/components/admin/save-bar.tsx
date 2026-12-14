@@ -9,9 +9,9 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 /** Room an editor adds under its record pane, so a bar never hides the last control. */
 export const SAVE_BAR_ROOM = "pb-20";
 
-/** The frame of every bar at the foot of the window (HSA-434): fixed, right of the rail. */
+/** The frame of every bar at the foot of the window (HSA-434): fixed, the full width of the window. */
 function BarFrame({ children }: { children: ReactNode }) {
-  return <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-line bg-paper px-4 py-2 shadow-raised left-[var(--spacing-rail)]">{children}</div>;
+  return <div className="fixed inset-x-0 bottom-0 z-30 border-t-2 border-line bg-paper px-4 py-2 shadow-raised">{children}</div>;
 }
 
 interface Props {
@@ -38,8 +38,8 @@ interface Props {
 }
 
 /**
- * The shared save bar of the admin frame (HSA-434): fixed at the foot of the window, right of the
- * rail. It holds the evidence picker, "N unsaved changes", Discard, and "Review and save". An
+ * The shared save bar of the admin frame (HSA-434): fixed at the foot of the window, across its
+ * full width. It holds the evidence picker, "N unsaved changes", Discard, and "Review and save". An
  * editor that uses it adds `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
  */
 export function SaveBar({ pending = false, reviewing = false, problemCount = 0, onShowProblems, ...rest }: Props) {

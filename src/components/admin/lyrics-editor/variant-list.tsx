@@ -31,7 +31,7 @@ import { recordCiteProps, type VersionProps } from "./version-cite";
 import { FirstKnownPicker, OriginPicker, TextLine } from "./version-facts";
 import { VariantPassages } from "./variant-passages";
 
-/** Which variant is open in place, kept by the page so the rail and `?declare=1` can open one. */
+/** Which variant is open in place, kept by the page so the side panel and `?declare=1` can open one. */
 export interface VariantOpen {
   key: string | null;
   set: (key: string | null) => void;

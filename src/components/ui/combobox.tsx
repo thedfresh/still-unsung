@@ -2,11 +2,15 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-/** One suggestion of a combobox. `key` is unique in the list; `detail` is a small second line or a kind word. */
+/**
+ * One suggestion of a combobox. `key` is unique in the list; `detail` is a small second line or a
+ * kind word. `group` is a heading ("Songs") that shows above the first option of a run with it.
+ */
 export interface ComboOption {
   key: string;
   label: string;
   detail?: string;
+  group?: string;
 }
 
 /** Wait this long after the last key before asking for matches (one request per pause). */
@@ -44,6 +48,16 @@ export function useSuggestions<T>(text: string, fetcher: (text: string, signal: 
     };
   }, [text, blank, wait]);
   return blank || got.text !== text ? { items: null, problem: null } : { items: got.items, problem: got.problem };
+}
+
+/** The heading of a group, above the first option of a run with the same `group`, or null. */
+function groupHeading(option: ComboOption, before: ComboOption | undefined): ReactNode {
+  if (!option.group || option.group === before?.group) return null;
+  return (
+    <li key={`group-${option.group}`} role="presentation" className="px-2 pb-0.5 pt-2 text-[0.75rem] font-semibold uppercase tracking-wide text-body first:pt-1">
+      {option.group}
+    </li>
+  );
 }
 
 interface Props {
@@ -194,7 +208,8 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
         ) : null}
         {shown && options.length > 0 ? (
           <ul ref={list} id={listId} role="listbox" aria-label={listLabel} className={`absolute left-0 right-0 z-10 flex ${above ? "bottom-full mb-1" : "top-full mt-1"} max-h-80 flex-col overflow-y-auto rounded-card border border-line bg-paper p-1 shadow-raised`}>
-            {options.map((option, index) => (
+            {options.map((option, index) => [
+              groupHeading(option, options[index - 1]),
               <li
                 key={option.key}
                 id={`${listId}-${index}`}
@@ -205,8 +220,8 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
               >
                 <span className="min-w-0 break-words">{option.label}</span>
                 {option.detail ? <span className="text-body">{option.detail}</span> : null}
-              </li>
-            ))}
+              </li>,
+            ])}
           </ul>
         ) : null}
       </div>

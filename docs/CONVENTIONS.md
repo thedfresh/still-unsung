@@ -122,7 +122,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | The shared save: preview, apply, undo | `src/lib/data/changes/` (`write-edits.ts`, `preview.ts`, `apply.ts`, `undo-items.ts`, `admin-save.ts`) | `tests/db/admin-save.test.ts`; `tests/db/undo.test.ts` |
 | Hunter's key never changes or moves | `src/lib/people/hunter.ts`; `checkHunterKey` in `src/lib/data/changes/write-edits.ts` | `tests/db/person-band-editors.test.ts` |
 | Change lines, show history, recently added | `src/lib/data/changes/recent.ts`, `src/lib/data/shows/edit-history.ts`, `src/lib/data/changes/added.ts` | `tests/db/mcp-find-and-list.test.ts`; `tests/db/show-history.test.ts` |
-| What waits for the admin (the rail badge) | `src/lib/data/admin-counts/index.ts` | `tests/db/admin-counts.test.ts` |
+| What waits for the admin (the Changes count on the top bar's menu) | `src/lib/data/admin-counts/index.ts` | `tests/db/admin-counts.test.ts` |
 | Server drafts and the review step | `src/lib/data/drafts/index.ts`; `src/components/admin/drafts/` | `tests/db/review-step.test.ts`; `tests/db/proposal-copy.test.ts` |
 | One draft for a show and its lyric pages | `src/lib/drafts/joined.ts` | `src/lib/drafts/joined.test.ts` |
 | Editor panel: notes, citations, outside IDs, page text | `src/lib/records/panel-edits.ts`, `src/lib/data/records/panel.ts` | `tests/db/editor-mcp-sync.test.ts` |

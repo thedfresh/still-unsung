@@ -18,7 +18,7 @@ const discard = defineAction({
   roles: ["ADMIN"],
   run: async (value, user) => {
     await discardPreview(user, value.changesetId);
-    // The rail badge counts open previews: read the admin frame again.
+    // The Changes count counts open previews: read the admin frame again.
     revalidatePath("/admin", "layout");
   },
 });
