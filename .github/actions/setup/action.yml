@@ -1,22 +1,22 @@
-# Shared setup for CI and the Claude agent. Runs inside the Playwright image
-# (mcr.microsoft.com/playwright, pinned in each workflow), which already has Node 26, git,
-# Chromium and its system libraries, so nothing here downloads from Ubuntu's package servers.
+# Shared setup for CI and the Claude agent. CI runs it on the plain runner after setup-node;
+# the Claude agent runs it inside the Playwright image (mcr.microsoft.com/playwright), which
+# has Node 26 already. Nothing here downloads from Ubuntu's package servers.
 name: Set up the app
 description: Check the Node version, restore the npm cache, install packages, apply migrations.
 
 runs:
   using: composite
   steps:
-    - name: Let git work on the checkout (the container runs as root; the files belong to the runner)
+    - name: Let git work on the checkout (in a container the job runs as root; the files belong to the runner)
       shell: bash
       run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-    - name: Check the image's Node matches .nvmrc
+    - name: Check Node matches .nvmrc
       shell: bash
       run: |
         want="$(cat .nvmrc)"; have="$(node -p 'process.versions.node.split(".")[0]')"
         if [ "$want" != "$have" ]; then
-          echo "::error::The container image has Node $have but .nvmrc asks for $want. Update the image tag in the workflows."; exit 1
+          echo "::error::Node is $have but .nvmrc asks for $want. Update setup-node's input or the agent's image tag."; exit 1
         fi
 
     - name: Restore the npm cache
