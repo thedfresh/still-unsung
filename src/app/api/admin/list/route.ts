@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/current-user";
 import { readListPane } from "@/lib/data/list-pane";
 import { errorResponse } from "@/lib/errors";
-import { ENTITY_KINDS, entityListParamsSchema, workFilterOf } from "@/lib/entity-lists";
+import { ENTITY_KINDS, entityListParamsSchema, listFilterOf } from "@/lib/entity-lists";
 import { idSchema } from "@/lib/ids";
 
 const querySchema = entityListParamsSchema.extend({
@@ -22,7 +22,7 @@ export async function GET(request: Request): Promise<Response> {
     await requireUser(["ADMIN"]);
     const params = new URL(request.url).searchParams;
     const query = querySchema.parse(Object.fromEntries(params));
-    return Response.json(await readListPane({ ...query, works: workFilterOf(query) }), { headers: { "Cache-Control": "no-store" } });
+    return Response.json(await readListPane({ ...query, filter: listFilterOf(query) }), { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return errorResponse(err);
   }

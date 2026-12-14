@@ -8,9 +8,10 @@ import type { IndexTag } from "@/lib/data/wording/review";
 type DeletedLineProps = ComponentProps<typeof DeletedLine>;
 
 /**
- * The parts that every admin index shares (HSA-502): the one-line row, its tags and the scroll back
- * to the record last opened. The Shows index uses the grid (`index-grid.tsx`) and the filter chips
- * (`filter-chips.tsx`) instead of the one-line row (HSA-530).
+ * The parts that every admin index shares (HSA-502): the top line, the tags and the scroll back to
+ * the record last opened. Every index draws its rows on the grid (`index-grid.tsx`) with the filter
+ * chips (`filter-chips.tsx`) (HSA-530 to HSA-532). The one-line row (`IndexRow`) is left only for
+ * the song editor's list of performances.
  */
 
 /** The Public filter's choices on every index: every record, or only those the public may not see. */

@@ -1,8 +1,8 @@
-import { bandStripeClass } from "@/lib/band-theme";
-import { listEntities, placeTypeOptions } from "@/lib/data/entity-lists";
+import { bandThemeClass } from "@/lib/band-theme";
+import { listEntities, placeTypeOptions, sourceTypeOptions } from "@/lib/data/entity-lists";
 import { deletedRecordLine } from "@/lib/data/records/delete-record";
 import { NOT_PUBLIC_TAG } from "@/lib/data/wording";
-import { DEFAULT_PLACE_TYPE, type EntityKind, type EntitySort, type ListPaneData, type WorkFilter } from "@/lib/entity-lists";
+import { DEFAULT_PLACE_TYPE, type EntityKind, type EntitySort, type ListFilter, type ListPaneData } from "@/lib/entity-lists";
 import { typeOfAdminPath } from "@/lib/record-links";
 
 export interface ListPaneQuery {
@@ -15,35 +15,40 @@ export interface ListPaneQuery {
   notPublic?: "1";
   /** The change of a record just deleted, for the "Deleted … Undo" line; null for none. */
   deleted: number | null;
-  /** The song list's chips (HSA-531); the song list as it opens when absent. */
-  works?: WorkFilter;
+  /** The list's chips (HSA-531, HSA-532); the list as it opens when absent. */
+  filter?: ListFilter;
 }
 
-/** One page of a catalogue list for the admin list pane (HSA-435), with the places' kind filter and the deleted line. */
-export async function readListPane(query: ListPaneQuery): Promise<ListPaneData> {
-  // Places: venues by default, with a choice of kind (HSA-185). Other lists have no filter.
-  const options = query.kind === "places" ? await placeTypeOptions() : null;
-  const known = (value: string) => options?.some((o) => o.value === value) ?? false;
+/** The kind chip's choices and the choice the address leaves out: places and sources have one. */
+async function kindChoices(kind: EntityKind): Promise<{ options: Array<{ value: string; label: string }>; fallback: string } | null> {
+  if (kind === "sources") return { options: await sourceTypeOptions(), fallback: "" };
+  if (kind !== "places") return null;
+  const options = await placeTypeOptions();
   // Venues by default; if the kind list has no "venue" (an unseeded database), all places.
-  const fallback = known(DEFAULT_PLACE_TYPE) ? DEFAULT_PLACE_TYPE : "all";
-  const type = options ? (known(query.type) ? query.type : fallback) : "";
-  const list = await listEntities(query.kind, query.q, query.sort, query.page, type, undefined, query.notPublic === "1", query.works);
+  return { options, fallback: options.some((o) => o.value === DEFAULT_PLACE_TYPE) ? DEFAULT_PLACE_TYPE : "all" };
+}
+
+/** One page of a catalogue list for the admin list pane (HSA-435), with the kind chip's choices and the deleted line. */
+export async function readListPane(query: ListPaneQuery): Promise<ListPaneData> {
+  const choices = await kindChoices(query.kind);
+  const type = choices ? (choices.options.some((o) => o.value === query.type) ? query.type : choices.fallback) : "";
+  const list = await listEntities(query.kind, query.q, query.sort, query.page, type, undefined, query.notPublic === "1", query.filter);
   const recordType = typeOfAdminPath(query.kind);
   const line = query.deleted !== null && recordType ? await deletedRecordLine(recordType, query.deleted) : null;
   return {
-    rows: list.rows.map(({ id, name, detail, shows, band, hidden, song }) => ({
+    rows: list.rows.map(({ id, name, shows, band, hidden, song, facts }) => ({
       id,
       name,
-      detail,
       shows,
-      stripe: band ? bandStripeClass(band) : undefined,
+      theme: band ? bandThemeClass(band) : undefined,
       tags: hidden ? [NOT_PUBLIC_TAG] : [],
       ...(song ? { song } : {}),
+      ...(facts ? { facts } : {}),
     })),
     total: list.total,
     page: list.page,
     pageCount: list.pageCount,
-    types: options ? { options, value: type, defaultValue: fallback } : null,
+    types: choices ? { options: choices.options, value: type, defaultValue: choices.fallback } : null,
     deleted: line ? { ...line, name: `the ${line.name}` } : null,
   };
 }

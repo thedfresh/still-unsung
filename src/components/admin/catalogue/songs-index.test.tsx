@@ -28,7 +28,6 @@ vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: React.ComponentP
 const song = (id: number, name: string, over: Partial<ListPaneRow> = {}): ListPaneRow => ({
   id,
   name,
-  detail: "song",
   shows: 0,
   tags: [],
   song: { first: null, last: null, lyricsGroomed: false, words: { done: 0, of: 0 }, citations: 0 },

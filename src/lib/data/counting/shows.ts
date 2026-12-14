@@ -212,12 +212,37 @@ export interface BandCountRow {
  * band (a guest set, a Hunter solo set at a Comfort show) gives that band no count. One query.
  */
 export async function showsByBand(db: PrismaClient, rule: ShowRule = "counted"): Promise<BandCountRow[]> {
-  const rows = await db.show.groupBy({
-    by: ["bandId"],
-    where: rule === "counted" ? allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }) : { bandId: { not: null } },
-    _count: { _all: true },
-  });
+  const rows = await db.show.groupBy({ by: ["bandId"], where: bandShowWhere(rule), _count: { _all: true } });
   return rows.flatMap((row) => (row.bandId === null ? [] : [{ bandId: row.bandId, total: row._count._all }]));
+}
+
+/** The shows that count for their band, on the rule of `showsByBand`. */
+function bandShowWhere(rule: ShowRule): Prisma.ShowWhereInput {
+  return rule === "counted" ? allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }) : { bandId: { not: null } };
+}
+
+/** A record's shows and the years of the first and last of them that have a year (HSA-532). */
+export interface ShowSpan {
+  shows: number;
+  first: number | null;
+  last: number | null;
+}
+
+/**
+ * The shows of every band as the band's public page counts them (`showsByBand`), with the years of
+ * the first and last of them that have a year (HSA-532: the admin bands list). One query and the
+ * show index.
+ */
+export async function bandShowSpans(db: PrismaClient): Promise<Map<number, ShowSpan>> {
+  const [index, rows] = await Promise.all([showIndex(db), db.show.findMany({ where: bandShowWhere("counted"), select: { id: true, bandId: true } })]);
+  const showsOf = new Map<number, number[]>();
+  for (const row of rows) {
+    if (row.bandId === null) continue;
+    const ids = showsOf.get(row.bandId);
+    if (ids) ids.push(row.id);
+    else showsOf.set(row.bandId, [row.id]);
+  }
+  return new Map([...showsOf].map(([bandId, ids]) => [bandId, { shows: ids.length, ...index.yearSpan(ids) }] as const));
 }
 
 /**

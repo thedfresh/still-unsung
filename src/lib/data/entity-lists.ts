@@ -1,9 +1,11 @@
-import type { GroupedBand } from "@/lib/band-group";
-import { personShowCounts, playWhere, showsByBand, songKindWhere, workPageSummaries } from "@/lib/data/counting";
+import { bandShowSpans, personShowSpans, playWhere, songKindWhere, workPageSummaries, type ShowSpan } from "@/lib/data/counting";
+import { pageFacts, type EntityRow } from "@/lib/data/entity-facts";
+import { personRoleWhere } from "@/lib/data/people/roles";
 import { placeCounts } from "@/lib/data/places/tree";
-import { lyricsNotGroomedWhere, workWordsNotDoneWhere, workWordsProgress } from "@/lib/data/progress";
+import { lyricsNotGroomedWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
 import { groupWhere } from "@/lib/data/shows/list";
-import { workCitationCounts } from "@/lib/data/works/cited";
+import { sourceNotCitedWhere } from "@/lib/data/sources/cited";
+import { hasPageText, noPageTextWhere } from "@/lib/data/text/page-text";
 import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
@@ -11,25 +13,16 @@ import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { allOf, hiddenWhere } from "@/lib/data/visibility";
-import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort, type SongFacts, type WorkFilter } from "@/lib/entity-lists";
+import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, NO_LIST_FILTER, placeKindLabel, type EntityKind, type EntitySort, type ListFilter, type SongFacts } from "@/lib/entity-lists";
 import { compareNamedRecords } from "@/lib/order/names";
 
-export interface EntityRow {
-  id: number;
-  name: string;
-  /** One short line under the name, or null. */
-  detail: string | null;
-  updatedAt: Date;
-  /** Every show of the record, public or not (the counting module's `every` rule); null when the kind has no count. */
-  shows: number | null;
-  /** A band row's colour: the fields that choose its group. Other kinds have none. */
-  band?: GroupedBand;
-  /** A work row: its first and last play (show IDs; null when never played) and the lyrics mark. */
-  work?: { firstShow: number | null; lastShow: number | null; lyricsGroomed: boolean };
-}
+export type { EntityRow } from "@/lib/data/entity-facts";
 
 export interface EntityList {
-  /** Each row says whether the public may not see the record (`hidden`). A work row has its song columns (`song`). */
+  /**
+   * Each row says whether the public may not see the record (`hidden`). A work row has its song
+   * columns (`song`); a person, band, place or source row its own (`facts`).
+   */
   rows: Array<EntityRow & { hidden: boolean; song?: SongFacts }>;
   total: number;
   page: number;
@@ -38,15 +31,12 @@ export interface EntityList {
 
 /**
  * `counted`: read the show counts. A page of the index and the "Most shows" sort need them; a
- * record's previous and next do not. `works`: the song list's chips; other kinds ignore them.
+ * record's previous and next do not. `filter`: the list's chips; each kind reads its own.
  */
-type Loader = (db: PrismaClient, q: string, type: string, counted: boolean, works: WorkFilter) => Promise<EntityRow[]>;
-
-/** The song list as it opens: the Hunter songs, no chip on. */
-export const NO_WORK_FILTER: WorkFilter = { allKinds: false, wordsNotDone: false, notGroomed: false };
+type Loader = (db: PrismaClient, q: string, type: string, counted: boolean, filter: ListFilter) => Promise<EntityRow[]>;
 
 /** The `where` of the song list's chips (HSA-531), each from its rule's module, joined in one query. */
-async function workFilterWhere(filter: WorkFilter, db: PrismaClient): Promise<Prisma.WorkWhereInput[]> {
+async function workFilterWhere(filter: ListFilter, db: PrismaClient): Promise<Prisma.WorkWhereInput[]> {
   const and: Prisma.WorkWhereInput[] = [];
   if (!filter.allKinds) and.push(songKindWhere());
   // A play of the work (`playWhere`, at any show, as the work left counts) at a show of the band group.
@@ -61,17 +51,35 @@ const LIST_MATCH_LIMIT = 5000;
 
 const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 
-/** The line under a row's name: its known parts, joined. */
-const detailOf = (parts: Array<string | null>, separator: string): string => parts.filter(Boolean).join(separator);
+/** The page text of a record, as the list selects it. */
+const PAGE_TEXT_SELECT = { entity: { select: { pageText: true } } } as const;
+
+/**
+ * The row of a person or band: its Shows, First and Last from the spans (no count when the spans
+ * were not read), and whether it has page text.
+ */
+function spannedRow(row: { id: number; name: string; updatedAt: Date; entity: { pageText: string | null } }, spans: Map<number, ShowSpan> | null): EntityRow {
+  const span = spans?.get(row.id);
+  return {
+    id: row.id,
+    name: row.name,
+    updatedAt: row.updatedAt,
+    shows: spans ? (span?.shows ?? 0) : null,
+    facts: { first: span?.first ?? null, last: span?.last ?? null, pageText: hasPageText(row.entity.pageText) },
+  };
+}
+
+/** A kind chip's test of a record's kind: "all", "none" (no kind) or one kind's name, in lower case. */
+const kindMatches = (wanted: string, kind: string | null | undefined) => (wanted === "all" ? true : wanted === "none" ? !kind : kind?.toLowerCase() === wanted);
 
 const LOADERS: Record<EntityKind, Loader> = {
-  works: async (db, q, _type, counted, works) => {
-    const [names, chips] = await Promise.all([q ? idsByName(db, "work", q, LIST_MATCH_LIMIT) : null, workFilterWhere(works, db)]);
+  works: async (db, q, _type, counted, filter) => {
+    const [names, chips] = await Promise.all([q ? idsByName(db, "work", q, LIST_MATCH_LIMIT) : null, workFilterWhere(filter, db)]);
     const [rows, plays] = await Promise.all([
       db.work.findMany({
         // Other names (shown or not) and match spellings find a work. The row shows the title only.
         where: allOf(names ? { id: { in: names } } : {}, ...chips),
-        select: { id: true, title: true, titleStatus: true, lyricsGroomed: true, workKind: { select: { name: true } }, updatedAt: true },
+        select: { id: true, title: true, lyricsGroomed: true, updatedAt: true },
       }),
       // Shows: the count of the work's own page (HSA-531), so a song reads the same number here and there.
       counted ? workPageSummaries(db) : null,
@@ -81,61 +89,58 @@ const LOADERS: Record<EntityKind, Loader> = {
       return {
         id: row.id,
         name: row.title,
-        detail: detailOf([row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null], ", "),
         updatedAt: row.updatedAt,
         shows: plays ? (play?.timesPlayed ?? 0) : null,
         work: { firstShow: play?.first ?? null, lastShow: play?.last ?? null, lyricsGroomed: row.lyricsGroomed },
       };
     });
   },
-  people: async (db, q, _type, counted) => {
-    const [rows, counts] = await Promise.all([
+  people: async (db, q, _type, counted, filter) => {
+    const found = q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {};
+    const [rows, spans] = await Promise.all([
       db.person.findMany({
-        where: q ? { OR: [{ id: { in: await idsByName(db, "person", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
-        select: { id: true, name: true, key: true, updatedAt: true },
+        where: allOf(found, filter.role ? personRoleWhere(filter.role) : {}, filter.noPageText ? noPageTextWhere() : {}),
+        select: { id: true, name: true, updatedAt: true, ...PAGE_TEXT_SELECT },
       }),
-      counted ? personShowCounts(db, "every") : null,
+      // Shows, First and Last: as the person's public page counts them (HSA-532).
+      counted ? personShowSpans(db) : null,
     ]);
-    return rows.map((row) => ({ id: row.id, name: row.name, detail: `Key: ${row.key}`, updatedAt: row.updatedAt, shows: counts ? (counts.get(row.id) ?? 0) : null }));
+    return rows.map((row) => spannedRow(row, spans));
   },
-  bands: async (db, q, _type, counted) => {
-    const [rows, counts] = await Promise.all([
+  bands: async (db, q, _type, counted, filter) => {
+    const found = q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {};
+    const [rows, spans] = await Promise.all([
       db.band.findMany({
-        where: q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {},
-        select: { id: true, name: true, displayName: true, slug: true, isHunterBand: true, updatedAt: true },
+        where: allOf(found, filter.noPageText ? noPageTextWhere() : {}),
+        select: { id: true, name: true, slug: true, isHunterBand: true, updatedAt: true, ...PAGE_TEXT_SELECT },
       }),
-      counted ? showsByBand(db, "every") : null,
+      // Shows, First and Last: as the band's public page counts them (HSA-532).
+      counted ? bandShowSpans(db) : null,
     ]);
-    const totals = counts ? new Map(counts.map((count) => [count.bandId, count.total])) : null;
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      detail: row.displayName,
-      updatedAt: row.updatedAt,
-      shows: totals ? (totals.get(row.id) ?? 0) : null,
-      band: { slug: row.slug, isHunterBand: row.isHunterBand },
-    }));
+    return rows.map((row) => ({ ...spannedRow(row, spans), band: { slug: row.slug, isHunterBand: row.isHunterBand } }));
   },
-  sources: async (db, q) => {
+  sources: async (db, q, type, _counted, filter) => {
     // The title and other names find a source (the one name search), and so does its short key.
+    const found = q ? { OR: [{ id: { in: await idsByName(db, "source", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {};
     const sources = await db.source.findMany({
-      where: q ? { OR: [{ id: { in: await idsByName(db, "source", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {},
-      select: { id: true, title: true, key: true, zoteroKey: true, sourceKind: { select: { name: true } }, updatedAt: true },
+      where: allOf(found, filter.notCited ? sourceNotCitedWhere() : {}),
+      select: { id: true, title: true, dateYear: true, sourceKind: { select: { name: true } }, updatedAt: true },
     });
-    const noZotero = (key: string | null) => (key === null ? "no Zotero record" : null);
-    // No counting rule counts shows for a source: its row shows no count.
-    return sources.map(({ id, title, key, zoteroKey, sourceKind, updatedAt }) => ({
-      id,
-      name: title,
-      detail: detailOf([`Key: ${key}`, sourceKind?.name ?? null, noZotero(zoteroKey)], " · "),
-      updatedAt,
-      shows: null,
-    }));
+    // No counting rule counts shows for a source: its row shows no count. Every kind when none is chosen.
+    return sources
+      .filter((source) => kindMatches(type || "all", source.sourceKind?.name))
+      .map(({ id, title, dateYear, sourceKind, updatedAt }) => ({
+        id,
+        name: title,
+        updatedAt,
+        shows: null,
+        facts: { kind: sourceKind?.name ?? null, year: dateYear },
+      }));
   },
-  places: async (db, q, type, counted) => {
-    // All places in one query (a few hundred rows): each row shows its full path (venue, city,
-    // region, country), and the search also matches the places it is in ("Olympia" finds the
-    // venues in Olympia). Venues by default; `type` picks another kind, "all" or "none".
+  places: async (db, q, type, counted, filter) => {
+    // All places in one query (a few hundred rows): each row shows the places it is inside (city,
+    // region, country), and the search also matches them ("Olympia" finds the venues in Olympia).
+    // Venues by default; `type` picks another kind, "all" or "none".
     const [rows, counts] = await Promise.all([
       db.place.findMany({
         select: {
@@ -144,38 +149,32 @@ const LOADERS: Record<EntityKind, Loader> = {
           updatedAt: true,
           placeKind: { select: { name: true } },
           names: { orderBy: { position: "asc" }, select: { name: true } },
+          ...PAGE_TEXT_SELECT,
         },
       }),
-      // The admin counts every show at the place and inside it (the place module's roll-up).
-      counted ? placeCounts(db, "every") : null,
+      // Shows: at the place and inside it (the place module's roll-up), as its public page counts them (HSA-532).
+      counted ? placeCounts(db, "counted") : null,
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const parents = new Map(rows.map((row) => [row.id, row.parentId]));
-    const nameOf = (row: (typeof rows)[number]) => row.names[0]?.name ?? `Place ${row.id}`;
-    const ancestors = (row: (typeof rows)[number]): string[] =>
+    // The latest name is the last by position (item 81), as the place editor calls it.
+    const nameOf = (row: (typeof rows)[number]) => row.names.at(-1)?.name ?? `Place ${row.id}`;
+    const inside = (row: (typeof rows)[number]): string[] =>
       chainOf(parents, row.id).ids.flatMap((id) => {
         const up = byId.get(id);
         return up ? [nameOf(up)] : [];
       });
     const wanted = type || DEFAULT_PLACE_TYPE;
     return rows
-      .filter((row) => (wanted === "all" ? true : wanted === "none" ? !row.placeKind : row.placeKind?.name.toLowerCase() === wanted))
-      .map((row) => ({ row, path: ancestors(row) }))
+      .filter((row) => kindMatches(wanted, row.placeKind?.name) && !(filter.noPageText && hasPageText(row.entity.pageText)))
+      .map((row) => ({ row, path: inside(row) }))
       .filter(({ row, path }) => holdsName([...row.names.map((n) => n.name), ...path], q))
       .map(({ row, path }) => ({
         id: row.id,
         name: nameOf(row),
-        detail:
-          [
-            path.length > 0 ? path.join(", ") : null,
-            // The kind only in the "all places" list: elsewhere the filter already says it.
-            wanted === "all" ? (row.placeKind?.name ?? "no kind") : null,
-            row.names.length > 1 ? `Also: ${row.names.slice(1).map((n) => n.name).join(", ")}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ") || null,
         updatedAt: row.updatedAt,
         shows: counts ? (counts.get(row.id)?.total ?? 0) : null,
+        facts: { inside: path, kind: row.placeKind?.name ?? null, pageText: hasPageText(row.entity.pageText) },
       }));
   },
 };
@@ -192,6 +191,7 @@ export function sortRows(rows: EntityRow[], sort: EntitySort): EntityRow[] {
 /**
  * One page of a catalogue list. One query finds the matches (names only), then the sort and the
  * page cut run in code, because the sort ignores a leading article and no column holds that form.
+ * Then the page's own columns (`pageFacts`): a fixed number of queries, whatever the page size.
  */
 export async function listEntities(
   kind: EntityKind,
@@ -201,43 +201,17 @@ export async function listEntities(
   type = "",
   db: PrismaClient = getPrisma(),
   notPublic = false,
-  works: WorkFilter = NO_WORK_FILTER,
+  filter: ListFilter = NO_LIST_FILTER,
 ): Promise<EntityList> {
   const hidden = await hiddenIds(kind, db);
-  const all = await indexRows(kind, { q, sort, type, notPublic, works }, hidden, true, db);
+  const all = await indexRows(kind, { q, sort, type, notPublic, filter }, hidden, true, db);
   const { pages, rows, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
-  const songs = kind === "works" ? await songFacts(db, rows) : null;
-  return { ...cut, rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id), song: songs?.get(row.id) })), pageCount: pages };
-}
-
-/**
- * The song list's own columns for one page of works (HSA-531): the years of the first and last
- * play, the lyrics mark, the words documented (the progress module) and the citations. Three
- * queries in all, whatever the page holds; none for an empty page.
- */
-async function songFacts(db: PrismaClient, rows: readonly EntityRow[]): Promise<Map<number, SongFacts>> {
-  if (rows.length === 0) return new Map();
-  const ids = rows.map((row) => row.id);
-  const showIds = [...new Set(rows.flatMap((row) => [row.work?.firstShow ?? null, row.work?.lastShow ?? null]).filter((id) => id !== null))];
-  const [words, citations, shows] = await Promise.all([
-    workWordsProgress(db, ids),
-    workCitationCounts(db, ids),
-    db.show.findMany({ where: { id: { in: showIds } }, select: { id: true, dateYear: true } }),
-  ]);
-  const yearOf = new Map(shows.map((show) => [show.id, show.dateYear]));
-  const year = (id: number | null | undefined) => (id == null ? null : (yearOf.get(id) ?? null));
-  return new Map(
-    rows.map((row) => [
-      row.id,
-      {
-        first: year(row.work?.firstShow),
-        last: year(row.work?.lastShow),
-        lyricsGroomed: row.work?.lyricsGroomed ?? false,
-        words: words.get(row.id) ?? { done: 0, of: 0 },
-        citations: citations.get(row.id) ?? 0,
-      },
-    ]),
-  );
+  const { songs, records } = await pageFacts(kind, db, rows);
+  return {
+    ...cut,
+    rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id), song: songs?.get(row.id), facts: records?.get(row.id) ?? row.facts })),
+    pageCount: pages,
+  };
 }
 
 /** The filters and sort of a catalogue index, as its address holds them. */
@@ -246,13 +220,13 @@ export interface EntityIndexQuery {
   sort: EntitySort;
   type: string;
   notPublic: boolean;
-  /** The song list's chips (HSA-531); the song list as it opens when absent. */
-  works?: WorkFilter;
+  /** The list's chips (HSA-531, HSA-532); the list as it opens when absent. */
+  filter?: ListFilter;
 }
 
 /** Every row of an index in its order, over all its pages. The Public filter (HSA-502) keeps only the records in `hidden`. */
 async function indexRows(kind: EntityKind, query: EntityIndexQuery, hidden: Set<number> | null, counted: boolean, db: PrismaClient): Promise<EntityRow[]> {
-  const loaded = await LOADERS[kind](db, query.q, query.type, counted, query.works ?? NO_WORK_FILTER);
+  const loaded = await LOADERS[kind](db, query.q, query.type, counted, query.filter ?? NO_LIST_FILTER);
   return sortRows(query.notPublic && hidden ? loaded.filter((row) => hidden.has(row.id)) : loaded, query.sort);
 }
 
@@ -280,14 +254,18 @@ export async function placeTypeOf(id: number, db: PrismaClient = getPrisma()): P
 
 const DELEGATE = { works: "work", people: "person", bands: "band", places: "place", sources: "source" } as const;
 
-/** The choices of the places list's kind filter: venues first, then the other kinds, all, none. */
+/** The choices of the places list's kind chip: venues first, then the other kinds, all, none. */
 export async function placeTypeOptions(db: PrismaClient = getPrisma()): Promise<Array<{ value: string; label: string }>> {
   const kinds = await db.placeKind.findMany({ orderBy: { position: "asc" }, select: { name: true } });
-  const plural = (name: string) => (name.endsWith("y") ? `${name.slice(0, -1)}ies` : `${name}s`);
-  const label = (name: string) => plural(name).replace(/^./, (c) => c.toUpperCase());
   const names = kinds.map((k) => k.name.toLowerCase());
   const ordered = names.includes(DEFAULT_PLACE_TYPE) ? [DEFAULT_PLACE_TYPE, ...names.filter((n) => n !== DEFAULT_PLACE_TYPE)] : names;
-  return [...ordered.map((n) => ({ value: n, label: label(n) })), { value: "all", label: "All places" }, { value: "none", label: "No kind set" }];
+  return [...ordered, "all", "none"].map((value) => ({ value, label: placeKindLabel(value) }));
+}
+
+/** The choices of the sources list's kind chip (HSA-532): every kind (the default), each kind, none. */
+export async function sourceTypeOptions(db: PrismaClient = getPrisma()): Promise<Array<{ value: string; label: string }>> {
+  const kinds = await db.sourceKind.findMany({ orderBy: { position: "asc" }, select: { name: true } });
+  return [{ value: "", label: "Any kind" }, ...kinds.map((k) => ({ value: k.name.toLowerCase(), label: k.name })), { value: "none", label: "No kind set" }];
 }
 
 /** True when a record of this kind and ID exists: one small query, for the proxy's 404. */
