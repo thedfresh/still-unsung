@@ -29,6 +29,9 @@ test("a draft started in one browser opens in another, for the same user", async
   const second = await other.newPage();
   await second.goto(`/admin/people/${entity.id}`);
   await expect(second.getByText("A draft from an earlier visit is open.")).toBeVisible();
+  // The groups start closed: the one that holds the draft's edits says so (HSA-517).
+  await expect(second.locator("#names-summary")).toHaveText("Names: Tex · changed");
+  await expect(second.locator("#fields-summary")).not.toContainText("changed");
   await openGroup(second, "Other names");
   await expect(second.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
   await other.close();

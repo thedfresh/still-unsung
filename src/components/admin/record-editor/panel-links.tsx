@@ -65,7 +65,7 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
 export function LinksSection<D extends PanelDraft>(props: PanelProps<D>) {
   const { draft, update, data } = props;
   return (
-    <Section id="links" title="Outside IDs" summary={summaryWords([countPart("Outside IDs", draft.externalIds.filter((row) => !row.removed).length)])}>
+    <Section id="links" title="Outside IDs" summary={summaryWords([countPart("Outside IDs", draft.externalIds.filter((row) => !row.removed).length)])} changes={["externalIds"]}>
       <ExternalIdList
         rows={draft.externalIds}
         systems={data.linkSystems}

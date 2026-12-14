@@ -103,7 +103,7 @@ export function BillSection() {
   const kept = doc.bill.filter((entry) => !entry.removed);
   const removed = doc.bill.filter((entry) => entry.removed);
   return (
-    <RecordGroup id="bill" title="The bill" summary={summaryWords([namesPart("Acts", kept.map((entry) => entry.actName))])}>
+    <RecordGroup id="bill" title="The bill" summary={summaryWords([namesPart("Acts", kept.map((entry) => entry.actName))])} changes={["bill", ...doc.bill.map((entry) => `panels.${entry.key}`)]}>
       <div className="flex flex-wrap items-center gap-2">
         <span>Sources of the bill</span>
         {/* The same fact as "Billed as": the show's billing (HSA-350). */}

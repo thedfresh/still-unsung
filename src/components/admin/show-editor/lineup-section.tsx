@@ -315,7 +315,7 @@ export function LineupSection() {
     namesPart("Guests", entries.filter((entry) => !entry.absent).map((entry) => entry.personLabel)),
   ]);
   return (
-    <RecordGroup id="lineup" title="Lineup for the show" summary={summary}>
+    <RecordGroup id="lineup" title="Lineup for the show" summary={summary} changes={["lineup", ...doc.lineup.map((entry) => `panels.${entry.key}`)]}>
       <Cite recordKey="show" name="the show" aspect="SHOW_LINEUP" />
       <p>The band&apos;s members play unless you mark them absent. Add a person who joined only for this show.</p>
       <LineupControls level="show" bandId={doc.show.fields.bandId} noun="show" where="at the show" />

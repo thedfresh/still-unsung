@@ -21,7 +21,7 @@ import { LineupSection } from "./lineup-section";
 import { RecordingsSection } from "./recordings-section";
 import { ShowDelete } from "./show-delete";
 import { ShowPanelGroup } from "./show-panel";
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { GroupDraft, RecordGroup, useGroupDraft } from "@/components/admin/ui/record-group";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
 import { ShowReference } from "./show-header";
@@ -208,6 +208,8 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
   const closeShowDelete = closing(setDeletingShow);
   // A save reads the show again, so the outside links follow it.
   const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
+  // A closed group of the show's facts compares its part of the draft with the show as read (HSA-517).
+  const groupDraft = useGroupDraft(draft.base, draft.doc);
   return (
     <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
       {/* The pane's own width, not the window's, sets the columns (HSA-451). The inner box scrolls when the pane is short and the columns stack. Its foot keeps room for the save bar: 64 px beside the columns, more when the bar wraps on a phone. */}
@@ -222,12 +224,14 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
               {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
               {/* The show's facts are groups that start as summaries (HSA-517), as every record's are. */}
               <div className="flex flex-col">
-                <ShowFieldsForm />
-                <BillSection />
-                <LineupSection />
-                <RecordingsSection />
-                <ShowPanelGroup />
-                <KeptElsewhere legacy={show.legacy} stored={stored} />
+                <GroupDraft value={groupDraft}>
+                  <ShowFieldsForm />
+                  <BillSection />
+                  <LineupSection />
+                  <RecordingsSection />
+                  <ShowPanelGroup />
+                  <KeptElsewhere legacy={show.legacy} stored={stored} />
+                </GroupDraft>
               </div>
               {/* The reference for an agent and the draft's note close the column, so the show's facts come first (HSA-361). */}
               <ShowReference show={show} count={count} />

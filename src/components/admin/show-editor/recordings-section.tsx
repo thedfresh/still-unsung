@@ -115,7 +115,12 @@ export function RecordingsSection() {
   const { doc, update, pending } = useEditor();
   const recordings = doc.recordings ?? [];
   return (
-    <RecordGroup id="recordings" title="Recordings" summary={summaryWords([namesPart("Recordings", recordings.filter((r) => !r.removed).map((r) => r.typeLabel ?? "Type not known"), 3)])}>
+    <RecordGroup
+      id="recordings"
+      title="Recordings"
+      summary={summaryWords([namesPart("Recordings", recordings.filter((r) => !r.removed).map((r) => r.typeLabel ?? "Type not known"), 3)])}
+      changes={["recordings", ...recordings.map((r) => `panels.${r.key}`)]}
+    >
       {recordings.length === 0 ? <p>No recordings.</p> : null}
       <RowList label="Recordings">
         {recordings.map((r, index) => (

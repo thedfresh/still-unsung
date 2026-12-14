@@ -18,7 +18,7 @@ export function ShowPanelGroup() {
     countPart("Outside IDs", panel?.externalIds?.filter((row) => !row.removed).length ?? 0),
   ]);
   return (
-    <RecordGroup id="show-panel" title="Notes, mentions and changes of the show" summary={summary}>
+    <RecordGroup id="show-panel" title="Notes, mentions and changes of the show" summary={summary} changes={["panels.show.notes", "panels.show.mentions", "panels.show.externalIds"]}>
       <ShowPanel recordKey="show" name="the show" changesLabel="Changes to this show" />
     </RecordGroup>
   );

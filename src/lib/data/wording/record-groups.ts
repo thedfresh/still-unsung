@@ -3,6 +3,9 @@
  * words · public", "Members: Robert Hunter, Kevin Morgenstern … · 1977–1978". Pure: no database.
  */
 
+/** What a closed group's summary adds while the group holds unsaved changes: "Names: 2 · changed". */
+export const GROUP_CHANGED = "changed";
+
 /** The parts of a summary that have something to say, joined by " · "; "None" when none has. */
 export function summaryWords(parts: ReadonlyArray<string | null | undefined | false>): string {
   const said = parts.filter((part): part is string => typeof part === "string" && part.trim() !== "");

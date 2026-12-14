@@ -187,7 +187,12 @@ export function PassageList(props: Props) {
       .join(", ");
   const kept = passages.filter((p) => !p.removed);
   return (
-    <RecordGroup id="passages" title={`Passages ${kept.length}`} summary={summaryWords([namesPart("Passages", kept.map((p) => passageName(p, draft.relabels)), 4)])}>
+    <RecordGroup
+      id="passages"
+      title={`Passages ${kept.length}`}
+      summary={summaryWords([namesPart("Passages", kept.map((p) => passageName(p, draft.relabels)), 4)])}
+      changes={["passages", ...passages.map((p) => `panels.${p.key}`)]}
+    >
       {passages.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
       <RowList label="Passages">
         {passages.map((passage, index) => (

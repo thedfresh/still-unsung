@@ -58,7 +58,7 @@ export function AppearancesSection(props: EditorProps) {
   const update: EditorProps["update"] = (change) => props.update((d) => change({ ...d, appearances: d.appearances ?? [] }));
   const shown = (draft.appearances ?? []).filter((row) => !row.removed);
   return (
-    <Section id="appears-on" title="Appears on" summary={summaryWords([namesPart("Sources", shown.map((row) => row.sourceLabel))])}>
+    <Section id="appears-on" title="Appears on" summary={summaryWords([namesPart("Sources", shown.map((row) => row.sourceLabel))])} changes={["appearances"]}>
       <p>The albums and books that carry this work, by the date of the source. The order inside a source is set in the Contents of that source.</p>
       {shown.length === 0 ? <p>Not on any source.</p> : null}
       <RowList label="Appears on">

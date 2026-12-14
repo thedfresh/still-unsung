@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { GROUP_CHANGED } from "@/lib/data/wording/record-groups";
 import { LabelsLeft } from "./compact";
 
 /** The event that opens the group holding an element: `revealInGroup` sends it. */
@@ -33,12 +34,47 @@ export function OpenGroupsMemory({ children }: { children: ReactNode }) {
   return <MemoryContext.Provider value={memory}>{children}</MemoryContext.Provider>;
 }
 
+/** The record's draft as the page holds it: the record as read (`base`) and what the form shows (`work`). */
+export interface GroupDraftValue {
+  base: unknown;
+  work: unknown;
+}
+const DraftContext = createContext<GroupDraftValue | null>(null);
+/** Gives the groups the draft, so a closed group can say it holds unsaved changes. */
+export const GroupDraft = DraftContext.Provider;
+
+/** The value for `GroupDraft`, kept the same while the draft is the same. */
+export function useGroupDraft(base: unknown, work: unknown): GroupDraftValue {
+  return useMemo(() => ({ base, work }), [base, work]);
+}
+
+/** The value at a dotted path ("fields.title") inside a draft; undefined where the path ends early. */
+function valueAt(value: unknown, path: string): unknown {
+  let at = value;
+  for (const part of path.split(".")) {
+    if (at === null || typeof at !== "object") return undefined;
+    at = (at as Record<string, unknown>)[part];
+  }
+  return at;
+}
+
+/** True when the draft's working copy differs from its base at one of the paths. */
+export function draftChangedAt(draft: GroupDraftValue | null, paths: readonly string[]): boolean {
+  if (!draft) return false;
+  return paths.some((path) => JSON.stringify(valueAt(draft.base, path)) !== JSON.stringify(valueAt(draft.work, path)));
+}
+
 interface Props {
   /** The id of the group's heading button; the section is named by it. */
   id: string;
   title: string;
   /** One line that says what the group holds while it is closed: "Members: Robert Hunter … · 1977–1978". */
   summary: ReactNode;
+  /**
+   * The parts of the draft the group edits, as dotted paths: `members`, `fields.pageText`. While
+   * one differs from the record as read, the closed group's summary ends with "· changed".
+   */
+  changes?: readonly string[];
   children: ReactNode;
 }
 
@@ -48,9 +84,10 @@ interface Props {
  * body stays mounted while closed, so a field keeps its state. Every record type, the show's own
  * facts and the lyric page use this one group.
  */
-export function RecordGroup({ id, title, summary, children }: Props) {
+export function RecordGroup({ id, title, summary, changes = [], children }: Props) {
   const startOpen = useContext(StartOpenContext);
   const memory = useContext(MemoryContext);
+  const changed = draftChangedAt(useContext(DraftContext), changes);
   // The group's key in the memory: the page's path and the group's id. The path is the router's,
   // not the window's: during a step to the next record, the window can still show the last one.
   const key = `${usePathname() ?? ""}#${id}`;
@@ -99,8 +136,11 @@ export function RecordGroup({ id, title, summary, children }: Props) {
         </h2>
         {open ? null : (
           // The summary is part of the heading's target for a pointer; the keyboard uses the button.
-          <p id={summaryId} className="min-w-0 flex-1 cursor-pointer truncate text-small text-muted" onClick={() => setOpen(true)}>
-            {summary}
+          // A restored draft shows where its edits are: "· changed" stays on screen when the summary is cut short.
+          <p id={summaryId} className="flex min-w-0 flex-1 cursor-pointer gap-1 text-small text-muted" onClick={() => setOpen(true)}>
+            <span className="min-w-0 truncate">{summary}</span>
+            {/* The leading space keeps the words apart for a screen reader; the flex gap spaces them on screen. */}
+            {changed ? <strong className="shrink-0 font-semibold text-ink">{` · ${GROUP_CHANGED}`}</strong> : null}
           </p>
         )}
       </div>

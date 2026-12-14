@@ -1,6 +1,6 @@
 "use client";
 
-import { Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { fieldPaths, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { appearedAtWords, privatePillWords } from "@/lib/data/wording";
 import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
@@ -26,7 +26,12 @@ function Basics({ draft, update, data }: Props) {
   const fieldBox = useFieldBox();
   return (
     <>
-      <Section id="fields" title="The person" summary={summaryWords([fields.name, fields.key ? `key ${fields.key}` : null])}>
+      <Section
+        id="fields"
+        title="The person"
+        summary={summaryWords([fields.name, fields.key ? `key ${fields.key}` : null])}
+        changes={["citations", ...fieldPaths("name", "slug", "firstName", "lastName", "key", "email")]}
+      >
         <div className={fieldBox}>
           <WholeRecordCite noun="person" draft={draft} update={update} />
           <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />
@@ -51,7 +56,7 @@ function Instruments({ draft, update, data }: Props) {
   const fieldBox = useFieldBox();
   const names = draft.instruments.map((pick) => data.instrumentChoices.find((choice) => choice.id === pick.instrumentId)?.label ?? "");
   return (
-    <Section id="instruments" title="Default instruments" summary={summaryWords([namesPart("Instruments", names, 3)])}>
+    <Section id="instruments" title="Default instruments" summary={summaryWords([namesPart("Instruments", names, 3)])} changes={["instruments"]}>
       <div className={fieldBox}>
         <p>An aid when a lineup is entered. A lineup can name other instruments.</p>
         <InstrumentChecks

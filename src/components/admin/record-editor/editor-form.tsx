@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { GroupDraft, useGroupDraft } from "@/components/admin/ui/record-group";
 import { saveAdminChangesAction } from "@/app/admin/save-action";
 import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
 import { useServerReview } from "@/components/admin/drafts/use-server-review";
@@ -116,6 +117,9 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
     </>
   );
 
+  // A closed group compares its parts of the draft with the record as read (HSA-517).
+  const groupDraft = useGroupDraft(draft.base, draft.work);
+
   if (head) {
     // In the record frame (HSA-437): the shared save bar holds the evidence, the count, Discard and the way to save.
     // The frame has no submit button, so the form has no submit handler.
@@ -134,7 +138,9 @@ export function EditorForm<D>({ draft, build, recent, top, head, children }: { d
             </>
           }
         >
-          <SaveRefusal.Provider value={problemCount > 0 ? problemKey : ""}>{children}</SaveRefusal.Provider>
+          <GroupDraft value={groupDraft}>
+            <SaveRefusal.Provider value={problemCount > 0 ? problemKey : ""}>{children}</SaveRefusal.Provider>
+          </GroupDraft>
         </RecordFrame>
         <SaveBar
           count={build().edits.length}

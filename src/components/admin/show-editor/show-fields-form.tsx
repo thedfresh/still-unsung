@@ -33,7 +33,7 @@ export function ShowFieldsForm() {
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <RecordGroup id="show-fields" title="The show" summary={summaryWords([placeLabel, bandLabel, draft.billedAs])}>
+    <RecordGroup id="show-fields" title="The show" summary={summaryWords([placeLabel, bandLabel, draft.billedAs])} changes={["show", "panels.show.citations"]}>
     <div className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1 @split:px-2`}>
       <MarkWord kind={mark} />
       <ProposedWord kind={offer} />

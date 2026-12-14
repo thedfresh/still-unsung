@@ -4,7 +4,7 @@ import { RecordEditor, type EditorPageProps } from "@/components/admin/record-ed
 import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { newPeopleOf } from "@/lib/people/new-person";
-import { CheckField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { CheckField, fieldPaths, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { Members } from "./members";
 import { PanelSections } from "@/components/admin/record-editor/panel-sections";
@@ -25,7 +25,12 @@ function Basics({ draft, update }: Props) {
   const set = (patch: Partial<BandFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   const { fields } = draft;
   return (
-    <Section id="fields" title="What it is" summary={summaryWords([fields.name, fields.isHunterBand ? "Hunter's own band" : null])}>
+    <Section
+      id="fields"
+      title="What it is"
+      summary={summaryWords([fields.name, fields.isHunterBand ? "Hunter's own band" : null])}
+      changes={["citations", ...fieldPaths("name", "slug", "displayName", "isHunterBand")]}
+    >
       <div className={useFieldBox()}>
         <WholeRecordCite noun="band" draft={draft} update={update} />
         <TextField label="Name" value={fields.name} onChange={(name) => set({ name })} />

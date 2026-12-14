@@ -37,8 +37,13 @@ function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null
   };
   const shown = versions.filter((v) => !v.removed);
   const summary = summaryWords([namesPart("Versions", shown.map(versionName), 3), words && promoted !== null ? promoted : null]);
+  // The list's versions by their place in the draft, with their panels; the words list also holds the default.
+  const changes = [
+    ...doc.versions.flatMap((v, index) => (v.versionOf === of ? [`versions.${index}`, `panels.${v.key}`] : [])),
+    ...(words ? ["displayKey"] : []),
+  ];
   return (
-    <RecordGroup id={id} title={heading} summary={summary}>
+    <RecordGroup id={id} title={heading} summary={summary} changes={changes}>
       {versions.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
       <ul className="flex flex-col gap-1">
         {versions.map((version) => (

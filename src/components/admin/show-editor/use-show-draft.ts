@@ -219,6 +219,8 @@ export function useShowDraft(show: ShowEditData, kept: unknown) {
 
   return {
     doc: docs.work,
+    /** The show as the draft read it: a closed group compares its part of `doc` with it (HSA-517). */
+    base: docs.base,
     update: (change: (doc: DraftDoc) => DraftDoc) => {
       setFormError(null);
       setDocs((d) => ({ ...d, work: change(d.work) }));

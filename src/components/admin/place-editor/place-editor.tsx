@@ -1,6 +1,6 @@
 "use client";
 
-import { AddRow, choiceOptions, dropRow, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, dropRow, fieldPaths, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { RecordCiteMark, WholeRecordCite } from "@/components/admin/record-editor/record-cite";
@@ -36,7 +36,12 @@ interface Props {
 function Basics({ draft, update, data }: Props) {
   const kind = data.kindChoices.find((choice) => String(choice.id) === draft.fields.placeKindId)?.label;
   return (
-    <Section id="fields" title="The place" summary={summaryWords([kind, draft.parentLabel ? `inside ${draft.parentLabel}` : null])}>
+    <Section
+      id="fields"
+      title="The place"
+      summary={summaryWords([kind, draft.parentLabel ? `inside ${draft.parentLabel}` : null])}
+      changes={["citations", "parentId", "parentLabel", ...fieldPaths("slug", "placeKindId")]}
+    >
       <div className={useFieldBox()}>
         <WholeRecordCite noun="place" draft={draft} update={update} />
         <SlugField value={draft.fields.slug ?? ""} onChange={(slug) => update((d) => ({ ...d, fields: { ...d.fields, slug } }))} />
@@ -175,7 +180,7 @@ function Names({ draft, update, data }: Props) {
   const next = Math.max(0, ...draft.names.map((n) => n.position)) + 1;
   const used = new Map(data.namesUsed.map((n) => [n.nameId, n]));
   return (
-    <Section id="names" title="Names" summary={summaryWords([namesPart("Names", shown.map((n) => n.name), 3)])}>
+    <Section id="names" title="Names" summary={summaryWords([namesPart("Names", shown.map((n) => n.name), 3)])} changes={["names"]}>
       <p>The names are in order, oldest first. The last name is the latest. A new show at the place takes the latest name. When a name was in use comes from the shows.</p>
       <RowList
         onReorder={(from, to) =>

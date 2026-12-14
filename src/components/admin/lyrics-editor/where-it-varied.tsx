@@ -130,7 +130,7 @@ export function WhereItVariedGroup({ unsaved, convert, ...props }: VariedProps &
   const variants = props.version ? variantsOf(props.doc, props.version.key).filter((variant) => !variant.removed).length : 0;
   const summary = summaryWords([countPart("Variants of the open version", variants), countPart("Renditions", props.data.renditions.length)]);
   return (
-    <RecordGroup id="where-it-varied" title="Where it varied" summary={summary}>
+    <RecordGroup id="where-it-varied" title="Where it varied" summary={summary} changes={["variants", ...props.doc.variants.map((v) => `panels.${v.key}`)]}>
       <WhereItVaried {...props} convert={convert} unsaved={unsaved} />
     </RecordGroup>
   );

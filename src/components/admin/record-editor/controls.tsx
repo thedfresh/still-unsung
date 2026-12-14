@@ -136,6 +136,9 @@ export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }:
   return <IconAction icon="remove" words={label} className="relative self-start after:absolute after:-inset-2" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
+/** The draft paths of some of the record's own fields, for a group's `changes`: `fields.name`. */
+export const fieldPaths = (...names: string[]) => names.map((name) => `fields.${name}`);
+
 /** True inside the record frame (HSA-437): a section is then a group, so the boxes inside it fall away. */
 const CardsContext = createContext(false);
 export const CardSections = CardsContext.Provider;
@@ -144,11 +147,11 @@ export const CardSections = CardsContext.Provider;
  * A section of an editor. In the record frame it is a `RecordGroup` (HSA-517): it starts closed,
  * as its one-line `summary`. Elsewhere (the design page) it is a plain titled section.
  */
-export function Section({ id, title, summary, children }: { id: string; title: string; summary: ReactNode; children: ReactNode }) {
+export function Section({ id, title, summary, changes, children }: { id: string; title: string; summary: ReactNode; changes?: readonly string[]; children: ReactNode }) {
   const card = useContext(CardsContext);
   if (card) {
     return (
-      <RecordGroup id={id} title={title} summary={summary}>
+      <RecordGroup id={id} title={title} summary={summary} changes={changes}>
         {children}
       </RecordGroup>
     );

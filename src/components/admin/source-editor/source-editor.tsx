@@ -11,7 +11,7 @@ import { countPart, namesPart, summaryWords, wordCount } from "@/lib/data/wordin
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { privatePillWords } from "@/lib/data/wording";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
-import { AddRow, choiceOptions, DateFields, dropRow, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
+import { AddRow, choiceOptions, DateFields, dropRow, fieldPaths, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
@@ -31,7 +31,12 @@ function Basics({ draft, update, data }: Props) {
   const { fields } = draft;
   const kind = data.kindChoices.find((choice) => String(choice.id) === fields.sourceKindId)?.label;
   return (
-    <Section id="fields" title="The source" summary={summaryWords([fields.title, kind, draft.date.asWritten || draft.date.year])}>
+    <Section
+      id="fields"
+      title="The source"
+      summary={summaryWords([fields.title, kind, draft.date.asWritten || draft.date.year])}
+      changes={["citations", "date", ...fieldPaths("key", "slug", "sourceKindId", "title")]}
+    >
       <div className={useFieldBox()}>
         <WholeRecordCite noun="source" draft={draft} update={update} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
@@ -63,7 +68,12 @@ const RIGHTS: Array<[keyof SourceFields, string]> = [
 
 function Rights({ draft, update }: Props) {
   return (
-    <Section id="rights" title="Rights" summary={draft.fields.licenseCode ? `License: ${draft.fields.licenseCode}` : "License not known: the content stays private"}>
+    <Section
+      id="rights"
+      title="Rights"
+      summary={draft.fields.licenseCode ? `License: ${draft.fields.licenseCode}` : "License not known: the content stays private"}
+      changes={fieldPaths(...RIGHTS.map(([name]) => name))}
+    >
       <div className={useFieldBox()}>
         <p>An unknown license keeps the content private. Leave a field empty for not set.</p>
         {RIGHTS.map(([name, label]) => (
@@ -115,7 +125,7 @@ function Creators({ draft, update, data }: Props) {
   }
   const next = Math.max(0, ...draft.creators.map((c) => c.position)) + 1;
   return (
-    <Section id="creators" title="Creators" summary={summary}>
+    <Section id="creators" title="Creators" summary={summary} changes={["creators"]}>
       <p>The creators are in order. Drag a creator, or use its ⋯ menu, to move it. The type is for example author, editor or contributor.</p>
       <RowList label="Creators" onReorder={(from, to) => update((d) => moveCreator(d, from, to))}>
         {shown.map((row, index) => (
@@ -175,7 +185,7 @@ function ContentCard({ row, index, count, update, canMakeWork }: { row: ContentR
 function Contents({ draft, update, data }: Props) {
   const shown = draft.contents.filter((c) => !c.removed);
   return (
-    <Section id="contents" title="Contents" summary={summaryWords([namesPart("Works", shown.map((c) => c.workLabel), 3)])}>
+    <Section id="contents" title="Contents" summary={summaryWords([namesPart("Works", shown.map((c) => c.workLabel), 3)])} changes={["contents"]}>
       <p>The works the source carries, in order. Drag a content, or use its ⋯ menu, to move it. The version is optional: pick one of the versions of the work. Where is a track, a page or a date.</p>
       {shown.length === 0 ? <p>No contents.</p> : null}
       <RowList label="Contents" onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
@@ -195,7 +205,7 @@ function Contents({ draft, update, data }: Props) {
 function PrivateText({ draft, update }: Props) {
   const { extractedText } = draft.fields;
   return (
-    <Section id="text" title="Text (private)" summary={extractedText ? `Stored text: ${wordCount(extractedText)} words` : "No stored text"}>
+    <Section id="text" title="Text (private)" summary={extractedText ? `Stored text: ${wordCount(extractedText)} words` : "No stored text"} changes={fieldPaths("extractedText")}>
       <div className={useFieldBox()}>
         <p>The stored text of the source (OCR or a transcript). Only admins see it. The Zotero sync never changes it.</p>
         <TextEditor
