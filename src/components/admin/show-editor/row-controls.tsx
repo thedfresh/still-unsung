@@ -1,39 +1,44 @@
 "use client";
 
+import type { SyntheticEvent } from "react";
 import type { DraftSegment } from "@/lib/shows/draft";
 import { newKey } from "@/lib/shows/draft";
-import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow } from "@/lib/shows/draft-moves";
+import { breakBefore, canBreakBefore, canStep, liveSets, moveToNewSet, nextSetTypeId, relocate, setOfRow, stepRow, type Destination } from "@/lib/shows/draft-moves";
+import { HANDLE, MOVE_BUTTON } from "@/components/admin/ui/list-row";
+import { usePointerDrag, type DropAt } from "@/components/admin/ui/pointer-drag";
 import { addBlankRow, chooseTalk, toggleSegue } from "@/lib/shows/draft-rows";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
 import { ROW_CONTROL, useEditor } from "./editor-context";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useRowTools } from "./row-tools";
 
+/** The places a dragged setlist row can drop on (`data-setlist-drop`): every row, and the line of an empty set (HSA-528). */
+const SETLIST_DROP = "data-setlist-drop";
+
+/** Where a drop lands, from the place the pointer is over: before or after a row, or at the end of an empty set. */
+function destinationOf(at: DropAt): Destination {
+  const setKey = at.element.dataset.setKey ?? "";
+  const key = at.element.dataset.dropKey;
+  return key ? { setKey, at: { kind: at.side, key } } : { setKey, at: { kind: "end" } };
+}
+
 /**
- * The controls every row shows (HSA-503): the handle to drag it by and a tick box for a step on
- * several rows. A touch screen has no handle (HSA-362): a browser's drag does not start from a
- * touch everywhere, so there ↑ and ↓ and the menu's moves do the work.
+ * The controls every row shows first (HSA-503): the handle to drag it by and a tick box for a step
+ * on several rows. HSA-528: the handle shows on every screen and drags by pointer events, so a
+ * finger drags too; it moves the ticked rows when the dragged row is ticked.
  */
 export function RowLead({ segment, name }: { segment: DraftSegment; name: string }) {
   const { pending } = useEditor();
   const tools = useRowTools();
+  const drag = usePointerDrag({
+    disabled: pending,
+    rows: () => [...document.querySelectorAll<HTMLElement>(`[${SETLIST_DROP}]`)].filter((row) => row.dataset.dropKey !== segment.key),
+    onStep: (step) => tools.setDrag(step && { key: segment.key, dy: step.dy, over: step.over && { key: step.over.element.dataset.dropKey ?? null, setKey: step.over.element.dataset.setKey ?? "", side: step.over.side } }),
+    onDrop: (at) => tools.dropTo(segment.key, destinationOf(at)),
+  });
   return (
     <>
-      <span
-        draggable={!pending}
-        title="Drag to move"
-        aria-hidden="true"
-        data-testid="drag-handle"
-        className="inline-flex h-7 w-6 shrink-0 cursor-grab select-none items-center justify-center rounded-control text-muted hover:bg-surface group-hover/row:text-ink max-xl:text-ink pointer-coarse:hidden"
-        onDragStart={(event) => {
-          event.dataTransfer.effectAllowed = "move";
-          event.dataTransfer.setData("text/plain", segment.key);
-          const article = event.currentTarget.closest("article");
-          if (article) event.dataTransfer.setDragImage(article, 0, 0);
-          tools.startDrag(segment.key);
-        }}
-        onDragEnd={tools.endDrag}
-      >
+      <span title="Drag to move" aria-hidden="true" data-testid="drag-handle" className={`${HANDLE} hover:bg-surface`} {...drag}>
         ⠿
       </span>
       <input
@@ -82,12 +87,12 @@ const SEGUE_ON = "inline-flex h-7 shrink-0 items-center justify-center rounded-c
 const SEGUE_OFF = `${ROW_CONTROL} px-2`;
 
 /**
- * The selected row's controls (HSA-503): "→ segue", a labelled toggle; up; down; and the ⋯ menu.
- * Other rows show none of these, so a long setlist reads as titles.
+ * A row's controls at its right end. The selected row (HSA-503) shows "→ segue", a labelled
+ * toggle, and the ⋯ menu; every row shows ↑ and ↓ (HSA-528), 44 × 40 px, which step it one place,
+ * across a set's edge too.
  */
-export function RowTail({ segment, setKey, name, onCite }: { segment: DraftSegment; setKey: string; name: string; onCite: () => void }) {
+export function RowTail({ segment, setKey, name, selected, onCite }: { segment: DraftSegment; setKey: string; name: string; selected: boolean; onCite: () => void }) {
   const { doc, update, pending, focus } = useEditor();
-  const items = useMenuItems(segment, setKey, onCite);
   /** Step one place. A row that crosses into another set mounts again, so it asks for the focus. */
   const step = (direction: -1 | 1) => {
     const next = stepRow(doc, segment.key, direction);
@@ -95,26 +100,38 @@ export function RowTail({ segment, setKey, name, onCite }: { segment: DraftSegme
     update(() => next);
   };
   const on = segment.values.joinsNext;
+  // A tap on ↑ or ↓ moves the row and does not select it (HSA-528): a selected row grows its segue
+  // toggle and ⋯, and the buttons must not shift under the finger before the tap ends.
+  const keep = (event: SyntheticEvent) => event.stopPropagation();
   return (
     <>
-      <button
-        type="button"
-        aria-pressed={on}
-        aria-label={`Segue: ${name} runs into the next segment`}
-        title="Segue: runs into the next segment"
-        disabled={pending}
-        className={on ? SEGUE_ON : SEGUE_OFF}
-        onClick={() => update((d) => toggleSegue(d, setKey, segment.key))}
-      >
-        <span aria-hidden="true">→ segue</span>
-      </button>
-      <button type="button" className={ROW_CONTROL} disabled={pending || !canStep(doc, segment.key, -1)} aria-label={`Move up ${name}`} onClick={() => step(-1)}>
+      {selected ? (
+        <button
+          type="button"
+          aria-pressed={on}
+          aria-label={`Segue: ${name} runs into the next segment`}
+          title="Segue: runs into the next segment"
+          disabled={pending}
+          className={on ? SEGUE_ON : SEGUE_OFF}
+          onClick={() => update((d) => toggleSegue(d, setKey, segment.key))}
+        >
+          <span aria-hidden="true">→ segue</span>
+        </button>
+      ) : null}
+      <button type="button" className={MOVE_BUTTON} disabled={pending || !canStep(doc, segment.key, -1)} aria-label={`Move up ${name}`} onFocus={keep} onClick={(event) => (keep(event), step(-1))}>
         <span aria-hidden="true">↑</span>
       </button>
-      <button type="button" className={ROW_CONTROL} disabled={pending || !canStep(doc, segment.key, 1)} aria-label={`Move down ${name}`} onClick={() => step(1)}>
+      <button type="button" className={MOVE_BUTTON} disabled={pending || !canStep(doc, segment.key, 1)} aria-label={`Move down ${name}`} onFocus={keep} onClick={(event) => (keep(event), step(1))}>
         <span aria-hidden="true">↓</span>
       </button>
-      <MoreMenu name={name} items={items} disabled={pending} />
+      {selected ? <RowMenu segment={segment} setKey={setKey} name={name} onCite={onCite} /> : null}
     </>
   );
+}
+
+/** The selected row's ⋯ menu. */
+function RowMenu({ segment, setKey, name, onCite }: { segment: DraftSegment; setKey: string; name: string; onCite: () => void }) {
+  const { pending } = useEditor();
+  const items = useMenuItems(segment, setKey, onCite);
+  return <MoreMenu name={name} items={items} disabled={pending} />;
 }

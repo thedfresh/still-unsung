@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChangeDot, changedRowClass, DropLine, LIFTED_ROW } from "@/components/admin/ui/list-row";
+import { liftedStyle } from "@/components/admin/ui/pointer-drag";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { BADGE_CLASS } from "@/components/admin/ui/styles";
 import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
@@ -45,12 +47,6 @@ function NotInCatalogue({ setKey, segment, name }: { setKey: string; segment: Dr
   );
 }
 
-/** Where a dragged row would land on this row: its top half or its bottom half. */
-const dropSide = (event: DragEvent<HTMLElement>) => {
-  const box = event.currentTarget.getBoundingClientRect();
-  return event.clientY < box.top + box.height / 2 ? "before" : "after";
-};
-
 /** The row's number: a button that opens the row in the segment panel, so the keyboard reaches it too. */
 function RowNumber({ number, name, selected, onOpen }: { number: string; name: string; selected: boolean; onOpen: () => void }) {
   return (
@@ -70,15 +66,17 @@ function RowNumber({ number, name, selected, onOpen }: { number: string; name: s
 /**
  * One segment of a set (HSA-503): one line of 36 px. Every row shows the handle, the tick box, its
  * number, its title and the tags of what differs from the default. A click or the focus selects the
- * row and opens it in the segment panel beside the setlist. Only the selected row shows its
- * controls: "→ segue", up, down and the ⋯ menu. A row is also a place to drop a dragged row: on
- * its top half or its bottom half.
+ * row and opens it in the segment panel beside the setlist. Every row shows ↑ and ↓ (HSA-528); only
+ * the selected row shows "→ segue" and the ⋯ menu. A row is also a place to drop a dragged row:
+ * the gold line shows where. A row that differs from the saved show has the unsaved fill and a
+ * green dot, from the draft's marks.
  */
 export function SegmentRow({ setKey, segment, number }: Props) {
   const { doc, marks, proposed, lineupBands, hunter } = useEditor();
   const tools = useRowTools();
   const selected = tools.open === segment.key;
-  const [hover, setHover] = useState<"before" | "after" | null>(null);
+  const lifted = tools.drag?.key === segment.key ? tools.drag : null;
+  const dropSide = tools.drag?.over?.key === segment.key ? tools.drag.over.side : null;
   const article = useRef<HTMLElement>(null);
   // The selected row comes into view in the setlist column, when ‹ › in the panel moved to it.
   useEffect(() => {
@@ -98,47 +96,35 @@ export function SegmentRow({ setKey, segment, number }: Props) {
     if (!selected) tools.openRow(segment.key);
   };
   return (
-    <li id={`segment-${segment.key}`} className="list-none">
+    <li id={`segment-${segment.key}`} className="relative list-none">
+      {dropSide ? <DropLine side={dropSide} edge /> : null}
       <article
         ref={article}
         aria-label={name}
         aria-current={selected ? "true" : undefined}
-        className={`group/row min-w-0 rounded-card border bg-paper shadow-card ${selected ? "border-ink ring-1 ring-ink" : "border-line"} ${markClass(mark)} ${proposedClass(offer, mark)} ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
+        data-setlist-drop=""
+        data-drop-key={segment.key}
+        data-set-key={setKey}
+        data-change={mark && mark !== "removed" ? mark : undefined}
+        style={lifted ? liftedStyle(lifted.dy) : undefined}
+        className={`group/row min-w-0 rounded-card border shadow-card ${mark && mark !== "removed" ? changedRowClass(mark) : "bg-paper"} ${selected ? "border-ink ring-1 ring-ink" : "border-line"} ${mark === "removed" ? markClass(mark) : ""} ${proposedClass(offer, mark)} ${lifted ? LIFTED_ROW : ""}`}
         onFocus={select}
         onClick={select}
-        onDragOver={(event) => {
-          if (!tools.dragging()) return;
-          event.preventDefault();
-          event.stopPropagation();
-          setHover(dropSide(event));
-        }}
-        onDragEnter={(event) => {
-          if (tools.dragging()) event.preventDefault();
-        }}
-        onDragLeave={() => setHover(null)}
-        onDrop={(event) => {
-          if (!tools.dragging()) return;
-          event.preventDefault();
-          event.stopPropagation();
-          setHover(null);
-          tools.dropTo({ setKey, at: { kind: dropSide(event), key: segment.key } });
-        }}
       >
-        <div className="flex min-h-[34px] flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pl-1 pr-1">
+        {/* One line of 40 px: the height of ↑ and ↓ (HSA-528). */}
+        <div className="flex min-h-10 flex-wrap items-center gap-x-1 gap-y-0.5 pl-1 pr-1">
           <RowLead segment={segment} name={name} />
           <RowNumber number={number} name={name} selected={selected} onOpen={() => tools.openRow(segment.key)} />
           <TitleField setKey={setKey} segment={segment} name={name} />
           {segment.values.joinsNext ? <span className="sr-only">Segue: runs into the next segment.</span> : null}
           <RowTags name={name} tags={tags} onOpen={(group) => tools.openRow(segment.key, group)} />
-          <MarkWord kind={mark} />
           <ProposedWord kind={offer} />
           <CiteCount recordKey={segment.key} />
           {/* In the 420 px column the tools may wrap under the title: they keep to the right, so the ⋯ menu opens inside the column. */}
-          {selected ? (
-            <span className="ml-auto flex shrink-0 items-center gap-x-1">
-              <RowTail segment={segment} setKey={setKey} name={name} onCite={() => setCiting(true)} />
-            </span>
-          ) : null}
+          <span className="ml-auto flex shrink-0 items-center gap-x-1">
+            {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={mark} />}
+            <RowTail segment={segment} setKey={setKey} name={name} selected={selected} onCite={() => setCiting(true)} />
+          </span>
         </div>
         {citing ? <RecordCite recordKey={segment.key} name={name} aspects={CITED_FACTS.segment} onClose={closeCite} /> : null}
         {rowState(segment) === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}

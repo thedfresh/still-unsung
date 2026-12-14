@@ -14,7 +14,7 @@ import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { useRowTools } from "./row-tools";
 import { useSetActions } from "./set-menu";
 import { partLabel, SET_PARTS, SetPartSection, type SetPart } from "./set-parts";
-import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { DropLine, ListRow, RowList } from "@/components/admin/ui/list-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SetRows } from "./set-rows";
@@ -151,19 +151,16 @@ function SetRow({ set, index, count }: { set: DraftSet; index: number; count: nu
       onCite={stored ? () => setCiting(true) : undefined}
       onDelete={() => tools.removeSetAsk(set.key)}
       after={
-        <section
-          aria-labelledby={`set-${set.key}-title`}
-          className="flex flex-col gap-3"
-          onDragOver={(event) => {
-            if (tools.dragging()) event.preventDefault();
-          }}
-          onDrop={(event) => {
-            if (!tools.dragging()) return;
-            event.preventDefault();
-            tools.dropTo({ setKey: set.key, at: { kind: "end" } });
-          }}
-        >
-          {set.segments.length === 0 ? <p>No segments in this set.</p> : <SetRows set={set} />}
+        <section aria-labelledby={`set-${set.key}-title`} className="flex flex-col gap-3">
+          {set.segments.length === 0 ? (
+            // A dragged row drops at the end of an empty set here (HSA-528).
+            <p data-setlist-drop="" data-set-key={set.key} className="relative">
+              {tools.drag?.over?.setKey === set.key && tools.drag.over.key === null ? <DropLine side={tools.drag.over.side} edge /> : null}
+              No segments in this set.
+            </p>
+          ) : (
+            <SetRows set={set} />
+          )}
           <AddRowButton set={set} position={n} />
         </section>
       }

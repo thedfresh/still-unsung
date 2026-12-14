@@ -59,12 +59,18 @@ export interface RowTools {
    * step is one change of the draft, and the undo line takes all of it back.
    */
   bulk: (text: string, change: (doc: DraftDoc) => DraftDoc) => void;
-  /** True while a row is dragged. It reads a ref, so a drag over a row sees it at once. */
-  dragging: () => boolean;
-  startDrag: (key: string) => void;
-  endDrag: () => void;
+  /** The drag in progress (HSA-528): the dragged row, how far it moved, and where it would drop. */
+  drag: SetlistDrag | null;
+  setDrag: (drag: SetlistDrag | null) => void;
   /** Drop the dragged row, or all ticked rows when the dragged row is ticked. */
-  dropTo: (to: Destination) => void;
+  dropTo: (dragged: string, to: Destination) => void;
+}
+
+/** A setlist drag: the dragged row's key, how far it moved, and the row it drops before or after (no row: the end of an empty set). */
+export interface SetlistDrag {
+  key: string;
+  dy: number;
+  over: { key: string | null; setKey: string; side: "before" | "after" } | null;
 }
 
 const RowToolsContext = createContext<RowTools | null>(null);
@@ -96,8 +102,7 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   // Which delete each deleted row went in: rows of one delete that sit together share a strip.
   const [batches, setBatches] = useState<ReadonlyMap<string, number>>(new Map());
   const batch = useRef(0);
-  // The dragged row is a ref, not state: a render in the drag start event would cancel the drag.
-  const drag = useRef<string | null>(null);
+  const [drag, setDrag] = useState<SetlistDrag | null>(null);
   const last = useRef<string | null>(null);
 
   // Only rows still in the list count as ticked.
@@ -180,18 +185,11 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
       setUndone({ before: doc, after, text });
       update(() => after);
     },
-    dragging: () => drag.current !== null,
-    startDrag: (key) => {
-      drag.current = key;
-    },
-    endDrag: () => {
-      drag.current = null;
-    },
-    dropTo: (to) => {
-      const dragged = drag.current;
-      if (dragged === null) return;
+    drag,
+    setDrag,
+    dropTo: (dragged, to) => {
       const keys = selected.has(dragged) ? [...selected] : [dragged];
-      drag.current = null;
+      setDrag(null);
       update((d) => relocate(d, keys, to));
     },
   };

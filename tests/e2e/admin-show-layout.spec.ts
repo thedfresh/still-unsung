@@ -150,7 +150,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
   // The setlist keeps the width that its budgets below were set for: no list sits beside a show (HSA-502).
   signInAdminAtSize({ width: 1440, height: 900 });
 
-  test("shows the first row without scrolling, keeps closed rows 36 px tall, and scrolls each column on its own", async ({ page }) => {
+  test("shows the first row without scrolling, keeps closed rows 42 px tall, and scrolls each column on its own", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     const first = `Layout song 1 ${seeded.tag}, row 1, set 1`;
@@ -164,9 +164,9 @@ test.describe("the show editor's layout (HSA-349)", () => {
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(900);
 
-    // Every closed row is one line of 36 px (±2).
+    // Every closed row is one line of 42 px (±2): the 40 px of its ↑ and ↓ (HSA-528) and its border.
     const heights = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
-    for (const height of heights) expect(Math.abs(height - 36)).toBeLessThanOrEqual(2);
+    for (const height of heights) expect(Math.abs(height - 42)).toBeLessThanOrEqual(2);
 
     // The save bar holds the save; the show's facts are one group above the setlist, closed (HSA-503).
     // The old site's entry is a group inside it, not a third column (HSA-517).
@@ -210,7 +210,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
     await expect(history).toBeHidden();
   });
 
-  test("fits the setlist on the first screen: no window scroll, a pitch of 40 px, and a selected row's line kept in the column", async ({ page }) => {
+  test("fits the setlist on the first screen: no window scroll, a pitch of 42 px, and a selected row's line kept in the column", async ({ page }) => {
     const seeded = await seedLongShow();
     await page.goto(`/admin/shows/${seeded.showId}`);
     const rows = page.getByRole("article", { name: /^Layout song \d+ .*, row \d+, set 1$/ });
@@ -220,17 +220,18 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const page_ = await page.evaluate(() => ({ scroll: document.documentElement.scrollHeight, view: window.innerHeight }));
     expect(page_.scroll).toBeLessThanOrEqual(page_.view);
 
-    // The segue `>` takes no height: the row pitch is the row's own height.
+    // The segue `>` takes no height: the row pitch is the row's own height, 42 px with ↑ and ↓ on every row (HSA-528).
     const column = page.locator("[data-column='setlist']");
     const colBox = (await column.boundingBox())!;
     const boxes = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
-    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].top - boxes[i - 1].top).toBeLessThanOrEqual(40);
+    for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].top - boxes[i - 1].top).toBeLessThanOrEqual(42);
     const whole = boxes.filter((b) => b.top >= colBox.y && b.bottom <= colBox.y + colBox.height);
     // The save bar at the foot of the window (HSA-451) takes 64 px of the column's height, and "The show"
     // a line above the set. The set's header is one line: its band, lineup and notes open from its ⋯ (HSA-503).
-    expect(whole.length).toBeGreaterThanOrEqual(12);
+    // 10 rows of 42 px since every row shows ↑ and ↓ at 40 px (HSA-528); 12 rows of 36 px before.
+    expect(whole.length).toBeGreaterThanOrEqual(10);
 
-    // The closed "The show" and the set's one-line header come before row 1. The 12 whole rows
+    // The closed "The show" and the set's one-line header come before row 1. The 10 whole rows
     // above are the real limit; this bound only catches a header that grows by a line (about 40 px).
     const firstTop = boxes[0].top - colBox.y;
     expect(firstTop).toBeLessThanOrEqual(280);
@@ -429,7 +430,7 @@ test.describe("the show editor's layout (HSA-349)", () => {
 });
 
 // HSA-362: tablet landscape. Two columns, and History is a drawer (HSA-517). The tablet project has a
-// touch screen, so the drag handles are hidden and the row controls are at full strength.
+// touch screen: the row controls are at full strength, and the drag handles show (HSA-528).
 for (const size of [
   { width: 1180, height: 820 },
 ]) {
@@ -493,9 +494,9 @@ for (const size of [
       expect(list.y + list.height).toBeLessThanOrEqual(barBox.y + 1);
       expect(setlist.y + setlist.height).toBeLessThanOrEqual(barBox.y + 1);
 
-      // Touch: no drag handle; the selected row's ↑ ↓ at full strength at rest; every target of a row at least 24 px.
+      // Touch: the drag handle shows, as it drags by touch too (HSA-528); ↑ ↓ at full strength at rest; every target of a row at least 24 px.
       const first = page.getByRole("article", { name: `Layout song 1 ${seeded.tag}, row 1, set 1` });
-      await expect(first.getByTestId("drag-handle")).toBeHidden();
+      await expect(first.getByTestId("drag-handle")).toBeVisible();
       await first.getByRole("button", { name: /^Details of /, exact: false }).click();
       await expect(first.getByRole("button", { name: /^Move down/ })).toHaveCSS("color", "rgb(34, 34, 34)");
       const targets = await first.locator("button:visible, input:visible").evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => Math.min(r.width, r.height)));

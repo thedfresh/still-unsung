@@ -71,8 +71,11 @@ export function RowList({ children, onReorder, label, changes }: { children: Rea
 
 const CHANGE_WORD: Record<RowMark, string> = { new: "new", moved: "moved", changed: "changed", removed: "removed" };
 
-/** The fill of a row with an unsaved change (HSA-528): the unsaved tint. A removed row keeps its own mark. */
-export const changedRowClass = (mark: RowMark | undefined) => (mark && mark !== "removed" ? "bg-unsaved-tint" : "");
+/**
+ * The fill of a row with an unsaved change (HSA-528): the unsaved tint. The muted ink is a step
+ * darker on it, so a hint keeps a contrast of 4.5:1. A removed row keeps its own mark.
+ */
+export const changedRowClass = (mark: RowMark | undefined) => (mark && mark !== "removed" ? "bg-unsaved-tint [--color-muted:#4b5563]" : "");
 
 /** The green dot at the right of a changed row, after its word ("moved", "changed", "new"), so colour is not the only sign. */
 export function ChangeDot({ mark }: { mark: RowMark | undefined }) {
@@ -89,9 +92,13 @@ export function ChangeDot({ mark }: { mark: RowMark | undefined }) {
 export const MOVE_BUTTON =
   "inline-flex h-10 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-paper text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-ink";
 
-/** The 3 px gold line where a dragged row drops: at the top or the foot of the row it drops beside. The row is `relative`. */
-export function DropLine({ side }: { side: Side }) {
-  return <span aria-hidden="true" data-testid="drop-line" className={`pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-gold ${side === "before" ? "-top-[7px]" : "-bottom-[7px]"}`} />;
+/**
+ * The 3 px gold line where a dragged row drops: in the gap above or below the row it drops beside.
+ * The row is `relative`. `edge`: the rows touch (the setlist), so the line sits on the row's edge.
+ */
+export function DropLine({ side, edge = false }: { side: Side; edge?: boolean }) {
+  const place = edge ? (side === "before" ? "-top-[2px]" : "-bottom-[2px]") : side === "before" ? "-top-[7px]" : "-bottom-[7px]";
+  return <span aria-hidden="true" data-testid="drop-line" className={`pointer-events-none absolute inset-x-0 z-30 h-[3px] rounded-full bg-gold ${place}`} />;
 }
 
 /** The dragged row: white and raised. `liftedStyle` moves it with the pointer and tilts it. */

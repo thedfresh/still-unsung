@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { rowChanges } from "@/lib/order/row-changes";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { partWords } from "@/lib/data/wording/passages";
@@ -139,7 +140,6 @@ function PlaceRow(props: PlaceProps) {
       index={number - 1}
       count={count}
       disabled={locked}
-      change={marks.get(place.key)}
       onMove={locked ? undefined : (to) => draft.update((d) => movePlaceTo(d, version.key, place.key, to))}
       actions={actions}
       onDelete={() => draft.update((d) => removePlace(d, version.key, place.key))}
@@ -183,10 +183,13 @@ function PlaceRow(props: PlaceProps) {
 export function VersionPlaces(props: VersionProps) {
   const { draft, version, locked } = props;
   const count = version.places.length;
+  // The save renumbers every place after a move, so a place's mark says "changed" for each one. The
+  // list compares with the version as the draft read it instead: only the places that moved are green.
+  const saved = draft.base.versions.find((v) => v.key === version.key)?.places ?? [];
   return (
     <div className="flex flex-col gap-1">
       {count === 0 ? <p className={HINT_CLASS}>No places yet.</p> : null}
-      <RowList label={`Places of ${versionName(version)}`} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
+      <RowList label={`Places of ${versionName(version)}`} changes={rowChanges(saved, version.places)} onReorder={locked ? undefined : (from, to) => draft.update((d) => movePlaceTo(d, version.key, version.places[from].key, to))}>
         {version.places.map((place, i) => (
           <PlaceRow key={place.key} {...props} place={place} number={i + 1} count={count} />
         ))}
