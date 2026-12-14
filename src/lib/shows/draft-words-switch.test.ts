@@ -3,7 +3,7 @@ import { countedChanges } from "@/lib/order/row-changes";
 import { draftOfData, type DraftDoc } from "./draft";
 import { buildChanges } from "./draft-changes";
 import { liveEntries } from "./draft-lyrics";
-import { placeSwitches, setPlaceState } from "./draft-words-switch";
+import { fillFromVersion, placeSwitches, setPlaceState } from "./draft-words-switch";
 import type { EditSegment } from "./edit-types";
 import { editSegment, editShowData } from "./test-objects";
 
@@ -54,6 +54,49 @@ describe("the words-sung switch", () => {
     expect(count(base, notSung)).toBe(1);
     const back = setPlaceState(notSung, SEG, PLACES, 0, "sung");
     expect(changes(base, back)).toEqual([]);
+  });
+
+  describe("a stored portion that repeats the chorus (verse 1, chorus, verse 2, chorus)", () => {
+    const entry = (id: number, position: number, passage: typeof VERSE_1, notHeard = false) => ({ id, rev: 1, position, passage, notHeard, pageText: "", publicMark: true });
+    const rendition = { id: 70, rev: 1, description: "sings the second chorus twice", passage: CHORUS, portionEntryId: 53, change: "CHANGED", wording: "", firstKnownFrom: null, origin: null, originCertainty: "CONFIRMED", pageText: "", publicMark: true };
+    const repeated = () => open({ portion: [entry(50, 1, VERSE_1), entry(51, 2, CHORUS), entry(52, 3, VERSE_2), entry(53, 4, CHORUS, true)], renditions: [rendition] });
+    const ids = (doc: DraftDoc) => liveEntries(row(doc)).map((one) => one.id);
+    const renditionEntry = (doc: DraftDoc) => row(doc).lyrics!.renditions[0].entryKey;
+
+    it.each([
+      ["chorus 1 off, chorus 2 off, chorus 1 on, chorus 2 on", [[1, "notSung"], [3, "notSung"], [1, "sung"], [3, "notHeard"]]],
+      ["chorus 1 off, chorus 2 off, chorus 2 on, chorus 1 on", [[1, "notSung"], [3, "notSung"], [3, "notHeard"], [1, "sung"]]],
+      ["chorus 2 off, chorus 1 off, chorus 1 on, chorus 2 on", [[3, "notSung"], [1, "notSung"], [1, "sung"], [3, "notHeard"]]],
+      ["chorus 2 off, chorus 1 off, chorus 2 on, chorus 1 on", [[3, "notSung"], [1, "notSung"], [3, "notHeard"], [1, "sung"]]],
+      ["every place off, then every place on from the end", [[0, "notSung"], [1, "notSung"], [2, "notSung"], [3, "notSung"], [3, "notHeard"], [2, "sung"], [1, "sung"], [0, "sung"]]],
+    ] as const)("brings each entry back to its own place: %s", (_, steps) => {
+      const base = repeated();
+      let doc = base;
+      for (const [at, state] of steps) doc = setPlaceState(doc, SEG, PLACES, at, state);
+      expect(ids(doc)).toEqual([50, 51, 52, 53]);
+      expect(renditionEntry(doc)).toBe("pe-53");
+      expect(changes(base, doc)).toEqual([]);
+      expect(count(base, doc)).toBe(0);
+    });
+
+    it("fills in from the words version by bringing back the stored entries, so the rendition keeps its entry", () => {
+      const base = repeated();
+      let doc = base;
+      for (const at of [0, 1, 2, 3]) doc = setPlaceState(doc, SEG, PLACES, at, "notSung");
+      expect(renditionEntry(doc)).toBeNull();
+      doc = fillFromVersion(doc, SEG, PLACES);
+      expect(ids(doc)).toEqual([50, 51, 52, 53]);
+      expect(states(doc)).toEqual(["sung", "sung", "sung", "notHeard"]);
+      expect(renditionEntry(doc)).toBe("pe-53");
+      expect(changes(base, doc)).toEqual([]);
+    });
+
+    it("adds a new entry only at a place where no stored entry was taken off", () => {
+      const base = open({ portion: [entry(51, 2, CHORUS)] });
+      const off = setPlaceState(base, SEG, PLACES, 1, "notSung");
+      const filled = fillFromVersion(off, SEG, PLACES);
+      expect(liveEntries(row(filled)).map((one) => one.key)).toEqual(["pe-new1", "pe-51", "pe-new2", "pe-new3"]);
+    });
   });
 
   it("changes nothing when the portion does not follow the version's order", () => {

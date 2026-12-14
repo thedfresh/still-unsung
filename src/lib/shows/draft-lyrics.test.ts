@@ -8,7 +8,6 @@ import {
   nextPassageLabel,
   takenLabels,
   addRendition,
-  fillFromVersion,
   fillLyrics,
   liveEntries,
   lyricsOf,
@@ -27,6 +26,7 @@ import {
 import type { EditRendition, EditSegment } from "./edit-types";
 import { setWork } from "./draft-details";
 import { chipsOf } from "./setlist-row";
+import { fillFromVersion } from "./draft-words-switch";
 import { editSegment, editShowData } from "./test-objects";
 
 // HSA-372: what a row records of the words sung, in the opened row's Words & notes band. Invented data only.

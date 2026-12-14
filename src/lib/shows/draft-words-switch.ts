@@ -42,24 +42,71 @@ function withPlaces(doc: DraftDoc, segmentKey: string, placeOf: ReadonlyMap<stri
 /**
  * Set the place `at` of the words version to a state. A new entry goes in the portion after the
  * entries of the places before it. A stored entry of the passage that was taken off in this draft
- * comes back, so a full cycle of the switch leaves no change. Nothing changes when the portion does
- * not follow the version's order.
+ * comes back when it fits the place, so any order of off and on leaves no change. Nothing changes
+ * when the portion does not follow the version's order.
  */
 export function setPlaceState(doc: DraftDoc, segmentKey: string, places: readonly EditChoice[], at: number, state: PassageState): DraftDoc {
   const segment = segmentOf(doc, segmentKey);
   const switches = segment ? placeSwitches(segment, places) : null;
   const current = switches?.[at];
   if (!segment || !switches || !current || current.state === state) return doc;
-  const placeOf = new Map(switches.flatMap((one, place) => (one.entryKey === null ? [] : [[one.entryKey, place] as const])));
   if (current.entryKey !== null) {
-    const placed = withPlaces(doc, segmentKey, placeOf);
+    const placed = withPlaces(doc, segmentKey, placeOfEntries(switches));
     return state === "notSung" ? leaveOut(placed, segmentKey, current.entryKey) : setNotHeard(placed, segmentKey, current.entryKey, state === "notHeard");
   }
+  return turnOn(doc, segmentKey, segment, switches, places, at, state === "notHeard");
+}
+
+/**
+ * "Fill in from the words version", while no passage is covered: each place in order. A stored
+ * entry taken off in this draft comes back at the place it fits, with its own marks, so its
+ * renditions keep their link. A place with no such entry takes a new one.
+ */
+export function fillFromVersion(doc: DraftDoc, segmentKey: string, places: readonly EditChoice[]): DraftDoc {
+  const start = segmentOf(doc, segmentKey);
+  if (!start || liveEntries(start).length > 0) return doc;
+  return places.reduce((d, _, at) => {
+    const segment = segmentOf(d, segmentKey)!;
+    const switches = placeSwitches(segment, places);
+    return switches && switches[at].entryKey === null ? turnOn(d, segmentKey, segment, switches, places, at, null) : d;
+  }, doc);
+}
+
+/** The place each live entry covers, by its key. */
+const placeOfEntries = (switches: readonly PlaceSwitch[]): Map<string, number> =>
+  new Map(switches.flatMap((one, place) => (one.entryKey === null ? [] : [[one.entryKey, place] as const])));
+
+/**
+ * The stored entry of the place's passage that this draft took off and that fits the place: its
+ * stored position lies between the stored positions of the live entries before and after the place.
+ * Of two that fit, the one whose turn among the stored entries of its passage matches the place's
+ * turn among the places of its passage. Undefined when none fits: the place then takes a new entry.
+ */
+function removedEntryFor(segment: DraftSegment, switches: readonly PlaceSwitch[], places: readonly EditChoice[], at: number): DraftPortionEntry | undefined {
+  const all = lyricsOf(segment).portion;
+  const ref = storedPassage(places[at]).ref;
+  const positionOf = new Map(all.filter((entry) => entry.id !== null).map((entry) => [entry.key, entry.position]));
+  const positions = (some: readonly PlaceSwitch[]) => some.flatMap((one) => (one.entryKey !== null && positionOf.has(one.entryKey) ? [positionOf.get(one.entryKey)!] : []));
+  const low = Math.max(-Infinity, ...positions(switches.slice(0, at)));
+  const high = Math.min(Infinity, ...positions(switches.slice(at + 1)));
+  const fits = all.filter((entry) => entry.removed && entry.id !== null && entry.passage.ref === ref && entry.position > low && entry.position < high);
+  const ofPassage = all.filter((entry) => entry.id !== null && entry.passage.ref === ref).sort((a, b) => a.position - b.position);
+  const turn = places.slice(0, at).filter((place) => place.id === places[at].id).length;
+  return fits.find((entry) => ofPassage.indexOf(entry) === turn) ?? fits[0];
+}
+
+/**
+ * Turn on the place `at`, which has no entry: bring back the stored entry that fits it, or add a
+ * new one after the entries of the places before it. `notHeard` null keeps a stored entry's own mark.
+ */
+function turnOn(doc: DraftDoc, segmentKey: string, segment: DraftSegment, switches: readonly PlaceSwitch[], places: readonly EditChoice[], at: number, notHeard: boolean | null): DraftDoc {
   const to = switches.slice(0, at).filter((one) => one.entryKey !== null).length;
-  const notHeard = state === "notHeard";
-  const passage = storedPassage(current.place);
-  const removed = lyricsOf(segment).portion.find((entry) => entry.removed && entry.passage.ref === passage.ref);
-  const added = removed ? setNotHeard(keepEntry(doc, segmentKey, removed.key), segmentKey, removed.key, notHeard) : addEntry(doc, segmentKey, passage, notHeard);
+  const removed = removedEntryFor(segment, switches, places, at);
+  let added: DraftDoc;
+  if (removed) {
+    added = keepEntry(doc, segmentKey, removed.key);
+    if (notHeard !== null) added = setNotHeard(added, segmentKey, removed.key, notHeard);
+  } else added = addEntry(doc, segmentKey, storedPassage(places[at]), notHeard ?? false);
   const key = removed?.key ?? liveEntries(segmentOf(added, segmentKey)!).at(-1)!.key;
-  return moveEntryTo(withPlaces(added, segmentKey, new Map([...placeOf, [key, at]])), segmentKey, key, to);
+  return moveEntryTo(withPlaces(added, segmentKey, new Map([...placeOfEntries(switches), [key, at]])), segmentKey, key, to);
 }

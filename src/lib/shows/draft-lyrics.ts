@@ -183,13 +183,6 @@ export function addEntry(doc: DraftDoc, segmentKey: string, passage: LyricPassag
 export const setNotHeard = (doc: DraftDoc, segmentKey: string, entryKey: string, notHeard: boolean): DraftDoc =>
   withLyrics(doc, segmentKey, (l) => ({ ...l, portion: l.portion.map((e) => (e.key === entryKey ? { ...e, notHeard } : e)) }));
 
-/** "Fill in from the words version": each place's passage, in order, while the list is empty. */
-export function fillFromVersion(doc: DraftDoc, segmentKey: string, places: readonly EditChoice[]): DraftDoc {
-  const segment = segmentOf(doc, segmentKey);
-  if (!segment || liveEntries(segment).length > 0) return doc;
-  return places.reduce((d, place) => addEntry(d, segmentKey, storedPassage(place)), doc);
-}
-
 /** A row that counts for the labels of its work: not in a removed set, not removed. */
 const liveRows = (doc: DraftDoc): DraftSegment[] => doc.sets.filter((set) => !set.removed).flatMap((set) => set.segments).filter((row) => !row.removed);
 
