@@ -317,6 +317,21 @@ async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): P
   return out;
 }
 
+/** Why the song's "Played at N shows" leaves a row of its performance list out (HSA-535). */
+export type PerformanceTag = "private" | "fragment" | "not counted";
+
+/**
+ * The tag of a row of a song's performance list (HSA-535). The header counts shows by the rule of
+ * `workShowSpan`; the list holds every segment. `counts` is true for the one row that brings its
+ * show into the count. A row left out is "private" at a show readers do not see, "fragment" for a
+ * fragment, else "not counted" (a second play at one show, a soundcheck, a studio session).
+ */
+export function performanceTag(row: { counts: boolean; publicShow: boolean; extent: string }): PerformanceTag | null {
+  if (row.counts) return null;
+  if (!row.publicShow) return "private";
+  return row.extent === "FRAGMENT" ? "fragment" : "not counted";
+}
+
 /**
  * The song screen's "Played at N shows · first–last" (HSA-535): the shows of the work's own page,
  * the same rule as the song list's Shows column (`workPageSummaries`), with the years of the first

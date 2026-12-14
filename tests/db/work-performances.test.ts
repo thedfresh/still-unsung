@@ -99,8 +99,22 @@ describe("a song's Every performance list (HSA-535)", () => {
     const column = (await workPageSummaries(db)).get(work.id)?.timesPlayed ?? 0;
     expect(column).toBe(2);
     expect(data.playedAt).toEqual({ shows: column, first: 1980, last: 1981 });
-    // The list still shows every performance, the private show and the fragment too.
+    // The list still shows every performance, the private show and the fragment too, each tagged with why the count leaves it out.
     expect(data.performances).toHaveLength(5);
+    expect(data.performances.map((one) => one.tag)).toEqual([null, null, "not counted", "private", "fragment"]);
+    expect(data.performances.filter((one) => one.tag === null)).toHaveLength(column);
+  });
+
+  it("marks a portion out of the version's order (a repeated chorus) as order, not as squares", async () => {
+    const work = await lyricWork();
+    const { segmentIds } = await showWith(1985, 6, [{ workId: work.id }]);
+    await db.segment.update({ where: { id: segmentIds[0] }, data: { wordsVersionId: work.version } });
+    for (const [i, passageId] of [work.passages[0], work.passages[1], work.passages[1]].entries()) {
+      await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId: segmentIds[0], position: i + 1, passageId } });
+    }
+    const [row] = await workPerformances(work.id, db);
+    expect(row.squares).toBe("order");
+    expect(row.version).toEqual({ id: work.version, places: work.passages });
   });
 
   it("loads the list of a song with 150 performances in a fixed number of queries", async () => {

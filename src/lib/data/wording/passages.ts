@@ -7,6 +7,7 @@
  * uses the opening line of the version's wording when that wording is marked shown (item 88), and
  * else the passage's role in words with its number ("verse 3").
  */
+import type { PerformanceTag } from "@/lib/data/counting/plays";
 import type { PassageState } from "@/lib/data/progress/rules";
 import type { PublicPassage } from "@/lib/data/public/show-types";
 
@@ -251,6 +252,28 @@ export function passageSquaresWords(states: readonly PassageState[] | null): str
     .filter(([, count]) => count > 0)
     .map(([state, count]) => `${count} ${PASSAGE_STATE_WORDS[state].toLowerCase()}`)
     .join(", ");
+}
+
+/** The most places a performance row shows as squares (HSA-535); with more, it says "12 of 30 sung". */
+export const SQUARES_SHOWN_UP_TO = 20;
+
+/** The squares in a few words, for a row with too many to draw: "12 of 30 sung". */
+export function squaresSummaryWords(states: readonly PassageState[]): string {
+  return `${states.filter((state) => state === "sung").length} of ${states.length} sung`;
+}
+
+/** The heading of a song's performance list (HSA-535), with its row count: "Every performance · 5". */
+export const everyPerformanceWords = (rows: number): string => `Every performance · ${rows}`;
+
+/** The changed dot of a performance row whose show holds an unsaved draft (HSA-535). */
+export const UNSAVED_SHOW_WORDS = "Unsaved changes in this show";
+
+/** Why a performance row's tag, or its "order" mark, is there (HSA-535): the tooltip. */
+export function performanceTagNote(tag: PerformanceTag | "order"): string {
+  if (tag === "private") return "Not in Played at: readers do not see this show.";
+  if (tag === "fragment") return "Not in Played at: a fragment is heard, not played.";
+  if (tag === "not counted") return "Not in Played at: the count leaves it out (another row of this show, a soundcheck or a studio session).";
+  return "The passages leave the words version's order (a repeated chorus): the panel shows them as an ordered list.";
 }
 
 /** The words of a passage covered: sung, or sung but not heard. */

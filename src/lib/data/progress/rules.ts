@@ -90,16 +90,20 @@ export function placeMarks(places: ReadonlyArray<{ passageId: number }>, portion
 
 /**
  * The state of each place of the words version on one segment, in order (HSA-535): the squares of
- * a song's performance list and the switches of its segment panel both read `placeMarks`. When the
- * portion does not follow the version's order (the panel shows the ordered list), each place takes
- * its passage's state (`passageState`).
+ * a song's performance list and the switches of its segment panel both read `placeMarks`. Null
+ * when the portion does not follow the version's order (a repeated chorus): the panel shows the
+ * ordered list there, and the list's row says "order" in place of squares that may be wrong.
  */
-export function placeStates(places: ReadonlyArray<{ passageId: number }>, portion: ReadonlyArray<{ passageId: number | null; notHeard: boolean; place?: number }>): PassageState[] {
-  const marks = placeMarks(places, portion);
-  if (marks) return marks.map((mark) => mark.state);
-  const stored = portion.flatMap((entry) => (entry.passageId === null ? [] : [{ passageId: entry.passageId, notHeard: entry.notHeard }]));
-  return places.map((place) => passageState({ portion: stored }, place));
+export function placeStates(places: ReadonlyArray<{ passageId: number }>, portion: ReadonlyArray<{ passageId: number | null; notHeard: boolean; place?: number }>): PassageState[] | null {
+  return placeMarks(places, portion)?.map((mark) => mark.state) ?? null;
 }
+
+/**
+ * The squares of one row of a song's performance list (HSA-535): a state per place of the words
+ * version; "order" when the portion leaves the version's order (`placeStates` is null); null when
+ * the row names no words version.
+ */
+export type PerformanceSquares = PassageState[] | "order" | null;
 
 /** The state after this one, as the switch cycles: sung, not heard, not sung, and sung again. */
 export const nextPassageState = (state: PassageState): PassageState => PASSAGE_STATES[(PASSAGE_STATES.indexOf(state) + 1) % PASSAGE_STATES.length];
