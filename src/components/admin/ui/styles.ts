@@ -41,11 +41,13 @@ export const TOGGLE_CHIP_CLASS =
  * edge. Its heading is a tinted strip by kind of information (`CARD_HEADING_CLASS`).
  */
 export const ADMIN_CARD_CLASS = "min-w-0 overflow-hidden rounded-admin-card bg-editing shadow-soft";
-export const INNER_CARD_CLASS = "min-w-0 break-words overflow-hidden rounded-inner-card border border-hairline bg-editing px-4 pb-3.5 shadow-soft";
+// No `overflow-hidden`: a row's ⋯ menu and a "How sure" menu open below their row, past the card's lower edge (HSA-527).
+export const INNER_CARD_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing px-4 pb-3.5 shadow-soft";
 /** The ground of a panel, under its inner cards. */
 export const PANEL_GROUND_CLASS = "bg-panel";
 
-const CARD_HEADING_BASE = "-mx-4 mb-3 px-4 py-2 text-small font-bold";
+/** The strip rounds its own top corners (the card's radius less its 1 px edge), as the card does not clip it. */
+const CARD_HEADING_BASE = "-mx-4 mb-3 rounded-t-[calc(var(--radius-inner-card)-1px)] px-4 py-2 text-small font-bold";
 /** The heading strip of an inner card, one tint per kind (`KIND_ROLES` in `src/lib/colour-roles.ts`). */
 export const CARD_HEADING_CLASS = {
   played: `${CARD_HEADING_BASE} bg-kind-played-tint text-kind-played`,
