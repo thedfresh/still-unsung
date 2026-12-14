@@ -12,9 +12,9 @@ import { advance, insertAbove, pickIfTyped, removeBlankRow, rowBefore, setSegue,
 import { rowState, titleText } from "@/lib/shows/setlist-row";
 import { useEditor } from "./editor-context";
 
-/** The title box on the row's one line: 28 px tall, so a closed row is 36 px (HSA-349). */
+/** The title box on the row's one line: 28 px tall (HSA-349). A title longer than the box ends in "…" (HSA-533). */
 const TITLE_INPUT =
-  "h-7 w-full min-w-0 rounded-control border border-line bg-paper px-2 text-base font-semibold text-ink placeholder:font-normal placeholder:text-muted group-hover/row:border-muted focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted";
+  "h-7 w-full min-w-0 truncate rounded-control border border-line bg-paper px-2 text-base font-semibold text-ink placeholder:font-normal placeholder:text-muted group-hover/row:border-muted focus-visible:border-ink disabled:cursor-not-allowed disabled:bg-surface disabled:text-muted";
 
 /** The title field id of a row, so a key press can move the focus to it. */
 export const titleId = (segmentKey: string) => `title-${segmentKey}`;
@@ -155,10 +155,10 @@ export function TitleField({ setKey, segment, name }: Props) {
   }
 
   return (
-    // The box keeps room for its whole text (about 0.7 ch a letter, plus its padding). A row whose chips leave less room wraps them to a second line: the chips can drop, the title is never cut (HSA-451).
-    // Its basis is 160 px, so a short title, ↑ and ↓ (44 px each, HSA-528) share one line in the 420 px column.
-    <div className="relative min-w-0 flex-1 basis-40" style={{ minWidth: `min(100%, calc(${text.length * 0.7}ch + 1.25rem))` }}>
+    // The row's title cell (HSA-533): it gives way first, so the box takes no width of its own; the whole title is in its `title`.
+    <div className="relative min-w-0">
       <input
+        title={text || undefined}
         ref={input}
         id={titleId(segment.key)}
         role="combobox"
