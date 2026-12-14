@@ -144,6 +144,16 @@ export function countedPlayWhere({ anyKind = false }: KindOption = {}): Prisma.S
 }
 
 /**
+ * A play wherever it is: the set and segment levels of `countedPlayWhere`, at any show (item 191).
+ * The admin's "words documented" counts a segment by this rule, so a studio session or a show not
+ * yet public still shows its work left.
+ */
+export function playWhere(): Prisma.SegmentWhereInput {
+  const levels = playLevels(false);
+  return allOf(levels.segment, { set: levels.set });
+}
+
+/**
  * A counted show with a counted play: the same pieces as `countedPlayWhere`, read from the show
  * (top-down). `segment` adds a condition on the play (one work). The play index and the show list's
  * song filter read it.
