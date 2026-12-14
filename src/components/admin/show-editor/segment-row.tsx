@@ -133,7 +133,12 @@ export function SegmentRow({ setKey, segment, number }: Props) {
           <MarkWord kind={mark} />
           <ProposedWord kind={offer} />
           <CiteCount recordKey={segment.key} />
-          {selected ? <RowTail segment={segment} setKey={setKey} name={name} onCite={() => setCiting(true)} /> : null}
+          {/* In the 420 px column the tools may wrap under the title: they keep to the right, so the ⋯ menu opens inside the column. */}
+          {selected ? (
+            <span className="ml-auto flex shrink-0 items-center gap-x-1">
+              <RowTail segment={segment} setKey={setKey} name={name} onCite={() => setCiting(true)} />
+            </span>
+          ) : null}
         </div>
         {citing ? <RecordCite recordKey={segment.key} name={name} aspects={CITED_FACTS.segment} onClose={closeCite} /> : null}
         {rowState(segment) === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}

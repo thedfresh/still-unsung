@@ -102,6 +102,8 @@ test.describe("the picker line", () => {
     await query(`INSERT INTO recordings (id, "showId", "updatedAt") VALUES ($1, $2, now())`, [recordingId, showId]);
 
     await page.goto(`/admin/shows/${showId}`);
+    // Recordings is a group inside "The show", above the setlist (HSA-503).
+    await openGroup(page, "The show");
     await openGroup(page, "Recordings");
     const recordings = page.getByRole("list", { name: "Recordings" });
     const details = recordings.getByRole("button", { name: /^Details of the / });
@@ -121,6 +123,7 @@ test.describe("the picker line", () => {
     await expect(bar).toContainText("No unsaved changes");
 
     await page.reload();
+    await openGroup(page, "The show");
     await openGroup(page, "Recordings");
     const again = page.getByRole("list", { name: "Recordings" });
     await waitForHydration(again.getByRole("button", { name: /^Details of the / }));

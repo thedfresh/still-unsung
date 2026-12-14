@@ -12,6 +12,8 @@ test("the admin editor still shows probable", async ({ page, context, baseURL })
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   const seeded = await seedBill();
   await page.goto(`/admin/shows/${seeded.showId}`);
+  // The bill is a group inside "The show", above the setlist (HSA-503).
+  await openGroup(page, "The show");
   await openGroup(page, "The bill");
   await expect(page.getByRole("button", { name: `Probable, how sure: ${seeded.acts.probable}` })).toHaveAttribute("data-how-sure", "PROBABLE");
 });
