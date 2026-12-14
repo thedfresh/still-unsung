@@ -1,6 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import type { ChangeKind } from "@/lib/changes/draft-change";
+import type { RowChange } from "@/lib/order/row-changes";
+import { dropIndex, liftedStyle, usePointerDrag } from "@/components/admin/ui/pointer-drag";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
@@ -12,9 +15,13 @@ import { revealInGroup } from "@/components/admin/ui/reveal-in-group";
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
  * notes, mentions, contents, bill, lineup. A row has a line of its main fields, a one-line summary
  * that opens the row's other fields in place (one row open at a time), and one ⋯ keyboard menu:
- * Move up, Move down, the row's own actions, Cite this row, its notes, mentions and changes, Delete
- * in red. Where order matters, a drag handle and
- * Alt+↑/↓ move the row; no field holds a typed order number.
+ * the row's own actions, Cite this row, its notes, mentions and changes, Delete in red.
+ *
+ * HSA-528: where order matters, every row shows a drag handle and ↑ ↓ buttons, on every screen. The
+ * handle drags by pointer events, so a finger drags too; Alt+↑/↓ on the handle or the summary
+ * moves the row. A row that differs from the saved record (new, moved, changed) has the unsaved
+ * fill and a green dot with its word, read from the draft (`changes`). No field holds a typed
+ * order number.
  */
 
 /** The row now open in a list: one at a time. */
@@ -22,27 +29,75 @@ const OpenRow = createContext<{
   open: string | null;
   setOpen: (key: string | null) => void;
 } | null>(null);
-/**
- * The list's move, for the drag handle: from one index to another. `type` is the list's own drag
- * data type: a drop takes only a drag that started from a handle of the same list.
- */
-const Reorder = createContext<{ move: (from: number, to: number) => void; type: string } | null>(null);
 
-/** A list of rows. `onReorder` turns on the drag handle. */
-export function RowList({ children, onReorder, label }: { children: ReactNode; onReorder?: (from: number, to: number) => void; label?: string }) {
+/** How a row differs from the saved record: `rowChanges` in a record editor, the draft's marks in the show and lyric editors. */
+export type RowMark = RowChange | ChangeKind;
+
+type Side = "before" | "after";
+
+/** The list's move and its drag in progress: the dragged row's index, how far it moved, and where it drops. */
+interface ReorderState {
+  move: (from: number, to: number) => void;
+  drag: { from: number; dy: number; over: { index: number; side: Side } | null } | null;
+  setDrag: (drag: ReorderState["drag"]) => void;
+  /** The list's own rows, the dragged row left out: a drop lands only in its own list. */
+  rows: (without: number) => HTMLElement[];
+}
+const Reorder = createContext<ReorderState | null>(null);
+const Changes = createContext<ReadonlyMap<string, RowMark> | undefined>(undefined);
+
+/**
+ * A list of rows. `onReorder` turns on the drag handle. `changes` names the rows that differ from
+ * the saved record, by row key, read from the draft.
+ */
+export function RowList({ children, onReorder, label, changes }: { children: ReactNode; onReorder?: (from: number, to: number) => void; label?: string; changes?: ReadonlyMap<string, RowMark> }) {
   const [open, setOpen] = useState<string | null>(null);
-  // Drag data types are lower case; the list's ID makes the type its own.
-  const type = `application/x-list-row-${useId().replace(/[^a-z0-9]/gi, "").toLowerCase()}`;
+  const [drag, setDrag] = useState<ReorderState["drag"]>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const rows = (without: number) => [...(list.current?.querySelectorAll<HTMLElement>(":scope > li[data-row-index]") ?? [])].filter((row) => row.dataset.rowIndex !== String(without));
   return (
     <OpenRow.Provider value={{ open, setOpen }}>
-      <Reorder.Provider value={onReorder ? { move: onReorder, type } : null}>
-        <ul aria-label={label} className="flex flex-col gap-3">
-          <LabelsLeft value={false}>{children}</LabelsLeft>
-        </ul>
+      <Reorder.Provider value={onReorder ? { move: onReorder, drag, setDrag, rows } : null}>
+        <Changes.Provider value={changes}>
+          <ul ref={list} aria-label={label} className="flex flex-col gap-3">
+            <LabelsLeft value={false}>{children}</LabelsLeft>
+          </ul>
+        </Changes.Provider>
       </Reorder.Provider>
     </OpenRow.Provider>
   );
 }
+
+const CHANGE_WORD: Record<RowMark, string> = { new: "new", moved: "moved", changed: "changed", removed: "removed" };
+
+/** The fill of a row with an unsaved change (HSA-528): the unsaved tint. A removed row keeps its own mark. */
+export const changedRowClass = (mark: RowMark | undefined) => (mark && mark !== "removed" ? "bg-unsaved-tint" : "");
+
+/** The green dot at the right of a changed row, after its word ("moved", "changed", "new"), so colour is not the only sign. */
+export function ChangeDot({ mark }: { mark: RowMark | undefined }) {
+  if (!mark || mark === "removed") return null;
+  return (
+    <span data-change={mark} className="inline-flex shrink-0 items-center gap-1 text-label font-semibold text-unsaved">
+      {CHANGE_WORD[mark]}
+      <span aria-hidden="true" className="size-2 rounded-full bg-unsaved" />
+    </span>
+  );
+}
+
+/** The ↑ and ↓ buttons of an ordered row: 44 × 40 px, the size a finger needs (HSA-528). */
+export const MOVE_BUTTON =
+  "inline-flex h-10 w-11 shrink-0 items-center justify-center rounded-control border border-line bg-paper text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-ink";
+
+/** The 3 px gold line where a dragged row drops: at the top or the foot of the row it drops beside. The row is `relative`. */
+export function DropLine({ side }: { side: Side }) {
+  return <span aria-hidden="true" data-testid="drop-line" className={`pointer-events-none absolute inset-x-0 z-10 h-[3px] rounded-full bg-gold ${side === "before" ? "-top-[7px]" : "-bottom-[7px]"}`} />;
+}
+
+/** The dragged row: white and raised. `liftedStyle` moves it with the pointer and tilts it. */
+export const LIFTED_ROW = "rounded-card bg-paper shadow-raised";
+
+/** The handle a row is dragged by (⠿): 40 px high, so a finger finds it. */
+export const HANDLE = "inline-flex h-10 w-7 shrink-0 cursor-grab select-none items-center justify-center rounded-control text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-ink";
 
 interface RowProps {
   /** The row's key: the list opens one row at a time by it. */
@@ -78,14 +133,28 @@ interface RowProps {
   className?: string;
   /** A body under the row's line, a whole line wide, always shown: a set's setlist rows. */
   after?: ReactNode;
+  /** How the row differs from the saved record, when the list's `changes` does not say. */
+  change?: RowMark;
 }
 
 /** One row of a `RowList`. */
-export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after }: RowProps) {
+export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after, change }: RowProps) {
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
+  const listChanges = useContext(Changes);
+  const mark = change ?? listChanges?.get(rowKey);
   const detailsId = useId();
-  const [dragging, setDragging] = useState(false);
+  const drag = usePointerDrag({
+    disabled: disabled || !reorder,
+    rows: () => reorder?.rows(index) ?? [],
+    onStep: (step) => reorder?.setDrag(step && { from: index, dy: step.dy, over: step.over && { index: Number(step.over.element.dataset.rowIndex), side: step.over.side } }),
+    onDrop: (at) => {
+      const to = dropIndex(index, Number(at.element.dataset.rowIndex), at.side);
+      if (to !== index) reorder?.move(index, to);
+    },
+  });
+  const lifted = reorder?.drag?.from === index ? reorder.drag : null;
+  const dropSide = reorder?.drag?.over?.index === index ? reorder.drag.over.side : null;
   const summaryButton = useRef<HTMLButtonElement>(null);
   const handle = useRef<HTMLSpanElement>(null);
   const record = useEntryPanel(name, panel);
@@ -110,12 +179,8 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       if (ctx?.open === rowKey) ctx.setOpen(null);
     } else ctx?.setOpen(rowKey);
   }
-  const items: MenuItem[] = [];
-  if (onMove) {
-    if (index > 0) items.push({ label: "Move up", onSelect: () => onMove(index - 1) });
-    if (index < count - 1) items.push({ label: "Move down", onSelect: () => onMove(index + 1) });
-  }
-  items.push(...actions);
+  // Move up and Move down are the row's own ↑ ↓ buttons (HSA-528), not menu items.
+  const items: MenuItem[] = [...actions];
   if (onCite) items.push({ label: "Cite this row", onSelect: onCite });
   items.push(...record.items);
   if (onDelete && !blocked)
@@ -137,28 +202,13 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
   return (
     <li
       ref={row}
-      className={`min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${dragging ? "opacity-60" : ""} ${className}`}
+      data-row-index={index}
+      data-change={mark && mark !== "removed" ? mark : undefined}
+      className={`relative min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${mark && mark !== "removed" ? `${changedRowClass(mark)} -mx-2 rounded-control px-2 pb-1` : ""} ${lifted ? LIFTED_ROW : ""} ${className}`}
+      style={lifted ? liftedStyle(lifted.dy) : undefined}
       onKeyDown={onKey}
-      // A drop is taken only from this list's own handle: not text, a file or another list's row.
-      onDragOver={
-        reorder
-          ? (event) => {
-              if (event.dataTransfer.types.includes(reorder.type)) event.preventDefault();
-            }
-          : undefined
-      }
-      onDrop={
-        reorder
-          ? (event) => {
-              if (!event.dataTransfer.types.includes(reorder.type)) return;
-              event.preventDefault();
-              const data = event.dataTransfer.getData(reorder.type);
-              const from = data === "" ? NaN : Number(data);
-              if (Number.isInteger(from) && from >= 0 && from < count && from !== index) reorder.move(from, index);
-            }
-          : undefined
-      }
     >
+      {dropSide ? <DropLine side={dropSide} /> : null}
       {reorder ? (
         // The handle takes the focus, so Alt+↑/↓ also works on a row with no summary.
         <span
@@ -167,21 +217,26 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
           tabIndex={0}
           aria-label={`Drag ${name}`}
           title="Drag to move, or press Alt and ↑ or ↓ here"
-          draggable
-          className="cursor-grab select-none self-center rounded-control px-1 text-muted focus-visible:outline-2 focus-visible:outline-ink"
-          onDragStart={(event) => {
-            event.dataTransfer.setData(reorder.type, String(index));
-            event.dataTransfer.effectAllowed = "move";
-            setDragging(true);
-          }}
-          onDragEnd={() => setDragging(false)}
+          className={`${HANDLE} self-center`}
+          {...drag}
         >
           ⠿
         </span>
       ) : null}
       <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
+        <ChangeDot mark={mark} />
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
+        {onMove ? (
+          <>
+            <button type="button" className={MOVE_BUTTON} aria-label={`Move up ${name}`} disabled={disabled || index === 0} onClick={() => onMove(index - 1)}>
+              <span aria-hidden="true">↑</span>
+            </button>
+            <button type="button" className={MOVE_BUTTON} aria-label={`Move down ${name}`} disabled={disabled || index >= count - 1} onClick={() => onMove(index + 1)}>
+              <span aria-hidden="true">↓</span>
+            </button>
+          </>
+        ) : null}
         {items.length > 0 ? <MoreMenu name={name} items={items} disabled={disabled} buttonRef={record.button} /> : null}
       </span>
       {details ? (
