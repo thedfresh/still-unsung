@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { draftOfData } from "./draft";
 import { patchValues } from "./draft-details";
 import type { EditSegment, ShowEditData } from "./edit-types";
-import { firstPanelRow, panelRowKeys, panelSteps, panelSummaries } from "./segment-panel";
+import { LAST_ROW, lastRowHref, openingPanelRow, panelRowKeys, panelSteps, panelSummaries, stepWorkOf } from "./segment-panel";
 import { chipsOf, rowTags } from "./setlist-row";
 import { editSegmentDetails, editShowExtras } from "./test-objects";
 
@@ -40,11 +40,24 @@ describe("the segment panel's ‹ › (HSA-503)", () => {
     expect(panelSteps(doc, "seg-32", 4)).toMatchObject({ previous: null, next: null, position: 0 });
   });
 
-  it("opens at the work's first row, and at no row from the setlist", () => {
-    expect(firstPanelRow(doc, 4)).toBe("seg-31");
-    expect(firstPanelRow(doc, 6)).toBe("seg-34");
-    expect(firstPanelRow(doc, null)).toBeNull();
-    expect(firstPanelRow(doc, 99)).toBeNull();
+  it("opens at the work's first row, at its last after Previous, and at no row from the setlist", () => {
+    expect(openingPanelRow(doc, 4)).toBe("seg-31");
+    expect(openingPanelRow(doc, 4, LAST_ROW)).toBe("seg-35");
+    expect(openingPanelRow(doc, 6)).toBe("seg-34");
+    expect(openingPanelRow(doc, null)).toBeNull();
+    expect(openingPanelRow(doc, null, LAST_ROW)).toBeNull();
+    expect(openingPanelRow(doc, 99)).toBeNull();
+  });
+
+  it("steps a row of another work through the setlist, not the song's list", () => {
+    expect(stepWorkOf(doc, "seg-35", 4)).toBe(4);
+    expect(stepWorkOf(doc, "seg-32", 4)).toBeNull();
+    expect(stepWorkOf(doc, "seg-32", null)).toBeNull();
+  });
+
+  it("sends Previous to the earlier show's last row of the work, with the index's params kept", () => {
+    expect(lastRowHref("/admin/shows/3?work=4&page=2")).toBe("/admin/shows/3?work=4&page=2&row=last");
+    expect(lastRowHref("/admin/shows/3")).toBe("/admin/shows/3?row=last");
   });
 });
 

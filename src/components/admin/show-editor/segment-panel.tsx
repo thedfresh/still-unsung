@@ -11,7 +11,7 @@ import type { IndexStep, IndexSteps } from "@/lib/data/index-steps";
 import { numberSegments, type DraftDoc, type DraftSegment } from "@/lib/shows/draft";
 import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { liveSets, setOfRow } from "@/lib/shows/draft-moves";
-import { panelSteps, panelSummaries, PANEL_GROUP_IDS } from "@/lib/shows/segment-panel";
+import { lastRowHref, panelRowKeys, panelSteps, panelSummaries, PANEL_GROUP_IDS, stepWorkOf } from "@/lib/shows/segment-panel";
 import { BUTTON, useEditor } from "./editor-context";
 import { RecordFooter } from "./record-footer";
 import { useRowTools } from "./row-tools";
@@ -51,9 +51,10 @@ function Step({ word, rowKey, show, noun, onRow, onLeave }: { word: "Previous" |
     );
   }
   if (show) {
-    // The next show of the song's list opens at its first row of the song; the draft stays on the server.
+    // The next show of the song's list opens at its first row of the song, the previous show at its
+    // last, so ‹ › walk the song's rows in order; the draft stays on the server.
     return (
-      <ButtonLink href={show.href} aria-label={`${word} ${noun}: ${show.label}`} title={show.label} onClick={onLeave}>
+      <ButtonLink href={word === "Previous" ? lastRowHref(show.href) : show.href} aria-label={`${word} ${noun}: ${show.label}`} title={show.label} onClick={onLeave}>
         <span aria-hidden="true">{text}</span>
       </ButtonLink>
     );
@@ -106,14 +107,43 @@ export function SegmentPanel({ steps, onLeave }: Props) {
   const open = tools.open ? rowOf(doc, tools.open) : null;
   useWantedGroup(box, open?.segment.key ?? "");
   if (!open) {
+    // Opened from a song's performances, a show whose draft has no row of the song (it was taken
+    // off, or made a new work) still steps on to the song's other shows.
+    const noRowOfWork = tools.fromWork !== null && panelRowKeys(doc, tools.fromWork).length === 0;
     return (
       <section id={SEGMENT_PANEL_ID} aria-label="Segment details" className="flex flex-col gap-2 py-3">
         <h2 className={SMALL_HEADING}>Segment details</h2>
-        <p className={HINT_CLASS}>Pick a row of the setlist to see and edit its details.</p>
+        {noRowOfWork ? (
+          <>
+            <p className={HINT_CLASS}>This show has no row of the song now.</p>
+            <ShowSteps steps={steps} onLeave={onLeave} />
+          </>
+        ) : (
+          <p className={HINT_CLASS}>Pick a row of the setlist to see and edit its details.</p>
+        )}
       </section>
     );
   }
   return <OpenPanel box={box} {...open} steps={steps} onLeave={onLeave} />;
+}
+
+/** The song's shows before and after this one, by name, for a show with no row of the song. */
+function ShowSteps({ steps, onLeave }: Props) {
+  const links = [
+    { word: "Previous", step: steps.previous, href: steps.previous ? lastRowHref(steps.previous.href) : "" },
+    { word: "Next", step: steps.next, href: steps.next?.href ?? "" },
+  ];
+  return (
+    <nav aria-label="Performances of this song" className="flex flex-col items-start gap-2">
+      {links.map(({ word, step, href }) =>
+        step ? (
+          <ButtonLink key={word} href={href} onClick={onLeave}>
+            {word} performance: {step.label}
+          </ButtonLink>
+        ) : null,
+      )}
+    </nav>
+  );
 }
 
 function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box: RefObject<HTMLElement | null>; name: string; segment: DraftSegment; setKey: string }) {
@@ -122,8 +152,10 @@ function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box
   const set = useSetValues(setKey, segment.key);
   const read = useWorkPassages(segment.values.workId);
   const passages = read?.passages ?? null;
-  const stepsHere = panelSteps(doc, segment.key, tools.fromWork);
-  const noun = tools.fromWork === null ? "row" : "performance";
+  // A row of the song steps through the song's rows and on to its other shows; any other row, through the setlist.
+  const stepWork = stepWorkOf(doc, segment.key, tools.fromWork);
+  const stepsHere = panelSteps(doc, segment.key, stepWork);
+  const noun = stepWork === null ? "row" : "performance";
   const summaries = panelSummaries(doc, segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
   const close = () => {
     tools.openRow(null);
@@ -146,8 +178,8 @@ function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box
           {name}
         </h2>
         <nav aria-label={noun === "row" ? "Rows of this setlist" : "Performances of this song"} className="flex flex-wrap items-center gap-2">
-          <Step word="Previous" rowKey={stepsHere.previous} show={tools.fromWork === null ? null : steps.previous} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
-          <Step word="Next" rowKey={stepsHere.next} show={tools.fromWork === null ? null : steps.next} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
+          <Step word="Previous" rowKey={stepsHere.previous} show={stepWork === null ? null : steps.previous} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
+          <Step word="Next" rowKey={stepsHere.next} show={stepWork === null ? null : steps.next} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
         </nav>
       </div>
       <TheWork setKey={setKey} segment={segment} name={name} />

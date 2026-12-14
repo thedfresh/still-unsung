@@ -7,7 +7,7 @@ import type { DraftDoc } from "@/lib/shows/draft";
 import { joinWithAbove, liveSets, relocate, removeRows, removeSet, restoreRows, rowKeys, summarizeSet, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
 import { parseId } from "@/lib/ids";
 import type { PanelGroup } from "@/lib/shows/setlist-row";
-import { firstPanelRow } from "@/lib/shows/segment-panel";
+import { openingPanelRow } from "@/lib/shows/segment-panel";
 import { useEditor } from "./editor-context";
 
 /** A set delete that waits for the user's yes, because rows are in the set. */
@@ -84,12 +84,13 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
   // HSA-373: `?row=<key>` opens that row, as the lyric page's bar goes back to it. HSA-503: a show
-  // opened from a song's performances (`?work=<id>`) opens the first row of that work.
+  // opened from a song's performances (`?work=<id>`) opens the first row of that work, or its last
+  // with `?row=last` ("Previous performance").
   const query = useSearchParams();
   const fromWork = parseId(query.get("work"));
   const [opened, setOpened] = useState<string | null>(() => {
     const row = query.get("row");
-    return row !== null && ROW_KEY.test(row) ? row : firstPanelRow(doc, fromWork);
+    return row !== null && ROW_KEY.test(row) ? row : openingPanelRow(doc, fromWork, row);
   });
   const [wantedGroup, setWantedGroup] = useState<PanelGroup | null>(null);
   // Which delete each deleted row went in: rows of one delete that sit together share a strip.

@@ -38,7 +38,8 @@ async function seedSong() {
 }
 
 const name = (title: string, rowNumber: number) => new RegExp(`^${title}, row ${rowNumber}, set 1$`);
-const panel = (page: Page) => page.locator("#segment-panel");
+// After a step to another show the router may keep the old show's page, hidden: take the visible panel.
+const panel = (page: Page) => page.locator("#segment-panel").filter({ visible: true });
 
 for (const size of [
   { width: 1080, height: 810 },
@@ -130,6 +131,59 @@ for (const size of [
       await nav.getByRole("link", { name: /^Next performance: Show / }).click();
       await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.shows[1]}\\?work=${seeded.song}`));
       await expect(panel(page).getByRole("heading", { name: `${song}, row 2, set 1` })).toBeVisible();
+    });
+
+    test("Previous performance into an earlier show opens that show's last row of the song", async ({ page }) => {
+      const seeded = await seedSong();
+      const song = `Panel song ${seeded.tag}`;
+      await page.goto(`/admin/shows/${seeded.shows[1]}?work=${seeded.song}`);
+      await expect(panel(page).getByRole("heading", { name: `${song}, row 2, set 1` })).toBeVisible();
+      const nav = panel(page).getByRole("navigation", { name: "Performances of this song" });
+      const previous = nav.getByRole("link", { name: /^Previous performance: Show / });
+      await waitForHydration(previous);
+      await previous.click();
+      await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.shows[0]}\\?work=${seeded.song}.*row=last`));
+      // The earlier show plays the song twice: the panel opens on the reprise, row 3.
+      await expect(panel(page).getByRole("heading", { name: `${song}, row 3, set 1` })).toBeVisible();
+      await expect(panel(page)).toContainText("Performance 2 of 2 in this show");
+    });
+
+    test("a row of another song, picked from the setlist, steps through the setlist, not to other shows", async ({ page }) => {
+      const seeded = await seedSong();
+      const song = `Panel song ${seeded.tag}`;
+      const other = `Other song ${seeded.tag}`;
+      await page.goto(`/admin/shows/${seeded.shows[1]}?work=${seeded.song}`);
+      await expect(panel(page).getByRole("heading", { name: `${song}, row 2, set 1` })).toBeVisible();
+      const details = page.getByRole("button", { name: `Details of ${other}, row 1, set 1`, exact: true });
+      await waitForHydration(details);
+      await details.click();
+      await expect(panel(page).getByRole("heading", { name: `${other}, row 1, set 1` })).toBeVisible();
+      await expect(panel(page).getByRole("navigation", { name: "Performances of this song" })).toHaveCount(0);
+      const nav = panel(page).getByRole("navigation", { name: "Rows of this setlist" });
+      await expect(nav.getByRole("link")).toHaveCount(0);
+      await nav.getByRole("button", { name: `Next row: ${song}, row 2, set 1` }).click();
+      await expect(panel(page).getByRole("heading", { name: `${song}, row 2, set 1` })).toBeVisible();
+      await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.shows[1]}\\?`));
+    });
+
+    test("a show with no row of the song in the draft still links to the song's other show", async ({ page }) => {
+      const seeded = await seedSong();
+      const song = `Panel song ${seeded.tag}`;
+      await page.goto(`/admin/shows/${seeded.shows[1]}?work=${seeded.song}`);
+      await expect(panel(page).getByRole("heading", { name: `${song}, row 2, set 1` })).toBeVisible();
+      // Take the song's row off in the draft.
+      const songRow = page.getByRole("article", { name: name(song, 2) });
+      const more = songRow.getByRole("button", { name: /^More for / });
+      await waitForHydration(more);
+      await more.click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      await expect(panel(page)).toContainText("This show has no row of the song now.");
+      const previous = panel(page).getByRole("link", { name: /^Previous performance: Show / });
+      await expect(previous).toBeVisible();
+      await expectCleanPage(page);
+      await previous.click();
+      await expect(page).toHaveURL(new RegExp(`/admin/shows/${seeded.shows[0]}\\?`));
+      await expect(panel(page).getByRole("heading", { name: `${song}, row 3, set 1` })).toBeVisible();
     });
   });
 }

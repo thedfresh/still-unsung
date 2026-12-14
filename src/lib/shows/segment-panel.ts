@@ -43,9 +43,34 @@ export function panelSteps(doc: DraftDoc, key: string, workId: number | null): P
   return { previous: keys[at - 1] ?? null, next: keys[at + 1] ?? null, position: at + 1, count: keys.length };
 }
 
-/** The row the panel opens with: the `row` the address names, else the first row of the work a song's performances name. */
-export function firstPanelRow(doc: DraftDoc, workId: number | null): string | null {
-  return workId === null ? null : (panelRowKeys(doc, workId)[0] ?? null);
+/**
+ * The work whose rows the panel's ‹ › step through for the open row: the song the show was opened
+ * from, when the row is one of its rows; else null, and ‹ › step through the whole setlist. So a
+ * row of another work, picked in the setlist, never steps to another show.
+ */
+export function stepWorkOf(doc: DraftDoc, key: string, fromWork: number | null): number | null {
+  return fromWork !== null && panelRowKeys(doc, fromWork).includes(key) ? fromWork : null;
+}
+
+/** `?row=last`: the show was opened by "Previous performance", so it opens at its last row of the work. */
+export const LAST_ROW = "last";
+
+/** The address of a show opened by "Previous performance": the same, at the show's last row of the work. */
+export function lastRowHref(href: string): string {
+  const [path, query = ""] = href.split("?");
+  const params = new URLSearchParams(query);
+  params.set("row", LAST_ROW);
+  return `${path}?${params.toString()}`;
+}
+
+/**
+ * The row the panel opens with, when the address names no row of its own: from a song's
+ * performances, the show's first row of the work, or its last when `row` is `last`; else none.
+ */
+export function openingPanelRow(doc: DraftDoc, workId: number | null, row: string | null = null): string | null {
+  if (workId === null) return null;
+  const keys = panelRowKeys(doc, workId);
+  return (row === LAST_ROW ? keys.at(-1) : keys[0]) ?? null;
 }
 
 /** "Words sung": the words version, the passages covered, the variants ticked, the renditions and the words as heard. */
