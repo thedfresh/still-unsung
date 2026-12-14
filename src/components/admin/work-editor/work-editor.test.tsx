@@ -134,6 +134,7 @@ describe("the groups of a work (HSA-517)", () => {
       "Credits",
       "Default singers",
       "Appears on",
+      "Every performance",
       "Page text and visibility",
       "Notes and mentions",
       "Outside IDs",
