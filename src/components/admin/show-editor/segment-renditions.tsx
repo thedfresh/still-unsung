@@ -113,7 +113,7 @@ function RenditionRow({ segment, rendition, number, count, passages, where }: Om
 }
 
 /**
- * "Renditions: changes in this performance only" (HSA-372). A description is needed, and is
+ * "This show only": the renditions, changes in this performance only (HSA-372, HSA-534). A description is needed, and is
  * enough; the passage, how and the words as sung can follow from the tape.
  */
 export function Renditions({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
@@ -121,7 +121,7 @@ export function Renditions({ segment, name, passages }: { segment: DraftSegment;
   const renditions = lyricsOf(segment).renditions;
   return (
     <section aria-label={`Renditions on ${name}`} className="flex flex-col gap-1">
-      <h4 className="text-small font-semibold">Renditions: changes in this performance only</h4>
+      <h4 className="text-small font-semibold text-kind-words">This show only</h4>
       <RowList label={`Renditions on ${name}`}>
         {renditions.map((rendition, i) => (
           <RenditionRow key={rendition.key} segment={segment} rendition={rendition} number={i + 1} count={renditions.length} passages={passages} where={name} />

@@ -14,6 +14,11 @@ export const edge = {
   keep: vi.fn(async () => ({ ok: true })),
   search: vi.fn(async () => ({ ok: true, data: [] })),
   checkUndo: vi.fn(async () => ({ ok: true, data: [] })),
+  // The show editor's segment panel reads the versions and passages of a row's work (HSA-533), and
+  // the variants and places of its words version (HSA-534). Not read unless a test answers.
+  workVersions: vi.fn<(input: { workIds: number[] }) => Promise<unknown>>(async () => ({ ok: true, data: [] })),
+  workPassages: vi.fn<(input: { workId: number }) => Promise<unknown>>(async () => ({ ok: false, error: { message: "Not read in a component test." } })),
+  versionLyrics: vi.fn<(input: { versionId: number }) => Promise<unknown>>(async () => ({ ok: false, error: { message: "Not read in a component test." } })),
 };
 
 vi.mock("@/app/admin/save-action", () => ({
@@ -25,12 +30,14 @@ vi.mock("@/app/admin/save-action", () => ({
 vi.mock("@/app/admin/draft-action", () => ({ saveDraftAction: () => edge.keep(), discardDraftAction: () => edge.keep() }));
 vi.mock("@/app/admin/picker-action", () => ({
   searchPickerAction: () => edge.search(),
-  // The show editor's segment panel reads the versions and passages of a row's work (HSA-533).
-  workVersionsAction: async () => ({ ok: true, data: [] }),
-  workPassagesAction: async () => ({ ok: false, error: { message: "Not read in a component test." } }),
-  versionVariantsAction: async () => ({ ok: false, error: { message: "Not read in a component test." } }),
+  workVersionsAction: (input: { workIds: number[] }) => edge.workVersions(input),
+  workPassagesAction: (input: { workId: number }) => edge.workPassages(input),
+  versionVariantsAction: (input: { versionId: number }) => edge.versionLyrics(input),
 }));
 vi.mock("@/app/admin/(frame)/changes/undo-action", () => ({ checkUndoAction: () => edge.checkUndo() }));
 
 // The record header's "Back to <list>" reads the address: a record of the Songs index, with a search.
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/admin/works/12", useSearchParams: () => new URLSearchParams("q=invented") }));
+// A test may set `address.query` (a show opened from a song's performances: "work=4"); `resetAddress` puts it back.
+export const address = { query: "q=invented" };
+export const resetAddress = () => void (address.query = "q=invented");
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/admin/works/12", useSearchParams: () => new URLSearchParams(address.query) }));

@@ -95,6 +95,12 @@ export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEdit
   };
 }
 
+/** The show editor's data of an invented show played by "Invented Band", with one set of these rows (set 20). The test gives the status. */
+export function editShowOfRows(status: ShowEditData["status"], segments: EditSegment[]): ShowEditData {
+  const set = { id: 20, rev: 1, position: 1, setTypeId: 1, setTypeName: "Set", band: null, incompleteReasonId: null, pageText: "", publicMark: true, lineup: [], segments };
+  return editShowData({ status, band: { id: 5, label: "Invented Band" }, sets: [set] });
+}
+
 /** The show editor's data of an invented show 1 on 1980-01-02: no place, band, bill, lineup or set unless given. The test gives the status. */
 export function editShowData(over: Partial<ShowEditData> & Pick<ShowEditData, "status">): ShowEditData {
   return {

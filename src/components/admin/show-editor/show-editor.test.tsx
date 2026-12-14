@@ -1,8 +1,8 @@
 import "@/components/admin/editor-edge-mocks";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { editSegment, editShowData } from "@/lib/shows/test-objects";
-import { ShowEditor } from "./show-editor";
+import { editSegment, editShowOfRows } from "@/lib/shows/test-objects";
+import { countLine, openShow, rowOf } from "./show-editor-screen";
 
 // HSA-533: the show in the record shell. The setlist sits in the list card, one line a row, with
 // a segue switch at each row's end; the panel shows "About this show" as six cards, or the
@@ -18,36 +18,16 @@ beforeAll(() => {
 
 const LONG = "An Invented Song With A Title Far Too Long For Any Row Of The Setlist To Hold";
 
-const show = () =>
-  editShowData({
-    status: "TOOK_PLACE",
-    band: { id: 5, label: "Invented Band" },
-    sets: [
-      {
-        id: 20,
-        rev: 1,
-        position: 1,
-        setTypeId: 1,
-        setTypeName: "Set",
-        band: null,
-        incompleteReasonId: null,
-        pageText: "",
-        publicMark: true,
-        lineup: [],
-        segments: [
-          editSegment({ id: 30, sortKey: "a", number: "1", workId: 4, workTitle: "Song" }),
-          editSegment({ id: 31, sortKey: "b", number: "2", workId: 5, workTitle: LONG }),
-          editSegment({ id: 32, sortKey: "c", number: "3", workId: 6, workTitle: "Other Song" }),
-        ],
-      },
-    ],
-  });
+const open = () =>
+  openShow(
+    editShowOfRows("TOOK_PLACE", [
+      editSegment({ id: 30, sortKey: "a", number: "1", workId: 4, workTitle: "Song" }),
+      editSegment({ id: 31, sortKey: "b", number: "2", workId: 5, workTitle: LONG }),
+      editSegment({ id: 32, sortKey: "c", number: "3", workId: 6, workTitle: "Other Song" }),
+    ]),
+  );
 
-const open = () => render(<ShowEditor show={show()} recent={[]} kept={null} stored={<p>Stored facts</p>} />);
-
-const rowOf = (name: string) => screen.getByRole("article", { name });
 const lineOf = (name: string) => rowOf(name).querySelector<HTMLElement>("[data-row-line]")!;
-const countLine = () => (document.querySelector("#record-panel [role='region'] p.whitespace-nowrap")?.textContent ?? "").replace(/\s+/g, " ").trim();
 const ROW_1 = "Song, row 1, set 1";
 const ROW_2 = `${LONG}, row 2, set 1`;
 const ROW_3 = "Other Song, row 3, set 1";
@@ -93,7 +73,7 @@ describe("the setlist in the list card", () => {
     open();
     fireEvent.click(rowOf(ROW_3));
     expect(rowOf(ROW_3).getAttribute("aria-current")).toBe("true");
-    expect(document.getElementById("segment-panel-title")?.textContent).toBe(ROW_3);
+    expect(document.getElementById("segment-panel-title")?.textContent).toBe("Other Song");
     expect(screen.queryByRole("heading", { name: "When and where" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /About this show/ }));
     expect(document.getElementById("segment-panel-title")).toBeNull();

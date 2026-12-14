@@ -10,7 +10,7 @@ import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { segmentNameWords } from "@/lib/data/wording";
 import { liveSets } from "@/lib/shows/draft-moves";
 import { chooseNewWork, chooseTalk, chooseUnknownSong } from "@/lib/shows/draft-rows";
-import { rowState, rowTags } from "@/lib/shows/setlist-row";
+import { rowMark, rowState, rowTags } from "@/lib/shows/setlist-row";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { RecordCite } from "./cite";
 import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
@@ -96,7 +96,8 @@ export function SegmentRow({ setKey, segment, number }: Props) {
     setCiting(false);
     requestAnimationFrame(() => article.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus());
   };
-  const mark = marks.get(segment.key);
+  // A change to the row's words sung marks the row too (HSA-534).
+  const mark = rowMark(segment, marks, "changed");
   // The row the user moved says "moved"; the rows it only shifted have no mark (HSA-528).
   const shown = mark === "changed" && onlyMoved.has(segment.key) ? "moved" : mark;
   const offer = proposed.marks.get(segment.key);

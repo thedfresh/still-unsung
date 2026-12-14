@@ -25,7 +25,8 @@ import { addMention, addNote, patchMention, patchNote, removeMention, removeNote
 import { addCitation, citedByOfEvidence, removeCitation, type CitedBy } from "@/lib/citations/cite";
 import { dryRunUndo, undoAsAdmin } from "@/lib/data/changes/undo";
 import { BLANK_SEGMENT, type ShowDraft } from "@/lib/shows/edit-edits";
-import { addNewPassage, addRendition, fillFromVersion, leaveOut, liveEntries, lyricsOf, moveEntry, patchRendition, removeRendition, tickVariant } from "@/lib/shows/draft-lyrics";
+import { addNewPassage, addRendition, leaveOut, liveEntries, lyricsOf, moveEntry, patchRendition, removeRendition, tickVariant } from "@/lib/shows/draft-lyrics";
+import { fillFromVersion } from "@/lib/shows/draft-words-switch";
 import { resetDatabase } from "../support/reset-database";
 import { showTypeId } from "../support/show-builder";
 

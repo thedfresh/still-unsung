@@ -2,16 +2,15 @@
 
 import { useId } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
-import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
+import { Line, LineHint } from "@/components/admin/ui/compact";
 import { CheckField } from "@/components/admin/record-editor/controls";
-import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS } from "@/components/admin/ui/styles";
+import { COMPACT_TEXTAREA_CLASS } from "@/components/admin/ui/styles";
 import type { DraftSegment } from "@/lib/shows/draft";
-import { patchValues, setDelivery, setSpeaker } from "@/lib/shows/draft-details";
-import { isTalk, SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
+import { patchValues, setSpeaker } from "@/lib/shows/draft-details";
+import { SUMMARY_LIMIT, type SegmentDraft } from "@/lib/shows/edit-edits";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import { Cite } from "./cite";
 import { useEditor, useNewPerson } from "./editor-context";
-import { deliveryChoices, EXTENT } from "./segment-fields";
 
 /** What each section of the opened row takes. */
 export interface DetailProps {
@@ -60,64 +59,6 @@ export function SpokenBy({ setKey, segment, name }: DetailProps) {
   );
 }
 
-const JOIN = [
-  ["STOPS", "It stops"],
-  ["RUNS_INTO", "It runs into the next row (segue)"],
-] as const;
-
-/**
- * How it was played, one line each: the delivery, the extent, the join to the next row (button
- * rows), the cuts and gaps, and how sure it was played with the portion note. Talk has no extent
- * or portion.
- */
-export function HowItWasPlayed({ setKey, segment, name }: DetailProps) {
-  const { update, pending } = useEditor();
-  const values = segment.values;
-  const set = useSetValues(setKey, segment.key);
-  const talk = isTalk(values, segment.newWork);
-  const cutsId = useId();
-  return (
-    <section aria-label={`How ${name} was played`} className="flex flex-col gap-1">
-      <Segmented label="Delivery" options={deliveryChoices(segment.workDefaultDelivery)} value={values.delivery} disabled={pending} onChange={(v) => update((d) => setDelivery(d, setKey, segment.key, v))} />
-      {talk ? null : <Segmented label="Extent" options={EXTENT} value={values.extent} disabled={pending} onChange={(v) => set({ extent: v })} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_EXTENT" />} />}
-      <Segmented
-        disabled={pending}
-        label="After this row"
-        options={JOIN}
-        value={values.joinsNext ? "RUNS_INTO" : "STOPS"}
-        onChange={(v) => set({ joinsNext: v === "RUNS_INTO" })}
-        after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_JOIN" />}
-      />
-      <div role="group" aria-labelledby={cutsId}>
-        <Line label="Cuts and gaps" labelId={cutsId}>
-          <Check label="Cut at the start" checked={values.cutAtStart} onChange={(on) => set({ cutAtStart: on })} />
-          <Check label="Cut at the end" checked={values.cutAtEnd} onChange={(on) => set({ cutAtEnd: on })} />
-          <Check label="The recording has gaps" checked={values.hasGaps} onChange={(on) => set({ hasGaps: on })} />
-          <Cite recordKey={segment.key} name={name} aspect="SEGMENT_CUT_MARKS" />
-        </Line>
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <HowSure fact="it was played" value={values.playedCertainty} onChange={(v) => set({ playedCertainty: v })} />
-        {/* The mark sits in the wrapping line, so its form opens on a line of its own, not squeezed beside the choice. */}
-        <Cite recordKey={segment.key} name={name} aspect="SEGMENT_PLAYED" />
-        {talk ? null : <PortionNote value={values.portionNote} onChange={(portionNote) => set({ portionNote })} />}
-      </div>
-    </section>
-  );
-}
-
-/** The portion note: its label, then a box that fills the rest of the line. */
-function PortionNote({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const id = useId();
-  return (
-    <span className="flex min-w-0 flex-1 basis-80 items-center gap-2">
-      <label htmlFor={id} className="text-small font-semibold text-body">
-        Portion note (for example, last verse only)
-      </label>
-      <input id={id} value={value} onChange={(e) => onChange(e.target.value)} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />
-    </span>
-  );
-}
 
 /** Who transcribed the words: a stored person, or a new one the save makes first. */
 function TranscribedBy({ value, onChange }: { value: SegmentDraft["transcribedBy"]; onChange: (person: SegmentDraft["transcribedBy"]) => void }) {

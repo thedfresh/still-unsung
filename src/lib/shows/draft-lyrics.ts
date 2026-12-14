@@ -33,6 +33,8 @@ export interface DraftPortionEntry extends Partial<PanelFields> {
   passage: LyricPassage;
   /** Item 190: sung, but the recording does not let you hear it. A draft kept before HSA-529 has none: heard. */
   notHeard?: boolean;
+  /** HSA-534: the place of the words version the words-sung switch set it at, in this draft only. The save keeps only the order. */
+  place?: number;
   /** A stored entry the curator removed: the passage was left out. It stays in the list until the draft saves. */
   removed: boolean;
 }
@@ -180,13 +182,6 @@ export function addEntry(doc: DraftDoc, segmentKey: string, passage: LyricPassag
 /** Mark a passage covered as not heard (item 190), or as heard again. */
 export const setNotHeard = (doc: DraftDoc, segmentKey: string, entryKey: string, notHeard: boolean): DraftDoc =>
   withLyrics(doc, segmentKey, (l) => ({ ...l, portion: l.portion.map((e) => (e.key === entryKey ? { ...e, notHeard } : e)) }));
-
-/** "Fill in from the words version": each place's passage, in order, while the list is empty. */
-export function fillFromVersion(doc: DraftDoc, segmentKey: string, places: readonly EditChoice[]): DraftDoc {
-  const segment = segmentOf(doc, segmentKey);
-  if (!segment || liveEntries(segment).length > 0) return doc;
-  return places.reduce((d, place) => addEntry(d, segmentKey, storedPassage(place)), doc);
-}
 
 /** A row that counts for the labels of its work: not in a removed set, not removed. */
 const liveRows = (doc: DraftDoc): DraftSegment[] => doc.sets.filter((set) => !set.removed).flatMap((set) => set.segments).filter((row) => !row.removed);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { Line } from "@/components/admin/ui/compact";
 import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -77,24 +77,36 @@ export function TheWork({ setKey, segment, name }: DetailProps) {
   );
 }
 
-/** Where the words and tune come from, and the versions of the words and the tune, at the top of "Words sung". */
-export function WordsSources({ setKey, segment, name, children }: DetailProps & { children?: ReactNode }) {
+/**
+ * The version of the words, in the "Words sung" card's strip (HSA-534). A row ticks only variants
+ * of its words version (HSA-372), so the version waits until the ticks come off.
+ */
+export function WordsVersion({ setKey, segment, name }: DetailProps) {
   const { fail } = useEditor();
   const values = segment.values;
   const set = useSetValues(setKey, segment.key);
-  // HSA-372: a row ticks only variants of its words version, so the version waits until the ticks come off.
   const locked = wordsVersionLocked(segment);
-  const setVersions = (patch: Partial<SegmentDraft>) => {
+  const setVersion = (patch: Partial<SegmentDraft>) => {
     if (locked && patch.wordsVersion !== undefined && patch.wordsVersion?.id !== values.wordsVersion?.id) return fail(WORDS_VERSION_LOCKED);
     set(patch);
   };
   return (
+    <span className="flex min-w-0 flex-col gap-1 font-normal text-ink">
+      <VersionChoices only="WORDS" segment={segment} onChange={setVersion} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_VERSION" context="words from, tune from, versions" />} />
+      {locked ? <span className={HINT_CLASS}>{WORDS_VERSION_LOCKED}</span> : null}
+    </span>
+  );
+}
+
+/** Where the words and tune come from, and the version of the tune: the work's facts in "How it was played" (HSA-534). */
+export function WordsSources({ setKey, segment, name }: DetailProps) {
+  const values = segment.values;
+  const set = useSetValues(setKey, segment.key);
+  return (
     <section aria-label={`What ${name} is`} className="flex flex-col gap-1">
       <SourceWork label="Words from" value={values.wordsFrom} certainty={values.wordsFromCertainty} onPick={(work) => set(work ? { wordsFrom: work } : { wordsFrom: null, wordsFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ wordsFromCertainty: v })} />
       <SourceWork label="Tune from" value={values.tuneFrom} certainty={values.tuneFromCertainty} onPick={(work) => set(work ? { tuneFrom: work } : { tuneFrom: null, tuneFromCertainty: "CONFIRMED" })} onCertainty={(v) => set({ tuneFromCertainty: v })} />
-      <VersionChoices segment={segment} onChange={setVersions} after={<Cite recordKey={segment.key} name={name} aspect="SEGMENT_VERSION" context="words from, tune from, versions" />} />
-      {locked ? <p className={HINT_CLASS}>{WORDS_VERSION_LOCKED}</p> : null}
-      {children}
+      <VersionChoices only="TUNE" segment={segment} onChange={set} />
     </section>
   );
 }

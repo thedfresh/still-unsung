@@ -26,9 +26,10 @@ function choicesOf(versions: EditVersion[], of: string, picked: EditChoice | nul
 /**
  * The version of the words and of the tune (items 26, 60), each on the picker line (HSA-513):
  * none picked means not determined. The choices are the versions of the row's works, read when the works change.
- * `after` ends the line (the cite mark).
+ * `after` ends the line (the cite mark). `only` shows one of the two (HSA-534: the words version
+ * sits in the "Words sung" card's strip, the tune version in "How it was played").
  */
-export function VersionChoices({ segment, onChange, after }: { segment: DraftSegment; onChange: (patch: Partial<SegmentDraft>) => void; after?: ReactNode }) {
+export function VersionChoices({ segment, onChange, after, only }: { segment: DraftSegment; onChange: (patch: Partial<SegmentDraft>) => void; after?: ReactNode; only?: "WORDS" | "TUNE" }) {
   const works = worksOf(segment);
   const ids = works.map((work) => work.id);
   const idsKey = ids.join(",");
@@ -52,10 +53,12 @@ export function VersionChoices({ segment, onChange, after }: { segment: DraftSeg
   // A version picked before stays a choice, so the list never drops the stored value.
   const known = [...versions, ...[wordsVersion, tuneVersion].flatMap((v) => (v ? [{ id: v.id, workId: 0, label: v.label, versionOf: "" }] : []))];
   // No "+ New" on either: the show draft cannot make a version; the work's lyric page makes one.
+  const words = <ChoicePicker label="Version of the words" word="words version" value={wordsVersion ? String(wordsVersion.id) : null} choices={choicesOf(versions, "WORDS", wordsVersion, works)} emptyText="Not determined" onPick={(v) => onChange({ wordsVersion: pick(known, v) })} after={only === "WORDS" ? after : undefined} />;
+  const tune = <ChoicePicker label="Version of the tune" word="tune version" value={tuneVersion ? String(tuneVersion.id) : null} choices={choicesOf(versions, "TUNE", tuneVersion, works)} emptyText="Not determined" onPick={(v) => onChange({ tuneVersion: pick(known, v) })} after={only === "WORDS" ? undefined : after} />;
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <ChoicePicker label="Version of the words" word="words version" value={wordsVersion ? String(wordsVersion.id) : null} choices={choicesOf(versions, "WORDS", wordsVersion, works)} emptyText="Not determined" onPick={(v) => onChange({ wordsVersion: pick(known, v) })} />
-      <ChoicePicker label="Version of the tune" word="tune version" value={tuneVersion ? String(tuneVersion.id) : null} choices={choicesOf(versions, "TUNE", tuneVersion, works)} emptyText="Not determined" onPick={(v) => onChange({ tuneVersion: pick(known, v) })} after={after} />
+      {only === "TUNE" ? null : words}
+      {only === "WORDS" ? null : tune}
     </div>
   );
 }
