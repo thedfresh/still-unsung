@@ -66,8 +66,9 @@ jobs:
           other=$(echo "$files" | grep -v -E '(\.md$|^docs/|^LICENSE$)' | grep -v '^$' || true)
           if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
           if [ "$EVENT" = pull_request ]; then
-            # A pull request runs Playwright only for page content (see the top of this file).
-            app=$(echo "$other" | grep -v -E '\.test\.(ts|tsx|mjs)$' | grep -E '^src/(app|components)/|\.(tsx|css)$|^public/|^tests/e2e/' || true)
+            # A pull request runs Playwright only for page content (see the top of this file), the
+            # Playwright config, or the CI setup that runs it.
+            app=$(echo "$other" | grep -v -E '\.test\.(ts|tsx|mjs)$' | grep -E '^src/(app|components)/|\.(tsx|css)$|^public/|^tests/e2e/|^playwright\.config\.ts$|^\.github/workflows/ci\.yml$|^\.github/actions/' || true)
           else
             # main: every change but docs.
             app="$other"
@@ -80,11 +81,8 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
-    # Playwright's image already has Node 26, Chromium and its system libraries, so a run never
-    # waits on Ubuntu's package servers. Keep the tag in step with @playwright/test.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-      options: --init --ipc=host
+    # No container image: the jobs run on the plain runner. Node comes from setup-node, and the
+    # Playwright jobs install Chromium only, cached per Playwright version (HSA-542).
     defaults:
       run:
         shell: bash
@@ -101,12 +99,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+        ports:
+          - 5432:5432
     env:
       # Throwaway database that exists only for this run. Not a secret.
-      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      DATABASE_URL: postgresql://still_unsung:still_unsung@localhost:5432/still_unsung_test
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+        timeout-minutes: 3
 
       - name: Set up the app
         uses: ./.github/actions/setup
@@ -140,9 +146,6 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-      options: --init --ipc=host
     defaults:
       run:
         shell: bash
@@ -158,11 +161,19 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+        ports:
+          - 5432:5432
     env:
-      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      DATABASE_URL: postgresql://still_unsung:still_unsung@localhost:5432/still_unsung_test
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+        timeout-minutes: 3
 
       - name: Set up the app
         uses: ./.github/actions/setup
@@ -192,15 +203,13 @@ jobs:
     # off, add `false &&` here and set E2E_ON=false in the "Build and test" job.
     if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A normal job takes about 4 minutes. 10 fails a stalled runner fast (HSA-542).
+    timeout-minutes: 10
     strategy:
       # Every width reports, even when one fails.
       fail-fast: false
       matrix:
         width: [phone, tablet, desktop]
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.0-noble
-      options: --init --ipc=host
     defaults:
       run:
         shell: bash
@@ -216,11 +225,19 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+        ports:
+          - 5432:5432
     env:
-      DATABASE_URL: postgresql://still_unsung:still_unsung@postgres:5432/still_unsung_test
+      DATABASE_URL: postgresql://still_unsung:still_unsung@localhost:5432/still_unsung_test
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+        timeout-minutes: 3
 
       - name: Set up the app
         uses: ./.github/actions/setup
@@ -238,6 +255,59 @@ jobs:
       # The tests start `next start` on this build (playwright.config.ts), so nothing builds again.
       - name: Unpack the build
         run: tar -xzf release.tgz .next && rm release.tgz
+
+      # Chromium only, no --with-deps: the runner already has Chrome's system libraries, and
+      # --with-deps waits on Ubuntu's package servers (HSA-24). Cached per Playwright version.
+      - name: Find the Playwright version
+        id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Chromium
+        id: chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+        timeout-minutes: 3
+
+      # The layout tests measure text, so CI pins its sans-serif font: Liberation Sans (Arial's
+      # widths), near the iPad's San Francisco. The runner's default, DejaVu Sans, is much wider;
+      # the old Playwright image fell back to a Chinese font. From the font's GitHub release, not
+      # Ubuntu's package servers; cached.
+      - name: Restore the test font
+        id: font
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/fonts/liberation
+          key: font-liberation-2.1.5
+
+      - name: Download the test font
+        if: steps.font.outputs.cache-hit != 'true'
+        timeout-minutes: 2
+        run: |
+          mkdir -p ~/.local/share/fonts/liberation
+          curl -fsSL --retry 3 https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz \
+            | tar -xz --strip-components=1 -C ~/.local/share/fonts/liberation --wildcards '*.ttf'
+
+      - name: Make Liberation Sans the default sans-serif font
+        run: |
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="same"><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>
+            <alias binding="same"><family>system-ui</family><prefer><family>Liberation Sans</family></prefer></alias>
+            <alias binding="same"><family>serif</family><prefer><family>Liberation Serif</family></prefer></alias>
+            <alias binding="same"><family>monospace</family><prefer><family>Liberation Mono</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f >/dev/null
+          echo "sans-serif: $(fc-match sans-serif)"; echo "system-ui: $(fc-match system-ui)"
 
       - name: Playwright and accessibility tests (${{ matrix.width }})
         run: npm run test:e2e -- --project=${{ matrix.width }}
