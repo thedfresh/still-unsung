@@ -48,13 +48,17 @@ const TONE: Record<IndexTag["tone"], string> = {
   notpublic: "border-notpublic bg-notpublic-tint text-notpublic",
 };
 
-/** The tags of a row: what differs from the usual record, in words and in its state colour. */
-export function IndexTags({ tags }: { tags: readonly IndexTag[] }) {
+/**
+ * The tags of a row: what differs from the usual record, in words and in its state colour. With
+ * `fit`, the tags stay on one line in the room they get: each tag shrinks and ends in "…", and
+ * keeps its full words in its title (the Shows grid, HSA-530).
+ */
+export function IndexTags({ tags, fit = false }: { tags: readonly IndexTag[]; fit?: boolean }) {
   if (tags.length === 0) return null;
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className={fit ? "flex min-w-0 gap-1 overflow-hidden" : "flex flex-wrap gap-1"}>
       {tags.map((tag) => (
-        <span key={tag.word} className={`rounded-pill border px-2 text-small font-semibold ${TONE[tag.tone]}`}>
+        <span key={tag.word} title={fit ? tag.word : undefined} className={`rounded-pill border px-2 text-small font-semibold ${fit ? "min-w-0 truncate" : ""} ${TONE[tag.tone]}`}>
           {tag.word}
         </span>
       ))}

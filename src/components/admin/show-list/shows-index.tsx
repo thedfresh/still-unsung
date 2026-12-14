@@ -34,12 +34,12 @@ const KEPT_FILTERS = ["place", "direct", "band", "work", "placeName", "group", "
 
 /** The columns of the Shows index (HSA-530): one template for the header and every row. */
 export const SHOW_COLUMNS: readonly GridColumn[] = [
-  { key: "date", label: "Date", width: "150px" },
+  { key: "date", label: "Date", width: "110px" },
   { key: "time", label: "Time", width: "70px" },
   { key: "band", label: "Band", width: "130px" },
   { key: "place", label: "Place", width: "minmax(0px, 1fr)" },
   { key: "segments", label: "Segments", width: "90px", numeric: true },
-  { key: "words", label: "Words sung, documented", width: "190px" },
+  { key: "words", label: "Words sung, documented", width: "170px" },
   { key: "sources", label: "Sources", width: "80px", numeric: true },
 ];
 
@@ -100,11 +100,16 @@ function showCells(show: ShowListRow, href: string, switching: boolean): GridRow
       </span>
     ),
     place: (
+      // The name takes its width, up to 60% of the cell. The tags shrink into the rest, so no tag leaves the cell.
       <span className="flex min-w-0 items-center gap-2">
-        <span className="truncate">{show.placeName ?? "No place"}</span>
-        <span className={`${ROW_ABOVE_CLASS} shrink-0`}>
-          <IndexTags tags={show.tags} />
+        <span data-part="place-name" className={`truncate ${show.tags.length > 0 ? "max-w-[60%] shrink-0" : "min-w-0"}`}>
+          {show.placeName ?? "No place"}
         </span>
+        {show.tags.length > 0 ? (
+          <span data-part="place-tags" className={`${ROW_ABOVE_CLASS} flex min-w-0 overflow-hidden`}>
+            <IndexTags tags={show.tags} fit />
+          </span>
+        ) : null}
       </span>
     ),
     segments: <span className={show.segmentCount === 0 ? "text-ground-muted" : ""}>{segmentCountWords(show.segmentCount)}</span>,

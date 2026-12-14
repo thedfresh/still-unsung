@@ -122,6 +122,29 @@ describe("ShowsIndex", () => {
     expect(within(first).queryByText("not public")).toBeNull();
   });
 
+  it("keeps a long place name and both tags inside the Place cell: the name keeps its room, the tags shrink", async () => {
+    const long = "The Invented Memorial Auditorium of the Northern Valley";
+    data!.list.rows = [row(1, "1980-01", { placeName: long, tags: [{ word: "day not known", tone: "doubt" }, { word: "not public", tone: "notpublic" }] })] as never;
+    await shown();
+    const place = cellOf(rows()[0], "place");
+    const name = place.querySelector<HTMLElement>("[data-part=place-name]")!;
+    const tags = place.querySelector<HTMLElement>("[data-part=place-tags]")!;
+    expect(name.textContent).toBe(long);
+    expect(name.className).toContain("truncate");
+    expect(name.className).toContain("max-w-[60%]");
+    // The tags may shrink: no shrink-0 on their wrapper, and each tag ends in "…" with its words in its title.
+    expect(tags.className).not.toContain("shrink-0");
+    expect(tags.className).toContain("min-w-0");
+    expect(tags.className).toContain("overflow-hidden");
+    for (const word of ["day not known", "not public"]) {
+      const tag = within(place).getByText(word);
+      expect(tag.className).toContain("truncate");
+      expect(tag.getAttribute("title")).toBe(word);
+    }
+    // Nothing of the place lies in the cell to its right.
+    expect(cellOf(rows()[0], "segments").textContent).toBe("9");
+  });
+
   it("offers the sorts oldest first (the default), newest first and recently changed", async () => {
     await shown();
     const sort = screen.getByRole("combobox", { name: "Sort by" }) as HTMLSelectElement;
