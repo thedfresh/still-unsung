@@ -18,6 +18,30 @@ export function revealInGroup(element: Element | null) {
 const StartOpenContext = createContext(false);
 export const GroupsStartOpen = StartOpenContext.Provider;
 
+/** Which groups are open, by page and group: `/admin/people/12#names`. */
+type Memory = Map<string, boolean>;
+const MemoryContext = createContext<Memory | null>(null);
+
+/**
+ * The frame's memory of open groups. A save reads the record again and draws its editor anew;
+ * without this, every group the admin had open would close. The admin frame's layout holds it, so
+ * it lasts across saves and refreshes, and ends with the tab.
+ */
+export function OpenGroupsMemory({ children }: { children: ReactNode }) {
+  const [memory] = useState<Memory>(() => new Map());
+  return <MemoryContext.Provider value={memory}>{children}</MemoryContext.Provider>;
+}
+
+/** The group's key in the memory: the page's path and the group's id. Null on the server. */
+const memoryKey = (id: string) => (typeof window === "undefined" ? null : `${window.location.pathname}#${id}`);
+
+/** Open or close a group, and keep that in the memory. */
+function remember(memory: Memory | null, id: string, open: boolean, set: (open: boolean) => void) {
+  const key = memoryKey(id);
+  if (key !== null) memory?.set(key, open);
+  set(open);
+}
+
 interface Props {
   /** The id of the group's heading button; the section is named by it. */
   id: string;
@@ -35,15 +59,21 @@ interface Props {
  */
 export function RecordGroup({ id, title, summary, children }: Props) {
   const startOpen = useContext(StartOpenContext);
-  const [open, setOpen] = useState(startOpen);
+  const memory = useContext(MemoryContext);
+  // On the first load the memory is empty, so the server and the browser draw the same group.
+  const [open, setOpenState] = useState(() => {
+    const key = memoryKey(id);
+    return (key === null ? undefined : memory?.get(key)) ?? startOpen;
+  });
+  const setOpen = (next: boolean) => remember(memory, id, next, setOpenState);
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     const element = box.current;
     if (!element) return;
-    const show = () => setOpen(true);
+    const show = () => remember(memory, id, true, setOpenState);
     element.addEventListener(OPEN_EVENT, show);
     return () => element.removeEventListener(OPEN_EVENT, show);
-  }, []);
+  }, [memory, id]);
   const bodyId = `${id}-body`;
   const summaryId = `${id}-summary`;
   return (
@@ -56,7 +86,7 @@ export function RecordGroup({ id, title, summary, children }: Props) {
             aria-expanded={open}
             aria-controls={bodyId}
             aria-describedby={open ? undefined : summaryId}
-            onClick={() => setOpen((now) => !now)}
+            onClick={() => setOpen(!open)}
             className="inline-flex min-h-11 items-center gap-2 text-left text-lg font-semibold text-ink hover:underline"
           >
             <span aria-hidden="true" className="inline-block w-3 text-muted">

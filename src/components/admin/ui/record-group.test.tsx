@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { GroupsStartOpen, RecordGroup, revealInGroup } from "@/components/admin/ui/record-group";
+import { GroupsStartOpen, OpenGroupsMemory, RecordGroup, revealInGroup } from "@/components/admin/ui/record-group";
 
 // HSA-517: the one group of a record page. It starts as its title and a one-line summary; a click
 // opens it; several may be open; a jump to an element inside opens its group.
@@ -55,5 +55,26 @@ describe("a group of a record page", () => {
   it("starts open where the page asks: a new record has no summary to read", () => {
     two(true);
     expect(screen.getByRole("textbox", { name: "Name" })).toBeTruthy();
+  });
+
+  it("stays open when a save draws the editor anew, and stays closed when it was closed", () => {
+    const group = (key: string) => (
+      <OpenGroupsMemory>
+        <div key={key}>
+          <RecordGroup id="members" title="Members" summary="Members: 1">
+            <p>Inside the members</p>
+          </RecordGroup>
+          <RecordGroup id="names" title="Names" summary="Names: 2">
+            <p>Inside the names</p>
+          </RecordGroup>
+        </div>
+      </OpenGroupsMemory>
+    );
+    const { rerender } = render(group("rev 1"));
+    fireEvent.click(screen.getByRole("button", { name: "Members" }));
+    // A new key mounts the groups again, as the editor does after a save.
+    rerender(group("rev 2"));
+    expect(screen.getByRole("button", { name: "Members" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Names" }).getAttribute("aria-expanded")).toBe("false");
   });
 });

@@ -37,7 +37,10 @@ const COLUMN = "flex min-w-0 flex-col gap-6 @split:relative @split:min-h-0 @spli
  * 360 px wide, under the header. Under 900 px of pane it comes last in the stack.
  */
 const historyClass = (open: boolean) =>
-  open ? `${COLUMN} bg-paper @split:absolute @split:inset-y-0 @split:right-0 @split:z-20 @split:w-[22.5rem] @split:border-l-2 @split:border-ink @split:px-3 @split:shadow-raised` : "hidden";
+  // Not COLUMN: its `relative` would win over `absolute` and put the drawer in the grid.
+  open
+    ? "flex min-w-0 flex-col gap-6 bg-paper @split:absolute @split:inset-y-0 @split:right-0 @split:z-20 @split:w-[22.5rem] @split:overflow-x-hidden @split:overflow-y-auto @split:border-l-2 @split:border-ink @split:px-3 @split:py-3 @split:shadow-raised"
+    : "hidden";
 
 /** The History drawer's state (HSA-357): a "Changes to this …" link opens it on one record. */
 function useHistory(toggle: (open: boolean) => void) {
