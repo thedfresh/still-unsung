@@ -5,23 +5,19 @@ import { CITED_FACTS } from "@/lib/citations/cite";
 import { newKey, type DraftSet } from "@/lib/shows/draft";
 import { addBlankRow } from "@/lib/shows/draft-rows";
 import { addSet, moveSet, patchSet } from "@/lib/shows/draft-ops";
-import { RecordPicker } from "@/components/admin/record-picker";
-import { newBandNamed } from "@/lib/records/new-records";
-import { newBandsInDraft } from "@/lib/shows/draft-show";
 import { SMALL_LABEL } from "@/components/ui/styles";
 import { liveSets, restoreSet, setRowKeys } from "@/lib/shows/draft-moves";
 import { BUTTON, FIELD, INPUT, markClass, MarkWord, PRIMARY, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite, RecordCite } from "./cite";
-import { SetLineup } from "./lineup-section";
-import { RecordFooter } from "./record-footer";
+import { useSetLineupCount } from "./lineup-section";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
 import { useRowTools } from "./row-tools";
 import { useSetActions } from "./set-menu";
+import { partLabel, SET_PARTS, SetPartSection, type SetPart } from "./set-parts";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SetRows } from "./set-rows";
-import { ShowPanel } from "./show-panel";
 
 /**
  * "+ Add a row to set N", the list's add button (HSA-503): a new blank row at the end of the set
@@ -74,17 +70,14 @@ function RemovedSet({ set }: { set: DraftSet }) {
   );
 }
 
-/** A disclosure link under the set's line. Opened, it takes the full width, below the others. */
-const DISCLOSURE = "open:order-last open:w-full";
-const DISCLOSURE_LINK = "inline-flex min-h-7 cursor-pointer items-center text-small font-semibold text-gold-darker underline underline-offset-2 hover:text-ink";
-
 /**
- * A set's header: one line with the name and row count, the set type and its cite mark, then one
- * line of disclosure links (HSA-349). "Cite this row" in the set's ⋯ opens the set's cite form
- * under the line; closing it returns the focus to the set's title.
+ * A set's header: one line with the name and row count, the set type and its cite mark (HSA-503).
+ * The band, the set's own lineup and its notes open from the set's ⋯ under the line, one at a
+ * time. "Cite this row" in the ⋯ opens the set's cite form under the line the same way. Closing
+ * either returns the focus to the set's title.
  */
-function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; index: number; citing: boolean; onCloseCite: () => void; said: string | null }) {
-  const { doc, update, marks, proposed, setTypes, incompleteReasons } = useEditor();
+function SetHeader({ set, index, citing, onCloseCite, said, part, onClosePart, lineupCount }: { set: DraftSet; index: number; citing: boolean; onCloseCite: () => void; said: string | null; part: SetPart | null; onClosePart: () => void; lineupCount: number }) {
+  const { doc, update, marks, proposed, setTypes } = useEditor();
   const title = useRef<HTMLHeadingElement>(null);
   const mark = marks.get(set.key);
   const offer = proposed.marks.get(set.key);
@@ -93,6 +86,10 @@ function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; i
   const n = index + 1;
   const closeCite = () => {
     onCloseCite();
+    title.current?.focus();
+  };
+  const closePart = () => {
+    onClosePart();
     title.current?.focus();
   };
   return (
@@ -115,47 +112,7 @@ function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; i
         ) : null}
         {citing ? <RecordCite recordKey={set.key} name={`set ${n}`} aspects={CITED_FACTS.set} onClose={closeCite} /> : null}
       </div>
-      <div className="flex flex-wrap items-start gap-x-4 gap-y-1">
-        <details className={DISCLOSURE}>
-          <summary className={DISCLOSURE_LINK}>Band and why incomplete (set {n})</summary>
-          <div className="mt-2 flex flex-col gap-3">
-            <RecordPicker
-              kind="band"
-              label={`Band of set ${n}`}
-              value={set.band ? { id: set.band.id, label: set.band.label } : null}
-              emptyText="Same as the show"
-              onChange={(choice) => update((d) => patchSet(d, set.key, { band: choice ? { id: choice.id, label: choice.label } : null }))}
-              // A band the save makes: one typed name is one band across the show, the bill and the sets.
-              onNew={(name) => update((d) => patchSet(d, set.key, { band: newBandNamed(name, newBandsInDraft(d)) }))}
-            />
-            <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_BAND" />
-            <label className={FIELD}>
-              Why set {n} is incomplete
-              <select
-                value={set.incompleteReasonId ?? ""}
-                onChange={(e) => update((d) => patchSet(d, set.key, { incompleteReasonId: e.target.value === "" ? null : Number(e.target.value) }))}
-                className={INPUT}
-              >
-                <option value="">Not stated</option>
-                {incompleteReasons.map((reason) => (
-                  <option key={reason.id} value={reason.id}>
-                    {reason.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_INCOMPLETE_REASON" />
-            <RecordFooter name={`set ${n}`} value={set} onChange={(patch) => update((d) => patchSet(d, set.key, patch))} />
-          </div>
-        </details>
-        <SetLineup setKey={set.key} n={n} bandId={set.band?.id ?? doc.show.fields.bandId} className={DISCLOSURE} linkClass={DISCLOSURE_LINK} />
-        <details className={DISCLOSURE}>
-          <summary className={DISCLOSURE_LINK}>Notes, mentions and changes (set {n})</summary>
-          <div className="mt-2">
-            <ShowPanel recordKey={set.key} name={`set ${n}`} changesLabel="Changes to this set" />
-          </div>
-        </details>
-      </div>
+      {part ? <SetPartSection set={set} n={n} part={part} lineupCount={lineupCount} onClose={closePart} /> : null}
       <DeleteConfirm setKey={set.key} />
     </div>
   );
@@ -168,16 +125,20 @@ export function SetsSection() {
 
 /**
  * One set on the one row pattern (HSA-512): its header is the row's line, its setlist rows follow
- * under it. The handle, Alt ↑ and Alt ↓ and the ⋯ move the set; the ⋯ also joins it with the set
- * above, cites it, copies its reference, opens its changes (HSA-357) and deletes it.
+ * under it. The handle, Alt ↑ and Alt ↓ and the ⋯ move the set; the ⋯ also opens the set's band,
+ * lineup and notes (HSA-503), joins it with the set above, cites it, copies its reference, opens
+ * its changes (HSA-357) and deletes it.
  */
 function SetRow({ set, index, count }: { set: DraftSet; index: number; count: number }) {
   const { doc, update, pending, openHistory } = useEditor();
   const tools = useRowTools();
   const [citing, setCiting] = useState(false);
+  const [part, setPart] = useState<SetPart | null>(null);
   const n = index + 1;
   const stored = doc.panels[set.key];
-  const { actions, said } = useSetActions(set, n, () => openHistory(stored ? { id: stored.entityId, name: `set ${n}` } : null));
+  const lineupCount = useSetLineupCount(set.key);
+  const { actions: own, said } = useSetActions(set, n, () => openHistory(stored ? { id: stored.entityId, name: `set ${n}` } : null));
+  const actions = [...SET_PARTS.map((p) => ({ label: partLabel(p, n, lineupCount), onSelect: () => setPart(p) })), ...own];
   return (
     <ListRow
       rowKey={set.key}
@@ -208,7 +169,7 @@ function SetRow({ set, index, count }: { set: DraftSet; index: number; count: nu
       }
     >
       <div className="w-full min-w-0">
-        <SetHeader set={set} index={index} citing={citing} onCloseCite={() => setCiting(false)} said={said} />
+        <SetHeader set={set} index={index} citing={citing} onCloseCite={() => setCiting(false)} said={said} part={part} onClosePart={() => setPart(null)} lineupCount={lineupCount} />
       </div>
     </ListRow>
   );

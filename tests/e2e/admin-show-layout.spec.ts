@@ -219,13 +219,20 @@ test.describe("the show editor's layout (HSA-349)", () => {
     const boxes = await rows.evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom })));
     for (let i = 1; i < boxes.length; i += 1) expect(boxes[i].top - boxes[i - 1].top).toBeLessThanOrEqual(40);
     const whole = boxes.filter((b) => b.top >= colBox.y && b.bottom <= colBox.y + colBox.height);
-    // The save bar at the foot of the window (HSA-451) takes 64 px of the column's height, "The show"
-    // a line above the set, and the set's header wraps in the 420 px column (HSA-503).
-    expect(whole.length).toBeGreaterThanOrEqual(10);
+    // The save bar at the foot of the window (HSA-451) takes 64 px of the column's height, and "The show"
+    // a line above the set. The set's header is one line: its band, lineup and notes open from its ⋯ (HSA-503).
+    expect(whole.length).toBeGreaterThanOrEqual(12);
 
-    // The closed "The show" and the set's header come before row 1; the header wraps in the 420 px column (HSA-503).
+    // The closed "The show" and the set's one-line header come before row 1.
     const firstTop = boxes[0].top - colBox.y;
-    expect(firstTop).toBeLessThanOrEqual(340);
+    expect(firstTop).toBeLessThanOrEqual(260);
+
+    // The set's ⋯ opens its band under the header; Close returns the focus to the set's title.
+    await page.getByRole("button", { name: "More for set 1", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Band and why set 1 is incomplete" }).click();
+    await expect(page.getByRole("heading", { name: "Band and why set 1 is incomplete" })).toBeFocused();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /^Set 1: / })).toBeFocused();
 
     // Selecting a mid-list row keeps its line in the setlist column and opens it in the panel.
     const mid = `Layout song 16 ${seeded.tag}, row 16, set 1`;
