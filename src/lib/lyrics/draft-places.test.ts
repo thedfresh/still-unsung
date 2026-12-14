@@ -37,6 +37,7 @@ function data(): LyricsEditData {
     workRev: 4,
     title: "Test Song",
     displayVersionId: 20,
+    lyricsGroomed: false,
     versions: [version()],
     passages: [passage(1, "verse 1", "VERSE"), passage(2, "verse 2", "VERSE", { rows: [row, { ...row, through: "Rendition" }] }), passage(3, "chorus", "CHORUS")],
     variants: [],

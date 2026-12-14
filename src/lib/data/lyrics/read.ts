@@ -87,6 +87,7 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
       rev: true,
       title: true,
       displayVersionId: true,
+      lyricsGroomed: true,
       versions: { orderBy: { id: "asc" }, include: VERSION_INCLUDE },
       passages: { orderBy: { id: "asc" }, select: PASSAGE_SELECT },
     },
@@ -116,7 +117,7 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
     });
 
   return {
-    work: { id: work.id, rev: work.rev, title: work.title, displayVersionId: work.displayVersionId },
+    work: { id: work.id, rev: work.rev, title: work.title, displayVersionId: work.displayVersionId, lyricsGroomed: work.lyricsGroomed },
     versions: work.versions.map(({ entity, basedOn, passages, variants, ...version }) => ({
       ...version,
       // The version's public mark and page text, as every editor reads them.

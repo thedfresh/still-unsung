@@ -12,9 +12,10 @@ import { LabelsAbove } from "@/components/admin/ui/compact";
 import type { Change, ChangeKind } from "@/lib/changes/draft-change";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { IndexSteps } from "@/lib/data/index-steps";
-import { DISPLAY_CHANGE_KEY, ROWS_KEEP_THEIR_VERSION } from "@/lib/lyrics/draft-changes";
+import { DISPLAY_CHANGE_KEY, ROWS_KEEP_THEIR_VERSION, SHOWN_BY_DEFAULT } from "@/lib/lyrics/draft-changes";
 import type { LyricsDoc, LyricsEditData } from "@/lib/lyrics/draft";
 import { declareVariant, variantVersionChoices } from "@/lib/lyrics/draft-variants";
+import { GroomedSwitch } from "./groomed-switch";
 import { LyricsHeader } from "./lyrics-header";
 import { LyricsHistory, WhereItVariedGroup } from "./where-it-varied";
 import { usePromotion } from "./promote-flow";
@@ -68,7 +69,7 @@ function ChangeList({ changes }: { changes: Change[] }) {
               {line.field}: {line.before ?? "none"} → {line.after ?? "none"}
             </span>
           ))}
-          {change.key === DISPLAY_CHANGE_KEY || change.key.endsWith(`:${DISPLAY_CHANGE_KEY}`) ? <span className="text-small">{ROWS_KEEP_THEIR_VERSION}</span> : null}
+          {(change.key === DISPLAY_CHANGE_KEY || change.key.endsWith(`:${DISPLAY_CHANGE_KEY}`)) && change.lines.some((line) => line.field === SHOWN_BY_DEFAULT) ? <span className="text-small">{ROWS_KEEP_THEIR_VERSION}</span> : null}
           {change.error ? <span className="text-small font-semibold text-danger">{change.error}</span> : null}
         </li>
       ))}
@@ -242,6 +243,7 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
         <div className="flex min-w-0 flex-col gap-5" data-column="versions">
           {/* The lists are open cards, each label above its field (HSA-527). */}
           <LabelsAbove value>
+            <GroomedSwitch doc={draft.doc} base={draft.base} update={draft.update} />
             {/* While a promotion is open, the versions and the passages wait: a change here would move under it. */}
             <fieldset disabled={promotion.panel !== null} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
               <VersionList data={data} doc={draft.doc} update={draft.update} marks={marks} openKey={promotion.listed === null ? openKey : null} onOpen={setOpenKey} promoted={promotion.listed} />

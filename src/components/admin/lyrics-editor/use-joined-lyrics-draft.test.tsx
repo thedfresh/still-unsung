@@ -30,6 +30,7 @@ const data: LyricsEditData = {
   workRev: 2,
   title: "Song",
   displayVersionId: 20,
+  lyricsGroomed: false,
   versions: [storedVersion(20, "book words")],
   passages: [],
   variants: [],

@@ -116,6 +116,8 @@ export interface LyricsDoc {
   workRev: number;
   /** The key of the version shown by default (`Work.displayVersionId`); null for none. */
   displayKey: string | null;
+  /** Item 192: the curator's mark that the lyrics are done. A draft kept before HSA-529 has none: no change. */
+  lyricsGroomed?: boolean;
   versions: VersionDraft[];
   /** The work's passages (HSA-370). */
   passages: PassageDraft[];
@@ -183,6 +185,8 @@ export interface LyricsEditData {
   /** The work's public page, or null when readers do not see it. The page's read gives it; a draft does not need it. */
   publicHref?: string | null;
   displayVersionId: number | null;
+  /** Item 192: the curator's "Lyrics groomed" mark. */
+  lyricsGroomed: boolean;
   versions: StoredVersion[];
   /** The fixed passages of the work (HSA-370); motifs are not edited here. */
   passages: StoredPassage[];
@@ -226,6 +230,7 @@ export function draftOfLyrics(data: LyricsEditData): LyricsDoc {
     workId: data.workId,
     workRev: data.workRev,
     displayKey: data.displayVersionId === null ? null : versionKey(data.displayVersionId),
+    lyricsGroomed: data.lyricsGroomed,
     versions: data.versions.map((stored) => ({
       ...fieldsOf(stored),
       key: versionKey(stored.id),
@@ -358,6 +363,9 @@ export function removeBasis(doc: LyricsDoc, key: string, basisKey: string): Lyri
 
 /** Choose the version shown by default (`Work.displayVersionId`); null for none. */
 export const setDisplay = (doc: LyricsDoc, key: string | null): LyricsDoc => ({ ...doc, displayKey: key });
+
+/** Set or clear the curator's "Lyrics groomed" mark (`Work.lyricsGroomed`, item 192). */
+export const setGroomed = (doc: LyricsDoc, lyricsGroomed: boolean): LyricsDoc => ({ ...doc, lyricsGroomed });
 
 /**
  * Delete a version. A new one leaves the draft; a stored one is marked removed and stays in the

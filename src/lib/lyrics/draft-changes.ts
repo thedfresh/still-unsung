@@ -23,11 +23,15 @@ import { variantName } from "./draft-variants";
  * with a `ref` (its key), and what points at it uses that `ref`. Pure: no database, no React.
  */
 
-/** The key of the change that sets the version shown by default. */
+/** The key of the change of the work itself: the version shown by default and the "Lyrics groomed" mark. */
 export const DISPLAY_CHANGE_KEY = "work";
 
 /** What the review says when the version shown by default changes. */
 export const ROWS_KEEP_THEIR_VERSION = "Rows keep their words version.";
+
+/** The review's names of the work's own fields on the lyric page. */
+export const SHOWN_BY_DEFAULT = "Shown by default";
+export const LYRICS_GROOMED = "Lyrics groomed";
 
 /** The words that name the values in the review: the lists the page reads. */
 export interface LyricsLabels {
@@ -166,22 +170,31 @@ const basisRemoval = (basis: BasisDraft, old: BasisDraft, title: string, name: s
   needs: [],
 });
 
-/** The change of the version shown by default, or null when it is the same. */
-function displayChange(base: LyricsDoc, work: LyricsDoc): Change | null {
-  if (base.displayKey === work.displayKey) return null;
+/**
+ * The change of the work itself: the version shown by default and the "Lyrics groomed" mark (item
+ * 192), in one update, so the work's `rev` is checked once. Null when neither changed.
+ */
+function workChange(base: LyricsDoc, work: LyricsDoc): Change | null {
+  const display = base.displayKey !== work.displayKey;
+  const groomed = work.lyricsGroomed !== undefined && work.lyricsGroomed !== (base.lyricsGroomed ?? false);
+  if (!display && !groomed) return null;
   const nameOf = (doc: LyricsDoc, key: string | null) => {
     const version = key === null ? undefined : doc.versions.find((v) => v.key === key);
     return version ? versionName(version) : null;
   };
   const shown = work.displayKey === null ? undefined : work.versions.find((v) => v.key === work.displayKey);
-  const value = shown ? valueOf(shown) : null;
+  const fields = { ...(display ? { displayVersionId: shown ? valueOf(shown) : null } : {}), ...(groomed ? { lyricsGroomed: work.lyricsGroomed } : {}) };
+  const lines = [
+    ...(display ? [{ field: SHOWN_BY_DEFAULT, before: nameOf(base, base.displayKey), after: nameOf(work, work.displayKey) }] : []),
+    ...(groomed ? [{ field: LYRICS_GROOMED, before: yesNo(base.lyricsGroomed ?? false), after: yesNo(work.lyricsGroomed === true) }] : []),
+  ];
   return {
     key: DISPLAY_CHANGE_KEY,
     kind: "changed",
-    title: "Shown by default",
-    lines: [{ field: "Shown by default", before: nameOf(base, base.displayKey), after: nameOf(work, work.displayKey) }],
-    edits: [{ op: "update", type: "Work", id: work.workId, rev: work.workRev, fields: { displayVersionId: value } }],
-    needs: shown && shown.id === null ? [shown.key] : [],
+    title: display ? SHOWN_BY_DEFAULT : LYRICS_GROOMED,
+    lines,
+    edits: [{ op: "update", type: "Work", id: work.workId, rev: work.workRev, fields }],
+    needs: display && shown && shown.id === null ? [shown.key] : [],
   };
 }
 
@@ -245,7 +258,7 @@ export function lyricsChanges(base: LyricsDoc, work: LyricsDoc, labels: LyricsLa
   // A new person picked on a version or a variant goes as the `ref` of the person's create (HSA-513).
   const versions = refNewPeople(kept.flatMap((v) => versionChange(work.workId, baseOf.get(v.key), v, labels) ?? []));
   const bases = kept.flatMap((v) => basisChanges(base, work, v));
-  const display = displayChange(base, work);
+  const display = workChange(base, work);
   const removals = work.versions.filter((v) => v.removed && baseOf.has(v.key)).map((v) => versionRemoval(base, baseOf.get(v.key)!));
   const relabels = draftRelabels(base, work);
   const passages = passageChanges(base, work, relabels);
