@@ -9,10 +9,7 @@ import { entity, row } from "../support/show-builder";
 
 // The SEO rules of the public pages (HSA-397): content in the server HTML, real status codes,
 // structured data that matches the page, and the index rules. The checks read the HTML, not the
-// layout, so they run at the desktop width only.
-test.beforeEach(({}, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "The checks read the HTML, not the layout: one width is enough.");
-});
+// layout, so they run at the desktop width only (playwright.config.ts).
 
 /** Every JSON-LD block of the page, parsed. */
 async function jsonLdOf(page: Page): Promise<Record<string, unknown>[]> {

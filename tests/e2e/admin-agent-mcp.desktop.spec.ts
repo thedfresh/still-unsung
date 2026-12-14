@@ -15,9 +15,8 @@ async function ensureImportRulesPage(): Promise<number> {
 }
 
 test.describe("the MCP endpoint", () => {
-  test("tells a new client to read the import rules, serves them, and shows an edit at once", async ({ context, baseURL, page, request }, testInfo) => {
-    // All projects edit the same page, so only the desktop project runs this test.
-    test.skip(testInfo.project.name !== "desktop", "The projects share one rules page.");
+  // All projects edit the same page, so only the desktop project runs this file (playwright.config.ts).
+  test("tells a new client to read the import rules, serves them, and shows an edit at once", async ({ context, baseURL, page, request }) => {
     const admin = await seedSignedInUser("ADMIN");
     const agent = await seedSignedInUser("AGENT");
     await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);

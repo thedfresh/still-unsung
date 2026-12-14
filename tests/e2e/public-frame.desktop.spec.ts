@@ -3,12 +3,9 @@ import { checkPage } from "../support/public-page";
 import { seedShowList } from "../support/public-show-list-seed";
 
 // HSA-380: the site frame of round 3 (cream header with the logo, the main menu and the wide search
-// box; the footer). These tests set their own widths, 1440 px and 390 px, so they run once.
+// box; the footer). These tests set their own widths, 1440 px and 390 px, so they run at desktop
+// only (playwright.config.ts).
 test.describe("public site frame", () => {
-  test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests set their own widths: 1440 px and 390 px.");
-  });
-
   /** Every image and font the page asks for, from the first request on. */
   function watchFiles(page: Page): string[] {
     const files: string[] = [];

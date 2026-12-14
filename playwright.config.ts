@@ -16,15 +16,21 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // The CI runner has 4 cores; the default is half of them. A CI test that needs more than 15 s is
+  // stuck, so it fails early (docs/TESTING.md → Speed; HSA-542).
+  workers: process.env.CI ? 4 : undefined,
+  timeout: process.env.CI ? 15_000 : 30_000,
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL, trace: "retain-on-failure" },
   // Public pages are checked at phone, tablet and desktop widths (mobile-first standard). The admin is
   // tested at the landscape tablet and at desktop: the phone project skips every admin-*.spec.ts file.
   // An admin test never goes in another file. (docs/TESTING.md; HSA-501: desktop added.)
+  // A *.desktop.spec.ts file runs at desktop only: its tests set their own widths, or one width is
+  // enough. Never skip a test on the project name; put it in such a file instead (HSA-542).
   projects: [
-    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: "**/admin-*.spec.ts" },
+    { name: "phone", use: { ...devices["Pixel 7"] }, testIgnore: ["**/admin-*.spec.ts", "**/*.desktop.spec.ts"] },
     // Landscape only: the admin is used on an iPad held sideways, never upright (user, 2026-12-08).
-    { name: "tablet", use: { ...devices["iPad (gen 7) landscape"], browserName: "chromium" } },
+    { name: "tablet", use: { ...devices["iPad (gen 7) landscape"], browserName: "chromium" }, testIgnore: "**/*.desktop.spec.ts" },
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
   ],
   // Runs against the production build. Skipped when BASE_URL points at a deployed site.

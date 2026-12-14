@@ -14,10 +14,10 @@ async function noSidewaysScroll(page: Page) {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-// The town on every show line (HSA-379). The test sets both widths itself, so it runs in one project.
+// The town on every show line (HSA-379). The test sets both widths itself, so it runs at desktop only
+// (playwright.config.ts).
 test.describe("venue lines", () => {
-  test("a year list and a song page show the venue, the town and the region", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The test sets the 1440 and 390 px widths itself.");
+  test("a year list and a song page show the venue, the town and the region", async ({ page }) => {
     const fixture = await seedShowList();
     await addRegionAboveTestville(fixture);
     const line = `${fixture.names.hall}, ${fixture.names.testville}, TS`;

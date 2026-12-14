@@ -13,11 +13,8 @@ async function expectSans(element: Locator): Promise<void> {
   expect(fonts[0]).toBe(fonts[1]);
 }
 
+// The tests set their own widths, so they run at desktop only (playwright.config.ts).
 test.describe("public theme", () => {
-  test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "These tests set their own widths: 1440 px and 390 px.");
-  });
-
   for (const width of WIDTHS) {
     test(`loads the heading serif from the app's own origin at ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

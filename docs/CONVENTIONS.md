@@ -358,7 +358,7 @@ until it passes ([TESTING.md](TESTING.md)).
 An agent writes content only through the MCP server at `POST /api/v1/mcp`, never to the database.
 
 - The route accepts only an agent token; a session never opens it. (test:
-  `tests/e2e/admin-agent-mcp.spec.ts`)
+  `tests/e2e/admin-agent-mcp.desktop.spec.ts`)
 - The import rules are policy and are not in this repository. They live in one private guide
   page (`agent-import-rules`) that `get_import_rules` reads. An agent cannot publish, rename or
   delete it. (test: `tests/db/import-rules.test.ts`)
