@@ -49,7 +49,8 @@ export default function AdminFrameLayout({ children }: { children: ReactNode }) 
       <SourceInHandProvider>
       <OpenGroupsMemory>
       {/* The blue strip of the source in hand (HSA-501), above the whole frame while one is kept. */}
-      <div className="flex min-h-dvh flex-col split:h-dvh split:overflow-hidden">
+      {/* The sand ground of the admin (HSA-525): the panes are white cards on it. */}
+      <div className="flex min-h-dvh flex-col bg-ground split:h-dvh split:overflow-hidden">
       <SourceStrip />
       <div className="flex min-h-0 flex-1 split:overflow-hidden">
         {/* The rail and the header read the path, which a route with a parameter knows only at run time. */}
@@ -57,7 +58,7 @@ export default function AdminFrameLayout({ children }: { children: ReactNode }) 
           <Rail />
         </Suspense>
         <div className="flex min-w-0 flex-1 flex-col">
-          <Suspense fallback={<div aria-hidden className="min-h-[var(--spacing-header)] border-b border-line bg-paper" />}>
+          <Suspense fallback={<div aria-hidden className="min-h-[var(--spacing-header)] border-b border-ground-line bg-ground" />}>
             <AdminHeader
               account={
                 <Suspense fallback={null}>

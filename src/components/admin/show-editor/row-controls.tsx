@@ -39,7 +39,7 @@ export function RowLead({ segment, name }: { segment: DraftSegment; name: string
       <input
         type="checkbox"
         aria-label={`Tick ${name}`}
-        className="size-6 shrink-0 accent-gold-darker"
+        className="size-6 shrink-0 accent-ink"
         checked={tools.selected.has(segment.key)}
         disabled={pending}
         onChange={() => {}}
@@ -77,8 +77,8 @@ function useMenuItems(segment: DraftSegment, setKey: string, onCite: () => void)
   return items;
 }
 
-/** The segue toggle when the row runs into the next one: at full strength, so the state shows at rest. */
-const SEGUE_ON = "inline-flex h-7 shrink-0 items-center justify-center rounded-control border border-gold-darker bg-gold-darker px-2 text-small font-semibold text-paper";
+/** The segue toggle when the row runs into the next one: filled green (gold is for Save only), so the state shows at rest. */
+const SEGUE_ON = "inline-flex h-7 shrink-0 items-center justify-center rounded-control border border-green-dark bg-green-dark px-2 text-small font-semibold text-paper";
 const SEGUE_OFF = `${ROW_CONTROL} px-2`;
 
 /**

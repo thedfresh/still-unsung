@@ -15,10 +15,10 @@ function RolesPart() {
     <Part id="roles" title="Colour roles">
       <div className="flex flex-wrap gap-4">
         <div className="flex h-24 w-56 items-center justify-center rounded-card bg-ground p-3 text-small">
-          <span className="rounded-card bg-editing p-2 shadow-card">White: what is being edited, on the sand ground</span>
+          <span className="rounded-inner-card bg-editing p-2 shadow-soft">White: what is being edited, on the sand ground</span>
         </div>
         <div className="flex h-24 items-center">
-          <span className="rounded-control bg-gold-darker px-4 py-2 font-semibold text-white">Save</span>
+          <span className="rounded-button bg-gold px-3.5 py-2 text-small font-semibold text-ink">Save</span>
           <span className="ml-3 text-small text-muted">Filled gold is only for Save.</span>
         </div>
       </div>

@@ -5,12 +5,14 @@ import { FieldsPart } from "@/components/admin/ui/fields-gallery";
 import { Part } from "@/components/admin/ui/gallery-part";
 import { ERROR_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import { TextPart } from "@/components/admin/ui/text-gallery";
+import { WarmCardsPart } from "@/components/admin/ui/warm-cards-gallery";
 
-const VARIANTS = ["primary", "save", "secondary", "quiet", "danger"] as const;
+const VARIANTS = ["save", "primary", "secondary", "add", "quiet", "danger"] as const;
 
 function ButtonsPart() {
   return (
     <Part id="buttons" title="Buttons">
+      <p>A button is 40 px tall with 8 px corners. Save is the only gold control. An &ldquo;add&rdquo; button has a dashed edge.</p>
       {VARIANTS.map((variant) => (
         <div key={variant} className="flex flex-wrap items-center gap-3">
           <Button variant={variant}>{`Save ${variant}`}</Button>
@@ -111,6 +113,7 @@ function MessagesPart() {
 export function AdminPartsGallery() {
   return (
     <>
+      <WarmCardsPart />
       <ButtonsPart />
       <FieldsPart />
       <FactsPart />

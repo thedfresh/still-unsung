@@ -54,7 +54,7 @@ export function Tabs<K extends string>({
             aria-selected={tab === t.key}
             aria-controls={tab === t.key ? `${id}-${t.key}-panel` : undefined}
             tabIndex={tab === t.key ? 0 : -1}
-            className={`-mb-0.5 min-h-11 border-b-2 px-3 text-small font-semibold ${tab === t.key ? "border-gold-darker text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`-mb-0.5 min-h-11 border-b-2 px-3 text-small font-semibold ${tab === t.key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
             onClick={() => setTab(t.key)}
           >
             {t.label}

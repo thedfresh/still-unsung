@@ -10,11 +10,11 @@ import { AdminCrumb } from "@/components/admin/admin-crumb";
  */
 export function AdminHeader({ account }: { account: ReactNode }) {
   return (
-    <header className="flex min-h-[var(--spacing-header)] flex-wrap items-center justify-between gap-x-4 border-b border-line bg-paper px-4 split:h-[var(--spacing-header)] split:flex-nowrap">
+    <header className="flex min-h-[var(--spacing-header)] flex-wrap items-center justify-between gap-x-4 border-b border-ground-line bg-ground px-4 split:h-[var(--spacing-header)] split:flex-nowrap">
       <div className="flex min-w-0 items-center gap-4 text-small">
         <AdminCrumb />
       </div>
-      <div className="flex min-w-0 items-center gap-3 text-small text-muted">{account}</div>
+      <div className="flex min-w-0 items-center gap-3 text-small text-ground-muted">{account}</div>
     </header>
   );
 }

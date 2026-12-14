@@ -13,6 +13,14 @@ const SWATCHES = [
   { name: "line", value: "#e0e0e0", className: "bg-line" },
   { name: "surface", value: "#fafafa", className: "bg-surface" },
   { name: "paper", value: "#ffffff", className: "bg-paper" },
+  // The admin's warm cards (HSA-525).
+  { name: "ground", value: "#e9e3d6", className: "bg-ground" },
+  { name: "ground-line", value: "#d8cfbd", className: "bg-ground-line" },
+  { name: "ground-muted", value: "#5a5244", className: "bg-ground-muted" },
+  { name: "field-line", value: "#948a78", className: "bg-field-line" },
+  { name: "add-line", value: "#c9bfac", className: "bg-add-line" },
+  { name: "hairline", value: "#ece5d8", className: "bg-hairline" },
+  { name: "panel", value: "#faf8f3", className: "bg-panel" },
 ];
 
 const TYPE_SCALE = [
@@ -30,6 +38,11 @@ const SHAPES = [
   { name: "radius-pill", className: "rounded-pill" },
   { name: "shadow-card", className: "rounded-card shadow-card" },
   { name: "shadow-raised", className: "rounded-card shadow-raised" },
+  { name: "radius-admin-card", className: "rounded-admin-card shadow-soft" },
+  { name: "radius-inner-card", className: "rounded-inner-card shadow-soft" },
+  { name: "radius-button", className: "rounded-button" },
+  { name: "shadow-soft", className: "rounded-admin-card shadow-soft" },
+  { name: "shadow-lift", className: "rounded-full shadow-lift" },
 ];
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {

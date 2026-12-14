@@ -5,6 +5,8 @@ import type { ElementType, ReactNode } from "react";
  * a pane scrolls on its own, so it takes the keyboard (`tabIndex`) and a name. Every pane is this
  * component, so none misses either. A pane is also a positioned box (`relative`): absolute content in
  * it, such as an `sr-only` label, is clipped by the pane and cannot stretch the page (HSA-498).
+ * A pane is a white card (HSA-525): from 900 px it has the admin card's corners and soft shadow, on
+ * the sand ground of the frame.
  */
 export function Pane({
   as: Tag = "div",
@@ -23,7 +25,7 @@ export function Pane({
   children: ReactNode;
 }) {
   return (
-    <Tag id={id} tabIndex={0} aria-label={label} className={`relative min-h-0 min-w-0 ${scroll} ${className}`}>
+    <Tag id={id} tabIndex={0} aria-label={label} className={`relative min-h-0 min-w-0 bg-editing split:rounded-admin-card split:shadow-soft ${scroll} ${className}`}>
       {children}
     </Tag>
   );

@@ -32,6 +32,11 @@ describe("the colour roles of the admin (HSA-501)", () => {
     expect(contrastRatio(colour("muted"), colour("panel"))).toBeGreaterThanOrEqual(4.5);
   });
 
+  it("keeps a field's edge at 3:1 on white and on the panel", () => {
+    expect(contrastRatio(colour("field-line"), WHITE)).toBeGreaterThanOrEqual(3);
+    expect(contrastRatio(colour("field-line"), colour("panel"))).toBeGreaterThanOrEqual(3);
+  });
+
   it("keeps the ground a darker sand than the white card and the panel", () => {
     expect(contrastRatio(colour("ground"), WHITE)).toBeGreaterThan(1.2);
     expect(contrastRatio(colour("ground"), colour("panel"))).toBeGreaterThan(1.15);

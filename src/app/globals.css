@@ -41,6 +41,8 @@
      button's dashed edge is add-line; an inner card's edge is hairline. A panel holds its inner
      cards on the panel colour. */
   --color-ground-line: #d8cfbd;
+  /* The edge of a text box or select: a warm grey at 3:1 on white, as a field's edge must be. */
+  --color-field-line: #948a78;
   --color-ground-muted: #5a5244;
   --color-add-line: #c9bfac;
   --color-hairline: #ece5d8;
