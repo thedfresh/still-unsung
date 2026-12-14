@@ -196,6 +196,32 @@ jobs:
         # The suite takes 4-5 minutes; 10 leaves room for it to grow before it fails a PR.
         timeout-minutes: 10
 
+  font-probe:
+    # Temporary (HSA-542): compare the font Chromium uses on the plain runner and in the image.
+    name: Font probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Plain runner, default fonts
+        run: |
+          mkdir /tmp/p && cd /tmp/p && npm init -y >/dev/null && npm i -s playwright-core@1.65.0 && npx playwright-core install chromium >/dev/null
+          cp "$GITHUB_WORKSPACE/scripts/font-probe.mjs" . && node font-probe.mjs
+          echo "sans-serif: $(fc-match sans-serif)"
+      - name: Plain runner, Liberation Sans preferred
+        run: |
+          mkdir -p ~/.local/share/fonts/liberation ~/.config/fontconfig
+          curl -fsSL https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz | tar -xz --strip-components=1 -C ~/.local/share/fonts/liberation --wildcards '*.ttf'
+          printf '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><alias binding="same"><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias><alias binding="same"><family>system-ui</family><prefer><family>Liberation Sans</family></prefer></alias></fontconfig>' > ~/.config/fontconfig/fonts.conf
+          fc-cache -f >/dev/null && cd /tmp/p && node font-probe.mjs
+      - name: Playwright image
+        timeout-minutes: 12
+        run: |
+          docker run --rm -v /tmp/p:/p -w /p mcr.microsoft.com/playwright:v1.65.0-noble bash -c 'fc-match sans-serif; fc-match system-ui; fc-match -s sans-serif | head -5; PLAYWRIGHT_BROWSERS_PATH=/ms-playwright node font-probe.mjs'
+
   e2e:
     name: Playwright (${{ matrix.width }})
     needs: [changes, build]
