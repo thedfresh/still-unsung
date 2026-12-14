@@ -45,7 +45,7 @@ describe("playSummaryLines", () => {
     expect(
       playSummaryLines({ timesPlayed: 84, segmentCount: 102, heardCount: 1, debut: "2002-08-03", last: "2014-05-01", firstHeard: { date: "1978-09-22", how: "fragment" } }),
     ).toEqual([
-      "Documented in 84 setlists, in 102 segments, and once more heard only (a fragment, quote, tease or soundcheck).",
+      "Documented in 84 setlists, in 102 segments, and once more not counted (a fragment, quote, tease, soundcheck, studio session or interview).",
       "First documented performance: 2002-08-03. Last documented performance: 2014-05-01.",
       "First heard as a fragment, 1978-09-22.",
     ]);

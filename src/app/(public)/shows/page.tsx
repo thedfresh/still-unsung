@@ -7,6 +7,7 @@ import { SMALL_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShowIndex, listPublicShows } from "@/lib/data/public/show-list";
 import { hasListFilter } from "@/lib/shows/show-list";
+import { LISTED_SHOWS } from "@/components/ui/list/list-view";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { parseShowListQuery } from "@/lib/validation/show-list";
@@ -40,7 +41,7 @@ async function Index({ searchParams }: Pick<PageProps<"/shows">, "searchParams">
       <BandChips chips={index.chips} allCount={index.allBands} path="/shows" />
       <p className="text-body" role="status">
         {index.total === 0 ? "No show matches." : `${index.total} ${index.total === 1 ? "show" : "shows"} in ${index.years.length} ${index.years.length === 1 ? "year" : "years"}.`}{" "}
-        Spurious, canceled and studio shows, and shows Hunter did not play, are not counted. The counts are provisional: some counting rules are still open.
+        {LISTED_SHOWS}
       </p>
       <nav aria-label="Jump to a year">
         <ul className="flex flex-wrap gap-x-6 gap-y-2">

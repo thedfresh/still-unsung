@@ -14,6 +14,7 @@ import { listPublicShows } from "@/lib/data/public/show-list";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, yearPeriod, type Period } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { LISTED_SHOWS } from "@/components/ui/list/list-view";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
@@ -93,8 +94,7 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
       <Breadcrumbs steps={[{ name: "Shows", path: "/shows" }]} current={words} />
       <h1 className="font-display text-title font-semibold text-ink">Shows in {words}</h1>
       <p className="text-body">
-        {list.total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} Spurious, canceled and studio
-        shows, and shows Hunter did not play, are not counted. The counts are provisional: some counting rules are still open.
+        {list.total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} {LISTED_SHOWS}
       </p>
       <YearStrip
         years={list.years}

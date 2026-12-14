@@ -46,16 +46,21 @@ const UNCOUNTED_SET_TYPE: Prisma.SetWhereInput = { setType: { includeInStats: fa
 // --- The show level ---
 
 /**
- * A counted show: visible; it took place, at any certainty; a show type that counts (item 30);
- * and no entry says Hunter was absent from it (item 127). A canceled, spurious or status-unknown
- * show never counts.
+ * A listed show (item 189): visible; it took place, at any certainty; and no entry says Hunter was
+ * absent from it (item 127). Any show type: a studio session or an interview is listed. The show
+ * lists and their result counts read this rule; a canceled, spurious or status-unknown show is
+ * never listed by default.
+ */
+export function listedShowWhere(): Prisma.ShowWhereInput {
+  return allOf(visibleWhere("show"), { status: "TOOK_PLACE", lineup: { none: HUNTER_ABSENT } });
+}
+
+/**
+ * A counted show: a listed show whose show type counts (item 30). Every stat (times played, gaps,
+ * debuts, a person's or a place's shows) reads this rule.
  */
 export function countedShowWhere(): Prisma.ShowWhereInput {
-  return allOf(visibleWhere("show"), {
-    status: "TOOK_PLACE",
-    showType: { includeInStats: true },
-    lineup: { none: HUNTER_ABSENT },
-  });
+  return allOf(listedShowWhere(), { showType: { includeInStats: true } });
 }
 
 /**
@@ -146,6 +151,26 @@ export function countedPlayWhere({ anyKind = false }: KindOption = {}): Prisma.S
 export function showWithCountedPlayWhere(segment: Prisma.SegmentWhereInput = {}): Prisma.ShowWhereInput {
   const levels = playLevels(false);
   return allOf(countedShowWhere(), { sets: { some: allOf(levels.set, { segments: { some: allOf(levels.segment, segment) } }) } });
+}
+
+/**
+ * A listed show where a song is played (item 189): the show list's song filter. A play by its
+ * extent (complete or partial; a fragment is not a play, A2.6), in a set of any type: the list
+ * shows results, so a studio session or a soundcheck play is found, though neither counts.
+ * `segment` adds a condition on the play (one work).
+ */
+export function listedShowWithPlayWhere(segment: Prisma.SegmentWhereInput = {}): Prisma.ShowWhereInput {
+  const play = segmentLevel(false, { extent: { in: [...PLAYED_EXTENTS] } });
+  return allOf(listedShowWhere(), { sets: { some: allOf(setLevel(), { segments: { some: allOf(play, segment) } }) } });
+}
+
+/**
+ * A performed song segment at a listed show whose type does not count (item 189): a studio
+ * session, an interview. Any extent and any set type. The song page lists it, marked with the show
+ * type; it counts in nothing.
+ */
+export function atUncountedShowWhere({ anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
+  return allOf(segmentLevel(anyKind), { set: allOf(setLevel(), { show: allOf(listedShowWhere(), { showType: { includeInStats: false } }) }) });
 }
 
 /**

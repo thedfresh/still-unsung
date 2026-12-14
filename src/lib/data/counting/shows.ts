@@ -4,7 +4,7 @@ import { showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
-import { countedShowWhere, HUNTER_ABSENT, playedOrHeardWhere, showThatWasNotWhere } from "./where";
+import { countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, playedOrHeardWhere, showThatWasNotWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -25,6 +25,16 @@ export async function countedShowFacts(db: PrismaClient, rule: ShowRule = "count
 /** The IDs of the counted shows, in no order. One query. */
 export async function countedShowIds(db: PrismaClient): Promise<number[]> {
   return (await db.show.findMany({ where: countedShowWhere(), select: { id: true } })).map((row) => row.id);
+}
+
+/** The IDs of the listed shows (item 189), in no order: the show lists' rows. One query. */
+export async function listedShowIds(db: PrismaClient): Promise<number[]> {
+  return (await db.show.findMany({ where: listedShowWhere(), select: { id: true } })).map((row) => row.id);
+}
+
+/** The IDs of the listed shows where any of these works is played (`listedShowWithPlayWhere`): the show list's song filter. One query. */
+export async function listedShowsWithWorks(db: PrismaClient, workIds: number[]): Promise<number[]> {
+  return (await db.show.findMany({ where: listedShowWithPlayWhere({ workId: { in: workIds } }), select: { id: true } })).map((row) => row.id);
 }
 
 /** Why a show does not count: its status and whether Hunter was absent. Words come from `showNotice` (wording). */

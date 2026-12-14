@@ -225,7 +225,7 @@ export function playSummaryLines(facts: PlaySummaryFacts, { dates: withDates = t
   }
   const layers = [`in ${times(facts.timesPlayed, "setlist", "setlists")}`];
   if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
-  const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more heard only (a fragment, quote, tease or soundcheck)` : "";
+  const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more not counted (a fragment, quote, tease, soundcheck, studio session or interview)` : "";
   const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `${FIRST_LABEL}: ${facts.debut}. ${FINAL_LABEL}: ${facts.last}.`;
   // Without the dates the tiles give the count, so the layers line shows only when it adds a layer.
   const addsLayer = layers.length > 1 || heard !== "";

@@ -445,6 +445,9 @@ true and the record it sits inside is public too.
 - Every count comes from the counting module; new code never counts on its own. A raw query
   takes the counted shows from `countedShowIds`. (build; test: `tests/db/counting.test.ts`)
 - A count of plays counts shows, not segments. (unchecked)
+- A list of shows reads the listed-show rule (`listedShowWhere`: any show type), and its numbers
+  count results. A stat reads the counted-show rule. A studio session or an interview is listed,
+  marked by type, and counted in no stat. (test: `tests/db/public-show-list.test.ts`)
 - A public page never shows or matches a work's match spelling; it matches the title and the
   shown names. (test: `tests/db/public-show-list.test.ts`)
 - The Sources view is for a signed-in admin only. (test: `tests/e2e/public-show.spec.ts`)

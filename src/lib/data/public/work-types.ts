@@ -121,8 +121,11 @@ export interface PublicPerformance {
   after: { title: string; href: string | null } | null;
   /** Counted shows since the one before; null for the first performance and for a heard row. */
   gap: number | null;
-  /** "played", or the word for a heard row: fragment, aborted, soundcheck, quote. */
-  kind: "played" | "fragment" | "aborted" | "soundcheck" | "quote";
+  /**
+   * "played", or the word for a row that does not count: fragment, aborted, soundcheck, quote, or
+   * the show type of a show whose type does not count, in lower case ("studio session", item 189).
+   */
+  kind: string;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */

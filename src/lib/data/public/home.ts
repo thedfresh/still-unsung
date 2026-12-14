@@ -13,7 +13,7 @@ export const TODAY_LIMIT = 10;
 export const RECENT_LIMIT = 6;
 
 export interface PublicHome {
-  /** The counted shows on this month and day in any year: the first `TODAY_LIMIT` cards and the total. */
+  /** The listed shows (item 189) on this month and day in any year: the first `TODAY_LIMIT` cards and the total. */
   today: { total: number; cards: PublicShowCard[] };
   /** The shows added after the import, newest first (`addedShowIds`). Empty at launch. */
   recent: PublicShowCard[];

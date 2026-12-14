@@ -26,6 +26,7 @@ export function loadCardShows(db: PrismaClient, ids: number[]) {
       scheduledTimeCertainty: true,
       status: true,
       statusCertainty: true,
+      showType: { select: { name: true } },
       band: { select: { name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       bill: SHOW_BILL_SELECT,
       // The first public note of the show itself, in the order the notes were attached.
