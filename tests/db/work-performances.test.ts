@@ -4,7 +4,7 @@ import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { workPageSummaries } from "@/lib/data/counting";
 import { versionLyrics } from "@/lib/data/picker";
 import { getShowEditData } from "@/lib/data/shows/edit";
-import { performanceShowId, workPerformances } from "@/lib/data/shows/work-performances";
+import { workPerformances } from "@/lib/data/shows/work-performances";
 import { getWorkEditData } from "@/lib/data/works/edit";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
@@ -18,6 +18,7 @@ import { placeSwitches, setPlaceState } from "@/lib/shows/draft-words-switch";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
 import { addSegment, addSet, addShow, entity } from "../support/show-builder";
+import { wordsVersionWork } from "../support/words-version-work";
 
 // HSA-535: a song's "Every performance" list: one row per segment of the work, oldest show first,
 // with a square per place of its words version; the header's count; and a change made from the
@@ -33,14 +34,7 @@ const asAdmin = async (roles: readonly Role[]) => {
 };
 
 /** A work whose standard version sings verse 1, the chorus and verse 2. */
-async function lyricWork() {
-  const id = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Strip Song", workKindId: (await db.workKind.findFirstOrThrow()).id } })).id;
-  const version = (await db.version.create({ data: { id: await entity("VERSION"), workId: id, name: "Standard version" } })).id;
-  const passage = async (label: string, role: "VERSE" | "CHORUS") => (await db.passage.create({ data: { id: await entity("PASSAGE"), workId: id, label, role } })).id;
-  const passages = [await passage("Verse 1", "VERSE"), await passage("Chorus", "CHORUS"), await passage("Verse 2", "VERSE")];
-  for (const [i, passageId] of passages.entries()) await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: version, position: i + 1, passageId } });
-  return { id, version, passages };
-}
+const lyricWork = () => wordsVersionWork(db, "Invented Strip Song");
 
 /** A show on its own date with one set; the segments go into the set in order. */
 async function showWith(year: number, day: number, songs: Array<{ workId: number | null; joins?: boolean; extent?: string }>, extra: { isPublic?: boolean; timeLabel?: string } = {}) {
@@ -85,8 +79,7 @@ describe("a song's Every performance list (HSA-535)", () => {
     expect(row.showHref).toContain(`row=seg-${third.segmentIds[0]}`);
     // A row with no words version has no squares, and one that stops runs into nothing.
     expect(list[0]).toMatchObject({ squares: null, runsInto: null });
-    expect(await performanceShowId(work.id, third.segmentIds[0], db)).toBe(third.showId);
-    expect(await performanceShowId(other, third.segmentIds[0], db)).toBeNull();
+    expect(row).toMatchObject({ segmentId: third.segmentIds[0], showId: third.showId });
   });
 
   it("marks an early and a late show on one date with E and L", async () => {
@@ -133,8 +126,8 @@ describe("a change made in a song's panel (HSA-535)", () => {
     const work = await lyricWork();
     const { showId, segmentIds } = await showWith(1984, 5, [{ workId: work.id }]);
     await db.segment.update({ where: { id: segmentIds[0] }, data: { wordsVersionId: work.version } });
-    // The song page opens the performance's show (`performanceShowId`) and its row's draft key.
-    expect(await performanceShowId(work.id, segmentIds[0], db)).toBe(showId);
+    // The song page opens the performance's show, as its list names it, and its row's draft key.
+    expect((await workPerformances(work.id, db))[0]).toMatchObject({ segmentId: segmentIds[0], showId });
     const data = (await getShowEditData(showId))!;
     const { places } = await versionLyrics(work.version, db);
     const base = draftOfData(data);

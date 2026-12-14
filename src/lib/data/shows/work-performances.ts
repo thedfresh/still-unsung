@@ -77,12 +77,6 @@ function nextLabels(rows: Awaited<ReturnType<typeof setlists>>): Map<number, str
   return out;
 }
 
-/** The show of one performance of the work: the segment's show, or null when the segment is not of the work. */
-export async function performanceShowId(workId: number, segmentId: number, db: PrismaClient = getPrisma()): Promise<number | null> {
-  const segment = await db.segment.findFirst({ where: { id: segmentId, workId }, select: { set: { select: { showId: true } } } });
-  return segment?.set.showId ?? null;
-}
-
 /**
  * Every performance of the work, oldest show first, then in setlist order, as the admin sees them,
  * private shows too (HSA-503, HSA-535). The shows come in the order of the Shows index filtered by

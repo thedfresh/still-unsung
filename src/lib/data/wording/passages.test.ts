@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { passageWords, usedAtWords, versionOfWords, wordsFromWords } from "@/lib/data/wording";
-import { variantInUseHead, variantMoveLockWords, variantRecordName } from "@/lib/data/wording/passages";
+import { passageSquaresWords, variantInUseHead, variantMoveLockWords, variantRecordName } from "@/lib/data/wording/passages";
+
+describe("passageSquaresWords (HSA-535)", () => {
+  it("counts the squares in the switch's words, and says when there are none", () => {
+    expect(passageSquaresWords(["sung", "notSung", "sung", "notHeard"])).toBe("2 sung, 1 not heard, 1 not sung");
+    expect(passageSquaresWords(null)).toBe("no words version");
+    expect(passageSquaresWords([])).toBe("the words version lists no passages");
+  });
+});
 import { passage } from "@/lib/shows/test-objects";
 
 describe("passageWords", () => {

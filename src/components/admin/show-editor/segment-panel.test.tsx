@@ -1,32 +1,22 @@
 import { address, edge, resetAddress } from "@/components/admin/editor-edge-mocks";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { editSegment, editSegmentDetails, editShowOfRows } from "@/lib/shows/test-objects";
-import { countLine, openShow, rowOf } from "./show-editor-screen";
+import { countLine, openShow, panelReads, PLACES, rowOf } from "./show-editor-screen";
 
 // HSA-534: the segment panel as four open cards, with one words-sung switch per place of the words
 // version. Invented data only.
 
-const VERSE_1 = { id: 7, label: "Verse 1" };
-const CHORUS = { id: 8, label: "Chorus" };
-const VERSE_2 = { id: 9, label: "Verse 2" };
+const { VERSE_1, CHORUS } = PLACES;
 const STANDARD = { id: 3, label: "Standard version" };
 const OTHER = { id: 6, label: "Other version" };
 
-beforeAll(() => {
-  Element.prototype.scrollIntoView = () => {};
-  Element.prototype.scrollTo = () => {};
-});
-
-beforeEach(() => {
-  // Each words version sings verse 1, the chorus and verse 2.
-  edge.versionLyrics.mockImplementation(async () => ({ ok: true, data: { variants: [], places: [VERSE_1, CHORUS, VERSE_2] } }));
-});
+// Each words version sings verse 1, the chorus and verse 2.
+panelReads(edge);
 
 afterEach(() => {
   cleanup();
   resetAddress();
-  edge.versionLyrics.mockReset();
 });
 
 const entry = (id: number, position: number, passage: { id: number; label: string }) => ({ id, rev: 1, position, passage, notHeard: false, pageText: "", publicMark: true });

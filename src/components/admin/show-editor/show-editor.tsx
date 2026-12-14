@@ -3,11 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BackToIndex } from "@/components/admin/back-to-index";
-import { SaveBar } from "@/components/admin/save-bar";
 import { LabelsAbove } from "@/components/admin/ui/compact";
-import { Message } from "@/components/admin/ui/components";
 import { CardGrid, RecordShell } from "@/components/admin/ui/record-shell";
-import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { stepsLabel } from "@/lib/admin-index";
 import { editedShowBill } from "@/lib/bills/lines";
 import { CITED_FACTS } from "@/lib/citations/cite";
@@ -15,17 +12,18 @@ import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { IndexSteps } from "@/lib/data/index-steps";
 import { shortDate, showCardKind } from "@/lib/data/wording";
-import { proposalMarks, type ProposalMarks } from "@/lib/shows/proposal-marks";
+import { proposalMarks } from "@/lib/shows/proposal-marks";
 import { panelRowKeys } from "@/lib/shows/segment-panel";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { BillSection } from "./bill-section";
 import { RecordCite } from "./cite";
-import { EditorProvider, useEditor, type EditorApi } from "./editor-context";
+import { DraftSaveBar, KeptNote, NO_MARKS, useEditorValue } from "./draft-host";
+import { EditorProvider, useEditor } from "./editor-context";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryPanel, type HistoryRecord } from "./history-panel";
 import { LineupSection } from "./lineup-section";
 import { ProposalDrawer } from "./proposal-drawer";
-import { DRAFT_STAYS, drawerProblems, ProposalButton, ShowNotices, useShowMenu, type ProposalNotice, type ShowMenuActions } from "./record-header";
+import { DRAFT_STAYS, ProposalButton, ShowNotices, useShowMenu, type ProposalNotice, type ShowMenuActions } from "./record-header";
 import { RecordingsSection } from "./recordings-section";
 import { RowToolsProvider, useRowTools } from "./row-tools";
 import { SegmentPanel } from "./segment-panel";
@@ -60,51 +58,6 @@ function useHistory(toggle: (open: boolean) => void) {
   return { historyRecord, setHistoryRecord, openHistory };
 }
 
-/** The note on a draft that an earlier visit left: how many changes it holds, and its Discard button. */
-function KeptNote({ draft, count }: { draft: Draft; count: number }) {
-  if (!draft.restored || count === 0) return null;
-  return (
-    <Message tone="info">
-      <p>
-        A draft from an earlier visit is open. It has {count} unsaved {count === 1 ? "change" : "changes"}. Nothing is saved until you save it.
-      </p>
-      {draft.staleNote ? <p>The stored show is newer: {draft.staleNote}. A save of a changed record will show a conflict.</p> : null}
-      <button type="button" disabled={draft.busy} className={`${BUTTON_CLASS.secondary} self-start`} onClick={draft.discard}>
-        Discard the draft
-      </button>
-    </Message>
-  );
-}
-
-/** The draft's count, evidence, Discard and Review and save, at the foot of the panel (HSA-451, HSA-533). */
-function DraftSaveBar({ draft, recent, drawerRef }: { draft: Draft; recent: RecentEvidence[]; drawerRef: RefObject<HTMLDivElement | null> }) {
-  const count = draft.count;
-  const { problems, conflicts } = drawerProblems(draft);
-  const problemCount = problems.length + conflicts.length + (draft.draftProblem ? 1 : 0);
-  // The problems are at the top of the panel's body, which scrolls away from the bar: the bar says so and leads there.
-  const showProblems = () => {
-    drawerRef.current?.scrollIntoView({ block: "start" });
-    drawerRef.current?.focus({ preventScroll: true });
-  };
-  return (
-    <SaveBar
-      place="panel"
-      count={count}
-      problemCount={problemCount}
-      onShowProblems={showProblems}
-      choice={draft.choice}
-      onChoice={draft.setChoice}
-      recent={recent}
-      pending={draft.busy}
-      reviewing={draft.reviewing && count > 0}
-      onDiscard={draft.discard}
-      onSaveOne={draft.saveOne}
-      onReview={draft.openReview}
-    />
-  );
-}
-
-const NO_MARKS: ProposalMarks = { marks: new Map(), rows: new Map() };
 const NO_STEPS: IndexSteps = { previous: null, next: null };
 
 /**
@@ -183,21 +136,9 @@ interface Props {
 export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, proposals = [] }: Props) {
   const draft = useShowDraft(show, kept);
   const proposal = useProposal(show.id, proposals, draft);
-  const wanted = useRef<string | null>(null);
-  const [focus] = useState(() => ({
-    request: (key: string | null) => {
-      wanted.current = key;
-    },
-    take: (key: string) => {
-      const mine = wanted.current === key;
-      if (mine) wanted.current = null;
-      return mine;
-    },
-  }));
   const count = draft.count;
   // The History drawer (HSA-517). Open, the focus goes to its first control; closed, back to the Show ⋯ menu.
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [madeNew] = useState<EditorApi["madeNew"]>(() => ({ people: [], sources: [] }));
   const historyBox = useRef<HTMLElement>(null);
   const showMenuButton = useRef<HTMLButtonElement>(null);
   const toggleHistory = useCallback((open: boolean) => {
@@ -209,8 +150,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
   }, []);
   const router = useRouter();
   const { historyRecord, setHistoryRecord, openHistory } = useHistory(toggleHistory);
-  // A save reads the show again, so the outside links follow it.
-  const panelFacts = useMemo(() => Object.fromEntries(Object.entries(show.panels).map(([key, panel]) => [key, panel.facts])), [show.panels]);
+  const editor = useEditorValue(show, draft, recent, { proposed: proposal.marks, openHistory });
   const history = (
     <HistoryDrawer open={historyOpen} onClose={() => toggleHistory(false)} boxRef={historyBox} className={historyClass(historyOpen)}>
       <HistoryPanel
@@ -227,7 +167,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
     </HistoryDrawer>
   );
   return (
-    <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, onlyMoved: draft.onlyMoved, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
+    <EditorProvider value={editor}>
       <RowToolsProvider>
         <ShowShell show={show} steps={steps} recent={recent} stored={stored} draft={draft} proposal={proposal.notice} openHistory={openHistory} menuButton={showMenuButton} history={history} />
       </RowToolsProvider>

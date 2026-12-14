@@ -22,7 +22,7 @@ import { WHOLE_RECORD_CITE_ID, WholeCiteHandle } from "./record-cite";
 
 /**
  * What the page tells the frame of one catalogue record (HSA-437). All plain values, except the
- * line after a merge, which the server draws.
+ * line after a merge, which the server draws, and a screen's own list and the panel it opens.
  */
 export interface RecordHead {
   /** The kind in the small line above the name: "Work · Song". */
@@ -53,6 +53,14 @@ export interface RecordHead {
   recent?: RecentEvidence[];
   /** The line after a merge into this record. */
   merged?: ReactNode;
+  /** The screen's own list in the list card, under the About row: a song's performances (HSA-535). */
+  list?: ReactNode;
+  /** What the About row and the panel's context line call the record, when not its noun: a work is "this song" there. */
+  aboutNoun?: string;
+  /** The About row's address, when the record's address carries more (the open performance goes). */
+  aboutHref?: string;
+  /** A panel that a row of the list opened, in place of the record's own cards: a performance's segment panel. */
+  ownPanel?: ReactNode;
 }
 
 /**
@@ -93,9 +101,9 @@ function revealById(id: string) {
 /**
  * The frame of every catalogue record's editor (HSA-437), in the one record shell (HSA-527): the
  * list card with the record's kind, name and summary and the "About this …" row, and the detail
- * panel with the record's cards and the save bar at its foot. Until a later ticket gives a screen
- * its own list, the list card holds the header and the About row only, and the panel shows the
- * record's own facts. History opens from the ⋯ menu, in the modal.
+ * panel with the record's cards and the save bar at its foot. A screen with a list of its own
+ * (a song's performances, HSA-535) puts it under the About row; a row of it may open its own panel
+ * in place of the record's cards. History opens from the ⋯ menu, in the modal.
  */
 export function RecordFrame({ head, unsaved, locked, notices, foot, children }: Props) {
   const [open, setOpen] = useState<"merge" | "delete" | "history" | null>(null);
@@ -128,13 +136,15 @@ export function RecordFrame({ head, unsaved, locked, notices, foot, children }: 
           summary: head.pills.join(" · "),
           tone: head.tone,
           back: <BackToIndex waits={waits ? "Save or discard your changes before you go back." : null} />,
-          about: { noun: head.noun, href: recordHref, note: head.aboutNote },
-          // The panel shows the record's own facts until a screen has a list of its own.
-          aboutSelected: true,
+          about: { noun: head.aboutNoun ?? head.noun, href: head.aboutHref ?? recordHref, note: head.aboutNote },
+          // The panel shows the record's own facts unless a row of the screen's list opened its own panel.
+          aboutSelected: !head.ownPanel,
           width: NARROW_LIST.has(head.type) ? "narrow" : "wide",
+          children: head.list,
         }}
+        ownPanel={head.ownPanel}
         panel={{
-          context: `About this ${head.noun}`,
+          context: `About this ${head.aboutNoun ?? head.noun}`,
           name: head.name,
           tools: head.lyricsHref ? <WorkSwitch workHref={recordHref} lyricsHref={head.lyricsHref} current="work" /> : null,
           steps: head.steps && head.navNoun ? { ...head.steps, label: stepsLabel(head.listPath), noun: head.navNoun, waits } : null,

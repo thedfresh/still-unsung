@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backToIndex, indexParams, recordFromIndexHref, recordIndexOf, searchParamsOf, stepHref } from "./admin-index";
+import { backToIndex, indexParams, performanceHref, recordFromIndexHref, recordIndexOf, searchParamsOf, stepHref } from "./admin-index";
 
 // HSA-502: the addresses between an index and the records it opens. The filters, sort and page go
 // to the record and back, and `at` names the record the index scrolls to.
@@ -72,5 +72,14 @@ describe("stepHref (HSA-516)", () => {
 describe("searchParamsOf", () => {
   it("keeps the first value of a param given twice, and leaves out a missing one", () => {
     expect(searchParamsOf({ year: "1980", q: ["a", "b"], page: undefined }).toString()).toBe("year=1980&q=a");
+  });
+});
+
+describe("performanceHref (HSA-535)", () => {
+  it("opens a performance in the song's panel and keeps the index's params; null goes back to About", () => {
+    const params = new URLSearchParams("q=ripple&sort=recent&play=40");
+    expect(performanceHref("/admin/works/5", params, 41)).toBe("/admin/works/5?q=ripple&sort=recent&play=41");
+    expect(performanceHref("/admin/works/5", params, null)).toBe("/admin/works/5?q=ripple&sort=recent");
+    expect(performanceHref("/admin/works/5", new URLSearchParams("play=40"), null)).toBe("/admin/works/5");
   });
 });

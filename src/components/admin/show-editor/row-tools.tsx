@@ -84,20 +84,33 @@ export function useRowTools(): RowTools {
 /** A count with its noun: "1 row", "3 rows". */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function RowToolsProvider({ children }: { children: ReactNode }) {
+/** A row opened from a song's page (HSA-535): the row, and the song whose rows the panel steps through. */
+export interface SongRow {
+  row: string;
+  work: number;
+}
+
+export function RowToolsProvider({ song, children }: { song?: SongRow; children: ReactNode }) {
   const { doc, update, setTypes, focus } = useEditor();
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
   // HSA-373: `?row=<key>` opens that row, as the lyric page's bar goes back to it. HSA-503: a show
   // opened from a song's performances (`?work=<id>`) opens the first row of that work, or its last
-  // with `?row=last` ("Previous performance").
+  // with `?row=last` ("Previous performance"). HSA-535: on a song's page, the song names the row.
   const query = useSearchParams();
-  const fromWork = parseId(query.get("work"));
+  const fromWork = song ? song.work : parseId(query.get("work"));
   const [opened, setOpened] = useState<string | null>(() => {
+    if (song) return song.row;
     const row = query.get("row");
     return row !== null && ROW_KEY.test(row) ? row : openingPanelRow(doc, fromWork, row);
   });
+  // Another performance of the same show: the song's page names another row.
+  const [named, setNamed] = useState(song?.row);
+  if (song && song.row !== named) {
+    setNamed(song.row);
+    setOpened(song.row);
+  }
   const [wantedGroup, setWantedGroup] = useState<PanelGroup | null>(null);
   // Which delete each deleted row went in: rows of one delete that sit together share a strip.
   const [batches, setBatches] = useState<ReadonlyMap<string, number>>(new Map());

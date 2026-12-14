@@ -55,6 +55,21 @@ export function stepHref(recordPath: string, index: string, params: URLSearchPar
   return text ? `${recordPath}?${text}` : recordPath;
 }
 
+/** `?play=<segment ID>`: the performance of a song open in the song's panel (HSA-535). */
+export const PLAY_PARAM = "play";
+
+/**
+ * The song's address with one of its performances open in the panel, or with none ("About this
+ * song"). The record's other params (the index it came from) stay, so ‹ › and Back still work.
+ */
+export function performanceHref(recordPath: string, params: URLSearchParams, segmentId: number | null): string {
+  const kept = new URLSearchParams(params);
+  if (segmentId === null) kept.delete(PLAY_PARAM);
+  else kept.set(PLAY_PARAM, String(segmentId));
+  const text = kept.toString();
+  return text ? `${recordPath}?${text}` : recordPath;
+}
+
 /** A page's search params as `URLSearchParams`: a param given twice keeps its first value. */
 export function searchParamsOf(query: Record<string, string | string[] | undefined>): URLSearchParams {
   const params = new URLSearchParams();

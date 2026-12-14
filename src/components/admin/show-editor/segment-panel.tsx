@@ -93,6 +93,11 @@ interface Props {
   steps: IndexSteps;
   /** Keep the draft on the server before a step opens another show. */
   onLeave: () => void;
+  /**
+   * True beside a song's performance list (HSA-535): the shell's header names the performance and
+   * steps through the song's performances, so the panel draws only its cards, and Escape stays.
+   */
+  inSong?: boolean;
 }
 
 /**
@@ -101,7 +106,7 @@ interface Props {
  * ‹ › steps through the list the user came from. Its cards: Words sung, How, Who, and Notes and
  * citations. Every change goes into the show's one draft.
  */
-export function SegmentPanel({ steps, onLeave }: Props) {
+export function SegmentPanel({ steps, onLeave, inSong = false }: Props) {
   const { doc } = useEditor();
   const tools = useRowTools();
   const box = useRef<HTMLElement>(null);
@@ -125,7 +130,7 @@ export function SegmentPanel({ steps, onLeave }: Props) {
       </section>
     );
   }
-  return <OpenPanel box={box} {...open} steps={steps} onLeave={onLeave} />;
+  return <OpenPanel box={box} {...open} steps={steps} onLeave={onLeave} inSong={inSong} />;
 }
 
 /** The song's shows before and after this one, by name, for a show with no row of the song. */
@@ -198,7 +203,7 @@ function PanelHeader({ segment, setKey, name, steps, onLeave, onClose }: Props &
   );
 }
 
-function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box: RefObject<HTMLElement | null>; name: string; segment: DraftSegment; setKey: string }) {
+function OpenPanel({ box, segment, setKey, name, steps, onLeave, inSong }: Props & { box: RefObject<HTMLElement | null>; name: string; segment: DraftSegment; setKey: string }) {
   const { doc } = useEditor();
   const tools = useRowTools();
   const set = useSetValues(setKey, segment.key);
@@ -211,14 +216,14 @@ function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box
   };
   // Escape closes the panel, but not while a field, a picker or a menu inside it takes the key.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (inSong || event.key !== "Escape" || event.defaultPrevented) return;
     const target = event.target as HTMLElement;
     if (target.closest("input, select, textarea, [role=combobox], [role=menu], [role=dialog]")) return;
     close();
   };
   return (
-    <section ref={box} id={SEGMENT_PANEL_ID} aria-labelledby="segment-panel-title" onKeyDown={onKeyDown} className="relative flex min-w-0 flex-col gap-3 pb-6 pt-1 [--line-label:6.25rem]">
-      <PanelHeader segment={segment} setKey={setKey} name={name} steps={steps} onLeave={onLeave} onClose={close} />
+    <section ref={box} id={SEGMENT_PANEL_ID} aria-labelledby={inSong ? "record-panel-name" : "segment-panel-title"} onKeyDown={onKeyDown} className="relative flex min-w-0 flex-col gap-3 pb-6 pt-1 [--line-label:6.25rem]">
+      {inSong ? null : <PanelHeader segment={segment} setKey={setKey} name={name} steps={steps} onLeave={onLeave} onClose={close} />}
       {/* The four open cards (HSA-534): how it was played, words sung (the largest), then notes and sources side by side. */}
       <div className="@container flex min-w-0 flex-col gap-3">
         <Card id={PANEL_GROUP_IDS.how} title="How it was played" kind="played">

@@ -239,6 +239,20 @@ export const renditionCountWords = (count: number): string => `${count} ${count 
 /** The words-sung switch's three states (item 190), in its own words: "Sung", "Not heard", "Not sung". */
 export const PASSAGE_STATE_WORDS: Readonly<Record<PassageState, string>> = { sung: "Sung", notHeard: "Not heard", notSung: "Not sung" };
 
+/**
+ * The squares of a song's performance in words (HSA-535), for a screen reader and the tooltip:
+ * "2 sung, 1 not heard, 2 not sung", in the switch's words; "no words version" for none.
+ */
+export function passageSquaresWords(states: readonly PassageState[] | null): string {
+  if (states === null) return "no words version";
+  if (states.length === 0) return "the words version lists no passages";
+  return (["sung", "notHeard", "notSung"] as const)
+    .map((state) => [state, states.filter((one) => one === state).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([state, count]) => `${count} ${PASSAGE_STATE_WORDS[state].toLowerCase()}`)
+    .join(", ");
+}
+
 /** The words of a passage covered: sung, or sung but not heard. */
 export const coveredWords = (notHeard: boolean): string => PASSAGE_STATE_WORDS[notHeard ? "notHeard" : "sung"];
 
