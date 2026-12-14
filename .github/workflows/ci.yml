@@ -274,6 +274,40 @@ jobs:
         run: npx playwright install chromium
         timeout-minutes: 3
 
+      # The layout tests measure text, so the sans-serif font must be the one they were written
+      # against: Liberation Sans, as in the Playwright image. The plain runner's default is the
+      # wider DejaVu Sans. From the font's GitHub release, not Ubuntu's package servers; cached.
+      - name: Restore the test font
+        id: font
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/fonts/liberation
+          key: font-liberation-2.1.5
+
+      - name: Download the test font
+        if: steps.font.outputs.cache-hit != 'true'
+        timeout-minutes: 2
+        run: |
+          mkdir -p ~/.local/share/fonts/liberation
+          curl -fsSL --retry 3 https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz \
+            | tar -xz --strip-components=1 -C ~/.local/share/fonts/liberation --wildcards '*.ttf'
+
+      - name: Make Liberation Sans the default sans-serif font
+        run: |
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'XML'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <alias binding="same"><family>sans-serif</family><prefer><family>Liberation Sans</family></prefer></alias>
+            <alias binding="same"><family>system-ui</family><prefer><family>Liberation Sans</family></prefer></alias>
+            <alias binding="same"><family>serif</family><prefer><family>Liberation Serif</family></prefer></alias>
+            <alias binding="same"><family>monospace</family><prefer><family>Liberation Mono</family></prefer></alias>
+          </fontconfig>
+          XML
+          fc-cache -f >/dev/null
+          echo "sans-serif: $(fc-match sans-serif)"; echo "system-ui: $(fc-match system-ui)"
+
       - name: Playwright and accessibility tests (${{ matrix.width }})
         run: npm run test:e2e -- --project=${{ matrix.width }}
         timeout-minutes: 12
