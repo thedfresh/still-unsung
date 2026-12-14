@@ -18,6 +18,7 @@ import {
   keepEntry,
   leaveOut,
   removeRendition,
+  setNotHeard,
   storedLabels,
   tickVariant,
   whichTimes,
@@ -50,9 +51,9 @@ const rendition = (over: Partial<EditRendition> = {}): EditRendition => ({
 const stored: Partial<EditSegment> = {
   details: { ...editSegment().details, wordsVersion: { id: 3, label: "Book text" } },
   portion: [
-    { id: 50, rev: 1, position: 1, passage: VERSE_1, pageText: "", publicMark: true },
-    { id: 51, rev: 1, position: 2, passage: CHORUS, pageText: "", publicMark: true },
-    { id: 52, rev: 1, position: 3, passage: VERSE_1, pageText: "", publicMark: true },
+    { id: 50, rev: 1, position: 1, passage: VERSE_1, notHeard: false, pageText: "", publicMark: true },
+    { id: 51, rev: 1, position: 2, passage: CHORUS, notHeard: true, pageText: "", publicMark: true },
+    { id: 52, rev: 1, position: 3, passage: VERSE_1, notHeard: false, pageText: "", publicMark: true },
   ],
   variantTicks: [{ id: 60, rev: 1, variant: TEST_CHANGE }],
   renditions: [rendition()],
@@ -115,6 +116,23 @@ describe("the passages covered", () => {
       { op: "update", type: "PortionEntry", id: 51, rev: 1, fields: { position: 6 } },
     ]);
     expect(changes(base, up)[1].lines).toEqual([{ field: "Place in the order", before: "3", after: "2" }]);
+  });
+
+  it("marks a passage covered as not heard and heard again (item 190); a new not-heard entry saves its mark", () => {
+    const base = open(stored);
+    expect(lyricsOf(row(base)).portion.map((e) => e.notHeard)).toEqual([false, true, false]);
+    const marked = setNotHeard(base, SEG, "pe-50", true);
+    expect(edits(base, marked)).toEqual([{ op: "update", type: "PortionEntry", id: 50, rev: 1, fields: { notHeard: true } }]);
+    expect(changes(base, marked)[0].lines).toEqual([{ field: "Words sung", before: "Sung", after: "Not heard" }]);
+    expect(changes(base, setNotHeard(marked, SEG, "pe-50", false))).toEqual([]);
+    expect(edits(base, setNotHeard(base, SEG, "pe-51", false))).toEqual([{ op: "update", type: "PortionEntry", id: 51, rev: 1, fields: { notHeard: false } }]);
+
+    const added = addEntry(base, SEG, { ref: "p-9", label: "verse 2" }, true);
+    expect(edits(base, added)).toEqual([{ op: "create", type: "PortionEntry", ref: "pe-new1", fields: { segmentId: 30, position: 4, passageId: 9, notHeard: true } }]);
+    expect(changes(base, added)[0].lines).toContainEqual({ field: "Words sung", before: null, after: "Not heard" });
+    // A draft kept before the mark existed has no `notHeard`: it reads as heard, with no change.
+    const kept = { ...base, sets: base.sets.map((set) => ({ ...set, segments: set.segments.map((s) => ({ ...s, lyrics: s.lyrics && { ...s.lyrics, portion: s.lyrics.portion.map((e) => ({ ...e, notHeard: undefined })) } })) })) };
+    expect(changes(kept, setNotHeard(kept, SEG, "pe-52", false))).toEqual([]);
   });
 
   it("removes an entry as left out; a rendition that named it as which time lets go first, and the review lists it", () => {

@@ -257,7 +257,7 @@ describe("new records that point at each other (HSA-395)", () => {
   const verse = { id: 7, label: "Verse 1" };
 
   it("gives a new rendition the new key of the new entry it names", () => {
-    const entry = { id: 910, rev: 1, position: 1, passage: verse, pageText: "", publicMark: true };
+    const entry = { id: 910, rev: 1, position: 1, passage: verse, notHeard: false, pageText: "", publicMark: true };
     const rendition = { id: 911, rev: 1, description: "sings heart for flame", passage: null, portionEntryId: 910, change: "CHANGED", wording: "", firstKnownFrom: null, origin: null, originCertainty: "CONFIRMED", pageText: "", publicMark: true };
     const withLyrics = show({ segments: [{ ...lark, portion: [entry], renditions: [rendition] }, plover] });
     const base = draftOfData(before);

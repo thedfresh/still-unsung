@@ -7,6 +7,7 @@
  * uses the opening line of the version's wording when that wording is marked shown (item 88), and
  * else the passage's role in words with its number ("verse 3").
  */
+import type { PassageState } from "@/lib/data/progress/rules";
 import type { PublicPassage } from "@/lib/data/public/show-types";
 
 /** A short code: one to three letters with an optional number ("V3", "C", "CH2", "B1a"), or a bare number. */
@@ -234,6 +235,12 @@ export function variantInUseHead(name: string, rowCount: number): string {
 
 /** A row's renditions, counted for its chip (HSA-372): "1 rendition", "2 renditions". */
 export const renditionCountWords = (count: number): string => `${count} ${count === 1 ? "rendition" : "renditions"}`;
+
+/** The words-sung switch's three states (item 190), in its own words: "Sung", "Not heard", "Not sung". */
+export const PASSAGE_STATE_WORDS: Readonly<Record<PassageState, string>> = { sung: "Sung", notHeard: "Not heard", notSung: "Not sung" };
+
+/** The words of a passage covered: sung, or sung but not heard. */
+export const coveredWords = (notHeard: boolean): string => PASSAGE_STATE_WORDS[notHeard ? "notHeard" : "sung"];
 
 /** Which time a passage listed more than once was sung, for a rendition (HSA-372): "1st time", "2nd time", "11th time". */
 export function whichTimeWords(time: number): string {
