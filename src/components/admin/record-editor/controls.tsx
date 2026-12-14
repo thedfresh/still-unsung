@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
-import { BUTTON_CLASS, CARD_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { createContext, useContext, useId, type ReactNode } from "react";
+import { Line, LineHint, LabelsLeft, useLabelsLeft } from "@/components/admin/ui/compact";
+import { RecordGroup } from "@/components/admin/ui/record-group";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { Choice, DateText } from "@/lib/records/edit-types";
@@ -19,6 +21,19 @@ const BOX = "flex min-w-0 flex-col gap-3 rounded-card border border-line bg-pape
 export const BUTTON = BUTTON_CLASS.secondary;
 
 export function TextField({ label, value, onChange, hint, rows, inputMode }: { label: string; value: string; onChange: (value: string) => void; hint?: string; rows?: number; inputMode?: "numeric" }) {
+  const id = useId();
+  if (useLabelsLeft()) {
+    // In a group of a record page (HSA-517): a fact line, the label left of the box.
+    return (
+      <Line label={label} htmlFor={id} hint={hint ? <LineHint>{hint}</LineHint> : undefined}>
+        {rows ? (
+          <textarea id={id} value={value} rows={rows} onChange={(e) => onChange(e.target.value)} className={`${INPUT_CLASS} w-full`} />
+        ) : (
+          <input id={id} value={value} inputMode={inputMode} onChange={(e) => onChange(e.target.value)} className={`${INPUT_CLASS} w-full`} />
+        )}
+      </Line>
+    );
+  }
   return (
     <label className={FIELD_CLASS}>
       {label}
@@ -38,16 +53,28 @@ export function SlugField({ value, onChange }: { value: string; onChange: (value
 }
 
 export function SelectField({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<[string, string]> }) {
+  const id = useId();
+  const select = (
+    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={INPUT_CLASS}>
+      {options.map(([optionValue, text]) => (
+        <option key={optionValue} value={optionValue}>
+          {text}
+        </option>
+      ))}
+    </select>
+  );
+  // In a group of a record page (HSA-517): a fact line, the label left of the list.
+  if (useLabelsLeft()) {
+    return (
+      <Line label={label} htmlFor={id}>
+        {select}
+      </Line>
+    );
+  }
   return (
     <label className={FIELD_CLASS}>
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={INPUT_CLASS}>
-        {options.map(([optionValue, text]) => (
-          <option key={optionValue} value={optionValue}>
-            {text}
-          </option>
-        ))}
-      </select>
+      {select}
     </label>
   );
 }
@@ -109,15 +136,25 @@ export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }:
   return <IconAction icon="remove" words={label} className="relative self-start after:absolute after:-inset-2" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
-/** True inside the record frame (HSA-437): a section is then a card, so the boxes inside it fall away. */
+/** True inside the record frame (HSA-437): a section is then a group, so the boxes inside it fall away. */
 const CardsContext = createContext(false);
 export const CardSections = CardsContext.Provider;
 
-/** A section of an editor. In the record frame it is a card, and `scroll-mt` keeps its heading clear of the sticky header and jump bar. */
-export function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+/**
+ * A section of an editor. In the record frame it is a `RecordGroup` (HSA-517): it starts closed,
+ * as its one-line `summary`. Elsewhere (the design page) it is a plain titled section.
+ */
+export function Section({ id, title, summary, children }: { id: string; title: string; summary: ReactNode; children: ReactNode }) {
   const card = useContext(CardsContext);
+  if (card) {
+    return (
+      <RecordGroup id={id} title={title} summary={summary}>
+        {children}
+      </RecordGroup>
+    );
+  }
   return (
-    <section aria-labelledby={id} data-section={id} className={card ? `${CARD_CLASS} ${SECTION} scroll-mt-32` : SECTION}>
+    <section aria-labelledby={id} data-section={id} className={SECTION}>
       <h2 id={id} className="text-xl font-semibold">
         {title}
       </h2>
@@ -210,8 +247,11 @@ export function DateFields({ date, onChange, tag = "" }: DateProps) {
   const set = patcher(date, onChange);
   return (
     <>
+      {/* The six small boxes keep their labels above, in a grid of three. */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
+        <LabelsLeft value={false}>
+          <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
+        </LabelsLeft>
       </div>
       <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       <DateSure date={date} set={set} tag={tag} />

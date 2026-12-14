@@ -5,6 +5,7 @@ import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { Choice, ExternalIdRow, PanelDraft } from "@/lib/records/edit-types";
 import { choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField } from "./controls";
 import type { PanelProps } from "./panel-props";
+import { countPart, summaryWords } from "@/lib/data/wording/record-groups";
 
 /** What the outside-ID list needs: the rows, the systems to pick from, and the three steps on the draft. */
 export interface ExternalIdListProps {
@@ -64,7 +65,7 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
 export function LinksSection<D extends PanelDraft>(props: PanelProps<D>) {
   const { draft, update, data } = props;
   return (
-    <Section id="links" title="Outside IDs">
+    <Section id="links" title="Outside IDs" summary={summaryWords([countPart("Outside IDs", draft.externalIds.filter((row) => !row.removed).length)])}>
       <ExternalIdList
         rows={draft.externalIds}
         systems={data.linkSystems}

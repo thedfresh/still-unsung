@@ -85,11 +85,11 @@ export function NewRecordFrame({
     </>
   );
 
-  // The form is a card of the record frame, as an editor's sections are (HSA-449).
-  const head: RecordHead = { kind: "New record", name: `New ${word}`, pills: [], type: "", noun: word, listPath, publicHref: null, sections: [] };
+  // The form is a group of the record frame, as an editor's sections are (HSA-449). A new record's groups start open (HSA-517).
+  const head: RecordHead = { kind: "New record", name: `New ${word}`, pills: [], type: "", noun: word, listPath, publicHref: null };
   return (
     <RecordFrame head={head} unsaved={false} locked={save.pending} notices={null}>
-      <Section id={headingId} title={`New ${word}`}>
+      <Section id={headingId} title={`New ${word}`} summary={`The name of the new ${word}`}>
         {body}
       </Section>
     </RecordFrame>

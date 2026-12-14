@@ -1,3 +1,4 @@
+import { fireEvent } from "@testing-library/react";
 import { vi } from "vitest";
 
 /**
@@ -25,5 +26,13 @@ vi.mock("@/app/admin/save-action", () => ({
 vi.mock("@/app/admin/draft-action", () => ({ saveDraftAction: () => edge.keep(), discardDraftAction: () => edge.keep() }));
 vi.mock("@/app/admin/picker-action", () => ({ searchPickerAction: () => edge.search() }));
 vi.mock("@/app/admin/(frame)/changes/undo-action", () => ({ checkUndoAction: () => edge.checkUndo() }));
+/**
+ * Open every closed group of a record page (HSA-517), as a click on each group's heading does. A
+ * test of a group's fields calls it after the render: the groups start closed.
+ */
+export function openGroups() {
+  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-record-group] h2 > button[aria-expanded='false']")) fireEvent.click(button);
+}
+
 // The record header's "Back to <list>" reads the address: a record of the Songs index, with a search.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/admin/works/12", useSearchParams: () => new URLSearchParams("q=invented") }));

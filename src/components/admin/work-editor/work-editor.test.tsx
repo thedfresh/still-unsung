@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import "@/components/admin/editor-edge-mocks";
-import { WORK_SECTIONS, WorkEditor } from "@/components/admin/work-editor/work-editor";
+import { WorkEditor } from "@/components/admin/work-editor/work-editor";
 import type { IndexSteps } from "@/lib/data/index-steps";
 import type { WorkEditData } from "@/lib/works/edit-types";
 
@@ -11,6 +11,15 @@ import type { WorkEditData } from "@/lib/works/edit-types";
 // `tests/db/work-editor.test.ts`.
 
 afterEach(cleanup);
+beforeAll(() => {
+  // jsdom has no native dialog: History opens in the shared modal.
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
+});
 
 function data(over: Partial<WorkEditData> = {}): WorkEditData {
   return {
@@ -99,16 +108,60 @@ describe("the header of a work", () => {
 
   it("makes the neighbour links wait once a field changes", () => {
     show();
+    fireEvent.click(screen.getByRole("button", { name: "The work" }));
     fireEvent.change(screen.getByRole("textbox", { name: /^Title/ }), { target: { value: "Invented Song, Changed" } });
     expect(screen.getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("aria-disabled")).toBe("true");
   });
 
-  it("has the Lyrics side of the switch, and a jump link to each section of the cards", () => {
+  it("has the Lyrics side of the switch, and no jump bar", () => {
     show();
     expect(within(screen.getByRole("navigation", { name: "Work or lyrics" })).getByRole("link", { name: "Lyrics" }).getAttribute("href")).toBe("/admin/works/12/lyrics");
-    const jump = within(screen.getByRole("navigation", { name: "Sections of this record" })).getAllByRole("link");
-    expect(jump.map((link) => link.getAttribute("href"))).toEqual(WORK_SECTIONS.map((section) => `#${section.id}`));
-    expect(jump.length).toBeGreaterThanOrEqual(10);
+    expect(screen.queryByRole("navigation", { name: "Sections of this record" })).toBeNull();
+  });
+});
+
+describe("the groups of a work (HSA-517)", () => {
+  const groups = () => screen.getAllByRole("button", { expanded: false }).filter((button) => button.closest("[data-record-group]") && button.parentElement?.tagName === "H2");
+
+  it("start closed, each as its title and a one-line summary", () => {
+    show({ draft: { ...data().draft, credits: [{ key: "c1", id: 1, rev: 1, removed: false, personId: 5, personLabel: "Robert Hunter", roleId: 1, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" }] } });
+    expect(groups().map((button) => button.textContent?.replace(/^[▸▾]/, ""))).toEqual([
+      "The work",
+      "Written for",
+      "When and where it was written",
+      "Other names",
+      "Credits",
+      "Default singers",
+      "Appears on",
+      "Page text and visibility",
+      "Notes and mentions",
+      "Outside IDs",
+      "Facts kept elsewhere",
+    ]);
+    expect(screen.getByText("Invented Song · Song")).toBeTruthy();
+    expect(screen.getByText("Credits: Robert Hunter")).toBeTruthy();
+    expect(screen.getByText("Page text: none · public")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /^Title/ })).toBeNull();
+  });
+
+  it("opens a group on a click, and keeps several open, each label left of its box", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "The work" }));
+    fireEvent.click(screen.getByRole("button", { name: "Other names" }));
+    expect(screen.getByRole("button", { name: "The work" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Other names" }).getAttribute("aria-expanded")).toBe("true");
+    const title = screen.getByRole("textbox", { name: "Title" });
+    // A fact line: the label is a `<label for>` in the column left of the box, not round it.
+    expect(title.closest("label")).toBeNull();
+  });
+
+  it("opens History from the ⋯ menu, as a box of the past changes with Undo", () => {
+    show({ changes: [{ changesetId: 41, when: "2026-12-01", summary: "Title changed", action: "changed" }] });
+    fireEvent.click(screen.getByRole("button", { name: "More for this work" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "History" }));
+    const box = screen.getByRole("dialog", { name: "History of this work" });
+    expect(within(box).getByText(/Title changed/)).toBeTruthy();
+    expect(within(box).getByRole("link", { name: /^Undo ?change 41$/ }).getAttribute("href")).toBe("/admin/changes/41/undo");
   });
 
   it("holds Public page in the ⋯ menu only when readers see the work", () => {

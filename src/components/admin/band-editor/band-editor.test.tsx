@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { edge } from "@/components/admin/editor-edge-mocks";
+import { edge, openGroups } from "@/components/admin/editor-edge-mocks";
 import { BandEditor } from "@/components/admin/band-editor/band-editor";
 import type { BandEditData } from "@/lib/bands/edit-types";
 
@@ -42,7 +42,11 @@ function data(over: Partial<BandEditData> = {}): BandEditData {
   } as BandEditData;
 }
 
-const show = (over: Partial<BandEditData> = {}) => render(<BandEditor data={data(over)} recent={[]} kept={null} />);
+// The tests read the fields: every group opens first (HSA-517).
+const show = (over: Partial<BandEditData> = {}) => {
+  render(<BandEditor data={data(over)} recent={[]} kept={null} />);
+  openGroups();
+};
 
 describe("the members of a band", () => {
   it("adds a member with a date and a sings box, and removes it again", () => {

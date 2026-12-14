@@ -4,23 +4,20 @@ import { useRef, useState, type ReactNode } from "react";
 import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { SAVE_BAR_ROOM } from "@/components/admin/save-bar";
+import { Modal } from "@/components/admin/ui/modal";
 import { RecordHeader, type RecordMenu } from "@/components/admin/ui/record-header";
-import { HIT } from "@/components/admin/ui/styles";
+import { GroupsStartOpen, revealInGroup } from "@/components/admin/ui/record-group";
 import { WorkSwitch } from "@/components/admin/ui/work-switch";
 import { stepsLabel } from "@/lib/admin-index";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { IndexSteps } from "@/lib/data/index-steps";
 import { recordReference } from "@/lib/data/labels/agent-reference";
+import type { ChangeLine } from "@/lib/records/edit-types";
 import { CardSections } from "./controls";
+import { ChangeList } from "./facts-section";
 import { RecordDelete } from "./record-delete";
 import { RecordMerge } from "./record-merge";
 import { WHOLE_RECORD_CITE_ID, WholeCiteHandle } from "./record-cite";
-
-/** One section of the jump bar: the ID of the section's heading, and the short words on its link. */
-export interface JumpSection {
-  id: string;
-  label: string;
-}
 
 /**
  * What the page tells the frame of one catalogue record (HSA-437). All plain values, except the
@@ -48,63 +45,41 @@ export interface RecordHead {
   publicHref: string | null;
   /** A work's lyric page: the "Lyrics" side of the Work / Lyrics switch. */
   lyricsHref?: string;
-  sections: JumpSection[];
+  /** The record's past changes: the ⋯ menu's History opens them (HSA-517). */
+  changes?: ChangeLine[];
   recent?: RecentEvidence[];
   /** The line after a merge into this record. */
   merged?: ReactNode;
-}
-
-const JUMP = `${HIT} inline-flex h-9 shrink-0 items-center rounded-pill border border-line bg-paper px-3 text-small font-medium text-body hover:border-ink hover:bg-surface`;
-
-/** Scroll to an element of the record pane. The pane scrolls, not the page. */
-function jumpTo(id: string) {
-  const target = document.getElementById(id);
-  if (!target) return;
-  target.scrollIntoView({ block: "start" });
-}
-
-/** The jump bar: one row, which scrolls sideways when the sections do not fit. */
-function JumpBar({ sections }: { sections: JumpSection[] }) {
-  if (sections.length === 0) return null;
-  return (
-    <nav aria-label="Sections of this record" className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1">
-      {sections.map((section) => (
-        <a
-          key={section.id}
-          href={`#${section.id}`}
-          className={JUMP}
-          onClick={(event) => {
-            event.preventDefault();
-            jumpTo(section.id);
-          }}
-        >
-          {section.label}
-        </a>
-      ))}
-    </nav>
-  );
 }
 
 interface Props {
   head: RecordHead;
   /** True while the draft has unsaved changes: the previous and next links wait. */
   unsaved: boolean;
-  /** True while a save or the review is open: the cards are read-only, so a save applies what was sent. */
+  /** True while a save or the review is open: the groups are read-only, so a save applies what was sent. */
   locked: boolean;
   /** The kept-draft note, the save's problems and the like, under the header. */
   notices: ReactNode;
   children: ReactNode;
 }
 
+/** Open the group that holds an element and bring the element into view, once the group has drawn. */
+function revealById(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  revealInGroup(target);
+  requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
+}
+
 /**
- * The frame of every catalogue record's editor (HSA-437): the one record header (HSA-516) with
- * the jump bar of the record's sections, and the sections as cards: one column on an iPad, two
- * from 1400 px. The header sticks to the top of the record pane while the cards scroll. The save
- * bar is the editor form's (`SaveBar`), fixed at the foot of the window; `SAVE_BAR_ROOM` keeps it
- * off the last card.
+ * The frame of every catalogue record's editor (HSA-437): the one record header (HSA-516) and the
+ * record's groups in one column (HSA-517). Each group starts as a one-line summary; a new record's
+ * groups start open. The header sticks to the top of the record pane, which is the record's one
+ * scroll. The save bar is the editor form's (`SaveBar`), fixed at the foot of the window;
+ * `SAVE_BAR_ROOM` keeps it off the last group. History opens from the ⋯ menu, in the modal.
  */
 export function RecordFrame({ head, unsaved, locked, notices, children }: Props) {
-  const [open, setOpen] = useState<"merge" | "delete" | null>(null);
+  const [open, setOpen] = useState<"merge" | "delete" | "history" | null>(null);
   const { said, copy } = useCopy();
   const cite = useRef<CiteMarkHandle>(null);
   const { id } = head;
@@ -115,12 +90,12 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
       : {
           noun: head.noun,
           onCite: () => {
-            jumpTo(WHOLE_RECORD_CITE_ID);
+            revealById(WHOLE_RECORD_CITE_ID);
             cite.current?.cite();
           },
           publicHref: head.publicHref,
           // A catalogue record's history is its own changes: one item, not two.
-          onHistory: () => jumpTo("record-changes"),
+          onHistory: head.changes ? () => setOpen("history") : undefined,
           more: [{ label: "Copy reference", onSelect: () => copy(recordReference(head.type, id)) }],
           onMerge: () => setOpen("merge"),
           onDelete: () => setOpen("delete"),
@@ -142,9 +117,7 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
             : null
         }
         menu={menu}
-      >
-        <JumpBar sections={head.sections} />
-      </RecordHeader>
+      />
       <div className={`flex flex-col gap-4 px-4 pt-4 sm:px-6 ${SAVE_BAR_ROOM}`}>
         {head.merged}
         {notices}
@@ -152,7 +125,9 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
         <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
           <WholeCiteHandle.Provider value={cite}>
             <CardSections value>
-              <div className="grid grid-cols-1 items-start gap-4 min-[1400px]:grid-cols-2">{children}</div>
+              <GroupsStartOpen value={id === undefined}>
+                <div className="flex max-w-5xl flex-col [--line-label:10rem]">{children}</div>
+              </GroupsStartOpen>
             </CardSections>
           </WholeCiteHandle.Provider>
         </fieldset>
@@ -160,6 +135,11 @@ export function RecordFrame({ head, unsaved, locked, notices, children }: Props)
       {/* The reviews open from the ⋯ menu, in the shared modal; each reads its plan as it opens. */}
       {open === "merge" && id !== undefined ? <RecordMerge fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
       {open === "delete" && id !== undefined ? <RecordDelete fromMenu type={head.type} id={id} noun={head.noun} listPath={head.listPath} recent={head.recent ?? []} onClosed={close} /> : null}
+      {open === "history" && head.changes ? (
+        <Modal title={`History of this ${head.noun}`} onClose={close}>
+          <ChangeList changes={head.changes} />
+        </Modal>
+      ) : null}
     </div>
   );
 }

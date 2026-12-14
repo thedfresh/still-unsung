@@ -5,6 +5,7 @@ import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
+import { LabelsLeft } from "@/components/admin/ui/compact";
 
 /**
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
@@ -35,7 +36,7 @@ export function RowList({ children, onReorder, label }: { children: ReactNode; o
     <OpenRow.Provider value={{ open, setOpen }}>
       <Reorder.Provider value={onReorder ? { move: onReorder, type } : null}>
         <ul aria-label={label} className="flex flex-col gap-3">
-          {children}
+          <LabelsLeft value={false}>{children}</LabelsLeft>
         </ul>
       </Reorder.Provider>
     </OpenRow.Provider>

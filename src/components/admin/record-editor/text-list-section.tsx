@@ -2,6 +2,7 @@
 
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveItem } from "@/lib/order/move-item";
+import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
 import { ListButton, Section, TextField, type Update } from "./controls";
 
 /** The record's other names, for an editor whose draft has `otherNames` (a person, a source). */
@@ -16,7 +17,7 @@ export function OtherNamesSection<D extends { otherNames: string[] }>({ draft, u
 export function TextListSection({ id, title, noun, items, onChange }: { id: string; title: string; noun: string; items: string[]; onChange: (items: string[]) => void }) {
   const move = (from: number, to: number) => onChange(moveItem(items, from, to));
   return (
-    <Section id={id} title={title}>
+    <Section id={id} title={title} summary={summaryWords([namesPart("Names", items, 3)])}>
       <RowList label={title} onReorder={move}>
         {items.map((item, index) => (
           // A text has no key of its own: its place in the list is its key.
