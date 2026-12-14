@@ -5,6 +5,7 @@ import { applyChanges } from "@/lib/data/changes/apply";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { previewChanges } from "@/lib/data/changes/preview";
 import { getShowEditData } from "@/lib/data/shows/edit";
+import { indexSteps } from "@/lib/data/index-steps";
 import { showHistory } from "@/lib/data/shows/edit-history";
 import { addUser } from "@/lib/data/users";
 import { getPrisma } from "@/lib/db";
@@ -736,13 +737,17 @@ describe("the editor's header: previous and next show, and the reference (S15, S
     const show = await load();
     expect(show.slug).toBe("1978-05-23");
     expect(show.id).toBe(showId);
-    expect(show.neighbours).toEqual({ previous: { id: before, label: "Show 1978-05-22" }, next: { id: after, label: "Show 1978-05-24" } });
+    // HSA-516: opened with no index params, the steps follow the Shows index as it opens: the show order.
+    expect(await indexSteps(`/admin/shows/${showId}`, new URLSearchParams(), db)).toEqual({
+      previous: { href: `/admin/shows/${before}`, label: "Show 1978-05-22" },
+      next: { href: `/admin/shows/${after}`, label: "Show 1978-05-24" },
+    });
   });
 
   it("has no previous or next show at the ends of the archive, and no slug when the show has none", async () => {
     const show = await load();
     expect(show.slug).toBeNull();
-    expect(show.neighbours).toEqual({ previous: null, next: null });
+    expect(await indexSteps(`/admin/shows/${showId}`, new URLSearchParams(), db)).toEqual({ previous: null, next: null });
   });
 });
 

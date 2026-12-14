@@ -1,19 +1,21 @@
 "use client";
 
-import { CARRY_STANDALONE, DISCARD_STANDALONE, discardDraftWording, draftLabelWording, standaloneNoticeWording } from "@/lib/data/wording/joined";
+import { CARRY_STANDALONE, DISCARD_STANDALONE, discardDraftWording, standaloneNoticeWording } from "@/lib/data/wording/joined";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { KeptDraftLink } from "@/components/admin/drafts/kept-draft-link";
 import { ServerReviewPanel } from "@/components/admin/drafts/server-review-panel";
 import { EvidencePicker } from "@/components/admin/evidence-picker";
+import { SAVE_BAR_ROOM, SaveBar } from "@/components/admin/save-bar";
 import { SaveProblems } from "@/components/admin/save-problems";
-import { Message, TextLink } from "@/components/admin/ui/components";
+import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { Change, ChangeKind } from "@/lib/changes/draft-change";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import type { IndexSteps } from "@/lib/data/index-steps";
 import { DISPLAY_CHANGE_KEY, ROWS_KEEP_THEIR_VERSION } from "@/lib/lyrics/draft-changes";
 import type { LyricsDoc, LyricsEditData } from "@/lib/lyrics/draft";
 import { declareVariant, variantVersionChoices } from "@/lib/lyrics/draft-variants";
-import { LyricsRail } from "./lyrics-rail";
+import { LyricsHeader } from "./lyrics-header";
+import { LyricsRail, type LyricsRailTab } from "./lyrics-rail";
 import { usePromotion } from "./promote-flow";
 import { PassageList } from "./passage-list";
 import { useJoinedLyricsDraft, type JoinedOpen } from "./use-joined-lyrics-draft";
@@ -73,49 +75,25 @@ function ChangeList({ changes }: { changes: Change[] }) {
   );
 }
 
-/** Where the page is: the way back to the work, or, opened from a show row, the way back to that row (HSA-373). */
-function Whereabouts({ data, draft }: { data: LyricsEditData; draft: LyricsDraft }) {
-  if (draft.joined) {
-    return (
-      <nav aria-label="Back to the show" className="text-small">
-        {/* The show's draft is kept first, so the show editor opens it with this page's changes. */}
-        <KeptDraftLink href={draft.joined.back.href} keep={draft.keep} disabled={draft.busy} className="font-semibold underline">
-          <span aria-hidden="true">← </span>
-          {draft.joined.back.text}
-        </KeptDraftLink>
-      </nav>
-    );
-  }
+/**
+ * The draft's count, evidence, Discard and Review and save, in the one save bar at the foot of the
+ * window (HSA-516). Opened from a show, the draft is the show's: the count and the save take the
+ * show's changes too, and Discard drops only this page's.
+ */
+function LyricsSaveBar({ draft, recent, reviewing, onReview }: { draft: LyricsDraft; recent: RecentEvidence[]; reviewing: boolean; onReview: () => void }) {
   return (
-    // The header line is the breadcrumb; this is only the way back to the work.
-    <nav aria-label="Back to the work" className="text-small">
-      <TextLink href={`/admin/works/${data.workId}`}>
-        <span aria-hidden="true">← </span>
-        {data.title}
-      </TextLink>
-    </nav>
-  );
-}
-
-/** The bar at the top: where the page is, the draft's state, Discard and Review and save. */
-function TopBar({ data, draft, onReview }: { data: LyricsEditData; draft: LyricsDraft; onReview: () => void }) {
-  // Opened from a show, the draft is the show's: the count and the save take the show's changes too.
-  const count = draft.reviewChanges.length;
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line pb-2">
-      <Whereabouts data={data} draft={draft} />
-      <span role="status" className={`ml-auto text-small ${count > 0 ? "font-semibold" : "text-muted"}`}>
-        {count > 0 ? `${draftLabelWording(!!draft.joined)} · ${changesWords(count)} not saved` : "No unsaved changes"}
-      </span>
-      {draft.changes.length > 0 ? (
-        <button type="button" disabled={draft.busy} className={BUTTON_CLASS.secondary} onClick={draft.discard}>
-          {discardDraftWording(!!draft.joined)}
-        </button>
-      ) : null}
-      <button type="button" disabled={draft.busy} className={BUTTON_CLASS.primary} onClick={onReview}>
-        Review and save ({count})
-      </button>
-    </div>
+    <SaveBar
+      count={draft.reviewChanges.length}
+      unsaved={draft.changes.length > 0}
+      choice={draft.evidence}
+      onChoice={draft.setEvidence}
+      recent={recent}
+      pending={draft.busy}
+      reviewing={reviewing}
+      onDiscard={draft.discard}
+      onReview={onReview}
+      discardLabel={draft.joined ? discardDraftWording(true) : undefined}
+    />
   );
 }
 
@@ -201,21 +179,31 @@ function ReviewDrawer({ draft, recent, onBack }: { draft: LyricsDraft; recent: R
  * right; narrower screens stack them. One draft, kept on the server; nothing saves on its own.
  * Review and save shows the server's preview, and Save applies it as one change.
  */
-export function LyricsEditor({ data, recent, kept, declare = null, joined = null }: { data: LyricsEditData; recent: RecentEvidence[]; kept: unknown; declare?: DeclareAsk | null; joined?: JoinedOpen | null }) {
-  return joined ? <JoinedLyricsEditor data={data} recent={recent} declare={declare} joined={joined} /> : <OwnLyricsEditor data={data} recent={recent} kept={kept} declare={declare} />;
+export function LyricsEditor({ joined = null, ...props }: PageProps & { kept: unknown; joined?: JoinedOpen | null }) {
+  return joined ? <JoinedLyricsEditor {...props} joined={joined} /> : <OwnLyricsEditor {...props} />;
+}
+
+/** What the page gives the editor besides the draft: the stored work, the recent evidence, the declare ask and the previous and next songs (HSA-516). */
+interface PageProps {
+  data: LyricsEditData;
+  recent: RecentEvidence[];
+  declare?: DeclareAsk | null;
+  steps?: IndexSteps;
 }
 
 /** The page on its own: its draft is kind `lyrics`, keyed by the work. */
-function OwnLyricsEditor({ data, recent, kept, declare }: { data: LyricsEditData; recent: RecentEvidence[]; kept: unknown; declare: DeclareAsk | null }) {
-  return <LyricsPage data={data} recent={recent} declare={declare} draft={useLyricsDraft(data, kept)} />;
+function OwnLyricsEditor({ kept, ...props }: PageProps & { kept: unknown }) {
+  return <LyricsPage {...props} draft={useLyricsDraft(props.data, kept)} />;
 }
 
 /** The page opened from a show row (HSA-373): its draft is part of the show's draft. */
-function JoinedLyricsEditor({ data, recent, declare, joined }: { data: LyricsEditData; recent: RecentEvidence[]; declare: DeclareAsk | null; joined: JoinedOpen }) {
-  return <LyricsPage data={data} recent={recent} declare={declare} draft={useJoinedLyricsDraft(data, joined)} />;
+function JoinedLyricsEditor({ joined, ...props }: PageProps & { kept: unknown; joined: JoinedOpen }) {
+  return <LyricsPage {...props} draft={useJoinedLyricsDraft(props.data, joined)} />;
 }
 
-function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; recent: RecentEvidence[]; declare: DeclareAsk | null; draft: LyricsDraft }) {
+const NO_STEPS: IndexSteps = { previous: null, next: null };
+
+function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: PageProps & { draft: LyricsDraft }) {
   // `?declare=1` (HSA-371): the version it declares on, and the key the new variant gets, are known before the first render.
   const [declaring] = useState(() => (declare ? declareTarget(draft.doc, declare) : null));
   const [openKey, setOpenKey] = useState<string | null>(() => declaring?.versionKey ?? draft.doc.displayKey ?? draft.doc.versions[0]?.key ?? null);
@@ -231,17 +219,18 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
     draft.closeReview();
     setReviewing(false);
   };
+  const [railTab, setRailTab] = useState<LyricsRailTab>("varied");
 
   return (
-    // The wide admin frame does not scroll the window from 900 px: the page scrolls in its own box.
-    <div className="flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto split:px-1">
-      <h1 className="text-xl font-semibold">Lyrics of {data.title}</h1>
-      <TopBar
+    // The wide admin frame does not scroll the window from 900 px: the page scrolls in its own box. Its foot keeps room for the save bar.
+    <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto split:px-1 ${SAVE_BAR_ROOM}`}>
+      <LyricsHeader
         data={data}
         draft={draft}
-        onReview={() => {
-          setReviewing(true);
-          draft.openReview();
+        steps={steps}
+        onHistory={() => {
+          setRailTab("history");
+          document.querySelector<HTMLElement>("[data-column='rail']")?.scrollIntoView({ block: "start" });
         }}
       />
       {draft.keepProblem ? <Message tone="error">{draft.keepProblem}</Message> : null}
@@ -280,9 +269,20 @@ function LyricsPage({ data, recent, declare, draft }: { data: LyricsEditData; re
             leave={draft.keep}
             unsaved={draft.reviewChanges.length > 0}
             convert={{ evidence: draft.evidence, setEvidence: draft.setEvidence, recent }}
+            tab={railTab}
+            onTab={setRailTab}
           />
         </div>
       </fieldset>
+      <LyricsSaveBar
+        draft={draft}
+        recent={recent}
+        reviewing={reviewing}
+        onReview={() => {
+          setReviewing(true);
+          draft.openReview();
+        }}
+      />
     </div>
   );
 }

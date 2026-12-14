@@ -24,9 +24,11 @@ test.describe("the lyric page", () => {
     await page.getByRole("button", { name: "Add a version of the words" }).click();
     await page.getByRole("textbox", { name: "Name", exact: true }).fill("Sung text");
     await page.getByRole("radio", { name: "Show Sung text by default" }).check();
-    await page.getByRole("button", { name: /^Review and save \(\d+\)$/ }).click();
+    // The one save bar at the foot of the window (HSA-516).
+    const bar = page.getByRole("region", { name: "Unsaved changes" });
+    await bar.getByRole("button", { name: "Review and save" }).click();
     await page.getByRole("button", { name: /^Save \d+ changes?$/ }).click();
-    await expect(page.getByRole("button", { name: "Review and save (0)" })).toBeVisible();
+    await expect(bar.getByText("No unsaved changes")).toBeVisible();
 
     const [stored] = await query<{ name: string }>(`SELECT v.name FROM works w JOIN versions v ON v.id = w."displayVersionId" WHERE w.id = $1`, [work.workId]);
     expect(stored.name).toBe("Sung text");

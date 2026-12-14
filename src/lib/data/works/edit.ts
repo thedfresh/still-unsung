@@ -4,7 +4,7 @@ import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { workShowCount } from "@/lib/data/counting";
 import { dateTextOf } from "@/lib/records/panel-rows";
-import { compareNames, nameNeighbourChoices, sortByName } from "@/lib/order/names";
+import { compareNames, sortByName } from "@/lib/order/names";
 import { publicHref, showsListHref } from "@/lib/record-links";
 import type { WorkEditData, WorkFields } from "@/lib/works/edit-types";
 import { passageWords, versionChoiceLabel } from "@/lib/data/wording/passages";
@@ -61,7 +61,7 @@ function fieldsOf(work: Work): WorkFields {
 export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()): Promise<WorkEditData | null> {
   const work = await readWork(db, id);
   if (!work) return null;
-  const [panel, kinds, roles, played, credits, passages, titles, onSources] = await Promise.all([
+  const [panel, kinds, roles, played, credits, passages, onSources] = await Promise.all([
     readPanel(db, id, "work"),
     db.workKind.findMany(byPosition),
     db.creditRole.findMany(byPosition),
@@ -73,8 +73,6 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
       include: { person: { select: { name: true } } },
     }),
     db.passage.findMany({ where: { workId: id }, orderBy: { id: "asc" }, select: { id: true, label: true, role: true } }),
-    // Every work's title, for the previous and next song in the works list's order (HSA-404).
-    db.work.findMany({ select: { id: true, title: true } }),
     // The sources that carry the work: the same rows as a source's Contents (HSA-409).
     db.sourceWork.findMany({
       where: { workId: id },
@@ -110,9 +108,5 @@ export async function getWorkEditData(id: number, db: PrismaClient = getPrisma()
     creditPassages: passages.map((p) => ({ id: p.id, label: passageWords({ id: p.id, label: p.label, role: p.role, shownWording: null }) })),
     workKinds: choices(kinds),
     creditRoles: choices(roles),
-    neighbours: nameNeighbourChoices(
-      titles.map((row) => ({ id: row.id, name: row.title })),
-      id,
-    ),
   };
 }

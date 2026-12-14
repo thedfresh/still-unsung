@@ -8,7 +8,9 @@ import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
 import { MergedLine } from "@/components/admin/merged-line";
 import { WorkEditor } from "@/components/admin/work-editor/work-editor";
+import { searchParamsOf } from "@/lib/admin-index";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
+import { indexSteps, type IndexSteps } from "@/lib/data/index-steps";
 import { getBandEditData } from "@/lib/data/bands/edit";
 import { getPersonEditData } from "@/lib/data/people/edit";
 import { getPlaceEditData } from "@/lib/data/places/edit";
@@ -26,29 +28,35 @@ export const metadata = { title: "Edit record" };
 /** Each editable kind of the address, with the kind of its draft. */
 const DRAFT_KIND_OF: Record<string, DraftKind> = { works: "work", people: "person", bands: "band", places: "place", sources: "source" };
 
-type Recent = Awaited<ReturnType<typeof recentEvidence>>;
+/** What every editor takes besides its record: the recent evidence, the kept draft, the merged line and the previous and next records. */
+interface Extras {
+  recent: Awaited<ReturnType<typeof recentEvidence>>;
+  kept: unknown;
+  merged: ReactNode;
+  steps: IndexSteps;
+}
 
 /** The editor of a kind: its heading and the editor itself, or null when the record does not exist. */
-async function editorOf(kind: string, id: number, recent: Recent, kept: unknown, merged: ReactNode): Promise<{ title: string; editor: ReactNode; publicHref?: string } | null> {
-  // Every kind opens in the record frame (HSA-437, HSA-449), which draws the merged line itself.
+async function editorOf(kind: string, id: number, extras: Extras): Promise<{ title: string; editor: ReactNode } | null> {
+  // Every kind opens in the record frame (HSA-437, HSA-449), which draws the merged line and the one record header itself.
   if (kind === "works") {
     const work = await getWorkEditData(id);
-    return work && { title: work.title, publicHref: work.publicHref ?? undefined, editor: <WorkEditor data={work} recent={recent} kept={kept} merged={merged} /> };
+    return work && { title: work.title, editor: <WorkEditor data={work} {...extras} /> };
   }
   if (kind === "people") {
     const person = await getPersonEditData(id);
-    return person && { title: person.name, publicHref: person.publicHref ?? undefined, editor: <PersonEditor data={person} recent={recent} kept={kept} merged={merged} /> };
+    return person && { title: person.name, editor: <PersonEditor data={person} {...extras} /> };
   }
   if (kind === "places") {
     const place = await getPlaceEditData(id);
-    return place && { title: place.name, publicHref: place.publicHref ?? undefined, editor: <PlaceEditor data={place} recent={recent} kept={kept} merged={merged} /> };
+    return place && { title: place.name, editor: <PlaceEditor data={place} {...extras} /> };
   }
   if (kind === "sources") {
     const source = await getSourceEditData(id);
-    return source && { title: source.name, publicHref: source.publicHref ?? undefined, editor: <SourceEditor data={source} recent={recent} kept={kept} merged={merged} /> };
+    return source && { title: source.name, editor: <SourceEditor data={source} {...extras} /> };
   }
   const band = await getBandEditData(id);
-  return band && { title: band.name, publicHref: band.publicHref ?? undefined, editor: <BandEditor data={band} recent={recent} kept={kept} merged={merged} /> };
+  return band && { title: band.name, editor: <BandEditor data={band} {...extras} /> };
 }
 
 /**
@@ -73,13 +81,16 @@ async function EditRecord({ params, searchParams }: Pick<PageProps<"/admin/[kind
   const entityKind = entityKindOf(kind);
   if (!type || !entityKind) notFound();
   const noun = ENTITY_CONFIGS[entityKind].singular;
-  const raw = (await searchParams).merged;
+  const query = await searchParams;
+  const raw = query.merged;
   const mergedId = typeof raw === "string" ? parseId(raw) : null;
   const merged = mergedId !== null ? <RecordMergedLine type={type} id={id} changesetId={mergedId} noun={noun} /> : null;
-  const found = await editorOf(kind, id, recent, kept, merged);
+  // HSA-516: the previous and next records of the index the record was opened from.
+  const steps = await indexSteps(`/admin/${kind}/${id}`, searchParamsOf(query));
+  const found = await editorOf(kind, id, { recent, kept, merged, steps });
   if (!found) notFound();
   return (
-    <AdminShell title={`Edit ${found.title}`} publicHref={found.publicHref} paned bare>
+    <AdminShell title={`Edit ${found.title}`} paned bare>
       {found.editor}
     </AdminShell>
   );

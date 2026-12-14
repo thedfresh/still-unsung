@@ -106,6 +106,8 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Text: Markdown and wikilinks on public pages | `src/lib/data/text/` (`render.ts`, `rewrite.ts`); `src/components/ui/public-text.tsx` | `tests/db/text.test.ts` |
 | Search: which records a typed name or date finds | `src/lib/data/search/` (`matchNames`, `holdsName`, `parseDate`); in the browser, `holdsFolded` in `src/lib/fold-name.ts` | `tests/db/search.test.ts` |
 | Lists: query, pages, the address of each view | `src/lib/lists/` | `src/lib/lists/lists.test.ts` |
+| Admin record steps: a record's previous and next records in the index it was opened from, with the index's address | `src/lib/data/index-steps.ts` (`indexSteps`); `stepHref` in `src/lib/admin-index.ts` | `tests/db/admin-list-filters.test.ts`; `src/lib/admin-index.test.ts`; `tests/e2e/admin-record-header.spec.ts` |
+| Admin record header: type, name, band stripe, Back, previous and next, the one ⋯ menu | `src/components/admin/ui/record-header.tsx` (`RecordHeader`, `recordMenuItems`) | `src/components/admin/ui/record-header.test.tsx`; `tests/e2e/admin-record-header.spec.ts` |
 | Show cards of a list | `src/lib/data/public/cards.ts` | `tests/db/home.test.ts` |
 | Record page frame | `src/components/ui/record/record-page.tsx` | `tests/e2e/public-bands.spec.ts` |
 | Pages with real content: the menu and the sitemap | `src/lib/data/menu/index.ts` | `tests/db/menu.test.ts` |
@@ -407,6 +409,11 @@ Every admin edit goes through the same save as an agent edit.
   filters, sort and page in the address. A record opened from it carries them, and its
   "Back to <list>" link returns with `at`, the row to scroll to. Only `src/lib/admin-index.ts` builds
   these addresses. (test: `src/lib/admin-index.test.ts`, `tests/e2e/admin-indexes.spec.ts`)
+- Every record page (each record type, the show and the lyric page) has one `RecordHeader` and one
+  `SaveBar` at its foot. The header holds the record's only previous and next links, from
+  `indexSteps`, and its only ⋯ menu. An editor adds no buttons or menus of its own to the header.
+  The frame's header line holds only the breadcrumb and the account. (test:
+  `tests/e2e/admin-record-header.spec.ts`)
 - An editable list is one entry in `LIST_CONFIGS`. Only the admin path updates or deletes a list
   value. (test: `tests/db/admin-lists.test.ts`)
 - One record type's editor never imports another's. (build: folder boundaries)

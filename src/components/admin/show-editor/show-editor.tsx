@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { AdminHeaderControls } from "@/components/admin/admin-frame-context";
 import { SaveBar } from "@/components/admin/save-bar";
 import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
+import type { IndexSteps } from "@/lib/data/index-steps";
 import { proposalMarks, type ProposalMarks } from "@/lib/shows/proposal-marks";
 import type { ShowEditData } from "@/lib/shows/edit-types";
 import { CITED_FACTS } from "@/lib/citations/cite";
@@ -22,9 +22,9 @@ import { ShowDelete } from "./show-delete";
 import { ShowPanel } from "./show-panel";
 import { SetsSection } from "./sets-section";
 import { ShowFieldsForm } from "./show-fields-form";
-import { ShowNeighbours, ShowReference } from "./show-header";
+import { ShowReference } from "./show-header";
 import { ProposalDrawer } from "./proposal-drawer";
-import { COLUMNS_CLASS, drawerProblems, RecordHeader, type ProposalNotice } from "./record-header";
+import { COLUMNS_CLASS, drawerProblems, ShowHeader, type ProposalNotice } from "./record-header";
 import { useShowDraft } from "./use-show-draft";
 
 /** Each column scrolls on its own from 900 px of pane, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
@@ -97,6 +97,7 @@ function DraftSaveBar({ draft, recent, drawerRef }: { draft: ReturnType<typeof u
 }
 
 const NO_MARKS: ProposalMarks = { marks: new Map(), rows: new Map() };
+const NO_STEPS: IndexSteps = { previous: null, next: null };
 
 /**
  * HSA-232: the agent's open proposals on this show. The notice opens the drawer; while it is
@@ -142,7 +143,7 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
  * site and the public page on the right. From 900 px (tablet landscape, HSA-362): two columns, and
  * the right rail is a drawer that a button in the header opens. Narrower: one column, in that order.
  */
-export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { show: ShowEditData; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
+export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, proposals = [] }: { show: ShowEditData; steps?: IndexSteps; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
   const draft = useShowDraft(show, kept);
   const proposal = useProposal(show.id, proposals, draft);
   const wanted = useRef<string | null>(null);
@@ -180,6 +181,7 @@ export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { sho
   const showMenuButton = useRef<HTMLButtonElement>(null);
   const showMenu = {
     onCite: () => setCitingShow(true),
+    onHistory: () => openHistory(null),
     onChanges: () => openHistory({ id: show.id, name: "the show" }),
     onDelete: () => setDeletingShow(true),
     buttonRef: showMenuButton,
@@ -197,12 +199,8 @@ export function ShowEditor({ show, recent, kept, stored, proposals = [] }: { sho
     <EditorProvider value={{ doc: draft.doc, showSlug: show.slug, recordings: show.recordings, recordingTypes: show.recordingTypes, linkSystems: show.linkSystems, workPassageRows: show.workPassageRows ?? [], update: draft.update, marks: draft.marks, proposed: proposal.marks, setTypes: show.setTypes, showTypes: show.showTypes, eventKinds: show.eventKinds, hunter: show.hunter, incompleteReasons: show.incompleteReasons, lineupBands: show.lineupBands, instruments: show.instruments, panelFacts, openHistory, referenceKinds: show.referenceKinds, evidence: draft.choice, recentEvidence: recent, leave: draft.keep, unsaved: count > 0, pending: draft.busy, madeNew, fail: draft.fail, focus }}>
       {/* The pane's own width, not the window's, sets the columns (HSA-451). The inner box scrolls when the pane is short and the columns stack. Its foot keeps room for the save bar: 64 px beside the columns, more when the bar wraps on a phone. */}
       <div className="show-editor @container flex flex-col split:min-h-0 split:flex-1">
-        {/* The previous and next links and the public page are in the frame's header line. */}
-        <AdminHeaderControls>
-          <ShowNeighbours show={show} onLeave={draft.keep} />
-        </AdminHeaderControls>
         <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto @split:gap-0 @split:overflow-visible pb-40 @split:pb-16`}>
-          <RecordHeader show={show} showMenu={showMenu} draft={draft} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} drawerRef={problemsDrawer} />
+          <ShowHeader show={show} steps={steps} showMenu={showMenu} draft={draft} rail={{ open: railOpen, onToggle: () => toggleRail(!railOpen) }} railButton={railButton} proposal={proposal.notice} drawerRef={problemsDrawer} />
           <div className={COLUMNS_CLASS}>
             {/* The 280 or 300 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
             <div className={`${COLUMN} editor-form-grid @split:[--how-sure:6.25rem] @split:[--line-label:6rem]`} data-column="facts">

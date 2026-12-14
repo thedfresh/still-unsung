@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useState, type ReactNode, type Ref, type RefObject } from "react";
 import type { CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark, type CiteMarkHandle } from "@/components/admin/citations/cite-mark";
 import { addCitation, editCitation, removeCitation, type PanelCitation } from "@/lib/citations/cite";
@@ -98,12 +98,19 @@ export function RecordCiteMark({
   return <CiteMark {...useCiteProps(name, rows, change)} aspect={aspect} context={context} handle={handle} />;
 }
 
+/** The ID of the line that cites the record as a whole: the header's "Cite the whole …" scrolls to it. */
+export const WHOLE_RECORD_CITE_ID = "whole-record-cite";
+
+/** The record frame's hold on the whole record's mark: its ⋯ "Cite the whole …" acts as a click on the mark (HSA-516). */
+export const WholeCiteHandle = createContext<RefObject<CiteMarkHandle | null> | null>(null);
+
 /** The line of a record's first card that cites the record as a whole: "Sources of the band as a whole", then the mark. */
 export function WholeRecordCite<D extends { citations: PanelCitation[] }>({ noun, draft, update }: { noun: string; draft: D; update: (change: (d: D) => D) => void }) {
+  const handle = useContext(WholeCiteHandle);
   return (
-    <p className="flex flex-wrap items-center gap-2">
+    <p id={WHOLE_RECORD_CITE_ID} className="flex scroll-mt-40 flex-wrap items-center gap-2">
       <span>Sources of the {noun} as a whole</span>
-      <DraftCiteMark name={`the ${noun}`} draft={draft} update={update} />
+      <DraftCiteMark name={`the ${noun}`} draft={draft} update={update} handle={handle ?? undefined} />
     </p>
   );
 }

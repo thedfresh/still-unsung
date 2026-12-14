@@ -12,7 +12,9 @@ import { CopiedStatus, useCopy } from "@/components/admin/copy-button";
 import { showReference } from "@/lib/data/labels/agent-reference";
 import { choiceWords } from "@/components/admin/drafts/evidence-disclosure";
 import { useEditor } from "./editor-context";
-import { HeaderMenu, type MenuItem } from "@/components/admin/ui/row-menu";
+import { RecordHeader, type RecordMenu } from "@/components/admin/ui/record-header";
+import { stepsLabel } from "@/lib/admin-index";
+import type { IndexSteps } from "@/lib/data/index-steps";
 import { RAIL_ID } from "./editor-rail";
 import { PROPOSAL_DRAWER_ID, proposalNotice } from "./proposal-drawer";
 import { ReviewPanel } from "./review-panel";
@@ -37,7 +39,9 @@ export interface RailToggle {
 }
 
 interface Props {
-  show: Pick<ShowEditData, "id" | "slug" | "title" | "neighbours" | "publicHref" | "place">;
+  show: Pick<ShowEditData, "id" | "slug" | "title" | "stripe" | "publicHref" | "place">;
+  /** The shows before and after this one in the index it was opened from (HSA-516). */
+  steps: IndexSteps;
   showMenu: ShowMenuActions;
   draft: ReturnType<typeof useShowDraft>;
   rail: RailToggle;
@@ -76,9 +80,12 @@ function RailButton({ open, onToggle, buttonRef }: RailToggle & { buttonRef: Ref
   );
 }
 
-/** What the Show ⋯ menu asks the editor to do: open the show's cite form, show its changes, or delete it. */
+/** What the Show ⋯ menu asks the editor to do: open the show's cite form, its history, its own changes, or its delete. */
 export interface ShowMenuActions {
   onCite: () => void;
+  /** Open the History tab on every change to the show and its parts. */
+  onHistory: () => void;
+  /** Open the History tab on the changes to the show's own record. */
   onChanges: () => void;
   /** Open the review of the show's delete (HSA-393). */
   onDelete: () => void;
@@ -87,24 +94,32 @@ export interface ShowMenuActions {
 }
 
 /**
- * The Show ⋯ menu of the record header (HSA-355): cite the whole show, copy the reference an agent's
- * tools take, the show's changes, and its delete (HSA-393). "Copied" says that the copy worked.
+ * The Show ⋯ menu, the record header's one menu (HSA-355, HSA-516): cite the whole show, its
+ * public page, its history and its own changes, the place, the reference an agent's tools take,
+ * and its delete (HSA-393). A show has no merge. "Copied" says that the copy worked.
  */
-function ShowMenu({ show, actions }: { show: Pick<ShowEditData, "id" | "slug" | "place">; actions: ShowMenuActions }) {
+function useShowMenu(show: Pick<ShowEditData, "id" | "slug" | "place" | "publicHref">, actions: ShowMenuActions): RecordMenu {
   const { doc, pending } = useEditor();
   const { said, copy } = useCopy();
   const router = useRouter();
   const reference = showReference(show);
   const placeHref = show.place ? adminHref("Place", show.place.id) : null;
-  const items: MenuItem[] = [
-    ...(doc.panels.show ? [{ label: "Cite the whole show…", onSelect: actions.onCite }] : []),
-    // The place of the show: the list's rows no longer carry this link (HSA-439). The draft stays on the server.
-    ...(placeHref ? [{ label: "Open the place", onSelect: () => router.push(placeHref) }] : []),
-    { label: `Copy reference: ${reference}`, onSelect: () => copy(reference) },
-    { label: "Changes to this show", onSelect: actions.onChanges },
-    { label: "Delete this show…", onSelect: actions.onDelete },
-  ];
-  return <HeaderMenu label="More for the show" items={items} status={<CopiedStatus said={said} />} disabled={pending} buttonRef={actions.buttonRef} />;
+  return {
+    noun: "show",
+    onCite: doc.panels.show ? actions.onCite : undefined,
+    publicHref: show.publicHref,
+    onHistory: actions.onHistory,
+    onChanges: actions.onChanges,
+    more: [
+      // The place of the show: the list's rows no longer carry this link (HSA-439). The draft stays on the server.
+      ...(placeHref ? [{ label: "Open the place", onSelect: () => router.push(placeHref) }] : []),
+      { label: `Copy reference: ${reference}`, onSelect: () => copy(reference) },
+    ],
+    onDelete: actions.onDelete,
+    status: <CopiedStatus said={said} />,
+    disabled: pending,
+    buttonRef: actions.buttonRef,
+  };
 }
 
 /** The problems and conflicts the header's drawer shows. The review's own errors show in the modal: the drawer behind it does not repeat them. */
@@ -116,31 +131,42 @@ export function drawerProblems(draft: Props["draft"]) {
   };
 }
 
+/** A previous or next link's hover words: the draft stays. */
+const DRAFT_STAYS = "Your unsaved changes stay in this show's draft on the server. It opens again when you come back.";
+
 /**
- * The show's record header (HSA-451), one line: the show's title and band, the notice of an
- * agent's proposal and the show's ⋯ menu. The previous and next links and the public page are in
- * the frame's header line; the draft's count, evidence, Discard and save are in the save bar.
+ * The show's record header: the one record header (HSA-516) with the show's band stripe, its band,
+ * the notice of an agent's proposal, the rail's button, the previous and next shows of the index
+ * and the show's ⋯ menu. The links never wait: they keep the draft on the server before they
+ * open the other show. The draft's count, evidence, Discard and save are in the save bar.
  * Problems, conflicts and the review open in a drawer under it, over the setlist.
  */
-export function RecordHeader({ show, showMenu, draft, rail, railButton, proposal, drawerRef }: Props) {
+export function ShowHeader({ show, steps, showMenu, draft, rail, railButton, proposal, drawerRef }: Props) {
   const count = draft.changes.length;
   const reviewing = draft.reviewing && count > 0;
   const proposing = proposal.open && proposal.proposals.length > 0;
   const { problems, conflicts } = drawerProblems(draft);
   const drawer = draft.draftProblem !== null || problems.length > 0 || conflicts.length > 0 || proposing;
   const band = draft.doc.show.bandLabel;
+  const menu = useShowMenu(show, showMenu);
   return (
     <div className="relative z-30 border-b-2 border-line bg-paper">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 @split:min-h-14">
-        <h1 className="min-w-20 flex-1 truncate text-lead font-semibold text-ink" title={show.title}>
-          <span className="sr-only">Edit </span>
-          {show.title}
-        </h1>
-        {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate`}>{band}</span> : null}
-        <ProposalButton {...proposal} />
-        <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
-        <ShowMenu show={show} actions={showMenu} />
-      </div>
+      <RecordHeader
+        inset={false}
+        compact
+        kind="Show"
+        name={show.title}
+        stripe={show.stripe}
+        tools={
+          <>
+            {band ? <span className={`${BADGE_CLASS.neutral} max-w-40 shrink-0 truncate`}>{band}</span> : null}
+            <ProposalButton {...proposal} />
+            <RailButton open={rail.open} onToggle={rail.onToggle} buttonRef={railButton} />
+          </>
+        }
+        steps={{ ...steps, label: stepsLabel("/admin/shows"), noun: "show", hover: DRAFT_STAYS, onLeave: draft.keep }}
+        menu={menu}
+      />
       {drawer ? (
         <div ref={drawerRef} tabIndex={-1} className={`${DRAWER_CLASS} focus:outline-none`}>
           {draft.draftProblem ? <Message tone="error">{draft.draftProblem}</Message> : null}

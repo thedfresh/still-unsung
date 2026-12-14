@@ -16,7 +16,6 @@ function data(linked: boolean): SourceEditData {
     rev: 1,
     name: "Invented Notebook",
     publicHref: null,
-    neighbours: { previous: null, next: null },
     linked,
     zoteroKey: linked ? "ZK1" : "",
     kindChoices: [],

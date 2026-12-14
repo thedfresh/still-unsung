@@ -4,7 +4,9 @@ import { RecordLoading } from "@/components/admin/pane";
 import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { ShowEditor } from "@/components/admin/show-editor/show-editor";
 import { ShowReviewView } from "@/components/admin/show-review/show-review";
+import { searchParamsOf } from "@/lib/admin-index";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
+import { indexSteps } from "@/lib/data/index-steps";
 import { openProposalsForShow } from "@/lib/data/changes/pending";
 import { loadDraft } from "@/lib/data/drafts";
 import { getShowEditData } from "@/lib/data/shows/edit";
@@ -19,7 +21,7 @@ export const metadata = { title: "Show" };
  * the editor does not hold are its "Stored facts" tab. The HTTP 404 for a bad or unknown ID comes from
  * `src/proxy.ts`, which runs before the page renders.
  */
-async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]">["params"] }) {
+async function ShowEditorBody({ params, searchParams }: Pick<PageProps<"/admin/shows/[id]">, "params" | "searchParams">) {
   // Sign-in first: nothing is read before this call.
   const user = await requireAdminPage();
   const id = parseId((await params).id);
@@ -32,10 +34,13 @@ async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]
   const kept = await loadDraft(user, { kind: "show", key: recordDraftKey(show.id) });
   // HSA-232: an agent's open proposals on this show: the top bar's notice and its drawer.
   const proposals = await openProposalsForShow(show.id);
+  // HSA-516: the previous and next shows of the index the show was opened from.
+  const steps = await indexSteps(`/admin/shows/${show.id}`, searchParamsOf(await searchParams));
   return (
-    <AdminShell title={`Edit ${show.title}`} wide paned publicHref={show.publicHref ?? undefined}>
+    <AdminShell title={`Edit ${show.title}`} wide paned>
       <ShowEditor
         show={show}
+        steps={steps}
         recent={recent}
         kept={kept}
         proposals={proposals}
@@ -50,10 +55,10 @@ async function ShowEditorBody({ params }: { params: PageProps<"/admin/shows/[id]
   );
 }
 
-export default function ShowEditorPage({ params }: PageProps<"/admin/shows/[id]">) {
+export default function ShowEditorPage({ params, searchParams }: PageProps<"/admin/shows/[id]">) {
   return (
     <Suspense fallback={<RecordLoading />}>
-      <ShowEditorBody params={params} />
+      <ShowEditorBody params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

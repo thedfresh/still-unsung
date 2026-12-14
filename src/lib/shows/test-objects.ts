@@ -57,12 +57,12 @@ export function editSegment(over: Partial<EditSegment> = {}): EditSegment {
 
 /**
  * The show editor's facts of an invented show (S8): a single date, public, no time, Hunter's part
- * confirmed. No slug and no shows before or after it (S15, S18).
+ * confirmed. No slug and no band, so the Ad Hoc stripe (S18).
  */
-export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "eventKinds" | "hunter" | "slug" | "neighbours" | "panels" | "referenceKinds" | "recordings" | "recordingRows" | "recordingTypes" | "linkSystems"> {
+export function editShowExtras(over: Partial<EditShowFacts> = {}): Pick<ShowEditData, "facts" | "showTypes" | "eventKinds" | "hunter" | "slug" | "stripe" | "panels" | "referenceKinds" | "recordings" | "recordingRows" | "recordingTypes" | "linkSystems"> {
   return {
     slug: null,
-    neighbours: { previous: null, next: null },
+    stripe: "band-ad-hoc band-stripe",
     facts: {
       endYear: null,
       endMonth: null,

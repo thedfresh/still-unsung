@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backToIndex, indexParams, recordFromIndexHref, recordIndexOf } from "./admin-index";
+import { backToIndex, indexParams, recordFromIndexHref, recordIndexOf, searchParamsOf, stepHref } from "./admin-index";
 
 // HSA-502: the addresses between an index and the records it opens. The filters, sort and page go
 // to the record and back, and `at` names the record the index scrolls to.
@@ -54,5 +54,23 @@ describe("backToIndex", () => {
   it("gives nothing on a page that is not a record of an index", () => {
     expect(backToIndex("/admin/shows", new URLSearchParams("q=1980"))).toBeNull();
     expect(backToIndex("/admin/changes/pending/3", new URLSearchParams())).toBeNull();
+  });
+});
+
+describe("stepHref (HSA-516)", () => {
+  it("keeps the index's params, with the page that holds the record", () => {
+    const params = new URLSearchParams("year=1980&sort=newest&page=1&row=abc");
+    expect(stepHref("/admin/shows/7", "/admin/shows", params, 50, 50)).toBe("/admin/shows/7?year=1980&sort=newest&page=2");
+    expect(stepHref("/admin/shows/7", "/admin/shows", new URLSearchParams("year=1980&page=2"), 49, 50)).toBe("/admin/shows/7?year=1980");
+  });
+
+  it("gives the bare path when the index has no params, on a lyric page too", () => {
+    expect(stepHref("/admin/works/5/lyrics", "/admin/works", new URLSearchParams("declare=1"), 3, 50)).toBe("/admin/works/5/lyrics");
+  });
+});
+
+describe("searchParamsOf", () => {
+  it("keeps the first value of a param given twice, and leaves out a missing one", () => {
+    expect(searchParamsOf({ year: "1980", q: ["a", "b"], page: undefined }).toString()).toBe("year=1980&q=a");
   });
 });

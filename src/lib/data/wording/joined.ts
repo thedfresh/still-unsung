@@ -12,10 +12,7 @@ export const LYRIC_RECORD_GONE = "It names a variant that the lyric page's draft
 /** The note beside a variant of the lyric part that a row can tick before it saves. */
 export const NEW_VARIANT_NOTE = "new variant, made in this save";
 
-/** The draft's label in the lyric page's top bar: the show's draft when the page opened from a show. */
-export const draftLabelWording = (joined: boolean): string => (joined ? "Show's draft" : "Draft");
-
-/** The top bar's discard button: with the show's draft, only the work's part goes. */
+/** The lyric page's Discard in the save bar: with the show's draft, only the work's part goes. */
 export const discardDraftWording = (joined: boolean): string => (joined ? "Discard the lyric changes" : "Discard the draft");
 
 /** What the page says when its own draft could not be carried into the show's draft or discarded. */

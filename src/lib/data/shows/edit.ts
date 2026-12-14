@@ -12,7 +12,7 @@ import { adminShowName } from "@/lib/data/labels";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
-import { editNeighbours } from "./edit-neighbours";
+import { bandStripeClass } from "@/lib/band-theme";
 import { readPanels } from "./edit-panels";
 import { readRecordings } from "./edit-recordings";
 import type { Tx } from "@/lib/data/changes/rows";
@@ -158,7 +158,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       slug: true, entity: { select: PANEL_ENTITY_SELECT },
       place: { select: { id: true, names: { orderBy: { position: "asc" }, select: { id: true, name: true } } } },
       placeName: { select: { name: true } },
-      band: { select: { id: true, name: true, isHunterBand: true } },
+      band: { select: { id: true, name: true, isHunterBand: true, slug: true } },
       bill: {
         orderBy: { position: "asc" },
         select: { id: true, rev: true, position: true, role: true, certainty: true, actBandId: true, actPersonId: true, actBand: { select: { name: true } }, actPerson: { select: { name: true } }, entity: { select: PANEL_ENTITY_SELECT } },
@@ -166,7 +166,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, neighbours, recordings] = await Promise.all([
+  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, recordings] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -178,7 +178,6 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     db.showType.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.eventKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
-    editNeighbours(db, id),
     readRecordings(db, id),
   ]);
   const segments = await db.segment.findMany({
@@ -209,7 +208,8 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     // `place.names` runs oldest first: the latest name is the last.
     title: adminShowName({ ...show, place: show.place ? { names: show.place.names.slice(-1) } : null }),
     slug: show.slug,
-    neighbours,
+    // The admin shows the show's own band, public or not, as the Shows index does.
+    stripe: bandStripeClass(show.band),
     year: show.dateYear,
     month: show.dateMonth,
     day: show.dateDay,

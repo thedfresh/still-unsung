@@ -11,7 +11,7 @@ vi.mock("@/app/admin/save-action", () => ({
   applyAdminPreviewAction: vi.fn(),
   dropAdminPreviewAction: vi.fn(async () => ({ ok: true, data: { status: "dropped" } })),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }), usePathname: () => "/admin/works/12", useSearchParams: () => new URLSearchParams("q=invented") }));
 
 import { DRAFT_NOT_KEPT } from "@/components/admin/drafts/use-kept-draft";
 import { EditorForm } from "./editor-form";
@@ -48,10 +48,8 @@ const head: RecordHead = {
   noun: "work",
   listPath: "/admin/works",
   id: 12,
-  navLabel: "Songs in the works list's order",
   navNoun: "song",
-  previous: { href: "/admin/works/11", label: "Invented Earlier" },
-  next: { href: "/admin/works/13", label: "Invented Later" },
+  steps: { previous: { href: "/admin/works/11?q=invented", label: "Invented Earlier" }, next: { href: "/admin/works/13?q=invented", label: "Invented Later" } },
   publicHref: "/songs/invented-song",
   lyricsHref: "/admin/works/12/lyrics",
   sections: [
@@ -94,13 +92,18 @@ function form(opts: { edits?: Edit[]; problems?: string[]; draft?: Partial<Recor
 }
 
 describe("the header of a record", () => {
-  it("shows the kind, the name, the pills and the History button", () => {
+  it("shows the kind, the name and the pills, and keeps no header button of its own: History is in the ⋯ menu (HSA-516)", () => {
     form();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Invented Song");
     expect(screen.getByText("Work · Song")).toBeTruthy();
     const pills = within(screen.getByRole("list", { name: "Facts" })).getAllByRole("listitem");
     expect(pills.map((pill) => pill.textContent)).toEqual(["Played at 1 show"]);
-    expect(screen.getByRole("button", { name: "History" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("has Back to the list, with the filters of the address and the record to scroll to", () => {
+    form();
+    expect(screen.getByRole("link", { name: "Back to Songs" }).getAttribute("href")).toBe("/admin/works?q=invented&at=12");
   });
 
   it("has the Work and Lyrics switch, with Lyrics a link to the lyric page", () => {
@@ -117,9 +120,10 @@ describe("the header of a record", () => {
     ]);
   });
 
-  it("links the neighbours the page gives, and makes them wait while the draft has unsaved changes", () => {
+  it("links the neighbours the page gives, with the index's params, and makes them wait while the draft has unsaved changes", () => {
     form();
-    expect(screen.getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("href")).toBe("/admin/works/13");
+    const nav = screen.getByRole("navigation", { name: "Songs in this list" });
+    expect(within(nav).getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("href")).toBe("/admin/works/13?q=invented");
     cleanup();
     form({ draft: { unsaved: true } });
     expect(screen.getByRole("link", { name: "Next → song: Invented Later" }).getAttribute("aria-disabled")).toBe("true");
@@ -131,10 +135,10 @@ describe("the ⋯ menu", () => {
   const open = () => fireEvent.click(screen.getByRole("button", { name: "More for this work" }));
   const items = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
 
-  it("holds Copy reference, Public page, Changes, Merge and Delete", () => {
+  it("holds Cite the whole record, Public page, History, Copy reference, Merge and Delete, in the one order (HSA-516)", () => {
     form();
     open();
-    expect(items()).toEqual(["Copy reference", "Public page", "Changes to this record", "Merge into another work…", "Delete this work…"]);
+    expect(items()).toEqual(["Cite the whole work…", "Public page", "History", "Copy reference", "Merge into another work…", "Delete this work…"]);
   });
 
   it("has no Public page item for a record that readers do not see", () => {

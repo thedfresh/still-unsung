@@ -1,11 +1,9 @@
 "use client";
 
 import { Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
-import type { ReactNode } from "react";
-import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
 import { appearedAtWords, privatePillWords } from "@/lib/data/wording";
-import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { InstrumentChecks } from "@/components/admin/record-editor/instrument-checks";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
@@ -95,10 +93,8 @@ export const PERSON_SECTIONS: JumpSection[] = [
   ...PANEL_JUMP,
 ];
 
-const linkOf = (person: Choice | null) => (person ? { href: `/admin/people/${person.id}`, label: person.label } : null);
-
 /** The person editor, in the record frame (HSA-437). */
-export function PersonEditor({ merged, ...props }: RecordEditorProps<PersonEditData> & { merged?: ReactNode }) {
+export function PersonEditor({ merged, steps, ...props }: EditorPageProps<PersonEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -113,10 +109,8 @@ export function PersonEditor({ merged, ...props }: RecordEditorProps<PersonEditD
         noun: "person",
         listPath: "/admin/people",
         id: data.id,
-        navLabel: "People in the people list's order",
         navNoun: "person",
-        previous: linkOf(data.neighbours.previous),
-        next: linkOf(data.neighbours.next),
+        steps,
         publicHref: data.publicHref,
         sections: PERSON_SECTIONS,
         recent: props.recent,

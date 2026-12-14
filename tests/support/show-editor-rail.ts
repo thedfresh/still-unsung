@@ -13,7 +13,7 @@ const rail = (page: Page) => page.getByRole("region", { name: "Beside the show" 
 
 /** True when the rail is a drawer. Waits for the editor's top bar first, so the answer is not read too early. */
 async function isDrawer(page: Page): Promise<boolean> {
-  await waitForHydration(page.getByRole("button", { name: "More for the show" }));
+  await waitForHydration(page.getByRole("button", { name: "More for this show" }));
   return railButton(page).isVisible();
 }
 

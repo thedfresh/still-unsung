@@ -1,6 +1,6 @@
 "use client";
 
-import { RecordEditor, type RecordEditorProps } from "@/components/admin/record-editor/record-editor";
+import { RecordEditor, type EditorPageProps } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, BandFields } from "@/lib/bands/edit-types";
 import { buildBandEdits } from "@/lib/bands/band-edits";
 import { newPeopleOf } from "@/lib/people/new-person";
@@ -9,9 +9,7 @@ import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { Members } from "./members";
 import { PANEL_JUMP, PanelSections } from "@/components/admin/record-editor/panel-sections";
 import type { JumpSection } from "@/components/admin/record-editor/record-frame";
-import type { ReactNode } from "react";
 import { billedAtWords, privatePillWords } from "@/lib/data/wording";
-import type { Choice } from "@/lib/records/edit-types";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { TextLink } from "@/components/admin/ui/components";
 import { MembersStrip } from "./strip";
@@ -107,10 +105,8 @@ export const BAND_SECTIONS: JumpSection[] = [
   ...PANEL_JUMP,
 ];
 
-const linkOf = (band: Choice | null) => (band ? { href: `/admin/bands/${band.id}`, label: band.label } : null);
-
-/** The band editor, in the record frame (HSA-449). */
-export function BandEditor({ merged, ...props }: RecordEditorProps<BandEditData> & { merged?: ReactNode }) {
+/** The band editor, in the record frame (HSA-449), with the band's stripe on its header (HSA-516). */
+export function BandEditor({ merged, steps, ...props }: EditorPageProps<BandEditData>) {
   const { data } = props;
   return (
     <RecordEditor
@@ -123,14 +119,13 @@ export function BandEditor({ merged, ...props }: RecordEditorProps<BandEditData>
         kind: "Band",
         name: data.name,
         pills: [...privatePillWords(data.draft.fields.publicMark), billedAtWords(data.showCount)],
+        stripe: data.stripe,
         type: "Band",
         noun: "band",
         listPath: "/admin/bands",
         id: data.id,
-        navLabel: "Bands in the bands list's order",
         navNoun: "band",
-        previous: linkOf(data.neighbours.previous),
-        next: linkOf(data.neighbours.next),
+        steps,
         publicHref: data.publicHref,
         sections: BAND_SECTIONS,
         recent: props.recent,

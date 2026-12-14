@@ -110,6 +110,24 @@ async function sortedIds(db: PrismaClient, where: Prisma.ShowWhereInput, sort: S
   return rows.map((row) => row.id);
 }
 
+/**
+ * The `where` of the index: `base` holds the search and every filter but the year, which the year
+ * links read; `where` adds the year. A show that runs into the new year is in both years (the
+ * show-order module's `showsInYearWhere`).
+ */
+async function indexWhere(query: string, filter: ShowsFilter, db: PrismaClient): Promise<{ base: Prisma.ShowWhereInput; where: Prisma.ShowWhereInput }> {
+  const base: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
+  return { base, where: filter.year === undefined ? base : { AND: [base, showsInYearWhere(filter.year)] } };
+}
+
+/**
+ * Every show of the index, in its order, over all its pages (HSA-516): a show's previous and next
+ * links step through these, so they follow the index the show was opened from.
+ */
+export async function showIndexIds(query: string, sort: ShowSort, filter: ShowsFilter, db: PrismaClient = getPrisma()): Promise<number[]> {
+  return sortedIds(db, (await indexWhere(query, filter, db)).where, sort);
+}
+
 async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowListFilterNames> {
   const [place, band, work] = await Promise.all([
     filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } }),
@@ -135,10 +153,7 @@ export async function listShows(
   sort: ShowSort = DEFAULT_SHOW_SORT,
   filter: ShowsFilter = {},
 ): Promise<ShowList> {
-  // The year links offer every year of the other filters, so the year filter is added last. A show
-  // that runs into the new year is in both years (the show-order module's `showsInYearWhere`).
-  const base: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
-  const where: Prisma.ShowWhereInput = filter.year === undefined ? base : { AND: [base, showsInYearWhere(filter.year)] };
+  const { base, where } = await indexWhere(query, filter, db);
   const [orderedIds, years] = await Promise.all([sortedIds(db, where, sort), orderedShowYears(db, base)]);
   const total = orderedIds.length;
   const { rows: pageIds, page: current, pages: pageCount } = cutPage(orderedIds, page, SHOWS_PER_PAGE);

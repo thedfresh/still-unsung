@@ -439,21 +439,19 @@ for (const size of [
       await expect(rows.first()).toBeInViewport();
       await expect(page.getByRole("textbox", { name: "Date", exact: true })).toBeInViewport();
 
-      // The show's header is one line: the title, the rail's button and the ⋯ menu share it, at 44 px.
+      // The show's name line: the title, the rail's button, the previous and next links and the ⋯ menu share it, at 44 px (HSA-516).
       const button = page.getByRole("button", { name: "Old site · Public page · Stored facts" });
       const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
-      for (const part of [button, page.getByRole("button", { name: "More for the show" })]) {
+      const neighbours = page.getByRole("main").getByRole("navigation", { name: "Shows in this list" });
+      for (const part of [button, neighbours, page.getByRole("button", { name: "More for this show" })]) {
         const box = (await part.boundingBox())!;
         expect(Math.abs(box.y + box.height / 2 - (title.y + title.height / 2))).toBeLessThanOrEqual(6);
         expect(box.x + box.width).toBeLessThanOrEqual(setlist.x + setlist.width + 1);
         expect(box.height).toBeGreaterThanOrEqual(43.5);
       }
       expect(title.width).toBeGreaterThanOrEqual(80);
-      // The frame's header line holds the previous and next links and the public page.
-      const header = page.getByRole("banner");
-      const neighbours = header.getByRole("navigation", { name: "Shows in date order" });
-      await expect(neighbours).toBeVisible();
-      await expect(header.getByRole("link", { name: /^Public page/ })).toBeVisible();
+      // The frame's header line holds only the breadcrumb and the account: the record's links are in its own header.
+      await expect(page.getByRole("banner").getByRole("navigation", { name: "Shows in this list" })).toHaveCount(0);
       // The save bar is fixed at the foot of the window and holds the evidence, the count, Discard and Review and save, each 44 px high.
       const bar = page.getByRole("region", { name: "Unsaved changes" });
       const barBox = (await bar.boundingBox())!;
@@ -588,7 +586,7 @@ test.describe("the show editor at phone width (HSA-451)", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
     // The show's ⋯ menu and the save bar are in reach; the rail is in the stack, so it has no drawer button.
-    await expect(page.getByRole("button", { name: "More for the show" })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "More for this show" })).toBeInViewport();
     await expect(page.getByRole("button", { name: "Old site · Public page · Stored facts" })).toBeHidden();
     const bar = page.getByRole("region", { name: "Unsaved changes" });
     await expect(bar.getByRole("button", { name: "Review and save" })).toBeInViewport();
