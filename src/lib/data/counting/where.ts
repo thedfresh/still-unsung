@@ -87,6 +87,14 @@ function setLevel(extra: Prisma.SetWhereInput = {}): Prisma.SetWhereInput {
 // --- The segment level ---
 
 /**
+ * A work of a kind that counts as a song by default (item 94: song, instrumental; not a poem).
+ * The counts read it, and the admin song list's "Hunter songs" choice keeps these works.
+ */
+export function songKindWhere(): Prisma.WorkWhereInput {
+  return { workKind: { tickedByDefault: true } };
+}
+
+/**
  * A performed song, not talk (one join of the work):
  * - a segment of a work whose kind is ticked by default (item 94; `anyKind` drops that condition,
  *   for a work's own page). Its delivery in force is a performance: its own, else the work's
@@ -95,7 +103,7 @@ function setLevel(extra: Prisma.SetWhereInput = {}): Prisma.SetWhereInput {
  * A recording played on air never counts (item 107).
  */
 function performedSongWhere(anyKind: boolean): Prisma.SegmentWhereInput {
-  const kind: Prisma.WorkWhereInput = anyKind ? {} : { workKind: { tickedByDefault: true } };
+  const kind: Prisma.WorkWhereInput = anyKind ? {} : songKindWhere();
   return {
     OR: [
       { workId: null, OR: [{ delivery: null }, { delivery: { in: SONG_WITHOUT_WORK } }] },

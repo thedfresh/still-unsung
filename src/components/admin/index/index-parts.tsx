@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { DeletedLine } from "@/components/admin/deleted-line";
-import { ButtonLink } from "@/components/admin/ui/components";
+import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import type { IndexTag } from "@/lib/data/wording/review";
 
 type DeletedLineProps = ComponentProps<typeof DeletedLine>;
@@ -34,6 +34,26 @@ export function IndexTop({ deleted, newHref, newLabel, children }: { deleted: De
         {children}
       </div>
     </>
+  );
+}
+
+/** The body of an index while its list read runs: the line of a failed read, "Loading…", then the rows. */
+export function IndexRead<T>({ data, failed, children }: { data: T | null; failed: boolean; children: (data: T) => ReactNode }) {
+  return (
+    <>
+      {failed ? <p role="alert">The list did not load. Reload the page.</p> : null}
+      {data === null ? <p role="status">Loading…</p> : children(data)}
+    </>
+  );
+}
+
+/** The line of a catalogue index with no match: the search can make the record instead (HSA-401). */
+export function NoMatchLine({ base, q, singular, newWord }: { base: string; q: string; singular: string; newWord: string }) {
+  return (
+    <p>
+      No {singular} matches.{" "}
+      <TextLink href={`${base}?new=1${q ? `&name=${encodeURIComponent(q)}` : ""}`}>Make it as a new {newWord} instead</TextLink>
+    </p>
   );
 }
 

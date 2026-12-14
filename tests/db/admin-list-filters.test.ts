@@ -1,7 +1,10 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
+import { workPlaysAndSummary } from "@/lib/data/counting";
+import { listEntities } from "@/lib/data/entity-lists";
 import { listShows } from "@/lib/data/shows/list";
 import { indexSteps } from "@/lib/data/index-steps";
+import { workFilterOf, type WorkFilter } from "@/lib/entity-lists";
 import { query } from "../support/auth-fixtures";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
@@ -172,5 +175,107 @@ describe("the Shows index's \"Words not done\" and \"No source\" filters (HSA-53
     } finally {
       await counter.client.$disconnect();
     }
+  });
+});
+
+// HSA-531 on invented records, titled "Qq …" and played in 1982 and 1983, so the tests above do not
+// see them: the song list's columns, its A to Z order and its four chips.
+describe("the song list (HSA-531)", () => {
+  const qq = { played: 0, apple: 0, banana: 0, poem: 0 };
+
+  beforeAll(async () => {
+    const setType = await testSetType("531");
+    const songKind = await songWorkKind();
+    const poemKind = (await db.workKind.create({ data: { name: "invented poem" } })).id;
+    const work = async (title: string, workKindId = songKind, lyricsGroomed = false) =>
+      (await db.work.create({ data: { id: await entity("WORK"), title, workKindId, lyricsGroomed } })).id;
+    qq.played = await work("Qq Played", songKind, true);
+    qq.apple = await work("The Qq Apple");
+    qq.banana = await work("Qq Banana");
+    qq.poem = await work("Qq Poem", poemKind);
+
+    // The played song has one passage, so each play is words documentable.
+    const version = (await db.version.create({ data: { id: await entity("VERSION"), workId: qq.played, name: "Book text" } })).id;
+    await db.work.update({ where: { id: qq.played }, data: { displayVersionId: version } });
+    const passage = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId: qq.played, label: "verse 1" } })).id;
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: version, position: 1, passageId: passage } });
+
+    // Played at 9 shows by Comfort: 8 in 1982, one in 1983; the words of 3 are marked. A fragment at a tenth show is no play.
+    const band = (await db.band.create({ data: { id: await entity("BAND"), name: "Invented Comfort", slug: "comfort", isHunterBand: true } })).id;
+    const dates = [...Array.from({ length: 8 }, (_, i) => [1982, i + 1]), [1983, 1], [1983, 2]];
+    for (const [i, [year, month]] of dates.entries()) {
+      const show = await addShow({ slug: `${year}-0${month}-15`, year, month, day: 15, bandId: band });
+      const segment = await addSegment(await addSet(show, setType), "a", { workId: qq.played, extent: i === 9 ? "FRAGMENT" : "COMPLETE" });
+      if (i < 3) await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId: segment, position: 1, passageId: passage } });
+    }
+
+    // Two citations: one on the song, one on its passage.
+    const contributorId = (await db.person.create({ data: { id: await entity("PERSON"), name: "Invented Lister", key: "invented-lister" } })).id;
+    await db.citation.create({ data: { entityId: qq.played, contributorId } });
+    await db.citation.create({ data: { entityId: passage, contributorId } });
+  });
+
+  type Chips = Parameters<typeof workFilterOf>[0];
+  const filter = (chips: Chips = {}): WorkFilter => workFilterOf(chips);
+  const songs = async (works: WorkFilter = filter(), q = "qq", client = db) => listEntities("works", q, "name", 1, "", client, false, works);
+  const titles = async (works?: WorkFilter) => (await songs(works)).rows.map((row) => row.name);
+
+  it("opens on the Hunter songs, A to Z, ignoring a leading article; \"All works\" adds the other kinds", async () => {
+    expect(await titles()).toEqual(["The Qq Apple", "Qq Banana", "Qq Played"]);
+    expect(await titles(filter({ works: "all" }))).toEqual(["The Qq Apple", "Qq Banana", "Qq Played", "Qq Poem"]);
+  });
+
+  it("reads 9 shows for a song played at 9 shows, the same number as its public page", async () => {
+    const row = (await songs()).rows.find((one) => one.id === qq.played)!;
+    const { summary } = await workPlaysAndSummary(db, qq.played, { anyKind: true });
+    expect(summary.timesPlayed).toBe(9);
+    expect(row.shows).toBe(9);
+  });
+
+  it("gives each song its first and last year, its lyrics mark, its words documented and its citations", async () => {
+    const rows = (await songs()).rows;
+    expect(rows.map((row) => [row.name, row.song])).toEqual([
+      ["The Qq Apple", { first: null, last: null, lyricsGroomed: false, words: { done: 0, of: 0 }, citations: 0 }],
+      ["Qq Banana", { first: null, last: null, lyricsGroomed: false, words: { done: 0, of: 0 }, citations: 0 }],
+      ["Qq Played", { first: 1982, last: 1983, lyricsGroomed: true, words: { done: 3, of: 9 }, citations: 2 }],
+    ]);
+  });
+
+  it("\"Played by <band>\" keeps the songs played at a show of the band group", async () => {
+    expect(await titles(filter({ group: "comfort" }))).toEqual(["Qq Played"]);
+    expect(await titles(filter({ group: "roadhog" }))).toEqual([]);
+  });
+
+  it("\"Words not done\" keeps the songs with a play whose words are still to do", async () => {
+    expect(await titles(filter({ wordsNotDone: "1" }))).toEqual(["Qq Played"]);
+  });
+
+  it("\"Lyrics not groomed\" keeps the songs the curator has not marked", async () => {
+    expect(await titles(filter({ notGroomed: "1" }))).toEqual(["The Qq Apple", "Qq Banana"]);
+    expect(await titles(filter({ notGroomed: "1", wordsNotDone: "1" }))).toEqual([]);
+  });
+
+  it("reads one page in a fixed number of queries, whatever the page holds; the two chips add none", async () => {
+    expect((await songs(filter({ works: "all" }), "")).rows.length).toBeGreaterThan(5);
+    const counter = queryCounter();
+    try {
+      await songs(filter({ works: "all" }), "qq played", counter.client);
+      const one = counter.count();
+      counter.reset();
+      await songs(filter({ works: "all" }), "qq", counter.client);
+      expect(counter.count()).toBe(one);
+      counter.reset();
+      await songs(filter({ works: "all", wordsNotDone: "1" }), "qq", counter.client);
+      expect(counter.count()).toBe(one);
+      counter.reset();
+      await songs(filter({ works: "all", notGroomed: "1" }), "qq", counter.client);
+      expect(counter.count()).toBe(one);
+    } finally {
+      await counter.client.$disconnect();
+    }
+  });
+
+  it("steps from a poem through the list of all works, as the poem is in no list of Hunter songs", async () => {
+    expect((await steps(`/admin/works/${qq.poem}`)).previous).toEqual({ href: `/admin/works/${qq.played}?works=all`, label: "Qq Played" });
   });
 });

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { BAND_GROUPS, type BandGroup } from "@/lib/band-group";
+import type { WordsProgress } from "@/lib/data/progress/rules";
 import type { IndexTag } from "@/lib/data/wording/review";
 import type { NewRecordKindName } from "@/lib/records/new-record";
 
@@ -58,7 +60,41 @@ export const entityListParamsSchema = z.object({
   type: z.string().trim().toLowerCase().max(40).catch(""),
   /** Only the records the public may not see (HSA-502, the Public filter of every index). */
   notPublic: z.enum(["1"]).optional().catch(undefined),
+  // The song list's chips (HSA-531). Other kinds ignore them.
+  /** "all": every work, of any kind. Empty: the Hunter songs (a kind that counts as a song). */
+  works: z.enum(["all"]).optional().catch(undefined),
+  /** One band group: "Played by <band>". An unknown value is ignored. */
+  group: z.enum(BAND_GROUPS).optional().catch(undefined),
+  /** Only the songs with a segment whose words are still to do: "Words not done". */
+  wordsNotDone: z.enum(["1"]).optional().catch(undefined),
+  /** Only the songs whose lyrics the curator has not marked groomed: "Lyrics not groomed". */
+  notGroomed: z.enum(["1"]).optional().catch(undefined),
 });
+
+export type EntityListParams = z.infer<typeof entityListParamsSchema>;
+
+/** The song list's filters (HSA-531): the chips, from a parsed address. */
+export interface WorkFilter {
+  /** Every work, of any kind; else only the Hunter songs. */
+  allKinds: boolean;
+  group?: BandGroup;
+  wordsNotDone: boolean;
+  notGroomed: boolean;
+}
+
+/** The song list's filters of a parsed address: the list route, the index and its steps read the same. */
+export function workFilterOf(query: Pick<EntityListParams, "works" | "group" | "wordsNotDone" | "notGroomed">): WorkFilter {
+  return { allKinds: query.works === "all", group: query.group, wordsNotDone: query.wordsNotDone === "1", notGroomed: query.notGroomed === "1" };
+}
+
+/** A song row's own columns (HSA-531): the years of its first and last play, the lyrics mark, the work left and the citations. */
+export interface SongFacts {
+  first: number | null;
+  last: number | null;
+  lyricsGroomed: boolean;
+  words: WordsProgress;
+  citations: number;
+}
 
 /** Places list: venues by default (user, 2026-11-27: cities and states are rarely edited). */
 export const DEFAULT_PLACE_TYPE = "venue";
@@ -75,6 +111,8 @@ export interface ListPaneRow {
   stripe?: string;
   /** What differs from the usual record: "not public" (HSA-502). */
   tags: IndexTag[];
+  /** Works only: the song list's own columns. */
+  song?: SongFacts;
 }
 
 /** One page of a catalogue list for the list pane (HSA-435). */

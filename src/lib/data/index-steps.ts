@@ -4,7 +4,7 @@ import { indexParams, recordIndexOf, stepHref } from "@/lib/admin-index";
 import { entityIndexRows, placeTypeOf } from "@/lib/data/entity-lists";
 import { adminShowNames } from "@/lib/data/shows/edit-neighbours";
 import { SHOWS_PER_PAGE, showIndexIds } from "@/lib/data/shows/list";
-import { ENTITIES_PER_PAGE, entityKindOf, entityListParamsSchema } from "@/lib/entity-lists";
+import { ENTITIES_PER_PAGE, entityKindOf, entityListParamsSchema, workFilterOf } from "@/lib/entity-lists";
 import { showListParamsSchema, showsFilterOf } from "@/lib/validation/shows";
 
 /** A record before or after this one in the index: its address and its name. */
@@ -40,7 +40,7 @@ async function entityResults(index: string, params: URLSearchParams, db: PrismaC
   const kind = entityKindOf(index.slice("/admin/".length));
   if (!kind) return null;
   const query = entityListParamsSchema.parse(Object.fromEntries(params));
-  const rows = await entityIndexRows(kind, { q: query.q, sort: query.sort, type: query.type, notPublic: query.notPublic === "1" }, db);
+  const rows = await entityIndexRows(kind, { q: query.q, sort: query.sort, type: query.type, notPublic: query.notPublic === "1", works: workFilterOf(query) }, db);
   const byId = new Map(rows.map((row) => [row.id, row.name]));
   return { ids: rows.map((row) => row.id), perPage: ENTITIES_PER_PAGE, names: async (wanted) => new Map(wanted.map((id) => [id, byId.get(id) ?? ""])) };
 }
@@ -49,12 +49,14 @@ async function entityResults(index: string, params: URLSearchParams, db: PrismaC
  * The params to try, in turn, until the record is in the results: the index it was opened from;
  * then the index as it opens, when the record is not in those results (it was opened from a link,
  * or a save moved it out); then, for a place the default kind filter hides (a city), the index of
- * its own kind.
+ * its own kind, and for a work the default kind choice hides (a poem), the list of all works.
  */
 async function* tries(index: string, id: number, asked: URLSearchParams, db: PrismaClient): AsyncGenerator<URLSearchParams> {
   yield asked;
   if (asked.size > 0) yield new URLSearchParams();
   if (index === "/admin/places" && !asked.has("type")) yield new URLSearchParams({ type: await placeTypeOf(id, db) });
+  // A work that is not a Hunter song (a poem) is only in the song list of all works (HSA-531).
+  if (index === "/admin/works" && !asked.has("works")) yield new URLSearchParams({ works: "all" });
 }
 
 /**

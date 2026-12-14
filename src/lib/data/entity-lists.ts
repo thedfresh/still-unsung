@@ -1,14 +1,17 @@
 import type { GroupedBand } from "@/lib/band-group";
-import { allWorkSummaries, personShowCounts, showsByBand } from "@/lib/data/counting";
+import { personShowCounts, playWhere, showsByBand, songKindWhere, workPageSummaries } from "@/lib/data/counting";
 import { placeCounts } from "@/lib/data/places/tree";
+import { lyricsNotGroomedWhere, workWordsNotDoneWhere, workWordsProgress } from "@/lib/data/progress";
+import { groupWhere } from "@/lib/data/shows/list";
+import { workCitationCounts } from "@/lib/data/works/cited";
 import { cutPage } from "@/lib/lists/pages";
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
-import { hiddenWhere } from "@/lib/data/visibility";
-import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort } from "@/lib/entity-lists";
+import { allOf, hiddenWhere } from "@/lib/data/visibility";
+import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, type EntityKind, type EntitySort, type SongFacts, type WorkFilter } from "@/lib/entity-lists";
 import { compareNamedRecords } from "@/lib/order/names";
 
 export interface EntityRow {
@@ -21,18 +24,37 @@ export interface EntityRow {
   shows: number | null;
   /** A band row's colour: the fields that choose its group. Other kinds have none. */
   band?: GroupedBand;
+  /** A work row: its first and last play (show IDs; null when never played) and the lyrics mark. */
+  work?: { firstShow: number | null; lastShow: number | null; lyricsGroomed: boolean };
 }
 
 export interface EntityList {
-  /** Each row says whether the public may not see the record (`hidden`). */
-  rows: Array<EntityRow & { hidden: boolean }>;
+  /** Each row says whether the public may not see the record (`hidden`). A work row has its song columns (`song`). */
+  rows: Array<EntityRow & { hidden: boolean; song?: SongFacts }>;
   total: number;
   page: number;
   pageCount: number;
 }
 
-/** `counted`: read the show counts. A page of the index and the "Most shows" sort need them; a record's previous and next do not. */
-type Loader = (db: PrismaClient, q: string, type: string, counted: boolean) => Promise<EntityRow[]>;
+/**
+ * `counted`: read the show counts. A page of the index and the "Most shows" sort need them; a
+ * record's previous and next do not. `works`: the song list's chips; other kinds ignore them.
+ */
+type Loader = (db: PrismaClient, q: string, type: string, counted: boolean, works: WorkFilter) => Promise<EntityRow[]>;
+
+/** The song list as it opens: the Hunter songs, no chip on. */
+export const NO_WORK_FILTER: WorkFilter = { allKinds: false, wordsNotDone: false, notGroomed: false };
+
+/** The `where` of the song list's chips (HSA-531), each from its rule's module, joined in one query. */
+async function workFilterWhere(filter: WorkFilter, db: PrismaClient): Promise<Prisma.WorkWhereInput[]> {
+  const and: Prisma.WorkWhereInput[] = [];
+  if (!filter.allKinds) and.push(songKindWhere());
+  // A play of the work (`playWhere`, at any show, as the work left counts) at a show of the band group.
+  if (filter.group !== undefined) and.push({ segments: { some: allOf(playWhere(), { set: { show: await groupWhere(filter.group, db) } }) } });
+  if (filter.wordsNotDone) and.push(workWordsNotDoneWhere());
+  if (filter.notGroomed) and.push(lyricsNotGroomedWhere());
+  return and;
+}
 
 /** The most records a catalogue list's search reads: far above the size of any one kind. */
 const LIST_MATCH_LIMIT = 5000;
@@ -43,22 +65,28 @@ const match = (q: string) => ({ contains: q, mode: "insensitive" }) as const;
 const detailOf = (parts: Array<string | null>, separator: string): string => parts.filter(Boolean).join(separator);
 
 const LOADERS: Record<EntityKind, Loader> = {
-  works: async (db, q, _type, counted) => {
+  works: async (db, q, _type, counted, works) => {
+    const [names, chips] = await Promise.all([q ? idsByName(db, "work", q, LIST_MATCH_LIMIT) : null, workFilterWhere(works, db)]);
     const [rows, plays] = await Promise.all([
       db.work.findMany({
         // Other names (shown or not) and match spellings find a work. The row shows the title only.
-        where: q ? { id: { in: await idsByName(db, "work", q, LIST_MATCH_LIMIT) } } : {},
-        select: { id: true, title: true, titleStatus: true, workKind: { select: { name: true } }, updatedAt: true },
+        where: allOf(names ? { id: { in: names } } : {}, ...chips),
+        select: { id: true, title: true, titleStatus: true, lyricsGroomed: true, workKind: { select: { name: true } }, updatedAt: true },
       }),
-      counted ? allWorkSummaries(db, "every") : null,
+      // Shows: the count of the work's own page (HSA-531), so a song reads the same number here and there.
+      counted ? workPageSummaries(db) : null,
     ]);
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.title,
-      detail: detailOf([row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null], ", "),
-      updatedAt: row.updatedAt,
-      shows: plays ? (plays.get(row.id)?.timesPlayed ?? 0) : null,
-    }));
+    return rows.map((row) => {
+      const play = plays?.get(row.id);
+      return {
+        id: row.id,
+        name: row.title,
+        detail: detailOf([row.workKind.name, row.titleStatus === "WORKING_TITLE" ? "working title" : null], ", "),
+        updatedAt: row.updatedAt,
+        shows: plays ? (play?.timesPlayed ?? 0) : null,
+        work: { firstShow: play?.first ?? null, lastShow: play?.last ?? null, lyricsGroomed: row.lyricsGroomed },
+      };
+    });
   },
   people: async (db, q, _type, counted) => {
     const [rows, counts] = await Promise.all([
@@ -173,11 +201,43 @@ export async function listEntities(
   type = "",
   db: PrismaClient = getPrisma(),
   notPublic = false,
+  works: WorkFilter = NO_WORK_FILTER,
 ): Promise<EntityList> {
   const hidden = await hiddenIds(kind, db);
-  const all = await indexRows(kind, { q, sort, type, notPublic }, hidden, true, db);
+  const all = await indexRows(kind, { q, sort, type, notPublic, works }, hidden, true, db);
   const { pages, rows, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
-  return { ...cut, rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id) })), pageCount: pages };
+  const songs = kind === "works" ? await songFacts(db, rows) : null;
+  return { ...cut, rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id), song: songs?.get(row.id) })), pageCount: pages };
+}
+
+/**
+ * The song list's own columns for one page of works (HSA-531): the years of the first and last
+ * play, the lyrics mark, the words documented (the progress module) and the citations. Three
+ * queries in all, whatever the page holds; none for an empty page.
+ */
+async function songFacts(db: PrismaClient, rows: readonly EntityRow[]): Promise<Map<number, SongFacts>> {
+  if (rows.length === 0) return new Map();
+  const ids = rows.map((row) => row.id);
+  const showIds = [...new Set(rows.flatMap((row) => [row.work?.firstShow ?? null, row.work?.lastShow ?? null]).filter((id) => id !== null))];
+  const [words, citations, shows] = await Promise.all([
+    workWordsProgress(db, ids),
+    workCitationCounts(db, ids),
+    db.show.findMany({ where: { id: { in: showIds } }, select: { id: true, dateYear: true } }),
+  ]);
+  const yearOf = new Map(shows.map((show) => [show.id, show.dateYear]));
+  const year = (id: number | null | undefined) => (id == null ? null : (yearOf.get(id) ?? null));
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        first: year(row.work?.firstShow),
+        last: year(row.work?.lastShow),
+        lyricsGroomed: row.work?.lyricsGroomed ?? false,
+        words: words.get(row.id) ?? { done: 0, of: 0 },
+        citations: citations.get(row.id) ?? 0,
+      },
+    ]),
+  );
 }
 
 /** The filters and sort of a catalogue index, as its address holds them. */
@@ -186,11 +246,13 @@ export interface EntityIndexQuery {
   sort: EntitySort;
   type: string;
   notPublic: boolean;
+  /** The song list's chips (HSA-531); the song list as it opens when absent. */
+  works?: WorkFilter;
 }
 
 /** Every row of an index in its order, over all its pages. The Public filter (HSA-502) keeps only the records in `hidden`. */
 async function indexRows(kind: EntityKind, query: EntityIndexQuery, hidden: Set<number> | null, counted: boolean, db: PrismaClient): Promise<EntityRow[]> {
-  const loaded = await LOADERS[kind](db, query.q, query.type, counted);
+  const loaded = await LOADERS[kind](db, query.q, query.type, counted, query.works ?? NO_WORK_FILTER);
   return sortRows(query.notPublic && hidden ? loaded.filter((row) => hidden.has(row.id)) : loaded, query.sort);
 }
 

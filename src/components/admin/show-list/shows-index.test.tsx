@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { gridTemplate } from "@/components/admin/index/index-grid";
 import type { ShowListPaneData } from "@/lib/data/shows/list-pane";
+import { stubIndexRead } from "@/components/admin/index/stub-index-read";
 import { SHOW_COLUMNS, ShowsIndex, yearChoices } from "./shows-index";
 
 // HSA-439, HSA-404, HSA-502 and HSA-530: the full-width Shows index. One grid of shows with one
@@ -46,13 +47,7 @@ const row = (id: number, date: string, over: object = {}) => ({
 beforeEach(() => {
   replace.mockReset();
   push.mockReset();
-  fetchMock.mockReset();
-  fetchMock.mockImplementation(async () => ({ ok: true, json: async () => data }));
-  vi.stubGlobal("fetch", fetchMock);
-  scrolled.length = 0;
-  Element.prototype.scrollIntoView = function (this: Element) {
-    scrolled.push(this.id);
-  };
+  stubIndexRead(fetchMock, () => data, scrolled);
   address = "q=1980";
   data = {
     list: {

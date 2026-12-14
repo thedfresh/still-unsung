@@ -1,5 +1,5 @@
 import { cache } from "react";
-import type { Certainty, PrismaClient } from "@/generated/prisma/client";
+import type { Certainty, Prisma, PrismaClient } from "@/generated/prisma/client";
 import { isBustout, longestGap, markPlays, type LongestGap, type PlayMark } from "@/lib/counting";
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
@@ -273,9 +273,23 @@ export interface WorkPlaysSummary {
  * `every`, every work and every show where one of its segments sits, counted or not (the admin list, HSA-435).
  */
 export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "counted"): Promise<Map<number, WorkPlaysSummary>> {
+  return summariesOf(db, rule === "counted" ? allOf(countedPlayWhere(), { workId: { not: null }, work: visibleWhere("work") }) : { workId: { not: null } });
+}
+
+/**
+ * For every work, public or not, of any kind: times played, the debut and the last play, by the
+ * rule of the work's own page (`workPlaysAndSummary` with `anyKind`). A public work reads the same
+ * number as its public page. One whole-archive pass, for the admin song list (HSA-531).
+ */
+export async function workPageSummaries(db: PrismaClient): Promise<Map<number, WorkPlaysSummary>> {
+  return summariesOf(db, allOf(countedPlayWhere({ anyKind: true }), { workId: { not: null } }));
+}
+
+/** The summaries of the works of the segments that pass `where`: two queries and the show index. */
+async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): Promise<Map<number, WorkPlaysSummary>> {
   const [index, pairs, sets] = await Promise.all([
     showIndex(db),
-    db.segment.groupBy({ by: ["workId", "setId"], where: rule === "counted" ? allOf(countedPlayWhere(), { workId: { not: null }, work: visibleWhere("work") }) : { workId: { not: null } } }),
+    db.segment.groupBy({ by: ["workId", "setId"], where }),
     db.set.findMany({ select: { id: true, showId: true } }),
   ]);
   const showOf = new Map(sets.map((set) => [set.id, set.showId]));
