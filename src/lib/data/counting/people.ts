@@ -2,7 +2,8 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact } from "@/lib/people/appearances";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { visibleOrNoneSql, visibleSql } from "@/lib/data/visibility";
-import { countedShowFacts, type ShowRule } from "./shows";
+import { showIndex } from "@/lib/data/order";
+import { countedShowFacts, type ShowRule, type ShowSpan } from "./shows";
 
 /**
  * The counts of a person (HSA-265, HSA-292): appearances, on the counting rules ("sang at" is in the membership module). The lineup
@@ -56,12 +57,27 @@ export async function personAppearances(db: PrismaClient, personId: number, rule
  * A person with no lineup entry is absent.
  */
 export async function personShowCounts(db: PrismaClient, rule: ShowRule = "counted"): Promise<Map<number, number>> {
+  return new Map([...(await showsOfEveryone(db, rule))].map(([personId, showIds]) => [personId, showIds.length] as const));
+}
+
+/**
+ * The shows of every person as the person's public page counts them (HSA-532: the admin people
+ * list): the counted shows of `personAppearances`, and the years of the first and last of them
+ * that have a year. A person with no lineup entry is absent. Two queries and the show index.
+ */
+export async function personShowSpans(db: PrismaClient): Promise<Map<number, ShowSpan>> {
+  const [showsOf, index] = await Promise.all([showsOfEveryone(db, "counted"), showIndex(db)]);
+  return new Map([...showsOf].map(([personId, showIds]) => [personId, { shows: showIds.length, ...index.yearSpan(showIds) }] as const));
+}
+
+/** The shows of each person on the lineup rules, in one pass: two queries. */
+async function showsOfEveryone(db: PrismaClient, rule: ShowRule): Promise<Map<number, number[]>> {
   const [entries, shows] = await Promise.all([loadLineupFacts(db, null, rule), countedShowFacts(db, rule)]);
   const byBand = showsByBand(shows);
   const countedIds = new Set(shows.map((show) => show.id));
   const entriesOf = new Map<number, LineupFact[]>();
   for (const entry of entries) entriesOf.set(entry.personId, [...(entriesOf.get(entry.personId) ?? []), entry]);
-  return new Map([...entriesOf].map(([personId, own]) => [personId, appearancesOf(own, byBand, countedIds).length] as const));
+  return new Map([...entriesOf].map(([personId, own]) => [personId, appearancesOf(own, byBand, countedIds).map((one) => one.showId)] as const));
 }
 
 /**

@@ -60,6 +60,23 @@ export class ShowIndex {
   }
 
   /**
+   * The years of the earliest and the latest of these shows that has a year, in the show order
+   * (HSA-532: the First and Last columns of the admin lists). A show that is not visible, or has no
+   * year, is skipped; null when none is left.
+   */
+  yearSpan(ids: Iterable<number>): { first: number | null; last: number | null } {
+    let first: IndexedShow | null = null;
+    let last: IndexedShow | null = null;
+    for (const id of ids) {
+      const show = this.byId.get(id);
+      if (!show || show.dateYear === null) continue;
+      if (first === null || show.position < first.position) first = show;
+      if (last === null || show.position > last.position) last = show;
+    }
+    return { first: first?.dateYear ?? null, last: last?.dateYear ?? null };
+  }
+
+  /**
    * The rows in the show order (a new array). A row of a show that is not visible goes last, in
    * the order it came: the queries already leave those out.
    */

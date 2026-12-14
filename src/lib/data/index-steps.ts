@@ -4,7 +4,7 @@ import { indexParams, recordIndexOf, stepHref } from "@/lib/admin-index";
 import { entityIndexRows, placeTypeOf } from "@/lib/data/entity-lists";
 import { adminShowNames } from "@/lib/data/shows/edit-neighbours";
 import { SHOWS_PER_PAGE, showIndexIds } from "@/lib/data/shows/list";
-import { ENTITIES_PER_PAGE, entityKindOf, entityListParamsSchema, workFilterOf } from "@/lib/entity-lists";
+import { ENTITIES_PER_PAGE, entityKindOf, entityListParamsSchema, listFilterOf } from "@/lib/entity-lists";
 import { showListParamsSchema, showsFilterOf } from "@/lib/validation/shows";
 
 /** A record before or after this one in the index: its address and its name. */
@@ -40,7 +40,7 @@ async function entityResults(index: string, params: URLSearchParams, db: PrismaC
   const kind = entityKindOf(index.slice("/admin/".length));
   if (!kind) return null;
   const query = entityListParamsSchema.parse(Object.fromEntries(params));
-  const rows = await entityIndexRows(kind, { q: query.q, sort: query.sort, type: query.type, notPublic: query.notPublic === "1", works: workFilterOf(query) }, db);
+  const rows = await entityIndexRows(kind, { q: query.q, sort: query.sort, type: query.type, notPublic: query.notPublic === "1", filter: listFilterOf(query) }, db);
   const byId = new Map(rows.map((row) => [row.id, row.name]));
   return { ids: rows.map((row) => row.id), perPage: ENTITIES_PER_PAGE, names: async (wanted) => new Map(wanted.map((id) => [id, byId.get(id) ?? ""])) };
 }

@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
-import { workPlaysAndSummary } from "@/lib/data/counting";
+import { personAppearances, showsByBand, workPlaysAndSummary } from "@/lib/data/counting";
+import { placeCounts } from "@/lib/data/places/tree";
 import { listEntities } from "@/lib/data/entity-lists";
+import type { EntityKind } from "@/lib/entity-lists";
 import { listShows } from "@/lib/data/shows/list";
 import { indexSteps } from "@/lib/data/index-steps";
-import { workFilterOf, type WorkFilter } from "@/lib/entity-lists";
+import { listFilterOf, type ListFilter } from "@/lib/entity-lists";
 import { query } from "../support/auth-fixtures";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
@@ -215,10 +217,10 @@ describe("the song list (HSA-531)", () => {
     await db.citation.create({ data: { entityId: passage, contributorId } });
   });
 
-  type Chips = Parameters<typeof workFilterOf>[0];
-  const filter = (chips: Chips = {}): WorkFilter => workFilterOf(chips);
-  const songs = async (works: WorkFilter = filter(), q = "qq", client = db) => listEntities("works", q, "name", 1, "", client, false, works);
-  const titles = async (works?: WorkFilter) => (await songs(works)).rows.map((row) => row.name);
+  type Chips = Parameters<typeof listFilterOf>[0];
+  const filter = (chips: Chips = {}): ListFilter => listFilterOf(chips);
+  const songs = async (works: ListFilter = filter(), q = "qq", client = db) => listEntities("works", q, "name", 1, "", client, false, works);
+  const titles = async (works?: ListFilter) => (await songs(works)).rows.map((row) => row.name);
 
   it("opens on the Hunter songs, A to Z, ignoring a leading article; \"All works\" adds the other kinds", async () => {
     expect(await titles()).toEqual(["The Qq Apple", "Qq Banana", "Qq Played"]);
@@ -277,5 +279,147 @@ describe("the song list (HSA-531)", () => {
 
   it("steps from a poem through the list of all works, as the poem is in no list of Hunter songs", async () => {
     expect((await steps(`/admin/works/${qq.poem}`)).previous).toEqual({ href: `/admin/works/${qq.played}?works=all`, label: "Qq Played" });
+  });
+});
+
+// HSA-532 on invented records, named "Zz …" and with shows in 1984 to 1986, so the tests above do
+// not see them: the people, bands, places and sources lists' columns, their chips, the latest name
+// of a place and the fixed number of queries a page.
+describe("the people, bands, places and sources lists (HSA-532)", () => {
+  const zz = { player: 0, taper: 0, writer: 0, nobody: 0, band: 0, quiet: 0, town: 0, hall: 0, barn: 0, book: 0, tapeList: 0 };
+
+  beforeAll(async () => {
+    const withText = async (kind: string, pageText: string | null) => (await db.entity.create({ data: { kind: kind as never, pageText } })).id;
+    const person = async (name: string, key: string, pageText: string | null = null) => (await db.person.create({ data: { id: await withText("PERSON", pageText), name, key } })).id;
+    zz.player = await person("Zz Player", "zz-player", "A page.");
+    zz.taper = await person("Zz Taper", "zz-taper", "A page.");
+    zz.writer = await person("Zz Writer", "zz-writer", "A page.");
+    zz.nobody = await person("Zz Nobody", "zz-nobody");
+
+    zz.band = (await db.band.create({ data: { id: await withText("BAND", "The band's page."), name: "Zz Band", slug: "zz-band" } })).id;
+    zz.quiet = (await db.band.create({ data: { id: await withText("BAND", null), name: "Zz Quiet Band", slug: "zz-quiet-band" } })).id;
+    // The player is a member of the band, with no dates: a member at each of its shows.
+    await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), bandId: zz.band, personId: zz.player } });
+
+    const kindOf = async (name: string) => (await db.placeKind.upsert({ where: { name }, update: {}, create: { name } })).id;
+    const place = async (names: string[], kind: string, parentId: number | null, pageText: string | null) => {
+      const id = (await db.place.create({ data: { id: await withText("PLACE", pageText), placeKindId: await kindOf(kind), parentId } })).id;
+      for (const [i, name] of names.entries()) await db.placeName.create({ data: { id: await entity("PLACE_NAME"), placeId: id, name, position: i + 1 } });
+      return id;
+    };
+    zz.town = await place(["Zz Town"], "city", null, "The town's page.");
+    // Two names: the latest (the last by position) is the list's name.
+    zz.hall = await place(["Zz Old Hall", "Zz New Hall"], "venue", zz.town, null);
+    zz.barn = await place(["Zz Barn"], "venue", zz.town, "The barn's page.");
+
+    // Three shows of the band at the hall: 1984, 1986 and one with no known year.
+    const shows = [];
+    for (const [slug, year] of [["1984-05-01", 1984], ["1986-05-01", 1986], ["zz-no-year", null]] as const) {
+      shows.push(await addShow({ slug, year, month: year ? 5 : null, day: year ? 1 : null, bandId: zz.band, placeId: zz.hall }));
+    }
+    await db.recording.create({ data: { id: await entity("RECORDING"), showId: shows[0], taperId: zz.taper } });
+    const work = (await db.work.create({ data: { id: await entity("WORK"), title: "Zz Song", workKindId: await songWorkKind() } })).id;
+    const roleId = (await db.creditRole.upsert({ where: { name: "lyrics" }, update: {}, create: { name: "lyrics" } })).id;
+    await db.credit.create({ data: { id: await entity("CREDIT"), workId: work, personId: zz.writer, roleId, kind: "AS_CREDITED" } });
+
+    const sourceKind = async (name: string) => (await db.sourceKind.upsert({ where: { name }, update: {}, create: { name } })).id;
+    zz.book = (await db.source.create({ data: { id: await entity("SOURCE"), key: "zz-book", title: "Zz Book", sourceKindId: await sourceKind("Book"), dateYear: 1990 } })).id;
+    zz.tapeList = (await db.source.create({ data: { id: await entity("SOURCE"), key: "zz-tape-list", title: "Zz Tape List", sourceKindId: await sourceKind("Tape list") } })).id;
+    for (const [position, name] of ["Invented Author", "Invented Editor"].entries()) {
+      await db.sourceCreator.create({ data: { sourceId: zz.book, position, name, creatorType: "author" } });
+    }
+    // Two citations use the book: one on a show, one on the band.
+    await db.citation.create({ data: { entityId: shows[0], sourceId: zz.book } });
+    await db.citation.create({ data: { entityId: zz.band, sourceId: zz.book } });
+  });
+
+  const list = (kind: EntityKind, chips: Parameters<typeof listFilterOf>[0] = {}, type = "", q = "zz", client = db) =>
+    listEntities(kind, q, "name", 1, type, client, false, listFilterOf(chips));
+  const names = async (kind: EntityKind, chips: Parameters<typeof listFilterOf>[0] = {}, type = "") => (await list(kind, chips, type)).rows.map((row) => row.name);
+
+  it("gives each person the roles from the person's links, and Shows, First and Last as the public page counts them", async () => {
+    const rows = (await list("people")).rows;
+    expect(rows.map((row) => [row.name, row.facts?.roles, row.facts?.pageText])).toEqual([
+      ["Zz Nobody", [], false],
+      ["Zz Player", ["musician"], true],
+      ["Zz Taper", ["taper"], true],
+      ["Zz Writer", ["writer"], true],
+    ]);
+    const player = rows.find((row) => row.id === zz.player)!;
+    expect(player.shows).toBe((await personAppearances(db, zz.player)).length);
+    expect(player.shows).toBeGreaterThanOrEqual(2);
+    // The show with no known year is not the first or the last.
+    expect([player.facts?.first, player.facts?.last]).toEqual([1984, 1986]);
+  });
+
+  it("the role chip and \"No page text\" filter the people", async () => {
+    expect(await names("people", { role: "taper" })).toEqual(["Zz Taper"]);
+    expect(await names("people", { role: "writer" })).toEqual(["Zz Writer"]);
+    expect(await names("people", { role: "musician" })).toEqual(["Zz Player"]);
+    expect(await names("people", { noPageText: "1" })).toEqual(["Zz Nobody"]);
+    expect(await names("people", { role: "taper", noPageText: "1" })).toEqual([]);
+  });
+
+  it("gives each band its Shows, First, Last, Members and page text; \"No page text\" filters the bands", async () => {
+    const rows = (await list("bands")).rows;
+    const counted = (await showsByBand(db)).find((row) => row.bandId === zz.band)?.total;
+    expect(rows.map((row) => [row.name, row.shows, row.facts?.first, row.facts?.last, row.facts?.members, row.facts?.pageText])).toEqual([
+      ["Zz Band", counted, 1984, 1986, 1, true],
+      ["Zz Quiet Band", 0, null, null, 0, false],
+    ]);
+    expect(counted).toBe(3);
+    expect(await names("bands", { noPageText: "1" })).toEqual(["Zz Quiet Band"]);
+  });
+
+  it("shows a place with two names by its latest name, with the places it is inside, its kind and its rolled-up shows", async () => {
+    const rows = (await list("places", {}, "all")).rows;
+    const counts = await placeCounts(db);
+    expect(rows.map((row) => [row.name, row.facts?.inside, row.facts?.kind, row.shows, row.facts?.pageText])).toEqual([
+      ["Zz Barn", ["Zz Town"], "venue", 0, true],
+      ["Zz New Hall", ["Zz Town"], "venue", counts.get(zz.hall)?.total, false],
+      ["Zz Town", [], "city", counts.get(zz.town)?.total, true],
+    ]);
+    // The older name still finds the place.
+    expect((await list("places", {}, "all", "zz old hall")).rows.map((row) => row.name)).toEqual(["Zz New Hall"]);
+  });
+
+  it("the kind chip and \"No page text\" filter the places", async () => {
+    expect(await names("places", {}, "venue")).toEqual(["Zz Barn", "Zz New Hall"]);
+    expect(await names("places", {}, "city")).toEqual(["Zz Town"]);
+    expect(await names("places", { noPageText: "1" }, "all")).toEqual(["Zz New Hall"]);
+  });
+
+  it("gives each source its kind, creators, year and the citations that use it", async () => {
+    const rows = (await list("sources")).rows;
+    expect(rows.map((row) => [row.name, row.facts?.kind, row.facts?.creators, row.facts?.year, row.facts?.citations])).toEqual([
+      ["Zz Book", "Book", ["Invented Author", "Invented Editor"], 1990, 2],
+      ["Zz Tape List", "Tape list", [], null, 0],
+    ]);
+  });
+
+  it("the kind chip and \"Not cited yet\" filter the sources", async () => {
+    expect(await names("sources", {}, "book")).toEqual(["Zz Book"]);
+    expect(await names("sources", {}, "none")).toEqual([]);
+    expect(await names("sources", { notCited: "1" })).toEqual(["Zz Tape List"]);
+    expect(await names("sources", { notCited: "1" }, "book")).toEqual([]);
+  });
+
+  it("reads one page of each list in a fixed number of queries, whatever the page holds", async () => {
+    const one: Record<Exclude<EntityKind, "works">, string> = { people: "zz nobody", bands: "zz quiet", places: "zz barn", sources: "zz tape" };
+    const counter = queryCounter();
+    try {
+      for (const kind of ["people", "bands", "places", "sources"] as const) {
+        const type = kind === "places" ? "all" : "";
+        counter.reset();
+        const small = await list(kind, {}, type, one[kind], counter.client);
+        const few = counter.count();
+        counter.reset();
+        const large = await list(kind, {}, type, "zz", counter.client);
+        expect(counter.count(), kind).toBe(few);
+        expect([small.rows.length, large.rows.length > 1], kind).toEqual([1, true]);
+      }
+    } finally {
+      await counter.client.$disconnect();
+    }
   });
 });

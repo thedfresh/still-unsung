@@ -2,6 +2,7 @@ import { z } from "zod";
 import { BAND_GROUPS, type BandGroup } from "@/lib/band-group";
 import type { WordsProgress } from "@/lib/data/progress/rules";
 import type { IndexTag } from "@/lib/data/wording/review";
+import { PERSON_ROLES, type PersonRole } from "@/lib/people/roles";
 import type { NewRecordKindName } from "@/lib/records/new-record";
 
 /**
@@ -56,7 +57,10 @@ export const entityListParamsSchema = z.object({
   q: z.string().trim().max(100).catch(""),
   sort: z.enum(SORTS).catch("name"),
   page: z.coerce.number().int().min(1).max(100_000).catch(1),
-  /** Places only: a place kind ("venue", "city"…), "all" or "none" (no kind). Empty: the default. */
+  /**
+   * Places: a place kind ("venue", "city"…), "all" or "none" (no kind); empty is the default.
+   * Sources: a source kind, or "none"; empty is every kind (HSA-532).
+   */
   type: z.string().trim().toLowerCase().max(40).catch(""),
   /** Only the records the public may not see (HSA-502, the Public filter of every index). */
   notPublic: z.enum(["1"]).optional().catch(undefined),
@@ -69,23 +73,53 @@ export const entityListParamsSchema = z.object({
   wordsNotDone: z.enum(["1"]).optional().catch(undefined),
   /** Only the songs whose lyrics the curator has not marked groomed: "Lyrics not groomed". */
   notGroomed: z.enum(["1"]).optional().catch(undefined),
+  // The chips of the people, bands, places and sources lists (HSA-532). Other kinds ignore them.
+  /** People: one role ("taper"). An unknown value is ignored. */
+  role: z.enum(PERSON_ROLES).optional().catch(undefined),
+  /** People, bands and places: only the records with no page text. */
+  noPageText: z.enum(["1"]).optional().catch(undefined),
+  /** Sources: only the sources that no citation uses. */
+  notCited: z.enum(["1"]).optional().catch(undefined),
 });
 
 export type EntityListParams = z.infer<typeof entityListParamsSchema>;
 
-/** The song list's filters (HSA-531): the chips, from a parsed address. */
-export interface WorkFilter {
-  /** Every work, of any kind; else only the Hunter songs. */
+/** The chips of a catalogue list (HSA-531, HSA-532), from a parsed address. Each kind reads its own. */
+export interface ListFilter {
+  /** Works: every work, of any kind; else only the Hunter songs. */
   allKinds: boolean;
+  /** Works: "Played by <band>". */
   group?: BandGroup;
+  /** Works: "Words not done". */
   wordsNotDone: boolean;
+  /** Works: "Lyrics not groomed". */
   notGroomed: boolean;
+  /** People: one role. */
+  role?: PersonRole;
+  /** People, bands and places: "No page text". */
+  noPageText: boolean;
+  /** Sources: "Not cited yet". */
+  notCited: boolean;
 }
 
-/** The song list's filters of a parsed address: the list route, the index and its steps read the same. */
-export function workFilterOf(query: Pick<EntityListParams, "works" | "group" | "wordsNotDone" | "notGroomed">): WorkFilter {
-  return { allKinds: query.works === "all", group: query.group, wordsNotDone: query.wordsNotDone === "1", notGroomed: query.notGroomed === "1" };
+/** The params of the chips. */
+type ChipParams = Pick<EntityListParams, "works" | "group" | "wordsNotDone" | "notGroomed" | "role" | "noPageText" | "notCited">;
+
+/** The chips of a parsed address: the list route, the index and its steps read the same. */
+export function listFilterOf(query: Partial<ChipParams>): ListFilter {
+  return {
+    allKinds: query.works === "all",
+    group: query.group,
+    wordsNotDone: query.wordsNotDone === "1",
+    notGroomed: query.notGroomed === "1",
+    role: query.role,
+    noPageText: query.noPageText === "1",
+    notCited: query.notCited === "1",
+  };
 }
+
+/** A list as it opens: no chip on, the Hunter songs. */
+export const NO_LIST_FILTER: ListFilter = listFilterOf({});
 
 /** A song row's own columns (HSA-531): the years of its first and last play, the lyrics mark, the work left and the citations. */
 export interface SongFacts {
@@ -94,6 +128,27 @@ export interface SongFacts {
   lyricsGroomed: boolean;
   words: WordsProgress;
   citations: number;
+}
+
+/**
+ * The own columns of a person, band, place or source row (HSA-532); each kind fills its own.
+ * `first` and `last`: the years of the earliest and latest counted show that has a year.
+ * `pageText`: the record has page text. `citations`: the citations that use a source.
+ */
+export interface RecordFacts {
+  roles?: PersonRole[];
+  first?: number | null;
+  last?: number | null;
+  members?: number;
+  pageText?: boolean;
+  /** A place: the names of the places it is inside, nearest first. */
+  inside?: string[];
+  /** A place's or a source's kind, or null. */
+  kind?: string | null;
+  /** A source: its creators' names, in order. */
+  creators?: string[];
+  year?: number | null;
+  citations?: number;
 }
 
 /** Places list: venues by default (user, 2026-11-27: cities and states are rarely edited). */
@@ -105,14 +160,15 @@ export const ENTITIES_PER_PAGE = 50;
 export interface ListPaneRow {
   id: number;
   name: string;
-  detail: string | null;
   shows: number | null;
-  /** A band row's colour classes (`bandStripeClass`): the 4 px bar. Other kinds have none. */
-  stripe?: string;
+  /** A band row's theme class (`bandThemeClass`): its colour dot, and its tint as the row last opened. */
+  theme?: string;
   /** What differs from the usual record: "not public" (HSA-502). */
   tags: IndexTag[];
   /** Works only: the song list's own columns. */
   song?: SongFacts;
+  /** People, bands, places and sources: their own columns. */
+  facts?: RecordFacts;
 }
 
 /** One page of a catalogue list for the list pane (HSA-435). */
@@ -121,7 +177,7 @@ export interface ListPaneData {
   total: number;
   page: number;
   pageCount: number;
-  /** Places only: the kind filter's choices and the choice in force. */
+  /** Places and sources: the kind chip's choices and the choice in force. */
   types: { options: Array<{ value: string; label: string }>; value: string; defaultValue: string } | null;
   /** The line after a delete from an editor, for the top of the pane (HSA-402). */
   deleted: { changesetId: number; name: string; goes: readonly string[]; undone: boolean } | null;
