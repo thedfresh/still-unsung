@@ -326,7 +326,8 @@ describe("the lyric page's places and passages (HSA-370)", () => {
     const now = await read();
     const rows = now.passages.find((p) => p.id === chorus.id)!.uses.rows;
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ segmentId, through: "PortionEntry", line: expect.stringMatching(/ · Test Song$/), href: expect.stringMatching(new RegExp(`#segment-${segmentId}$`)) });
+    // HSA-503: the link opens the row in the show's segment panel.
+    expect(rows[0]).toMatchObject({ segmentId, through: "PortionEntry", line: expect.stringMatching(/ · Test Song$/), href: expect.stringMatching(new RegExp(`\\?row=seg-${segmentId}$`)) });
     const doc = draftOfLyrics(now);
     const refusal = passageDeleteRefusal(doc, doc.passages.find((p) => p.id === chorus.id)!, now.passages);
     expect(refusal).toBe('Passage "chorus" cannot be deleted. 1 row uses it:');
@@ -490,7 +491,7 @@ describe("the lyric page's variants (HSA-371)", () => {
     const data = await read();
     const [used] = data.variants[0].usedAt;
     expect(data.variants[0].usedAtWords).toBe("used at 1 show");
-    expect(used).toMatchObject({ segmentId, line: expect.stringMatching(/^1978-05-23 · .*set 1, row 1$/), href: expect.stringMatching(new RegExp(`#segment-${segmentId}$`)) });
+    expect(used).toMatchObject({ segmentId, line: expect.stringMatching(/^1978-05-23 · .*set 1, row 1$/), href: expect.stringMatching(new RegExp(`\\?row=seg-${segmentId}$`)) });
     const doc = draftOfLyrics(data);
     expect(variantMoveLock(doc.variants[0], data.variants)).toBe("It can move to another words version only while no row uses it. 1 row uses it.");
     const head = variantDeleteRefusal(doc.variants[0], data.variants);

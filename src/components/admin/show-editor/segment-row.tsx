@@ -7,27 +7,21 @@ import type { DraftDoc, DraftSegment } from "@/lib/shows/draft";
 import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { segmentNameWords } from "@/lib/data/wording";
 import { liveSets } from "@/lib/shows/draft-moves";
-import { chooseNewWork, chooseTalk, chooseUnknownSong, toggleSegue } from "@/lib/shows/draft-rows";
-import { chipsOf, rowState } from "@/lib/shows/setlist-row";
+import { chooseNewWork, chooseTalk, chooseUnknownSong } from "@/lib/shows/draft-rows";
+import { rowState, rowTags } from "@/lib/shows/setlist-row";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { RecordCite } from "./cite";
-import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, ROW_CONTROL, useEditor } from "./editor-context";
+import { BUTTON, markClass, MarkWord, proposedClass, ProposedWord, useEditor } from "./editor-context";
 import { RowLead, RowTail } from "./row-controls";
-import { CiteCount, RowChips } from "./row-chips";
+import { CiteCount, RowTags } from "./row-chips";
 import { useRowTools } from "./row-tools";
-import { SegmentDetails } from "./segment-details";
+import { SEGMENT_PANEL_ID } from "./segment-panel";
 import { newWorkButtonId, TitleField } from "./title-field";
-
-
-/** The segue button when the row runs into the next one: at full strength, so the state shows at rest. */
-const SEGUE_ON = "inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-control border border-gold-darker bg-gold-darker px-1 text-small font-semibold text-paper";
 
 interface Props {
   setKey: string;
   segment: DraftSegment;
   number: string;
-  /** The row runs into the next one, or the one before runs into it: the bar on its left shows. */
-  inSegue: boolean;
 }
 
 /** The three ways to settle a title that no work has: New work, Talk, or Unknown song. */
@@ -57,28 +51,40 @@ const dropSide = (event: DragEvent<HTMLElement>) => {
   return event.clientY < box.top + box.height / 2 ? "before" : "after";
 };
 
+/** The row's number: a button that opens the row in the segment panel, so the keyboard reaches it too. */
+function RowNumber({ number, name, selected, onOpen }: { number: string; name: string; selected: boolean; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Details of ${name}`}
+      aria-expanded={selected}
+      aria-controls={SEGMENT_PANEL_ID}
+      className="inline-flex h-7 w-8 shrink-0 items-center justify-end rounded-control text-small font-semibold tabular-nums hover:bg-surface focus-visible:outline-2"
+      onClick={onOpen}
+    >
+      {number}.
+    </button>
+  );
+}
+
 /**
- * One segment of a set. Closed, it is one line 36 px tall (HSA-349): the handle, the tick, the
- * number, the title field, the chips for what differs from the default, "private" when readers
- * cannot see the row (HSA-351), the citation count, the
- * segue button, up, down, delete, the menu and the chevron that opens it. The opened row is under
- * the line; on a wide screen its details scroll in their own box, so the line stays above them. A
- * row is also a place to drop a dragged row: on its top half or its bottom half.
+ * One segment of a set (HSA-503): one line of 36 px. Every row shows the handle, the tick box, its
+ * number, its title and the tags of what differs from the default. A click or the focus selects the
+ * row and opens it in the segment panel beside the setlist. Only the selected row shows its
+ * controls: "→ segue", up, down and the ⋯ menu. A row is also a place to drop a dragged row: on
+ * its top half or its bottom half.
  */
-export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
-  const { doc, update, marks, proposed, pending, lineupBands, hunter } = useEditor();
+export function SegmentRow({ setKey, segment, number }: Props) {
+  const { doc, marks, proposed, lineupBands, hunter } = useEditor();
   const tools = useRowTools();
-  const editing = tools.open === segment.key;
+  const selected = tools.open === segment.key;
   const [hover, setHover] = useState<"before" | "after" | null>(null);
   const article = useRef<HTMLElement>(null);
-  // An opened row's line goes to the top of the setlist column, with its details box below it. Where the window scrolls instead (under 900 px), the row only comes into view.
+  // The selected row comes into view in the setlist column, when ‹ › in the panel moved to it.
   useEffect(() => {
-    if (!editing) return;
-    const column = window.matchMedia("(min-width: 56.25rem)").matches;
-    article.current?.scrollIntoView({ block: column ? "start" : "nearest" });
-  }, [editing]);
-  // "Cite the whole row…" from the row's menu: the row's cite form, under the row, without opening it.
-  // Closed, the focus goes back to the row's menu button.
+    if (selected) article.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+  // "Cite this row" from the row's menu: the row's cite form. Closed, the focus goes back to the row's menu button.
   const [citing, setCiting] = useState(false);
   const closeCite = () => {
     setCiting(false);
@@ -87,14 +93,19 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
   const mark = marks.get(segment.key);
   const offer = proposed.marks.get(segment.key);
   const name = segmentNameWords(number, segment.workLabel, liveSets(doc).findIndex((set) => set.key === setKey) + 1);
-  const values = segment.values;
-  const chips = chipsOf(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
+  const tags = rowTags(segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
+  const select = () => {
+    if (!selected) tools.openRow(segment.key);
+  };
   return (
     <li id={`segment-${segment.key}`} className="list-none">
       <article
         ref={article}
-        className={`group/row min-w-0 rounded-card border border-line bg-paper shadow-card ${markClass(mark)} ${proposedClass(offer, mark)} ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
         aria-label={name}
+        aria-current={selected ? "true" : undefined}
+        className={`group/row min-w-0 rounded-card border bg-paper shadow-card ${selected ? "border-ink ring-1 ring-ink" : "border-line"} ${markClass(mark)} ${proposedClass(offer, mark)} ${hover === "before" ? "border-t-4 border-t-gold-darker" : hover === "after" ? "border-b-4 border-b-gold-darker" : ""}`}
+        onFocus={select}
+        onClick={select}
         onDragOver={(event) => {
           if (!tools.dragging()) return;
           event.preventDefault();
@@ -113,38 +124,19 @@ export function SegmentRow({ setKey, segment, number, inSegue }: Props) {
           tools.dropTo({ setKey, at: { kind: dropSide(event), key: segment.key } });
         }}
       >
-        <div className="flex min-h-[34px] flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pr-1">
-          <span aria-hidden="true" data-testid="segue-bar" className={`w-1.5 shrink-0 self-stretch rounded-pill ${inSegue ? "bg-gold-darker" : "bg-transparent"}`} />
+        <div className="flex min-h-[34px] flex-wrap items-center gap-x-1 gap-y-0.5 py-0.5 pl-1 pr-1">
           <RowLead segment={segment} name={name} />
-          <span className="w-8 shrink-0 text-right text-small font-semibold tabular-nums">{number}.</span>
+          <RowNumber number={number} name={name} selected={selected} onOpen={() => tools.openRow(segment.key)} />
           <TitleField setKey={setKey} segment={segment} name={name} />
-          {editing ? null : <RowChips name={name} chips={chips} />}
-          {editing || values.publicMark ? null : (
-            <span title="Readers cannot see this row" className={`${BADGE_CLASS.private} shrink-0`}>
-              private
-            </span>
-          )}
+          {segment.values.joinsNext ? <span className="sr-only">Segue: runs into the next segment.</span> : null}
+          <RowTags name={name} tags={tags} onOpen={(group) => tools.openRow(segment.key, group)} />
           <MarkWord kind={mark} />
           <ProposedWord kind={offer} />
           <CiteCount recordKey={segment.key} />
-          <button
-            type="button"
-            aria-pressed={values.joinsNext}
-            aria-label={`Segue: ${name} runs into the next segment`}
-            disabled={pending}
-            className={values.joinsNext ? SEGUE_ON : ROW_CONTROL}
-            onClick={() => update((d) => toggleSegue(d, setKey, segment.key))}
-          >
-            <span aria-hidden="true">&gt;</span>
-          </button>
-          <RowTail segment={segment} setKey={setKey} name={name} onDetails={() => tools.openRow(segment.key)} onCite={() => setCiting(true)} />
-          <button type="button" aria-expanded={editing} aria-label={`Details of ${name}`} className={ROW_CONTROL} onClick={() => tools.openRow(editing ? null : segment.key)}>
-            <span aria-hidden="true">{editing ? "▾" : "▸"}</span>
-          </button>
+          {selected ? <RowTail segment={segment} setKey={setKey} name={name} onCite={() => setCiting(true)} /> : null}
         </div>
         {citing ? <RecordCite recordKey={segment.key} name={name} aspects={CITED_FACTS.segment} onClose={closeCite} /> : null}
         {rowState(segment) === "unresolved" ? <NotInCatalogue setKey={setKey} segment={segment} name={name} /> : null}
-        {editing ? <SegmentDetails setKey={setKey} segment={segment} name={name} chips={chips} onClose={() => tools.openRow(null)} /> : null}
       </article>
     </li>
   );

@@ -5,6 +5,9 @@ import { createContext, useContext, useMemo, useRef, useState, type ReactNode } 
 import { ROW_KEY } from "@/lib/drafts/joined";
 import type { DraftDoc } from "@/lib/shows/draft";
 import { joinWithAbove, liveSets, relocate, removeRows, removeSet, restoreRows, rowKeys, summarizeSet, type Destination, type RemovalSummary } from "@/lib/shows/draft-moves";
+import { parseId } from "@/lib/ids";
+import type { PanelGroup } from "@/lib/shows/setlist-row";
+import { firstPanelRow } from "@/lib/shows/segment-panel";
 import { useEditor } from "./editor-context";
 
 /** A set delete that waits for the user's yes, because rows are in the set. */
@@ -25,9 +28,15 @@ export const stripUndoId = (key: string) => `undo-${key}`;
 /** What the rows share: the ticked rows, the set delete question, the undo line and a drag in progress. */
 export interface RowTools {
   selected: ReadonlySet<string>;
-  /** The one row whose details are open, or null. Opening a row closes any other. */
+  /** The one row the segment panel shows (HSA-503), or null. Opening a row closes any other. */
   open: string | null;
-  openRow: (key: string | null) => void;
+  /** Open a row in the segment panel; with `group`, open that group of the panel too (a click on a tag). */
+  openRow: (key: string | null, group?: PanelGroup) => void;
+  /** The panel group a tag asked for, until the panel has opened it. */
+  wantedGroup: PanelGroup | null;
+  takeGroup: () => void;
+  /** The work of the song's performances the show was opened from (`?work=`), or null: the panel steps through its rows. */
+  fromWork: number | null;
   /** Tick or untick a row. With `range`, tick every row from the last ticked one to this one. */
   toggle: (key: string, range: boolean) => void;
   clear: () => void;
@@ -74,12 +83,15 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<Asking | null>(null);
   const [undone, setUndone] = useState<{ before: DraftDoc; after: DraftDoc; text: string } | null>(null);
-  // HSA-373: `?row=<key>` opens that row, as the lyric page's bar goes back to it.
+  // HSA-373: `?row=<key>` opens that row, as the lyric page's bar goes back to it. HSA-503: a show
+  // opened from a song's performances (`?work=<id>`) opens the first row of that work.
   const query = useSearchParams();
+  const fromWork = parseId(query.get("work"));
   const [opened, setOpened] = useState<string | null>(() => {
     const row = query.get("row");
-    return row !== null && ROW_KEY.test(row) ? row : null;
+    return row !== null && ROW_KEY.test(row) ? row : firstPanelRow(doc, fromWork);
   });
+  const [wantedGroup, setWantedGroup] = useState<PanelGroup | null>(null);
   // Which delete each deleted row went in: rows of one delete that sit together share a strip.
   const [batches, setBatches] = useState<ReadonlyMap<string, number>>(new Map());
   const batch = useRef(0);
@@ -106,7 +118,13 @@ export function RowToolsProvider({ children }: { children: ReactNode }) {
   const tools: RowTools = {
     selected,
     open: opened !== null && live.has(opened) ? opened : null,
-    openRow: setOpened,
+    openRow: (key, group) => {
+      setOpened(key);
+      setWantedGroup(group ?? null);
+    },
+    wantedGroup,
+    takeGroup: () => setWantedGroup(null),
+    fromWork,
     removeSetAsk: (setKey) => {
       const summary = summarizeSet(doc, setKey);
       if (summary.rows === 0) performSet(setKey);

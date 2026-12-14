@@ -15,7 +15,7 @@ import { Cite, RecordCite } from "./cite";
 import { SetLineup } from "./lineup-section";
 import { RecordFooter } from "./record-footer";
 import { DeleteConfirm, SelectionBar, UndoLine } from "./row-bars";
-import { RowToolsProvider, useRowTools } from "./row-tools";
+import { useRowTools } from "./row-tools";
 import { useSetActions } from "./set-menu";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
@@ -24,23 +24,21 @@ import { SetRows } from "./set-rows";
 import { ShowPanel } from "./show-panel";
 
 /**
- * Start typing rows at the end of a set: a new blank row takes the focus. Rows between rows come
- * from the "+" between them, or Shift+Enter in a row.
+ * "+ Add a row to set N", the list's add button (HSA-503): a new blank row at the end of the set
+ * takes the focus. Rows between rows come from "Insert above" and "Insert below" in the selected
+ * row's ⋯, or Shift+Enter in a row.
  */
 function AddRowButton({ set, position }: { set: DraftSet; position: number }) {
   const { doc, update, pending, focus } = useEditor();
   return (
-    <button
-      type="button"
+    <ListButton
+      label={`Add a row to set ${position}`}
       disabled={pending}
-      className={`${PRIMARY} self-start`}
       onClick={() => {
         focus.request(newKey(doc, "seg").key);
         update((d) => addBlankRow(d, set.key, { kind: "end" }));
       }}
-    >
-      Add a row to set {position}
-    </button>
+    />
   );
 }
 
@@ -163,13 +161,9 @@ function SetHeader({ set, index, citing, onCloseCite, said }: { set: DraftSet; i
   );
 }
 
-/** The sets of the show, each with its segments in order, and a form to add a set. */
+/** The sets of the show, each with its segments in order, and a form to add a set. The editor holds the row tools, which the segment panel shares. */
 export function SetsSection() {
-  return (
-    <RowToolsProvider>
-      <SetsBody />
-    </RowToolsProvider>
-  );
+  return <SetsBody />;
 }
 
 /**

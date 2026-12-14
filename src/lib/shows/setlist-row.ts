@@ -70,47 +70,76 @@ export function whoChips(segment: DraftSegment, memberIds: ReadonlySet<number>):
   ];
 }
 
+/** The group of the segment panel that holds a tag's fact (HSA-503): a click on the tag opens the panel there. */
+export type PanelGroup = "words" | "how" | "who" | "notes";
+
+/** The tone of a tag: plain, amber for a doubt, grey for a row readers cannot see (the colour roles). */
+export type TagTone = "plain" | "doubt" | "notpublic";
+
+/** One tag of a setlist row: what differs from the default, in words, with its panel group and tone. */
+export interface RowTag {
+  label: string;
+  group: PanelGroup;
+  tone: TagTone;
+}
+
+const tag = (label: string, group: PanelGroup, tone: TagTone = "plain"): RowTag => ({ label, group, tone });
+
+/** A fact with its how sure: amber when how sure is not "confirmed". */
+const sureTag = (label: string, certainty: string, group: PanelGroup): RowTag => tag(`${label}${certaintyNote(certainty)}`, group, certainty === "CONFIRMED" ? "plain" : "doubt");
+
 /**
- * The chips of how sure, where the words and tune come from, and who spoke it (HSA-229). The row
+ * The tags of how sure, where the words and tune come from, and who spoke it (HSA-229). The row
  * names the speaker only when it is not Robert Hunter, the default: no person, or Hunter named.
  */
-function detailChips(values: SegmentDraft, hasWork: boolean, hunterId: number | null): string[] {
-  const chips: string[] = [];
-  if (values.playedCertainty !== "CONFIRMED") chips.push(`played${certaintyNote(values.playedCertainty)}`);
-  if (hasWork && values.workCertainty !== "CONFIRMED") chips.push(`work${certaintyNote(values.workCertainty)}`);
-  if (values.wordsFrom) chips.push(`words from ${values.wordsFrom.label}${certaintyNote(values.wordsFromCertainty)}`);
-  if (values.tuneFrom) chips.push(`tune from ${values.tuneFrom.label}${certaintyNote(values.tuneFromCertainty)}`);
+function detailTags(values: SegmentDraft, hasWork: boolean, hunterId: number | null): RowTag[] {
+  const tags: RowTag[] = [];
+  if (values.playedCertainty !== "CONFIRMED") tags.push(sureTag("played", values.playedCertainty, "how"));
+  if (hasWork && values.workCertainty !== "CONFIRMED") tags.push(sureTag("work", values.workCertainty, "words"));
+  if (values.wordsFrom) tags.push(sureTag(`words from ${values.wordsFrom.label}`, values.wordsFromCertainty, "words"));
+  if (values.tuneFrom) tags.push(sureTag(`tune from ${values.tuneFrom.label}`, values.tuneFromCertainty, "words"));
   const by = values.delivery === "SPOKEN" ? "spoken by" : "by";
   const speaker = values.deliveredBy && values.deliveredBy.id !== hunterId ? values.deliveredBy : null;
-  if (speaker) chips.push(`${by} ${speaker.label}${certaintyNote(values.deliveredByCertainty)}`);
-  else if (values.deliveredByCertainty !== "CONFIRMED") chips.push(`speaker${certaintyNote(values.deliveredByCertainty)}`);
-  return chips;
+  if (speaker) tags.push(sureTag(`${by} ${speaker.label}`, values.deliveredByCertainty, "who"));
+  else if (values.deliveredByCertainty !== "CONFIRMED") tags.push(sureTag("speaker", values.deliveredByCertainty, "who"));
+  return tags;
 }
 
 /**
- * The chips of a row: only what differs from the default. A delivery other than the work's
- * default (a work with none is sung), an extent other than complete (talk has none), a cut at the
- * start or end, gaps, how sure when not confirmed, where the words and tune come from, a speaker
- * other than Hunter, who played and sang when it differs (`whoChips`), and the count of its
- * renditions (HSA-372). The rest of the facts
- * are in the opened row.
+ * The tags of a row (HSA-503): only what differs from the default, each with the segment panel's
+ * group that holds it. A delivery other than the work's default (a work with none is sung), an
+ * extent other than complete (talk has none), a cut at the start or end, gaps, how sure when not
+ * confirmed (amber), where the words and tune come from, a speaker other than Hunter, who played
+ * and sang when it differs (`whoChips`), the count of its renditions (HSA-372), and "not public"
+ * (grey) when readers cannot see the row. The rest of the facts are in the segment panel.
  */
-export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set(), hunterId: number | null = null): string[] {
+export function rowTags(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set(), hunterId: number | null = null): RowTag[] {
   const state = rowState(segment);
   if (state === "blank" || state === "unresolved") return [];
   const { values } = segment;
   const hasWork = state === "work" || state === "newWork";
   const fallback = hasWork ? (segment.workDefaultDelivery ?? "SUNG") : null;
-  const chips: string[] = [];
-  if (hasWork && values.delivery !== "" && values.delivery !== fallback) chips.push(DELIVERY_WORDS[values.delivery] ?? values.delivery.toLowerCase());
-  if (state !== "talk" && values.extent !== "COMPLETE") chips.push(values.extent.toLowerCase());
-  if (values.cutAtStart) chips.push("cut at start");
-  if (values.cutAtEnd) chips.push("cut at end");
-  if (values.hasGaps) chips.push("gaps");
-  chips.push(...detailChips(values, hasWork, hunterId));
-  chips.push(...whoChips(segment, memberIds));
+  const tags: RowTag[] = [];
+  if (hasWork && values.delivery !== "" && values.delivery !== fallback) tags.push(tag(DELIVERY_WORDS[values.delivery] ?? values.delivery.toLowerCase(), "how"));
+  if (state !== "talk" && values.extent !== "COMPLETE") tags.push(tag(values.extent.toLowerCase(), "how"));
+  if (values.cutAtStart) tags.push(tag("cut at start", "how"));
+  if (values.cutAtEnd) tags.push(tag("cut at end", "how"));
+  if (values.hasGaps) tags.push(tag("gaps", "how"));
+  tags.push(...detailTags(values, hasWork, hunterId));
+  tags.push(...whoChips(segment, memberIds).map((label) => tag(label, "who")));
   // HSA-372: the renditions of this row, counted ("1 rendition"); nothing else about the words shows on the line.
   const renditions = liveRenditions(segment).length;
-  if (renditions > 0) chips.push(renditionCountWords(renditions));
-  return chips;
+  if (renditions > 0) tags.push(tag(renditionCountWords(renditions), "words"));
+  if (!values.publicMark) tags.push(tag(NOT_PUBLIC_TAG, "notes", "notpublic"));
+  return tags;
+}
+
+/** The tag of a row that readers cannot see (HSA-351). */
+export const NOT_PUBLIC_TAG = "not public";
+
+/** The words of a row's tags that differ from the default facts: every tag but "not public". */
+export function chipsOf(segment: DraftSegment, memberIds: ReadonlySet<number> = new Set(), hunterId: number | null = null): string[] {
+  return rowTags(segment, memberIds, hunterId)
+    .filter((one) => one.tone !== "notpublic")
+    .map((one) => one.label);
 }

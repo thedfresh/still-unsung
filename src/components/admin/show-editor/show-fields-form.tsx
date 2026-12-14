@@ -10,7 +10,7 @@ import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { Choices } from "@/components/admin/ui/choice-select";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { HowSure } from "@/components/admin/ui/fact-line";
-import { RecordGroup } from "@/components/admin/ui/record-group";
+import { GroupsStartOpen, RecordGroup } from "@/components/admin/ui/record-group";
 import { summaryWords } from "@/lib/data/wording/record-groups";
 import { markClass, MarkWord, proposedClass, ProposedWord, SECTION_CARD, useEditor } from "./editor-context";
 import { Cite } from "./cite";
@@ -33,7 +33,9 @@ export function ShowFieldsForm() {
   const set = (patch: Partial<ShowDraft>) => update((d) => ({ ...d, show: { ...d.show, fields: { ...d.show.fields, ...patch } } }));
 
   return (
-    <RecordGroup id="show-fields" title="The show" summary={summaryWords([placeLabel, bandLabel, draft.billedAs])} changes={["show", "panels.show.citations"]}>
+    // Inside the group "The show" (HSA-503), the date, place and band start open: opening "The show" is asking for them.
+    <GroupsStartOpen value>
+    <RecordGroup id="show-fields" title="Date, place and band" summary={summaryWords([placeLabel, bandLabel, draft.billedAs])} changes={["show", "panels.show.citations"]}>
     <div className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1 @split:px-2`}>
       <MarkWord kind={mark} />
       <ProposedWord kind={offer} />
@@ -130,6 +132,7 @@ export function ShowFieldsForm() {
       <RecordFooter name="the show" value={draft} onChange={set} />
     </div>
     </RecordGroup>
+    </GroupsStartOpen>
   );
 }
 

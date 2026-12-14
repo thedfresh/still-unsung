@@ -1,4 +1,5 @@
 import type { Choice, DateText, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { WorkPerformance } from "@/lib/data/shows/work-performances";
 
 /**
  * What the work editor reads and what its form holds, beyond the shared parts in
@@ -93,6 +94,8 @@ export interface WorkEditData extends PanelData {
   /** How many shows played the work, and the address of the list of those shows. */
   playedAtShows: number;
   playedAtHref: string;
+  /** HSA-503: every show with a segment of the work, oldest first; each opens the show's segment panel at the work's row. */
+  performances: WorkPerformance[];
   /** The public page, or null when readers do not see the record. */
   publicHref: string | null;
   versions: Choice[];

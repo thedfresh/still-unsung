@@ -13,7 +13,10 @@ import type { ShowEditData } from "@/lib/shows/edit-types";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import { BillSection } from "./bill-section";
 import { RecordCite } from "./cite";
-import { EditorProvider, type EditorApi } from "./editor-context";
+import { EditorProvider, useEditor, type EditorApi } from "./editor-context";
+import { summaryWords } from "@/lib/data/wording/record-groups";
+import { RowToolsProvider } from "./row-tools";
+import { SegmentPanel } from "./segment-panel";
 import { HistoryDrawer } from "./history-drawer";
 import { HistoryRail, type HistoryRecord } from "./history-rail";
 import { LegacyPanel } from "./legacy-panel";
@@ -29,11 +32,11 @@ import { ProposalDrawer } from "./proposal-drawer";
 import { COLUMNS_CLASS, drawerProblems, ShowHeader, type ProposalNotice } from "./record-header";
 import { useShowDraft } from "./use-show-draft";
 
-/** Each column scrolls on its own from 900 px of pane, so the setlist never scrolls the show's facts away. It is positioned, so an absolute child (the insert "+", hidden text) cannot escape its clip and grow the window. */
+/** Each column scrolls on its own from 900 px of pane, so the setlist never scrolls the segment panel away. It is positioned, so an absolute child (the segue `>`, hidden text) cannot escape its clip and grow the window. */
 const COLUMN = "flex min-w-0 flex-col gap-6 @split:relative @split:min-h-0 @split:overflow-x-hidden @split:overflow-y-auto @split:px-1 @split:py-3";
 
 /**
- * The History drawer (HSA-517): closed, it is hidden; open, it lies over the setlist on the right,
+ * The History drawer (HSA-517): closed, it is hidden; open, it lies over the segment panel on the right,
  * 360 px wide, under the header. Under 900 px of pane it comes last in the stack.
  */
 const historyClass = (open: boolean) =>
@@ -64,6 +67,21 @@ function KeptElsewhere({ legacy, stored }: { legacy: ShowEditData["legacy"]; sto
         {stored}
       </RecordGroup>
     </>
+  );
+}
+
+/**
+ * "The show" (HSA-503): the show's own facts as one group above the setlist, closed by default, so
+ * the setlist and the segment panel have the screen. Inside, the facts keep their own groups; the
+ * date, place and band start open.
+ */
+function TheShowGroup({ children }: { children: ReactNode }) {
+  const { doc } = useEditor();
+  const { placeLabel, bandLabel, fields } = doc.show;
+  return (
+    <RecordGroup id="the-show" title="The show" summary={summaryWords([placeLabel, bandLabel, fields.billedAs])} changes={["show", "bill", "lineup", "recordings", "panels.show"]}>
+      {children}
+    </RecordGroup>
   );
 }
 
@@ -153,9 +171,10 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: ReturnTyp
  * tick and shows the server's preview of the ticked ones, which Save applies as one changeset.
  *
  * The layout follows the width of the editor's pane (HSA-451). From 900 px (tablet landscape,
- * HSA-362): the show's header, then two columns: the show's facts on the left, as groups that start
- * as summaries (HSA-517), and the setlist. The old site's entry and the stored facts are groups of
- * the facts; History opens from the ⋯ menu in a drawer over the setlist. Narrower: one column.
+ * HSA-362): the show's header, then two columns (HSA-503): the setlist, with the show's facts as one
+ * group above it, and the segment panel of the selected row. The old site's entry and the stored
+ * facts are groups of the facts; History opens from the ⋯ menu in a drawer over the panel.
+ * Narrower: one column.
  */
 export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, proposals = [] }: { show: ShowEditData; steps?: IndexSteps; recent: RecentEvidence[]; kept: unknown; stored: ReactNode; proposals?: ShowProposal[] }) {
   const draft = useShowDraft(show, kept);
@@ -216,28 +235,31 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
       <div className="show-editor @container flex flex-col split:min-h-0 split:flex-1">
         <div className={`flex flex-col gap-3 split:min-h-0 split:flex-1 split:overflow-y-auto @split:gap-0 @split:overflow-visible pb-40 @split:pb-16`}>
           <ShowHeader show={show} steps={steps} showMenu={showMenu} draft={draft} proposal={proposal.notice} drawerRef={problemsDrawer} />
+          <RowToolsProvider>
           <div className={COLUMNS_CLASS}>
-            {/* The 280 or 320 px column has a 96 px label column and a 100 px "how sure", so a value and its how sure share a line. */}
-            <div className={`${COLUMN} editor-form-grid @split:[--how-sure:6.25rem] @split:[--line-label:6rem]`} data-column="facts">
+            <div className={COLUMN} data-column="setlist">
               <KeptNote draft={draft} count={count} />
               {deletingShow ? <ShowDelete showId={show.id} onClose={closeShowDelete} /> : null}
               {citingShow ? <RecordCite recordKey="show" name="the show" aspects={CITED_FACTS.show} onClose={closeShowCite} /> : null}
-              {/* The show's facts are groups that start as summaries (HSA-517), as every record's are. */}
-              <div className="flex flex-col">
+              {/* The show's own facts: one group above the setlist, closed by default (HSA-503). Its 96 px label column and 100 px "how sure" keep a value and its how sure on one line. */}
+              <div className="editor-form-grid flex flex-col @split:[--how-sure:6.25rem] @split:[--line-label:6rem]" data-column="facts">
                 <GroupDraft value={groupDraft}>
-                  <ShowFieldsForm />
-                  <BillSection />
-                  <LineupSection />
-                  <RecordingsSection />
-                  <ShowPanelGroup />
-                  <KeptElsewhere legacy={show.legacy} stored={stored} />
+                  <TheShowGroup>
+                    <ShowFieldsForm />
+                    <BillSection />
+                    <LineupSection />
+                    <RecordingsSection />
+                    <ShowPanelGroup />
+                    <KeptElsewhere legacy={show.legacy} stored={stored} />
+                    {/* The reference for an agent closes the group, so the show's facts come first (HSA-361). */}
+                    <ShowReference show={show} count={count} />
+                  </TheShowGroup>
                 </GroupDraft>
               </div>
-              {/* The reference for an agent and the draft's note close the column, so the show's facts come first (HSA-361). */}
-              <ShowReference show={show} count={count} />
-            </div>
-            <div className={COLUMN} data-column="setlist">
               <SetsSection />
+            </div>
+            <div className={COLUMN} data-column="panel">
+              <SegmentPanel steps={steps} onLeave={draft.keep} />
             </div>
             <HistoryDrawer open={historyOpen} onClose={() => toggleHistory(false)} boxRef={historyBox} className={historyClass(historyOpen)}>
               <HistoryRail
@@ -253,6 +275,7 @@ export function ShowEditor({ show, steps = NO_STEPS, recent, kept, stored, propo
               />
             </HistoryDrawer>
           </div>
+          </RowToolsProvider>
         </div>
       </div>
       {/* Outside the sized pane: a sized pane holds its fixed children, and the bar is fixed to the window. */}

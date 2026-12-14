@@ -60,6 +60,7 @@ function data(over: Partial<WorkEditData> = {}): WorkEditData {
     partOf: [],
     playedAtShows: 1,
     playedAtHref: "/admin/shows?work=12",
+    performances: [],
     publicHref: "/songs/invented-song",
     versions: [],
     creditVersions: [],

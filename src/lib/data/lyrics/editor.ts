@@ -8,6 +8,7 @@ import { recordingName } from "@/lib/data/wording/review";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { getPrisma } from "@/lib/db";
 import { publicHref } from "@/lib/record-links";
+import { showRowHref } from "@/lib/drafts/joined";
 import { passageKey, placeKey, variantKey, versionKey, type FirstKnown, type LyricsEditData, type StoredVariant, type StoredVersion, type WordsFrom } from "@/lib/lyrics/draft";
 import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
 import type { ChangeLine } from "@/lib/records/edit-types";
@@ -88,8 +89,8 @@ const firstKnownOf = (record: { firstKnownFrom: Named; firstKnownFromBand: Named
       ? { kind: "band", id: record.firstKnownFromBand.id, label: record.firstKnownFromBand.name }
       : null;
 
-/** A row's link to the show editor, at the row. */
-export const rowHref = (row: { showId: number; segmentId: number }) => `/admin/shows/${row.showId}#segment-${row.segmentId}`;
+/** A row's link to the show editor, with the row open in its segment panel (HSA-503). */
+export const rowHref = (row: { showId: number; segmentId: number }) => showRowHref(row.showId, `seg-${row.segmentId}`);
 
 /** A work's lyric page data, or null when the work does not exist. */
 export async function getLyricsEditData(workId: number, db: PrismaClient = getPrisma()): Promise<LyricsEditData | null> {
