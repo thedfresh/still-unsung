@@ -12,7 +12,7 @@ import { adminShowName } from "@/lib/data/labels";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
-import { bandStripeClass } from "@/lib/band-theme";
+import { bandStripeClass, bandThemeClass } from "@/lib/band-theme";
 import { readPanels } from "./edit-panels";
 import { readRecordings } from "./edit-recordings";
 import type { Tx } from "@/lib/data/changes/rows";
@@ -210,6 +210,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     slug: show.slug,
     // The admin shows the show's own band, public or not, as the Shows index does.
     stripe: bandStripeClass(show.band),
+    theme: bandThemeClass(show.band),
     year: show.dateYear,
     month: show.dateMonth,
     day: show.dateDay,

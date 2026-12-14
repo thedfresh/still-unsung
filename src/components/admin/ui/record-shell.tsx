@@ -29,8 +29,12 @@ export interface ShellList {
   tone: ShellTone;
   /** A line above the kind: "Back to People". */
   back?: ReactNode;
-  /** The "About this …" row: its noun ("person") and the record's own page. */
-  about: { noun: string; href: string; note?: string };
+  /**
+   * The "About this …" row: its noun ("person") and the record's own page. With `onSelect` (the
+   * show, HSA-533) the row is a button: the list's other rows open in the same panel, and a tap
+   * on the About row brings the record's own facts back.
+   */
+  about: { noun: string; href: string; note?: string; onSelect?: () => void };
   /** True while the panel shows the record's own facts: the About row is the selected row. */
   aboutSelected: boolean;
   /** The screen's own list, under the About row. Empty until a later ticket gives the screen one. */
@@ -53,6 +57,8 @@ export interface ShellPanel {
   children: ReactNode;
   /** The save bar, at the panel's foot. */
   foot?: ReactNode;
+  /** A drawer that lies over the panel's body, under its header: the show's History (HSA-533). */
+  overlay?: ReactNode;
 }
 
 const LIST_WIDTH = { wide: "split:w-[27.5rem]", narrow: "split:w-[25rem]" } as const;
@@ -80,18 +86,11 @@ export function RecordShell({ list, panel }: { list: ShellList; panel: ShellPane
           {list.summary ? <p className="text-small text-ground-muted">{list.summary}</p> : null}
         </div>
         <div className="flex min-h-0 flex-1 flex-col split:overflow-y-auto">
-          <Link
-            href={list.about.href}
-            aria-current={list.aboutSelected ? "page" : undefined}
-            className={`m-2 flex min-h-10 items-center gap-2 rounded-button px-3 font-semibold text-ink ${list.aboutSelected ? SELECTED_ROW_CLASS : "hover:bg-panel"}`}
-          >
-            <span className="flex-1">About this {list.about.noun}</span>
-            {list.about.note ? <span className="text-small font-medium text-ground-muted">{list.about.note}</span> : null}
-          </Link>
+          <AboutRow list={list} />
           {list.children}
         </div>
       </section>
-      <section id="record-panel" aria-labelledby="record-panel-name" className="flex min-h-0 min-w-0 flex-1 flex-col rounded-admin-card bg-editing shadow-soft">
+      <section id="record-panel" aria-labelledby="record-panel-name" className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-admin-card bg-editing shadow-soft">
         <div data-record-header className="flex flex-col gap-0.5 border-b border-hairline px-5 pb-3 pt-3">
           <p className="text-small text-ground-muted">{panel.context}</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -113,8 +112,33 @@ export function RecordShell({ list, panel }: { list: ShellList; panel: ShellPane
           {panel.children}
         </div>
         {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
+        {panel.overlay}
       </section>
     </div>
+  );
+}
+
+/** The "About this …" row: a link to the record's page, or a button when the screen's list opens rows in the panel. */
+function AboutRow({ list }: { list: ShellList }) {
+  const { about, aboutSelected } = list;
+  const className = `m-2 flex min-h-10 items-center gap-2 rounded-button px-3 text-left font-semibold text-ink ${aboutSelected ? SELECTED_ROW_CLASS : "hover:bg-panel"}`;
+  const words = (
+    <>
+      <span className="flex-1">About this {about.noun}</span>
+      {about.note ? <span className="text-small font-medium text-ground-muted">{about.note}</span> : null}
+    </>
+  );
+  if (about.onSelect) {
+    return (
+      <button type="button" data-about-row="" aria-current={aboutSelected ? "true" : undefined} className={className} onClick={about.onSelect}>
+        {words}
+      </button>
+    );
+  }
+  return (
+    <Link href={about.href} data-about-row="" aria-current={aboutSelected ? "page" : undefined} className={className}>
+      {words}
+    </Link>
   );
 }
 
@@ -149,7 +173,8 @@ export function Card({ id, title, kind = "facts", note, wide = false, children }
   return (
     <section aria-labelledby={id} data-section={id} data-card={kind} className={`${INNER_CARD_CLASS} flex scroll-mt-4 flex-col ${wide ? "@3xl:col-span-2" : ""}`}>
       <div className={`${CARD_HEADING_CLASS[kind]} flex flex-wrap items-baseline justify-between gap-x-3`}>
-        <h2 id={id} className="m-0 text-small font-bold">
+        {/* It takes the focus from a script: a row's tag opens the segment panel at its card. */}
+        <h2 id={id} tabIndex={-1} className="m-0 text-small font-bold focus:outline-none">
           {title}
         </h2>
         {note ? <span className="font-medium">{note}</span> : null}

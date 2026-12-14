@@ -10,8 +10,8 @@ import { COMPACT_INPUT_CLASS, ERROR_CLASS, HINT_CLASS } from "@/components/admin
 import { addRecording, deleteRefusal, lengthValue, patchRecording, recordingLine, recordingWords, removeRecording, type DraftRecording } from "@/lib/shows/draft-recordings";
 import { BUTTON, proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
-import { RecordGroup } from "@/components/admin/show-editor/record-group";
-import { namesPart, summaryWords } from "@/lib/data/wording/record-groups";
+import { Card } from "@/components/admin/ui/record-shell";
+import { countNote } from "@/lib/data/wording/record-groups";
 
 /** The fields of one recording, opened in place under its line. */
 function RecordingForm({ recording: r }: { recording: DraftRecording }) {
@@ -115,12 +115,7 @@ export function RecordingsSection() {
   const { doc, update, pending } = useEditor();
   const recordings = doc.recordings ?? [];
   return (
-    <RecordGroup
-      id="recordings"
-      title="Recordings"
-      summary={summaryWords([namesPart("Recordings", recordings.filter((r) => !r.removed).map((r) => r.typeLabel ?? "Type not known"), 3)])}
-      changes={["recordings", ...recordings.map((r) => `panels.${r.key}`)]}
-    >
+    <Card id="recordings" title="Recordings" kind="played" note={countNote(recordings.filter((r) => !r.removed).length, "recording")}>
       {recordings.length === 0 ? <p>No recordings.</p> : null}
       <RowList label="Recordings">
         {recordings.map((r, index) => (
@@ -128,6 +123,6 @@ export function RecordingsSection() {
         ))}
       </RowList>
       <ListButton label="Add a recording" disabled={pending} onClick={() => update(addRecording)} />
-    </RecordGroup>
+    </Card>
   );
 }

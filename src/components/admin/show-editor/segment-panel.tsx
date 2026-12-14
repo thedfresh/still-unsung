@@ -3,7 +3,7 @@
 import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
 import { ButtonLink } from "@/components/admin/ui/components";
 import { CloseButton } from "@/components/admin/ui/close-button";
-import { RecordGroup, revealInGroup } from "@/components/admin/show-editor/record-group";
+import { Card } from "@/components/admin/ui/record-shell";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
 import { segmentNameWords } from "@/lib/data/wording";
@@ -67,7 +67,7 @@ function Step({ word, rowKey, show, noun, onRow, onLeave }: { word: "Previous" |
   );
 }
 
-/** Open the group a row's tag asked for, and give its heading the focus. */
+/** Bring the card a row's tag asked for into view, and give its heading the focus. */
 function useWantedGroup(box: RefObject<HTMLElement | null>, rowKey: string) {
   const tools = useRowTools();
   const wanted = tools.wantedGroup;
@@ -78,7 +78,6 @@ function useWantedGroup(box: RefObject<HTMLElement | null>, rowKey: string) {
   useEffect(() => {
     if (!wanted) return;
     const heading = document.getElementById(PANEL_GROUP_IDS[wanted]);
-    revealInGroup(heading);
     requestAnimationFrame(() => {
       heading?.scrollIntoView({ block: "nearest" });
       heading?.focus();
@@ -95,10 +94,10 @@ interface Props {
 }
 
 /**
- * The segment panel (HSA-503): the one place to edit a setlist row, beside the setlist. The row
- * opens here from the show's setlist or from a song's performances (`?work=`); ‹ › steps through
- * the list the user came from. Its groups start as one-line summaries: Words sung, How, Who, and
- * Notes and citations. Every change goes into the show's one draft.
+ * The segment panel (HSA-503): the one place to edit a setlist row, in the record shell's panel
+ * (HSA-533). The row opens here from the show's setlist or from a song's performances (`?work=`);
+ * ‹ › steps through the list the user came from. Its cards: Words sung, How, Who, and Notes and
+ * citations. Every change goes into the show's one draft.
  */
 export function SegmentPanel({ steps, onLeave }: Props) {
   const { doc } = useEditor();
@@ -183,25 +182,26 @@ function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box
         </nav>
       </div>
       <TheWork setKey={setKey} segment={segment} name={name} />
-      <div className="flex flex-col">
-        <RecordGroup id={PANEL_GROUP_IDS.words} title="Words sung" summary={summaries.words}>
+      {/* The panel's open cards (HSA-533), each with its summary in the heading strip; HSA-534 restyles them. */}
+      <div className="flex flex-col gap-3">
+        <Card id={PANEL_GROUP_IDS.words} title="Words sung" kind="words" note={summaries.words}>
           <WordsSources setKey={setKey} segment={segment} name={name} />
           {/* HSA-372: what was sung: the variants used, the passages covered and the renditions. */}
           <SegmentWords setKey={setKey} segment={segment} name={name} passages={passages} motifs={read?.motifs ?? []} />
           <TheWords setKey={setKey} segment={segment} name={name} />
-        </RecordGroup>
-        <RecordGroup id={PANEL_GROUP_IDS.how} title="How" summary={summaries.how}>
+        </Card>
+        <Card id={PANEL_GROUP_IDS.how} title="How" kind="played" note={summaries.how}>
           <HowItWasPlayed setKey={setKey} segment={segment} name={name} />
-        </RecordGroup>
-        <RecordGroup id={PANEL_GROUP_IDS.who} title="Who" summary={summaries.who}>
+        </Card>
+        <Card id={PANEL_GROUP_IDS.who} title="Who" kind="played" note={summaries.who}>
           <SpokenBy setKey={setKey} segment={segment} name={name} />
           <SegmentWho setKey={setKey} segment={segment} name={name} passages={passages} />
-        </RecordGroup>
-        <RecordGroup id={PANEL_GROUP_IDS.notes} title="Notes and citations" summary={summaries.notes}>
+        </Card>
+        <Card id={PANEL_GROUP_IDS.notes} title="Notes and citations" kind="notes" note={summaries.notes}>
           <ShowPanel recordKey={segment.key} name={name} changesLabel="Changes to this row" />
           {/* The row's public mark and page text (HSA-351). */}
           <RecordFooter name={name} value={segment.values} onChange={set} />
-        </RecordGroup>
+        </Card>
       </div>
     </section>
   );

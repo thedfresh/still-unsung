@@ -63,6 +63,16 @@ export function showBillText(bill: { openedFor: readonly string[]; with: readonl
 }
 
 /**
+ * The first line of a show's list card in the admin (HSA-533): the band, then the bill, "Comfort ·
+ * opened for Big Band". The bill alone keeps its capital; "Show" when neither is known.
+ */
+export function showCardKind(band: string | null, bill: { openedFor: readonly string[]; with: readonly string[] } | null): string {
+  const text = showBillText(bill);
+  if (!band) return text ?? "Show";
+  return text ? `${band} · ${text.charAt(0).toLowerCase()}${text.slice(1)}` : band;
+}
+
+/**
  * The facts under a show's heading (round 3 pills): each set's "Setlist incomplete" reason, once
  * each. No song count (user, 2026-12-06, HSA-413). Never a "Complete setlist" claim: the data
  * holds only the incomplete reason (user, 2026-12-05).

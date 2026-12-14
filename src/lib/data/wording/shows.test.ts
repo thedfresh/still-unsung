@@ -12,6 +12,7 @@ import {
   publicDate,
   showBillLine,
   showBillText,
+  showCardKind,
   showFacts,
   showNotice,
   showSummary,
@@ -132,6 +133,13 @@ describe("the year list's card words", () => {
     expect(showBillText({ openedFor: [], with: ["Band A", "Band B"] })).toBe("With Band A and Band B");
     expect(showBillText({ openedFor: ["Big Band"], with: ["Band C"] })).toBe("Opened for Big Band; with Band C");
     expect(showBillText(null)).toBeNull();
+  });
+
+  it("starts an admin show's list card with the band, then the bill", () => {
+    expect(showCardKind("Invented Band", { openedFor: ["Big Band"], with: [] })).toBe("Invented Band · opened for Big Band");
+    expect(showCardKind("Invented Band", null)).toBe("Invented Band");
+    expect(showCardKind(null, { openedFor: [], with: ["Band A"] })).toBe("With Band A");
+    expect(showCardKind(null, null)).toBe("Show");
   });
 
   it("marks a year-only or month-only date as not known exactly", () => {

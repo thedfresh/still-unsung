@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { openGroups } from "@/components/admin/editor-edge-mocks";
+import "@/components/admin/editor-edge-mocks";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
 import type { SourceEditData } from "@/lib/sources/edit-types";
 
@@ -41,10 +41,8 @@ function data(linked: boolean): SourceEditData {
   } as SourceEditData;
 }
 
-// The tests read the fields: every group opens first (HSA-517).
 const show = (linked: boolean) => {
   render(<SourceEditor data={data(linked)} recent={[]} kept={null} />);
-  openGroups();
 };
 
 describe("a source linked to Zotero", () => {
@@ -96,7 +94,6 @@ describe("a source with no Zotero record", () => {
     const two = data(false);
     two.draft.creators.push({ key: "creator-2", id: 2, rev: 1, removed: false, name: "Invented Editor", creatorType: "editor", personId: null, personLabel: "", position: 2 });
     render(<SourceEditor data={two} recent={[]} kept={null} />);
-    openGroups();
     fireEvent.click(screen.getByRole("button", { name: "Move down creator 1" }));
     expect((screen.getByRole("textbox", { name: "Name of creator 1" }) as HTMLInputElement).value).toBe("Invented Editor");
     expect((screen.getByRole("textbox", { name: "Name of creator 2" }) as HTMLInputElement).value).toBe("Invented Author");

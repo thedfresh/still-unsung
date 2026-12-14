@@ -9,8 +9,6 @@ import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
-import { LabelsLeft } from "@/components/admin/ui/compact";
-import { revealInGroup } from "@/components/admin/ui/reveal-in-group";
 
 /**
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
@@ -70,7 +68,7 @@ export function RowList({ children, onReorder, label, changes }: { children: Rea
         <MovedByHand.Provider value={setByHand}>
         <Changes.Provider value={marks}>
           <ul ref={list} aria-label={label} className="flex flex-col gap-3">
-            <LabelsLeft value={false}>{children}</LabelsLeft>
+            {children}
           </ul>
         </Changes.Provider>
         </MovedByHand.Provider>
@@ -237,11 +235,6 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
     setForced(refusal !== "" && Boolean(refused));
   }
   const open = forced || ctx?.open === rowKey;
-  // A refused row inside a closed group (HSA-517) opens the group too, once for each new refusal.
-  const row = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    if (forced) revealInGroup(row.current);
-  }, [forced, seen]);
   function toggle() {
     if (open) {
       setForced(false);
@@ -270,7 +263,6 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
 
   return (
     <li
-      ref={row}
       data-row-index={index}
       data-change={mark && mark !== "removed" ? mark : undefined}
       className={`relative min-w-0 border-t border-line pt-3 first:border-t-0 first:pt-0 flex min-h-12 flex-wrap items-end gap-x-3 gap-y-2 ${mark === "removed" ? `${markClass(mark)} pl-2` : mark ? `${changedRowClass(mark)} -mx-2 rounded-control px-2 pb-1` : ""} ${lifted ? LIFTED_ROW : ""} ${className}`}
