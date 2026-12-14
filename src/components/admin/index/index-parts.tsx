@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import { DeletedLine } from "@/components/admin/deleted-line";
 import { ButtonLink } from "@/components/admin/ui/components";
@@ -9,8 +8,9 @@ import type { IndexTag } from "@/lib/data/wording/review";
 type DeletedLineProps = ComponentProps<typeof DeletedLine>;
 
 /**
- * The parts that every admin index shares (HSA-502): the one-line row, its tags, the chips of a
- * filter and the scroll back to the record last opened.
+ * The parts that every admin index shares (HSA-502): the one-line row, its tags and the scroll back
+ * to the record last opened. The Shows index uses the grid (`index-grid.tsx`) and the filter chips
+ * (`filter-chips.tsx`) instead of the one-line row (HSA-530).
  */
 
 /** The Public filter's choices on every index: every record, or only those the public may not see. */
@@ -48,13 +48,17 @@ const TONE: Record<IndexTag["tone"], string> = {
   notpublic: "border-notpublic bg-notpublic-tint text-notpublic",
 };
 
-/** The tags of a row: what differs from the usual record, in words and in its state colour. */
-export function IndexTags({ tags }: { tags: readonly IndexTag[] }) {
+/**
+ * The tags of a row: what differs from the usual record, in words and in its state colour. With
+ * `fit`, the tags stay on one line in the room they get: each tag shrinks and ends in "…", and
+ * keeps its full words in its title (the Shows grid, HSA-530).
+ */
+export function IndexTags({ tags, fit = false }: { tags: readonly IndexTag[]; fit?: boolean }) {
   if (tags.length === 0) return null;
   return (
-    <span className="flex flex-wrap gap-1">
+    <span className={fit ? "flex min-w-0 gap-1 overflow-hidden" : "flex flex-wrap gap-1"}>
       {tags.map((tag) => (
-        <span key={tag.word} className={`rounded-pill border px-2 text-small font-semibold ${TONE[tag.tone]}`}>
+        <span key={tag.word} title={fit ? tag.word : undefined} className={`rounded-pill border px-2 text-small font-semibold ${fit ? "min-w-0 truncate" : ""} ${TONE[tag.tone]}`}>
           {tag.word}
         </span>
       ))}
@@ -68,48 +72,6 @@ export function IndexRow({ id, current, stripe = "", children }: { id: number; c
     <li id={`row-${id}`} data-current={current || undefined} className={`${INDEX_ROW_CLASS} ${stripe} ${current ? "outline outline-2 -outline-offset-2 outline-ink" : ""}`}>
       {children}
     </li>
-  );
-}
-
-/** A line of filter chips: each a link, the one in force marked. Every chip is a 44 px target. */
-export function ChipLinks({ label, chips }: { label: string; chips: ReadonlyArray<{ key: string; label: string; href: string; current: boolean }> }) {
-  return (
-    <nav aria-label={label}>
-      <ul className="flex flex-wrap items-center gap-2">
-        {chips.map((chip) => (
-          <li key={chip.key}>
-            <Link
-              href={chip.href}
-              aria-current={chip.current ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-pill border-2 px-3 text-small font-semibold no-underline ${chip.current ? "border-ink bg-ink text-paper" : "border-line bg-paper text-body hover:border-ink"}`}
-            >
-              {chip.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
-  );
-}
-
-/** A line of short links, such as the years: the one in force is marked. Each is at least 24 px. */
-export function ShortLinks({ label, links }: { label: string; links: ReadonlyArray<{ key: string; label: string; href: string; current: boolean }> }) {
-  return (
-    <nav aria-label={label}>
-      <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-small">
-        {links.map((link) => (
-          <li key={link.key}>
-            <Link
-              href={link.href}
-              aria-current={link.current ? "true" : undefined}
-              className={`inline-flex min-h-6 min-w-6 items-center justify-center px-1 underline-offset-2 ${link.current ? "rounded-control bg-ink font-semibold text-paper no-underline" : "text-body underline hover:text-gold-darker"}`}
-            >
-              {link.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
   );
 }
 

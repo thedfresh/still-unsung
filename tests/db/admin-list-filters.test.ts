@@ -5,7 +5,7 @@ import { indexSteps } from "@/lib/data/index-steps";
 import { query } from "../support/auth-fixtures";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
-import { addShow, entity, songWorkKind } from "../support/show-builder";
+import { addSegment, addSet, addShow, entity, songWorkKind, testSetType } from "../support/show-builder";
 
 // HSA-404 on invented records: the admin show list's filters for shows that are not public and
 // for the show status, and the song editor's previous and next songs in the works list's order.
@@ -98,5 +98,79 @@ describe("a show's previous and next shows (HSA-516)", () => {
       next: null,
     });
     expect((await steps(`/admin/shows/${shows.second}`)).next).toEqual({ href: `/admin/shows/${shows.third}`, label: "Show 1980-01-03" });
+  });
+});
+
+// HSA-530 on invented records, in 1981 so the tests above do not see them: the "Words not done"
+// and "No source" chips, and the row's words documented and number of citations. A citation on
+// any part of a show (a segment, a passage it covers) counts for the show.
+describe("the Shows index's \"Words not done\" and \"No source\" filters (HSA-530)", () => {
+  const of1981 = { notDone: 0, done: 0, noSetlist: 0, deep: 0 };
+
+  beforeAll(async () => {
+    const setType = await testSetType("530");
+    const workId = await entity("WORK");
+    await query(`INSERT INTO works (id, title, "workKindId", "updatedAt") VALUES ($1, 'Invented Lyric', $2, now())`, [workId, await songWorkKind()]);
+    const version = (await db.version.create({ data: { id: await entity("VERSION"), workId, name: "Book text" } })).id;
+    await db.work.update({ where: { id: workId }, data: { displayVersionId: version } });
+    const passage = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId, label: "verse 1" } })).id;
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: version, position: 1, passageId: passage } });
+    const contributorId = (await db.person.create({ data: { id: await entity("PERSON"), name: "Invented Taper", key: "invented-taper" } })).id;
+    const cite = (entityId: number) => db.citation.create({ data: { entityId, contributorId } });
+    /** A show on 1981-02-<day> with one segment of the song; `covered` marks its one passage sung. */
+    const songShow = async (day: number, covered: boolean) => {
+      const id = await addShow({ slug: `1981-02-0${day}`, year: 1981, month: 2, day });
+      const segment = await addSegment(await addSet(id, setType), "a", { workId });
+      const portion = covered ? (await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId: segment, position: 1, passageId: passage } })).id : null;
+      return { id, segment, portion };
+    };
+
+    const notDone = await songShow(1, false);
+    await cite(notDone.segment);
+    of1981.notDone = notDone.id;
+    of1981.done = (await songShow(2, true)).id;
+    of1981.noSetlist = await addShow({ slug: "1981-02-03", year: 1981, month: 2, day: 3 });
+    await cite(of1981.noSetlist);
+    await cite(of1981.noSetlist);
+    const deep = await songShow(4, true);
+    await cite(deep.portion!);
+    of1981.deep = deep.id;
+  });
+
+  const ids = async (filter: Parameters<typeof listShows>[4]) => (await listShows("", 1, db, "oldest", { year: 1981, ...filter })).rows.map((row) => row.id);
+
+  it("\"Words not done\" keeps the shows with a segment whose words are still to do", async () => {
+    expect(await ids({ wordsNotDone: true })).toEqual([of1981.notDone]);
+  });
+
+  it("\"No source\" keeps the shows with no citation on the show or on any of its parts", async () => {
+    expect(await ids({ noSource: true })).toEqual([of1981.done]);
+    expect(await ids({ noSource: true, wordsNotDone: true })).toEqual([]);
+  });
+
+  it("gives each row its words documented and its citations, the show's and its parts'", async () => {
+    const rows = (await listShows("", 1, db, "oldest", { year: 1981 })).rows;
+    expect(rows.map((row) => [row.id, row.words, row.citations])).toEqual([
+      [of1981.notDone, { done: 0, of: 1 }, 1],
+      [of1981.done, { done: 1, of: 1 }, 0],
+      [of1981.noSetlist, { done: 0, of: 0 }, 2],
+      [of1981.deep, { done: 1, of: 1 }, 1],
+    ]);
+  });
+
+  it("reads the two filters in the list's own queries: no query is added", async () => {
+    const counter = queryCounter();
+    try {
+      await listShows("", 1, counter.client, "oldest", { year: 1981 });
+      const plain = counter.count();
+      counter.reset();
+      await listShows("", 1, counter.client, "oldest", { year: 1981, wordsNotDone: true });
+      expect(counter.count()).toBe(plain);
+      counter.reset();
+      await listShows("", 1, counter.client, "oldest", { year: 1981, noSource: true });
+      expect(counter.count()).toBe(plain);
+    } finally {
+      await counter.client.$disconnect();
+    }
   });
 });

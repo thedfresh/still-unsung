@@ -8,8 +8,9 @@ import { recentEvidence } from "@/lib/data/changes/admin-save";
 export const metadata = { title: "Shows" };
 
 /**
- * The Shows index at the full width (HSA-502). "+ New show" comes here with `?new=1`: the new
- * show's form opens in place of the index, and a good save opens the show.
+ * The Shows index at the full width (HSA-502). It sits on the sand ground, its grid a card of its
+ * own, and draws its own h1 (HSA-530). "+ New show" comes here with `?new=1`: the new show's form
+ * opens in place of the index, and a good save opens the show.
  */
 async function Shows({ searchParams }: Pick<PageProps<"/admin/shows">, "searchParams">) {
   // Sign-in first: nothing is read before this call.
@@ -17,7 +18,7 @@ async function Shows({ searchParams }: Pick<PageProps<"/admin/shows">, "searchPa
   const adding = (await searchParams).new === "1";
   const recent = adding ? await recentEvidence(user.id) : [];
   return (
-    <AdminShell title="Shows" paned bare={adding}>
+    <AdminShell title="Shows" paned bare={adding} shell={!adding}>
       {adding ? (
         <NewShowForm recent={recent} />
       ) : (

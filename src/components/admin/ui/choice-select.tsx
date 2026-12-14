@@ -4,6 +4,15 @@ import { useId, type ReactNode } from "react";
 import { Line } from "@/components/admin/ui/compact";
 import { COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 
+/** The options of a select, from a list of values and their words (the search form, the filter chips). */
+export function OptionList({ options }: { options: ReadonlyArray<{ value: string; label: string }> }) {
+  return options.map((option) => (
+    <option key={option.value} value={option.value}>
+      {option.label}
+    </option>
+  ));
+}
+
 /** A select sized to its content. */
 function Select({ id, options, value, onChange, label, className = "" }: { id?: string; options: ReadonlyArray<readonly [string, string]>; value: string; onChange: (v: string) => void; label?: string; className?: string }) {
   return (

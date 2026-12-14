@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { listHref } from "@/components/admin/list-controls";
 import { FIELD_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
 import { IconAction } from "@/components/admin/ui/icon-action";
+import { OptionList } from "@/components/admin/ui/choice-select";
 import { useLiveForm } from "@/components/ui/list/live-form";
 
 interface SearchProps {
@@ -43,11 +44,7 @@ function Choice({ name, label, value, options }: { name: string; label: string; 
     <label className={FIELD_CLASS}>
       <span className={LABEL_CLASS}>{label}</span>
       <select name={name} defaultValue={value} className={INPUT_CLASS}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
+        <OptionList options={options} />
       </select>
     </label>
   );
