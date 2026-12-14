@@ -35,6 +35,10 @@ export const FILTER_CHIP_CLASS =
 export const TOGGLE_CHIP_CLASS =
   "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-add-line bg-paper px-3 text-small text-muted transition-colors hover:border-ground-muted hover:text-ink aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-doubt-tint aria-pressed:text-doubt disabled:cursor-not-allowed disabled:opacity-60";
 
+/** A chip in a card that opens a choice ("Complete ▾", "Sung by … ▾"): a 36 px pill with a solid edge. */
+export const CHOICE_CHIP_CLASS =
+  "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-ground-line bg-paper px-3 text-small text-ink transition-colors hover:border-field-line hover:bg-panel disabled:cursor-not-allowed disabled:opacity-60";
+
 /**
  * The cards of the admin. A list card and a panel card: white, 12 px corners, the soft shadow, on
  * the sand ground. An inner card sits in a panel, on the panel colour: 10 px corners, a hairline

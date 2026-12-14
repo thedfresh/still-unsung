@@ -17,16 +17,13 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { markClass, MarkWord, useEditor } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
-import type { DetailProps } from "./segment-played";
-import { Renditions } from "./segment-renditions";
-import { useVersionLyrics } from "./use-work-passages";
 
 /** The roles a new passage can take from the row, each labelled by the next free number. */
 const NEW_ROLES: readonly LabelledRole[] = ["VERSE", "CHORUS", "REFRAIN", "BRIDGE"];
 const NEW_PREFIX = "new:";
 
 /** The labels of the row's work's motifs, as the work's read gives them (HSA-394). */
-type Motifs = EditWorkPassages["motifs"];
+export type Motifs = EditWorkPassages["motifs"];
 
 /** The row's work as stored: only a stored work has a lyric page (HSA-373). A work this save makes has none yet. */
 const storedWorkOf = (segment: DraftSegment): number | null => (segment.newWork ? null : segment.values.workId);
@@ -35,7 +32,7 @@ const storedWorkOf = (segment: DraftSegment): number | null => (segment.newWork 
  * A link that opens the row's work's lyric page in this show's draft (HSA-373), in the same tab.
  * The draft is kept on the server first, so the lyric page opens it.
  */
-function LyricsLink({ segment, children, declare }: { segment: DraftSegment; children: ReactNode; declare?: { versionId: number | null } }) {
+export function LyricsLink({ segment, children, declare }: { segment: DraftSegment; children: ReactNode; declare?: { versionId: number | null } }) {
   const { doc, leave, pending } = useEditor();
   const workId = storedWorkOf(segment);
   if (workId === null) return null;
@@ -66,9 +63,13 @@ interface ListedVariant {
   ref?: string;
 }
 
-/** "Variants used, of <words version>": a tick for each variant of the row's words version (rule 28). */
-function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: string; found: EditVersionLyrics | null }) {
+/**
+ * "Variants" (HSA-534): the variants of the row's words version it ticks (rule 28). "Tick a
+ * variant" lists the others of the version, each with its tick.
+ */
+export function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: string; found: EditVersionLyrics | null }) {
   const { doc, update, pending, marks } = useEditor();
+  const [picking, setPicking] = useState(false);
   const version = segment.values.wordsVersion;
   const ticks = lyricsOf(segment).ticks.filter((t) => !t.removed);
   // The stored variants of the words version, then those declared on its lyric page in this draft (HSA-373).
@@ -76,12 +77,15 @@ function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: s
   const ofVersion: ListedVariant[] = [...(found?.variants ?? []), ...declared];
   const same = (tick: DraftTick, variant: ListedVariant) => (variant.ref ? tick.variantRef === variant.ref : !tick.variantRef && tick.variant.id === variant.id);
   // A ticked variant stays listed while the read runs, and a tick of another version stays until it is taken off.
-  const listed = [...ofVersion, ...ticks.filter((t) => !ofVersion.some((v) => same(t, v))).map((t): ListedVariant => ({ ...t.variant, ref: t.variantRef }))];
+  const all = [...ofVersion, ...ticks.filter((t) => !ofVersion.some((v) => same(t, v))).map((t): ListedVariant => ({ ...t.variant, ref: t.variantRef }))];
+  // A row shows its ticks; "Tick a variant" shows every variant of the version.
+  const listed = picking ? all : all.filter((variant) => ticks.some((t) => same(t, variant)));
   return (
     <section aria-label={`Variants used on ${name}`} className="flex flex-col gap-1">
-      <h4 className="text-small font-semibold">{version ? `Variants used, of ${version.label}` : "Variants used"}</h4>
+      <h4 className="text-small font-semibold text-kind-words">{version ? `Variants, of ${version.label}` : "Variants"}</h4>
       {!version ? <p className={HINT_CLASS}>None can be picked: the row names no words version.</p> : null}
-      {version && found && listed.length === 0 ? <p className={HINT_CLASS}>The words version has no variants yet.</p> : null}
+      {version && found && all.length === 0 ? <p className={HINT_CLASS}>The words version has no variants yet.</p> : null}
+      {!picking && all.length > listed.length ? <ListButton label="Tick a variant" words={`Tick a variant used on ${name}`} disabled={pending} onClick={() => setPicking(true)} /> : null}
       {listed.length > 0 ? (
         <ul className="flex flex-col">
           {listed.map((variant) => {
@@ -212,9 +216,10 @@ function LeftOut({ segment, name }: { segment: DraftSegment; name: string }) {
 
 /**
  * "Passages covered, in order" (item 79): empty means not listed. "Fill in from the words version"
- * lists its places; removing an entry (×) records that passage as left out.
+ * lists its places; removing an entry (×) records that passage as left out. The "Words sung" card
+ * shows it in place of the switches when the portion does not follow the version (HSA-534).
  */
-function PassagesCovered({ segment, name, passages, found, motifs }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; found: EditVersionLyrics | null; motifs: Motifs }) {
+export function PassagesCovered({ segment, name, passages, found, motifs }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; found: EditVersionLyrics | null; motifs: Motifs }) {
   const { update, pending } = useEditor();
   const live = liveEntries(segment);
   const hasWork = segment.values.workId !== null || !!segment.newWork;
@@ -244,23 +249,5 @@ function PassagesCovered({ segment, name, passages, found, motifs }: { segment: 
       <LeftOut segment={segment} name={name} />
       {hasWork ? <AddPassage segment={segment} passages={passages} motifs={motifs} name={name} /> : null}
     </section>
-  );
-}
-
-/**
- * What was sung, in the opened row's Words & notes band (HSA-372): the variants used of the
- * row's words version, the passages covered in order, and the renditions. The words and tune
- * versions stay in the What band. Every change goes into the draft at once.
- */
-export function SegmentWords({ segment, name, passages, motifs }: DetailProps & { passages: EditPassage[] | null; motifs: Motifs }) {
-  const found = useVersionLyrics(segment.values.wordsVersion?.id ?? null);
-  return (
-    <div className="flex flex-col gap-3">
-      {/* HSA-373: the work's lyric page, in this show's draft. */}
-      <LyricsLink segment={segment}>Lyrics of {segment.workLabel ?? "the work"}</LyricsLink>
-      <VariantsUsed segment={segment} name={name} found={found} />
-      <PassagesCovered segment={segment} name={name} passages={passages} found={found} motifs={motifs} />
-      <Renditions segment={segment} name={name} passages={passages} />
-    </div>
   );
 }

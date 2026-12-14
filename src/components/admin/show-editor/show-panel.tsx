@@ -33,24 +33,9 @@ export function PageTextCard() {
  */
 export function SourcesCard({ legacy, stored }: { legacy: LegacyPart[] | null; stored: ReactNode }) {
   const { doc } = useEditor();
-  const citations = (doc.panels.show?.citations ?? []).filter((citation) => !citation.removed);
   return (
-    <Card id="show-sources" title={`Sources · ${citationCount(citations)}`} kind="sources" wide>
-      <p className="flex flex-wrap items-center gap-2">
-        <span>Sources of the show as a whole</span>
-        <Cite recordKey="show" name="the show" aspect={null} />
-      </p>
-      {citations.length === 0 ? (
-        <p className="text-small text-muted">Nothing cited for the show yet. Each fact&apos;s cite mark adds a source.</p>
-      ) : (
-        <ul aria-label="Citations of the show" className="flex flex-col gap-1">
-          {citations.map((citation) => (
-            <li key={citation.key}>
-              {citationLine(citation)} <span className="text-muted">· {factOf(citation.aspect, "the show")}</span>
-            </li>
-          ))}
-        </ul>
-      )}
+    <Card id="show-sources" title={`Sources · ${citationCount(doc.panels.show?.citations)}`} kind="sources" wide>
+      <Citations recordKey="show" name="the show" />
       <LegacyPanel parts={legacy} />
       <section aria-labelledby="stored-facts" className="flex flex-col gap-2">
         <h3 id="stored-facts" className="font-semibold">
@@ -59,6 +44,34 @@ export function SourcesCard({ legacy, stored }: { legacy: LegacyPart[] | null; s
         {stored}
       </section>
     </Card>
+  );
+}
+
+/**
+ * The citations of one record of the show (the show, a row), by source and fact, after the mark
+ * that cites the record as a whole: the body of a "Sources" card.
+ */
+export function Citations({ recordKey, name }: { recordKey: string; name: string }) {
+  const { doc } = useEditor();
+  const citations = (doc.panels[recordKey]?.citations ?? []).filter((citation) => !citation.removed);
+  return (
+    <>
+      <p className="flex flex-wrap items-center gap-2">
+        <span>Sources of {name} as a whole</span>
+        <Cite recordKey={recordKey} name={name} aspect={null} />
+      </p>
+      {citations.length === 0 ? (
+        <p className="text-small text-muted">Nothing cited for {name} yet. Each fact&apos;s cite mark adds a source.</p>
+      ) : (
+        <ul aria-label={`Citations of ${name}`} className="flex flex-col gap-1">
+          {citations.map((citation) => (
+            <li key={citation.key}>
+              {citationLine(citation)} <span className="text-muted">· {factOf(citation.aspect, name)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 

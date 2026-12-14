@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { draftOfData } from "./draft";
 import { patchValues } from "./draft-details";
 import type { EditSegment, ShowEditData } from "./edit-types";
-import { LAST_ROW, lastRowHref, openingPanelRow, panelRowKeys, panelSteps, panelSummaries, stepWorkOf } from "./segment-panel";
+import { LAST_ROW, lastRowHref, openingPanelRow, panelRowKeys, panelSteps, panelWhereWords, segueTarget, stepWorkOf, sungByWords } from "./segment-panel";
 import { chipsOf, rowTags } from "./setlist-row";
 import { editSegmentDetails, editShowExtras } from "./test-objects";
 
@@ -61,18 +61,26 @@ describe("the segment panel's ‹ › (HSA-503)", () => {
   });
 });
 
-describe("the segment panel's group summaries (HSA-503)", () => {
-  it("says the default for a plain row", () => {
-    const row = doc.sets[0].segments[0];
-    expect(panelSummaries(doc, row)).toEqual({ words: "None", how: "Work default · complete", who: "The show's lineup", notes: "None" });
+describe("the segment panel's header and chips (HSA-534)", () => {
+  it("says where the row is, in the setlist or in the song's performances", () => {
+    expect(panelWhereWords(panelSteps(doc, "seg-34", null), 2, false)).toBe("Segment 4 of 5 · Set 2");
+    expect(panelWhereWords(panelSteps(doc, "seg-35", 4), 2, true)).toBe("Performance 2 of 2 in this show · Set 2");
   });
 
-  it("follows the draft: the extent, the segue, a doubt, the speaker and the public mark", () => {
-    const changed = patchValues(doc, "set-10", "seg-31", { extent: "PARTIAL", joinsNext: true, playedCertainty: "PROBABLE", deliveredBy: { id: 7, label: "Pat Speaker" }, publicMark: false });
-    const summaries = panelSummaries(changed, changed.sets[0].segments[0], new Set(), 99);
-    expect(summaries.how).toBe("Work default · partial · segue · played (probable)");
-    expect(summaries.who).toBe("by Pat Speaker");
-    expect(summaries.notes).toBe("not public");
+  it("names the row a segue runs into, across a set's end, and none when the row stops", () => {
+    expect(segueTarget(doc, doc.sets[0].segments[2])).toBeNull();
+    const joined = patchValues(doc, "set-10", "seg-33", { joinsNext: true });
+    expect(segueTarget(joined, joined.sets[0].segments[2])?.key).toBe("seg-34");
+  });
+
+  it("says who sang: the lead singers, else the speaker of spoken words, else the lineup", () => {
+    expect(sungByWords(doc.sets[0].segments[0], "Robert Hunter")).toBe("Sung by the lineup");
+    expect(sungByWords(doc.sets[0].segments[2], "Robert Hunter")).toBe("Spoken by Robert Hunter");
+    const spoken = patchValues(doc, "set-10", "seg-33", { deliveredBy: { id: 7, label: "Pat Speaker" } });
+    expect(sungByWords(spoken.sets[0].segments[2], "Robert Hunter")).toBe("Spoken by Pat Speaker");
+    const lead = (personLabel: string) => ({ key: personLabel, id: null, rev: 0, personId: 1, personLabel, role: "LEAD", removed: false }) as unknown as NonNullable<(typeof doc.sets)[0]["segments"][0]["vocals"]>[0];
+    const sung = { ...doc.sets[0].segments[0], vocals: [lead("Ann Singer"), lead("Bo Singer"), lead("Cy Singer")] };
+    expect(sungByWords(sung, "Robert Hunter")).toBe("Sung by Ann Singer, Bo Singer and Cy Singer");
   });
 });
 

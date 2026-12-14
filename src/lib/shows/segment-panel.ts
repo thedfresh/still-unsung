@@ -1,17 +1,16 @@
-import { citationCount } from "@/lib/citations/cite";
-import { certaintyNote } from "@/lib/data/wording/dates";
-import { countPart, summaryWords, wordCount } from "@/lib/data/wording/record-groups";
 import type { DraftDoc, DraftSegment } from "./draft";
-import { liveEntries, liveRenditions, liveTicks } from "./draft-lyrics";
 import { liveSets } from "./draft-moves";
-import { DELIVERY_WORDS, NOT_PUBLIC_TAG, whoChips, type PanelGroup } from "./setlist-row";
+import type { PanelGroup } from "./setlist-row";
 
 /**
  * The segment panel (HSA-503): one panel for one setlist row, opened from the show's setlist or
  * from a song's performances. Pure functions: no database, no React.
  */
 
-/** The ids of the panel's groups, by the group a row's tag names: a click on a tag opens its group. */
+/**
+ * The ids of the headings a row's tag brings into view, by the tag's group (HSA-534): the cards
+ * "How it was played", "Words sung" and "Notes", and who played and sang inside the first.
+ */
 export const PANEL_GROUP_IDS: Record<PanelGroup, string> = {
   words: "segment-words",
   how: "segment-how",
@@ -73,58 +72,34 @@ export function openingPanelRow(doc: DraftDoc, workId: number | null, row: strin
   return (row === LAST_ROW ? keys.at(-1) : keys[0]) ?? null;
 }
 
-/** "Words sung": the words version, the passages covered, the variants ticked, the renditions and the words as heard. */
-function wordsSummary(segment: DraftSegment): string {
-  const { values } = segment;
-  return summaryWords([
-    values.wordsVersion ? `Words: ${values.wordsVersion.label}` : null,
-    countPart("Passages", liveEntries(segment).length),
-    countPart("Variants", liveTicks(segment).length),
-    countPart("Renditions", liveRenditions(segment).length),
-    values.wordsAsHeard.trim() !== "" ? "words as heard" : null,
-  ]);
+/**
+ * Where the open row is, for the panel's header (HSA-534): "Segment 8 of 16 · Set 1", or
+ * "Performance 2 of 3 in this show · Set 1" when ‹ › step through a song's performances.
+ */
+export function panelWhereWords(steps: Pick<PanelSteps, "position" | "count">, setNumber: number, ofSong: boolean): string {
+  const set = `Set ${setNumber}`;
+  if (steps.position === 0) return set;
+  return ofSong ? `Performance ${steps.position} of ${steps.count} in this show · ${set}` : `Segment ${steps.position} of ${steps.count} · ${set}`;
 }
 
-/** "How": the delivery, the extent, the segue, the cuts and gaps, and how sure it was played. */
-function howSummary(segment: DraftSegment): string {
-  const { values } = segment;
-  return summaryWords([
-    values.delivery === "" ? "Work default" : (DELIVERY_WORDS[values.delivery] ?? values.delivery.toLowerCase()),
-    values.extent.toLowerCase(),
-    values.joinsNext ? "segue" : null,
-    values.cutAtStart ? "cut at start" : null,
-    values.cutAtEnd ? "cut at end" : null,
-    values.hasGaps ? "gaps" : null,
-    values.playedCertainty === "CONFIRMED" ? null : `played${certaintyNote(values.playedCertainty)}`,
-  ]);
+/** The row the open row runs into (its segue): the next live row of the show; null when it stops, or is the last. */
+export function segueTarget(doc: DraftDoc, segment: DraftSegment): DraftSegment | null {
+  if (!segment.values.joinsNext) return null;
+  const next = panelSteps(doc, segment.key, null).next;
+  return liveSets(doc).flatMap((set) => set.segments).find((row) => row.key === next) ?? null;
 }
 
-/** "Who": the speaker when not the default, and who played and sang when it differs from the lineup. */
-function whoSummary(segment: DraftSegment, memberIds: ReadonlySet<number>, hunterId: number | null): string {
-  const { deliveredBy } = segment.values;
-  const speaker = deliveredBy && deliveredBy.id !== hunterId ? `by ${deliveredBy.label}` : null;
-  const parts = [speaker, ...whoChips(segment, memberIds)];
-  return parts.some(Boolean) ? summaryWords(parts) : "The show's lineup";
-}
+/** "A", "A and B", "A, B and C". */
+const listWords = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 
-/** "Notes and citations": notes, citations, the page text and who sees the row. */
-function notesSummary(doc: DraftDoc, segment: DraftSegment): string {
-  const panel = doc.panels[segment.key];
-  const words = wordCount(segment.values.pageText);
-  return summaryWords([
-    countPart("Notes", panel?.notes.filter((note) => !note.removed).length ?? 0),
-    countPart("Citations", citationCount(panel?.citations)),
-    words > 0 ? `Page text: ${words} ${words === 1 ? "word" : "words"}` : null,
-    segment.values.publicMark ? null : NOT_PUBLIC_TAG,
-  ]);
-}
-
-/** The one-line summary of each closed group of the panel. */
-export function panelSummaries(doc: DraftDoc, segment: DraftSegment, memberIds: ReadonlySet<number> = new Set(), hunterId: number | null = null): Record<PanelGroup, string> {
-  return {
-    words: wordsSummary(segment),
-    how: howSummary(segment),
-    who: whoSummary(segment, memberIds, hunterId),
-    notes: notesSummary(doc, segment),
-  };
+/**
+ * The words of the "Sung by" chip of the "How it was played" card (HSA-534): the row's lead
+ * singers; else the speaker of spoken words (`hunter`, the default, when none is named); else the
+ * show's lineup, whose singers a row with none of its own takes.
+ */
+export function sungByWords(segment: DraftSegment, hunter: string): string {
+  const leads = (segment.vocals ?? []).filter((vocal) => !vocal.removed && vocal.role === "LEAD").map((vocal) => vocal.personLabel ?? "someone not known");
+  if (leads.length > 0) return `Sung by ${listWords(leads)}`;
+  if (segment.values.delivery === "SPOKEN") return `Spoken by ${segment.values.deliveredBy?.label ?? hunter}`;
+  return "Sung by the lineup";
 }

@@ -1,26 +1,28 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type RefObject } from "react";
-import { ButtonLink } from "@/components/admin/ui/components";
+import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { ButtonLink, TextLink } from "@/components/admin/ui/components";
 import { CloseButton } from "@/components/admin/ui/close-button";
 import { Card } from "@/components/admin/ui/record-shell";
-import { HINT_CLASS } from "@/components/admin/ui/styles";
+import { HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SMALL_HEADING } from "@/components/ui/styles";
+import { citationCount } from "@/lib/citations/cite";
 import { segmentNameWords } from "@/lib/data/wording";
 import type { IndexStep, IndexSteps } from "@/lib/data/index-steps";
+import { adminHref } from "@/lib/record-links";
 import { numberSegments, type DraftDoc, type DraftSegment } from "@/lib/shows/draft";
-import { bandMembersAt } from "@/lib/shows/draft-inherited";
 import { liveSets, setOfRow } from "@/lib/shows/draft-moves";
-import { lastRowHref, panelRowKeys, panelSteps, panelSummaries, PANEL_GROUP_IDS, stepWorkOf } from "@/lib/shows/segment-panel";
+import { lastRowHref, panelRowKeys, panelSteps, panelWhereWords, PANEL_GROUP_IDS, segueTarget, stepWorkOf } from "@/lib/shows/segment-panel";
+import { titleText } from "@/lib/shows/setlist-row";
 import { BUTTON, useEditor } from "./editor-context";
 import { RecordFooter } from "./record-footer";
 import { useRowTools } from "./row-tools";
-import { HowItWasPlayed, SpokenBy, TheWords, useSetValues } from "./segment-played";
-import { TheWork, WordsSources } from "./segment-what";
-import { SegmentWho } from "./segment-who";
-import { SegmentWords } from "./segment-words";
-import { ShowPanel } from "./show-panel";
+import { HowItWasPlayed } from "./segment-how";
+import { TheWords, useSetValues } from "./segment-played";
+import { WordsVersion } from "./segment-what";
+import { Citations, ShowPanel } from "./show-panel";
 import { useWorkPassages } from "./use-work-passages";
+import { WordsSung } from "./words-sung";
 
 /** The id of the segment panel: a row's number button names it in `aria-controls`. */
 export const SEGMENT_PANEL_ID = "segment-panel";
@@ -145,17 +147,64 @@ function ShowSteps({ steps, onLeave }: Props) {
   );
 }
 
-function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box: RefObject<HTMLElement | null>; name: string; segment: DraftSegment; setKey: string }) {
-  const { doc, lineupBands, hunter } = useEditor();
+/** "runs into <next title>" under the title, when the row's segue is on: the title opens that row. */
+function RunsInto({ segment }: { segment: DraftSegment }) {
+  const { doc } = useEditor();
   const tools = useRowTools();
-  const set = useSetValues(setKey, segment.key);
-  const read = useWorkPassages(segment.values.workId);
-  const passages = read?.passages ?? null;
+  const next = segueTarget(doc, segment);
+  if (!next) return null;
+  return (
+    <p className="text-small text-body">
+      runs into{" "}
+      <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => tools.openRow(next.key)}>
+        {titleText(next)}
+      </button>
+    </p>
+  );
+}
+
+/** The panel's header (HSA-534): where the row is, its title with "every performance ›", the segue, and ‹ ›. */
+function PanelHeader({ segment, setKey, name, steps, onLeave, onClose }: Props & { segment: DraftSegment; setKey: string; name: string; onClose: () => void }) {
+  const { doc } = useEditor();
+  const tools = useRowTools();
   // A row of the song steps through the song's rows and on to its other shows; any other row, through the setlist.
   const stepWork = stepWorkOf(doc, segment.key, tools.fromWork);
   const stepsHere = panelSteps(doc, segment.key, stepWork);
   const noun = stepWork === null ? "row" : "performance";
-  const summaries = panelSummaries(doc, segment, new Set(bandMembersAt(doc, lineupBands, setKey).members.map((member) => member.personId)), hunter?.id ?? null);
+  const setNumber = liveSets(doc).findIndex((one) => one.key === setKey) + 1;
+  const workHref = segment.newWork || segment.values.workId === null ? null : adminHref("Work", segment.values.workId);
+  return (
+    <div className="flex flex-wrap items-start gap-3 pr-12">
+      <CloseButton title={`the details of ${name}`} onClose={onClose} />
+      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-0.5">
+        <p className="text-small text-muted">{panelWhereWords(stepsHere, setNumber, stepWork !== null)}</p>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+          <h2 id="segment-panel-title" className="min-w-0 text-xl font-bold text-ink">
+            {titleText(segment) || name}
+          </h2>
+          {workHref ? (
+            <TextLink href={workHref} className="text-small" onClick={onLeave}>
+              every performance<span className="sr-only"> of {segment.workLabel}</span> <span aria-hidden="true">›</span>
+            </TextLink>
+          ) : null}
+        </div>
+        <RunsInto segment={segment} />
+      </div>
+      <nav aria-label={noun === "row" ? "Rows of this setlist" : "Performances of this song"} className="flex flex-wrap items-center gap-2">
+        <Step word="Previous" rowKey={stepsHere.previous} show={stepWork === null ? null : steps.previous} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
+        <Step word="Next" rowKey={stepsHere.next} show={stepWork === null ? null : steps.next} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
+      </nav>
+    </div>
+  );
+}
+
+function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box: RefObject<HTMLElement | null>; name: string; segment: DraftSegment; setKey: string }) {
+  const { doc } = useEditor();
+  const tools = useRowTools();
+  const set = useSetValues(setKey, segment.key);
+  const read = useWorkPassages(segment.values.workId);
+  const passages = read?.passages ?? null;
+  const [who, setWho] = useWhoOpen(segment.key);
   const close = () => {
     tools.openRow(null);
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>(`#segment-${CSS.escape(segment.key)} button[aria-controls=${SEGMENT_PANEL_ID}]`)?.focus());
@@ -167,42 +216,41 @@ function OpenPanel({ box, segment, setKey, name, steps, onLeave }: Props & { box
     if (target.closest("input, select, textarea, [role=combobox], [role=menu], [role=dialog]")) return;
     close();
   };
-  const where = stepsHere.position > 0 ? `${noun === "row" ? "Row" : "Performance"} ${stepsHere.position} of ${stepsHere.count}${noun === "row" ? "" : " in this show"}` : null;
   return (
-    <section ref={box} id={SEGMENT_PANEL_ID} aria-labelledby="segment-panel-title" onKeyDown={onKeyDown} className="relative flex min-w-0 flex-col gap-2 pb-6 pt-1 [--line-label:6.25rem]">
-      <CloseButton title={`the details of ${name}`} onClose={close} />
-      <div className="flex flex-col gap-1 pr-12">
-        <p className={SMALL_HEADING}>Segment details{where ? ` · ${where}` : ""}</p>
-        <h2 id="segment-panel-title" className="text-lg font-semibold text-ink">
-          {name}
-        </h2>
-        <nav aria-label={noun === "row" ? "Rows of this setlist" : "Performances of this song"} className="flex flex-wrap items-center gap-2">
-          <Step word="Previous" rowKey={stepsHere.previous} show={stepWork === null ? null : steps.previous} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
-          <Step word="Next" rowKey={stepsHere.next} show={stepWork === null ? null : steps.next} noun={noun} onRow={(key) => tools.openRow(key)} onLeave={onLeave} />
-        </nav>
-      </div>
-      <TheWork setKey={setKey} segment={segment} name={name} />
-      {/* The panel's open cards (HSA-533), each with its summary in the heading strip; HSA-534 restyles them. */}
-      <div className="flex flex-col gap-3">
-        <Card id={PANEL_GROUP_IDS.words} title="Words sung" kind="words" note={summaries.words}>
-          <WordsSources setKey={setKey} segment={segment} name={name} />
-          {/* HSA-372: what was sung: the variants used, the passages covered and the renditions. */}
-          <SegmentWords setKey={setKey} segment={segment} name={name} passages={passages} motifs={read?.motifs ?? []} />
+    <section ref={box} id={SEGMENT_PANEL_ID} aria-labelledby="segment-panel-title" onKeyDown={onKeyDown} className="relative flex min-w-0 flex-col gap-3 pb-6 pt-1 [--line-label:6.25rem]">
+      <PanelHeader segment={segment} setKey={setKey} name={name} steps={steps} onLeave={onLeave} onClose={close} />
+      {/* The four open cards (HSA-534): how it was played, words sung (the largest), then notes and sources side by side. */}
+      <div className="@container flex min-w-0 flex-col gap-3">
+        <Card id={PANEL_GROUP_IDS.how} title="How it was played" kind="played">
+          <HowItWasPlayed setKey={setKey} segment={segment} name={name} passages={passages} whoOpen={who} onWho={() => setWho(!who)} />
+        </Card>
+        <Card id={PANEL_GROUP_IDS.words} title="Words sung" kind="words" note={<WordsVersion setKey={setKey} segment={segment} name={name} />}>
+          {/* HSA-372: what was sung: the passages, the variants used and the renditions. */}
+          <WordsSung segment={segment} name={name} passages={passages} motifs={read?.motifs ?? []} />
           <TheWords setKey={setKey} segment={segment} name={name} />
         </Card>
-        <Card id={PANEL_GROUP_IDS.how} title="How" kind="played" note={summaries.how}>
-          <HowItWasPlayed setKey={setKey} segment={segment} name={name} />
-        </Card>
-        <Card id={PANEL_GROUP_IDS.who} title="Who" kind="played" note={summaries.who}>
-          <SpokenBy setKey={setKey} segment={segment} name={name} />
-          <SegmentWho setKey={setKey} segment={segment} name={name} passages={passages} />
-        </Card>
-        <Card id={PANEL_GROUP_IDS.notes} title="Notes and citations" kind="notes" note={summaries.notes}>
-          <ShowPanel recordKey={segment.key} name={name} changesLabel="Changes to this row" />
-          {/* The row's public mark and page text (HSA-351). */}
-          <RecordFooter name={name} value={segment.values} onChange={set} />
-        </Card>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-3 @min-[560px]:grid-cols-2">
+          <Card id={PANEL_GROUP_IDS.notes} title="Notes" kind="notes">
+            <ShowPanel recordKey={segment.key} name={name} changesLabel="Changes to this row" />
+            {/* The row's public mark and page text (HSA-351). */}
+            <RecordFooter name={name} value={segment.values} onChange={set} />
+          </Card>
+          <Card id="segment-sources" title={`Sources · ${citationCount(doc.panels[segment.key]?.citations)}`} kind="sources">
+            <Citations recordKey={segment.key} name={name} />
+          </Card>
+        </div>
       </div>
     </section>
   );
+}
+
+/** Who played and sang, under the "Sung by" chip: closed at first, open when a row's who tag asked for it. */
+function useWhoOpen(rowKey: string): [boolean, (open: boolean) => void] {
+  const tools = useRowTools();
+  const [open, setOpen] = useState<{ row: string; open: boolean }>({ row: rowKey, open: false });
+  const asked = tools.wantedGroup === "who";
+  const isOpen = asked || (open.row === rowKey && open.open);
+  // The tag's ask lasts one render (`takeGroup`), so it opens the part for good: state set while rendering.
+  if (asked && !(open.row === rowKey && open.open)) setOpen({ row: rowKey, open: true });
+  return [isOpen, (next) => setOpen({ row: rowKey, open: next })];
 }

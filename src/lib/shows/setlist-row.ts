@@ -3,7 +3,7 @@ import type { DraftSegment } from "./draft";
 import { isWholeRow, scopeWords } from "./draft-vocals";
 import { certaintyNote } from "@/lib/data/wording/dates";
 import type { SegmentDraft } from "./edit-edits";
-import { liveRenditions } from "./draft-lyrics";
+import { liveRenditions, lyricsOf } from "./draft-lyrics";
 import { renditionCountWords } from "@/lib/data/wording/passages";
 
 /**
@@ -132,6 +132,18 @@ export function rowTags(segment: DraftSegment, memberIds: ReadonlySet<number> = 
   if (renditions > 0) tags.push(tag(renditionCountWords(renditions), "words"));
   if (!values.publicMark) tags.push(tag(NOT_PUBLIC_TAG, "notes", "notpublic"));
   return tags;
+}
+
+/**
+ * The change mark of a setlist row (HSA-534): its own, else "changed" when one of its words-sung
+ * records changed (a passage covered, a variant tick, a rendition), so the words-sung switch turns
+ * that row green and no other.
+ */
+export function rowMark<K extends string>(segment: DraftSegment, marks: ReadonlyMap<string, K>, changed: K): K | undefined {
+  const own = marks.get(segment.key);
+  if (own) return own;
+  const lyrics = lyricsOf(segment);
+  return [...lyrics.portion, ...lyrics.ticks, ...lyrics.renditions].some((record) => marks.has(record.key)) ? changed : undefined;
 }
 
 /** The tag of a row that readers cannot see (HSA-351). */
