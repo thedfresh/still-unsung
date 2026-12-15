@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ClearSearch } from "@/components/admin/index/index-parts";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   inputClassName: string;
   /** Where the search icon sits in the box, and its colour. */
   iconClassName: string;
+  /** Where the clear (×) button sits; it shows only when the box holds text. */
+  clearClassName?: string;
   after?: ReactNode;
   emptyText?: string;
   problem?: string | null;
@@ -24,7 +27,7 @@ interface Props {
  * predictive drop-down (`Combobox`) as the form field `q`, and the search icon inside the box. The
  * public header box and the admin top bar's box (HSA-526) use it; each sets its own look and picks.
  */
-export function SearchField({ id, text, setText, iconClassName, ...rest }: Props) {
+export function SearchField({ id, text, setText, iconClassName, clearClassName = "right-2 top-0.5", ...rest }: Props) {
   return (
     <>
       <label htmlFor={id} className="sr-only">
@@ -35,6 +38,16 @@ export function SearchField({ id, text, setText, iconClassName, ...rest }: Props
           <circle cx="11" cy="11" r="7" strokeWidth="2" />
           <path d="M20 20l-4-4" strokeWidth="2" strokeLinecap="round" />
         </svg>
+        {text !== "" && (
+          // The clear button (HSA-554): it empties the box and keeps the focus in it.
+          <ClearSearch
+            className={`absolute ${clearClassName}`}
+            onClear={() => {
+              setText("");
+              document.getElementById(id)?.focus();
+            }}
+          />
+        )}
       </Combobox>
     </>
   );

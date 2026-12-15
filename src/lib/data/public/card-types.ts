@@ -23,8 +23,10 @@ export interface PublicShowCard {
   billedAs: string | null;
   /** The show's band, when it is public; its group picks the card's colours. */
   band: PublicShow["band"];
-  /** "Canceled", "Spurious (possible)"; null for a show that took place. */
+  /** "Canceled", "Spurious"; null for a show that took place. */
   statusWords: string | null;
+  /** The doubt of the status in words ("possible"), for a "?" mark; null when sure. */
+  statusDoubt: string | null;
   /** The show type when it is not a public performance (`showTypeNote`): "Studio Session", "Interview". */
   kind: string | null;
   /** False at a show whose type does not count (item 189): its setlist line is marked as not counted, and `count` is empty. */

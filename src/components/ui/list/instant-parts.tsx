@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams, type ReadonlyURLSearchParams } from "next/navigation";
 import { Fragment } from "react";
 import { BUTTON, CONTROL, FIELD, SMALL_LINK } from "@/components/ui/styles";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { INSTANT_SORT_WORDS } from "@/lib/data/wording/lists";
 import { stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
 
@@ -41,6 +42,7 @@ export function Cell({ cell }: { cell: InstantCell }) {
           ) : (
             part.text
           )}
+          <UncertainMark doubt={part.doubt} />
         </Fragment>
       ))}
     </>

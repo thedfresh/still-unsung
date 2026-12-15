@@ -24,15 +24,20 @@ test.describe("the year list's timeline", () => {
     await expect(page.getByRole("heading", { level: 2, name: `March ${year}` }).getByRole("link")).toHaveAttribute("href", `/shows/${year}-03`);
 
     const two = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-03-01`) }) });
-    await expect(two.getByText(`Setlist incomplete: ${facts.reason.charAt(0).toLowerCase()}${facts.reason.slice(1)}`)).toBeVisible();
+    // An incomplete setlist is a small pill; the reason is its hover text. The card has no song count.
+    const reason = `Setlist incomplete: ${facts.reason.charAt(0).toLowerCase()}${facts.reason.slice(1)}`;
+    const pill = two.locator(`[title="${reason}"]`);
+    await expect(pill).toHaveCount(1);
+    await expect(pill).toBeVisible();
+    await expect(pill).toContainText("Incomplete");
     await expect(two.getByText(/^Notes First line of the show note with a song in it, .*…$/)).toBeVisible();
-    await expect(two.getByText(/^3 songs and a fragment of /)).toBeVisible();
+    await expect(two.getByText(/^3 songs and a fragment of /)).toHaveCount(0);
 
     const three = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-05-13`) }) });
     await expect(three.getByText(`Opened for ${facts.headliner}; with ${facts.partner}`)).toBeVisible();
 
-    // A partial date says so in words.
-    await expect(page.getByText("(date not known exactly)")).toHaveCount(2);
+    // A partial date carries a small "?" mark; its words are the hover text.
+    await expect(page.locator('[data-uncertain][title="Date not known exactly"]')).toHaveCount(2);
 
     // On a month list the year stays marked, but not as the page on view.
     await page.goto(`/shows/${year}-05`);

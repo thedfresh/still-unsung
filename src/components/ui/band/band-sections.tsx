@@ -1,4 +1,5 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { RECORD_FACT_LABELS, listedShowsLead, notCountedNote, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
@@ -29,7 +30,8 @@ export function BandMembers({ members }: { members: PublicBandMember[] }) {
       lines={members.map((member) => ({
         key: member.id,
         name: <RecordName kind="Person" name={member.person.name} slug={member.person.slug} />,
-        facts: [membershipText(member.date), member.instruments.join(", "), member.sings ? "sings" : "", publicCertaintyWords(member.certainty)],
+        facts: [membershipText(member.date), member.instruments.join(", "), member.sings ? "sings" : ""],
+        doubt: publicCertaintyWords(member.certainty),
       }))}
     />
   );
@@ -67,7 +69,7 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
           return (
             <li key={work.id}>
               <RecordName kind="Work" name={work.title} slug={work.slug} small />
-              {doubt && <span className="text-small text-body"> ({doubt})</span>}
+              <UncertainMark doubt={doubt} />
             </li>
           );
         })}

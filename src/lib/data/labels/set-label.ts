@@ -1,8 +1,15 @@
 import { isShown, type Shown } from "@/lib/data/visibility";
 
-/** A set's name: its set type's display name, else the type's name ("Set 1", "Encore"). */
+/** The name of the plain set type: a show's one main set. Public pages show no label for it. */
+export const PLAIN_SET_NAME = "Set";
+
+/**
+ * A set's label on a public page: its set type's display name, else the type's name ("Second set",
+ * "Encore"). Empty for the plain "Set" type: a plain set shows no label (HSA-554).
+ */
 export function setLabelOf(setType: { name: string; displayName: string | null }): string {
-  return setType.displayName || setType.name;
+  const label = setType.displayName || setType.name;
+  return label === PLAIN_SET_NAME ? "" : label;
 }
 
 /**

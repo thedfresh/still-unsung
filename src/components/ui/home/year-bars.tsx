@@ -18,11 +18,11 @@ export function YearBars({ years, datedTotal }: { years: readonly { year: number
   return (
     <div className="flex flex-col gap-3">
       <nav aria-label="Years with shows">
-        <ul role="list" className="grid grid-cols-7 items-end gap-x-1.5 gap-y-4 sm:grid-cols-10 lg:grid-cols-14 lg:gap-x-2">
+        <ul role="list" className="grid grid-cols-7 auto-rows-fr items-stretch gap-x-1.5 gap-y-4 sm:grid-cols-10 lg:grid-cols-14 lg:gap-x-2">
           {years.map(({ year, count }) => (
-            <li key={year} className="min-w-0">
+            <li key={year} className="min-w-0 h-full">
               {/* The name is the screen-reader text; the bar, the year and the count are what a sighted reader sees. `relative` keeps the screen-reader text inside the link. */}
-              <Link href={periodPath(yearPeriod(year))} className="group relative flex min-h-11 flex-col items-stretch gap-1 text-center leading-tight">
+              <Link href={periodPath(yearPeriod(year))} className="group relative flex h-full min-h-11 flex-col items-stretch justify-end gap-1 text-center leading-tight tabular-nums">
                 <span className="sr-only">{yearShowsText(year, count)}</span>
                 <span aria-hidden="true" className="flex h-18 items-end">
                   <span className="w-full rounded-t bg-gold-dark group-hover:bg-gold-darker" style={{ height: `${barPercent(count, most)}%` }} />

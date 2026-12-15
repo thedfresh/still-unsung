@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { cutPage } from "@/lib/lists/pages";
-import { cardStatusWords, showTypeNote, timeText } from "@/lib/data/wording";
+import { cardStatusWords, publicCertaintyWords,showTypeNote, timeText } from "@/lib/data/wording";
 import { cardMarks, hunterSatOutIds } from "@/lib/data/counting";
 import { showBandTheme } from "@/lib/band-theme";
 import { isShown, publicName } from "@/lib/data/visibility";
@@ -98,6 +98,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
         billedAs: row.billedAs,
         band,
         statusWords: cardStatusWords(row.status, row.statusCertainty),
+        statusDoubt: publicCertaintyWords(row.statusCertainty),
         kind: row.showType ? showTypeNote(row.showType.name) : null,
         setlist: compactSetlist(showSets),
         counted: !notCounted.has(row.id),

@@ -108,6 +108,29 @@ export function publicDate(date: DateParts): PublicDate {
   return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
 }
 
+/** A show date with its doubt apart from it: the words of the date, and the words of the doubt for a "?" mark (HSA-554). */
+export interface PublicDateMark {
+  /** The date in words with no doubt note, as `publicDate` builds it. */
+  text: string;
+  iso: string | null;
+  /** The doubt in plain words ("possible, date not known exactly"), or null when the date is firm. */
+  doubt: string | null;
+}
+
+/** `publicDate` with the doubt kept out of the text, for a page that shows the doubt as a "?" mark. */
+export function publicDateMark(date: DateParts): PublicDateMark {
+  const shown = publicDate(date);
+  const note = publicCertaintyNote(date.dateCertainty);
+  const text = note && shown.text.endsWith(note) ? shown.text.slice(0, -note.length) : shown.text;
+  return { text, iso: shown.iso, doubt: publicCertaintyWords(date.dateCertainty) };
+}
+
+/** The doubt of a date in a year list: its certainty and a year-only or month-only date, "possible, date not known exactly". Null when firm. */
+export function dateDoubt(date: DateParts): string | null {
+  const words = [publicCertaintyWords(date.dateCertainty), partialDateNote(date)].filter(Boolean).join(", ");
+  return words || null;
+}
+
 /**
  * A show date for a heading (round 3): the ISO form as far as it is known, with a range's end and
  * the doubt in words, as `publicDate` gives them: "1983-02-22", "1983-02 (possible)",
@@ -172,6 +195,11 @@ export function storedDateText(value: unknown): string | null {
 /** The word beside a date with a known year but no day (a year-only or month-only show); null for a full date or no year. */
 export function partialDateNote(row: Parts): string | null {
   return row.dateYear !== null && row.dateDay === null ? "date not known exactly" : null;
+}
+
+/** The title and screen-reader text of the "?" mark beside a doubtful fact: the doubt, first letter capital. */
+export function doubtMarkWords(doubt: string): string {
+  return `${doubt.charAt(0).toUpperCase()}${doubt.slice(1)}`;
 }
 
 /** A date for a one-line label: the ISO date as far as it is known, or "date not known". */

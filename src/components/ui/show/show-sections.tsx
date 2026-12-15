@@ -4,7 +4,8 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, performerRole, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { PerformerRole } from "@/components/ui/performer-role";
+import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
@@ -100,14 +101,20 @@ function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }
   }
   // A sure member needs no part word; every other part is named.
   const sureMember = line.role === "member" && publicCertaintyWords(line.certainty) === null;
-  const facts = [line.instruments.join(", "), sureMember ? "" : performerRole(line.role, line.certainty)].filter((fact) => fact !== "");
+  const instruments = line.instruments.join(", ");
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-line py-1.5 first:border-t-0 first:pt-0">
       <span>
         <LineupName line={line} />
         <SourceMarks notes={notes} />
       </span>
-      {facts.length > 0 && <span className="text-small text-body">{facts.join(" · ")}</span>}
+      {(instruments !== "" || !sureMember) && (
+        <span className="text-small text-body">
+          {instruments}
+          {instruments !== "" && !sureMember && " · "}
+          {!sureMember && <PerformerRole role={line.role} certainty={line.certainty} />}
+        </span>
+      )}
     </li>
   );
 }

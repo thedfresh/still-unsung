@@ -11,6 +11,8 @@ export interface InstantCellPart {
   text: string;
   href?: string;
   sr?: string;
+  /** The doubt of the fact in words ("possible"): the cell shows a "?" mark after the piece. */
+  doubt?: string;
 }
 
 /** A cell: plain text or a number, or pieces joined by ", " (a town and its region). */

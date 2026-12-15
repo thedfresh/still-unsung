@@ -98,9 +98,9 @@ export function comebackGapText(gap: number): string {
   return `after ${gap} documented ${gap === 1 ? "setlist" : "setlists"}`;
 }
 
-/** The mark of a note's set, when the show has more than one set: "Set 2:". */
+/** The mark of a note's set, when the show has more than one set: "Set 2:", "Encore:". A plain set is "Main set:" (HSA-554). */
 export function setNoteLead(setLabel: string): string {
-  return `${setLabel}:`;
+  return `${setLabel || "Main set"}:`;
 }
 
 /**
@@ -154,7 +154,7 @@ export const SANG_LABEL = "Sang";
 /** The line under the Performance notes that explains the title colour. */
 export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
 
-/** The label of a set when it has none: "Set". */
+/** The words for a set whose label is empty (the plain set), where a sentence needs a name: "Set". */
 export function setLabelOf(label: string | null | undefined): string {
   return label || "Set";
 }
