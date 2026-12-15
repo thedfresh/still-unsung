@@ -11,13 +11,12 @@ import { HEADING } from "@/components/ui/styles";
 
 /**
  * The band's stat tiles: the counted shows (counting module), the years active from the first
- * and last show, and the people in its lineup.
+ * and last show. The page gives no member count.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
   const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows), note: notCountedNote(band.totalShows, band.listedShows) }];
   const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
-  if (band.memberCount > 0) tiles.push({ label: RECORD_FACT_LABELS.members, value: String(band.memberCount) });
   return <FactTiles tiles={tiles} />;
 }
 

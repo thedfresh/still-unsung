@@ -4,6 +4,7 @@ import { jsonLdText } from "@/lib/json-ld";
 import { show as baseShow, set, song } from "@/lib/shows/test-objects";
 import {
   headingDate,
+  listDateText,
   hunterAbsentNote,
   hunterPartNote,
   incompleteNote,
@@ -61,6 +62,19 @@ describe("publicDate", () => {
   it("gives no ISO value for a date that is not confirmed, and says so in words", () => {
     expect(publicDate(date({ dateCertainty: "POSSIBLE" }))).toEqual({ text: "November 14, 1980 (possible)", iso: null });
     expect(publicDate(date({ dateCertainty: "PROBABLE" }))).toEqual({ text: "November 14, 1980", iso: null });
+  });
+
+  it("shows the date as written in place of the built date", () => {
+    const written = date({ dateMonth: 10, dateDay: null, dateAsWritten: "October–December 1974" });
+    expect(publicDate({ ...written, dateYear: 1974 }).text).toBe("October–December 1974");
+    expect(headingDate({ ...written, dateYear: 1974 })).toBe("October–December 1974");
+  });
+});
+
+describe("listDateText", () => {
+  it("gives the date as written in a show list, else the quotable form", () => {
+    expect(listDateText(date({ dateAsWritten: "October–December 1980" }))).toBe("October–December 1980");
+    expect(listDateText(date({ dateAsWritten: null }))).toBe("1980-11-14");
   });
 });
 

@@ -23,6 +23,7 @@ function songRows(list: PublicSongList): InstantRow[] {
       key: String(row.id),
       names: [row.title, ...row.otherNames],
       tab: row.wrote,
+      uncounted: row.plays === 0,
       cells: {
         title: [{ text: row.title, href: publicHref("Work", row.slug) ?? undefined }],
         plays: row.plays,

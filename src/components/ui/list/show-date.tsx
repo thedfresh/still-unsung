@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
-import { dateWithTime, isoDateText, publicDate } from "@/lib/data/wording";
+import { dateWithTime, listDateText, publicDate } from "@/lib/data/wording";
 import type { ReactNode } from "react";
 import type { PlaceLinePart } from "@/lib/data/labels";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
@@ -26,7 +26,7 @@ export function ShowDate({ show }: { show: ShowDateFacts }) {
 
 /** A show's date as text: the quotable `YYYY-MM-DD` form, else the date in words. */
 export function showDateText(show: Pick<ShowDateFacts, "date" | "timeText">): string {
-  return dateWithTime(isoDateText(show.date) ?? publicDate(show.date).text, show.timeText);
+  return dateWithTime(listDateText(show.date) ?? publicDate(show.date).text, show.timeText);
 }
 
 /**

@@ -69,6 +69,7 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
   const { rows: shown, page: current, pages } = cutPage(wanted, page, PERFORMANCES_PER_PAGE);
   const firstHeard = dated[0];
   const gapShow = summary.longestGap && labels.get(summary.longestGap.showId);
+  const gapFrom = summary.longestGap && labels.get(summary.longestGap.fromShowId);
   return {
     total: played.length,
     segmentCount: summary.segmentCount,
@@ -76,7 +77,7 @@ export async function getPublicWorkPerformances(workId: number, options: Perform
     first: played[0]?.show ?? null,
     last: played[played.length - 1]?.show ?? null,
     firstHeard: firstHeard ? { show: firstHeard.show, how: firstHeard.kind } : null,
-    longestGap: summary.longestGap && gapShow ? { gap: summary.longestGap.gap, show: gapShow } : null,
+    longestGap: summary.longestGap && gapShow && gapFrom ? { gap: summary.longestGap.gap, from: gapFrom, show: gapShow } : null,
     rows: shown,
     rowCount: wanted.length,
     page: current,

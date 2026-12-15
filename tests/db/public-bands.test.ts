@@ -99,11 +99,23 @@ describe("the band pages: one counting rule (item 80)", () => {
   });
 });
 
+describe("a member's instruments on the band page", () => {
+  it("fall back to the musician's default instruments when the membership names none", async () => {
+    const tim = await db.person.findFirstOrThrow({ where: { slug: fixture.slugs.tim }, select: { id: true } });
+    const band = await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandA }, select: { id: true } });
+    const instrument = await listValue("instruments", "name", `fiddle-${fixture.tag}`, { displayName: `fiddle ${fixture.tag}` });
+    await query(`INSERT INTO person_instruments ("personId", "instrumentId") VALUES ($1, $2)`, [tim.id, instrument]);
+    const id = await entity("LINEUP_ENTRY");
+    await query(`INSERT INTO lineup_entries (id, "personId", "bandId", "dateYear", "updatedAt") VALUES ($1, $2, $3, 1977, now())`, [id, tim.id, band.id]);
+    const members = (await bandPage(fixture.slugs.bandA)).members;
+    expect(members.find((member) => member.person.slug === fixture.slugs.tim)?.instruments).toEqual([`fiddle ${fixture.tag}`]);
+  });
+});
+
 describe("a band page in the round 3 style", () => {
   it("lists an invented band's members and its shows as cards, grouped by year", async () => {
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.members.map((member) => member.person.name)).toEqual([fixture.names.jane]);
-    expect(a.memberCount).toBe(1);
     const years = cardGroups(a.shows.rows, "year").map((group) => [group.title, group.cards.map((card) => card.slug)]);
     expect(years).toEqual([
       ["1977", [fixture.showSlugs.first]],

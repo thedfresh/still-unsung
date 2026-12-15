@@ -48,7 +48,7 @@ test.describe("public song pages", () => {
     await expect(lyrics).toHaveAttribute("href", `https://lyrics.example.test/main-${fixture.tag}`);
     for (const label of ["Documented performances", "First documented performance", "Last documented performance", "Longest gap"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
     // Shows of tests running in parallel can widen the gap, so check only the play that ends it.
-    await expect(page.getByRole("definition").filter({ hasText: /\d+ shows? before 1978-04-01/ })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: /\d+ shows? between \S+ and 1978-04-01/ })).toBeVisible();
   });
 
   test("the performance table is full width at 1440 px, and its rows are blocks at 390 px with no sideways scroll", async ({ page }, testInfo) => {

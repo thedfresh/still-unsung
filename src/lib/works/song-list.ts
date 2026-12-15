@@ -16,5 +16,5 @@ export const SONGS_LIST: ListAddress<SongListQuery> = {
 
 /** Every song, in title order (a leading article ignored: "The Wheel" sorts under W). */
 export function songsByTitle(rows: PublicSongRow[]): PublicSongList {
-  return { rows: [...rows].sort((a, b) => compareNames(a.title, b.title)), total: rows.length };
+  return { rows: [...rows].sort((a, b) => compareNames(a.title, b.title)), total: rows.filter((row) => row.plays > 0).length };
 }

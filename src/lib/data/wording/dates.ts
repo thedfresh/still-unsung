@@ -101,7 +101,9 @@ export function publicDate(date: DateParts): PublicDate {
     return { text: date.dateAsWritten ? `${date.dateAsWritten} (date as written)` : "Date not known", iso: null };
   }
   const end = dateWords(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
-  const text = `${end ? `${start} to ${end}` : start}${publicCertaintyNote(date.dateCertainty)}`;
+  // The date as written replaces the built date: "October–December 1974", not "October 1974".
+  const built = writtenDate(date) ?? (end ? `${start} to ${end}` : start);
+  const text = `${built}${publicCertaintyNote(date.dateCertainty)}`;
   const confirmed = date.dateCertainty === "CONFIRMED";
   return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
 }
@@ -114,8 +116,21 @@ export function publicDate(date: DateParts): PublicDate {
 export function headingDate(date: DateParts): string {
   const start = isoOf(date.dateYear, date.dateMonth, date.dateDay);
   if (start === null) return publicDate(date).text;
+  const written = writtenDate(date);
+  if (written) return `${written}${publicCertaintyNote(date.dateCertainty)}`;
   const end = isoOf(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
   return `${end ? `${start} to ${end}` : start}${publicCertaintyNote(date.dateCertainty)}`;
+}
+
+/** The date as written, when the curator set it and the date has a year; else null. It replaces the built date on public pages. */
+export function writtenDate(date: Pick<DateParts, "dateYear" | "dateAsWritten">): string | null {
+  const written = date.dateAsWritten?.trim();
+  return date.dateYear !== null && written ? written : null;
+}
+
+/** A show's date in a list: the date as written, else the quotable `YYYY-MM-DD` form, else null. */
+export function listDateText(date: Parts & Pick<DateParts, "dateAsWritten">): string | null {
+  return writtenDate(date) ?? isoOf(date.dateYear, date.dateMonth, date.dateDay);
 }
 
 /** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */

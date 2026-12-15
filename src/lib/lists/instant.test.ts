@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { compareNames } from "@/lib/order/names";
-import { holdsSearch, inTab, instantHref, nameRanks, nextDir, searchKey, shownGroups, sortRows, stateOf, type InstantColumn } from "./instant";
+import { countedShown, holdsSearch, inTab, instantHref, nameRanks, nextDir, searchKey, shownGroups, sortRows, stateOf, type InstantColumn } from "./instant";
+
+describe("countedShown", () => {
+  const row = (key: string, uncounted?: boolean) => ({ key, cells: {}, values: {}, names: [key], uncounted });
+  it("leaves an uncounted row out of the shown count and the total", () => {
+    const rows = [row("a"), row("b"), row("studio", true)];
+    expect(countedShown(rows, new Set(["a", "studio"]))).toEqual({ shown: 1, total: 2 });
+    expect(countedShown(rows, new Set(["studio"]))).toEqual({ shown: 0, total: 2 });
+  });
+});
 
 // Invented names only.
 describe("the instant list's search", () => {

@@ -5,7 +5,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, 
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { CONTROL, FIELD } from "@/components/ui/styles";
 import { shownCountText } from "@/lib/data/wording/lists";
-import { holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
+import { countedShown, holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
 import { Cell, Groups, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
 import { LIVE_WAIT_MS } from "./live-form";
 
@@ -98,6 +98,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     if (serverFields.length > 0) reload(event.currentTarget);
   }
 
+  const count = countedShown(rows, shown);
   const dataColumns: DataColumn[] = columns.map((column) => ({
     ...column,
     sort: column.firstDir ? { onSort: () => update({ sort: column.key, dir: nextDir(state, column) }), sorted: state.sort === column.key ? (state.dir === "asc" ? "ascending" : "descending") : null } : undefined,
@@ -120,7 +121,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
             <input id={id} form={formId} type="search" name="q" value={state.q} maxLength={SEARCH_MAX} autoComplete="off" onChange={(event) => update({ q: event.target.value })} className={CONTROL} />
           </div>
           <p role="status" aria-live="polite" className="py-2 text-small text-body">
-            {shownCountText(shown.size, rows.length, noun[0], noun[1])}
+            {shownCountText(count.shown, count.total, noun[0], noun[1])}
           </p>
         </div>
         {tabs && <Tabs form={formId} tabs={tabs} current={state.tab} hrefOf={(tab) => instantHref(path, `?${params.toString()}`, { ...state, tab }, defaults, tabParam)} onPick={(tab) => update({ tab })} />}

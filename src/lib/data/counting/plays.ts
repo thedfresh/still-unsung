@@ -277,6 +277,15 @@ export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "count
 }
 
 /**
+ * The public works with a performed segment at a show whose type does not count (a studio
+ * session; item 189). The song list names them, so a search finds them. They count in nothing.
+ */
+export async function worksAtUncountedShows(db: PrismaClient): Promise<Set<number>> {
+  const rows = await db.segment.groupBy({ by: ["workId"], where: allOf(atUncountedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }) });
+  return new Set(rows.flatMap((row) => (row.workId === null ? [] : [row.workId])));
+}
+
+/**
  * For every work, public or not, of any kind: times played, the debut and the last play, by the
  * rule of the work's own page (`workPlaysAndSummary` with `anyKind`). A public work reads the same
  * number as its public page. One whole-archive pass, for the admin song list (HSA-531).

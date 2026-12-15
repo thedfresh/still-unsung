@@ -4,6 +4,7 @@ import { entryRole, membersOn, type BandOf } from "@/lib/membership/members";
 import { mainPlaceNameOf, recordCard, showDateLine, showLabelOf } from "@/lib/data/labels";
 import { singersForSegment, type ShowSingerContext } from "@/lib/data/membership/show-singers";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
+import { instrumentNames, memberInstruments } from "@/lib/membership/instruments";
 import type { PublicSegmentRow } from "./show-queries";
 import type { PublicCitationKind, PublicDateParts, PublicLineupLine, PublicMention, PublicSinger, PublicWrittenAbout } from "./show-types";
 import { isPublicNote, isShown, publicName } from "@/lib/data/visibility";
@@ -69,11 +70,19 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
   const own = rows.filter((row) => row.showId !== null);
   const ownByPerson = new Map(own.map((row) => [row.personId, row]));
   // The instruments recorded for a person on this show, then its sets, then its segments. Membership rows (other periods, other bands) do not count.
+  const defaultsOf = (personId: number): string[] => {
+    const row = rows.find((one) => one.personId === personId);
+    return row ? instrumentNames(row.person.defaultInstruments) : [];
+  };
   const recorded = (personId: number): string[] => {
     const names = rows.filter((row) => row.personId === personId && !row.absent && (row.showId !== null || row.setId !== null || row.segmentId !== null)).sort((a, b) => Number(b.showId !== null) - Number(a.showId !== null) || Number(b.setId !== null) - Number(a.setId !== null)).flatMap((row) => row.instruments.map((item) => item.instrument.displayName));
     return [...new Set(names)];
   };
-  const withFallback = (made: PublicLineupLine, personId: number): PublicLineupLine => (made.role === "member" && made.instruments.length === 0 ? { ...made, instruments: recorded(personId) } : made);
+  // A member with no instruments takes those recorded on the show, then the musician's default instruments.
+  const withFallback = (made: PublicLineupLine, personId: number): PublicLineupLine => {
+    if (made.role !== "member" || made.instruments.length > 0) return made;
+    return { ...made, instruments: memberInstruments(recorded(personId), defaultsOf(personId)) };
+  };
   const show: PublicLineupLine[] = members.map((member) => {
     const entry = ownByPerson.get(member.personId);
     if (!entry) return withFallback(line(member, "member"), member.personId);
@@ -95,7 +104,7 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
     if (key === "setId") {
       for (const [setId, band] of setMembers) {
         const named = new Set(rows.filter((row) => row.setId === setId).map((row) => row.personId));
-        const lines = [...new Map(band.map((member) => [member.personId, member])).values()].filter((member) => !named.has(member.personId)).map((member) => line(member, "member"));
+        const lines = [...new Map(band.map((member) => [member.personId, member])).values()].filter((member) => !named.has(member.personId)).map((member) => line(member, "member", memberInstruments(instrumentNames(member.instruments), recorded(member.personId), defaultsOf(member.personId))));
         out.set(setId, [...lines, ...(out.get(setId) ?? [])]);
       }
     }

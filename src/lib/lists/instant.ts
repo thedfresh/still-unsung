@@ -28,6 +28,14 @@ export interface InstantRow {
   tab?: string | null;
   /** The group the row belongs to (`InstantGroup.key`), such as a venue's country. */
   group?: string | null;
+  /** The row is listed but not counted: a search finds it, the count beside the box leaves it out. */
+  uncounted?: boolean;
+}
+
+/** The count beside an instant list's box: the rows that count, and those of them that show. */
+export function countedShown(rows: readonly InstantRow[], shown: ReadonlySet<string>): { shown: number; total: number } {
+  const counted = rows.filter((row) => !row.uncounted);
+  return { shown: counted.filter((row) => shown.has(row.key)).length, total: counted.length };
 }
 
 /**

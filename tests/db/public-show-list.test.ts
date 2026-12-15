@@ -8,7 +8,10 @@ import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countedShowIds } from "@/lib/data/counting";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { query } from "../support/auth-fixtures";
-import { addSetlist, addShow, listValue } from "../support/show-builder";
+import { listPublicSongs } from "@/lib/data/public/work-list";
+import { parseQuery } from "@/lib/lists/query";
+import { songListParamsSchema } from "@/lib/validation/song-list";
+import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 import { resetDatabase } from "../support/reset-database";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 
@@ -159,6 +162,22 @@ describe("the show list", () => {
     expect(byName.matches).toEqual([{ kind: "song", name: fixture.names.alpha, href: `/songs/${fixture.slugs.alpha}` }]);
     expect(await slugsOf({ song: fixture.names.gamma })).toEqual([]);
     expect((await list({ song: "no song by this name" })).unmatched).toEqual(["song"]);
+  });
+
+  it("finds a song played only at a studio session in a song search, and leaves it out of the song total", async () => {
+    const title = `Studio Only ${fixture.names.alpha}`;
+    const id = await entity("WORK");
+    await row("works", ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"], [id, title, `studio-only-${id}`, await songWorkKind(), [], [], []]);
+    const studioSet = await listValue("set_types", "name", "Studio session (test)", { displayName: "", includeInStats: false });
+    const showId = await addShow({ slug: "1977-studio-only-test", year: 1977, month: 10, day: 2 });
+    const type = await listValue("show_types", "name", "Studio Session", { includeInStats: false });
+    await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [type, showId]);
+    await addSetlist(showId, studioSet, [{ workId: id }]);
+    const all = await listPublicSongs(parseQuery(songListParamsSchema, {}), db);
+    const found = all.rows.find((song) => song.title === title);
+    expect(found?.plays).toBe(0);
+    expect(all.total).toBe(all.rows.filter((song) => song.plays > 0).length);
+    expect(all.total).toBe(all.rows.length - 1);
   });
 
   it("lists a studio session and an interview, marked by type, and counts neither (item 189)", async () => {

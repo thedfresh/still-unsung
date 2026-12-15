@@ -36,8 +36,12 @@ export function SongTiles({ plays }: { plays: PublicPerformances }) {
   if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <ShowDateLink show={plays.first} /> });
   else tiles.push({ label: SONG_FACT_LABELS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <ShowDateLink show={plays.last} /> });
   if (plays.longestGap && plays.longestGap.gap > 0) {
-    const ends = <ShowDateLink show={plays.longestGap.show} />;
-    tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note: <>{SONG_FACT_LABELS.gapEnds} {ends}</> });
+    const note = (
+      <>
+        {SONG_FACT_LABELS.gapBetween} <ShowDateLink show={plays.longestGap.from} /> and <ShowDateLink show={plays.longestGap.show} />
+      </>
+    );
+    tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note });
   }
   return <FactTiles tiles={tiles} />;
 }
