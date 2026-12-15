@@ -29,7 +29,7 @@ describe("a job page", () => {
     expect(within(screen.getByRole("navigation", { name: "Changes" })).getByRole("link", { name: "Drafts" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("region", { name: "A card" }).className).toContain("shadow-soft");
     const grid = screen.getByRole("table", { name: "Your drafts" });
-    expect(grid.className.split(" ")).toEqual(expect.arrayContaining(ADMIN_CARD_CLASS.split(" ")));
+    expect(grid.className).toContain(ADMIN_CARD_CLASS);
     expect(within(grid).getByRole("columnheader").textContent).toBe("Draft of");
   });
 

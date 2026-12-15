@@ -22,6 +22,22 @@ const dialog = () => document.querySelector("dialog")!;
 const escape = () => fireEvent(dialog(), new Event("cancel", { cancelable: true }));
 
 describe("the modal", () => {
+  it("fits the visible height, and keeps its title and actions in view while a long body scrolls", () => {
+    render(
+      <Modal title="Review the changes" onClose={() => {}} actions={<button type="button" data-autofocus>Save</button>}>
+        <p>A long preview</p>
+      </Modal>,
+    );
+    // dvh, not vh: on an iPad, vh counts the space under Safari's bars, and the foot was out of reach.
+    expect(dialog().className).toContain("max-h-[90dvh]");
+    expect(dialog().className).toContain("overflow-y-auto");
+    expect(document.querySelector("[data-modal-head]")!.className).toContain("sticky");
+    const actions = document.querySelector("[data-modal-actions]")!;
+    expect(actions.className).toContain("sticky");
+    expect(actions.contains(screen.getByRole("button", { name: "Save" }))).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Save" }));
+  });
+
   it("opens with its title and its body, and focuses the control marked data-autofocus", () => {
     render(
       <Modal title="Review the changes" onClose={() => {}}>
