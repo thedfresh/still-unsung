@@ -11,8 +11,10 @@ import type { ChangeKind } from "@/lib/changes/draft-change";
 import { creditCountWords, PASSAGE_ROLE_OPTIONS, PASSAGE_USE_LABELS } from "@/lib/data/wording/passages";
 import { versionName, type LyricsEditData, type PassageDraft, type PassageRole } from "@/lib/lyrics/draft";
 import { addPassage, passageDeleteRefusal, passageName, patchPassage, placesOfPassage, removePassage, restorePassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
+import { SONG_PASSAGES_TITLE } from "@/lib/data/wording/lyric-page";
+import { countNote } from "@/lib/data/wording/record-groups";
+import { ListGroup } from "./list-group";
 import { TextLine } from "./version-facts";
-import { Card } from "@/components/admin/ui/record-shell";
 import type { LyricsDraft } from "./use-lyrics-draft";
 
 interface Props {
@@ -20,7 +22,7 @@ interface Props {
   draft: LyricsDraft;
   marks: ReadonlyMap<string, ChangeKind>;
   locked: boolean;
-  /** Open a version in the centre: a place in "Where it is used" opens its version. */
+  /** Select a version: a place in "Where it is used" opens its version in the panel. */
   onOpenVersion: (key: string) => void;
 }
 
@@ -168,7 +170,7 @@ function PassageRow(props: Props & { passage: PassageDraft; index: number; count
 }
 
 /**
- * The work's passages in the left column of the lyric page (HSA-370), on the one row pattern
+ * The song's passages, the last group of the lyric page's list card (HSA-370, HSA-540), on the one row pattern
  * (HSA-512). Each opens in place: its label (code proposes it after a change of role or order),
  * role, description and where it is used. Its ⋯ holds its notes, mentions and changes, and Delete.
  * Delete waits while a row uses the passage, with the rows listed in its details.
@@ -183,14 +185,14 @@ export function PassageList(props: Props) {
       .join(", ");
   const kept = passages.filter((p) => !p.removed);
   return (
-    <Card id="passages" title={`Passages ${kept.length}`} kind="words">
+    <ListGroup id="passages" title={SONG_PASSAGES_TITLE} note={countNote(kept.length, "passage")}>
       {passages.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
-      <RowList label="Passages">
+      <RowList label={SONG_PASSAGES_TITLE}>
         {passages.map((passage, index) => (
           <PassageRow key={passage.key} {...props} passage={passage} index={index} count={passages.length} at={where(passage.key)} />
         ))}
       </RowList>
       <ListButton label="Add a passage" disabled={locked} onClick={() => draft.update((d) => addPassage(d).doc)} />
-    </Card>
+    </ListGroup>
   );
 }

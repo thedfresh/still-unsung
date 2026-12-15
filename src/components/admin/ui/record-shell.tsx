@@ -209,14 +209,24 @@ interface CardProps {
 export function Card({ id, title, kind = "facts", note, wide = false, children }: CardProps) {
   return (
     <section aria-labelledby={id} data-section={id} data-card={kind} className={`${INNER_CARD_CLASS} flex scroll-mt-4 flex-col ${wide ? "@3xl:col-span-2" : ""}`}>
-      <div className={`${CARD_HEADING_CLASS[kind]} flex flex-wrap items-baseline justify-between gap-x-3`}>
-        {/* It takes the focus from a script: a row's tag opens the segment panel at its card. */}
-        <h2 id={id} tabIndex={-1} className="m-0 text-small font-bold focus:outline-none">
-          {title}
-        </h2>
-        {note ? <span className="font-medium">{note}</span> : null}
-      </div>
+      <HeadingStrip id={id} title={title} note={note} className={CARD_HEADING_CLASS[kind]} />
       <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>
+  );
+}
+
+/**
+ * The heading strip of a card, or of a group in a list card (the lyric page's versions, HSA-540):
+ * the title, and a short note at the right. The colour classes are the caller's.
+ */
+export function HeadingStrip({ id, title, note, className }: { id: string; title: string; note?: ReactNode; className: string }) {
+  return (
+    <div className={`${className} flex flex-wrap items-baseline justify-between gap-x-3`}>
+      {/* It takes the focus from a script: a row's tag opens the segment panel at its card. */}
+      <h2 id={id} tabIndex={-1} className="m-0 text-small font-bold focus:outline-none">
+        {title}
+      </h2>
+      {note ? <span className="font-medium">{note}</span> : null}
+    </div>
   );
 }

@@ -2,95 +2,99 @@
 
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import { ListButton } from "@/components/admin/record-editor/controls";
-import { TextLink } from "@/components/admin/ui/components";
-import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
-import { SMALL_HEADING } from "@/components/ui/styles";
-import { Card } from "@/components/admin/ui/record-shell";
-import { countNote } from "@/lib/data/wording/record-groups";
+import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, SELECTED_ROW_CLASS } from "@/components/admin/ui/styles";
 import type { ChangeKind } from "@/lib/changes/draft-change";
-import { addVersion, setDisplay, versionName, type LyricsDoc, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
+import type { RecentEvidence } from "@/lib/data/changes/admin-save";
+import { versionGroupTitle } from "@/lib/data/wording/lyric-page";
+import { countNote } from "@/lib/data/wording/record-groups";
+import { addVersion, setDisplay, versionName, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
+import { ListGroup } from "./list-group";
+import { PassageList } from "./passage-list";
+import type { LyricsDraft } from "./use-lyrics-draft";
+import { VersionPlaces } from "./version-places";
 
 interface Props {
   data: LyricsEditData;
-  doc: LyricsDoc;
-  update: (change: (doc: LyricsDoc) => LyricsDoc) => void;
+  draft: LyricsDraft;
+  recent: RecentEvidence[];
   marks: ReadonlyMap<string, ChangeKind>;
+  locked: boolean;
+  /** The version open in the panel; null when none. */
   openKey: string | null;
   onOpen: (key: string) => void;
-  /** A version being made from variants (HSA-376), listed as "<name> (new)" and open in the centre; null when none. */
+  /** A version being made from variants (HSA-376), listed as "<name> (new)" and open in the panel; null when none. */
   promoted?: string | null;
+  /** True while a promotion is open: the versions and the passages wait, so nothing moves under it. */
+  waiting?: boolean;
 }
 
-export const HEADING = SMALL_HEADING;
-
-/** One list of versions: of the words or of the tune. Words versions carry the "Shown by default" radio. */
-function VersionGroup({ doc, update, marks, openKey, onOpen, of, promoted = null }: Omit<Props, "data"> & { of: VersionOf }) {
-  const words = of === "WORDS";
-  const heading = words ? "Versions of the words" : "Versions of the tune";
-  const id = `versions-${of.toLowerCase()}`;
-  const versions = doc.versions.filter((v) => v.versionOf === of);
-  // The new version opens in the centre. Its key comes from the draft as shown, which the update starts from.
-  const add = () => {
-    const { key } = addVersion(doc, of);
-    update((d) => addVersion(d, of).doc);
-    onOpen(key);
-  };
-  const shown = versions.filter((v) => !v.removed);
-  return (
-    <Card id={id} title={heading} kind="words" note={countNote(shown.length, "version")}>
-      {versions.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
-      <ul className="flex flex-col gap-1">
-        {versions.map((version) => (
-          <VersionItem key={version.key} version={version} doc={doc} update={update} mark={marks.get(version.key)} open={version.key === openKey} onOpen={onOpen} withDefault={words} />
-        ))}
-        {words && promoted !== null ? (
-          <li aria-current="true" className="rounded-control border border-gold-darker bg-surface px-2 py-1 text-small font-semibold">
-            {promoted}
-          </li>
-        ) : null}
-      </ul>
-      <ListButton label={`Add a version of the ${words ? "words" : "tune"}`} onClick={add} />
-    </Card>
-  );
-}
-
-function VersionItem({ version, doc, update, mark, open, onOpen, withDefault }: { version: VersionDraft; doc: LyricsDoc; update: Props["update"]; mark: ChangeKind | undefined; open: boolean; onOpen: (key: string) => void; withDefault: boolean }) {
+/**
+ * One version as a row of the list card: its name selects it, and the panel shows it. A words
+ * version has "Shown by default". The selected words version lists its passages under it, in the
+ * sung order, with ↑ ↓ and a drag handle.
+ */
+function VersionRow({ version, open, mark, withDefault, ...props }: Props & { version: VersionDraft; open: boolean; mark: ChangeKind | undefined; withDefault: boolean }) {
+  const { draft, onOpen } = props;
   const name = versionName(version);
   return (
-    <li className={`flex flex-col gap-1 rounded-control border px-2 py-1 ${open ? "border-gold-darker bg-surface" : "border-line"} ${markClass(mark)}`}>
-      <span className="flex flex-wrap items-center gap-2">
-        <button type="button" aria-current={open || undefined} className={`${TEXT_BUTTON_CLASS} text-left`} onClick={() => onOpen(version.key)}>
+    <li data-version={version.key} className="flex min-w-0 flex-col">
+      <div className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-button px-2.5 ${open ? SELECTED_ROW_CLASS : "hover:bg-panel"} ${markClass(mark)}`}>
+        <button type="button" aria-current={open || undefined} className="min-w-0 flex-1 break-words py-1 text-left text-ink hover:underline" onClick={() => onOpen(version.key)}>
           {name}
         </button>
         <MarkWord kind={mark} />
-      </span>
-      {withDefault && !version.removed ? (
-        <label className={COMPACT_CHOICE_CLASS}>
-          <input type="radio" name="shown-by-default" className={COMPACT_CHOICE_INPUT_CLASS} checked={doc.displayKey === version.key} onChange={() => update((d) => setDisplay(d, version.key))} aria-label={`Show ${name} by default`} />
-          Shown by default
-        </label>
-      ) : null}
+        {withDefault && !version.removed ? (
+          <label className={COMPACT_CHOICE_CLASS}>
+            <input type="radio" name="shown-by-default" className={COMPACT_CHOICE_INPUT_CLASS} checked={draft.doc.displayKey === version.key} onChange={() => draft.update((d) => setDisplay(d, version.key))} aria-label={`Show ${name} by default`} />
+            Shown by default
+          </label>
+        ) : null}
+      </div>
+      {open && withDefault && !version.removed ? <VersionPlaces {...props} version={version} /> : null}
     </li>
   );
 }
 
+/** One group of versions: of the words or of the tune. */
+function VersionGroup({ of, ...props }: Props & { of: VersionOf }) {
+  const { draft, marks, openKey, onOpen, promoted = null } = props;
+  const words = of === "WORDS";
+  const versions = draft.doc.versions.filter((v) => v.versionOf === of);
+  // The new version opens in the panel. Its key comes from the draft as shown, which the update starts from.
+  const add = () => {
+    const { key } = addVersion(draft.doc, of);
+    draft.update((d) => addVersion(d, of).doc);
+    onOpen(key);
+  };
+  return (
+    <ListGroup id={`versions-${of.toLowerCase()}`} title={versionGroupTitle(of)} note={countNote(versions.filter((v) => !v.removed).length, "version")}>
+      {versions.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
+      <ul aria-label={versionGroupTitle(of)} className="flex min-w-0 flex-col gap-1">
+        {versions.map((version) => (
+          <VersionRow key={version.key} {...props} version={version} open={version.key === openKey} mark={marks.get(version.key)} withDefault={words} />
+        ))}
+        {words && promoted !== null ? (
+          <li aria-current="true" className={`rounded-button px-2.5 py-2 ${SELECTED_ROW_CLASS}`}>
+            {promoted}
+          </li>
+        ) : null}
+      </ul>
+      <ListButton label={`Add a version of the ${words ? "words" : "tune"}`} disabled={props.locked} onClick={add} />
+    </ListGroup>
+  );
+}
+
 /**
- * The left column of the lyric page (HSA-369): the work, its versions of the words (with the one
- * shown by default) and of the tune, each opened in the centre. The passages follow (`PassageList`).
+ * The lyric page's list (HSA-540), in the list card under "About this song": the versions of the
+ * words and of the tune, each a row; under the selected words version, its passages in order; then
+ * the song's passages. While a promotion is open, the list waits.
  */
 export function VersionList(props: Props) {
-  const { data } = props;
   return (
-    <div className="flex flex-col gap-5">
-      <section aria-labelledby="the-work" className="flex flex-col gap-1">
-        <h2 id="the-work" className={HEADING}>
-          The work
-        </h2>
-        <p className="font-semibold">{data.title}</p>
-        <TextLink href={`/admin/works/${data.workId}`}>Work editor: titles, credits, dates</TextLink>
-      </section>
+    <fieldset disabled={props.waiting} className="m-0 flex min-w-0 flex-col border-0 p-0">
       <VersionGroup {...props} of="WORDS" />
       <VersionGroup {...props} of="TUNE" />
-    </div>
+      <PassageList data={props.data} draft={props.draft} marks={props.marks} locked={props.locked} onOpenVersion={props.onOpen} />
+    </fieldset>
   );
 }

@@ -11,6 +11,7 @@ import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-c
 import { addPassage, insertPlace, joinPlaces, movePlaceTo, passageDeleteRefusal, patchPassage, patchPlace, removePassage, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, declareVariant, patchVariant, patchVariantPassage, removeVariant, removeVariantPassage, variantDeleteRefusal, variantMoveLock } from "@/lib/lyrics/draft-variants";
 import { relabelEdits } from "@/lib/data/compound/lyrics";
+import { countedChanges, movedInDraft } from "@/lib/order/row-changes";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { draftVariantsOf, joinedChanges, withLyricsPart } from "@/lib/drafts/joined";
 import { draftOfData, editsOf } from "@/lib/shows/draft";
@@ -302,6 +303,20 @@ describe("the lyric page's places and passages (HSA-370)", () => {
     expect((await read()).history[0].changesetId).toBe(moved);
     expect((await undoAsAdmin(admin, moved)).status).toBe("undone");
     expect(await placesNow()).toEqual(["place 1", "place 2", "place 3", "place 4", "place 5"]);
+    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
+  });
+
+  it("saves a new passage order from one ↑ through the shared save: the save bar counts one change (HSA-540)", async () => {
+    const data = await songWithPlaces();
+    const key = `ver-${data.versions[0].id}`;
+    const chorus = `place-${data.versions[0].places[1].id}`;
+    const base = draftOfLyrics(data);
+    // ↑ on the chorus: it moves from the second place to the first. The verses keep their order, so no label changes.
+    const work = movePlaceTo(base, key, chorus, 0);
+    const changes = lyricsChanges(base, work, { evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds });
+    expect(countedChanges(changes, movedInDraft(base, work).keys()).count).toBe(1);
+    await saveLyrics(() => work);
+    expect(await placesNow()).toEqual(["place 2", "place 1", "place 3", "place 4", "place 5"]);
     expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
   });
 

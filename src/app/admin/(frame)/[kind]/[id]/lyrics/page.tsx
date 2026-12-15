@@ -45,7 +45,8 @@ async function LyricsPage({ params, searchParams }: Pick<Route, "params" | "sear
   // HSA-516: the previous and next songs' lyric pages, through the Songs index the work was opened from.
   const steps = await indexSteps(`/admin/works/${id}/lyrics`, searchParamsOf(query));
   return (
-    <AdminShell title={`Lyrics of ${data.title}`} wide paned>
+    // The record shell (HSA-540): its list card and panel are cards of their own.
+    <AdminShell title={`Lyrics of ${data.title}`} paned shell>
       {/* A save reads the work (and the show) again: the editor starts over from the stored records. */}
       <LyricsEditor key={JSON.stringify([data, joined?.show ?? null])} data={data} recent={recent} kept={kept} declare={declareAsk(query)} joined={joined} steps={steps} />
     </AdminShell>
