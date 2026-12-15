@@ -127,7 +127,8 @@ function LyricsPage({ data, recent, declare = null, steps = NO_STEPS, draft }: P
           summary: summaryOf(draft.doc),
           tone: "gold",
           back: draft.joined ? <BackToShow draft={draft} /> : <BackToIndex waits={waits ? "Save or discard your changes before you go back." : null} />,
-          about: { noun: "song", href: `/admin/works/${data.workId}`, note: "titles, credits, page text" },
+          // "About this song" leaves the page: it waits for unsaved changes, as Back does (HSA-541).
+          about: { noun: "song", href: `/admin/works/${data.workId}`, note: "titles, credits, page text", waits: waits ? "Save or discard your changes before you open the song." : null },
           aboutSelected: false,
           children: (
             <LabelsAbove value>

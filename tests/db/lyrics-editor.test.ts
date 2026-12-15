@@ -77,6 +77,27 @@ const withVersion = (name: string, patch: Parameters<typeof patchVersion>[2] = {
   return standard ? setDisplay(next, made.key) : next;
 };
 
+describe("the lyric page's \"Where it varied\" links (HSA-541)", () => {
+  it("open a rendition on the song's own row on the song's page, and one on another song's row on its show", async () => {
+    const passageId = (await db.entity.create({ data: { kind: "PASSAGE" } })).id;
+    await db.passage.create({ data: { id: passageId, workId, label: "verse 1" } });
+    // The seeded row is a play of Test Song; a second row in the same set is a medley that sings its verse.
+    await db.segment.update({ where: { id: segmentId }, data: { workId } });
+    const medley = (await db.entity.create({ data: { kind: "WORK" } })).id;
+    await db.work.create({ data: { id: medley, title: "Invented Medley", workKindId: (await db.workKind.findFirstOrThrow()).id } });
+    const { setId, showId } = await db.segment.findUniqueOrThrow({ where: { id: segmentId }, select: { setId: true, set: { select: { showId: true } } } }).then((row) => ({ setId: row.setId, showId: row.set.showId }));
+    const other = (await db.entity.create({ data: { kind: "SEGMENT" } })).id;
+    await db.segment.create({ data: { id: other, setId, sortKey: "b", workId: medley } });
+    for (const [segment, description] of [[segmentId, "own row"], [other, "medley row"]] as const) {
+      const id = (await db.entity.create({ data: { kind: "RENDITION" } })).id;
+      await db.rendition.create({ data: { id, segmentId: segment, passageId, description } });
+    }
+    const hrefs = Object.fromEntries((await read()).renditions.map((rendition) => [rendition.description, rendition.href]));
+    expect(hrefs["own row"]).toBe(`/admin/works/${workId}?play=${segmentId}`);
+    expect(hrefs["medley row"]).toBe(`/admin/shows/${showId}?row=seg-${other}`);
+  });
+});
+
 describe("the lyric page's draft", () => {
   it("makes a words version with every field and the standard choice, a tune version and a based-on entry; all show again after a reload", async () => {
     const kindId = (await db.evidenceKind.findFirstOrThrow({ where: { name: "published text" } })).id;

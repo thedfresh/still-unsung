@@ -35,7 +35,8 @@ export interface ShellList {
    * show, HSA-533) the row is a button: the list's other rows open in the same panel, and a tap
    * on the About row brings the record's own facts back.
    */
-  about: { noun: string; href: string; note?: string; onSelect?: () => void };
+  /** `waits`: the reason the link to the record's page waits (unsaved changes); it is not a link then. */
+  about: { noun: string; href: string; note?: string; onSelect?: () => void; waits?: string | null };
   /** True while the panel shows the record's own facts: the About row is the selected row. */
   aboutSelected: boolean;
   /** The screen's own list, under the About row. Empty until a later ticket gives the screen one. */
@@ -165,6 +166,15 @@ function AboutRow({ list }: { list: ShellList }) {
       <button type="button" data-about-row="" aria-current={aboutSelected ? "true" : undefined} className={className} onClick={about.onSelect}>
         {words}
       </button>
+    );
+  }
+  // A link to another page waits while the draft has unsaved changes, as Back does (HSA-541).
+  if (about.waits) {
+    return (
+      <span role="link" aria-disabled="true" data-about-row="" title={about.waits} className={`${className} text-muted`}>
+        {words}
+        <span className="sr-only">. {about.waits}</span>
+      </span>
     );
   }
   return (
