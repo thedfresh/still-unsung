@@ -1,5 +1,5 @@
 import { bandGroup } from "../../src/lib/band-group.ts";
-import { ARCHIVE_LINK_SYSTEM as ARCHIVE } from "../../src/lib/recordings/archive-links.ts";
+import { ARCHIVE_LINK_SYSTEM as ARCHIVE, ETREE_LINK_SYSTEM as ETREE } from "../../src/lib/recordings/archive-links.ts";
 import { CREDIT, type RecordingsFile } from "../recordings/archive-items.ts";
 import { planRecordings, timeOfDayOfLabel, type ShowForItems } from "../recordings/import-plan.ts";
 import type { Ctx } from "./context.ts";
@@ -9,8 +9,6 @@ import { normalizeName, slugify } from "./rules.ts";
 // HSA-465 (data-model item 155): the recordings of the Live Music Archive items in the private data
 // file (IMPORT_RECORDINGS_FILE). The plan is in `scripts/recordings/import-plan.ts`; this step loads
 // the shows, finds the tapers and writes. Runs after the shows and the people exist.
-
-const ETREE = "EtreeDB";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

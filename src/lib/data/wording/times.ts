@@ -35,6 +35,11 @@ export function storedTimeText(value: unknown): string | null {
   return time === null || Number.isNaN(time.getTime()) ? null : clockText(time);
 }
 
+/** A date text with the show's time qualifier after it: "June 15, 1976 (Early)". The bare date when there is no qualifier. */
+export function dateWithTime(date: string, time: string | null | undefined): string {
+  return time ? `${date} (${time})` : date;
+}
+
 /** The letter of an early or late show (HSA-535): "E", "L"; null for any other label or none. Case and edge spaces do not count. */
 export function timeLetter(label: string | null): "E" | "L" | null {
   const word = (label ?? "").trim().toLowerCase();

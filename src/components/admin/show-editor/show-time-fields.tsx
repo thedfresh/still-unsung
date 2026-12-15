@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
-import type { DateBox } from "@/lib/partial-date";
+import { joinDateText, splitDateText, type DateBox, type EndParts } from "@/lib/partial-date";
 import { datePreview } from "@/lib/shows/draft-show";
 import type { ShowDraft } from "@/lib/shows/edit-edits";
 import { HowSure } from "@/components/admin/ui/fact-line";
@@ -17,6 +17,13 @@ const doubtsFor = (value: string) => (value === "UNKNOWN" ? CERTAINTY.filter(([v
 
 type Patch = (patch: Partial<ShowDraft>) => void;
 
+/** The three boxes of a range's end: the part, its accessible name, and its width. */
+const END_BOXES: Array<[keyof EndParts, string, string]> = [
+  ["year", "End year", "w-16"],
+  ["month", "End month", "w-12"],
+  ["day", "End day", "w-12"],
+];
+
 /** An input that fills what its line leaves, so the cite mark after it stays on the line. */
 const GROW = `${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`;
 
@@ -27,23 +34,32 @@ const GROW = `${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`;
 export function DateFields({ draft, set, cite = null }: { draft: DateBox; set: (patch: Partial<DateBox>) => void; cite?: ReactNode }) {
   const preview = datePreview(draft);
   const uncertain = draft.dateCertainty !== "CONFIRMED";
+  // The box holds the start; the end of a range has its own three boxes (HSA-553). Both write the one date text.
+  const { start, end } = splitDateText(draft.date);
+  const setEnd = (patch: Partial<EndParts>) => set({ date: joinDateText(start, { ...end, ...patch }) });
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="sr-only">Date</legend>
+      <Line label="Date" htmlFor="show-date-box" wideHint hint={<LineHint id="show-date-hint">1980-02-04, 1980-02 or 1980; empty when not known</LineHint>}>
+        <input id="show-date-box" value={start} onChange={(e) => set({ date: joinDateText(e.target.value, end) })} aria-describedby="show-date-hint show-date-preview" className={GROW} />
+        {cite}
+      </Line>
       <Line
-        label="Date"
-        htmlFor="show-date-box"
-        wideHint hint={
+        label="End date (optional)"
+        labelId="show-date-end"
+        wideHint
+        hint={
           <>
-            <LineHint id="show-date-hint">1980-02-04, 1980-02, 1980, or 1980-02-04 to 1980-02-06; empty when not known</LineHint>
+            <LineHint id="show-date-end-hint">For a show over more than one day: its last day. A year, month and day, or a day alone in the same month.</LineHint>
             <p id="show-date-preview" role="status" className={`text-small ${"error" in preview ? "text-danger" : "text-body"}`}>
               {"error" in preview ? preview.error : `On the page: ${preview.text}`}
             </p>
           </>
         }
       >
-        <input id="show-date-box" value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-hint show-date-preview" className={GROW} />
-        {cite}
+        {END_BOXES.map(([part, label, width]) => (
+          <input key={part} aria-label={label} placeholder={label.replace("End ", "")} inputMode="numeric" value={end[part]} onChange={(e) => setEnd({ [part]: e.target.value })} aria-describedby="show-date-end-hint show-date-preview" className={`${COMPACT_INPUT_CLASS} ${width}`} />
+        ))}
       </Line>
       <Line label="How the source words the date (optional)" htmlFor="show-date-written">
         <input id="show-date-written" value={draft.dateAsWritten} onChange={(e) => set({ dateAsWritten: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-full`} />

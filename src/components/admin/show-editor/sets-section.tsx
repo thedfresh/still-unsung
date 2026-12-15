@@ -19,6 +19,7 @@ import { ListButton } from "@/components/admin/record-editor/controls";
 import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { SetRows } from "./set-rows";
 import { countNote } from "@/lib/data/wording/record-groups";
+import { setTypeWords } from "@/lib/data/wording/shows";
 
 /**
  * "+ Add a row to set N", the list's add button (HSA-503): a new blank row at the end of the set
@@ -42,13 +43,15 @@ function AddRowButton({ set, position }: { set: DraftSet; position: number }) {
 /** The list of set types, for a set's header and for a new set. */
 function SetTypeSelect({ label, value, onChange, inline = false }: { label: string; value: number; onChange: (setTypeId: number) => void; inline?: boolean }) {
   const { setTypes } = useEditor();
+  // In a set's line the heading names the set and the select names its type ("Set 1 · Main set"),
+  // so there the select's label is for screen readers only (HSA-553).
   return (
-    <label className={inline ? "flex items-center gap-2 text-small font-semibold text-body" : FIELD}>
-      {label}
+    <label className={inline ? "flex items-center" : FIELD}>
+      <span className={inline ? "sr-only" : undefined}>{label}</span>
       <select value={value} onChange={(e) => onChange(Number(e.target.value))} className={inline ? `${INPUT} w-auto` : INPUT}>
         {setTypes.map((type) => (
           <option key={type.id} value={type.id}>
-            {type.label}
+            {setTypeWords(type.label)}
           </option>
         ))}
       </select>
@@ -78,11 +81,10 @@ function RemovedSet({ set }: { set: DraftSet }) {
  * either returns the focus to the set's title.
  */
 function SetHeader({ set, index, citing, onCloseCite, said, part, onClosePart, lineupCount }: { set: DraftSet; index: number; citing: boolean; onCloseCite: () => void; said: string | null; part: SetPart | null; onClosePart: () => void; lineupCount: number }) {
-  const { doc, update, marks, proposed, setTypes } = useEditor();
+  const { doc, update, marks, proposed } = useEditor();
   const title = useRef<HTMLHeadingElement>(null);
   const mark = marks.get(set.key);
   const offer = proposed.marks.get(set.key);
-  const typeName = setTypes.find((t) => t.id === set.setTypeId)?.label ?? "";
   const rows = setRowKeys(doc, set.key).length;
   const n = index + 1;
   const closeCite = () => {
@@ -97,13 +99,16 @@ function SetHeader({ set, index, citing, onCloseCite, said, part, onClosePart, l
     <div className={`${SECTION_CARD} ${markClass(mark)} ${proposedClass(offer, mark)} flex flex-col gap-1`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 ref={title} tabIndex={-1} id={`set-${set.key}-title`} className="text-base font-semibold">
-          Set {n}: {typeName}
+          Set {n}
         </h3>
+        <span aria-hidden="true" className="text-muted">
+          ·
+        </span>
+        <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
+        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
         <MarkWord kind={mark} />
         <ProposedWord kind={offer} />
         <p className="text-small text-muted">{countNote(rows, "segment")}</p>
-        <SetTypeSelect inline label={`Set type of set ${n}`} value={set.setTypeId} onChange={(setTypeId) => update((d) => patchSet(d, set.key, { setTypeId }))} />
-        <Cite recordKey={set.key} name={`set ${n}`} aspect="SET_TYPE" />
         {said ? (
           <span role="status" className="text-small">
             {said}

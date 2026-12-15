@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
 import type { BandDraft, MemberRow } from "./edit-types";
-import { buildBandEdits, memberNames } from "./band-edits";
+import { buildBandEdits, memberNames, pickMember } from "./band-edits";
 import type { CitationRow } from "@/lib/records/edit-types";
 
 const citation = (patch: Partial<CitationRow> = {}): CitationRow => ({ key: "cite-new-1", id: null, rev: 0, removed: false, aspect: null, sourceId: null, recordingId: null, contributorId: null, label: "", place: "", citedOn: "", excerpt: "", note: "", ...patch });
@@ -149,5 +149,32 @@ describe("buildBandEdits", () => {
     expect(built.problems).toContain("Every member needs a person.");
     // A member is named by the person, never by its row (HSA-538). Both rows read "Test Player" here, so each gets "no. N".
     expect(built.problems.some((p) => p.startsWith("The membership of Test Player no. 1:"))).toBe(true);
+  });
+});
+
+describe("pickMember (HSA-553)", () => {
+  const defaults = { 9: [1, 2], 10: [3] };
+  const fresh = member({ key: "member-new-1", id: null, rev: 0, personId: null, personLabel: "", instruments: [] });
+
+  it("gives a new member the person's default instruments", () => {
+    expect(pickMember(fresh, { personId: 9, personLabel: "Test Player" }, defaults)).toMatchObject({
+      personId: 9,
+      personLabel: "Test Player",
+      instruments: [
+        { instrumentId: 1, id: null },
+        { instrumentId: 2, id: null },
+      ],
+    });
+  });
+
+  it("swaps the defaults when another person is picked, but keeps instruments ticked by hand", () => {
+    const first = pickMember(fresh, { personId: 9, personLabel: "Test Player" }, defaults);
+    expect(pickMember(first, { personId: 10, personLabel: "Other Player" }, defaults).instruments).toEqual([{ instrumentId: 3, id: null }]);
+    const ticked = { ...first, instruments: [{ instrumentId: 4, id: null }] };
+    expect(pickMember(ticked, { personId: 10, personLabel: "Other Player" }, defaults).instruments).toEqual([{ instrumentId: 4, id: null }]);
+  });
+
+  it("leaves a stored member's instruments as they are", () => {
+    expect(pickMember(member(), { personId: 10, personLabel: "Other Player" }, defaults)).toMatchObject({ personId: 10, instruments: [{ instrumentId: 1, id: 50 }] });
   });
 });

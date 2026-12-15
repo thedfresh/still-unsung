@@ -3,6 +3,7 @@ import type { PublicCertainty, PublicShow } from "@/lib/data/public/show-types";
 import { countSongs, type SongCount } from "@/lib/data/setlist/numbers";
 import { publicCertaintyNote, publicCertaintyWords, publicDate } from "./dates";
 import { placeLineText } from "./places";
+import { setNumberOf } from "@/lib/data/rules/set-numbers";
 
 /**
  * The mark beside a show that does not count (item 149): search lists these shows, so a reader
@@ -70,6 +71,14 @@ export function showCardKind(band: string | null, bill: { openedFor: readonly st
   const text = showBillText(bill);
   if (!band) return text ?? "Show";
   return text ? `${band} · ${text.charAt(0).toLowerCase()}${text.slice(1)}` : band;
+}
+
+/**
+ * A set type in the admin's set line and its choices (HSA-553): the plain type "Set", a show's one
+ * main set (item 97), reads "Main set", so the line reads "Set 1 · Main set". Other types as named.
+ */
+export function setTypeWords(label: string): string {
+  return setNumberOf(label)?.plain ? "Main set" : label;
 }
 
 /**

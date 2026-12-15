@@ -1,12 +1,14 @@
 import type { PublicDateParts, PublicCertainty } from "@/lib/data/public/show-types";
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import { isShown } from "@/lib/data/visibility";
+import { timeText, type ShowTime } from "@/lib/data/wording";
 import { placeLine, type PlaceLinePart } from "./place-line";
 import { placeNameUsed, type ShowPlaceFacts } from "./place-name";
 
 /** What a show label reads from a show row (select `SHOW_LINE`, `src/lib/data/public/selects.ts`). */
 export type ShowLabelFacts = Omit<ShowPlaceFacts, "place"> &
-  PublicDateParts & {
+  PublicDateParts &
+  ShowTime & {
     id: number;
     slug: string | null;
     placeId: number | null;
@@ -54,5 +56,6 @@ export function showLabelOf(row: ShowLabelFacts, line?: PlaceLinePart[]): Public
     placeName: place.placeName,
     placeLine: line ?? placeLine(place.placeName, place.placeSlug, []),
     placeCertainty: row.placeCertainty,
+    timeText: timeText(row),
   };
 }

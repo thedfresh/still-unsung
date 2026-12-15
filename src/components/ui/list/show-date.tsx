@@ -1,19 +1,20 @@
 import Link from "next/link";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
-import { listDateText, publicDate } from "@/lib/data/wording";
+import { dateWithTime, listDateText, publicDate } from "@/lib/data/wording";
 import type { ReactNode } from "react";
 import type { PlaceLinePart } from "@/lib/data/labels";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { VenueLine } from "./venue-line";
 
-type ShowDateFacts = { slug: string | null; date: Parameters<typeof publicDate>[0] };
+type ShowDateFacts = { slug: string | null; date: Parameters<typeof publicDate>[0]; timeText?: string | null };
 
 /** A show's date as a link to its page, with the ISO date for a confirmed date. */
 export function ShowDate({ show }: { show: ShowDateFacts }) {
   const date = publicDate(show.date);
   const href = publicHref("Show", show.slug);
-  const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
+  const text = dateWithTime(date.text, show.timeText);
+  const label = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
   return href ? (
     <Link href={href} className={SMALL_LINK}>
       {label}
@@ -24,8 +25,8 @@ export function ShowDate({ show }: { show: ShowDateFacts }) {
 }
 
 /** A show's date as text: the quotable `YYYY-MM-DD` form, else the date in words. */
-export function showDateText(show: Pick<ShowDateFacts, "date">): string {
-  return listDateText(show.date) ?? publicDate(show.date).text;
+export function showDateText(show: Pick<ShowDateFacts, "date" | "timeText">): string {
+  return dateWithTime(listDateText(show.date) ?? publicDate(show.date).text, show.timeText);
 }
 
 /**

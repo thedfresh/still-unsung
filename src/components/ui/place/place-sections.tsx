@@ -20,6 +20,7 @@ import {
   notCountedNote,
   placeChildrenHeading,
   placeShowsCaption,
+  dateWithTime,
   publicDate,
   showsText,
   songCountCell,
@@ -27,8 +28,8 @@ import {
 } from "@/lib/data/wording";
 
 function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
-  const first = name.first ? publicDate(name.first.date).text : null;
-  const last = name.last ? publicDate(name.last.date).text : null;
+  const first = name.first ? dateWithTime(publicDate(name.first.date).text, name.first.timeText) : null;
+  const last = name.last ? dateWithTime(publicDate(name.last.date).text, name.last.timeText) : null;
   return (
     <li className="flex flex-col gap-1">
       <span>
