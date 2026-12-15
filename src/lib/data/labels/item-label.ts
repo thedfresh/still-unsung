@@ -37,6 +37,15 @@ export function itemNamesByKey<T extends { key: string }>(items: readonly T[], w
   return new Map(items.map((item, at) => [item.key, names[at]]));
 }
 
+/**
+ * The names of a list of plain texts with no key of their own (a work's other names): each by its
+ * text in quotes, "the name "Box of Rain"", else "the new name". Such a row has nothing else to be
+ * called by, so its name follows the text as it is typed.
+ */
+export function quotedNames(texts: readonly string[], noun: string): string[] {
+  return itemNames(texts, (text) => (text.trim() === "" ? "" : `the ${noun} "${text.trim()}"`), noun);
+}
+
 /** The first words of a text, for a note's name: up to `max` words, with "…" when the text goes on. */
 export function firstWords(text: string, max = 6): string {
   const words = text.replace(/[*_`#>[\]]/g, "").trim().split(/\s+/).filter((w) => w !== "");

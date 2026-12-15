@@ -206,7 +206,7 @@ describe("the work editor's edits", () => {
     const removed = { ...base, appearances: [row({ removed: true })] };
     expect(buildWorkEdits(5, 1, base, removed).edits).toEqual([{ op: "delete", type: "SourceWork", id: 4, rev: 2 }]);
     const noSource = { ...base, appearances: [row({ key: "appearance-new-2", id: null, sourceId: null })] };
-    expect(buildWorkEdits(5, 1, base, noSource).problems).toEqual(["Appears on 1 needs a source."]);
+    expect(buildWorkEdits(5, 1, base, noSource).problems).toEqual(["Every row of Appears on needs a source."]);
   });
 
   it("reads a cover value and gives its patch back", () => {

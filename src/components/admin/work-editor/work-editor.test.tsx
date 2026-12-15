@@ -103,6 +103,31 @@ describe("the header of a work", () => {
     expect(kindLine()).toBe("Song · by Robert Hunter");
   });
 
+  it("names each credit, singer, source and other name by what it is, never by its number (HSA-538)", () => {
+    const credit = (id: number, personLabel: string, roleId: number) => ({ key: `c${id}`, id, rev: 1, removed: false, personId: id, personLabel, roleId, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" });
+    show({
+      creditRoles: [
+        { id: 1, label: "Lyrics" },
+        { id: 2, label: "Music" },
+      ],
+      draft: {
+        ...data().draft,
+        names: [{ text: "Invented Other Title", mark: "search" }],
+        credits: [credit(1, "Robert Hunter", 1), credit(2, "Robert Hunter", 1), credit(3, "Jerry Garcia", 2)],
+        singers: [{ key: "s1", id: 7, rev: 1, removed: false, personId: 3, personLabel: "Jerry Garcia" }],
+        appearances: [{ key: "a1", id: 4, rev: 1, removed: false, sourceId: 11, sourceLabel: "Invented Album", sourceKind: "album", versionId: null, place: "Track 3" }],
+      },
+    });
+    expect(screen.getByRole("combobox", { name: "Role of Jerry Garcia (music)" })).toBeTruthy();
+    // Two credits that read alike get a word that tells them apart.
+    expect(screen.getByRole("combobox", { name: "Role of Robert Hunter (lyrics) no. 1" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Role of Robert Hunter (lyrics) no. 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More for Jerry Garcia" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: /^Where in Invented Album/ }) as HTMLInputElement).value).toBe("Track 3");
+    expect((screen.getByRole("textbox", { name: 'Spelling of the name "Invented Other Title"' }) as HTMLInputElement).value).toBe("Invented Other Title");
+    expect(screen.getByRole("combobox", { name: 'Use of the name "Invented Other Title"' })).toBeTruthy();
+  });
+
   it("says Private for a work readers do not see, and counts shows in the plural", () => {
     show({ playedAt: { shows: 0, first: null, last: null }, publicHref: null, draft: { ...data().draft, fields: { ...data().draft.fields, publicMark: false } } });
     expect(summary()).toBe("Private · Played at 0 shows");

@@ -5,6 +5,7 @@ import { moveItem } from "@/lib/order/move-item";
 import { valueChanges } from "@/lib/order/row-changes";
 import { useSavedDraft } from "./record-editor";
 import { countNote } from "@/lib/data/wording/record-groups";
+import { quotedNames } from "@/lib/data/labels/item-label";
 import { ListButton, Section, TextField, type Update } from "./controls";
 
 /** The record's other names, for an editor whose draft has `otherNames` (a person, a source). */
@@ -39,14 +40,16 @@ interface TextListProps {
 export function TextList({ id, title, noun, items, saved, onChange }: TextListProps) {
   const move = (from: number, to: number) => onChange(moveItem(items, from, to));
   const changes = saved ? valueChanges(saved, items, (index) => `${id}-${index}`) : undefined;
+  // Each row is called by its text ("the other name "Bob""), never by its number (HSA-538).
+  const names = quotedNames(items, noun);
   return (
     <>
       <RowList label={title} onReorder={move} changes={changes}>
         {items.map((item, index) => (
           // A text has no key of its own: its place in the list is its key.
-          <ListRow key={index} rowKey={`${id}-${index}`} name={`${noun} ${index + 1}`} index={index} count={items.length} onMove={(to) => move(index, to)} onDelete={() => onChange(items.filter((_, at) => at !== index))}>
+          <ListRow key={index} rowKey={`${id}-${index}`} name={names[index]} index={index} count={items.length} onMove={(to) => move(index, to)} onDelete={() => onChange(items.filter((_, at) => at !== index))}>
             <div className="min-w-48 flex-1">
-              <TextField label={`${noun[0].toUpperCase()}${noun.slice(1)} ${index + 1}`} value={item} onChange={(text) => onChange(items.map((old, at) => (at === index ? text : old)))} />
+              <TextField label={`Spelling of ${names[index]}`} value={item} onChange={(text) => onChange(items.map((old, at) => (at === index ? text : old)))} />
             </div>
           </ListRow>
         ))}
