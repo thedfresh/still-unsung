@@ -8,7 +8,7 @@ import { InstrumentChecks } from "@/components/admin/record-editor/instrument-ch
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { useRowChanges } from "@/components/admin/record-editor/record-editor";
+import { useRowChanges, useSavedDraft } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
 import { memberNames } from "@/lib/bands/band-edits";
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
@@ -116,7 +116,9 @@ function MemberLine({ row, name, index, count, props }: { row: MemberRow; name: 
 /** The band's members: a lineup entry at band level for each, with dates, instruments, who sings and how sure. */
 export function Members(props: Props) {
   const shown = props.draft.members.filter((m) => !m.removed);
-  const names = memberNames(props.draft.members);
+  // A person who is a member twice is named by the saved years, so the label holds still while a year is typed (HSA-541).
+  const savedDates = new Map((useSavedDraft<BandDraft>()?.members ?? []).map((m) => [m.key, m.date]));
+  const names = memberNames(props.draft.members, (row) => savedDates.get(row.key) ?? row.date);
   return (
     <Section id="members" title="Members" kind="played" note={countNote(shown.length, "member")}>
       <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>

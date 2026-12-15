@@ -46,6 +46,18 @@ export function quotedNames(texts: readonly string[], noun: string): string[] {
   return itemNames(texts, (text) => (text.trim() === "" ? "" : `the ${noun} "${text.trim()}"`), noun);
 }
 
+/**
+ * `quotedNames` by the saved texts (HSA-541), so a row keeps its name while its text is typed. A
+ * text that is saved names itself, wherever it moved. A text that is not saved takes the saved text
+ * at its place when that text is gone from the list (the row was edited); else it is new.
+ */
+export function savedQuotedNames(texts: readonly string[], saved: readonly string[], noun: string): string[] {
+  const savedSet = new Set(saved);
+  const current = new Set(texts);
+  const words = texts.map((text, at) => (savedSet.has(text) ? text : saved[at] !== undefined && !current.has(saved[at]) ? saved[at] : ""));
+  return quotedNames(words, noun);
+}
+
 /** The names of notes, by their first words ("the note "Taped from the soundboard…""); a note with no text yet is "the new note". */
 export function noteNames<T extends { key: string }>(notes: readonly T[], bodyOf: (note: T) => string): Map<string, string> {
   return itemNamesByKey(

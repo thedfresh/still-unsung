@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstWords, itemName, itemNames, itemNamesByKey } from "./item-label";
+import { firstWords, itemName, itemNames, itemNamesByKey, savedQuotedNames } from "./item-label";
 
 describe("itemName", () => {
   it("names an item by its own words", () => {
@@ -41,6 +41,18 @@ describe("itemNames", () => {
         ["b", "the new member"],
       ]),
     );
+  });
+});
+
+describe("savedQuotedNames (HSA-541)", () => {
+  const saved = ["Box of Rain", "Ripple"];
+
+  it("keeps a row's saved name while its text is typed", () => {
+    expect(savedQuotedNames(["Box of Ra", "Ripple"], saved, "name")).toEqual(['the name "Box of Rain"', 'the name "Ripple"']);
+  });
+
+  it("names a moved row by its own text, and a new row as new until it is saved", () => {
+    expect(savedQuotedNames(["Ripple", "Box of Rain", "Bo"], saved, "name")).toEqual(['the name "Ripple"', 'the name "Box of Rain"', "the new name"]);
   });
 });
 

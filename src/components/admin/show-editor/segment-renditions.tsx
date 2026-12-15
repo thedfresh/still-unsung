@@ -6,6 +6,7 @@ import { ListButton } from "@/components/admin/record-editor/controls";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { useSettledWords } from "@/components/admin/ui/settled-words";
 import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { addRendition, lyricsOf, patchRendition, removeRendition, storedPassage, whichTimes, type DraftRendition, type LyricPassage, type RenditionFields } from "@/lib/shows/draft-lyrics";
@@ -119,8 +120,10 @@ function RenditionRow({ segment, rendition, name, number, count, passages }: Ren
 export function Renditions({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
   const { update, pending } = useEditor();
   const renditions = lyricsOf(segment).renditions;
-  // Each rendition by its description; one with none yet is "the new rendition on …" (HSA-538).
-  const names = itemNames(renditions, (r) => (r.description.trim() === "" ? "" : renditionWords(r, name)), `rendition on ${name}`);
+  // Each rendition by its description as it was when the row showed (HSA-541); one with none yet is
+  // "the new rendition on …" (HSA-538). The label holds still while the description is typed.
+  const described = useSettledWords(renditions, (r) => r.description);
+  const names = itemNames(renditions, (r) => (described(r).trim() === "" ? "" : renditionWords({ ...r, description: described(r) }, name)), `rendition on ${name}`);
   return (
     <section aria-label={`Renditions on ${name}`} className="flex flex-col gap-1">
       <h4 className="text-small font-semibold text-kind-words">This show only</h4>

@@ -6,6 +6,7 @@ import { panelRowProps } from "./panel-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { PickerLine } from "@/components/admin/ui/picker-line";
+import { useSettledWords } from "@/components/admin/ui/settled-words";
 import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
@@ -56,7 +57,9 @@ function NoteCard({ note, noteName, index, count, props }: { note: PanelNote; no
 /** The record's notes, public and private. A new note and its link to the record save together. */
 export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]> }) {
   const { panel, name, update, pending } = props;
-  const names = panelNoteNames(panel.notes);
+  // Each note by its text as it was when the note showed, so its label holds still while it is typed (HSA-541).
+  const settled = useSettledWords(panel.notes, (note) => note.body);
+  const names = panelNoteNames(panel.notes.map((note) => ({ ...note, body: settled(note) })));
   return (
     <div className="flex flex-col gap-2">
       <h4 className="font-semibold">Notes</h4>

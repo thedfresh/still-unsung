@@ -137,8 +137,8 @@ describe("How it was played", () => {
     fireEvent.click(how.getByRole("button", { name: "Gaps" }));
     expect(how.getByRole("button", { name: "Gaps" }).getAttribute("aria-pressed")).toBe("true");
     expect(countLine()).toBe("1 unsaved change");
-    expect(within(rowOf(ROW_1)).getByText("cut at start")).toBeTruthy();
-    expect(within(rowOf(ROW_1)).getByText("gaps")).toBeTruthy();
+    // The selected row folds its tags to their count (HSA-541); the count's name lists them.
+    expect(within(rowOf(ROW_1)).getByRole("button", { name: /^cut at start, gaps: open them/ }).textContent).toBe("+2");
     // "Sung by" opens who sang and played in the card.
     expect(how.queryByRole("heading", { name: "Who sang and played" })).toBeNull();
     fireEvent.click(how.getByRole("button", { name: /^Sung by the lineup/ }));

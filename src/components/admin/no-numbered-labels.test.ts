@@ -10,11 +10,18 @@ import { sourceFiles } from "@/lib/test-source-files";
 
 const FOLDERS = ["src/components/admin", "src/app/admin"];
 
-/** The names an index goes by in the admin's code. */
-const INDEX = String.raw`(?:index|idx|i|at|n|number|position|nth)(?:\s*\+\s*1)?`;
+/** The names an index goes by in the admin's code, alone or on a row ("row.index"). */
+const INDEX_NAME = String.raw`(?:\w+\.)?(?:index|idx|i|at|n|number|position|nth)`;
+const INDEX = String.raw`${INDEX_NAME}(?:\s*\+\s*1)?`;
 
-/** A word, a space, then an index: in a template literal ("note ${i + 1}") or in JSX text ("rendition {number}"). */
-const NUMBERED_LABEL = new RegExp(String.raw`[A-Za-z] (?:\$\{\s*${INDEX}\s*\}|\{\s*${INDEX}\s*\})`);
+/**
+ * A label built from an index:
+ * - a word, a space, then an index, in a template literal ("note ${i + 1}") or in JSX text ("rendition {number}");
+ * - a row number with no word before it (HSA-541): "${row.index + 1}", "String(i + 1)".
+ */
+const NUMBERED_LABEL = new RegExp(
+  [String.raw`[A-Za-z] (?:\$\{\s*${INDEX}\s*\}|\{\s*${INDEX}\s*\})`, String.raw`\$\{\s*${INDEX_NAME}\s*\+\s*1\s*\}`, String.raw`String\(\s*${INDEX_NAME}\s*\+\s*1\s*\)`].join("|"),
+);
 
 /**
  * The lines that may keep a number, each with its reason. A line is allowed by its own text, never
@@ -44,6 +51,10 @@ const NUMBER_OK: Array<{ file: string; line: string; why: string }> = [
       ["sets-section.tsx", "<RecordCite recordKey={set.key} name={`set ${n}`}"],
       ["sets-section.tsx", "name: `set ${n}` }"],
       ["sets-section.tsx", "name={`set ${n}`}"],
+      ["bulk-panels.tsx", "is already in the lineup of set ${set.number}."],
+      ["bulk-panels.tsx", "to set ${set.number}${took}${kept}."],
+      ["bulk-panels.tsx", "These are all the rows of set {whole.number}."],
+      ["bulk-panels.tsx", "{`The whole set ${whole.number} (one entry)`}"],
     ] as const
   ).map(([file, line]) => ({
     file: `src/components/admin/show-editor/${file}`,
@@ -54,6 +65,9 @@ const NUMBER_OK: Array<{ file: string; line: string; why: string }> = [
   { file: "src/components/admin/lyrics-editor/version-places.tsx", line: "detail: at ? `at part ${at}` : undefined", why: "where the version sings a passage, as places in the sung order (HSA-455)" },
   { file: "src/components/admin/lyrics-editor/passage-list.tsx", line: "<span className={HINT_CLASS}>· at {at}</span>", why: "where the version sings the passage, as places in the sung order (HSA-455)" },
   { file: "src/components/admin/show-editor/proposal-drawer.tsx", line: "`An agent proposes ${n} ${n === 1", why: "a count of changes, not a row number" },
+  { file: "src/components/admin/show-editor/proposal-drawer.tsx", line: "` (${index + 1} of ${proposals.length})`", why: "where the drawer is among the proposals (\"2 of 3\"), beside ‹ ›" },
+  { file: "src/components/admin/show-review/show-review.tsx", line: "Set {set.position}: {set.setType}", why: "a set's place in the show is its name in the setlist (Set 1, Set 2)" },
+  { file: "src/components/admin/changes/rule-check.tsx", line: "<strong>Rule {row.number}.</strong>", why: "a save rule's number is its name (save rule 9)" },
 ];
 
 interface Found {
@@ -101,6 +115,10 @@ describe("the admin's labels (HSA-538)", () => {
       "aria-label={`Keep outside ID ${at + 1}${of}`}",
       "Description of rendition {number} (needed)",
       "label={`Passage at line ${number} of ${variantName(variant)}`}",
+      // HSA-541: a row number with no word before it, and from a row's own index.
+      "label={`Line ${row.index + 1}`}",
+      "aria-label={`${index + 1}. ${title}`}",
+      "name={String(i + 1)}",
     ];
     for (const bad of planted) expect(NUMBERED_LABEL.test(bad), bad).toBe(true);
     const fine = ["rowKey={`name-${index}`}", "key={`place-${next + 1}`}", "label={`Who ${name} is`}", "`${count} ${count === 1 ? 'change' : 'changes'}`", "id={`${id}-${index}`}"];
