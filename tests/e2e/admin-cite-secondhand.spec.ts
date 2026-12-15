@@ -21,9 +21,10 @@ test("cites a date from a new source relayed by a new person, and shows both onc
   const person = `Relay Person ${tag}`;
   const note = `Relayed by ${person}; not seen by the curator`;
   await page.goto(`/admin/shows/${showId}`);
-  await openGroup(page, "The show");
+  // The date is on the "When and where" card (HSA-533). Its cite form takes over the panel (HSA-539).
+  await openGroup(page, "When and where");
   await page.getByRole("button", { name: "Cite the date of the show" }).click();
-  const modal = page.getByRole("dialog", { name: "Cite the date of the show" });
+  const modal = page.getByRole("group", { name: "Cite the date of the show" });
 
   await modal.getByRole("button", { name: "Find source" }).click();
   await modal.getByRole("combobox", { name: "Search source by name" }).fill(hotline);
@@ -35,11 +36,11 @@ test("cites a date from a new source relayed by a new person, and shows both onc
   await modal.getByRole("option", { name: `+ New person: ${person}` }).click();
   await expect(modal.getByText(`${person} (new person)`)).toBeVisible();
 
-  await modal.getByRole("textbox", { name: "How strong is it? A note (optional)" }).fill(note);
+  await modal.getByRole("textbox", { name: "How strong is it?" }).fill(note);
+  // "Add the citation" gives the panel back to the show's cards (HSA-539); the mark lists the citation.
   await modal.getByRole("button", { name: "Add the citation of the date of the show" }).click();
-  await expect(modal.getByRole("list", { name: "Citations of the date of the show" })).toContainText(`source "${hotline}", contributor ${person}`);
-  await page.keyboard.press("Escape");
   await expect(modal).toBeHidden();
+  await expect(page.getByRole("button", { name: "Cited 1: the date of the show" })).toHaveAccessibleDescription(new RegExp(`source "${hotline}", contributor ${person}`));
 
   const bar = page.getByRole("region", { name: "Unsaved changes" });
   await bar.getByRole("button", { name: "Review and save" }).click();
