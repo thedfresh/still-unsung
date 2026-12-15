@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
+import { CitingArea } from "@/components/admin/citations/cite-panel";
 import { useSourceInHand } from "@/components/admin/citations/source-in-hand";
 import { FactLine, HowSure } from "@/components/admin/ui/fact-line";
 import { Part } from "@/components/admin/ui/gallery-part";
@@ -78,20 +79,23 @@ function CiteStates() {
   const cited: PanelCitation[] = [{ key: "cite-1", id: 1, rev: 0, aspect: "SHOW_DATE", sourceId: 1, recordingId: null, contributorId: null, label: 'source "An invented notebook"', sourceTitle: "An invented notebook", place: "p. 4", citedOn: "", excerpt: "", note: "", removed: false }];
   return (
     <div className="flex flex-col gap-2 rounded-card bg-editing p-3">
+      {/* The cite form takes this box's place while it is open, as it takes a record's panel (HSA-539). */}
+      <CitingArea noun="design page">
       <FactLine label="Not cited" value={<span className="text-small">Cite mark with no source</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={[]} context="gallery, not cited" />} />
       <FactLine label="Cited" value={<span className="text-small">Cite mark with one source</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={cited} context="gallery, cited" />} />
-      <FactLine label="Your own" value={<span className="text-small">Try it: click Cite to open the popover</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={rows} context="gallery, try it" />} />
+      <FactLine label="Your own" value={<span className="text-small">Try it: click Cite to open the cite form</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={rows} context="gallery, try it" />} />
       <p className="flex flex-wrap items-center gap-2 text-small">
         {hand ? "A source is in hand: the marks above cite it in one click." : "No source in hand."}
         <button type="button" className="underline" onClick={() => (hand ? undefined : keep({ sourceId: 1, title: "An invented notebook", place: "p. 4", excerpt: "", note: "" }))} disabled={!!hand}>
           Keep a sample source in hand
         </button>
       </p>
+      </CitingArea>
     </div>
   );
 }
 
-/** The fact line, the cite mark with its popover and the source in hand, in their states. */
+/** The fact line, the cite mark with its form and the source in hand, in their states. */
 export function FactsPart() {
   return (
     <>
@@ -100,8 +104,8 @@ export function FactsPart() {
         <p>The label sits left of the value; the how-sure word and the cite mark follow. Click a word for the four levels.</p>
         <FactLineStates />
       </Part>
-      <Part id="cite" title="Cite mark, cite popover and source in hand">
-        <p>The strip sits at the top of the frame, above the top bar, while a source is in hand.</p>
+      <Part id="cite" title="Cite mark, cite form and source in hand">
+        <p>The cite form takes the place of the panel&apos;s cards. The blue bar sits at the top of the frame, above the top bar, while a source is in hand.</p>
         <CiteStates />
       </Part>
     </>

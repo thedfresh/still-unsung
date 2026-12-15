@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CitingProvider, CitingSwap } from "@/components/admin/citations/cite-panel";
 import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
 import { HeaderMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { ADMIN_CARD_CLASS, CARD_HEADING_CLASS, INNER_CARD_CLASS, PANEL_GROUND_CLASS, SELECTED_ROW_CLASS, type CardKind } from "@/components/admin/ui/styles";
@@ -84,6 +85,8 @@ export const PANEL_BODY_ID = "record-panel-body";
 export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel: ShellPanel; ownPanel?: ReactNode }) {
   const tone = toneClasses(list.tone);
   return (
+    // The cite form takes the panel (HSA-539), from a fact in the panel or a row of the list.
+    <CitingProvider noun={list.about.noun}>
     <div data-record-shell className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 split:flex-row split:gap-3 split:overflow-hidden split:p-0">
       <section aria-label={`${list.kind}: ${list.name}`} className={`${ADMIN_CARD_CLASS} ${tone.theme} flex shrink-0 flex-col ${LIST_WIDTH[list.width ?? "wide"]}`}>
         <div data-list-header className={`flex flex-col gap-0.5 px-4 pb-3 pt-3 ${tone.header}`}>
@@ -101,6 +104,7 @@ export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel:
       {/* A row of the list may bring a panel of its own: a song's performance opens the show's segment panel (HSA-535). */}
       {ownPanel ?? <ShellPanelSection panel={panel} />}
     </div>
+    </CitingProvider>
   );
 }
 
@@ -110,7 +114,10 @@ export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel:
  */
 export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
   return (
+    <CitingProvider noun="record">
     <section id="record-panel" aria-labelledby="record-panel-name" className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-admin-card bg-editing shadow-soft">
+      {/* While a cite form is open, it takes the place of the header, the cards and the save bar (HSA-539); they stay mounted. */}
+      <CitingSwap>
       <div data-record-header className="flex flex-col gap-0.5 border-b border-hairline px-5 pb-3 pt-3">
         <p className="text-small text-ground-muted">{panel.context}</p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -133,8 +140,10 @@ export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
         {panel.children}
       </div>
       {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
+      </CitingSwap>
       {panel.overlay}
     </section>
+    </CitingProvider>
   );
 }
 

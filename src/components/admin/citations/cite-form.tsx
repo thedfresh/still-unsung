@@ -1,16 +1,18 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { IconAction } from "@/components/admin/ui/icon-action";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
+import { Card } from "@/components/admin/ui/record-shell";
+import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INNER_CARD_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { citationDetails, citationLine, citedByOfEvidence, factOf, factWords, valuesOf, type CitationValues, type CitedBy, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
-import { CitationFields, type Choice, type KeptEntries } from "./citation-fields";
+import { CitationFields, type Choice, type KeptAndMade, type KeptEntries } from "./citation-fields";
+import { CitePanel, useCitingNoun } from "./cite-panel";
 import { useSourceInHand } from "./source-in-hand";
 
 /** What a cite form needs from the editor around it. One record, one or more of its facts. */
-export interface CiteProps {
+export interface CiteProps extends KeptAndMade {
   /** The record in words: "the show", "set 2", "segment 3 Test Song". */
   name: string;
   /** The facts the form may cite (aspects); null is the whole record. A cite mark gives one; a ⋯ menu gives the record's list. */
@@ -30,13 +32,8 @@ export interface CiteProps {
   onRemove: (key: string, removed: boolean) => void;
   /** Bulk mode (HSA-359, "Cite ticked…"): the form adds one citation to many records, so it lists none. */
   bulk?: boolean;
-  /** The unsaved entries of the add form, kept by the owner while the form is closed (HSA-407), and the call that stores them. Absent: nothing is kept. */
-  kept?: KeptEntries | null;
-  onKeep?: (entries: KeptEntries | null) => void;
-  /** Offers "+ New source: <title>" in the source picker (HSA-407). The draft keeps the new source until the save. Absent: the picker offers none. */
-  makeSource?: (title: string) => { id: number; label: string };
-  /** Offers "+ New person: <name>" in the "Relayed by" and contributor picker. */
-  makePerson?: (name: string) => { id: number; label: string };
+  /** Back to the record's cards (HSA-539): Cancel calls it, and so does an add. Absent: the form stays open and starts again. */
+  onClose?: () => void;
 }
 
 const NO_SUPPORT: CitedBy = { sourceId: null, recordingId: null, contributorId: null, label: "" };
@@ -54,9 +51,11 @@ function startOfEvidence(evidence: EvidenceChoice, recent: readonly RecentEviden
  * struck out, with Keep. Edit opens the citation's fields in its place.
  */
 function CitedList({ what, aspect, props, editing, setEditing, onSettled }: { what: string; aspect: string | null; props: CiteProps; editing: string | null; setEditing: (key: string | null) => void; onSettled: () => void }) {
+  const id = useId();
   const mine = (props.citations ?? []).filter((c) => c.aspect === aspect);
-  if (mine.length === 0) return <p>No citation of {what} yet.</p>;
+  if (mine.length === 0) return <p className={HINT_CLASS}>No citation of {what} yet.</p>;
   return (
+    <Card id={id} title="Cited already" kind="sources" note={mine.length}>
     <ul aria-label={`Citations of ${what}`} className="flex flex-col gap-3">
       {mine.map((c) => (
         <li key={c.key} className="flex flex-col gap-1 border-b border-line pb-2 last:border-b-0">
@@ -102,6 +101,7 @@ function CitedList({ what, aspect, props, editing, setEditing, onSettled }: { wh
         </li>
       ))}
     </ul>
+    </Card>
   );
 }
 
@@ -125,6 +125,7 @@ export function CiteForm(props: CiteProps) {
   useEffect(() => {
     if (added > 0) group.current?.focus();
   }, [added]);
+  const noun = useCitingNoun();
   // Hooks above; this early return follows them.
   if (!citations) return <p>Save {name} first: a citation hangs from a saved record.</p>;
   const bulk = !!props.bulk;
@@ -132,9 +133,9 @@ export function CiteForm(props: CiteProps) {
   const what = bulk ? name : factOf(aspect, name);
   const fromDraft = citedByOfEvidence(evidence, null);
   return (
-    <div ref={group} tabIndex={-1} role="group" aria-label={bulk ? `Cite for ${name}` : `Cite ${what}`} className="flex flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ink">
+    <div ref={group} tabIndex={-1} role="group" aria-label={bulk ? `Cite for ${name}` : `Cite ${what}`} className="flex min-w-0 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ink">
       {aspects.length > 1 ? (
-        <label className={FIELD_CLASS}>
+        <label className={`${FIELD_CLASS} ${INNER_CARD_CLASS} pt-3.5`}>
           {bulk ? "Cite for each ticked row:" : `Fact of ${name} to cite`}
           <select
             value={aspect ?? ""}
@@ -165,8 +166,19 @@ export function CiteForm(props: CiteProps) {
       />}
       {editing === null ? (
         <section aria-label={bulk ? `Add a citation to ${name}` : `Add a citation of ${what}`} className="flex flex-col gap-3">
-          <h4 className={LABEL_CLASS}>Add a citation</h4>
           <CitationFields
+            note={`The citation joins the ${noun}'s unsaved changes`}
+            support={
+              <>
+                {bulk ? null : (
+                  <label className={CHOICE_CLASS}>
+                    <input type="checkbox" className={CHOICE_INPUT_CLASS} checked={keepInHand} onChange={(e) => setKeepInHand(e.target.checked)} />
+                    Keep this source in hand
+                  </label>
+                )}
+                {"error" in fromDraft ? <p className={HINT_CLASS}>{fromDraft.error}</p> : null}
+              </>
+            }
             key={added}
             what={what}
             start={props.kept?.values ?? startOfEvidence(evidence, recent)}
@@ -181,7 +193,8 @@ export function CiteForm(props: CiteProps) {
             done={bulk ? "Add to" : "Add the citation of"}
             onReset={() => {
               props.onKeep?.(null);
-              setAdded((n) => n + 1);
+              if (props.onClose) props.onClose();
+              else setAdded((n) => n + 1);
             }}
             onDone={(values) => {
               onAdd(aspect, values);
@@ -192,18 +205,27 @@ export function CiteForm(props: CiteProps) {
                 keep({ sourceId: source, title: values.by.sourceTitle ?? hand?.title ?? values.by.label, place: values.place, excerpt: values.excerpt, note: values.note });
               }
               props.onKeep?.(null);
-              setAdded((n) => n + 1);
+              // Back to the record's cards (HSA-539): the save bar counts the new citation.
+              if (props.onClose) props.onClose();
+              else setAdded((n) => n + 1);
             }}
           />
-          {bulk ? null : (
-            <label className={CHOICE_CLASS}>
-              <input type="checkbox" className={CHOICE_INPUT_CLASS} checked={keepInHand} onChange={(e) => setKeepInHand(e.target.checked)} />
-              Keep this source in hand
-            </label>
-          )}
-          {"error" in fromDraft ? <p className={HINT_CLASS}>{fromDraft.error}</p> : null}
         </section>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * "Cite the whole …" from a ⋯ menu (HSA-501, HSA-539): the cite form of a whole record in the right
+ * panel. It opens on the whole record, with the record's other facts to choose from. The form's
+ * unsaved entries stay while it is open; Back, Cancel and an add call `onClose`.
+ */
+export function WholeCite({ onClose, ...props }: CiteProps & { onClose: () => void }) {
+  const [kept, setKept] = useState<KeptEntries | null>(null);
+  return (
+    <CitePanel kicker="Cite a record" title={`Citations of ${props.name}`} onClose={onClose}>
+      <CiteForm {...props} kept={kept} onKeep={setKept} onClose={onClose} />
+    </CitePanel>
   );
 }

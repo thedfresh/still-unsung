@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { CitePopover } from "@/components/admin/citations/cite-popover";
+import { useState } from "react";
+import { CitePanel } from "@/components/admin/citations/cite-panel";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { HINT_CLASS, LABEL_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
@@ -143,23 +143,19 @@ export function BulkCite({ keys, onClose }: { keys: readonly string[]; onClose: 
   const left = ordered.length - records.length;
   const rows = plural(records.length, "ticked row", "ticked rows");
   const label = `Cite the ${rows}`;
-  // The one cite popover (HSA-501), under the bar that opened it; Close and Escape call `onClose`.
-  const anchor = useRef<HTMLSpanElement>(null);
+  // The cite form in the right panel (HSA-539); Back, Cancel and Escape call `onClose`.
   return (
-    <>
-      <span ref={anchor} className="block h-0 w-full basis-full" />
-      <CitePopover title={label} anchor={anchor} onClose={onClose}>
-        {left > 0 ? <p className={HINT_CLASS}>{plural(left, "new row is", "new rows are")} left out. Save a new row first: a citation hangs from a saved record.</p> : null}
-        {records.length === 0 ? null : (
-          <BulkCiteForm
-            name={`the ${rows}`}
-            onAdd={(aspect, values) => {
-              bulk(`Cited ${plural(records.length, "row", "rows")}.`, (d) => citeEach(d, records, aspect, values));
-              onClose();
-            }}
-          />
-        )}
-      </CitePopover>
-    </>
+    <CitePanel kicker="Cite ticked rows" title={label} onClose={onClose}>
+      {left > 0 ? <p className={HINT_CLASS}>{plural(left, "new row is", "new rows are")} left out. Save a new row first: a citation hangs from a saved record.</p> : null}
+      {records.length === 0 ? null : (
+        <BulkCiteForm
+          name={`the ${rows}`}
+          onClose={onClose}
+          onAdd={(aspect, values) => {
+            bulk(`Cited ${plural(records.length, "row", "rows")}.`, (d) => citeEach(d, records, aspect, values));
+          }}
+        />
+      )}
+    </CitePanel>
   );
 }

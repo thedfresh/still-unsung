@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import "@/components/admin/editor-edge-mocks";
+import { edge } from "@/components/admin/editor-edge-mocks";
 import { countLine } from "@/components/admin/show-editor/show-editor-screen";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
 import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
@@ -71,6 +71,8 @@ function data(): PlaceEditData {
 const show = () => render(<PlaceEditor data={data()} recent={[]} kept={null} />);
 const spelling = (stored: string) => screen.getByRole("textbox", { name: `Spelling of the name "${stored}"` }) as HTMLInputElement;
 const rowOf = (stored: string) => spelling(stored).closest("li")!;
+/** The cite form in the right panel (HSA-539), named by the fact it cites. */
+const citePanel = () => document.querySelector<HTMLElement>("[data-cite-panel]");
 /** The names as they stand in the card, top to bottom. */
 const order = () => [...document.querySelectorAll<HTMLInputElement>('[data-section="names"] input[type="text"], [data-section="names"] input:not([type])')].map((box) => box.value);
 /** The items of a row's ⋯ menu, which is closed again afterwards. */
@@ -134,11 +136,47 @@ describe("the names of a place", () => {
     expect(countLine()).toBe("No unsaved changes");
   });
 
-  it("opens the cite form of a name from Cite this row in the ⋯ menu", () => {
+  it("opens the cite form of a name from Cite this row in the panel, in place of the cards, and Back brings them back (HSA-539)", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: 'More for the name "Invented Arena"' }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Cite this row" }));
-    expect(screen.getByRole("dialog", { name: /^Cite .*Invented Arena"$/ })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(citePanel()!).toBeTruthy();
+    // The panel's cards and its save bar are gone; the list card stays.
+    expect(screen.queryByRole("heading", { name: "Names, in the order they show" })).toBeNull();
+    expect(document.querySelector("[data-cite-panel]")?.closest("[hidden]")).toBeNull();
+    expect(document.querySelector("[data-citing-hides]")?.hasAttribute("hidden")).toBe(true);
+    expect(screen.getByRole("region", { name: /^Place · .*: Invented Dome$/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to the place" }));
+    expect(citePanel()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Names, in the order they show" })).toBeTruthy();
+    expect(countLine()).toBe("No unsaved changes");
+  });
+
+  it("adds a citation from the panel as one unsaved change, and Cancel adds none (HSA-539)", async () => {
+    edge.search.mockResolvedValue({ ok: true, data: [{ id: 4, label: "Invented Notebook", hint: null }] } as never);
+    show();
+    const cite = () => {
+      fireEvent.click(screen.getByRole("button", { name: 'More for the name "Invented Arena"' }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Cite this row" }));
+    };
+    cite();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel the new citation of / }));
+    expect(screen.getByRole("heading", { name: "Names, in the order they show" })).toBeTruthy();
+    expect(countLine()).toBe("No unsaved changes");
+    cite();
+    const form = citePanel()!;
+    expect(within(form).getByText("The citation joins the place's unsaved changes")).toBeTruthy();
+    // The form moves the focus to its heading a frame after it opens; wait for that, as a person does.
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+    fireEvent.click(within(form).getByRole("button", { name: "Find source" }));
+    fireEvent.change(within(form).getByRole("combobox", { name: "Search source by name" }), { target: { value: "Invented" } });
+    fireEvent.click(await within(form).findByRole("option", { name: /Invented Notebook/ }));
+    fireEvent.click(within(form).getByRole("button", { name: /^Add the citation of / }));
+    expect(citePanel()).toBeNull();
+    expect(screen.getByRole("heading", { name: "Names, in the order they show" })).toBeTruthy();
+    expect(countLine()).toBe("1 unsaved change");
+    edge.search.mockReset().mockResolvedValue({ ok: true, data: [] });
   });
 
   it("adds a new name at the end, called the new name; two new names get a word that tells them apart", () => {

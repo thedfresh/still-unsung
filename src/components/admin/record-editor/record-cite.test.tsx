@@ -43,7 +43,7 @@ function Harness({ initial = [] }: { initial?: PanelCitation[] }) {
   );
 }
 
-/** The mark opens the one cite form in its popover. */
+/** The mark opens the one cite form; off a record screen it stays in the flow (HSA-539). */
 function openMark() {
   fireEvent.click(screen.getByRole("button", { name: /^Cite(d \d+:)? the whole of this record$/ }));
 }
@@ -81,7 +81,7 @@ describe("a citation on a record", () => {
   it("finds a recording by the date of its show, not by a typed number", async () => {
     render(<Harness />);
     openMark();
-    fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A recording" }));
     expect(screen.queryByRole("combobox", { name: "Recording of this show" })).toBeNull();
     // The popover moves the focus to itself a frame after it opens; wait for that, as a person does.
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
@@ -97,7 +97,7 @@ describe("a citation on a record", () => {
   it("does not search for a recording until the text is a date", async () => {
     render(<Harness />);
     openMark();
-    fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A recording" }));
     fireEvent.click(screen.getByRole("button", { name: "Find recording" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Search recording by show date" }), { target: { value: "Winterland" } });
     expect(searchRecordingsAction).not.toHaveBeenCalled();

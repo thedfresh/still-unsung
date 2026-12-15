@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { BOX_TOP_CLASS, CloseButton } from "@/components/admin/ui/close-button";
-import { CiteForm, type CiteProps } from "@/components/admin/citations/cite-form";
+import { escapeCloses } from "@/components/admin/ui/escape-closes";
+import { CiteForm, WholeCite, type CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark, type CiteMarkHandle } from "@/components/admin/citations/cite-mark";
-import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
 import { CITED_FACTS, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
 import { newPersonNamed } from "@/lib/people/new-person";
 import { newSourceNamed } from "@/lib/sources/new-source";
@@ -37,13 +37,12 @@ export function Cite({ recordKey, name, aspect, context, handle }: { recordKey: 
 }
 
 /**
- * "Cite the whole …" from a ⋯ menu (HSA-355, HSA-501): the cite form of a row, a set or the show,
- * in the one cite popover, under the place where the row draws it. It opens on the whole record
- * (the first aspect, null), with the record's other facts to choose from. Opening moves the focus
- * into it; Close and Escape call `onClose`.
+ * "Cite the whole …" from a ⋯ menu (HSA-355, HSA-539): the cite form of a row, a set or the show,
+ * in the right panel. It opens on the whole record (the first aspect, null), with the record's
+ * other facts to choose from. Back, Cancel, an add and Escape call `onClose`.
  */
 export function RecordCite({ recordKey, name, aspects, onClose }: { recordKey: string; name: string; aspects: readonly (string | null)[]; onClose: () => void }) {
-  return <WholeCitePopover {...useCite(recordKey, name)} aspects={aspects} title={`Citations of ${name}`} onClose={onClose} />;
+  return <WholeCite {...useCite(recordKey, name)} aspects={aspects} onClose={onClose} />;
 }
 
 /**
@@ -53,13 +52,8 @@ export function RecordCite({ recordKey, name, aspects, onClose }: { recordKey: s
 export function FlowPanel({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
   const section = useRef<HTMLElement>(null);
   useEffect(() => section.current?.focus(), []);
-  const onKey = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    onClose();
-  };
   return (
-    <section ref={section} tabIndex={-1} onKeyDown={onKey} aria-label={label} className={`${BOX_TOP_CLASS} flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal`}>
+    <section ref={section} tabIndex={-1} onKeyDown={escapeCloses(onClose)} aria-label={label} className={`${BOX_TOP_CLASS} flex w-full basis-full flex-col gap-3 rounded-card border-2 border-ink bg-paper p-3 text-base font-normal`}>
       <CloseButton title={label} onClose={onClose} />
       {children}
     </section>
@@ -70,7 +64,7 @@ export function FlowPanel({ label, onClose, children }: { label: string; onClose
  * "Cite ticked…" (HSA-359): the cite form once, in bulk mode. It adds the same citation, of the
  * chosen fact or of the whole row, to each ticked row through `onAdd`. `name` says which rows.
  */
-export function BulkCiteForm({ name, onAdd }: { name: string; onAdd: (aspect: string | null, values: CitationValues) => void }) {
+export function BulkCiteForm({ name, onAdd, onClose }: { name: string; onAdd: (aspect: string | null, values: CitationValues) => void; onClose: () => void }) {
   const { pending, evidence, recentEvidence, recordings, doc } = useEditor();
   const noop = () => undefined;
   return (
@@ -84,6 +78,7 @@ export function BulkCiteForm({ name, onAdd }: { name: string; onAdd: (aspect: st
       recordings={citableRecordings(recordings, doc.recordings)}
       pending={pending}
       onAdd={onAdd}
+      onClose={onClose}
       onEdit={noop}
       onRemove={noop}
     />

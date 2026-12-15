@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
+import { addCitation } from "@/lib/citations/cite";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPlaceEditData } from "@/lib/data/places/edit";
@@ -243,6 +244,20 @@ describe("the place editor", () => {
     const restored = (await getPlaceEditData(hall.id))!;
     expect(restored.draft.names[1].notes.map((n) => n.body)).toEqual(["Renamed after a sale."]);
     expect(restored.draft.names[1].citations).toHaveLength(1);
+  });
+
+  it("saves a citation that the panel's cite form added to the draft, with its details, as one change (HSA-539)", async () => {
+    const hall = await makePlace(["Invented Hall"]);
+    const source = await db.source.create({ data: { id: await entity("SOURCE"), key: "invented-poster", title: "Invented poster" } });
+    // "Add the citation" puts the citation in the draft with `addCitation`, as the form's `onAdd` does; Save sends it.
+    const values = { by: { sourceId: source.id, recordingId: null, contributorId: null, label: 'source "Invented poster"', sourceTitle: "Invented poster" }, place: "the poster", citedOn: "", excerpt: "Doors at 8", note: "a poster, not a ticket" };
+    const result = await savePlace(hall.id, (draft) => {
+      draft.citations = addCitation(draft.citations, "cite-new-1", null, values);
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const back = (await getPlaceEditData(hall.id))!;
+    expect(back.draft.citations.map((c) => [c.aspect, c.sourceId, c.place, c.excerpt, c.note])).toEqual([[null, source.id, "the poster", "Doors at 8", "a poster, not a ticket"]]);
+    expect(await db.changeset.count()).toBe(1);
   });
 
   it("switches ticked shows to another name of their place in one change, and one undo brings the old name back", async () => {
