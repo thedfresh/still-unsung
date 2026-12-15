@@ -21,14 +21,31 @@ describe("a recording's outside IDs in its Details", () => {
     expect(recordingIdFields([{ id: 9, label: "YouTube" }])).toEqual([]);
   });
 
-  it("show the first kept row of the system, or nothing", () => {
-    const p = panel([row({ key: "a", id: 1, value: "gone", removed: true }), row({ key: "b", id: 2, value: "item-16" }), row({ key: "c", id: 3, value: "item-24" })]);
+  it("show the first row of the system, or nothing when that row is removed or missing", () => {
+    const p = panel([row({ key: "b", id: 2, value: "item-16" }), row({ key: "c", id: 3, value: "item-24" })]);
     expect(recordingIdValue(p, ARCHIVE)).toBe("item-16");
+    expect(recordingIdValue(panel([row({ key: "a", id: 1, value: "gone", removed: true }), row({ key: "b", id: 2, value: "item-24" })]), ARCHIVE)).toBe("");
     expect(recordingIdValue(p, ETREE)).toBe("");
     expect(recordingIdValue(undefined, ARCHIVE)).toBe("");
   });
 
-  it("edit the shown row and leave a second row of the system as it is", () => {
+  it("stay on the same row when a field with two rows of one system is emptied and typed again", () => {
+    const two = panel([row({ key: "b", id: 2, rev: 1, value: "item-16" }), row({ key: "c", id: 3, rev: 1, value: "item-24" })]);
+    const emptied = setRecordingId(two, ARCHIVE, "", newKey);
+    expect(recordingIdValue(emptied, ARCHIVE)).toBe("");
+    expect(emptied.externalIds?.map((r) => [r.key, r.value, r.removed])).toEqual([
+      ["b", "item-16", true],
+      ["c", "item-24", false],
+    ]);
+    const retyped = setRecordingId(emptied, ARCHIVE, "item-16b", newKey);
+    expect(recordingIdValue(retyped, ARCHIVE)).toBe("item-16b");
+    expect(retyped.externalIds?.map((r) => [r.key, r.value, r.removed])).toEqual([
+      ["b", "item-16b", false],
+      ["c", "item-24", false],
+    ]);
+  });
+
+  it("edit the pinned row and leave a second row of the system as it is", () => {
     const p = setRecordingId(panel([row({ key: "b", id: 2, value: "item-16" }), row({ key: "c", id: 3, value: "item-24" })]), ARCHIVE, "item-16b", newKey);
     expect(p.externalIds?.map((r) => [r.key, r.value, r.removed])).toEqual([
       ["b", "item-16b", false],

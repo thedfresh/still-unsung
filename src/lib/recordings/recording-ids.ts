@@ -18,29 +18,30 @@ export function recordingIdFields(systems: readonly Choice[]): Array<{ label: st
   });
 }
 
-/** The row a field shows: the first kept row of the system, else null. A second row (a 24-bit copy) stays in the panel's list. */
-const shownRow = (panel: DraftPanel, linkSystemId: number): ExternalIdRow | undefined => (panel.externalIds ?? []).find((row) => row.linkSystemId === linkSystemId && !row.removed);
+/**
+ * The row a field is pinned to: the first row of the system in the list, removed or not. A second
+ * row (a 24-bit copy) stays in the panel's list. Removed rows count, so emptying the field and
+ * typing again act on the same row. The field never moves to the second row.
+ */
+const pinnedRow = (panel: DraftPanel, linkSystemId: number): ExternalIdRow | undefined => (panel.externalIds ?? []).find((row) => row.linkSystemId === linkSystemId);
 
-/** The value a field shows: its row's value, or "" when the recording has none. */
+/** The value a field shows: its row's value, or "" when the row is removed or the recording has none. */
 export function recordingIdValue(panel: DraftPanel | undefined, linkSystemId: number): string {
-  return panel ? (shownRow(panel, linkSystemId)?.value ?? "") : "";
+  const pinned = panel ? pinnedRow(panel, linkSystemId) : undefined;
+  return pinned && !pinned.removed ? pinned.value : "";
 }
 
 /**
- * The panel after a field is typed in. A value patches the shown row; with no row it takes back a
- * removed stored row of the system, or adds a new row. An empty field removes the row: a new row
- * leaves the list, a stored row is marked for deletion. `newKey` makes the key of a new row.
+ * The panel after a field is typed in. A value patches the pinned row and takes it back if it was
+ * removed; with no row it adds a new row. An empty field removes the pinned row: a new row leaves
+ * the list, a stored row is marked for deletion. `newKey` makes the key of a new row.
  */
 export function setRecordingId(panel: DraftPanel, linkSystemId: number, value: string, newKey: () => string): DraftPanel {
   const rows = panel.externalIds ?? [];
-  const shown = shownRow(panel, linkSystemId);
+  const pinned = pinnedRow(panel, linkSystemId);
   const empty = value.trim() === "";
-  if (shown) {
-    if (!empty) return { ...panel, externalIds: rows.map((row) => (row.key === shown.key ? { ...row, value } : row)) };
-    return { ...panel, externalIds: shown.id === null ? rows.filter((row) => row.key !== shown.key) : rows.map((row) => (row.key === shown.key ? { ...row, removed: true } : row)) };
-  }
-  if (empty) return panel;
-  const removed = rows.find((row) => row.linkSystemId === linkSystemId && row.removed);
-  if (removed) return { ...panel, externalIds: rows.map((row) => (row.key === removed.key ? { ...row, value, removed: false } : row)) };
-  return { ...panel, externalIds: [...rows, { key: newKey(), id: null, rev: 0, linkSystemId, value, removed: false }] };
+  if (!pinned) return empty ? panel : { ...panel, externalIds: [...rows, { key: newKey(), id: null, rev: 0, linkSystemId, value, removed: false }] };
+  if (!empty) return { ...panel, externalIds: rows.map((row) => (row.key === pinned.key ? { ...row, value, removed: false } : row)) };
+  if (pinned.id === null) return { ...panel, externalIds: rows.filter((row) => row.key !== pinned.key) };
+  return { ...panel, externalIds: rows.map((row) => (row.key === pinned.key ? { ...row, removed: true } : row)) };
 }
