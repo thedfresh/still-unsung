@@ -2,7 +2,8 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
-import { BUTTON } from "@/components/ui/styles";
+import Link from "next/link";
+import { BUTTON, LINK } from "@/components/ui/styles";
 
 /** How long a list's search box waits after the last key before it filters. */
 export const LIVE_WAIT_MS = 300;
@@ -85,6 +86,8 @@ function plainHref(path: string, data: FormData, form: HTMLFormElement): string 
  */
 export function LiveForm({ action, label, submit, className, children }: { action: string; label: string; submit: string; className?: string; children: ReactNode }) {
   const live = useLiveForm((data, form) => plainHref(action, data, form));
+  // Any field in the address means a filter is on: "Reset all filters" goes to the plain list.
+  const filtered = useSearchParams().size > 0;
   return (
     <form
       key={live.key}
@@ -98,6 +101,11 @@ export function LiveForm({ action, label, submit, className, children }: { actio
       onSubmit={live.onSubmit}
     >
       {children}
+      {filtered && (
+        <Link href={action} scroll={false} className={`${LINK} self-start py-2 text-small sm:self-end`}>
+          Reset all filters
+        </Link>
+      )}
       <noscript>
         <button type="submit" className={BUTTON}>
           {submit}
