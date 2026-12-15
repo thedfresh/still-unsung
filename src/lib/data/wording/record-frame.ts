@@ -4,6 +4,7 @@
  */
 
 import { monthDayWords } from "./dates";
+import { joinWords } from "./shows";
 
 const showsText =(count: number) => `${count} ${count === 1 ? "show" : "shows"}`;
 
@@ -26,7 +27,20 @@ export function rowInSetWords(number: string, workLabel: string | null, setNumbe
   return workLabel ? `"${workLabel}" (set ${setNumber})` : `row ${number} of set ${setNumber}`;
 }
 
-/** A work's pill: the shows with a segment of it, public or not. */
+/**
+ * The kind line of a song's list card (HSA-535): "Song · by Robert Hunter". The names are the
+ * whole work's credits, each once: the attributed ones, else the ones as credited. A traditional
+ * work reads "Song · traditional"; a work with no credit reads its kind alone.
+ */
+export function workKindLine(kind: string | undefined, credits: ReadonlyArray<{ name: string; kind: string }>, traditional: boolean): string {
+  const head = kind ?? "Work";
+  if (traditional) return `${head} · traditional`;
+  const attributed = credits.filter((credit) => credit.kind === "ATTRIBUTED");
+  const names = [...new Set((attributed.length > 0 ? attributed : credits).map((credit) => credit.name).filter(Boolean))];
+  return names.length > 0 ? `${head} · by ${joinWords(names)}` : head;
+}
+
+/** A work's pill: the shows that played it, by the song list's rule. */
 export const playedAtWords = (count: number): string => `Played at ${showsText(count)}`;
 
 /** A person's pill: the shows where the lineup rules put the person on stage. */

@@ -6,6 +6,7 @@ import type { FieldInfo } from "@/lib/content-model-types";
 import { isMergeable } from "@/lib/compound/kinds";
 import { isTrimmedText } from "@/lib/records/stored-text";
 import { AppError } from "@/lib/errors";
+import { zoteroKeyProblem } from "@/lib/data/rules/record-rules";
 
 /**
  * Validation for edits to content records. It is built from the Prisma schema, so every content
@@ -233,10 +234,15 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
     if (forbidden.length > 0) {
       for (const name of forbidden) {
         const owner =
-          type === "Show" ? "Only the legacy import sets it." : type === "Segment" ? "A segment cannot be nested." : "Only the admin and the Zotero sync set it.";
+          type === "Show" ? "Only the legacy import sets it." : type === "Segment" ? "A segment cannot be nested." : "Only the Zotero sync sets it.";
         problems[`${prefix}.fields.${name}`] = [`The tools never set ${type}.${name}. ${owner}`];
       }
       return;
+    }
+    // Item 184: an agent may set a source's Zotero key. The server checks the form, not Zotero.
+    if (type === "Source" && Object.hasOwn(sent, "zoteroKey")) {
+      const form = zoteroKeyProblem(sent.zoteroKey);
+      if (form) return void (problems[`${prefix}.fields.zoteroKey`] = [form]);
     }
     // Rule 8: a slug follows its rule. Only an update of a work, person, place, band or source may
     // type one (item 175); a show's slug and a new record's slug are never typed.

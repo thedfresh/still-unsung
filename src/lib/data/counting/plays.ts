@@ -4,7 +4,7 @@ import { isBustout, longestGap, markPlays, type LongestGap, type PlayMark } from
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
-import type { ShowRule } from "./shows";
+import type { ShowRule, ShowSpan } from "./shows";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
 import { atUncountedShowWhere, countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
@@ -317,10 +317,28 @@ async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): P
   return out;
 }
 
+/** Why the song's "Played at N shows" leaves a row of its performance list out (HSA-535). */
+export type PerformanceTag = "private" | "fragment" | "not counted";
+
 /**
- * How many shows have a segment of the work, public or not (the `every` rule): the admin record
- * header's "Played at N shows" (HSA-437). A show counts once, however many segments.
+ * The tag of a row of a song's performance list (HSA-535). The header counts shows by the rule of
+ * `workShowSpan`; the list holds every segment. `counts` is true for the one row that brings its
+ * show into the count. A row left out is "private" at a show readers do not see, "fragment" for a
+ * fragment, else "not counted" (a second play at one show, a soundcheck, a studio session).
  */
-export async function workShowCount(db: PrismaClient, workId: number): Promise<number> {
-  return db.show.count({ where: { sets: { some: { segments: { some: { workId } } } } } });
+export function performanceTag(row: { counts: boolean; publicShow: boolean; extent: string }): PerformanceTag | null {
+  if (row.counts) return null;
+  if (!row.publicShow) return "private";
+  return row.extent === "FRAGMENT" ? "fragment" : "not counted";
+}
+
+/**
+ * The song screen's "Played at N shows · first–last" (HSA-535): the shows of the work's own page,
+ * the same rule as the song list's Shows column (`workPageSummaries`), with the years of the first
+ * and last of them that have a year. One query and the show index.
+ */
+export async function workShowSpan(db: PrismaClient, workId: number): Promise<ShowSpan> {
+  const [index, sets] = await Promise.all([showIndex(db), db.set.findMany({ where: { segments: { some: allOf(countedPlayWhere({ anyKind: true }), { workId }) } }, select: { showId: true } })]);
+  const showIds = new Set(sets.map((set) => set.showId));
+  return { shows: showIds.size, ...index.yearSpan(showIds) };
 }

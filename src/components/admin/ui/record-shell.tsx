@@ -39,6 +39,11 @@ export interface ShellList {
   aboutSelected: boolean;
   /** The screen's own list, under the About row. Empty until a later ticket gives the screen one. */
   children?: ReactNode;
+  /**
+   * The record's own save bar, at the list card's foot, while a row's panel takes the panel and
+   * the record has unsaved changes (a song with a performance open, HSA-535).
+   */
+  foot?: ReactNode;
   /** The list card's width class. Default 440 px; 400 px for people, bands and places. */
   width?: "narrow" | "wide";
 }
@@ -52,6 +57,8 @@ export interface ShellPanel {
   steps?: RecordSteps | null;
   /** Controls between the name and the links: the Work / Lyrics switch. */
   tools?: ReactNode;
+  /** One line under the name: a performance's date and place, with "open the show" (HSA-535). */
+  line?: ReactNode;
   menu?: RecordMenu | null;
   /** The cards of the panel, on the panel ground. */
   children: ReactNode;
@@ -74,7 +81,7 @@ export const PANEL_BODY_ID = "record-panel-body";
  * the panel ground, and the save bar as its foot. The body scrolls; the header and the foot stay.
  * Under 900 px the two cards stack and the page scrolls.
  */
-export function RecordShell({ list, panel }: { list: ShellList; panel: ShellPanel }) {
+export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel: ShellPanel; ownPanel?: ReactNode }) {
   const tone = toneClasses(list.tone);
   return (
     <div data-record-shell className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 split:flex-row split:gap-3 split:overflow-hidden split:p-0">
@@ -89,32 +96,45 @@ export function RecordShell({ list, panel }: { list: ShellList; panel: ShellPane
           <AboutRow list={list} />
           {list.children}
         </div>
+        {list.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-4 py-2">{list.foot}</div> : null}
       </section>
-      <section id="record-panel" aria-labelledby="record-panel-name" className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-admin-card bg-editing shadow-soft">
-        <div data-record-header className="flex flex-col gap-0.5 border-b border-hairline px-5 pb-3 pt-3">
-          <p className="text-small text-ground-muted">{panel.context}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 id="record-panel-name" className="min-w-20 flex-1 truncate text-2xl font-bold text-ink" title={panel.name}>
-              {panel.editing === false ? null : <span className="sr-only">Edit </span>}
-              {panel.name}
-            </h1>
-            {panel.tools}
-            {/* The note that the links wait wraps under them, so a narrow panel never scrolls sideways. */}
-            {panel.steps ? (
-              <div className="min-w-0 max-w-full">
-                <NeighbourLinks label={panel.steps.label} noun={panel.steps.noun} previous={panel.steps.previous} next={panel.steps.next} waits={panel.steps.waits ?? null} hover={panel.steps.hover} onLeave={panel.steps.onLeave} wordClass="split:max-xl:hidden" />
-              </div>
-            ) : null}
-            {panel.menu ? <PanelMenu menu={panel.menu} /> : null}
-          </div>
-        </div>
-        <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
-          {panel.children}
-        </div>
-        {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
-        {panel.overlay}
-      </section>
+      {/* A row of the list may bring a panel of its own: a song's performance opens the show's segment panel (HSA-535). */}
+      {ownPanel ?? <ShellPanelSection panel={panel} />}
     </div>
+  );
+}
+
+/**
+ * The detail panel of the record shell: the header, the cards on the panel ground, and the foot.
+ * A panel that brings its own draft (a song's performance, HSA-535) draws itself with it.
+ */
+export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
+  return (
+    <section id="record-panel" aria-labelledby="record-panel-name" className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-admin-card bg-editing shadow-soft">
+      <div data-record-header className="flex flex-col gap-0.5 border-b border-hairline px-5 pb-3 pt-3">
+        <p className="text-small text-ground-muted">{panel.context}</p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 id="record-panel-name" className="min-w-20 flex-1 truncate text-2xl font-bold text-ink" title={panel.name}>
+            {panel.editing === false ? null : <span className="sr-only">Edit </span>}
+            {panel.name}
+          </h1>
+          {panel.tools}
+          {/* The note that the links wait wraps under them, so a narrow panel never scrolls sideways. */}
+          {panel.steps ? (
+            <div className="min-w-0 max-w-full">
+              <NeighbourLinks label={panel.steps.label} noun={panel.steps.noun} previous={panel.steps.previous} next={panel.steps.next} waits={panel.steps.waits ?? null} hover={panel.steps.hover} onLeave={panel.steps.onLeave} wordClass="split:max-xl:hidden" />
+            </div>
+          ) : null}
+          {panel.menu ? <PanelMenu menu={panel.menu} /> : null}
+        </div>
+        {panel.line ? <div className="text-small text-ground-muted">{panel.line}</div> : null}
+      </div>
+      <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
+        {panel.children}
+      </div>
+      {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
+      {panel.overlay}
+    </section>
   );
 }
 
@@ -150,6 +170,14 @@ function PanelMenu({ menu }: { menu: RecordMenu }) {
 /** The grid of a panel's cards: one column, and two where the panel has room. A `wide` card takes both. */
 export function CardGrid({ children }: { children: ReactNode }) {
   return <div className="grid min-w-0 grid-cols-1 items-start gap-3 @3xl:grid-cols-2">{children}</div>;
+}
+
+/**
+ * Small cards side by side under a large one (HSA-536: Names, Notes and Sources under the page
+ * text): three columns where the panel has room, one under that. It takes the grid's whole width.
+ */
+export function CardRow({ children }: { children: ReactNode }) {
+  return <div className="grid min-w-0 grid-cols-1 items-start gap-3 @3xl:col-span-2 @2xl:grid-cols-3">{children}</div>;
 }
 
 interface CardProps {

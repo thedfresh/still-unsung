@@ -12,6 +12,9 @@ import { sortByName } from "@/lib/order/names";
 import { publicHref, showsListHref } from "@/lib/record-links";
 import { citationRows, dateTextOf, storedRow } from "@/lib/records/panel-rows";
 import { bandChecks } from "./checks";
+import { bandRoleGroups } from "@/lib/data/people/role-groups";
+import { hasPageText } from "@/lib/data/text/page-text";
+import { bandKindLine, roleLine } from "@/lib/people/role-groups";
 
 /**
  * Everything the band editor shows, with the `rev` of each row it may change. A fixed number of
@@ -51,7 +54,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
   const band = await readBand(db, id);
   if (!band) return null;
   const memberIds = band.members.map((m) => m.id);
-  const [panel, instruments, citations, defaults, hunter, shows, counts] = await Promise.all([
+  const [panel, instruments, citations, defaults, hunter, shows, counts, groups] = await Promise.all([
     readPanel(db, id, "band"),
     instrumentChoices(db),
     // A member is its own record: its citations hang from its own entity.
@@ -62,7 +65,10 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     db.show.findMany({ where: { bandId: id }, select: SHOW_ORDER_SELECT }),
     // The counting module's show counts.
     showsByBand(db, "every"),
+    // The list card's groups: the band's shows on the bands list's rule, then where else it appears (HSA-536).
+    bandRoleGroups(db, id),
   ]);
+  const roleGroups = groups ?? [];
   const cites = new Map<number, MemberCitations>();
   for (const c of citations) cites.set(c.entityId, [...(cites.get(c.entityId) ?? []), c]);
   const personInstruments: Record<number, number[]> = {};
@@ -92,6 +98,11 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     worksWrittenFor: sortByName(band.worksFor, (w) => w.title).map((w) => w.title),
     personInstruments,
     hunterId,
+    roles: {
+      kind: bandKindLine(band.isHunterBand),
+      line: roleLine(roleGroups.find((group) => group.key === "shows") ?? null, hasPageText(band.entity.pageText)),
+      groups: roleGroups,
+    },
     shows: shows.map((s) => ({ id: s.id, dateYear: s.dateYear, dateMonth: s.dateMonth, dateDay: s.dateDay })),
     ...checks,
   };

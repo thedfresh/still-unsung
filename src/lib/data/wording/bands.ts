@@ -14,6 +14,27 @@ export function outsideMembersWords(count: number): string {
   return `${count} ${showsWord(count)} of the band ${count === 1 ? "is" : "are"} outside every member's dates.`;
 }
 
+/** What a member is called in its row and its fields' labels (HSA-536): the person's name, never "member 1". */
+export function memberName(personLabel: string): string {
+  return personLabel.trim() === "" ? "the new member" : personLabel.trim();
+}
+
+/** The years a member was in the band, from the typed years: "1977–1978", "from 1977", "to 1978", "dates not known". */
+export function memberYearsWords(year: string, endYear: string): string {
+  const from = year.trim();
+  const to = endYear.trim();
+  if (from !== "" && to !== "") return from === to ? from : `${from}–${to}`;
+  if (from !== "") return `from ${from}`;
+  if (to !== "") return `to ${to}`;
+  return "dates not known";
+}
+
+/** A closed member's line (HSA-536): "Robert Hunter · vocals, guitar · 1977–1978 · sings". */
+export function memberLineWords(row: { personLabel: string; instruments: readonly string[]; year: string; endYear: string; sings: boolean }): string {
+  const parts = [memberName(row.personLabel), row.instruments.join(", "), memberYearsWords(row.year, row.endYear), row.sings ? "sings" : ""];
+  return parts.filter((part) => part !== "").join(" · ");
+}
+
 /** The check line for a member with no dates. */
 export function undatedMemberWords(name: string): string {
   return `${name} has no dates: the person counts as a member of every show.`;

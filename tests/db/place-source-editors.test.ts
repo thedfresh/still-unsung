@@ -8,6 +8,9 @@ import { getPlaceEditData } from "@/lib/data/places/edit";
 import { indexSteps } from "@/lib/data/index-steps";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { switchShowNames } from "@/lib/data/places/switch-name";
+import { tree } from "@/lib/data/places/tree";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { moveKept } from "@/lib/order/move-item";
 import { buildActionEdits } from "@/lib/data/compound/actions";
 import { createContentMcpServer } from "@/lib/mcp/server";
 import { getSourceEditData } from "@/lib/data/sources/edit";
@@ -187,6 +190,23 @@ describe("the place editor", () => {
     expect(back.name).toBe("Invented Hall Annex");
     expect((await undoAsAdmin(admin, result.changesetId)).status).toBe("undone");
     expect((await getPlaceEditData(hall.id))!.draft.names.map((n) => n.name)).toEqual(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]);
+  });
+
+  // HSA-537: one ↑ in the Names card is one moved row; the save writes the new order, and the name
+  // the site shows is the one the order rule picks from it.
+  it("saves an order moved with ↑, and the public name follows the order rule", async () => {
+    const hall = await makePlace(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]);
+    const publicName = async () => (await tree(db)).byId.get(hall.id)?.name;
+    expect(await publicName()).toBe(shownPlaceName(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]));
+    const result = await savePlace(hall.id, (draft) => {
+      // ↑ on the last name: the move the card makes.
+      draft.names = moveKept(draft.names, 2, 1);
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const order = (await getPlaceEditData(hall.id))!.draft.names.map((n) => n.name);
+    expect(order).toEqual(["Invented Hall", "Invented Hall Last", "Invented Hall Annex"]);
+    expect(await publicName()).toBe(shownPlaceName(order));
+    expect(await publicName()).toBe("Invented Hall Annex");
   });
 
   it("derives the first and last year of each name from the shows", async () => {

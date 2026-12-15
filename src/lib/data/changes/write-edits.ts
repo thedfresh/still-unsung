@@ -18,7 +18,7 @@ import { withoutOldBreaks } from "@/lib/data/changes/old-breaks";
 import { databaseWords } from "@/lib/data/rules/database-words";
 import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
 import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
-import { linkedCreatorRefusal, linkedSourceRefusal } from "@/lib/data/rules/record-rules";
+import { linkedCreatorRefusal, linkedSourceRefusal, zoteroKeyTakenRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
 import { HUNTER_DELETE_WORDS, HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
@@ -147,7 +147,7 @@ function checkHunterKey(index: number, before: Row | null, values: Record<string
 }
 
 async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>, same: SameCall): Promise<AppliedItem> {
-  const linked = await linkedCreatorRefusal(tx, edit.type, [values], same.restoredSources);
+  const linked = (await zoteroKeyTakenRefusal(tx, edit.type, undefined, values)) ?? (await linkedCreatorRefusal(tx, edit.type, [values], same.restoredSources));
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   const info = modelInfo(edit.type);
   const entityFlag = usesEntityPublicFlag(edit.type);
@@ -179,7 +179,7 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
 async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
-  const linked = linkedSourceRefusal(edit.type, before, values) ?? (await linkedCreatorRefusal(tx, edit.type, [before, values]));
+  const linked = linkedSourceRefusal(edit.type, before, values) ?? (await zoteroKeyTakenRefusal(tx, edit.type, id, values)) ?? (await linkedCreatorRefusal(tx, edit.type, [before, values]));
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   if (edit.type === "Person") checkHunterKey(index, before, values);
   const entityFlag = usesEntityPublicFlag(edit.type);

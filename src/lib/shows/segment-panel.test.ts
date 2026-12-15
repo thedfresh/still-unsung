@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { draftOfData } from "./draft";
 import { patchValues } from "./draft-details";
 import type { EditSegment, ShowEditData } from "./edit-types";
-import { LAST_ROW, lastRowHref, openingPanelRow, panelRowKeys, panelSteps, panelWhereWords, segueTarget, stepWorkOf, sungByWords } from "./segment-panel";
+import { LAST_ROW, lastRowHref, openingPanelRow, openSongPerformance, panelRowKeys, panelSteps, panelWhereWords, segueTarget, songPerformanceWords, stepWorkOf, sungByWords } from "./segment-panel";
 import { chipsOf, rowTags } from "./setlist-row";
 import { editSegmentDetails, editShowExtras } from "./test-objects";
 
@@ -100,5 +100,32 @@ describe("a row's tags (HSA-503)", () => {
 
   it("gives a plain row no tag", () => {
     expect(rowTags(doc.sets[0].segments[1])).toEqual([]);
+  });
+});
+
+describe("a performance open in its song's panel (HSA-535)", () => {
+  const list = [1, 2, 3].map((n) => ({ segmentId: 40 + n, date: `1978-03-0${n}`, place: n === 2 ? "" : "Test Hall" }));
+  const href = (id: number) => `/admin/works/5?play=${id}`;
+
+  it("knows its place in the list and the performances before and after it", () => {
+    expect(openSongPerformance(list, 42, href)).toEqual({
+      performance: list[1],
+      position: 2,
+      count: 3,
+      earlier: { href: "/admin/works/5?play=41", label: "1978-03-01 · Test Hall" },
+      later: { href: "/admin/works/5?play=43", label: "1978-03-03 · Test Hall" },
+    });
+    expect(openSongPerformance(list, 41, href)).toMatchObject({ position: 1, earlier: null, later: { label: "1978-03-02" } });
+    expect(openSongPerformance(list, 43, href)?.later).toBeNull();
+  });
+
+  it("opens nothing for no performance, or one not in the list", () => {
+    expect(openSongPerformance(list, null, href)).toBeNull();
+    expect(openSongPerformance(list, 99, href)).toBeNull();
+  });
+
+  it("says where it is, with its band", () => {
+    expect(songPerformanceWords(6, 9, "Comfort")).toBe("Performance 6 of 9 · Comfort");
+    expect(songPerformanceWords(1, 1, null)).toBe("Performance 1 of 1");
   });
 });

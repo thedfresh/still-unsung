@@ -15,7 +15,8 @@ import { buildChanges } from "@/lib/shows/draft-changes";
 import { patchValues } from "@/lib/shows/draft-details";
 import { placeSwitches, setPlaceState } from "@/lib/shows/draft-words-switch";
 import { resetDatabase } from "../support/reset-database";
-import { addSegment, addSet, addShow, entity } from "../support/show-builder";
+import { addSegment, addSet, addShow } from "../support/show-builder";
+import { wordsVersionWork } from "../support/words-version-work";
 
 // HSA-534: the words-sung switch of the segment panel. Each state saves through the shared save and
 // reads back as item 190 says: Sung is a portion entry, Not heard an entry marked `notHeard`, Not
@@ -30,15 +31,7 @@ const asAdmin = async (roles: readonly Role[]) => {
 };
 
 /** A work whose standard version sings verse 1, the chorus and verse 2. */
-async function lyricWork() {
-  const id = (await db.work.create({ data: { id: await entity("WORK"), title: "Invented Words Song", workKindId: (await db.workKind.findFirstOrThrow()).id } })).id;
-  const version = (await db.version.create({ data: { id: await entity("VERSION"), workId: id, name: "Standard version" } })).id;
-  await db.work.update({ where: { id }, data: { displayVersionId: version } });
-  const passage = async (label: string, role: "VERSE" | "CHORUS") => (await db.passage.create({ data: { id: await entity("PASSAGE"), workId: id, label, role } })).id;
-  const passages = [await passage("Verse 1", "VERSE"), await passage("Chorus", "CHORUS"), await passage("Verse 2", "VERSE")];
-  for (const [i, passageId] of passages.entries()) await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: version, position: i + 1, passageId, wording: `invented line ${i + 1}` } });
-  return { id, version, passages };
-}
+const lyricWork = () => wordsVersionWork(db, "Invented Words Song");
 
 beforeEach(async () => {
   await resetDatabase(db);

@@ -82,6 +82,32 @@ export function panelWhereWords(steps: Pick<PanelSteps, "position" | "count">, s
   return ofSong ? `Performance ${steps.position} of ${steps.count} in this show · ${set}` : `Segment ${steps.position} of ${steps.count} · ${set}`;
 }
 
+/** A performance open in its song's panel (HSA-535): the row, where it is in the list, and the performances before and after it. */
+export interface OpenSongPerformance<P> {
+  performance: P;
+  /** From 1. */
+  position: number;
+  count: number;
+  earlier: { href: string; label: string } | null;
+  later: { href: string; label: string } | null;
+}
+
+/**
+ * The performance `segmentId` of a song's list, with its place in the list and its neighbours'
+ * addresses on the song's page (`hrefOf`); null when the list has no such performance.
+ */
+export function openSongPerformance<P extends { segmentId: number; date: string; place: string }>(list: readonly P[], segmentId: number | null, hrefOf: (segmentId: number) => string): OpenSongPerformance<P> | null {
+  const at = segmentId === null ? -1 : list.findIndex((one) => one.segmentId === segmentId);
+  if (at < 0) return null;
+  const step = (one: P | undefined) => (one ? { href: hrefOf(one.segmentId), label: [one.date, one.place].filter(Boolean).join(" · ") } : null);
+  return { performance: list[at], position: at + 1, count: list.length, earlier: step(list[at - 1]), later: step(list[at + 1]) };
+}
+
+/** The context line of a performance opened from its song's list (HSA-535): "Performance 6 of 9 · Comfort". */
+export function songPerformanceWords(position: number, count: number, band: string | null): string {
+  return [`Performance ${position} of ${count}`, band].filter(Boolean).join(" · ");
+}
+
 /** The row the open row runs into (its segue): the next live row of the show; null when it stops, or is the last. */
 export function segueTarget(doc: DraftDoc, segment: DraftSegment): DraftSegment | null {
   if (!segment.values.joinsNext) return null;

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import "@/components/admin/editor-edge-mocks";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
@@ -21,6 +21,23 @@ function data(linked: boolean): SourceEditData {
     kindChoices: [],
     newWorkKindId: 1,
     citedBy: [],
+    card: {
+      kind: linked ? "Source · notebook · Zotero" : "Source · notebook",
+      line: "Cited for 3 facts · no text yet",
+      groups: [
+        {
+          key: "show",
+          title: "Shows",
+          count: 2,
+          listed: 2,
+          rows: [
+            { key: "fact-1", label: "1978-03-17 Invented Hall", detail: "the date", href: "/admin/shows/7" },
+            { key: "fact-2", label: "1979-01-02 Invented Barn", detail: "the whole record", href: "/admin/shows/8" },
+          ],
+        },
+        { key: "work", title: "Songs", count: 1, listed: 1, rows: [{ key: "fact-3", label: 'Song "Invented Song"', detail: "the credit", href: "/admin/works/9" }] },
+      ],
+    },
     linkSystems: [],
     referenceKinds: [],
     aspects: [],
@@ -97,6 +114,47 @@ describe("a source with no Zotero record", () => {
     fireEvent.click(screen.getByRole("button", { name: "Move down creator 1" }));
     expect((screen.getByRole("textbox", { name: "Name of creator 1" }) as HTMLInputElement).value).toBe("Invented Editor");
     expect((screen.getByRole("textbox", { name: "Name of creator 2" }) as HTMLInputElement).value).toBe("Invented Author");
+  });
+});
+
+// HSA-537: the list card lists the facts the source supports, by record kind; the panel keeps every field.
+describe("a source's list card", () => {
+  it("reads the kind line and the cited line, and lists the facts by record kind, each a link to its record", () => {
+    show(false);
+    const card = screen.getByRole("region", { name: "Source · notebook: Invented Notebook" });
+    expect(within(card).getByText("Cited for 3 facts · no text yet")).toBeTruthy();
+    const strips = [...card.querySelectorAll("[data-role-group]")].map((group) => [group.querySelector("h2")?.textContent, group.querySelector("[data-role-count]")?.textContent]);
+    expect(strips).toEqual([
+      ["Shows", "2"],
+      ["Songs", "1"],
+    ]);
+    const shows = within(within(card).getByRole("list", { name: "Shows" })).getAllByRole("link");
+    expect(shows.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([
+      ["1978-03-17 Invented Hallthe date", "/admin/shows/7"],
+      ["1979-01-02 Invented Barnthe whole record", "/admin/shows/8"],
+    ]);
+    expect(within(within(card).getByRole("list", { name: "Songs" })).getByRole("link").getAttribute("href")).toBe("/admin/works/9");
+  });
+});
+
+describe("the source's panel", () => {
+  it("holds the facts, creators, contents, rights, then the private text as the largest card, page text, notes and sources", () => {
+    show(false);
+    const cards = [...document.querySelectorAll("#record-panel [data-section]")].map((card) => card.getAttribute("data-section"));
+    expect(cards).toEqual(["fields", "names", "creators", "contents", "rights", "text", "page-text", "notes", "sources", "read-only"]);
+    const rows = (name: RegExp) => Number((screen.getByRole("textbox", { name }) as HTMLTextAreaElement).getAttribute("rows"));
+    expect(rows(/^Stored text/)).toBeGreaterThan(rows(/^Page text/));
+  });
+
+  it("keeps every field of the old editor", () => {
+    show(false);
+    for (const name of ["Title", /^Key/, /^Address \(slug\)/, /^Year/, "License code", "License URL", "Rights holder", "Credit line", "Source URL", /^Stored text/, /^Page text/]) {
+      expect(screen.getByRole("textbox", { name })).toBeTruthy();
+    }
+    expect(screen.getByRole("combobox", { name: "Kind" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Who sees this source" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add an other name" })).toBeTruthy();
+    expect(screen.getByText("Sources of the source as a whole")).toBeTruthy();
   });
 });
 

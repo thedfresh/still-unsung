@@ -4,12 +4,12 @@ import { RecordEditor, useRowChanges, type EditorPageProps } from "@/components/
 import { RecordPicker } from "@/components/admin/record-picker";
 import { WorkVersionField } from "@/components/admin/record-editor/work-version-field";
 import { PersonField } from "@/components/admin/record-editor/person-field";
-import { WholeRecordCite } from "@/components/admin/record-editor/record-cite";
 import { OtherNamesSection } from "@/components/admin/record-editor/text-list-section";
-import { PanelSections } from "@/components/admin/record-editor/panel-sections";
+import { SourcesCard } from "@/components/admin/record-editor/panel-links";
+import { NotesCard, PageTextCard } from "@/components/admin/record-editor/panel-text";
+import { cardHead } from "@/components/admin/record-editor/role-list";
 import { countNote, wordCount } from "@/lib/data/wording/record-groups";
 import { TextEditor } from "@/components/admin/ui/text-editor";
-import { privatePillWords } from "@/lib/data/wording";
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { AddRow, choiceOptions, DateFields, dropRow, fresh, ListButton, patchRow, SelectField, Section, SlugField, TextField, useFieldBox, type Update } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
@@ -32,10 +32,9 @@ function Basics({ draft, update, data }: Props) {
   return (
     <Section id="fields" title="The source" half>
       <div className={useFieldBox()}>
-        <WholeRecordCite noun="source" draft={draft} update={update} />
+        <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
-        <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         {data.linked ? (
           <p>
             <span className="mr-2 inline-flex items-center rounded-pill border border-line bg-surface px-3 py-0.5 text-small font-medium">Zotero</span>
@@ -191,7 +190,11 @@ function Contents({ draft, update, data }: Props) {
   );
 }
 
-/** The extracted text (OCR or a transcript). The archive owns it, so every source's text is editable, a linked one too (item 150). Admin only: no public page shows it. */
+/**
+ * The extracted text (OCR or a transcript), the largest card of the panel (HSA-537). The archive
+ * owns it, so every source's text is editable, a linked one too (item 150). Admin only: no public
+ * page shows it.
+ */
 function PrivateText({ draft, update }: Props) {
   const { extractedText } = draft.fields;
   return (
@@ -202,7 +205,7 @@ function PrivateText({ draft, update }: Props) {
           label="Stored text"
           links={false}
           value={extractedText}
-          rows={12}
+          rows={20}
           onChange={(value) => update((d) => ({ ...d, fields: { ...d.fields, extractedText: value } }))}
           hint={`${extractedText.length} of ${SOURCE_TEXT_MAX} characters. Leave it empty for no text.`}
         />
@@ -211,7 +214,12 @@ function PrivateText({ draft, update }: Props) {
   );
 }
 
-/** The source editor, in the record shell (HSA-527). */
+/**
+ * The source editor, in the record shell (HSA-527). The list card lists the facts the source
+ * supports, by record kind (HSA-537). The panel holds the source's facts, its creators, its
+ * contents in order, its rights, its private text as the largest card, then the page text, the
+ * notes and the sources.
+ */
 export function SourceEditor(props: EditorPageProps<SourceEditData>) {
   const { data } = props;
   return (
@@ -220,11 +228,9 @@ export function SourceEditor(props: EditorPageProps<SourceEditData>) {
       {...props}
       build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work, data.newWorkKindId)}
       head={{
-        kind: data.linked ? "Source · Zotero" : "Source",
-        name: data.name,
-        pills: [...privatePillWords(data.draft.fields.publicMark), ...(data.linked ? ["Zotero"] : [])],
+        ...cardHead(data),
         tone: "facts",
-        aboutNote: "creators, contents, rights",
+        aboutNote: "creators, contents, rights, text",
         type: "Source",
         noun: "source",
         listPath: "/admin/sources",
@@ -239,7 +245,9 @@ export function SourceEditor(props: EditorPageProps<SourceEditData>) {
           <Contents {...sections} />
           <Rights {...sections} />
           <PrivateText {...sections} />
-          <PanelSections {...sections} />
+          <PageTextCard {...sections} noun="source" />
+          <NotesCard {...sections} />
+          <SourcesCard {...sections} noun="source" />
           <FactsSection data={data} record="source">
             <FactList label="Cited by" items={data.citedBy} empty="No record cites this source." />
           </FactsSection>

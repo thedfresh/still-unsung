@@ -4,6 +4,8 @@ import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { chainOf } from "@/lib/places/tree";
 import { placeCounts, tree } from "./tree";
 import { placeNameUse } from "./name-use";
+import { placeCard } from "./list-card";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
@@ -35,7 +37,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
   const place = await readPlace(db, id);
   if (!place) return null;
   const nameIds = place.names.map((row) => row.id);
-  const [panel, kinds, places, used, links, counts, nameNotes, nameCitations] = await Promise.all([
+  const [panel, kinds, places, used, links, counts, nameNotes, nameCitations, card] = await Promise.all([
     readPanel(db, id, "place"),
     db.placeKind.findMany(byPosition),
     tree(db),
@@ -47,6 +49,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     // A name is its own record: its notes and citations hang from its own entity.
     db.noteAttachment.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { note: { include: { _count: { select: { attachments: true } } } } } }),
     db.citation.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
+    placeCard(db, id),
   ]);
   /** A place's latest name, public or not. */
   const labelOf = (placeId: number) => places.byId.get(placeId)?.latestName ?? `Place ${placeId}`;
@@ -57,7 +60,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     notes: noteRows(nameNotes.filter((a) => a.entityId === row.id)),
     citations: citationRows(nameCitations.filter((c) => c.entityId === row.id)),
   }));
-  const latest = names.at(-1)?.name ?? `Place ${id}`;
+  const latest = shownPlaceName(names)?.name ?? `Place ${id}`;
   return {
     ...panel.data,
     id: place.id,
@@ -90,5 +93,6 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     showsHref: showsListHref({ place: id }),
     directCount: counts.get(id)?.direct ?? 0,
     directHref: showsListHref({ place: id, direct: true }),
+    card: card ?? { kind: "Place", line: "No shows here yet", groups: [] },
   };
 }

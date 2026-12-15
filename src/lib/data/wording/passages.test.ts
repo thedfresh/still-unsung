@@ -1,6 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { passageWords, usedAtWords, versionOfWords, wordsFromWords } from "@/lib/data/wording";
-import { variantInUseHead, variantMoveLockWords, variantRecordName } from "@/lib/data/wording/passages";
+import { passageWords, usedAtWords, versionOfWords, wordsFromWords, workKindLine } from "@/lib/data/wording";
+import { everyPerformanceWords, passageSquaresWords, squaresSummaryWords, variantInUseHead, variantMoveLockWords, variantRecordName } from "@/lib/data/wording/passages";
+
+describe("the words of a song's performance list (HSA-535)", () => {
+  it("counts the rows in the heading, and says how many places were sung when the squares are too many", () => {
+    expect(everyPerformanceWords(5)).toBe("Every performance · 5");
+    expect(squaresSummaryWords(["sung", "notSung", "notHeard", "sung"])).toBe("2 of 4 sung");
+  });
+
+  it("reads the song's kind line from its credits: by the attributed names, else the credited ones", () => {
+    expect(workKindLine("Song", [{ name: "Robert Hunter", kind: "AS_CREDITED" }], false)).toBe("Song · by Robert Hunter");
+    const both = [{ name: "Invented Printer", kind: "AS_CREDITED" }, { name: "Robert Hunter", kind: "ATTRIBUTED" }, { name: "Robert Hunter", kind: "ATTRIBUTED" }];
+    expect(workKindLine("Song", both, false)).toBe("Song · by Robert Hunter");
+    expect(workKindLine("Song", [], false)).toBe("Song");
+    expect(workKindLine("Song", [{ name: "Robert Hunter", kind: "ATTRIBUTED" }], true)).toBe("Song · traditional");
+    expect(workKindLine(undefined, [], false)).toBe("Work");
+  });
+});
+
+describe("passageSquaresWords (HSA-535)", () => {
+  it("counts the squares in the switch's words, and says when there are none", () => {
+    expect(passageSquaresWords(["sung", "notSung", "sung", "notHeard"])).toBe("2 sung, 1 not heard, 1 not sung");
+    expect(passageSquaresWords(null)).toBe("no words version");
+    expect(passageSquaresWords([])).toBe("the words version lists no passages");
+  });
+});
 import { passage } from "@/lib/shows/test-objects";
 
 describe("passageWords", () => {

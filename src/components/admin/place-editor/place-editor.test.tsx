@@ -1,27 +1,32 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import "@/components/admin/editor-edge-mocks";
+import { countLine } from "@/components/admin/show-editor/show-editor-screen";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 
-// HSA-472: the place editor's names: their order, the latest-name mark, and the name a show uses.
-// It replaces the browser test of the place editor. What the save writes is in
-// `tests/db/place-source-editors.test.ts`.
+// HSA-472, HSA-537: the place editor's list card, its names (their order, the mark on the name the
+// site shows, the name a show uses) and the panel's cards. What the save writes is in
+// `tests/db/place-source-editors.test.ts`; the list card's data in `tests/db/place-card.test.ts`.
 
+Element.prototype.scrollIntoView = () => {};
 afterEach(cleanup);
 
 const name = (id: number, text: string, position: number): PlaceNameRow => ({ key: `name-${id}`, id, rev: 1, removed: false, name: text, position, notes: [], citations: [] });
+const NAMES = ["Invented Hall", "Invented Arena", "Invented Dome"];
 
 function data(): PlaceEditData {
   const draft: PlaceDraft = {
-    fields: { pageText: "", publicMark: true, placeKindId: "" },
+    fields: { pageText: "", publicMark: true, placeKindId: "", slug: "invented-dome" },
     notes: [],
     citations: [],
     externalIds: [],
     references: [],
     parentId: null,
     parentLabel: "",
-    names: [name(1, "Invented Hall", 1), name(2, "Invented Arena", 2), name(3, "Invented Dome", 3)],
+    names: NAMES.map((text, index) => name(index + 1, text, index + 1)),
   };
   return {
     id: 50,
@@ -37,18 +42,37 @@ function data(): PlaceEditData {
     showsHref: "/admin/shows?place=50",
     directCount: 2,
     directHref: "/admin/shows?place=50&direct=1",
+    card: {
+      kind: "Place · theatre · part of Invented Town, NJ",
+      line: "Hunter played here at 1 show · 1970",
+      groups: [
+        {
+          key: "shows",
+          title: "Shows here",
+          count: 1,
+          listed: 2,
+          rows: [
+            { key: "here-7", label: "1970-03-17", detail: "Comfort", href: "/admin/shows/7" },
+            { key: "here-8", label: "1972-05-01", detail: "Comfort", href: "/admin/shows/8", tag: "private" },
+          ],
+        },
+        { key: "inside", title: "Places inside", count: 1, listed: 1, rows: [{ key: "inside-51", label: "Invented Annex", detail: "room", href: "/admin/places/51" }] },
+      ],
+    },
     linkSystems: [],
     referenceKinds: [],
     aspects: [],
     oldAddresses: [],
     backlinks: [],
     changes: [],
-  };
+  } as PlaceEditData;
 }
 
-const show = () => {
-  render(<PlaceEditor data={data()} recent={[]} kept={null} />);
-};
+const show = () => render(<PlaceEditor data={data()} recent={[]} kept={null} />);
+const spelling = (stored: string) => screen.getByRole("textbox", { name: `Spelling of the name "${stored}"` }) as HTMLInputElement;
+const rowOf = (stored: string) => spelling(stored).closest("li")!;
+/** The names as they stand in the card, top to bottom. */
+const order = () => [...document.querySelectorAll<HTMLInputElement>('[data-section="names"] input[type="text"], [data-section="names"] input:not([type])')].map((box) => box.value);
 /** The items of a row's ⋯ menu, which is closed again afterwards. */
 function menuOf(name: string): string[] {
   const button = screen.queryByRole("button", { name: `More for ${name}` });
@@ -59,66 +83,87 @@ function menuOf(name: string): string[] {
   return items;
 }
 
-describe("the names of a place", () => {
-  it("shows each name in order, and marks only the last one as the latest", () => {
+describe("a place's list card", () => {
+  it("reads the kind line and the count line, lists every show here with its tag, and the places inside", () => {
     show();
-    expect((screen.getByRole("textbox", { name: "Name 1" }) as HTMLInputElement).value).toBe("Invented Hall");
-    expect((screen.getByRole("textbox", { name: "Name 3" }) as HTMLInputElement).value).toBe("Invented Dome");
-    expect(screen.getAllByText("Latest name: the default for new shows.")).toHaveLength(1);
+    const card = screen.getByRole("region", { name: "Place · theatre · part of Invented Town, NJ: Invented Dome" });
+    expect(within(card).getByText("Hunter played here at 1 show · 1970")).toBeTruthy();
+    const shows = within(within(card).getByRole("list", { name: "Shows here" })).getAllByRole("link");
+    expect(shows.map((row) => row.getAttribute("href"))).toEqual(["/admin/shows/7", "/admin/shows/8"]);
+    expect([...card.querySelectorAll("[data-tag]")].map((tag) => tag.textContent)).toEqual(["private"]);
+    expect(within(card).getByRole("link", { name: /Invented Annex/ }).getAttribute("href")).toBe("/admin/places/51");
+  });
+});
+
+describe("the names of a place", () => {
+  it("opens the panel with the Names card, whose note says which name the site shows, from the order rule", () => {
+    show();
+    const cards = [...document.querySelectorAll("#record-panel [data-section]")].map((card) => card.getAttribute("data-section"));
+    expect(cards[0]).toBe("names");
+    const names = document.querySelector('[data-section="names"]') as HTMLElement;
+    expect(within(names).getByText(placeNamesNote())).toBeTruthy();
+    // The mark sits on the name the rule picks, and only there.
+    const onSite = shownPlaceName(NAMES)!;
+    expect(screen.getAllByText(SHOWN_NAME_MARK)).toHaveLength(1);
+    expect(rowOf(onSite).textContent).toContain(SHOWN_NAME_MARK);
   });
 
-  // HSA-528: each name has its own ↑ ↓ buttons; the ⋯ menu holds no move.
-  it("has ↑ ↓ on every name, with name 1's ↑ and the last name's ↓ waiting", () => {
+  it("names each row by its name, never by its number, and keeps ↑ on the first and ↓ on the last waiting", () => {
     show();
-    const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
-    expect(button("Move up name 1").disabled).toBe(true);
-    expect(button("Move down name 1").disabled).toBe(false);
-    expect(button("Move up name 3").disabled).toBe(false);
-    expect(button("Move down name 3").disabled).toBe(true);
-    expect(menuOf("name 1")).toEqual(["Cite this row"]);
-    expect(menuOf("name 2")).toEqual(["Cite this row", "Delete"]);
+    const button = (label: string) => screen.getByRole("button", { name: label }) as HTMLButtonElement;
+    expect(button('Move up the name "Invented Hall"').disabled).toBe(true);
+    expect(button('Move down the name "Invented Hall"').disabled).toBe(false);
+    expect(button('Move down the name "Invented Dome"').disabled).toBe(true);
+    expect(menuOf('the name "Invented Hall"')).toEqual(["Cite this row"]);
+    expect(menuOf('the name "Invented Arena"')).toEqual(["Cite this row", "Delete"]);
+  });
+
+  it("moves a name with ↑ as one change: only the moved row turns green, and the mark follows the rule", () => {
+    show();
+    expect(countLine()).toBe("No unsaved changes");
+    fireEvent.click(screen.getByRole("button", { name: 'Move up the name "Invented Dome"' }));
+    expect(order()).toEqual(["Invented Hall", "Invented Dome", "Invented Arena"]);
+    expect(countLine()).toBe("1 unsaved change");
+    expect(rowOf("Invented Dome").getAttribute("data-change")).toBe("moved");
+    expect(rowOf("Invented Arena").getAttribute("data-change")).toBeNull();
+    expect(rowOf(shownPlaceName(order())!).textContent).toContain(SHOWN_NAME_MARK);
+    // ↓ moves it back: the list is as saved, and no row is green.
+    fireEvent.click(screen.getByRole("button", { name: 'Move down the name "Invented Dome"' }));
+    expect(order()).toEqual(NAMES);
+    expect(document.querySelectorAll("li[data-change]")).toHaveLength(0);
+    expect(countLine()).toBe("No unsaved changes");
   });
 
   it("opens the cite form of a name from Cite this row in the ⋯ menu", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: "More for name 2" }));
+    fireEvent.click(screen.getByRole("button", { name: 'More for the name "Invented Arena"' }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Cite this row" }));
-    expect(screen.getByRole("dialog", { name: /^Cite .*name 2$/ })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /^Cite .*Invented Arena"$/ })).toBeTruthy();
   });
 
-  it("moves a name up with ↑, only the moved row turns green, and the latest-name mark follows the new last name", () => {
-    show();
-    fireEvent.click(screen.getByRole("button", { name: "Move up name 3" }));
-    expect((screen.getByRole("textbox", { name: "Name 2" }) as HTMLInputElement).value).toBe("Invented Dome");
-    expect((screen.getByRole("textbox", { name: "Name 3" }) as HTMLInputElement).value).toBe("Invented Arena");
-    const row = (name: string) => screen.getByRole("textbox", { name }).closest("li")!;
-    // Only the name whose ↑ was used is moved (HSA-528 review): the name it passed only shifted.
-    expect(row("Name 2").getAttribute("data-change")).toBe("moved");
-    expect(row("Name 3").getAttribute("data-change")).toBeNull();
-    expect(row("Name 1").getAttribute("data-change")).toBeNull();
-    expect(row("Name 3").textContent).toContain("Latest name");
-    // Moved back, the list is as saved: no row is green.
-    fireEvent.click(screen.getByRole("button", { name: "Move down name 2" }));
-    expect(document.querySelectorAll("li[data-change]")).toHaveLength(0);
-  });
-
-  it("says why a name that shows use has no Remove button, and lets the others go", () => {
-    show();
-    expect(menuOf("name 1")).not.toContain("Delete");
-    expect(menuOf("name 2")).toContain("Delete");
-    expect(menuOf("name 3")).toContain("Delete");
-  });
-
-  it("adds a new name after the latest one", () => {
+  it("adds a new name at the end, called a new name", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a name" }));
-    expect(screen.getByRole("textbox", { name: /^Name 4\b/ })).toBeTruthy();
-    expect(screen.getByText("A new name is added after the latest name.")).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^Spelling of new name 1\b/ })).toBeTruthy();
   });
 
   it("lists each stored name with its shows", () => {
     show();
     expect(screen.getByRole("link", { name: /Invented Hall: 2 shows/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Invented Arena: 0 shows/ })).toBeTruthy();
+  });
+});
+
+describe("the place's panel", () => {
+  it("keeps every field of the old editor: names, address, kind, inside, page text, public, notes, sources and outside IDs", () => {
+    show();
+    for (const field of [/^Address \(slug\)/, /^Page text/]) expect(screen.getByRole("textbox", { name: field })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Kind" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Who sees this place" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Find inside" })).toBeTruthy();
+    expect(screen.getByText("Sources of the place as a whole")).toBeTruthy();
+    expect(document.querySelector('[data-section="notes"]')).toBeTruthy();
+    expect(document.querySelector('[data-section="shows-by-name"]')).toBeTruthy();
+    expect(document.querySelector('[data-section="read-only"]')).toBeTruthy();
   });
 });

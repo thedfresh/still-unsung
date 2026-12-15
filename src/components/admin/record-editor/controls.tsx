@@ -194,6 +194,29 @@ function DateParts({ date, parts, tag, set }: { date: DateText; parts: Array<[Da
   return parts.map(([part, label]) => <TextField key={part} label={`${label}${tag}`} value={date[part]} inputMode="numeric" onChange={(value) => set({ [part]: value })} />);
 }
 
+const START_PARTS: Array<[DatePartKey, string]> = [
+  ["year", "Year"],
+  ["month", "Month"],
+  ["day", "Day"],
+];
+const END_PARTS: Array<[DatePartKey, string]> = [
+  ["endYear", "Year"],
+  ["endMonth", "Month"],
+  ["endDay", "Day"],
+];
+
+/**
+ * The year, month and day of one end of a date range, in a row of three. `tag` follows each
+ * label: " Robert Hunter joined" gives "Year Robert Hunter joined" (HSA-536).
+ */
+export function DateEndBoxes({ date, onChange, end, tag }: DateProps & { end: boolean; tag: string }) {
+  return (
+    <div className="grid min-w-0 grid-cols-3 gap-2">
+      <DateParts date={date} parts={end ? END_PARTS : START_PARTS} tag={tag} set={patcher(date, onChange)} />
+    </div>
+  );
+}
+
 /** How sure a date is, as the word after it. */
 function DateSure({ date, set, tag, className }: { date: DateText; set: (patch: Partial<DateText>) => void; tag: string; className?: string }) {
   return (
