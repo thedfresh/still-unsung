@@ -119,7 +119,11 @@ export function SegmentRow({ setKey, segment, number }: Props) {
         data-change={shown && shown !== "removed" ? shown : undefined}
         style={lifted ? liftedStyle(lifted.dy) : undefined}
         className={`group/row min-w-0 rounded-card border shadow-card ${mark && mark !== "removed" ? changedRowClass(mark) : "bg-paper"} ${selected ? "border-ink ring-1 ring-ink" : "border-line"} ${mark === "removed" ? markClass(mark) : ""} ${proposedClass(offer, mark)} ${lifted ? LIFTED_ROW : ""}`}
-        onFocus={select}
+        // Focus on a tag does not select the row: the selected row folds its tags, so the tag would go
+        // before its click arrives. The tag's click opens the row at the tag's card.
+        onFocus={(event) => {
+          if (!(event.target instanceof Element && event.target.closest("[data-row-tags]"))) select();
+        }}
         onClick={select}
       >
         {/* One line, never wrapped (HSA-533): the title's cell gives way first and its text ends in "…". */}

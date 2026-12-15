@@ -46,7 +46,9 @@ const cellClass = (column: GridColumn) => `min-w-0 ${column.numeric ? "text-righ
 export function IndexGrid({ label, columns, rows, current }: { label: string; columns: readonly GridColumn[]; rows: readonly GridRow[]; current: number | null }) {
   const style = { gridTemplateColumns: gridTemplate(columns) };
   return (
-    <div role="table" aria-label={label} aria-rowcount={rows.length + 1} className={ADMIN_CARD_CLASS}>
+    // `shrink-0`: in an index that scrolls on its own (a flex column of fixed height), the card's
+    // `overflow-hidden` lets it shrink and cut off its lower rows. The index scrolls; the grid keeps its height.
+    <div role="table" aria-label={label} aria-rowcount={rows.length + 1} className={`${ADMIN_CARD_CLASS} shrink-0`}>
       <div role="row" style={style} className={`${LINE_CLASS} h-10 border-b border-hairline bg-index-head text-small font-semibold text-ground-muted`}>
         {columns.map((column) => (
           <span key={column.key} role="columnheader" className={cellClass(column)}>

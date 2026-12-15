@@ -5,6 +5,7 @@ import { expectCleanPage } from "../support/clean-page";
 import { query } from "../support/auth-fixtures";
 import { addShow } from "../support/show-builder";
 import { seedBookText } from "../support/lyric-work-seed";
+import { waitForHydration } from "../support/hydrated";
 
 // HSA-516: one record header on every record. Its previous and next links step through the index
 // the user came from and keep the index's filters on every step; "Back to Shows" after two steps
@@ -40,7 +41,8 @@ for (const size of [
       await page.goto(`/admin/shows?year=${year}&sort=newest`);
       await page.locator(`#row-${ids[2]} a`).click();
       await expect(page).toHaveURL(new RegExp(`/admin/shows/${ids[2]}\\?year=${year}&sort=newest$`));
-      await expect(page.locator("[data-record-header]")).toHaveClass(/band-stripe/);
+      // The show is in the record shell (HSA-533): one header, at the top of the panel.
+      await expect(page.locator("#record-panel [data-record-header]")).toHaveCount(1);
 
       // Newest first: Next is the show before by date.
       for (const [from, id] of [
@@ -67,9 +69,10 @@ for (const size of [
       const { year, ids } = await seedYear();
       await page.goto("/admin/works");
       await page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link", { name: "Shows" }).click();
-      const yearLink = page.getByRole("navigation", { name: "Year" }).getByRole("link", { name: String(year), exact: true });
-      await yearLink.scrollIntoViewIfNeeded();
-      await yearLink.click();
+      // The year is a choice chip above the index grid (HSA-530). A choice before hydration is lost.
+      const yearChip = page.getByRole("list", { name: "Filters" }).getByRole("combobox", { name: "Year" });
+      await waitForHydration(yearChip);
+      await yearChip.selectOption(String(year));
       await expect(page).toHaveURL(new RegExp(`/admin/shows\\?year=${year}$`));
       await page.locator(`#row-${ids[1]} a`).click();
       await expect(page).toHaveURL(new RegExp(`/admin/shows/${ids[1]}\\?year=${year}$`));
@@ -103,7 +106,10 @@ for (const size of [
     test("the lyric page has the record header and the one save bar at its foot, and passes axe", async ({ page }) => {
       const work = await seedBookText();
       await page.goto(`/admin/works/${work.workId}/lyrics`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Lyrics of ${work.title}`);
+      // The lyric page is in the record shell (HSA-540): the list card names the song, and the
+      // panel's header names the version that is open.
+      await expect(page.getByRole("region", { name: `Work · Lyrics: ${work.title}` })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toContainText("Book text");
       await expect(page.locator("[data-record-header]")).toHaveCount(1);
       await expect(page.getByRole("navigation", { name: "Work or lyrics" })).toBeVisible();
       const bar = page.getByRole("region", { name: "Unsaved changes" });

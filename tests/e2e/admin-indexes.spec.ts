@@ -11,6 +11,9 @@ import { addShow } from "../support/show-builder";
 
 const SEEDED = 60;
 
+/** The rows of the index grid (HSA-530): one row of the table for each show. */
+const ROWS = "[role=row][id^=row-]";
+
 /** How many shows the Shows index finds in a year: a show that runs into the next year is in both. */
 async function showsInYear(year: number): Promise<number> {
   const rows = await query<{ n: number }>(`SELECT count(*)::int AS n FROM shows WHERE "dateYear" <= $1 AND COALESCE("dateEndYear", "dateYear") >= $1`, [year]);
@@ -45,16 +48,18 @@ for (const size of [
     test("the Shows index scrolls on its own to its end, and the window does not scroll", async ({ page }) => {
       const { year } = await seedYear();
       await page.goto(`/admin/shows?year=${year}`);
-      const index = page.locator("#record");
-      await expect(index.locator("li[id^=row-]")).toHaveCount(50);
+      // The index draws no card, so the block that holds the filters and the grid is its own scroll (HSA-530).
+      const index = page.locator("#record div", { has: page.getByRole("table", { name: "Shows" }) }).first();
+      await expect(index.locator(ROWS)).toHaveCount(50);
+      expect(await index.evaluate((pane) => getComputedStyle(pane).overflowY)).toBe("auto");
       await expect(page.getByRole("complementary", { name: "List" })).toHaveCount(0);
       expect(await index.evaluate((pane) => pane.scrollHeight > pane.clientHeight)).toBe(true);
 
       // Scroll with the wheel, as a user does, until the index can go no further.
-      await index.locator("li[id^=row-]").first().hover();
+      await index.locator(ROWS).first().hover();
       for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, 1000);
       await expect.poll(() => index.evaluate((pane) => Math.ceil(pane.scrollTop + pane.clientHeight) >= pane.scrollHeight)).toBe(true);
-      await expect(index.locator("li[id^=row-]").last()).toBeInViewport();
+      await expect(index.locator(ROWS).last()).toBeInViewport();
       await expect(page.getByRole("link", { name: "Next page" })).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(size.height);
     });
@@ -75,16 +80,17 @@ for (const size of [
       await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveValue("newest");
       await expect(page.locator(`#row-${target}`)).toBeInViewport();
       await expect(link).toBeFocused();
-      await expect(page.getByRole("navigation", { name: "Year" }).getByRole("link", { name: String(year) })).toHaveAttribute("aria-current", "true");
+      // The year is a filter chip (HSA-530).
+      await expect(page.getByRole("list", { name: "Filters" }).getByRole("link", { name: `Clear the filter: ${year}` })).toBeVisible();
     });
 
     test("the Shows index and a catalogue index pass axe", async ({ page }) => {
       const { year } = await seedYear();
       await page.goto(`/admin/shows?year=${year}`);
-      await expect(page.locator("#record li[id^=row-]")).toHaveCount(50);
+      await expect(page.locator(`#record ${ROWS}`)).toHaveCount(50);
       await expectCleanPage(page);
       await page.goto("/admin/places?type=all");
-      await expect(page.getByText(/Page \d+ of \d+\./)).toBeVisible();
+      await expect(page.getByRole("table", { name: "Places" }).locator(ROWS).first()).toBeVisible();
       await expectCleanPage(page);
     });
   });
