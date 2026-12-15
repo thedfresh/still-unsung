@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ClearSearch } from "@/components/admin/index/index-parts";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 
 interface Props {
@@ -39,19 +40,13 @@ export function SearchField({ id, text, setText, iconClassName, clearClassName =
         </svg>
         {text !== "" && (
           // The clear button (HSA-554): it empties the box and keeps the focus in it.
-          <button
-            type="button"
-            aria-label="Clear the search"
-            className={`absolute flex size-9 items-center justify-center rounded-full text-muted hover:text-ink ${clearClassName}`}
-            onClick={() => {
+          <ClearSearch
+            className={`absolute ${clearClassName}`}
+            onClear={() => {
               setText("");
               document.getElementById(id)?.focus();
             }}
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
+          />
         )}
       </Combobox>
     </>

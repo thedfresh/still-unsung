@@ -5,6 +5,7 @@ import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
+import { PerformerRole } from "@/components/ui/performer-role";
 import { ShowDateKind, ShowDateLink } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import type { PublicPersonPage, PublicPersonShow } from "@/lib/data/public/band-types";
@@ -13,7 +14,6 @@ import {
   PERSON_SHOW_COLUMNS,
   PERSON_SHOWS_TITLE,
   SETLIST_COUNT_NOTE,
-  appearanceRoleText,
   bandsText,
   publicCertaintyWords,
   instrumentsText,
@@ -94,7 +94,7 @@ function showCells(row: PublicPersonShow) {
     date: <ShowDateKind show={row.show} kind={row.kind} />,
     band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "",
     venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
-    role: appearanceRoleText(row.role, row.certainty),
+    role: <PerformerRole role={row.role} certainty={row.certainty} capital />,
     instruments: instrumentsText(row.instruments),
     sang: row.sang.length > 0 ? <SangCell row={row} /> : "",
   };
@@ -150,7 +150,8 @@ export function PersonCredits({ person }: { person: PublicPersonPage }) {
       lines={person.credits.map((credit) => ({
         key: credit.id,
         name: <RecordName kind="Work" name={credit.work.title} slug={credit.work.slug} small />,
-        facts: [credit.role, credit.kind === "ATTRIBUTED" ? "attributed" : "as credited", publicCertaintyWords(credit.certainty)],
+        facts: [credit.role, credit.kind === "ATTRIBUTED" ? "attributed" : "as credited"],
+        doubt: publicCertaintyWords(credit.certainty),
       }))}
     />
   );

@@ -98,9 +98,9 @@ export function comebackGapText(gap: number): string {
   return `after ${gap} documented ${gap === 1 ? "setlist" : "setlists"}`;
 }
 
-/** The mark of a note's set, when the show has more than one set: "Set 2:". */
+/** The mark of a note's set, when the show has more than one set: "Set 2:", "Encore:". A plain set is "Main set:" (HSA-554). */
 export function setNoteLead(setLabel: string): string {
-  return `${setLabel}:`;
+  return `${setLabel || "Main set"}:`;
 }
 
 /**

@@ -65,7 +65,12 @@ export function TimelineCard({ card }: { card: PublicShowCard }) {
         {bill && <p className="text-small italic text-body">{bill}</p>}
         {card.billedAs && <p className="text-small italic text-body">Billed as {card.billedAs}</p>}
         {card.kind && <p className="text-small font-semibold text-ink">{card.kind}</p>}
-        {card.statusWords && <p className="text-small font-semibold text-ink">{card.statusWords}</p>}
+        {card.statusWords && (
+          <p className="text-small font-semibold text-ink">
+            {card.statusWords}
+            <UncertainMark doubt={card.statusDoubt} />
+          </p>
+        )}
         <SetLines card={card} />
         {card.noteLead && (
           <p className="text-small text-body">

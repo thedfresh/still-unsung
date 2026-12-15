@@ -63,7 +63,7 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: { name
           if (row) router.push(row.href);
         }}
         placeholder={SEARCH_PLACEHOLDER}
-        inputClassName={`w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper text-ink placeholder:text-muted ${
+        inputClassName={`w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper text-ink placeholder:text-muted [&::-webkit-search-cancel-button]:hidden ${
           large ? "h-14 pl-13 pr-12 text-base shadow-card sm:pr-40" : "h-10 pl-10 pr-10 text-small"
         }`}
         after={

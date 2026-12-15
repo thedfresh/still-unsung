@@ -57,14 +57,21 @@ export function ShowDateKind({ show, kind }: { show: ShowDateFacts; kind: string
  */
 export function ShowDateLink({ show }: { show: ShowDateFacts }) {
   const href = publicHref("Show", show.slug);
-  const date = publicDate(show.date);
-  const text = showDateText(show);
+  const date = publicDateMark(show.date);
+  const text = dateWithTime(listDateText(show.date) ?? date.text, show.timeText);
   const label = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
-  if (!href) return label;
+  const mark = <UncertainMark doubt={date.doubt} />;
   return (
-    <Link href={href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
-      {label}
-    </Link>
+    <span>
+      {href ? (
+        <Link href={href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
+          {label}
+        </Link>
+      ) : (
+        label
+      )}
+      {mark}
+    </span>
   );
 }
 

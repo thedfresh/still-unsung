@@ -21,14 +21,14 @@ import {
   placeChildrenHeading,
   placeShowsCaption,
   dateWithTime,
-  publicDate,
+  publicDateMark,
   showsText,
   yearSpanText,
 } from "@/lib/data/wording";
 
 function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
-  const first = name.first ? dateWithTime(publicDate(name.first.date).text, name.first.timeText) : null;
-  const last = name.last ? dateWithTime(publicDate(name.last.date).text, name.last.timeText) : null;
+  const first = name.first ? dateWithTime(publicDateMark(name.first.date).text, name.first.timeText) : null;
+  const last = name.last ? dateWithTime(publicDateMark(name.last.date).text, name.last.timeText) : null;
   return (
     <li className="flex flex-col gap-1">
       <span>

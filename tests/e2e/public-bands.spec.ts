@@ -27,7 +27,7 @@ test.describe("public band and people pages", () => {
     const row = table.locator("tbody tr");
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("link", { name: "1978-05-01" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.guest}`);
-    await expect(row.getByRole("cell", { name: "Guest, possible" })).toBeVisible();
+    await expect(row.getByRole("cell", { name: /Guest.*possible/i })).toBeVisible();
     await expect(row.getByRole("link", { name: fixture.names.duet })).toBeVisible();
     await expect(row.getByRole("link", { name: fixture.names.reel })).toHaveCount(0);
     const tableBox = (await table.boundingBox())!;

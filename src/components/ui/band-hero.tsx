@@ -33,7 +33,6 @@ export function BandHero({
 }) {
   const name = (
     <>
-      <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-band-bar ring-2 ring-paper" />
       {band}
     </>
   );

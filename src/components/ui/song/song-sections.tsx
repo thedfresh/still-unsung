@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { OPENS_ANOTHER_SITE, usualLeadsFact, publicCertaintyNote, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import { OPENS_ANOTHER_SITE, usualLeadsFact, publicCertaintyWords, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
 import { HEADING, LINK } from "@/components/ui/styles";
@@ -71,23 +72,44 @@ export function SongFacts({ work }: { work: PublicWorkPage }) {
 }
 
 /** The rows of the "About the song" section; empty when the page has none. */
-export function songFactRows(work: PublicWorkPage): [string, string][] {
+export function songFactRows(work: PublicWorkPage): [string, ReactNode][] {
   const written = work.written.dateYear !== null || work.written.dateAsWritten ? publicDate(work.written).text : null;
   const delivery = work.defaultDelivery && work.defaultDelivery !== "SUNG" ? deliveryWords(work.defaultDelivery) : null;
-  const facts: [string, string][] = [
-    ...(written ? [["Written", written] as [string, string]] : []),
-    ...(work.writtenFor ? [["Written for", `${work.writtenFor.name}${publicCertaintyNote(work.writtenFor.certainty)}`] as [string, string]] : []),
+  const facts: [string, ReactNode][] = [
+    ...(written ? [["Written", written] as [string, ReactNode]] : []),
+    ...(work.writtenFor
+      ? [
+          [
+            "Written for",
+            <>
+              {work.writtenFor.name}
+              <UncertainMark doubt={publicCertaintyWords(work.writtenFor.certainty)} />
+            </>,
+          ] as [string, ReactNode],
+        ]
+      : []),
     ...(work.singers.length > 0 ? [usualLeadsFact(work.singers.map((singer) => singer.name))] : []),
-    ...(delivery ? [["Usually", delivery] as [string, string]] : []),
+    ...(delivery ? [["Usually", delivery] as [string, ReactNode]] : []),
   ];
   return facts;
 }
 
-function versionFacts(version: PublicVersion): string {
+function versionFacts(version: PublicVersion): ReactNode {
   const date = version.date.dateYear !== null ? publicDate(version.date).text : null;
-  const from = version.firstKnownFrom ? `first known from ${version.firstKnownFrom}${publicCertaintyNote(version.firstKnownFromCertainty)}` : null;
+  const from = version.firstKnownFrom ? (
+    <>
+      first known from {version.firstKnownFrom}
+      <UncertainMark doubt={publicCertaintyWords(version.firstKnownFromCertainty)} />
+    </>
+  ) : null;
   const sources = version.sources.length > 0 ? `in ${version.sources.join("; ")}` : null;
-  return [version.of === "TUNE" ? "tune" : "words", version.usual ? "the usual version" : null, date, from, sources].filter(Boolean).join(", ");
+  const parts = [version.of === "TUNE" ? "tune" : "words", version.usual ? "the usual version" : null, date, from, sources].filter((part) => part !== null);
+  return parts.map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ", "}
+      {part}
+    </Fragment>
+  ));
 }
 
 /** Versions and their variants (A3.4), by name and source. Never their wording (item 88). */
@@ -191,7 +213,7 @@ export function SuiteParts({ suite, partOf }: { suite: PublicSuite | null; partO
               <li key={item.work.id}>
                 <WorkName work={item.work} />
                 {item.date.dateYear !== null && <span className="text-small text-body"> ({publicDate(item.date).text})</span>}
-                {publicCertaintyNote(item.certainty)}
+                <UncertainMark doubt={publicCertaintyWords(item.certainty)} />
               </li>
             ))}
           </ul>

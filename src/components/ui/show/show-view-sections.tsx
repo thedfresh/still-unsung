@@ -35,7 +35,7 @@ export function ShowNotes({ notes, sets }: { notes: PublicNote[]; sets: SetlistS
       {setNotes.map((set) =>
         set.notes.map((note) => (
           <div key={note.id}>
-            {sets.length > 1 && set.label && <span className="text-small font-semibold text-ink">{setNoteLead(set.label)}</span>}
+            {sets.length > 1 && <span className="text-small font-semibold text-ink">{setNoteLead(set.label)}</span>}
             <PublicText source={note.body} />
           </div>
         )),

@@ -85,12 +85,14 @@ function SetRow({ set, only }: { set: SetlistSet; only: boolean }) {
   const bare = only && !set.label;
   // A plain set shows no label on screen; a screen reader still hears "Set" (HSA-554).
   const plain = !set.label;
+  // With nothing to show beside it, the label div is sr-only: the songs then take the full width.
+  const labelHidden = plain && !set.band && set.lineup.length === 0 && !set.incomplete;
   return (
     <section
       aria-labelledby={`set-${set.id}`}
-      className={`grid grid-cols-1 gap-1 border-t border-line py-3.5 first:border-t-0 first:pt-1 sm:gap-5 sm:py-4.5 ${bare ? "" : "sm:grid-cols-[5.5rem_minmax(0,1fr)]"}`}
+      className={`grid grid-cols-1 gap-1 border-t border-line py-3.5 first:border-t-0 first:pt-1 sm:gap-5 sm:py-4.5 ${bare || labelHidden ? "" : "sm:grid-cols-[5.5rem_minmax(0,1fr)]"}`}
     >
-      <div className={plain && !set.band && set.lineup.length === 0 && !set.incomplete ? "sr-only" : undefined}>
+      <div className={labelHidden ? "sr-only" : undefined}>
         {/* A label, not a heading: the "Setlist" heading is the one heading level here (HSA-413). */}
         <p id={`set-${set.id}`} className={`font-display text-lead font-normal italic text-band-ink${plain ? " sr-only" : ""}`}>
           {setLabelOf(set.label)}
