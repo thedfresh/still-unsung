@@ -33,7 +33,7 @@ export function RowTags({ name, tags, onOpen, compact = false }: { name: string;
     onOpen(group);
   };
   return (
-    <ul aria-label={`Facts of ${name}`} className="flex min-w-0 max-w-36 shrink items-center gap-1 overflow-hidden">
+    <ul data-row-tags="" aria-label={`Facts of ${name}`} className="flex min-w-0 max-w-36 shrink items-center gap-1 overflow-hidden">
       {shown.map((tag) => (
         <li key={tag.label} className="min-w-0">
           <button type="button" title={tag.label} aria-label={`${tag.label}: open it in the details of ${name}`} className={`${TAG_BASE} ${TONE_CLASS[tag.tone]}`} onClick={(event) => open(event, tag.group)}>

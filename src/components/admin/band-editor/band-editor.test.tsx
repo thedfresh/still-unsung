@@ -117,7 +117,8 @@ describe("the members of a band", () => {
   it("adds a member, opens it by its line, and removes it again", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a member" }));
-    const line = screen.getByRole("button", { name: "Details of the new member" });
+    // The name holds the line's words (label in name): "Details of the new member: the new member · …".
+    const line = screen.getByRole("button", { name: /^Details of the new member: / });
     expect(line.textContent).toContain("the new member · dates not known");
     fireEvent.click(line);
     expect(screen.getByRole("textbox", { name: "Year the new member joined" })).toBeTruthy();
@@ -125,12 +126,12 @@ describe("the members of a band", () => {
     expect(screen.getByText("No person yet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "More for the new member" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    expect(screen.queryByRole("button", { name: "Details of the new member" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Details of the new member: / })).toBeNull();
   });
 
   it("names a member by the person, and labels the opened fields with that name", () => {
     withMember();
-    const line = screen.getByRole("button", { name: "Details of Robert Hunter" });
+    const line = screen.getByRole("button", { name: "Details of Robert Hunter: Robert Hunter · vocals, guitar · 1977–1978 · sings" });
     expect(line.textContent).toContain("Robert Hunter · vocals, guitar · 1977–1978 · sings");
     expect(screen.queryByRole("textbox", { name: "Year Robert Hunter joined" })).toBeNull();
     fireEvent.click(line);

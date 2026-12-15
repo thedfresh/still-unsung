@@ -66,8 +66,12 @@ export const INNER_CARD_CLASS = "min-w-0 break-words rounded-inner-card border b
 /** The ground of a panel, under its inner cards. */
 export const PANEL_GROUND_CLASS = "bg-panel";
 
-/** The strip rounds its own top corners (the card's radius less its 1 px edge), as the card does not clip it. */
-const CARD_HEADING_BASE = "-mx-4 mb-3 rounded-t-[calc(var(--radius-inner-card)-1px)] px-4 py-2 text-small font-bold";
+/**
+ * The strip rounds its own top corners (the card's radius less its 1 px edge), as the card does not clip it.
+ * Muted words in the strip (a note, an uncited Cite) take the sand ground's muted ink: the grey
+ * muted ink has too little contrast on a tint (WCAG 1.4.3, under 4.5:1; HSA-542).
+ */
+const CARD_HEADING_BASE = "-mx-4 mb-3 rounded-t-[calc(var(--radius-inner-card)-1px)] px-4 py-2 text-small font-bold [&_.text-muted]:text-ground-muted";
 /** The heading strip of an inner card, one tint per kind (`KIND_ROLES` in `src/lib/colour-roles.ts`). */
 export const CARD_HEADING_CLASS = {
   played: `${CARD_HEADING_BASE} bg-kind-played-tint text-kind-played`,

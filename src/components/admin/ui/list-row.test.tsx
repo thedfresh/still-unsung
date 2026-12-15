@@ -29,15 +29,21 @@ function list(
 }
 
 describe("the summary", () => {
+  // WCAG 2.5.3, label in name: the button's name holds the words it shows (HSA-542).
+  it("names the button by the row and the words it shows", () => {
+    list();
+    expect(screen.getByRole("button", { name: "Details of row 1: summary 1" }).textContent).toBe("summary 1");
+  });
+
   it("opens the row's fields in place, one row at a time", () => {
     list();
     expect(screen.queryByText("details of one")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Details of row 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details of row 1: summary 1" }));
     expect(screen.getByText("details of one")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Details of row 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details of row 2: summary 2" }));
     expect(screen.queryByText("details of one")).toBeNull();
     expect(screen.getByText("details of two")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Details of row 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details of row 2: summary 2" }));
     expect(screen.queryByText("details of two")).toBeNull();
   });
 });
@@ -190,13 +196,13 @@ describe("the keyboard", () => {
   it("moves a row with Alt+↑ and Alt+↓ on its summary, and not past the ends", () => {
     const onMove = vi.fn();
     list({ onMove });
-    const summary = screen.getByRole("button", { name: "Details of row 2" });
+    const summary = screen.getByRole("button", { name: "Details of row 2: summary 2" });
     fireEvent.keyDown(summary, { key: "ArrowUp", altKey: true });
     expect(onMove).toHaveBeenLastCalledWith(0);
     fireEvent.keyDown(summary, { key: "ArrowDown", altKey: true });
     expect(onMove).toHaveBeenLastCalledWith(2);
     onMove.mockClear();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Details of row 1" }), { key: "ArrowUp", altKey: true });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Details of row 1: summary 1" }), { key: "ArrowUp", altKey: true });
     expect(onMove).not.toHaveBeenCalled();
   });
 
@@ -342,7 +348,7 @@ describe("a refused row", () => {
     expect(screen.queryByText("details of one")).toBeNull();
     rerender(refusedList("The date of member 1 is not a date."));
     expect(screen.getByText("details of one")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Details of row 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details of row 1: summary 1" }));
     expect(screen.queryByText("details of one")).toBeNull();
     rerender(refusedList("The date of member 1 is not a date."));
     expect(screen.queryByText("details of one")).toBeNull();

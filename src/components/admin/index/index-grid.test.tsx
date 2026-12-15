@@ -19,6 +19,12 @@ const rows = [
 ];
 
 describe("IndexGrid", () => {
+  it("does not shrink in the index's column, so its rows are never clipped and the index scrolls", () => {
+    render(<IndexGrid label="Shows" columns={[{ key: "date", label: "Date", width: "110px" }]} rows={[{ id: 1, cells: { date: "1980" } }]} current={null} />);
+    // The card clips (overflow-hidden): a flex item that clips may shrink below its rows (the iPad showed 10 of 50).
+    expect(screen.getByRole("table", { name: "Shows" }).className).toContain("shrink-0");
+  });
+
   it("gives the header and every row the same grid template, from the one list of columns", () => {
     render(<IndexGrid label="Things" columns={COLUMNS} rows={rows} current={null} />);
     const lines = within(screen.getByRole("table", { name: "Things" })).getAllByRole("row");
