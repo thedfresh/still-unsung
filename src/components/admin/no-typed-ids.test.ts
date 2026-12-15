@@ -13,8 +13,6 @@ const FOLDERS = ["src/components/admin", "src/app/admin"];
 const NUMERIC_OK: Array<{ file: string; line: string; why: string }> = [
   { file: "src/components/admin/record-editor/controls.tsx", line: "inputMode={inputMode}", why: "the generic text field passes its mode on; each caller is checked on its own line" },
   { file: "src/components/admin/record-editor/controls.tsx", line: "value={date[part]}", why: "the parts of a partial date" },
-  { file: "src/components/admin/record-editor/controls.tsx", line: "label={`Year${tag}`}", why: "the year of a date" },
-  { file: "src/components/admin/record-editor/controls.tsx", line: "label={`End year${tag}`}", why: "the end year of a date" },
   { file: "src/components/admin/show-editor/recordings-section.tsx", line: "Length of ${name}, in minutes", why: "the length of a recording" },
   { file: "src/components/admin/show-editor/show-time-fields.tsx", line: 'id="show-time"', why: "the time of a show" },
   { file: "src/components/admin/show-editor/show-time-fields.tsx", line: 'id="show-order"', why: "the order of a show on its date" },
