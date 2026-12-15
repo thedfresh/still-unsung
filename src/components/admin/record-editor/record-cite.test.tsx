@@ -49,7 +49,7 @@ function openMark() {
 }
 
 async function pickFrom(button: string, search: string, text: string, option: RegExp | string) {
-  // The popover moves the focus to itself a frame after it opens; wait for that, as a person does.
+  // The cite form moves the focus to its heading a frame after it opens; wait for that, as a person does.
   await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
   fireEvent.click(screen.getByRole("button", { name: button }));
   fireEvent.change(screen.getByRole("combobox", { name: search }), { target: { value: text } });
@@ -83,7 +83,7 @@ describe("a citation on a record", () => {
     openMark();
     fireEvent.click(screen.getByRole("radio", { name: "A recording" }));
     expect(screen.queryByRole("combobox", { name: "Recording of this show" })).toBeNull();
-    // The popover moves the focus to itself a frame after it opens; wait for that, as a person does.
+    // The cite form moves the focus to its heading a frame after it opens; wait for that, as a person does.
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
     fireEvent.click(screen.getByRole("button", { name: "Find recording" }));
     fireEvent.change(screen.getByRole("combobox", { name: "Search recording by show date" }), { target: { value: "1980-02-04" } });

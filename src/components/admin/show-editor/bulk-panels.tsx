@@ -132,7 +132,7 @@ export function BulkLineup({ keys, onClose }: { keys: readonly string[]; onClose
 }
 
 /**
- * "Cite ticked…" (HSA-359, HSA-501): the cite form once, in the cite popover. It adds the same citation, of the chosen fact or
+ * "Cite ticked…" (HSA-359, HSA-539): the cite form once, in the right panel. It adds the same citation, of the chosen fact or
  * of the whole row, to each ticked row. A new row is left: a citation hangs from a saved record.
  */
 export function BulkCite({ keys, onClose }: { keys: readonly string[]; onClose: () => void }) {

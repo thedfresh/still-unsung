@@ -49,7 +49,7 @@ export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...
   const formId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const { hand, stop } = useSourceInHand();
-  // The add form's unsaved entries stay here when Escape closes the popover: only Cancel discards them.
+  // The add form's unsaved entries stay here when Back or Escape closes the form: only Cancel discards them.
   const [kept, setKept] = useState<KeptEntries | null>(null);
   const cited = citationsOf(props.citations ?? [], aspect);
   const what = `${factOf(aspect, props.name)}${context ? ` (${context})` : ""}`;
