@@ -90,6 +90,19 @@ describe("the lyric page in the record shell", () => {
     expect(within(listCard()).queryByRole("list", { name: "Passages of Book words" })).toBeNull();
   });
 
+  it("names two new versions and two new passages by what they are, with no. 1 and no. 2 only because they read alike", () => {
+    renderPage();
+    const list = within(listCard());
+    fireEvent.click(list.getByRole("button", { name: "Add a version of the words" }));
+    fireEvent.click(list.getByRole("button", { name: "Add a version of the words" }));
+    expect(list.getByRole("button", { name: "the new version no. 1" })).toBeTruthy();
+    expect(list.getByRole("button", { name: "the new version no. 2" }).getAttribute("aria-current")).toBe("true");
+    fireEvent.click(list.getByRole("button", { name: "Add a passage" }));
+    fireEvent.click(list.getByRole("button", { name: "Add a passage" }));
+    expect(list.getByRole("button", { name: "Details of the new passage no. 1" })).toBeTruthy();
+    expect(list.getByRole("button", { name: "Details of the new passage no. 2" })).toBeTruthy();
+  });
+
   it("moves a passage with ↓: only the moved row turns green, and the save bar counts one change", () => {
     renderPage();
     fireEvent.click(within(placesList()).getByRole("button", { name: "Move down verse 1, part 1 of Book words" }));

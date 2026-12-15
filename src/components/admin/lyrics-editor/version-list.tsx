@@ -7,7 +7,8 @@ import type { ChangeKind } from "@/lib/changes/draft-change";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { versionGroupTitle } from "@/lib/data/wording/lyric-page";
 import { countNote } from "@/lib/data/wording/record-groups";
-import { addVersion, setDisplay, versionName, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
+import { itemNamesByKey } from "@/lib/data/labels/item-label";
+import { addVersion, setDisplay, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
 import { ListGroup } from "./list-group";
 import { PassageList } from "./passage-list";
 import type { LyricsDraft } from "./use-lyrics-draft";
@@ -33,9 +34,8 @@ interface Props {
  * version has "Shown by default". The selected words version lists its passages under it, in the
  * sung order, with ↑ ↓ and a drag handle.
  */
-function VersionRow({ version, open, mark, withDefault, ...props }: Props & { version: VersionDraft; open: boolean; mark: ChangeKind | undefined; withDefault: boolean }) {
+function VersionRow({ version, name, open, mark, withDefault, ...props }: Props & { version: VersionDraft; name: string; open: boolean; mark: ChangeKind | undefined; withDefault: boolean }) {
   const { draft, onOpen } = props;
-  const name = versionName(version);
   return (
     <li data-version={version.key} className="flex min-w-0 flex-col">
       <div className={`flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-button px-2.5 ${open ? SELECTED_ROW_CLASS : "hover:bg-panel"} ${markClass(mark)}`}>
@@ -60,6 +60,8 @@ function VersionGroup({ of, ...props }: Props & { of: VersionOf }) {
   const { draft, marks, openKey, onOpen, promoted = null } = props;
   const words = of === "WORDS";
   const versions = draft.doc.versions.filter((v) => v.versionOf === of);
+  // Each row by its name (HSA-538): two that read alike, such as two new versions, get "no. 1", "no. 2".
+  const names = itemNamesByKey(versions, (v) => v.name, "version");
   // The new version opens in the panel. Its key comes from the draft as shown, which the update starts from.
   const add = () => {
     const { key } = addVersion(draft.doc, of);
@@ -71,7 +73,7 @@ function VersionGroup({ of, ...props }: Props & { of: VersionOf }) {
       {versions.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
       <ul aria-label={versionGroupTitle(of)} className="flex min-w-0 flex-col gap-1">
         {versions.map((version) => (
-          <VersionRow key={version.key} {...props} version={version} open={version.key === openKey} mark={marks.get(version.key)} withDefault={words} />
+          <VersionRow key={version.key} {...props} version={version} name={names.get(version.key)!} open={version.key === openKey} mark={marks.get(version.key)} withDefault={words} />
         ))}
         {words && promoted !== null ? (
           <li aria-current="true" className={`rounded-button px-2.5 py-2 ${SELECTED_ROW_CLASS}`}>

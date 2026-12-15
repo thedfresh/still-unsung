@@ -10,7 +10,8 @@ import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTT
 import type { ChangeKind } from "@/lib/changes/draft-change";
 import { creditCountWords, PASSAGE_ROLE_OPTIONS, PASSAGE_USE_LABELS } from "@/lib/data/wording/passages";
 import { versionName, type LyricsEditData, type PassageDraft, type PassageRole } from "@/lib/lyrics/draft";
-import { addPassage, passageDeleteRefusal, passageName, patchPassage, placesOfPassage, removePassage, restorePassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
+import { itemNamesByKey } from "@/lib/data/labels/item-label";
+import { addPassage, labelOf, passageDeleteRefusal, passageName, patchPassage, placesOfPassage, removePassage, restorePassage, rowsOfPassage } from "@/lib/lyrics/draft-places";
 import { SONG_PASSAGES_TITLE } from "@/lib/data/wording/lyric-page";
 import { countNote } from "@/lib/data/wording/record-groups";
 import { ListGroup } from "./list-group";
@@ -122,10 +123,9 @@ function PassageFields(props: Props & { passage: PassageDraft; refusal: string |
 }
 
 /** One passage: its name and where the version shown by default sings it; its fields open in place, and its ⋯ holds its notes and Delete. */
-function PassageRow(props: Props & { passage: PassageDraft; index: number; count: number; at: string }) {
-  const { data, draft, marks, locked, passage, index, count, at } = props;
+function PassageRow(props: Props & { passage: PassageDraft; index: number; count: number; at: string; name: string }) {
+  const { data, draft, marks, locked, passage, index, count, at, name } = props;
   const label = passageName(passage, draft.relabels);
-  const name = `passage "${label}"`;
   const mark = marks.get(passage.key);
   if (passage.removed) {
     // A deleted stored passage stays listed until the save, with Undo.
@@ -184,12 +184,14 @@ export function PassageList(props: Props) {
       .map((p) => p.number)
       .join(", ");
   const kept = passages.filter((p) => !p.removed);
+  // Each row by its label (HSA-538): two that read alike, such as two new passages, get "no. 1", "no. 2".
+  const names = itemNamesByKey(passages, (p) => (labelOf(p, draft.relabels) === "" ? "" : `passage "${labelOf(p, draft.relabels)}"`), "passage");
   return (
     <ListGroup id="passages" title={SONG_PASSAGES_TITLE} note={countNote(kept.length, "passage")}>
       {passages.length === 0 ? <p className={HINT_CLASS}>None yet.</p> : null}
       <RowList label={SONG_PASSAGES_TITLE}>
         {passages.map((passage, index) => (
-          <PassageRow key={passage.key} {...props} passage={passage} index={index} count={passages.length} at={where(passage.key)} />
+          <PassageRow key={passage.key} {...props} passage={passage} index={index} count={passages.length} at={where(passage.key)} name={names.get(passage.key)!} />
         ))}
       </RowList>
       <ListButton label="Add a passage" disabled={locked} onClick={() => draft.update((d) => addPassage(d).doc)} />
