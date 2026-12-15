@@ -57,6 +57,8 @@ export interface PlaceEditData extends PanelData, FrameData {
   inside: string[];
   /** How many shows each stored name carries, and their first and last year (a show with no name of its own counts under the latest name). Read-only. */
   namesUsed: PlaceNameUse[];
+  /** The stored names that readers do not see: the site shows the latest of the others (HSA-541). Read-only. */
+  privateNameIds: number[];
   /** The shows at the place and inside it, and the address of their list. Read-only. */
   showCount: number;
   showsHref: string;

@@ -7,7 +7,9 @@ import { placeNameUse } from "./name-use";
 import { placeCard } from "./list-card";
 import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
-import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
+import { ENTITY_FLAG, isShown, PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
+import type { PlaceTree } from "@/lib/places/tree";
+import type { TreePlace } from "./tree";
 import type { PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 import { sortByName } from "@/lib/order/names";
 import { citationRows, noteRows, storedRow } from "@/lib/records/panel-rows";
@@ -24,7 +26,7 @@ function readPlace(db: PrismaClient, id: number) {
     where: { id },
     include: {
       entity: { select: PANEL_ENTITY_SELECT },
-      names: { orderBy: { position: "asc" } },
+      names: { orderBy: { position: "asc" }, include: ENTITY_FLAG },
       children: { select: { id: true, placeKind: { select: { name: true } } } },
     },
   });
@@ -37,10 +39,12 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
   const place = await readPlace(db, id);
   if (!place) return null;
   const nameIds = place.names.map((row) => row.id);
+  // The place tree, read once: the labels below and the list card share it (HSA-541).
+  const placesRead: Promise<PlaceTree<TreePlace>> = tree(db);
   const [panel, kinds, places, used, links, counts, nameNotes, nameCitations, card] = await Promise.all([
     readPanel(db, id, "place"),
     db.placeKind.findMany(byPosition),
-    tree(db),
+    placesRead,
     // Derived, never typed: how many shows carry each name, and from which year to which. The public page reads the same rule.
     placeNameUse(db, id),
     // What a delete of a name would also take: its outside IDs and the mentions of it.
@@ -49,7 +53,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     // A name is its own record: its notes and citations hang from its own entity.
     db.noteAttachment.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { note: { include: { _count: { select: { attachments: true } } } } } }),
     db.citation.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
-    placeCard(db, id),
+    placeCard(db, id, placesRead),
   ]);
   /** A place's latest name, public or not. */
   const labelOf = (placeId: number) => places.byId.get(placeId)?.latestName ?? `Place ${placeId}`;
@@ -80,6 +84,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
       place.children.map((child) => `${labelOf(child.id)}${kindWords(child.placeKind?.name)}`),
       (line) => line,
     ),
+    privateNameIds: place.names.filter((row) => !isShown(row)).map((row) => row.id),
     namesUsed: used.map((use) => ({
       nameId: use.nameId,
       shows: use.shows,

@@ -38,6 +38,7 @@ function data(): PlaceEditData {
     chain: [],
     inside: [],
     namesUsed: [{ nameId: 1, shows: 2, unnamed: 0, firstYear: 1970, lastYear: 1972, outsideIds: 0, mentionedOn: [] }],
+    privateNameIds: [],
     showCount: 2,
     showsHref: "/admin/shows?place=50",
     directCount: 2,
@@ -108,6 +109,14 @@ describe("the names of a place", () => {
     const onSite = shownPlaceName(NAMES)!;
     expect(screen.getAllByText(SHOWN_NAME_MARK)).toHaveLength(1);
     expect(rowOf(onSite).textContent).toContain(SHOWN_NAME_MARK);
+  });
+
+  it("puts the mark on the latest public name: a private last name is passed over, as the site does (HSA-541)", () => {
+    // The last name, "Invented Dome" (id 3), is private.
+    render(<PlaceEditor data={{ ...data(), privateNameIds: [3] }} recent={[]} kept={null} />);
+    expect(screen.getAllByText(SHOWN_NAME_MARK)).toHaveLength(1);
+    expect(rowOf("Invented Arena").textContent).toContain(SHOWN_NAME_MARK);
+    expect(rowOf("Invented Dome").textContent).not.toContain(SHOWN_NAME_MARK);
   });
 
   it("names each row by its name, never by its number, and keeps ↑ on the first and ↓ on the last waiting", () => {
