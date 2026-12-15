@@ -3,6 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countedShowsAtPlaces, showsAttachedToPlaces, type ShowRule } from "@/lib/data/counting";
 import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
+import { shownPlaceName } from "@/lib/data/labels/place-name";
 import { isTownKind } from "@/lib/data/wording";
 import { chainOf, insideOf, rollUp, spansOf, treeOf, type PlaceCount, type PlaceSpan, type PlaceTree } from "@/lib/places/tree";
 
@@ -48,8 +49,8 @@ async function readTree(db: PrismaClient): Promise<PlaceTree<TreePlace>> {
         kind: row.placeKind?.name ?? null,
         slug: row.slug,
         shown,
-        name: shown ? (row.names.filter((name) => isShown(name)).at(-1)?.name ?? null) : null,
-        latestName: row.names.at(-1)?.name ?? null,
+        name: shown ? (shownPlaceName(row.names.filter((name) => isShown(name)))?.name ?? null) : null,
+        latestName: shownPlaceName(row.names)?.name ?? null,
       };
     }),
   );

@@ -2,13 +2,13 @@ import Link from "next/link";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { privatePillWords, roleShowTagNote } from "@/lib/data/wording";
 import type { RoleCard } from "@/lib/people/edit-types";
-import { groupCountWords, type RoleGroup, type RoleRow } from "@/lib/people/role-groups";
+import { groupCountWords, type CardGroup, type CardRow } from "@/lib/records/list-card";
 
 /** One grid for every row: the date or the name, then the place or the kind (it gives way first). */
 const ROW_GRID = "grid min-h-10 grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-2.5 border-b border-hairline px-2.5 text-small last:border-b-0";
 
 /** One row: a link to the record when it has an admin page, plain text when not. */
-function Row({ row }: { row: RoleRow }) {
+function Row({ row }: { row: CardRow }) {
   const cells = (
     <>
       <span className="truncate font-semibold tabular-nums" title={row.label}>
@@ -40,7 +40,7 @@ function Row({ row }: { row: RoleRow }) {
 }
 
 /** One group: a strip with its title and its count, or "none", then its rows. */
-function Group({ group }: { group: RoleGroup }) {
+function Group({ group }: { group: CardGroup }) {
   const id = `role-group-${group.key}`;
   return (
     <section aria-labelledby={id} data-role-group={group.key}>
@@ -71,16 +71,17 @@ export function roleHead(data: { name: string; roles: RoleCard; draft: { fields:
     kind: data.roles.kind,
     name: data.name,
     pills: [...privatePillWords(data.draft.fields.publicMark), data.roles.line],
-    list: <RoleList groups={data.roles.groups} />,
+    list: <GroupedList groups={data.roles.groups} />,
   };
 }
 
 /**
- * The list of a person's or band's list card (HSA-536), under "About this …": one section per
- * role, each with its count or "none" (`roleGroups`). A row is a show by its date and place, a
- * song by its title, or a record that names this one; a tap opens that record.
+ * The list of a record's list card, under "About this …": one section per group, each with its
+ * count or "none". A person's or band's groups are its roles (HSA-536); a place's are its shows
+ * and the places inside it, a source's the facts it supports by record kind (HSA-537). A row is a
+ * show by its date, a song or a record by its name; a tap opens that record.
  */
-export function RoleList({ groups }: { groups: readonly RoleGroup[] }) {
+export function GroupedList({ groups }: { groups: readonly CardGroup[] }) {
   return (
     <div className="flex min-h-0 flex-col">
       {groups.map((group) => (

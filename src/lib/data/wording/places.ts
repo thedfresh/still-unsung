@@ -7,8 +7,31 @@
  */
 
 /** The kinds of place that are areas, not venues: the levels above a venue. */
+import { SHOWN_PLACE_NAME } from "@/lib/data/labels/place-name";
 import { publicCertaintyNote } from "./dates";
 import { notCountedSentence } from "./people";
+
+/** The note on the place editor's Names card (HSA-537), from the order rule: "last one is the name on the site". */
+export function placeNamesNote(): string {
+  return `${SHOWN_PLACE_NAME} one is the name on the site`;
+}
+
+/** The mark on the name the site shows (`shownPlaceName`), in the Names card. */
+export const SHOWN_NAME_MARK = "The name on the site, and the default for new shows.";
+
+/** The kind line of a place's list card (HSA-537): "Place · theatre · part of Passaic, NJ". */
+export function placeCardKind(kind: string | null, partOf: string | null): string {
+  return ["Place", kind, partOf ? `part of ${partOf}` : null].filter((part): part is string => !!part).join(" · ");
+}
+
+/**
+ * The line under a place's name on its list card (HSA-537): "Hunter played here at 2 shows · 1978";
+ * "No counted shows here" when shows are listed but none counts; "No shows here yet" with none.
+ */
+export function placeCardLine(shows: number, years: string | null, listed = shows): string {
+  if (shows === 0) return listed === 0 ? "No shows here yet" : "No counted shows here";
+  return [`Hunter played here at ${shows} ${shows === 1 ? "show" : "shows"}`, years].filter((part): part is string => !!part).join(" · ");
+}
 
 const AREA_KINDS = new Set(["country", "region", "city", "village"]);
 const TOWN_KINDS = new Set(["city", "village"]);

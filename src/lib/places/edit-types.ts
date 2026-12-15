@@ -1,4 +1,5 @@
 import type { Choice, CitationRow, FrameData, NoteRow, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { CardGroup } from "@/lib/records/list-card";
 
 /**
  * What the place editor reads and what its form holds, beyond the shared parts in
@@ -62,4 +63,15 @@ export interface PlaceEditData extends PanelData, FrameData {
   /** The shows attached to this place itself, and the address of their list. Read-only. */
   directCount: number;
   directHref: string;
+  /** The list card (HSA-537): the kind line, the line under the name, the shows here and the places inside. */
+  card: PlaceCardFacts;
+}
+
+/** A place's list card (HSA-537). */
+export interface PlaceCardFacts {
+  /** "Place · theatre · part of Passaic, NJ". */
+  kind: string;
+  /** "Hunter played here at 2 shows · 1978". */
+  line: string;
+  groups: CardGroup[];
 }

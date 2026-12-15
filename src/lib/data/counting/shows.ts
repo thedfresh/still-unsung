@@ -251,6 +251,21 @@ export async function billShows(db: PrismaClient, act: { personId: number } | { 
   );
 }
 
+/**
+ * The shows at a place and at every place inside it (HSA-537): `placeIds` is the place and what is
+ * inside it (`insideOf` of the place tree). Every show is listed; the counted ones are those
+ * `placeCounts` counts with the `counted` rule (a counted show at a public place), so the list
+ * card's count is the places list's Shows column. Two queries.
+ */
+export async function placeShows(db: PrismaClient, placeIds: readonly number[]): Promise<ListedShows> {
+  const at: Prisma.ShowWhereInput = { placeId: { in: [...placeIds] } };
+  const [every, counted] = await Promise.all([
+    db.show.findMany({ where: at, select: { id: true } }),
+    db.show.findMany({ where: allOf(countedShowWhere(), at, { place: visibleWhere("place") }), select: { id: true } }),
+  ]);
+  return { ids: idsOf(every), counted: new Set(idsOf(counted)) };
+}
+
 /** A group's shows from two reads of rows with a show: every row, and the rows the count keeps. */
 export async function listedFrom(every: Promise<Array<{ showId: number }>>, counted: Promise<Array<{ showId: number }>>): Promise<ListedShows> {
   const [all, kept] = await Promise.all([every, counted]);

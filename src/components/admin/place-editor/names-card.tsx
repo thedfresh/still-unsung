@@ -1,0 +1,131 @@
+"use client";
+
+import { useContext, useRef } from "react";
+import type { CiteMarkHandle } from "@/components/admin/citations/cite-mark";
+import { AddRow, dropRow, patchRow, Section, TextField, type Update } from "@/components/admin/record-editor/controls";
+import { useRowChanges, useSavedDraft } from "@/components/admin/record-editor/record-editor";
+import { RecordCiteMark } from "@/components/admin/record-editor/record-cite";
+import { NoteCard } from "@/components/admin/record-editor/panel-text";
+import { SaveRefusal } from "@/components/admin/record-editor/row-more";
+import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { shownPlaceName } from "@/lib/data/labels/place-name";
+import { nameSummaryWords } from "@/lib/data/wording";
+import { nameInUseWords, nameYearsText, placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
+import { moveKept } from "@/lib/order/move-item";
+import type { PlaceDraft, PlaceEditData, PlaceNameRow, PlaceNameUse } from "@/lib/places/edit-types";
+import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
+import type { CitationRow, NoteRow } from "@/lib/records/edit-types";
+
+/** Move a name among the names that stay; a removed name keeps its place at the end of the list. */
+const moveName = (d: PlaceDraft, from: number, to: number): PlaceDraft => ({ ...d, names: moveKept(d.names, from, to) });
+
+/** The notes and the citations of one name: a name is its own record. */
+interface NameParts {
+  notes: NoteRow[];
+  citations: CitationRow[];
+}
+
+/** A name's own notes and citations. A new name has no record yet, so it gets them after its save. */
+function NameDetails({ row, who, update }: { row: PlaceNameRow; who: string; update: Update<PlaceDraft> }) {
+  if (row.id === null) return <p className="text-small text-muted">Save the new name first. Then add its note or cite a source.</p>;
+  /** The draft of the one name, so the shared note and citation cards work on it as on a record. */
+  const part: Update<NameParts> = (change) =>
+    update((d) => ({
+      ...d,
+      names: d.names.map((n) => (n.key === row.key ? { ...n, ...change({ notes: n.notes, citations: n.citations }) } : n)),
+    }));
+  const notes = row.notes.filter((n) => !n.removed);
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className="text-small font-semibold">
+        Notes of {who} ({notes.length})
+      </h3>
+      <RowList label={`Notes of ${who}`}>
+        {notes.map((note, i) => (
+          <NoteCard key={note.key} row={note} index={i} count={notes.length} update={part} />
+        ))}
+      </RowList>
+      <AddRow list="notes" label={`Add a note to ${who}`} update={part} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />
+    </div>
+  );
+}
+
+interface CardProps {
+  row: PlaceNameRow;
+  /** What the row is called: the stored name, or "new name 1" for a name not saved yet. */
+  who: string;
+  index: number;
+  count: number;
+  shown: boolean;
+  use: PlaceNameUse | undefined;
+  update: Update<PlaceDraft>;
+}
+
+function NameCard({ row, who, index, count, shown, use, update }: CardProps) {
+  const set = (patch: Partial<PlaceNameRow>) => update((d) => ({ ...d, names: patchRow(d.names, row.key, patch) }));
+  /** Why the name stays: a show uses it, or its delete would take an outside ID or a mention. */
+  const blocked = row.id !== null && use ? nameInUseWords(row.name, use) : null;
+  const refusal = useContext(SaveRefusal);
+  const found: string[] = [];
+  noteEdits(row.id ?? 0, { notes: [] }, row, found);
+  citationEdits(row.id ?? 0, { citations: [] }, row, found);
+  const cite = useRef<CiteMarkHandle>(null);
+  return (
+    <ListRow
+      rowKey={row.key}
+      name={who}
+      index={index}
+      count={count}
+      onMove={(to) => update((d) => moveName(d, index, to))}
+      onDelete={() => update((d) => ({ ...d, names: dropRow(d.names, row.key) }))}
+      // A new name has no record to cite until its save.
+      onCite={row.id === null ? undefined : () => cite.current?.cite()}
+      blocked={blocked}
+      summary={nameSummaryWords({ notes: row.notes.filter((n) => !n.removed).length, citations: row.citations.filter((c) => !c.removed).length })}
+      refused={found.length > 0 && refusal !== ""}
+      details={<NameDetails row={row} who={who} update={update} />}
+    >
+      <div className="min-w-48 flex-1">
+        <TextField label={`Spelling of ${who}`} value={row.name} onChange={(name) => set({ name })} hint={row.id === null ? "A new name is added at the end of the list." : undefined} />
+      </div>
+      <RecordCiteMark
+        handle={cite}
+        name={who}
+        rows={row.id === null ? undefined : row.citations}
+        change={(edit) => update((d) => ({ ...d, names: d.names.map((n) => (n.key === row.key ? { ...n, citations: edit(n.citations) } : n)) }))}
+      />
+      <p className="min-w-0 max-w-full pb-2 text-small">
+        {row.id === null ? null : nameYearsText(use ?? { shows: 0, unnamed: 0, firstYear: null, lastYear: null })} {shown ? <strong>{SHOWN_NAME_MARK}</strong> : null}
+      </p>
+    </ListRow>
+  );
+}
+
+/**
+ * The Names card (HSA-537): the place's names in the order they show, each with a drag handle and
+ * ↑ ↓ (HSA-528). Its note says which name the site shows, from the one rule (`placeNamesNote`).
+ */
+export function NamesCard({ draft, update, data }: { draft: PlaceDraft; update: Update<PlaceDraft>; data: PlaceEditData }) {
+  const shown = draft.names.filter((n) => !n.removed);
+  const next = Math.max(0, ...draft.names.map((n) => n.position)) + 1;
+  const used = new Map(data.namesUsed.map((n) => [n.nameId, n]));
+  const saved = useSavedDraft<PlaceDraft>();
+  const storedName = new Map((saved?.names ?? []).map((n) => [n.key, n.name]));
+  const newKeys = shown.filter((n) => !storedName.has(n.key)).map((n) => n.key);
+  const whoOf = (row: PlaceNameRow) => {
+    const stored = storedName.get(row.key);
+    return stored !== undefined ? `the name "${stored}"` : `new name ${newKeys.indexOf(row.key) + 1}`;
+  };
+  const onSite = shownPlaceName(shown);
+  return (
+    <Section id="names" title="Names, in the order they show" note={placeNamesNote()}>
+      <p className="text-small text-muted">Drag a name by its handle, or use ↑ ↓. A moved name turns green and counts as one change. When a name was in use comes from the shows.</p>
+      <RowList label="Names" changes={useRowChanges(draft, (d) => d.names)} onReorder={(from, to) => update((d) => moveName(d, from, to))}>
+        {shown.map((row, index) => (
+          <NameCard key={row.key} row={row} who={whoOf(row)} index={index} count={shown.length} shown={row === onSite} use={used.get(row.id ?? -1)} update={update} />
+        ))}
+      </RowList>
+      <AddRow list="names" label="Add a name" update={update} row={{ name: "", position: next, notes: [], citations: [] }} />
+    </Section>
+  );
+}
