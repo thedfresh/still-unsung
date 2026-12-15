@@ -51,6 +51,9 @@ export const SHOW_LINE = {
   placeNameId: true,
   ...DATE_PARTS,
   placeCertainty: true,
+  timeLabel: true,
+  scheduledTime: true,
+  scheduledTimeCertainty: true,
   placeName: NAMED,
   place: { select: { id: true, slug: true, ...ENTITY_FLAG, ...PUBLIC_MAIN_PLACE_NAME } },
 } as const;

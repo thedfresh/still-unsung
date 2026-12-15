@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { eventLabel, placeLine, recordCard, setReference, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
+import { eventLabel, placeLine, recordCard, setReference, showDateLine, showLabelOf, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
+import type { ShowLabelFacts } from "@/lib/data/labels/show-label";
 import { placeLinesIn } from "@/lib/data/labels/place-chain";
 import { compareRows, rowLine, type RowFacts } from "@/lib/data/labels/row-line";
 import type { TreePlace } from "@/lib/data/places";
@@ -62,6 +63,34 @@ describe("showTitle and showDateLine", () => {
   it("titles a show with its performer and place line", () => {
     expect(showTitle({ band: null, placeLine: [{ name: "Lupo's" }, { name: "Providence" }] })).toBe("Robert Hunter at Lupo's, Providence");
     expect(showTitle({ band: { name: "Roadhog" }, placeLine: [] })).toBe("Roadhog");
+  });
+});
+
+describe("the time qualifier in a show's date line (HSA-490)", () => {
+  const row = (timeLabel: string | null): ShowLabelFacts => ({
+    id: 1,
+    slug: null,
+    placeId: null,
+    placeNameId: null,
+    placeName: null,
+    place: null,
+    dateYear: 1976,
+    dateMonth: 6,
+    dateDay: 15,
+    dateEndYear: null,
+    dateEndMonth: null,
+    dateEndDay: null,
+    dateAsWritten: null,
+    dateCertainty: "CONFIRMED",
+    placeCertainty: "CONFIRMED",
+    timeLabel,
+    scheduledTime: null,
+    scheduledTimeCertainty: "POSSIBLE",
+  });
+
+  it("prints the label after the date, and the bare date when the show has none", () => {
+    expect(showDateLine(showLabelOf(row("Early")))).toBe("June 15, 1976 (Early)");
+    expect(showDateLine(showLabelOf(row(null)))).toBe("June 15, 1976");
   });
 });
 
