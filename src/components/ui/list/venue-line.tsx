@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { recordCard, type PlaceLinePart } from "@/lib/data/labels";
-import { publicCertaintyNote } from "@/lib/data/wording";
+import { publicCertaintyWords } from "@/lib/data/wording";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 
 /**
  * A show's place line: "Venue, Town, ST" (`placeLine`). Each part is its own link to its place page,
- * when the place has one. The certainty words follow the venue, as `placeText` writes them. Nothing
+ * when the place has one. A doubt follows the venue as a "?" mark (`UncertainMark`). Nothing
  * renders for an empty line. The sans by default; `display` is the serif of a heading.
  */
 export function VenueLine({
@@ -24,7 +25,7 @@ export function VenueLine({
   currentSlug?: string;
 }) {
   if (line.length === 0) return null;
-  const note = publicCertaintyNote(certainty);
+  const note = <UncertainMark doubt={publicCertaintyWords(certainty)} />;
   return (
     <span className={`${display ? "font-display" : ""} ${className}`.trim() || undefined}>
       {line.map((part, index) => {

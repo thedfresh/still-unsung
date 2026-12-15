@@ -1,5 +1,7 @@
 import { BandHero } from "@/components/ui/band-hero";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import type { ReactNode } from "react";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { EditLink } from "@/components/ui/edit-link";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { PillList } from "@/components/ui/pill";
@@ -7,7 +9,7 @@ import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { showCrumbs, type ShowView } from "@/lib/shows/show-views";
-import { headingDate, hunterAbsentNote, hunterPartNote, publicDate, showBillLine, showFacts, showTypeNote } from "@/lib/data/wording";
+import { headingDate, hunterAbsentNote, hunterPartNote, publicCertaintyWords, publicDateMark, showBillLine, showFacts, showTypeNote } from "@/lib/data/wording";
 import { ShowNeighbours } from "./show-neighbours";
 import { ViewSwitch } from "./view-switch";
 
@@ -20,16 +22,22 @@ import { ViewSwitch } from "./view-switch";
  * phrase comes from the wording module; the venue line is `VenueLine`.
  */
 export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
-  const date = publicDate(show.date);
+  const date = publicDateMark(show.date);
   const crumb = headingDate(show.date);
   const facts = showFacts(show);
   const billLine = showBillLine(show);
-  const lines = [
-    show.billedAs ? `Billed as: ${show.billedAs}` : null,
-    show.statusWords ? `Status: ${show.statusWords}` : null,
-    hunterAbsentNote(show.hunterAbsent),
-    hunterPartNote(show.hunterCertainty),
-  ].filter((line): line is string => line !== null);
+  const status = show.statusWords ? (
+    <>
+      Status: {show.statusWords}
+      <UncertainMark doubt={publicCertaintyWords(show.statusCertainty)} />
+    </>
+  ) : null;
+  const lines: { key: string; content: ReactNode }[] = [
+    { key: "billed", content: show.billedAs ? `Billed as: ${show.billedAs}` : null },
+    { key: "status", content: status },
+    { key: "absent", content: hunterAbsentNote(show.hunterAbsent) },
+    { key: "part", content: hunterPartNote(show.hunterCertainty) },
+  ].filter((line) => line.content !== null);
   return (
     <BandHero
       theme={bandThemeClass(show.band)}
@@ -48,6 +56,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
           <Breadcrumbs steps={showCrumbs(show.date.dateYear)} current={crumb} className="mb-2" tinted />
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
             {date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text}
+            <UncertainMark doubt={date.doubt} />
           </h1>
           {show.timeText && <p className="mt-2 text-body">{`${show.timeText} show`}</p>}
           {show.placeLine.length > 0 && (
@@ -58,8 +67,8 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
           {/* An event has no page of its own (item 147), so the line is plain text (CONVENTIONS section 14). */}
           {billLine && <p className="mt-2 text-body">{billLine}</p>}
           {lines.map((line) => (
-            <p key={line} className="mt-1 text-small font-medium text-ink">
-              {line}
+            <p key={line.key} className="mt-1 text-small font-medium text-ink">
+              {line.content}
             </p>
           ))}
         </div>

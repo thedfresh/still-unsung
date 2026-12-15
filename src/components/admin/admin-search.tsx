@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { adminSearchAction } from "@/app/admin/picker-action";
-import { ClearSearch } from "@/components/admin/index/index-parts";
 import { searchData } from "@/components/admin/ui/recent-picks";
 import { useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { SearchField } from "@/components/ui/search-field";
@@ -62,7 +61,7 @@ export function AdminSearch() {
       }}
     >
       <SearchField
-        after={text !== "" ? <ClearSearch onClear={clear} className="absolute top-1 right-1" /> : null}
+        clearClassName="top-1 right-1"
         id={id}
         text={text}
         setText={setText}

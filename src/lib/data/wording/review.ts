@@ -1,6 +1,6 @@
 /** Plain words for the admin and the show review page. Pure functions: no database, no React. */
 import { certaintyWord, isDoubt } from "@/lib/certainty";
-import { publicCertaintyNote } from "./dates";
+import { publicCertaintyWords } from "./dates";
 
 const DELIVERY: Record<string, string> = {
   SUNG: "sung",
@@ -83,13 +83,12 @@ export function showIndexTags(show: ShowIndexFacts): IndexTag[] {
 }
 
 /**
- * A show card's status line: "Canceled", "Spurious (possible)". Null for a show that took place
- * and is confirmed: the card says nothing.
+ * A show card's status words: "Canceled", "Spurious". The doubt is apart, for a "?" mark
+ * (`publicCertaintyWords`). Null for a show that took place and is confirmed: the card says nothing.
  */
 export function cardStatusWords(status: string, certainty: string): string | null {
-  const note = publicCertaintyNote(certainty);
-  if (status === "TOOK_PLACE" && note === "") return null;
-  return `${capitalize(showStatusWords(status))}${note}`;
+  if (status === "TOOK_PLACE" && publicCertaintyWords(certainty) === null) return null;
+  return capitalize(showStatusWords(status));
 }
 
 /** The extent in words. COMPLETE is the presumed default and shows as nothing. */

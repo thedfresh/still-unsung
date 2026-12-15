@@ -46,6 +46,12 @@ export function hunterPartNote(certainty: PublicCertainty): string | null {
   return words ? `Hunter's part: ${words}` : null;
 }
 
+/** What a show card says when the show has no setlist (HSA-554). */
+export const NO_SETLIST = "No documented setlist";
+
+/** The words of the small pill on a card whose setlist is incomplete; the reasons are its hover and screen-reader text. */
+export const INCOMPLETE_PILL = "Incomplete";
+
 /** Why a set's setlist is incomplete (item 97): "Setlist incomplete: inferred from the tape". */
 export function incompleteNote(reason: string | null): string | null {
   return reason ? `Setlist incomplete: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}` : null;
@@ -124,23 +130,6 @@ export function showSummary(show: PublicShow): string {
   const setlist = show.sets.length === 0 ? `${first}. The archive holds no setlist for it yet.` : count ? `${first}: ${count}.` : `${first}.`;
   const n = show.recordings.length;
   return n > 0 ? `${setlist} The archive lists ${n} ${n === 1 ? "recording" : "recordings"} of it.` : setlist;
-}
-
-/**
- * The count in a table cell, by the counting rules: "12", "12 + 1 fragment", "3 fragments". A
- * dash when the setlist has no song and no fragment.
- */
-export function songCountCell(count: SongCount): string {
-  const fragments = count.fragments.length;
-  const extra = fragments === 0 ? "" : `${fragments} ${fragments === 1 ? "fragment" : "fragments"}`;
-  if (count.songs === 0) return extra || "—";
-  return extra ? `${count.songs} + ${extra}` : String(count.songs);
-}
-
-/** The count as a sentence for a card: "3 songs and a fragment of Test Song." Null when there is nothing to count. */
-export function countSentence(count: SongCount): string | null {
-  const words = countWords(count);
-  return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)}.` : null;
 }
 
 /** "a, b and c". */

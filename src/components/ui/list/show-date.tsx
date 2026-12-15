@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
-import { dateWithTime, listDateText, publicDate } from "@/lib/data/wording";
+import { dateWithTime, listDateText, publicDate, publicDateMark } from "@/lib/data/wording";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import type { ReactNode } from "react";
 import type { PlaceLinePart } from "@/lib/data/labels";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
@@ -11,16 +12,23 @@ type ShowDateFacts = { slug: string | null; date: Parameters<typeof publicDate>[
 
 /** A show's date as a link to its page, with the ISO date for a confirmed date. */
 export function ShowDate({ show }: { show: ShowDateFacts }) {
-  const date = publicDate(show.date);
+  const date = publicDateMark(show.date);
   const href = publicHref("Show", show.slug);
   const text = dateWithTime(date.text, show.timeText);
   const label = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
+  const mark = <UncertainMark doubt={date.doubt} />;
   return href ? (
-    <Link href={href} className={SMALL_LINK}>
-      {label}
-    </Link>
+    <>
+      <Link href={href} className={SMALL_LINK}>
+        {label}
+      </Link>
+      {mark}
+    </>
   ) : (
-    label
+    <>
+      {label}
+      {mark}
+    </>
   );
 }
 
@@ -45,20 +53,25 @@ export function ShowDateKind({ show, kind }: { show: ShowDateFacts; kind: string
 
 /**
  * A show's date in a table (round 3): the quotable `YYYY-MM-DD` form, else the date in words, as a
- * plain title link to the show, at one segment when `segmentId` is given. Plain text when the show
- * has no page.
+ * plain title link to the top of the show page. Plain text when the show has no page.
  */
-export function ShowDateLink({ show, segmentId }: { show: ShowDateFacts; segmentId?: number }) {
+export function ShowDateLink({ show }: { show: ShowDateFacts }) {
   const href = publicHref("Show", show.slug);
-  const date = publicDate(show.date);
-  const text = showDateText(show);
+  const date = publicDateMark(show.date);
+  const text = dateWithTime(listDateText(show.date) ?? date.text, show.timeText);
   const label = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
-  if (!href) return label;
+  const mark = <UncertainMark doubt={date.doubt} />;
   return (
-    <Link href={segmentId ? `${href}#segment-${segmentId}` : href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
-      {label}
-      {segmentId !== undefined && <span className="sr-only">, open the show at this song</span>}
-    </Link>
+    <span>
+      {href ? (
+        <Link href={href} className={`${TITLE_LINK} inline-flex min-h-6 items-center`}>
+          {label}
+        </Link>
+      ) : (
+        label
+      )}
+      {mark}
+    </span>
   );
 }
 

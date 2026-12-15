@@ -21,15 +21,14 @@ import {
   placeChildrenHeading,
   placeShowsCaption,
   dateWithTime,
-  publicDate,
+  publicDateMark,
   showsText,
-  songCountCell,
   yearSpanText,
 } from "@/lib/data/wording";
 
 function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
-  const first = name.first ? dateWithTime(publicDate(name.first.date).text, name.first.timeText) : null;
-  const last = name.last ? dateWithTime(publicDate(name.last.date).text, name.last.timeText) : null;
+  const first = name.first ? dateWithTime(publicDateMark(name.first.date).text, name.first.timeText) : null;
+  const last = name.last ? dateWithTime(publicDateMark(name.last.date).text, name.last.timeText) : null;
   return (
     <li className="flex flex-col gap-1">
       <span>
@@ -120,13 +119,12 @@ export function PlaceTiles({ place }: { place: PublicPlacePage }) {
   return <FactTiles tiles={tiles} />;
 }
 
-/** One show as the cells of the place's table: the date, the band, the venue line and the song count. */
+/** One show as the cells of the place's table: the date, the band, and the venue line. */
 function cellsOf(card: PublicShowCard, slug: string) {
   return {
     date: <ShowDateKind show={card} kind={card.kind} />,
     band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
     venue: <VenueLine line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
-    songs: songCountCell(card.count),
   };
 }
 
@@ -140,7 +138,6 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
     { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap" },
     { key: "band", label: PLACE_SHOW_COLUMNS.band },
     ...(place.isVenue ? [] : [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue }]),
-    { key: "songs", label: PLACE_SHOW_COLUMNS.songs, align: "end" as const, className: "whitespace-nowrap" },
   ];
   const caption = placeShowsCaption(place.name);
   return (

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { HEADING } from "@/components/ui/styles";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 
 /** One line of a short list on a record page: a name and its facts. */
 export interface NamedLine {
@@ -7,6 +8,8 @@ export interface NamedLine {
   name: ReactNode;
   /** The facts, joined by " · ". An empty or null fact drops out. */
   facts: (string | null)[];
+  /** The doubt of the line in words ("possible"): a "?" mark follows the facts. */
+  doubt?: string | null;
 }
 
 /**
@@ -38,7 +41,10 @@ export function NamedLines({
         {lines.map((line) => (
           <li key={line.key} className={row}>
             {layout === "stacked" ? <span className="font-medium text-ink">{line.name}</span> : line.name}
-            <span className="text-small text-body">{line.facts.filter(Boolean).join(" · ")}</span>
+            <span className="text-small text-body">
+              {line.facts.filter(Boolean).join(" · ")}
+              <UncertainMark doubt={line.doubt} />
+            </span>
           </li>
         ))}
       </ul>

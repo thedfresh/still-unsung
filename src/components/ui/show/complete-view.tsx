@@ -137,7 +137,7 @@ function SetTable({ set }: { set: DetailsSet }) {
   const label = setLabelOf(set.label);
   return (
     <section aria-labelledby={`set-${set.id}`} className="flex flex-col gap-1.5">
-      <h3 id={`set-${set.id}`} className="font-display text-lead italic text-band-ink">
+      <h3 id={`set-${set.id}`} className={`font-display text-lead italic text-band-ink${set.label ? "" : " sr-only"}`}>
         {label}
         {set.band && <span className="ml-2 font-sans text-small not-italic text-body">({set.band})</span>}
       </h3>

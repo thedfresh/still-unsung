@@ -11,8 +11,8 @@ import {
   SANG_LABEL,
   STOPPED_WORD,
   UNNAMED_SINGER_LEAD,
-  performerRole,
 } from "@/lib/data/wording";
+import { PerformerRole } from "@/components/ui/performer-role";
 import { publicHref } from "@/lib/record-links";
 import { hasPerformanceNotes, type NoteSong, type PerformanceNote, type PerformanceNotes } from "@/lib/shows/performance-notes";
 
@@ -61,7 +61,8 @@ function What({ label, children, show }: { label: string; children: ReactNode; s
 
 function PersonCard({ note }: { note: PerformanceNote }) {
   const href = publicHref("Person", note.personSlug);
-  const facts = [note.instruments.join(", "), note.role ? performerRole(note.role, note.certainty) : ""].filter((fact) => fact !== "");
+  const instruments = note.instruments.join(", ");
+  const hasFacts = instruments !== "" || Boolean(note.role);
   return (
     <Card as="li" stripe className="text-small">
       <p>
@@ -72,7 +73,14 @@ function PersonCard({ note }: { note: PerformanceNote }) {
         ) : (
           <span className="font-medium text-ink">{note.name}</span>
         )}
-        {facts.length > 0 && <span className="text-body"> ({facts.join(" · ")})</span>}
+        {hasFacts && (
+          <span className="text-body">
+            {" "}
+            ({instruments}
+            {instruments !== "" && note.role && " · "}
+            {note.role && <PerformerRole role={note.role} certainty={note.certainty} />})
+          </span>
+        )}
       </p>
       <What label={SANG_LABEL} show={note.sang.length > 0}>
         <Songs songs={note.sang} />

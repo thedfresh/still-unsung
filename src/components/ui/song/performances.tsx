@@ -103,10 +103,10 @@ function columnsFor(slug: string, order: PerformanceOrder): DataColumn[] {
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
   return {
-    date: <ShowDateLink show={row.show} segmentId={row.segmentId} />,
+    date: <ShowDateLink show={row.show} />,
     band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "—",
     venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
-    set: row.set ?? "—",
+    set: row.set || "—",
     before: <Side side={row.before} />,
     after: <Side side={row.after} />,
     gap: gapCellText(row.gap),

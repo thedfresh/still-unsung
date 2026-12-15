@@ -61,5 +61,4 @@ export const PLACE_SHOW_COLUMNS = {
   date: "Date",
   band: "Band",
   venue: "Venue",
-  songs: "Songs",
 } as const;
