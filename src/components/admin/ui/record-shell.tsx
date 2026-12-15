@@ -22,7 +22,7 @@ function toneClasses(tone: ShellTone): { theme: string; header: string; kindInk:
 }
 
 export interface ShellList {
-  /** The kind line above the name: "Person", "Work · Song", "Band". */
+  /** The kind line above the name: "Person", "Song · by Robert Hunter", "Band". */
   kind: string;
   name: string;
   /** One line under the name: the record's short facts, made by the counting and wording modules. */
