@@ -17,22 +17,22 @@ async function seedPerson(name: string): Promise<number> {
   return row.id;
 }
 
-/** The cite mark of a whole record opens the one cite form in a popover (HSA-501). */
-async function openCite(page: Page, noun: string) {
-  await page.getByRole("button", { name: `Cite the whole of the ${noun}`, exact: true }).click();
-  const popover = page.getByRole("dialog", { name: `Cite the whole of the ${noun}` });
-  await expect(popover).toBeVisible();
-  return popover;
+/** The cite mark of a whole record: "Cite the whole of the person", or "Cited 1: …" once it has a citation. */
+const mark = (page: Page, noun: string) => page.getByRole("button", { name: new RegExp(`^(Cite|Cited \\d+:) the whole of the ${noun}$`) });
+
+/** The cite mark opens the one cite form, which takes over the panel (HSA-539). */
+async function openCite(page: Page, noun: string): Promise<Locator> {
+  await mark(page, noun).click();
+  const form = page.getByRole("group", { name: `Cite the whole of the ${noun}` });
+  await expect(form).toBeVisible();
+  return form;
 }
 
-/** Close the popover, so it does not lie over the save bar. */
-async function closeCite(popover: Locator) {
-  await popover.getByRole("button", { name: /^Close: / }).click();
-  await expect(popover).toBeHidden();
+/** "Add the citation" adds it to the draft and gives the panel back to the record's cards. */
+async function addCite(page: Page, form: Locator, noun: string) {
+  await form.getByRole("button", { name: `Add the citation of the whole of the ${noun}` }).click();
+  await expect(form).toBeHidden();
 }
-
-const addOf = (noun: string) => `Add the citation of the whole of the ${noun}`;
-const listOf = (noun: string) => `Citations of the whole of the ${noun}`;
 
 test.describe("the cite form on a record editor", () => {
   test.beforeEach(async ({ context, baseURL }) => {
@@ -53,15 +53,14 @@ test.describe("the cite form on a record editor", () => {
     // No open cite form on the page: the form opens only from a cite mark.
     await expect(page.getByRole("button", { name: "Find source" })).toHaveCount(0);
 
-    const popover = await openCite(page, "person");
+    const form = await openCite(page, "person");
     await page.getByRole("button", { name: "Find source" }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
     await page.getByRole("option", { name: title, exact: true }).click();
-    await page.getByRole("textbox", { name: "Where in it: page, track or time (optional)" }).fill("p. 12");
-    await page.getByRole("button", { name: addOf("person") }).click();
-    await expect(page.getByRole("list", { name: listOf("person") })).toContainText(`source "${title}", at p. 12`);
-    await closeCite(popover);
-    await expect(page.getByRole("button", { name: "Cited 1: the whole of the person" })).toBeVisible();
+    await page.getByRole("textbox", { name: "Where in it: page, track, time or link" }).fill("p. 12");
+    await addCite(page, form, "person");
+    // The mark counts the citation, and its description lists the source.
+    await expect(page.getByRole("button", { name: "Cited 1: the whole of the person" })).toHaveAccessibleDescription(new RegExp(`source "${title}", at p\\. 12`));
     await saveFrameDraft(page);
 
     await expect
@@ -76,13 +75,12 @@ test.describe("the cite form on a record editor", () => {
     await page.goto(`/admin/people/${personId}`);
     await openGroups(page);
 
-    const popover = await openCite(page, "person");
+    const form = await openCite(page, "person");
     await page.getByRole("button", { name: "Find source" }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
     await page.getByRole("option", { name: `+ New source: ${title}` }).click();
     await expect(page.getByText(`${title} (new source)`)).toBeVisible();
-    await page.getByRole("button", { name: addOf("person") }).click();
-    await closeCite(popover);
+    await addCite(page, form, "person");
     await saveFrameDraft(page);
     await page.getByRole("button", { name: /^Save 2 changes$/ }).click();
 
@@ -109,21 +107,23 @@ test.describe("the cite form on a record editor", () => {
       await openGroups(page);
       await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
 
-      const popover = await openCite(page, editor.name);
+      let form = await openCite(page, editor.name);
       await page.getByRole("button", { name: "Find source" }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(found);
       await page.getByRole("option", { name: found, exact: true }).click();
       await expectCleanPage(page);
-      await page.getByRole("button", { name: addOf(editor.name) }).click();
-      await expect(page.getByRole("list", { name: listOf(editor.name) })).toContainText(`source "${found}"`);
+      await addCite(page, form, editor.name);
+      await expect(mark(page, editor.name)).toHaveAccessibleDescription(new RegExp(`source "${found}"`));
 
+      // The cited mark opens the form again, with the first citation listed.
+      form = await openCite(page, editor.name);
+      await expect(form.getByRole("list", { name: `Citations of the whole of the ${editor.name}` })).toContainText(`source "${found}"`);
       await page.getByRole("button", { name: "Find source" }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(made);
       await page.getByRole("option", { name: `+ New source: ${made}` }).click();
       await expect(page.getByText(`${made} (new source)`)).toBeVisible();
       await expectCleanPage(page);
-      await page.getByRole("button", { name: addOf(editor.name) }).click();
-      await closeCite(popover);
+      await addCite(page, form, editor.name);
       await page.getByRole("button", { name: /^(Save 1 change|Review and save)$/ }).click();
       await page.getByRole("button", { name: /^Save \d+ changes$/ }).click();
 
@@ -140,14 +140,15 @@ test.describe("the cite form on a record editor", () => {
     await page.goto(`/admin/people/${personId}`);
     await openGroups(page);
     await page.getByRole("button", { name: "Add a note to this record" }).click();
-    await page.getByRole("textbox", { name: /^Text of note 1 on this record/ }).fill("A **bold** claim.");
-    await page.getByRole("button", { name: "Preview note 1 on this record" }).click();
-    await expect(page.getByRole("region", { name: "Preview of note 1 on this record" }).locator("strong")).toHaveText("bold");
+    // A new note or mention is named by what it is, never by its number (HSA-538).
+    await page.getByRole("textbox", { name: /^Text of the new note on this record/ }).fill("A **bold** claim.");
+    await page.getByRole("button", { name: "Preview the new note on this record" }).click();
+    await expect(page.getByRole("region", { name: "Preview of the new note on this record" }).locator("strong")).toHaveText("bold");
     await expect(page.getByRole("button", { name: "Attach a note from elsewhere to this record" })).toBeVisible();
 
     await page.getByRole("button", { name: "Add a mention to this record" }).click();
-    await expect(page.getByText("Said by, mention 1 on this record:")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Date of mention 1 on this record" })).toBeVisible();
+    await expect(page.getByText("Said by, the new mention on this record:")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Date of the new mention on this record" })).toBeVisible();
     await expectCleanPage(page);
   });
 });

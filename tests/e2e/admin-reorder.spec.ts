@@ -98,23 +98,27 @@ for (const size of [
       await expect(list.locator("li[data-change]")).toHaveCount(0);
       expect(await unsavedCount(page)).toBe(0);
 
-      // ↑ on the last name: it swaps with name 2. Only the name moved turns green, with a dot and "moved".
-      const up = page.getByRole("button", { name: "Move up name 3" });
+      // A name is called by its saved spelling (HSA-538). The box at a place in the list shows the name there.
+      const last = `the name "${names[2]}"`;
+      const spellingAt = (n: number) => items.nth(n).getByRole("textbox", { name: /^Spelling of / });
+
+      // ↑ on the last name: it swaps with the second. Only the name moved turns green, with a dot and "moved".
+      const up = page.getByRole("button", { name: `Move up ${last}` });
       await waitForHydration(up);
       const box = (await up.boundingBox())!;
       expect(Math.round(box.width)).toBe(44);
       expect(Math.round(box.height)).toBe(40);
       await up.click();
-      await expect(page.getByRole("textbox", { name: "Name 2" })).toHaveValue(names[2]);
+      await expect(spellingAt(1)).toHaveValue(names[2]);
       await oneMove(page, items, items.nth(1));
 
       await discard(page);
       await expect(list.locator("li[data-change]")).toHaveCount(0);
-      await expect(page.getByRole("textbox", { name: "Name 3" })).toHaveValue(names[2]);
+      await expect(spellingAt(2)).toHaveValue(names[2]);
 
-      // A touch drag of name 3 to the top, with the gold line while it moves.
-      await touchDrag(page, page.getByRole("img", { name: "Drag name 3" }), items.nth(0));
-      await expect(page.getByRole("textbox", { name: "Name 1" })).toHaveValue(names[2]);
+      // A touch drag of the last name to the top, with the gold line while it moves.
+      await touchDrag(page, page.getByRole("img", { name: `Drag ${last}` }), items.nth(0));
+      await expect(spellingAt(0)).toHaveValue(names[2]);
       await oneMove(page, items, items.nth(0));
       await discard(page);
       await expect(list.locator("li[data-change]")).toHaveCount(0);
@@ -125,7 +129,8 @@ for (const size of [
       await page.goto(`/admin/works/${work.workId}/lyrics`);
       const words = (n: number) => page.getByRole("textbox", { name: new RegExp(`^Words of (.*, )?part ${n} of `) });
       await expect(words(2)).toHaveValue("line one of verse 2");
-      const list = page.getByRole("list", { name: /^Places of / });
+      // The version's parts are a list in the list card (HSA-540).
+      const list = page.getByRole("list", { name: /^Passages of Book text$/ });
       const up = list.getByRole("button", { name: /^Move up (.*, )?part 2 of / });
       await waitForHydration(up);
       expect(await unsavedCount(page)).toBe(0);
@@ -143,11 +148,12 @@ for (const size of [
       await expect(rows).toHaveCount(3);
       expect(await unsavedCount(page)).toBe(0);
 
-      // Every row shows its handle and ↑ ↓, selected or not.
-      for (const title of titles) {
-        await expect(article(title).getByTestId("drag-handle")).toBeVisible();
-        await expect(article(title).getByRole("button", { name: /^Move down / })).toBeVisible();
-      }
+      // Every row shows its handle; only the selected row shows ↑ ↓ (HSA-533).
+      for (const title of titles) await expect(article(title).getByTestId("drag-handle")).toBeVisible();
+      await expect(rows.getByRole("button", { name: /^Move down / })).toHaveCount(0);
+      const open = article(titles[1]).getByRole("button", { name: /^Details of / });
+      await waitForHydration(open);
+      await open.click();
       const up = article(titles[1]).getByRole("button", { name: /^Move up / });
       await waitForHydration(up);
       await up.click();

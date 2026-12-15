@@ -28,12 +28,13 @@ test.describe("person and band editors", () => {
     await page.goto(`/admin/people/${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
 
-    await openGroup(page, "Other names");
+    // The other names are in the "Names" card (HSA-536). A row is named by its saved text, a new one "the new other name" (HSA-538).
+    await openGroup(page, "Names");
     await page.getByRole("button", { name: "Add an other name" }).click();
-    await page.getByRole("textbox", { name: "Other name 1" }).fill("Tex");
+    await page.getByRole("textbox", { name: "Spelling of the new other name" }).fill("Tex");
     await saveFrameDraft(page);
     await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
+    await expect(page.getByRole("textbox", { name: 'Spelling of the other name "Tex"' })).toHaveValue("Tex");
     await expectUndoInHistory(page, "person");
   });
 
@@ -42,20 +43,22 @@ test.describe("person and band editors", () => {
     await page.goto(`/admin/bands/${id}`);
     await openGroups(page);
     await page.getByRole("button", { name: "Add a member" }).click();
-    await page.getByRole("button", { name: "Details of member 1" }).click();
-    await expect(page.getByRole("textbox", { name: "Month of member 1", exact: true })).toBeVisible();
+    // A member with no person yet is "the new member" (HSA-538); its fields say that name.
+    await page.getByRole("button", { name: "Details of the new member" }).click();
+    await expect(page.getByRole("textbox", { name: "Month the new member joined", exact: true })).toBeVisible();
     const members = page.locator("[data-section='members']");
     expect(await members.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     const row = members.getByRole("listitem").first();
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-    const more = (await page.getByRole("button", { name: "More for member 1" }).boundingBox())!;
+    const more = (await page.getByRole("button", { name: "More for the new member" }).boundingBox())!;
     expect(more.height).toBeGreaterThanOrEqual(24);
     await expectCleanPage(page);
   });
 
   test("a member with a long name, a month and 4 instruments fits at 1180 px, says so on the closed line, and the hit areas do not overlap", async ({ page }) => {
     const bandId = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
-    const personId = await seed("PERSON", `Invented Person With A Very Long Name ${"Longname ".repeat(8)}`);
+    const personName = `Invented Person With A Very Long Name ${"Longname ".repeat(8).trim()}`;
+    const personId = await seed("PERSON", personName);
     const [entry] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('LINEUP_ENTRY') RETURNING id`);
     await query(`INSERT INTO lineup_entries (id, "bandId", "personId", "dateYear", "dateMonth", "dateDay", "updatedAt") VALUES ($1, $2, $3, 1970, 5, 12, now())`, [entry.id, bandId, personId]);
     for (const n of [1, 2, 3, 4]) {
@@ -66,11 +69,11 @@ test.describe("person and band editors", () => {
     await page.goto(`/admin/bands/${bandId}`);
     await openGroups(page);
     const members = page.locator("[data-section='members']");
-    await expect(members.getByText("May 12 · 4 instruments")).toBeVisible();
-    await expect(members.getByRole("button", { name: "Confirmed, how sure: the date of member 1" })).toBeVisible();
+    // The closed line names the person, what they play and the years (HSA-536).
+    await expect(members.getByText(`${personName} · Invented instrument 1, Invented instrument 2, Invented instrument 3, Invented instrument 4 · from 1970`)).toBeVisible();
     expect(await members.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     // The ⋯ menu button is a target of at least 24 px (WCAG 2.2), with its own box.
-    const more = (await page.getByRole("button", { name: "More for member 1" }).boundingBox())!;
+    const more = (await page.getByRole("button", { name: `More for ${personName}` }).boundingBox())!;
     expect(more.height).toBeGreaterThanOrEqual(24);
     expect(more.width).toBeGreaterThanOrEqual(24);
     await expectCleanPage(page);
@@ -78,14 +81,16 @@ test.describe("person and band editors", () => {
 
   test("a save that refuses a member's date opens the member's closed row in the Members card", async ({ page }) => {
     const bandId = await seed("BAND", `Test Band ${randomBytes(4).toString("hex")}`);
-    const personId = await seed("PERSON", `Test Person ${randomBytes(4).toString("hex")}`);
+    const personName = `Test Person ${randomBytes(4).toString("hex")}`;
+    const personId = await seed("PERSON", personName);
     const [entry] = await query<{ id: number }>(`INSERT INTO entities (kind) VALUES ('LINEUP_ENTRY') RETURNING id`);
     await query(`INSERT INTO lineup_entries (id, "bandId", "personId", "dateYear", "dateMonth", "updatedAt") VALUES ($1, $2, $3, 1970, 5, now())`, [entry.id, bandId, personId]);
     await page.goto(`/admin/bands/${bandId}`);
     await openGroup(page, "Members");
-    const details = page.getByRole("button", { name: "Details of member 1" });
+    // A member is named by the person (HSA-538).
+    const details = page.getByRole("button", { name: `Details of ${personName}` });
     await details.click();
-    const month = page.getByRole("textbox", { name: "Month of member 1", exact: true });
+    const month = page.getByRole("textbox", { name: `Month ${personName} joined`, exact: true });
     await month.fill("13");
     // Close the row, then save: the refusal must open it again.
     await details.click();
