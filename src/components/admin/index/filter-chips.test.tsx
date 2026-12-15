@@ -68,6 +68,20 @@ describe("FilterChips", () => {
     expect(on.textContent).toContain("✕");
   });
 
+  it("with `navigate`, opens a chip's address in the page: no load, and the link still names the address (HSA-548)", () => {
+    const navigate = vi.fn();
+    render(<FilterChips title="Shows" chips={[year, toggle(false), band("comfort")]} summary="" navigate={navigate} />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Year" }), { target: { value: "1979" } });
+    expect(navigate).toHaveBeenLastCalledWith("/list?year=1979");
+    const off = screen.getByRole("link", { name: "Words not done" });
+    expect(off.getAttribute("href")).toBe("/list?todo=1");
+    expect(fireEvent.click(off)).toBe(false);
+    expect(navigate).toHaveBeenLastCalledWith("/list?todo=1");
+    fireEvent.click(screen.getByRole("link", { name: "Clear the filter: Comfort" }));
+    expect(navigate).toHaveBeenLastCalledWith("/list?cleared=band");
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("shows a tinted choice as a filter in force once a value is chosen, and as a dashed choice before", () => {
     render(<FilterChips title="Shows" chips={[band("comfort")]} summary="" />);
     const on = screen.getByRole("link", { name: "Clear the filter: Comfort" });

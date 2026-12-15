@@ -13,6 +13,8 @@ export interface EntityRow {
   id: number;
   name: string;
   updatedAt: Date;
+  /** The names the grid's search matches (HSA-548): those the admin name search reads (`matchNames`, scope "all"), and a key. */
+  names?: string[];
   /** The shows of the record as its public page counts them (HSA-531, HSA-532); null when the kind has no count or the count was not read. */
   shows: number | null;
   /** A band row's colour: the fields that choose its group. Other kinds have none. */

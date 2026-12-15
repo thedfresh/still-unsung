@@ -1,32 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { FilterChips, type FilterChip } from "@/components/admin/index/filter-chips";
-import { bandGroupChip, useIndexAddress } from "@/components/admin/index/index-address";
-import { IndexGrid, ProgressCell, ROW_ABOVE_CLASS, ROW_LINK_CLASS, type GridColumn, type GridRow } from "@/components/admin/index/index-grid";
-import { IndexTags, IndexTop, PUBLIC_OPTIONS, useScrollToRow } from "@/components/admin/index/index-parts";
-import { Pager } from "@/components/admin/list-controls";
+import { bandGroupChip, changedChip, publicChip, useIndexAddress, useShownRows } from "@/components/admin/index/index-address";
+import { GridScroll, IndexGrid, ProgressCell, ROW_ABOVE_CLASS, ROW_LINK_CLASS, type GridColumn, type GridRow } from "@/components/admin/index/index-grid";
+import { FACTS_TINT, GridSearch, IndexTags, IndexTop, useScrollToRow } from "@/components/admin/index/index-parts";
 import { SWITCH_FORM_ID } from "@/components/admin/place-editor/switch-form-id";
 import { SwitchNamesForm } from "@/components/admin/place-editor/switch-names-form";
-import { SearchForm } from "@/components/admin/search-form";
 import { RecordLink, TextLink } from "@/components/admin/ui/components";
 import { useListRead } from "@/components/admin/use-list-read";
+import { parseBandGroup } from "@/lib/band-group";
 import type { ShowListPaneData } from "@/lib/data/shows/list-pane";
 import type { ShowListRow } from "@/lib/data/shows/list";
+import { shownCountText } from "@/lib/data/wording/lists";
 import { segmentCountWords, SHOW_STATUS_OPTIONS } from "@/lib/data/wording/review";
 import { adminHref } from "@/lib/record-links";
-import { DEFAULT_SHOW_SORT, showListParamsSchema } from "@/lib/validation/shows";
+import { SHOW_GRID } from "@/lib/shows/index-grid";
+import { showListParamsSchema } from "@/lib/validation/shows";
 
 const INDEX = "/admin/shows";
-
-const SORT_OPTIONS = [
-  { value: "oldest", label: "Oldest first" },
-  { value: "newest", label: "Newest first" },
-  { value: "recent", label: "Recently changed" },
-];
-
-/** The filters that the search form sends again as they are: those that a count of shows links to, and the chips. */
-const KEPT_FILTERS = ["place", "direct", "band", "work", "placeName", "group", "year", "wordsNotDone", "noSource"] as const;
 
 /** The columns of the Shows index (HSA-530): one template for the header and every row. */
 export const SHOW_COLUMNS: readonly GridColumn[] = [
@@ -38,6 +31,9 @@ export const SHOW_COLUMNS: readonly GridColumn[] = [
   { key: "words", label: "Words sung, documented", width: "170px" },
   { key: "sources", label: "Sources", width: "80px", numeric: true },
 ];
+
+/** Every column sorts the grid (HSA-548); the tick column does not. */
+const SORT_KEYS = SHOW_COLUMNS.map((column) => column.key);
 
 /** The column of ticks, first, when the list holds the shows of one place: the switch-names bar (HSA-245). */
 const TICK_COLUMN: GridColumn = { key: "tick", label: "Tick", width: "44px" };
@@ -127,79 +123,89 @@ function showCells(show: ShowListRow, href: string, switching: boolean): GridRow
 }
 
 /**
- * The Shows index (HSA-502, HSA-530), at the full width: the title with the filter chips (year,
- * band, "Words not done", "No source") and the count; the deleted line, "+ New show" and the search
- * form; then one grid of shows and the pager. Every choice, the page and the row last opened (`at`)
- * are in the address, so "Back to Shows" on a show opens the index as it was. It reads its page
- * from `/api/admin/show-list`, a GET that a newer read cancels; the old rows stay while new ones load.
+ * The Shows index (HSA-502, HSA-530, HSA-548), at the full width: the title with the filter chips
+ * (year, band, "Words not done", "No source", public, status, "Recently changed") and the count; the
+ * deleted line, "+ New show" and the search box; then one grid of every show. It reads every show
+ * once from `/api/admin/show-list`; the search, the chips and the column headings filter and sort
+ * the grid in the browser. The address keeps them (`useIndexAddress`), with the row last opened
+ * (`at`), so "Back to Shows" on a show opens the index as it was.
  */
 export function ShowsIndex() {
-  const address = useIndexAddress(INDEX);
-  const { params, at, withParam, rowHref, pageHref, toggle } = address;
+  const address = useIndexAddress(INDEX, SHOW_GRID);
+  const { params, at, state, withParam, rowHref, toggle } = address;
   const query = showListParamsSchema.parse(Object.fromEntries(params));
   const own = address.readParams;
   if (query.deleted !== undefined) own.set("deleted", String(query.deleted));
   const { data, failed } = useListRead<ShowListPaneData>(`/api/admin/show-list?${own}`);
-  useScrollToRow(at, data !== null);
-  const kept = address.kept(KEPT_FILTERS);
   const switching = data?.switching ?? null;
   const list = data?.list ?? null;
+  const shown = useShownRows(list?.rows ?? null, state, SHOW_GRID);
+  useScrollToRow(at, shown !== null);
+  // The years to offer: those of the shows that the search and the other chips keep.
+  const { year: chosenYear, ...otherChips } = state.chips;
+  const yearRows = useShownRows(list?.rows ?? null, { ...state, chips: otherChips }, SHOW_GRID);
+  const years = useMemo(() => [...new Set((yearRows ?? []).flatMap((row) => row.grid.years))].sort((a, b) => a - b), [yearRows]);
+  const year = chosenYear === undefined ? undefined : Number(chosenYear);
+  const group = parseBandGroup(state.chips.group ?? "") ?? undefined;
+  const changedFirst = state.sort === "changed";
 
   const chips: FilterChip[] = [
     {
       kind: "choice",
       key: "year",
       label: "Year",
-      value: query.year === undefined ? "" : String(query.year),
-      options: [{ value: "", label: "All years", href: withParam("year", null) }, ...yearChoices(list?.years ?? [], query.year).map((year) => ({ value: String(year), label: String(year), href: withParam("year", String(year)) }))],
+      value: year === undefined ? "" : String(year),
+      options: [{ value: "", label: "All years", href: withParam("year", null) }, ...yearChoices(years, year).map((one) => ({ value: String(one), label: String(one), href: withParam("year", String(one)) }))],
       tint: YEAR_TINT,
       clearHref: withParam("year", null),
     },
-    bandGroupChip(address, query.group, "Band", "Any band"),
-    toggle("wordsNotDone", "Words not done", query.wordsNotDone === "1", WORDS_TINT),
-    toggle("noSource", "No source", query.noSource === "1", SOURCES_TINT),
+    bandGroupChip(address, group, "Band", "Any band"),
+    toggle("wordsNotDone", "Words not done", state.chips.wordsNotDone === "1", WORDS_TINT),
+    toggle("noSource", "No source", state.chips.noSource === "1", SOURCES_TINT),
+    publicChip(address),
+    {
+      kind: "choice",
+      key: "status",
+      label: "Status",
+      value: state.chips.status ?? "",
+      options: [{ value: "", label: "Any status", href: withParam("status", null) }, ...SHOW_STATUS_OPTIONS.map((option) => ({ ...option, href: withParam("status", option.value) }))],
+      tint: FACTS_TINT,
+      clearHref: withParam("status", null),
+      dashed: true,
+    },
+    changedChip(address, INDEX, SHOW_GRID, changedFirst),
   ];
-  const order = (SORT_OPTIONS.find((option) => option.value === query.sort) ?? SORT_OPTIONS[0]).label.toLowerCase();
-  const summary = list === null ? "" : `${list.total} ${list.total === 1 ? "show" : "shows"} · ${order}${list.pageCount > 1 ? ` · page ${list.page} of ${list.pageCount}` : ""}`;
+  const summary = list === null || shown === null ? "" : shownCountText(shown.length, list.rows.length, "show", "shows");
   const columns = switching ? [TICK_COLUMN, ...SHOW_COLUMNS] : SHOW_COLUMNS;
 
   return (
-    // The page draws no card around the index (the grid is the card), so the index is its own scroll.
-    <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-4 pb-5 split:overflow-y-auto">
-      <FilterChips title="Shows" chips={chips} summary={summary} />
+    // The page draws no card around the index (the grid is the card). At 900 px and wider the page
+    // stays still and the grid scrolls in its card (`GridScroll`).
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-4 pb-5 split:overflow-hidden">
+      <FilterChips title="Shows" chips={chips} summary={summary} navigate={address.navigate} />
       <IndexTop deleted={data?.deleted} newHref={`${INDEX}?new=1`} newLabel="+ New show">
-        <SearchForm
-          action={INDEX}
-          label="Search by date (1980, 1980-11 or 1980-11-14) or by place name"
-          q={query.q}
-          sort={query.sort}
-          defaultSort={DEFAULT_SHOW_SORT}
-          sortOptions={SORT_OPTIONS}
-          hidden={kept}
-          choices={[
-            { name: "notPublic", label: "Public", value: query.notPublic ?? "", options: PUBLIC_OPTIONS },
-            { name: "status", label: "Status", value: query.status ?? "", options: [{ value: "", label: "Any status" }, ...SHOW_STATUS_OPTIONS] },
-          ]}
-        />
+        <GridSearch label="Search by date (1980, 1980-11 or 1980-11-14) or by place name" value={state.q} onChange={(q) => address.update({ q })} />
       </IndexTop>
       {failed ? <p role="alert">The list did not load. Reload the page.</p> : null}
-      {list === null ? (
+      {list === null || shown === null ? (
         <p role="status">Loading…</p>
       ) : (
         <>
           <FilterNote names={list.filters} direct={query.direct === "1"} />
           {switching && list.rows.length > 0 ? <SwitchNamesForm names={switching.names} current={switching.current} recent={switching.recent} /> : null}
-          {list.rows.length === 0 ? (
+          {shown.length === 0 ? (
             <p>No shows match.</p>
           ) : (
-            <IndexGrid
-              label="Shows"
-              columns={columns}
-              current={at}
-              rows={list.rows.map((show) => ({ id: show.id, theme: show.theme, cells: showCells(show, rowHref(show.id), switching !== null) }))}
-            />
+            <GridScroll>
+              <IndexGrid
+                label="Shows"
+                columns={columns}
+                current={at}
+                sort={{ key: state.sort, dir: state.dir, keys: SORT_KEYS, onSort: address.sortBy }}
+                rows={shown.map((show) => ({ id: show.id, theme: show.theme, cells: showCells(show, rowHref(show.id), switching !== null) }))}
+              />
+            </GridScroll>
           )}
-          <Pager page={list.page} pageCount={list.pageCount} href={pageHref} />
         </>
       )}
     </div>

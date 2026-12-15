@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { gridTemplate, IndexGrid, ProgressCell, type GridColumn } from "./index-grid";
 
 // HSA-530: the grid of an admin index. The header and every row take one template, so the columns
@@ -34,6 +34,21 @@ describe("IndexGrid", () => {
     expect(count.className).toContain("text-right");
     expect(count.className).toContain("tabular-nums");
     expect(screen.getAllByRole("columnheader")[2].className).toContain("text-right");
+  });
+
+  it("with a sort, makes each sortable heading a button with aria-sort and an arrow on the column in force (HSA-548)", () => {
+    const onSort = vi.fn();
+    render(<IndexGrid label="Things" columns={COLUMNS} rows={rows} current={null} sort={{ key: COLUMNS[0].key, dir: "desc", keys: [COLUMNS[0].key, COLUMNS[1].key], onSort }} />);
+    const [first, second, third] = screen.getAllByRole("columnheader");
+    expect(first.getAttribute("aria-sort")).toBe("descending");
+    expect(first.textContent).toBe(`${COLUMNS[0].label}↓`);
+    expect(second.getAttribute("aria-sort")).toBe("none");
+    expect(second.textContent).toBe(COLUMNS[1].label);
+    // A column not in `keys` is a plain heading.
+    expect(third.getAttribute("aria-sort")).toBeNull();
+    expect(within(third).queryByRole("button")).toBeNull();
+    fireEvent.click(within(second).getByRole("button", { name: COLUMNS[1].label }));
+    expect(onSort).toHaveBeenCalledWith(COLUMNS[1].key);
   });
 
   it("tints the row last opened in its band's colour, and gives each row the id the scroll finds", () => {
