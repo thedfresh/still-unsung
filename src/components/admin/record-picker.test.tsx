@@ -175,6 +175,17 @@ describe("the one line (HSA-504)", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Find contributor" })));
   });
 
+  it("closes the search with Cancel or ×, picks nothing and returns the focus to the line (HSA-553)", async () => {
+    const { onChange } = pick();
+    for (const name of ["Cancel", "Close the search for contributor"]) {
+      await search("Invented Al");
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(screen.queryByRole("combobox", { name: "Search contributor by name" })).toBeNull();
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Find contributor" })));
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("lists a lately picked record before the others", async () => {
     forgetPicks();
     const { onChange } = pick();

@@ -146,6 +146,27 @@ describe("About this show", () => {
     expect(screen.queryByRole("region", { name: /^Invented Band: 1981-1\b/ })).toBeNull();
   });
 
+  it("names a set once: the heading \"Set 1\", then its type as \"Main set\" (HSA-553)", () => {
+    open();
+    const heading = screen.getByRole("heading", { name: "Set 1" });
+    const line = heading.parentElement!;
+    const type = within(line).getByRole("combobox", { name: "Set type of set 1" }) as HTMLSelectElement;
+    expect(type.selectedOptions[0].textContent).toBe("Main set");
+    // The select's label is for screen readers only: the line reads "Set 1 · Main set".
+    expect(within(line).getByText("Set type of set 1").className).toBe("sr-only");
+  });
+
+  it("writes the end date's year, month and day into the show's date range (HSA-553)", () => {
+    open();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-03-04" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "End day" }), { target: { value: "6" } });
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("1981-03-04");
+    expect(screen.getByText("On the page: March 4, 1981 to March 6, 1981")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "End year" }), { target: { value: "1981" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "End month" }), { target: { value: "4" } });
+    expect(screen.getByText("On the page: March 4, 1981 to April 6, 1981")).toBeTruthy();
+  });
+
   it("places the History drawer in the panel body's box: under the header and above the save bar (HSA-541)", () => {
     open();
     const box = document.getElementById(HISTORY_ID)!.parentElement!;

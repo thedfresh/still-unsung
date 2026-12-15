@@ -10,7 +10,7 @@ import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { useRowChanges, useSavedDraft } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
-import { memberNames } from "@/lib/bands/band-edits";
+import { memberNames, pickMember } from "@/lib/bands/band-edits";
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
@@ -42,7 +42,16 @@ function MemberFields({ row, name, props, makeNew }: { row: MemberRow; name: str
   const setDate = (patch: Partial<DateText>) => set({ date: { ...row.date, ...patch } });
   return (
     <>
-      <PersonField label={`Who ${name} is`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
+      <PersonField
+        label={`Who ${name} is`}
+        emptyText="No person yet"
+        clearable={false}
+        personId={row.personId}
+        personLabel={row.personLabel}
+        // A new member starts with the person's default instruments (HSA-553).
+        onChange={(person) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? pickMember(m, person, data.personInstruments) : m)) }))}
+        onNew={makeNew}
+      />
       <div className="grid min-w-0 gap-3 @2xl:grid-cols-2">
         <DateEnd legend={`When ${name} joined`} verb={`${name} joined`} date={row.date} end={false} onChange={(date) => set({ date })} />
         <DateEnd legend={`When ${name} left`} verb={`${name} left`} date={row.date} end onChange={(date) => set({ date })} />

@@ -50,6 +50,10 @@ function isoParts(text: string): PartialDateResult {
  * keeps the start's year and month: `1978-07-20 to 22`, `1978-07-30 to 08-02`.
  */
 function endParts(text: string, start: PartialDate): PartialDateResult {
+  // The end boxes write all three places, empty ones too: `1980--`, `-08-02`, `--22` (HSA-553).
+  const boxes = /^(\d*)-(\d*)-(\d*)$/.exec(text);
+  if (boxes && boxes[1] !== "") return parsePartialDate(boxes[1], boxes[2], boxes[3]);
+  if (boxes) return boxes[2] === "" && boxes[3] === "" ? { ok: false, error: HOW_TO_TYPE } : endParts(boxes[2] === "" ? boxes[3] : `${boxes[2]}-${boxes[3]}`, start);
   const short = /^(?:(\d{1,2})-)?(\d{1,2})$/.exec(text);
   if (!short) return isoParts(text);
   if (start.day === null) return { ok: false, error: "Give the end of the range in full, such as 1980-03 or 1981." };
@@ -73,6 +77,41 @@ export function parseDateText(text: string): DateTextResult {
   if (!end.ok) return end;
   if (!endFollowsStart(start.date, end.date)) return { ok: false, error: "The end of the range must come after its start. Give the end in full when it falls in another year." };
   return { ok: true, span: { start: start.date, end: end.date } };
+}
+
+/** The end of a range as three typed parts, each as typed. */
+export interface EndParts {
+  year: string;
+  month: string;
+  day: string;
+}
+
+const RANGE_TO = /\s+to\s+/i;
+
+/**
+ * The date box's text as the show editor's fields show it (HSA-553): the start in the Date box,
+ * the end of a range in the End year, month and day boxes. A short end typed in the box
+ * (`to 22`, `to 08-02`) has no year.
+ */
+export function splitDateText(text: string): { start: string; end: EndParts } {
+  const [start, ...rest] = text.split(RANGE_TO);
+  const tail = rest.join(" to ").trim();
+  if (tail === "") return { start, end: { year: "", month: "", day: "" } };
+  const parts = tail.split("-");
+  if (parts.length >= 3) return { start, end: { year: parts[0], month: parts[1], day: parts.slice(2).join("-") } };
+  const fullYear = /^\d{4}$/.test(parts[0]);
+  if (parts.length === 2) return { start, end: fullYear ? { year: parts[0], month: parts[1], day: "" } : { year: "", month: parts[0], day: parts[1] } };
+  return { start, end: fullYear ? { year: parts[0], month: "", day: "" } : { year: "", month: "", day: parts[0] } };
+}
+
+/**
+ * The date box's text from the start and the three end parts: `start to year-month-day`, or the
+ * start alone when the end is empty. The end keeps all three places (`1980--`), so each part reads
+ * back into its own box while it is typed; `parseDateText` reads that form.
+ */
+export function joinDateText(start: string, end: EndParts): string {
+  const parts = [end.year.trim(), end.month.trim(), end.day.trim()];
+  return parts.every((part) => part === "") ? start : `${start} to ${parts.join("-")}`;
 }
 
 /** A stored date and end as the date box shows them: `1980-02-04`, `1980-02 to 1980-03`, or empty. */

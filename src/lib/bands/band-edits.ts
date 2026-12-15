@@ -19,6 +19,20 @@ const memberYears = (date: MemberRow["date"]): string => {
 };
 
 /**
+ * A member's row after its person is picked (HSA-553). A new member starts with the person's
+ * default instruments, while its picks are empty or still the last person's defaults. A stored
+ * member keeps its instruments.
+ */
+export function pickMember(row: MemberRow, person: { personId: number | null; personLabel: string }, defaults: Readonly<Record<number, number[]>>): MemberRow {
+  const picked = { ...row, ...person };
+  if (row.id !== null) return picked;
+  const ids = (personId: number | null) => (personId === null ? [] : (defaults[personId] ?? []));
+  const had = ids(row.personId);
+  const untouched = row.instruments.length === had.length && row.instruments.every((pick) => had.includes(pick.instrumentId));
+  return untouched ? { ...picked, instruments: ids(person.personId).map((instrumentId) => ({ instrumentId, id: null })) } : picked;
+}
+
+/**
  * The name of each kept member, by the person ("Robert Hunter"), as the Members card shows it. One
  * person who is a member twice is told apart by the years ("Robert Hunter (1977–1978)", HSA-541);
  * "no. 1", "no. 2" only when the years read alike too. `dateOf` gives the dates to name by: the
