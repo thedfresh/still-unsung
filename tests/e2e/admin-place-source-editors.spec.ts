@@ -7,7 +7,7 @@ import { entity, row, songWorkKind } from "../support/show-builder";
 
 // One smoke test for each editor (HSA-472): it opens, saves one change and shows the result. Each
 // waits for what the page shows, never for a fixed time. What the editors save, refuse and switch
-// is in `tests/db/place-source-editors.test.ts`. The place's names (order, latest, a name in use) are
+// is in `tests/db/place-source-editors.test.ts`. The place's names (order, the main name, a name in use) are
 // in `place-editor.test.tsx`; the source's Zotero read-only fields and contents are in
 // `source-editor.test.tsx`. Invented data only.
 
@@ -26,10 +26,12 @@ test.describe("place and source editors", () => {
     await expectCleanPage(page);
 
     await page.getByRole("button", { name: "Add a name" }).click();
-    await page.getByRole("textbox", { name: "Name 2" }).fill(`${name} Annex`);
+    await page.getByRole("textbox", { name: /^Spelling of the new name\b/ }).fill(`${name} Annex`);
     await saveFrameDraft(page);
     await expect(page.getByRole("region", { name: "Unsaved changes" }).getByText("No unsaved changes")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Name 2" })).toHaveValue(`${name} Annex`);
+    // Once saved, the new name can be the main name (item 194).
+    await expect(page.getByRole("textbox", { name: `Spelling of the name "${name} Annex"` })).toHaveValue(`${name} Annex`);
+    await expect(page.getByRole("radio", { name: `Main name: the name "${name} Annex"` })).toBeEnabled();
     await expectUndoInHistory(page, "place");
   });
 

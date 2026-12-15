@@ -111,7 +111,8 @@ const KINDS: Kind[] = [
       await db.placeName.create({ data: { id: await entity("PLACE_NAME"), placeId: id, name: "Invented Keeper Hall", position: 1 } });
       return id;
     },
-    name: 'place "Invented Hall"',
+    // A place reads by its main name (item 194): with no mark, its latest name.
+    name: 'place "Invented Arena"',
     keeperName: 'place "Invented Keeper Hall"',
     moves: ["1 show", "2 names", "1 citation", "1 outside ID", "1 note"],
     names: [],
