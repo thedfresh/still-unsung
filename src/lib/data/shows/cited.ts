@@ -99,15 +99,26 @@ function ownerShow(entity: Owner): number | null {
   );
 }
 
-/** Each show's number of citations, on itself and on its parts. One query; a show with none is 0. */
+/**
+ * The shows of one citation query. The query names each show 13 times (`partOfShows`), and the
+ * database takes at most 32,767 values in one query: the whole Shows index (HSA-548) is read in batches.
+ */
+const SHOWS_PER_QUERY = 1000;
+
+/** Each show's number of citations, on itself and on its parts. One query a thousand shows; a show with none is 0. */
 export async function showCitationCounts(db: PrismaClient, showIds: readonly number[]): Promise<Map<number, number>> {
   const out = new Map<number, number>(showIds.map((id) => [id, 0]));
-  if (showIds.length === 0) return out;
-  const rows = await db.citation.findMany({
-    where: { entity: { is: { OR: partOfShows([...showIds]) } } },
-    select: { entity: { select: OWNER_SELECT } },
-  });
-  for (const row of rows) {
+  const batches: number[][] = [];
+  for (let start = 0; start < showIds.length; start += SHOWS_PER_QUERY) batches.push(showIds.slice(start, start + SHOWS_PER_QUERY));
+  const found = await Promise.all(
+    batches.map((ids) =>
+      db.citation.findMany({
+        where: { entity: { is: { OR: partOfShows(ids) } } },
+        select: { entity: { select: OWNER_SELECT } },
+      }),
+    ),
+  );
+  for (const row of found.flat()) {
     const show = ownerShow(row.entity);
     if (show !== null && out.has(show)) out.set(show, out.get(show)! + 1);
   }

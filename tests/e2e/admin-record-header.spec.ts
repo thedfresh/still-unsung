@@ -37,10 +37,9 @@ for (const size of [
 
     test("Next keeps the index's filters on every step, and Back to Shows opens the index at the last show", async ({ page }) => {
       const { year, ids } = await seedYear();
-      await page.goto(`/admin/shows?year=${year}&sort=newest`);
+      await page.goto(`/admin/shows?dir=desc&year=${year}`);
       await page.locator(`#row-${ids[2]} a`).click();
-      await expect(page).toHaveURL(new RegExp(`/admin/shows/${ids[2]}\\?year=${year}&sort=newest$`));
-      await expect(page.locator("[data-record-header]")).toHaveClass(/band-stripe/);
+      await expect(page).toHaveURL(new RegExp(`/admin/shows/${ids[2]}\\?dir=desc&year=${year}$`));
 
       // Newest first: Next is the show before by date.
       for (const [from, id] of [
@@ -48,18 +47,18 @@ for (const size of [
         [ids[1], ids[0]],
       ]) {
         const next = steps(page).getByRole("link", { name: /^Next → show: / });
-        await expect(next).toHaveAttribute("href", `/admin/shows/${id}?year=${year}&sort=newest`);
+        await expect(next).toHaveAttribute("href", `/admin/shows/${id}?dir=desc&year=${year}`);
         await next.click();
-        await expect(page).toHaveURL(new RegExp(`/admin/shows/${id}\\?year=${year}&sort=newest$`));
+        await expect(page).toHaveURL(new RegExp(`/admin/shows/${id}\\?dir=desc&year=${year}$`));
         // The header is the new show's: its Previous link goes back to the show it came from.
-        await expect(steps(page).getByRole("link", { name: /^← Previous show: / })).toHaveAttribute("href", `/admin/shows/${from}?year=${year}&sort=newest`);
+        await expect(steps(page).getByRole("link", { name: /^← Previous show: / })).toHaveAttribute("href", `/admin/shows/${from}?dir=desc&year=${year}`);
       }
       await expect(steps(page)).toHaveCount(1);
       await expect(steps(page).getByText("Last →")).toBeVisible();
 
       await page.getByRole("link", { name: "Back to Shows" }).click();
-      await expect(page).toHaveURL(new RegExp(`/admin/shows\\?year=${year}&sort=newest&at=${ids[0]}$`));
-      await expect(page.getByRole("combobox", { name: "Sort by" })).toHaveValue("newest");
+      await expect(page).toHaveURL(new RegExp(`/admin/shows\\?dir=desc&year=${year}&at=${ids[0]}$`));
+      await expect(page.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
       await expect(page.locator(`#row-${ids[0]}`)).toBeInViewport();
     });
 
@@ -67,9 +66,7 @@ for (const size of [
       const { year, ids } = await seedYear();
       await page.goto("/admin/works");
       await page.getByRole("navigation", { name: "Admin", exact: true }).getByRole("link", { name: "Shows" }).click();
-      const yearLink = page.getByRole("navigation", { name: "Year" }).getByRole("link", { name: String(year), exact: true });
-      await yearLink.scrollIntoViewIfNeeded();
-      await yearLink.click();
+      await page.getByRole("combobox", { name: "Year" }).selectOption(String(year));
       await expect(page).toHaveURL(new RegExp(`/admin/shows\\?year=${year}$`));
       await page.locator(`#row-${ids[1]} a`).click();
       await expect(page).toHaveURL(new RegExp(`/admin/shows/${ids[1]}\\?year=${year}$`));

@@ -357,7 +357,8 @@ describe("ShowsIndex", () => {
     await act(async () => {
       render(<ShowsIndex />);
     });
-    expect(window.location.search).toBe("?q=1980-01-02");
+    // Through the router: the page's search params then hold it, and the grid follows them.
+    expect(replace).toHaveBeenCalledWith("/admin/shows?q=1980-01-02", { scroll: false });
   });
 
   it("shows the line of a delete that the read returns, with its Undo", async () => {

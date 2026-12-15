@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { FilterChip } from "@/components/admin/index/filter-chips";
 import { PUBLIC_OPTIONS } from "@/components/admin/index/index-parts";
@@ -82,12 +82,14 @@ export function useIndexAddress<R>(index: string, spec: GridSpec<R>): IndexAddre
   );
 
   // Back on the index by its plain link: put the last state of the session back in the address;
-  // the address change then sets the state (the effect above).
+  // the address change then sets the state (the effect above). This goes through the router: a
+  // `history.replaceState` here comes before the router listens to it, so the page would not see it.
+  const router = useRouter();
   useEffect(() => {
     if (search !== "") return;
     try {
       const saved = sessionStorage.getItem(storeKey(index));
-      if (saved) window.history.replaceState(window.history.state, "", `${index}?${saved}`);
+      if (saved) router.replace(`${index}?${saved}`, { scroll: false });
     } catch {
       // Storage is off: nothing to restore.
     }
