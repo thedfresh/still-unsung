@@ -135,12 +135,7 @@ export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-ink";
 /** The label column of a compact line: 120 px, beside the control from 640 px wide. */
 export const LINE_LABEL_CLASS = "flex min-h-8 items-center text-small font-semibold text-body";
 
-// The table is shared with the public pages (Markdown text): one definition, in the shared styles.
-// The admin card has the warm-cards look; the public card keeps its own.
-export { TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
-/** A box of the admin: a white card with a hairline edge and the soft shadow. */
-export const CARD_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-4 shadow-soft";
-/** A row of a list: the table style for narrow screens. */
+/** A box in a readout (a change, a show review): a white card with a hairline edge and the soft shadow. */
 export const ROW_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-3 shadow-soft";
 /** A link of the admin: ink, never gold (gold is for Save only). Under the pointer its line thickens. */
 export const LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { BAND_THEMES } from "@/lib/band-theme";
 import { KIND_ROLES } from "@/lib/colour-roles";
-import { BUTTON_CLASS, CARD_HEADING_CLASS, FILTER_CHIP_CLASS, SELECTED_ROW_CLASS, TOGGLE_CHIP_CLASS } from "@/components/admin/ui/styles";
+import { ADMIN_CARD_CLASS, BUTTON_CLASS, CARD_HEADING_CLASS, FILTER_CHIP_CLASS, SELECTED_ROW_CLASS, TOGGLE_CHIP_CLASS } from "@/components/admin/ui/styles";
 import { DesignGallery } from "./design-gallery";
 
 afterEach(cleanup);
@@ -43,6 +43,23 @@ describe("DesignGallery warm cards (HSA-525)", () => {
     expect(second.getAttribute("aria-current")).toBe("true");
     expect(second.className).toContain(SELECTED_ROW_CLASS);
     expect(list.querySelectorAll("[aria-current]")).toHaveLength(1);
+  });
+});
+
+describe("DesignGallery shows the parts the screens use (HSA-541)", () => {
+  it("shows the index grid, the tabs as chips and a job card", () => {
+    render(<DesignGallery />);
+    const grid = screen.getByRole("table", { name: "Sample list" });
+    expect(grid.className).toBe(ADMIN_CARD_CLASS);
+    const tabs = screen.getByRole("navigation", { name: "Sample tabs" });
+    expect(tabs.querySelector("[aria-current=page]")?.textContent).toBe("Log");
+    expect(screen.getByRole("heading", { name: "A job card" })).toBeTruthy();
+  });
+
+  it("no longer shows the old page header or the old table", () => {
+    render(<DesignGallery />);
+    expect(screen.queryByRole("heading", { name: "Page header" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Sample table" })).toBeNull();
   });
 });
 

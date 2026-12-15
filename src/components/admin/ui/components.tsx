@@ -5,7 +5,6 @@ import {
   BUTTON_CLASS,
   type BadgeTone,
   type ButtonVariant,
-  CARD_CLASS,
   ERROR_CLASS,
   FIELD_CLASS,
   HINT_CLASS,
@@ -13,10 +12,6 @@ import {
   LINK_CLASS,
   MESSAGE_CLASS,
   type MessageTone,
-  TABLE_CLASS,
-  TABLE_WRAP_CLASS,
-  TD_CLASS,
-  TH_CLASS,
 } from "@/components/admin/ui/styles";
 
 function join(...parts: Array<string | undefined | false>): string {
@@ -66,11 +61,6 @@ export function RecordLink({ href, children, ...rest }: { href: string | null | 
   );
 }
 
-/** A card or panel. */
-export function Card({ className, ...rest }: ComponentProps<"div">) {
-  return <div {...rest} className={join(CARD_CLASS, className)} />;
-}
-
 /** A field: the label, the control, then the hint and the error. The control comes as children. */
 export function Field({
   label,
@@ -95,17 +85,6 @@ export function Field({
   );
 }
 
-/** A page header: the title, then actions that wrap on a phone. */
-export function PageHeader({ title, actions, level = 1 }: { title: ReactNode; actions?: ReactNode; level?: 1 | 2 }) {
-  const Heading = level === 1 ? "h1" : "h2";
-  return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <Heading className={level === 1 ? "text-title font-semibold text-ink" : "text-lead font-semibold text-ink"}>{title}</Heading>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
-  );
-}
-
 /** A pill for a state: "private", "in use by 3", a certainty. */
 export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) {
   return <span className={BADGE_CLASS[tone]}>{children}</span>;
@@ -118,19 +97,4 @@ export function Message({ tone = "info", children, className }: { tone?: Message
       {children}
     </div>
   );
-}
-
-/** A table that scrolls inside its own box, so the page never scrolls sideways. */
-export function DataTable({ children, label }: { children: ReactNode; label: string }) {
-  return (
-    <div className={TABLE_WRAP_CLASS} tabIndex={0} role="region" aria-label={label}>
-      <table className={TABLE_CLASS}>{children}</table>
-    </div>
-  );
-}
-export function Th(props: ComponentProps<"th">) {
-  return <th {...props} className={join(TH_CLASS, props.className)} />;
-}
-export function Td(props: ComponentProps<"td">) {
-  return <td {...props} className={join(TD_CLASS, props.className)} />;
 }
