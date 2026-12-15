@@ -64,7 +64,7 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: { name
         }}
         placeholder={SEARCH_PLACEHOLDER}
         inputClassName={`w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper text-ink placeholder:text-muted ${
-          large ? "h-14 pl-13 pr-5 text-base shadow-card sm:pr-30" : "h-10 pl-10 pr-4 text-small"
+          large ? "h-14 pl-13 pr-12 text-base shadow-card sm:pr-40" : "h-10 pl-10 pr-10 text-small"
         }`}
         after={
           large ? (
@@ -75,6 +75,7 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: { name
           ) : null
         }
         iconClassName={`text-muted ${large ? "left-5 top-4.5 size-5" : "left-4 top-3 size-4"}`}
+        clearClassName={large ? "right-2 top-2.5 sm:right-30" : "right-2 top-0.5"}
       />
     </form>
   );

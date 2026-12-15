@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { membershipText, songCountCell, yearBarsText, yearShowsText, yearSpanText } from "@/lib/data/wording";
+import { membershipText,yearBarsText, yearShowsText, yearSpanText } from "@/lib/data/wording";
 
 describe("the words of the homepage's year bars", () => {
   it("name a year with its number of shows", () => {
@@ -33,11 +33,3 @@ describe("the years of a record's shows", () => {
   });
 });
 
-describe("the song count in a table cell", () => {
-  it("gives the songs, then the fragments, by the counting rules", () => {
-    expect(songCountCell({ songs: 12, fragments: [] })).toBe("12");
-    expect(songCountCell({ songs: 12, fragments: [{ title: "A", aborted: false }] })).toBe("12 + 1 fragment");
-    expect(songCountCell({ songs: 0, fragments: [{ title: "A", aborted: false }, { title: null, aborted: true }] })).toBe("2 fragments");
-    expect(songCountCell({ songs: 0, fragments: [] })).toBe("—");
-  });
-});

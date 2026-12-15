@@ -3,7 +3,8 @@ import { Fragment, type ReactNode } from "react";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
-import { countWords, placeLineText, publicDate } from "@/lib/data/wording";
+import { NO_SETLIST, countWords, placeLineText, publicDateMark } from "@/lib/data/wording";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { cardGroups } from "./card-groups";
 import { CardSections } from "./card-sections";
 import { LINK, SMALL_LINK } from "@/components/ui/styles";
@@ -42,14 +43,21 @@ function SetLine({ set, label }: { set: CompactSet; label: string | null }) {
   );
 }
 
+/** The label before a set's line: its name when there are several sets, and its band. Null for a plain set of one band. */
+function setLineLabel(set: CompactSet, several: boolean): string | null {
+  const name = several ? set.label : "";
+  const text = set.band ? `${name}${name ? " " : ""}(${set.band})` : name;
+  return text || null;
+}
+
 /** The note under the songs of a show that does not count. */
 const NOT_COUNTED_SONGS = "Not counted: these songs add nothing to the song counts.";
 
 /** A card's compact setlist, one line per set; a set's name shows when there are several, or a band of its own. */
 export function SetLines({ card }: { card: PublicShowCard }) {
   const sets = card.setlist.sets;
-  if (sets.length === 0) return <p className="text-small italic text-body">The archive holds no setlist for this show yet.</p>;
-  const lines = sets.map((set) => <SetLine key={set.id} set={set} label={sets.length > 1 || set.band ? `${set.label}${set.band ? ` (${set.band})` : ""}` : null} />);
+  if (sets.length === 0) return <p className="text-small italic text-body">{NO_SETLIST}</p>;
+  const lines = sets.map((set) => <SetLine key={set.id} set={set} label={setLineLabel(set, sets.length > 1)} />);
   if (card.counted) return lines;
   // A show whose type does not count lists its songs, and says they add to no count (item 189).
   return (
@@ -62,7 +70,7 @@ export function SetLines({ card }: { card: PublicShowCard }) {
 
 /** The show card (A2.1, A2.7): the date, the place, the band and the compact setlist. `children` go at its foot. */
 export function ShowCard({ card, headingLevel = 3, children }: { card: PublicShowCard; headingLevel?: 2 | 3; children?: ReactNode }) {
-  const date = publicDate(card.date);
+  const date = publicDateMark(card.date);
   const href = publicHref("Show", card.slug);
   const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
   const Heading = headingLevel === 2 ? "h2" : "h3";
@@ -80,6 +88,7 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
         ) : (
           label
         )}
+        <UncertainMark doubt={date.doubt} />
       </Heading>
       <p className="flex flex-wrap gap-x-3 text-small text-body">
         <VenueLine line={card.placeLine} certainty={card.placeCertainty} />

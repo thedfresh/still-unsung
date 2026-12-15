@@ -12,7 +12,6 @@ import {
   SETLIST_COUNT_NOTE,
   SHOW_SECTION_TITLES,
   comebackGapText,
-  setLabelOf,
   setNoteLead,
 } from "@/lib/data/wording";
 import type { SetlistSet } from "@/lib/shows/setlist";
@@ -36,7 +35,7 @@ export function ShowNotes({ notes, sets }: { notes: PublicNote[]; sets: SetlistS
       {setNotes.map((set) =>
         set.notes.map((note) => (
           <div key={note.id}>
-            {sets.length > 1 && <span className="text-small font-semibold text-ink">{setNoteLead(setLabelOf(set.label))}</span>}
+            {sets.length > 1 && set.label && <span className="text-small font-semibold text-ink">{setNoteLead(set.label)}</span>}
             <PublicText source={note.body} />
           </div>
         )),
