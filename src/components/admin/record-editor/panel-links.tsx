@@ -56,9 +56,9 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
                   <SelectField label={`System of ${name}`} value={String(row.linkSystemId)} onChange={(v) => onPatch(row.key, { linkSystemId: Number(v) })} options={choiceOptions(systems)} />
                   <div className="min-w-48 flex-1">
                     <TextField label={`Value of ${name}`} value={row.value} onChange={(value) => onPatch(row.key, { value })} />
-                </div>
-              </>
-            )}
+                  </div>
+                </>
+              )}
             </ListRow>
           );
         })}

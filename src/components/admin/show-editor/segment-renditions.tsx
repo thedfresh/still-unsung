@@ -10,6 +10,7 @@ import { COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CL
 import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { addRendition, lyricsOf, patchRendition, removeRendition, storedPassage, whichTimes, type DraftRendition, type LyricPassage, type RenditionFields } from "@/lib/shows/draft-lyrics";
 import { renditionWords } from "@/lib/shows/draft-panels";
+import { itemNames } from "@/lib/data/labels/item-label";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage } from "@/lib/shows/edit-types";
 import { Cite } from "./cite";
@@ -60,10 +61,9 @@ function RenditionDetails(props: RenditionProps) {
  * open the passage, how and the words as sung. The ⋯ opens its notes, mentions and changes, and
  * deletes it.
  */
-function RenditionRow({ segment, rendition, number, count, passages, where }: Omit<RenditionProps, "name"> & { number: number; count: number; where: string }) {
+function RenditionRow({ segment, rendition, name, number, count, passages }: RenditionProps & { number: number; count: number }) {
   const id = useId();
   const { update, pending, marks } = useEditor();
-  const name = renditionWords(rendition, where);
   const panel = useShowEntryPanel(rendition, name, "Changes to this rendition");
   const mark = marks.get(rendition.key) ?? (rendition.removed ? "removed" : undefined);
   const blank = rendition.description.trim() === "";
@@ -93,7 +93,7 @@ function RenditionRow({ segment, rendition, number, count, passages, where }: Om
     >
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
         <label htmlFor={`${id}-description`} className="sr-only">
-          Description of rendition {number} (needed)
+          Description of {name} (needed)
         </label>
         <input
           id={`${id}-description`}
@@ -119,12 +119,14 @@ function RenditionRow({ segment, rendition, number, count, passages, where }: Om
 export function Renditions({ segment, name, passages }: { segment: DraftSegment; name: string; passages: EditPassage[] | null }) {
   const { update, pending } = useEditor();
   const renditions = lyricsOf(segment).renditions;
+  // Each rendition by its description; one with none yet is "the new rendition on …" (HSA-538).
+  const names = itemNames(renditions, (r) => (r.description.trim() === "" ? "" : renditionWords(r, name)), `rendition on ${name}`);
   return (
     <section aria-label={`Renditions on ${name}`} className="flex flex-col gap-1">
       <h4 className="text-small font-semibold text-kind-words">This show only</h4>
       <RowList label={`Renditions on ${name}`}>
         {renditions.map((rendition, i) => (
-          <RenditionRow key={rendition.key} segment={segment} rendition={rendition} number={i + 1} count={renditions.length} passages={passages} where={name} />
+          <RenditionRow key={rendition.key} segment={segment} rendition={rendition} name={names[i]} number={i + 1} count={renditions.length} passages={passages} />
         ))}
       </RowList>
       <ListButton label="Add a rendition" disabled={pending} hint="A description is enough. The rest can wait for the tape." onClick={() => update((d) => addRendition(d, segment.key))} />

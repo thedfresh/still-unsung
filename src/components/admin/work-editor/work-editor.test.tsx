@@ -238,7 +238,7 @@ describe("every performance of a song, with its segment panel beside the list (H
     // The segment panel's cards, on the performance's row, with no second header.
     expect([...document.querySelectorAll("#segment-panel [data-card] h2")].map((heading) => heading.textContent)).toEqual(["How it was played", "Words sung", "Notes", "Sources · 0"]);
     expect(document.getElementById("segment-panel-title")).toBeNull();
-    expect(await screen.findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Verse 1: Not sung" })).toBeTruthy();
     // The About row takes the song back, with the index's params.
     expect(screen.getByRole("link", { name: /About this song/ }).getAttribute("href")).toBe("/admin/works/12?q=invented");
     expect(screen.getByRole("link", { name: "Earlier performance: 1978-03-05 · Invented Hall 5" }).getAttribute("href")).toBe(href(105));
@@ -254,8 +254,8 @@ describe("every performance of a song, with its segment panel beside the list (H
   it("puts a change made in the panel into the show's draft, counted in the panel's save bar", async () => {
     render(page(30));
     expect(countLine()).toBe("No unsaved changes");
-    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
-    expect(screen.getByRole("button", { name: "Chorus, place 2 of 3: Sung" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus: Not sung" }));
+    expect(screen.getByRole("button", { name: "Chorus: Sung" })).toBeTruthy();
     expect(countLine()).toBe("1 unsaved change");
   });
 
@@ -266,7 +266,7 @@ describe("every performance of a song, with its segment panel beside the list (H
     expect(rows()[2].querySelector("[data-unsaved]")?.getAttribute("title")).toBe("Unsaved changes in this show");
     expect(rows()[2].textContent).toContain("Unsaved changes in this show.");
     // A change in show 1's panel marks both of the song's rows at show 1 at once.
-    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus: Not sung" }));
     expect(marked()).toEqual([2, 5, 6]);
   });
 
@@ -294,7 +294,7 @@ describe("every performance of a song, with its segment panel beside the list (H
   it("draws the open row's squares from the show's draft, so they match the switches before a save", async () => {
     render(page(30));
     expect(squaresOf(5)).toEqual(["notSung", "notSung", "notSung"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus: Not sung" }));
     expect(squaresOf(5)).toEqual(["notSung", "sung", "notSung"]);
     // The song's other row at the same show keeps its own squares.
     expect(squaresOf(6)).toEqual(["notSung", "notSung", "notSung"]);

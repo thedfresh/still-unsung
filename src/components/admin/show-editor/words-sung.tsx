@@ -10,6 +10,7 @@ import type { DraftSegment } from "@/lib/shows/draft";
 import { liveEntries, storedPassage } from "@/lib/shows/draft-lyrics";
 import { fillFromVersion, placeSwitches, setPlaceState, type PlaceSwitch } from "@/lib/shows/draft-words-switch";
 import type { EditChoice, EditPassage, EditVersionLyrics } from "@/lib/shows/edit-types";
+import { itemNames } from "@/lib/data/labels/item-label";
 import { useEditor } from "./editor-context";
 import { Renditions } from "./segment-renditions";
 import { LyricsLink, PassagesCovered, VariantsUsed, type Motifs } from "./segment-words";
@@ -31,7 +32,7 @@ const BAR_WIDTHS = [
 ] as const;
 
 /** One place of the words version: its passage, its lines as two bars, and the switch (104 × 32 px). */
-function PlaceRow({ one, at, count, disabled, onCycle }: { one: PlaceSwitch; at: number; count: number; disabled: boolean; onCycle: () => void }) {
+function PlaceRow({ one, name, at, disabled, onCycle }: { one: PlaceSwitch; name: string; at: number; disabled: boolean; onCycle: () => void }) {
   const [first, second] = BAR_WIDTHS[at % BAR_WIDTHS.length];
   const words = PASSAGE_STATE_WORDS[one.state];
   return (
@@ -44,7 +45,7 @@ function PlaceRow({ one, at, count, disabled, onCycle }: { one: PlaceSwitch; at:
       <button
         type="button"
         disabled={disabled}
-        aria-label={`${one.place.label}, place ${at + 1} of ${count}: ${words}`}
+        aria-label={`${name}: ${words}`}
         title={`Change to ${PASSAGE_STATE_WORDS[nextPassageState(one.state)]}`}
         className={`inline-flex h-8 w-26 flex-none items-center justify-center rounded-full border text-small font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${SWITCH_CLASS[one.state]}`}
         onClick={onCycle}
@@ -61,11 +62,13 @@ function PlaceRow({ one, at, count, disabled, onCycle }: { one: PlaceSwitch; at:
  */
 function PlaceSwitches({ segment, name, places, switches }: { segment: DraftSegment; name: string; places: readonly EditChoice[]; switches: PlaceSwitch[] }) {
   const { update, pending } = useEditor();
+  // Each switch by its passage; a passage the version sings twice gets "no. 1", "no. 2" (HSA-538).
+  const names = itemNames(switches, (one) => one.place.label, "passage");
   return (
     <section aria-label={`Passages sung on ${name}`} className="flex flex-col gap-1">
       <ol className="flex flex-col">
         {switches.map((one, at) => (
-          <PlaceRow key={at} one={one} at={at} count={switches.length} disabled={pending} onCycle={() => update((d) => setPlaceState(d, segment.key, places, at, nextPassageState(one.state)))} />
+          <PlaceRow key={at} one={one} name={names[at]} at={at} disabled={pending} onCycle={() => update((d) => setPlaceState(d, segment.key, places, at, nextPassageState(one.state)))} />
         ))}
       </ol>
       {liveEntries(segment).length === 0 ? (

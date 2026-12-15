@@ -238,7 +238,7 @@ export function DateLine({ date, onChange, tag = "" }: DateProps) {
         <TextField label={`End year${tag}`} value={date.endYear} inputMode="numeric" onChange={(endYear) => set({ endYear })} />
       </div>
       <div className="w-44 min-w-0">
-        <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
+        <TextField label={`How the source words the date${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       </div>
       <DateSure date={date} set={set} tag={tag} className="flex min-h-11 min-w-0 items-end" />
     </>
@@ -264,7 +264,7 @@ export function DateFields({ date, onChange, tag = "" }: DateProps) {
       <div className="grid gap-3 sm:grid-cols-3">
         <DateParts date={date} parts={ALL_PARTS} tag={tag} set={set} />
       </div>
-      <TextField label={`Date as written${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
+      <TextField label={`How the source words the date${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
       <DateSure date={date} set={set} tag={tag} />
     </>
   );

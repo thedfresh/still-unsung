@@ -70,7 +70,7 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
           {preview === null ? "" : "error" in preview ? preview.error : `On the page: ${preview.text}`}
         </span>
       </div>
-      <TextField label={`Date as written, ${title}`} value={mention.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
+      <TextField label={`How the source words the date, ${title}`} value={mention.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
       <div className="flex flex-wrap items-end gap-3">
         <label className={COMPACT_CHOICE_CLASS}>
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />

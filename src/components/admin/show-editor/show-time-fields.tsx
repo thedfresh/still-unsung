@@ -45,7 +45,7 @@ export function DateFields({ draft, set, cite = null }: { draft: DateBox; set: (
         <input id="show-date-box" value={draft.date} onChange={(e) => set({ date: e.target.value })} aria-describedby="show-date-hint show-date-preview" className={GROW} />
         {cite}
       </Line>
-      <Line label="Date as written (optional)" htmlFor="show-date-written">
+      <Line label="How the source words the date (optional)" htmlFor="show-date-written">
         <input id="show-date-written" value={draft.dateAsWritten} onChange={(e) => set({ dateAsWritten: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-full`} />
       </Line>
       <Line label="">
