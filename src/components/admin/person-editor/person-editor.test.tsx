@@ -39,15 +39,20 @@ function data(over: Partial<PersonEditData> = {}): PersonEditData {
     bands: [],
     appearances: [],
     creditedIn: [],
-    shows: 0,
     roles: {
       kind: "Person · taper",
       line: "Recorded 3 shows · 1978–1985 · no page text yet",
       groups: [
-        { key: "recorded", title: "Recorded", count: 3, rows: [showRow(1, "1978-03-11", "Invented Club"), showRow(2, "1978-03-17", "Invented Theatre"), showRow(3, "1985-06", "Place not known")] },
-        { key: "lineup", title: "Played in the lineup", count: 0, rows: [] },
-        { key: "named", title: "Named in notes or page text", count: 0, rows: [] },
-        { key: "credited", title: "Credited on a song", count: 0, rows: [] },
+        {
+          key: "recorded",
+          title: "Recorded",
+          count: 3,
+          listed: 4,
+          rows: [showRow(1, "1978-03-11", "Invented Club"), showRow(2, "1978-03-17", "Invented Theatre"), { ...showRow(4, "1980-01-01", "Invented Barn"), tag: "private" }, showRow(3, "1985-06", "Place not known")],
+        },
+        { key: "lineup", title: "Played in the lineup", count: 0, listed: 0, rows: [] },
+        { key: "named", title: "Named in notes or page text", count: 0, listed: 0, rows: [] },
+        { key: "credited", title: "Credited on a song", count: 0, listed: 0, rows: [] },
       ],
     },
     publicHref: null,
@@ -71,13 +76,16 @@ describe("a person's list card", () => {
     expect(within(card).getByText("Recorded 3 shows · 1978–1985 · no page text yet")).toBeTruthy();
     const strips = [...card.querySelectorAll("[data-role-group]")].map((group) => [group.querySelector("h2")?.textContent, group.querySelector("[data-role-count]")?.textContent]);
     expect(strips).toEqual([
-      ["Recorded", "3"],
+      ["Recorded", "3 counted · 4 listed"],
       ["Played in the lineup", "none"],
       ["Named in notes or page text", "none"],
       ["Credited on a song", "none"],
     ]);
     const rows = within(within(card).getByRole("list", { name: "Recorded" })).getAllByRole("link");
-    expect(rows.map((row) => row.getAttribute("href"))).toEqual(["/admin/shows/1", "/admin/shows/2", "/admin/shows/3"]);
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual(["/admin/shows/1", "/admin/shows/2", "/admin/shows/4", "/admin/shows/3"]);
+    // The show the count leaves out is listed, with its tag.
+    expect([...card.querySelectorAll("[data-tag]")].map((tag) => tag.textContent)).toEqual(["private"]);
+    expect(rows[2].querySelector("[data-tag]")).toBeTruthy();
   });
 });
 

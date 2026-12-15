@@ -45,8 +45,8 @@ function data(over: Partial<BandEditData> = {}): BandEditData {
       kind: "Band · one of Hunter's bands",
       line: "2 shows · 1977–1978 · no page text yet",
       groups: [
-        { key: "shows", title: "Shows", count: 2, rows: [showRow(8, "1977-02-18", "Invented Hall"), showRow(9, "1978-03-10", "Invented Club")] },
-        { key: "named", title: "Named in notes or page text", count: 1, rows: [{ key: "named-4", label: "Invented Writer", detail: "Person", href: "/admin/people/4" }] },
+        { key: "shows", title: "Shows", count: 2, listed: 2, rows: [showRow(8, "1977-02-18", "Invented Hall"), showRow(9, "1978-03-10", "Invented Club")] },
+        { key: "named", title: "Named in notes or page text", count: 1, listed: 1, rows: [{ key: "named-4", label: "Invented Writer", detail: "Person", href: "/admin/people/4" }] },
       ],
     },
     linkSystems: [],

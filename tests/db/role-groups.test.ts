@@ -70,6 +70,82 @@ describe("a person's role groups", () => {
   });
 });
 
+describe("shows the count leaves out (a private show, a show that did not take place)", () => {
+  let hidden: number;
+  let canceled: number;
+
+  beforeEach(async () => {
+    hidden = await addShow({ slug: "rg-hidden", year: 1981, month: 4, day: 4, bandId, isPublic: false });
+    canceled = await addShow({ slug: "rg-canceled", year: 1982, month: 2, day: 2, bandId, status: "CANCELED" });
+  });
+
+  const labelsAndTags = (group: { rows: Array<{ label: string; tag?: string }> }) => group.rows.map((row) => [row.label, row.tag ?? null]);
+
+  it("lists them among the band's shows with a tag, and the role line counts only the counted shows", async () => {
+    const shows = (await bandRoleGroups(db, bandId))!.find((group) => group.key === "shows")!;
+    expect(labelsAndTags(shows)).toEqual([
+      ["1978-03-17", null],
+      ["1979-01-02", null],
+      ["1981-04-04", "private"],
+      ["1982-02-02", "not counted"],
+      ["1985-06", null],
+    ]);
+    expect([shows.count, shows.listed]).toEqual([3, 5]);
+    expect((await getBandEditData(bandId))!.roles.line).toBe("3 shows · 1978–1985 · no page text yet");
+  });
+
+  it("lists a private band's shows, counts none, and tags a show that would not count anyway as not counted", async () => {
+    await db.entity.update({ where: { id: bandId }, data: { isPublic: false } });
+    const shows = (await bandRoleGroups(db, bandId))!.find((group) => group.key === "shows")!;
+    expect([shows.count, shows.listed]).toEqual([0, 5]);
+    expect(labelsAndTags(shows)).toEqual([
+      ["1978-03-17", "private"],
+      ["1979-01-02", "private"],
+      ["1981-04-04", "private"],
+      ["1982-02-02", "not counted"],
+      ["1985-06", "private"],
+    ]);
+    expect((await getBandEditData(bandId))!.roles.line).toBe("0 shows · no page text yet");
+  });
+
+  it("lists them in a lineup member's group with a tag, and the role line counts only the counted shows", async () => {
+    const memberId = await entity("PERSON");
+    await db.person.create({ data: { id: memberId, name: "Invented Player", key: "invented-player" } });
+    for (const showId of [shows.early, hidden, canceled]) await db.lineupEntry.create({ data: { id: await entity("LINEUP_ENTRY"), showId, personId: memberId } });
+    const lineup = (await personRoleGroups(db, memberId))!.find((group) => group.key === "lineup")!;
+    expect(labelsAndTags(lineup)).toEqual([
+      ["1978-03-17", null],
+      ["1981-04-04", "private"],
+      ["1982-02-02", "not counted"],
+    ]);
+    expect([lineup.count, lineup.listed]).toEqual([1, 3]);
+    expect((await getPersonEditData(memberId))!.roles.line).toBe("Played at 1 show · 1978 · no page text yet");
+  });
+
+  it("counts a taper's recorded shows on the same rule, and tags the ones left out", async () => {
+    await makeRecording(hidden, tapeId);
+    await makeRecording(canceled, tapeId);
+    const recorded = (await personRoleGroups(db, tapeId))!.find((group) => group.key === "recorded")!;
+    expect(labelsAndTags(recorded)).toEqual([
+      ["1978-03-17", null],
+      ["1980-05-05", null],
+      ["1981-04-04", "private"],
+      ["1982-02-02", "not counted"],
+      ["1985-06", null],
+    ]);
+    expect((await getPersonEditData(tapeId))!.roles.line).toBe("Recorded 3 shows · 1978–1985 · no page text yet");
+  });
+
+  it("gives a person only named in notes the role line of that group", async () => {
+    const namedId = await entity("PERSON");
+    await db.person.create({ data: { id: namedId, name: "Invented Name", key: "invented-name" } });
+    await db.backlink.create({ data: { fromEntityId: bandId, toEntityId: namedId } });
+    const data = (await getPersonEditData(namedId))!;
+    expect(data.roles.kind).toBe("Person");
+    expect(data.roles.line).toBe("Named in 1 record · no page text yet");
+  });
+});
+
 describe("a band's role groups", () => {
   it("lists the band's shows first, oldest first, on the bands list's rule", async () => {
     const groups = (await bandRoleGroups(db, bandId))!;

@@ -1,9 +1,10 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { appearancesOf, showsByBand, type Appearance, type LineupFact, type ShowFact } from "@/lib/people/appearances";
 import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
-import { visibleOrNoneSql, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { allOf, visibleOrNoneSql, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { showIndex } from "@/lib/data/order";
-import { countedShowFacts, type ShowRule, type ShowSpan } from "./shows";
+import { countedShowFacts, listedFrom, type ListedShows, type ShowRule, type ShowSpan } from "./shows";
+import { countedShowWhere } from "./where";
 
 /**
  * The counts of a person (HSA-265, HSA-292): appearances, on the counting rules ("sang at" is in the membership module). The lineup
@@ -115,18 +116,21 @@ async function showsOfEveryone(db: PrismaClient, rule: ShowRule): Promise<Map<nu
 
 /**
  * The shows a person taped (HSA-536: "Recorded N shows"): each show with a recording whose taper
- * is the person, once, public or not, in no order. One query.
+ * is the person, once. Counted: a public recording by a public taper, at a counted show. Two queries.
  */
-export async function taperShowIds(db: PrismaClient, personId: number): Promise<number[]> {
-  const rows = await db.recording.findMany({ where: { taperId: personId }, distinct: ["showId"], select: { showId: true } });
-  return rows.map((row) => row.showId);
+export async function taperShows(db: PrismaClient, personId: number): Promise<ListedShows> {
+  const own = { taperId: personId };
+  return listedFrom(
+    db.recording.findMany({ where: own, distinct: ["showId"], select: { showId: true } }),
+    db.recording.findMany({ where: allOf(own, visibleWhere("recording"), { taper: visibleWhere("person"), show: countedShowWhere() }), distinct: ["showId"], select: { showId: true } }),
+  );
 }
 
 /**
- * The shows of one person on the lineup rules of `personAppearances`, with every show counted,
- * public or not (the `every` rule): the admin record header's pill (HSA-437). It agrees with
- * `personShowCounts(db, "every")`.
+ * The shows where the lineup rules put one person on stage (HSA-536): every show on the `every`
+ * rule, and the ones `personAppearances` counts (the people list's Shows column).
  */
-export async function personShowCount(db: PrismaClient, personId: number): Promise<number> {
-  return (await personAppearances(db, personId, "every")).length;
+export async function lineupShows(db: PrismaClient, personId: number): Promise<ListedShows> {
+  const [every, counted] = await Promise.all([personAppearances(db, personId, "every"), personAppearances(db, personId, "counted")]);
+  return { ids: every.map((one) => one.showId), counted: new Set(counted.map((one) => one.showId)) };
 }

@@ -53,11 +53,18 @@ export interface RoleRow {
   detail: string;
   /** The record's admin page; null when it has none. */
   href: string | null;
+  /** Why the group's count leaves this show out: readers do not see it, or it does not count. */
+  tag?: "private" | "not counted";
 }
 
-/** What the data layer found for one group: how many, and the rows (at most `ROWS_SHOWN`). */
+/**
+ * What the data layer found for one group: how many count, how many are listed, and the rows (at
+ * most `ROWS_SHOWN`). A group of shows lists every show and counts the counted ones (the lists'
+ * Shows columns); a tagged row is one the count leaves out.
+ */
 export interface FoundGroup {
   count: number;
+  listed: number;
   rows: RoleRow[];
   /** The years of the first and last shows of a group of shows, from the show index. */
   years?: { first: number | null; last: number | null };
@@ -74,15 +81,16 @@ export const ROWS_SHOWN = 200;
 /** The groups of a record in their order: the ones `always` shown, even empty, and every other group that has a row. */
 export function roleGroups(found: Partial<Record<RoleGroupKey, FoundGroup>>, always: readonly RoleGroupKey[]): RoleGroup[] {
   return ROLE_GROUP_KEYS.flatMap((key) => {
-    const group = found[key] ?? { count: 0, rows: [] };
-    if (!always.includes(key) && group.count === 0) return [];
+    const group = found[key] ?? { count: 0, listed: 0, rows: [] };
+    if (!always.includes(key) && group.listed === 0) return [];
     return [{ key, title: ROLE_GROUP_TITLES[key], ...group }];
   });
 }
 
-/** What a group's strip says on its right: the count, or "none". */
-export function groupCountWords(group: Pick<RoleGroup, "count">): string {
-  return group.count === 0 ? "none" : String(group.count);
+/** What a group's strip says on its right: the count, "none", or "1 counted · 3 listed" when the count leaves rows out. */
+export function groupCountWords(group: Pick<RoleGroup, "count" | "listed">): string {
+  if (group.listed === 0) return "none";
+  return group.listed > group.count ? `${group.count} counted · ${group.listed} listed` : String(group.count);
 }
 
 /**
@@ -105,7 +113,7 @@ const GROUP_PHRASE: Record<RoleGroupKey, (count: number) => string> = {
   shows: (n) => plural(n, "show"),
   recorded: (n) => `Recorded ${plural(n, "show")}`,
   lineup: (n) => `Played at ${plural(n, "show")}`,
-  named: (n) => `Named in ${plural(n, "note or page", "notes or pages")}`,
+  named: (n) => `Named in ${plural(n, "record")}`,
   credited: (n) => `Credited on ${plural(n, "song")}`,
   sang: (n) => `Sang ${plural(n, "song")}`,
   bill: (n) => `On the bill of ${plural(n, "show")}`,
@@ -124,8 +132,16 @@ function spanWords(years: FoundGroup["years"]): string | null {
 }
 
 /**
- * The role line under a record's name: the main group's phrase, the years of its shows, and
- * "no page text yet" when the record has none. A person with no links reads "No links yet".
+ * The group the role line speaks of: the main role's group, else the first group with a count (a
+ * person only named in notes: "Named in 2 records"), else none.
+ */
+export function lineGroup(groups: readonly RoleGroup[]): RoleGroup | null {
+  return mainRole(groups)?.group ?? groups.find((group) => group.count > 0) ?? null;
+}
+
+/**
+ * The role line under a record's name: the group's phrase (`lineGroup`), the years of its shows,
+ * and "no page text yet" when the record has none. A record with no links reads "No links yet".
  */
 export function roleLine(main: RoleGroup | null, pageText: boolean): string {
   const parts = main ? [GROUP_PHRASE[main.key](main.count), spanWords(main.years)] : ["No links yet"];

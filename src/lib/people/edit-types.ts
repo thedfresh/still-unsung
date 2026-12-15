@@ -47,8 +47,6 @@ export interface PersonEditData extends PanelData {
   appearances: string[];
   /** The sources that list the person as a creator, as lines of text. Read-only. */
   creditedIn: string[];
-  /** The shows where the lineup rules put the person on stage, public or not (the counting module). */
-  shows: number;
   /** Where the person appears, grouped by role, with the kind line and the role line (HSA-536). */
   roles: RoleCard;
   /** The public page, or null when readers do not see the record. */

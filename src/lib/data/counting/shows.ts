@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { ShowFact } from "@/lib/people/appearances";
 import { showIndex } from "@/lib/data/order";
-import { allOf, visibleWhere } from "@/lib/data/visibility";
+import { allOf, hiddenWhere, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
 import { atUncountedShowWhere, countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, PLAYED_EXTENTS, playedOrHeardWhere, showThatWasNotWhere } from "./where";
@@ -217,11 +217,61 @@ export async function showsByBand(db: PrismaClient, rule: ShowRule = "counted"):
 }
 
 /**
- * The IDs of one band's shows on the rule of the bands list's Shows column (`bandShowSpans`), in
- * no order (HSA-536: the band's list card). One query.
+ * A group of a person's or band's shows on an admin list card (HSA-536): `ids`, every show on the
+ * `every` rule, in no order; `counted`, the ones the counted rule keeps (the lists' Shows columns).
  */
-export async function bandShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
-  return (await db.show.findMany({ where: allOf(bandShowWhere("counted"), { bandId }), select: { id: true } })).map((row) => row.id);
+export interface ListedShows {
+  ids: number[];
+  counted: ReadonlySet<number>;
+}
+
+/** Why a listed show is not in its group's count: readers do not see it, or the counted rule leaves it out. */
+export type ShowTag = "private" | "not counted";
+
+const idsOf = (rows: ReadonlyArray<{ id: number }>) => rows.map((row) => row.id);
+
+/** One band's shows (HSA-536): every show billed as the band, and the ones `showsByBand` counts. Two queries. */
+export async function bandShows(db: PrismaClient, bandId: number): Promise<ListedShows> {
+  const [every, counted] = await Promise.all(
+    (["every", "counted"] as const).map((rule) => db.show.findMany({ where: allOf(bandShowWhere(rule), { bandId }), select: { id: true } })),
+  );
+  return { ids: idsOf(every), counted: new Set(idsOf(counted)) };
+}
+
+/**
+ * The shows on whose bill a person or a band is (HSA-536). Counted: a public bill entry of a
+ * public act, at a counted show. Two queries.
+ */
+export async function billShows(db: PrismaClient, act: { personId: number } | { bandId: number }): Promise<ListedShows> {
+  const own: Prisma.BillEntryWhereInput = "personId" in act ? { actPersonId: act.personId } : { actBandId: act.bandId };
+  const actSeen: Prisma.BillEntryWhereInput = "personId" in act ? { actPerson: visibleWhere("person") } : { actBand: visibleWhere("band") };
+  return listedFrom(
+    db.billEntry.findMany({ where: own, select: { showId: true } }),
+    db.billEntry.findMany({ where: allOf(own, visibleWhere("billEntry"), actSeen, { show: countedShowWhere() }), select: { showId: true } }),
+  );
+}
+
+/** A group's shows from two reads of rows with a show: every row, and the rows the count keeps. */
+export async function listedFrom(every: Promise<Array<{ showId: number }>>, counted: Promise<Array<{ showId: number }>>): Promise<ListedShows> {
+  const [all, kept] = await Promise.all([every, counted]);
+  return { ids: all.map((row) => row.showId), counted: new Set(kept.map((row) => row.showId)) };
+}
+
+/**
+ * The tag of each show of `shows` that its count leaves out (HSA-536), as the song screen's list
+ * tags its rows (HSA-535). "private": readers do not see the show, or the show counts but the record
+ * or entry that lists it is private. "not counted": readers see the show, but it does not count
+ * (canceled, Hunter absent, a studio session). One query.
+ */
+export async function showTags(db: PrismaClient, shows: ListedShows): Promise<Map<number, ShowTag>> {
+  const leftOut = [...new Set(shows.ids)].filter((id) => !shows.counted.has(id));
+  if (leftOut.length === 0) return new Map();
+  const hidden = await db.show.findMany({
+    where: { id: { in: leftOut }, OR: [countedShowWhere(), hiddenWhere("show") as Prisma.ShowWhereInput] },
+    select: { id: true },
+  });
+  const isPrivate = new Set(idsOf(hidden));
+  return new Map(leftOut.map((id) => [id, isPrivate.has(id) ? "private" : "not counted"] as const));
 }
 
 /** The shows that count for their band, on the rule of `showsByBand`. */

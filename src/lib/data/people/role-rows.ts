@@ -38,9 +38,12 @@ export async function showLines(db: PrismaClient, ids: Iterable<number>): Promis
   });
 }
 
-/** One row per show, oldest first: the date, the place, a link to the show. */
-export function showRows(lines: readonly ShowLine[], key = "show"): RoleRow[] {
-  return lines.map((line) => ({ key: `${key}-${line.id}`, label: line.date, detail: line.place, href: adminHref("Show", line.id) }));
+/** One row per show, oldest first: the date, the place, a link to the show, and its tag when its group's count leaves it out. */
+export function showRows(lines: readonly ShowLine[], key = "show", tags: ReadonlyMap<number, NonNullable<RoleRow["tag"]>> = new Map()): RoleRow[] {
+  return lines.map((line) => {
+    const tag = tags.get(line.id);
+    return { key: `${key}-${line.id}`, label: line.date, detail: line.place, href: adminHref("Show", line.id), ...(tag ? { tag } : {}) };
+  });
 }
 
 /** The word for a record's kind in a row: "Song", "Show", "Segment". */

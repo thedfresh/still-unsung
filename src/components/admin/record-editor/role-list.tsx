@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
-import { privatePillWords } from "@/lib/data/wording";
+import { privatePillWords, roleShowTagNote } from "@/lib/data/wording";
 import type { RoleCard } from "@/lib/people/edit-types";
 import { groupCountWords, type RoleGroup, type RoleRow } from "@/lib/people/role-groups";
 
@@ -14,8 +14,15 @@ function Row({ row }: { row: RoleRow }) {
       <span className="truncate font-semibold tabular-nums" title={row.label}>
         {row.label}
       </span>
-      <span className="truncate text-ground-muted" title={row.detail}>
-        {row.detail}
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="min-w-0 truncate text-ground-muted" title={row.detail}>
+          {row.detail}
+        </span>
+        {row.tag ? (
+          <span data-tag={row.tag} title={roleShowTagNote(row.tag)} className="min-w-0 truncate rounded-full border border-hairline px-1.5 text-label text-ground-muted">
+            {row.tag}
+          </span>
+        ) : null}
       </span>
     </>
   );
@@ -50,7 +57,7 @@ function Group({ group }: { group: RoleGroup }) {
           ))}
         </ul>
       ) : null}
-      {group.count > group.rows.length ? <p className={`${HINT_CLASS} px-4.5 py-1.5`}>The first {group.rows.length} of {group.count} are shown.</p> : null}
+      {group.listed > group.rows.length ? <p className={`${HINT_CLASS} px-4.5 py-1.5`}>The first {group.rows.length} of {group.listed} are shown.</p> : null}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { bandShowIds, personAppearances, taperShowIds } from "@/lib/data/counting";
+import { bandShows, billShows, lineupShows, showTags, taperShows, type ListedShows } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { segmentLabel } from "@/lib/changes/labels";
 import { sortByName } from "@/lib/order/names";
@@ -8,14 +8,15 @@ import { BAND_GROUPS, PERSON_GROUPS, ROWS_SHOWN, roleGroups, type FoundGroup, ty
 import { entityRows, showLines, showRows } from "./role-rows";
 
 /**
- * Where a person or a band appears, grouped by role (HSA-536), for the record's list card. The
- * show counts come from the counting module, on the rules of the lists' Shows columns: a person's
- * lineup shows are `personAppearances`, a band's shows `bandShowIds`. A fixed number of queries,
- * none per row.
+ * Where a person or a band appears, grouped by role (HSA-536), for the record's list card. A group
+ * of shows lists every show, private ones too, so a curator can open each. Its count and years
+ * come from the counting module, on the rules of the lists' Shows columns (`lineupShows`,
+ * `bandShows`, `taperShows`, `billShows`); each row the count leaves out has a tag. A fixed number
+ * of queries, none per row.
  */
 
-/** A group of rows, cut at `ROWS_SHOWN`; `count` says how many there are. */
-const group = (rows: RoleRow[], count = rows.length, years?: FoundGroup["years"]): FoundGroup => ({ count, rows: rows.slice(0, ROWS_SHOWN), years });
+/** A group of rows, cut at `ROWS_SHOWN`; `count` says how many count, `listed` how many there are. */
+const group = (rows: RoleRow[], count = rows.length, years?: FoundGroup["years"]): FoundGroup => ({ count, listed: rows.length, rows: rows.slice(0, ROWS_SHOWN), years });
 
 /** Every record that names this one: in its page text, in a note attached to it, in a guide page, or by a mention. Three queries. */
 async function namedIn(db: PrismaClient, id: number): Promise<FoundGroup> {
@@ -36,10 +37,13 @@ async function namedIn(db: PrismaClient, id: number): Promise<FoundGroup> {
   return group([...[...new Set(ids)].flatMap((one) => records.get(one) ?? []), ...guides]);
 }
 
-/** A group of shows by ID, oldest first, with the years of the first and last public ones. */
-async function showGroup(db: PrismaClient, ids: readonly number[], key: string): Promise<FoundGroup> {
-  const [lines, index] = await Promise.all([showLines(db, ids), showIndex(db)]);
-  return group(showRows(lines, key), lines.length, index.yearSpan(ids));
+/**
+ * A group of shows, oldest first: every show listed, each one the count leaves out tagged; the
+ * count and the years of the first and last are of the counted shows.
+ */
+async function showGroup(db: PrismaClient, shows: ListedShows, key: string): Promise<FoundGroup> {
+  const [lines, index, tags] = await Promise.all([showLines(db, shows.ids), showIndex(db), showTags(db, shows)]);
+  return group(showRows(lines, key, tags), shows.counted.size, index.yearSpan(shows.counted));
 }
 
 /** Songs by title, each a link to the song: the person's credits, the works the person sings by default, the works written for a band. */
@@ -68,7 +72,6 @@ function readPersonLinks(db: PrismaClient, id: number) {
     where: { id },
     select: {
       vocals: { select: { id: true, segment: { select: { delivery: true, summary: true, work: { select: { title: true } }, set: { select: { showId: true } } } } } },
-      billEntries: { select: { showId: true } },
       credits: { select: { id: true, kind: true, role: { select: { name: true } }, work: { select: { id: true, title: true } }, version: { select: { work: { select: { id: true, title: true } } } } } },
       defaultSinging: { select: { work: { select: { id: true, title: true } } } },
       sourceCreators: { select: { id: true, creatorType: true, source: { select: { id: true, title: true, key: true } } } },
@@ -102,7 +105,7 @@ function citedGroup(citations: ReadonlyArray<{ source: { id: number; title: stri
 
 /** The role groups of one person, in the list card's order; null when there is no such person. */
 export async function personRoleGroups(db: PrismaClient, id: number): Promise<RoleGroup[] | null> {
-  const [person, appearances, taped, named] = await Promise.all([readPersonLinks(db, id), personAppearances(db, id, "counted"), taperShowIds(db, id), namedIn(db, id)]);
+  const [person, appearances, taped, billed, named] = await Promise.all([readPersonLinks(db, id), lineupShows(db, id), taperShows(db, id), billShows(db, { personId: id }), namedIn(db, id)]);
   if (!person) return null;
   const credits = person.credits.flatMap((credit) => {
     const work = credit.work ?? credit.version?.work;
@@ -110,9 +113,9 @@ export async function personRoleGroups(db: PrismaClient, id: number): Promise<Ro
   });
   const [recorded, lineup, sang, bill] = await Promise.all([
     showGroup(db, taped, "recorded"),
-    showGroup(db, appearances.map((one) => one.showId), "lineup"),
+    showGroup(db, appearances, "lineup"),
     sangGroup(db, person.vocals),
-    showGroup(db, person.billEntries.map((entry) => entry.showId), "bill"),
+    showGroup(db, billed, "bill"),
   ]);
   const authored = sortByName(person.sourceCreators, (row) => row.source.title ?? row.source.key).map((row) => ({ key: `authored-${row.id}`, label: row.source.title ?? row.source.key, detail: row.creatorType.toLowerCase().replaceAll("_", " "), href: adminHref("Source", row.source.id) }));
   const other = otherRows(person._count);
@@ -133,12 +136,13 @@ export async function personRoleGroups(db: PrismaClient, id: number): Promise<Ro
 
 /** The role groups of one band: its shows first, oldest first, then where else it appears. Null when there is no such band. */
 export async function bandRoleGroups(db: PrismaClient, id: number): Promise<RoleGroup[] | null> {
-  const [band, ids, named] = await Promise.all([
-    db.band.findUnique({ where: { id }, select: { billEntries: { select: { showId: true } }, worksFor: { select: { id: true, title: true } } } }),
-    bandShowIds(db, id),
+  const [band, own, billed, named] = await Promise.all([
+    db.band.findUnique({ where: { id }, select: { worksFor: { select: { id: true, title: true } } } }),
+    bandShows(db, id),
+    billShows(db, { bandId: id }),
     namedIn(db, id),
   ]);
   if (!band) return null;
-  const [shows, bill] = await Promise.all([showGroup(db, ids, "shows"), showGroup(db, band.billEntries.map((entry) => entry.showId), "bill")]);
+  const [shows, bill] = await Promise.all([showGroup(db, own, "shows"), showGroup(db, billed, "bill")]);
   return roleGroups({ shows, bill, named, writtenFor: group(songRows(band.worksFor.map((work) => ({ ...work, detail: "" })), "written")) }, BAND_GROUPS);
 }

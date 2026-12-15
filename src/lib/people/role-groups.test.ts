@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { BAND_GROUPS, bandKindLine, groupCountWords, mainRole, PERSON_GROUPS, personKindLine, roleGroups, roleLine, type FoundGroup } from "./role-groups";
+import { BAND_GROUPS, bandKindLine, groupCountWords, lineGroup, mainRole, PERSON_GROUPS, personKindLine, roleGroups, roleLine, type FoundGroup } from "./role-groups";
 
 const rows = (n: number) => Array.from({ length: n }, (_, at) => ({ key: `r-${at}`, label: `Row ${at}`, detail: "", href: null }));
-const found = (count: number, years?: FoundGroup["years"]): FoundGroup => ({ count, rows: rows(count), years });
+const found = (count: number, years?: FoundGroup["years"], listed = count): FoundGroup => ({ count, listed, rows: rows(listed), years });
 
 describe("the role groups of a person (HSA-536)", () => {
   it("keeps the four main groups even when empty, in order, and adds another only when it has rows", () => {
@@ -27,7 +27,25 @@ describe("the role groups of a person (HSA-536)", () => {
   it("reads a person with no links as a plain person", () => {
     const groups = roleGroups({}, PERSON_GROUPS);
     expect(personKindLine(groups)).toBe("Person");
-    expect(roleLine(mainRole(groups)?.group ?? null, false)).toBe("No links yet · no page text yet");
+    expect(roleLine(lineGroup(groups), false)).toBe("No links yet · no page text yet");
+  });
+
+  it("gives a person only named in notes the role line of that group", () => {
+    const groups = roleGroups({ named: found(2) }, PERSON_GROUPS);
+    expect(personKindLine(groups)).toBe("Person");
+    expect(roleLine(lineGroup(groups), true)).toBe("Named in 2 records");
+  });
+
+  it("says how many shows count and how many are listed when the count leaves some out", () => {
+    const groups = roleGroups({ lineup: found(1, { first: 1977, last: 1977 }, 3), bill: found(0, undefined, 2) }, PERSON_GROUPS);
+    expect(groups.map((group) => [group.key, groupCountWords(group)])).toEqual([
+      ["recorded", "none"],
+      ["lineup", "1 counted · 3 listed"],
+      ["named", "none"],
+      ["credited", "none"],
+      ["bill", "0 counted · 2 listed"],
+    ]);
+    expect(roleLine(lineGroup(groups), true)).toBe("Played at 1 show · 1977");
   });
 });
 

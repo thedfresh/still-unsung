@@ -115,3 +115,10 @@ export function billLineText(lines: { shared: number; openedFor: number }): stri
   const shared = `Shared a bill with Hunter at ${lines.shared} ${lines.shared === 1 ? "show" : "shows"}`;
   return lines.openedFor === 0 ? `${shared}.` : `${shared}; Hunter opened for them at ${lines.openedFor}.`;
 }
+
+/** Why a show row of a person's or band's list card has its tag (HSA-536): the tooltip. */
+export function roleShowTagNote(tag: "private" | "not counted"): string {
+  return tag === "private"
+    ? "Not in the count: readers do not see this show, or this record or its entry is not public."
+    : "Not in the count: the show does not count (canceled, Hunter absent, a soundcheck or a studio session).";
+}
