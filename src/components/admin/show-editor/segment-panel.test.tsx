@@ -1,5 +1,5 @@
 import { address, edge, resetAddress } from "@/components/admin/editor-edge-mocks";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { editSegment, editSegmentDetails, editShowOfRows } from "@/lib/shows/test-objects";
 import { countLine, openShow, panelReads, PLACES, rowOf } from "./show-editor-screen";
@@ -143,5 +143,20 @@ describe("How it was played", () => {
     expect(how.queryByRole("heading", { name: "Who sang and played" })).toBeNull();
     fireEvent.click(how.getByRole("button", { name: /^Sung by the lineup/ }));
     expect(how.getByRole("heading", { name: "Who sang and played" })).toBeTruthy();
+  });
+
+  it("opens a row from its tag: the focus on the tag does not select the row first and fold the tag away", () => {
+    open();
+    fireEvent.click(rowOf(ROW_1));
+    fireEvent.click(within(screen.getByRole("region", { name: "How it was played" })).getByRole("button", { name: "Cut at the start" }));
+    fireEvent.click(rowOf(ROW_3));
+    expect(rowOf(ROW_1).getAttribute("aria-current")).toBeNull();
+    // A mouse press focuses the tag before its click arrives.
+    const tag = within(rowOf(ROW_1)).getByRole("button", { name: /^cut at start: open it in the details/ });
+    act(() => tag.focus());
+    expect(rowOf(ROW_1).getAttribute("aria-current")).toBeNull();
+    fireEvent.click(tag);
+    expect(rowOf(ROW_1).getAttribute("aria-current")).toBe("true");
+    expect(document.getElementById("segment-panel-title")?.textContent).toBe("Song");
   });
 });

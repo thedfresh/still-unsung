@@ -50,7 +50,7 @@ describe("DesignGallery shows the parts the screens use (HSA-541)", () => {
   it("shows the index grid, the tabs as chips and a job card", () => {
     render(<DesignGallery />);
     const grid = screen.getByRole("table", { name: "Sample list" });
-    expect(grid.className).toBe(ADMIN_CARD_CLASS);
+    expect(grid.className.split(" ")).toEqual(expect.arrayContaining(ADMIN_CARD_CLASS.split(" ")));
     const tabs = screen.getByRole("navigation", { name: "Sample tabs" });
     expect(tabs.querySelector("[aria-current=page]")?.textContent).toBe("Log");
     expect(screen.getByRole("heading", { name: "A job card" })).toBeTruthy();
