@@ -650,7 +650,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     // The review lists each field.
     const review = await editor(filled);
     expect(review.filter((c) => keys.includes(c.key)).map((c) => c.lines.map((l) => l.field))).toEqual(keys.map(() => ["Page text", "Who sees it"]));
-    expect(review.find((c) => c.title === "Mention 1 on the show")!.lines.map((l) => [l.field, l.after])).toEqual([
+    expect(review.find((c) => c.title === "The mention of Invented Song on the show")!.lines.map((l) => [l.field, l.after])).toEqual([
       ["Kind", expect.any(String)],
       ["Record", "Invented Song"],
       ["How sure", "Confirmed"],
@@ -727,7 +727,7 @@ describe("the save does what the show editor did alone (HSA-344)", () => {
     // Attaching the same note twice does nothing.
     expect(withPanel(work, `set-${setId}`, (p, newKey) => attachNote(p, newKey("note"), found)).panels[`set-${setId}`].notes).toHaveLength(1);
     const changes = buildChanges(base, work, data.setTypes);
-    expect(changes.map((c) => [c.kind, c.title, c.lines])).toEqual([["new", "Note 1 on set 1", [{ field: "Attached note", before: null, after: "An invented remark about the encore." }]]]);
+    expect(changes.map((c) => [c.kind, c.title, c.lines])).toEqual([["new", 'The note "An invented remark about the encore." on set 1', [{ field: "Attached note", before: null, after: "An invented remark about the encore." }]]]);
     await apply(changes.flatMap((c) => c.edits) as unknown as Edit[]);
     expect(await db.note.count()).toBe(1);
     expect(await db.noteAttachment.count()).toBe(2);

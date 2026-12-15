@@ -75,18 +75,19 @@ function Rights({ draft, update }: Props) {
 /** Move a creator among the creators that stay: the save stores them in this order. */
 const moveCreator = (d: SourceDraft, from: number, to: number): SourceDraft => ({ ...d, creators: moveKept(d.creators, from, to) });
 
+/** Where a row sits and what it is called: its name (`itemNames`), its place in the list, and the list's length. */
+interface RowPlace {
+  name: string;
+  index: number;
+  count: number;
+}
+
 /** One creator, called by its saved name ("Invented Author"), or "the new creator" before its save. */
-function CreatorCard({ row, name, index, count, update }: { row: CreatorRow; name: string; index: number; count: number; update: Update<SourceDraft> }) {
+function CreatorCard({ row, place, update }: { row: CreatorRow; place: RowPlace; update: Update<SourceDraft> }) {
+  const { name, index } = place;
   const set = (patch: Partial<CreatorRow>) => update((d) => ({ ...d, creators: patchRow(d.creators, row.key, patch) }));
   return (
-    <ListRow
-      rowKey={row.key}
-      name={name}
-      index={index}
-      count={count}
-      onMove={(to) => update((d) => moveCreator(d, index, to))}
-      onDelete={() => update((d) => ({ ...d, creators: dropRow(d.creators, row.key) }))}
-    >
+    <ListRow rowKey={row.key} {...place} onMove={(to) => update((d) => moveCreator(d, index, to))} onDelete={() => update((d) => ({ ...d, creators: dropRow(d.creators, row.key) }))}>
       <div className="min-w-40 flex-1">
         <TextField label={`Name of ${name}`} value={row.name} onChange={(text) => set({ name: text })} />
       </div>
@@ -120,7 +121,7 @@ function Creators({ draft, update, data }: Props) {
       <p>The creators are in order. Drag a creator by its handle, or use ↑ ↓, to move it. The type is for example author, editor or contributor.</p>
       <RowList label="Creators" changes={changes} onReorder={(from, to) => update((d) => moveCreator(d, from, to))}>
         {shown.map((row, index) => (
-          <CreatorCard key={row.key} row={row} name={names.get(row.key) ?? "the new creator"} index={index} count={shown.length} update={update} />
+          <CreatorCard key={row.key} row={row} place={{ name: names.get(row.key) ?? "the new creator", index, count: shown.length }} update={update} />
         ))}
       </RowList>
       <AddRow list="creators" label="Add a creator" update={update} row={{ name: "", creatorType: "author", personId: null, personLabel: "", position: next }} />
@@ -139,14 +140,13 @@ function pickNewWork(d: SourceDraft, key: string, title: string): SourceDraft {
 }
 
 /** One content, called by its work ("Box of Rain"), or "the new work" before a work is picked. */
-function ContentCard({ row, name, index, count, update, canMakeWork }: { row: ContentRow; name: string; index: number; count: number; update: Update<SourceDraft>; canMakeWork: boolean }) {
+function ContentCard({ row, place, update, canMakeWork }: { row: ContentRow; place: RowPlace; update: Update<SourceDraft>; canMakeWork: boolean }) {
+  const { name, index } = place;
   const set = (patch: Partial<ContentRow>) => update((d) => ({ ...d, contents: patchRow(d.contents, row.key, patch) }));
   return (
     <ListRow
       rowKey={row.key}
-      name={name}
-      index={index}
-      count={count}
+      {...place}
       onMove={(to) => update((d) => ({ ...d, contents: moveContent(d.contents, index, to) }))}
       onDelete={() => update((d) => ({ ...d, contents: dropRow(d.contents, row.key) }))}
     >
@@ -183,7 +183,7 @@ function Contents({ draft, update, data }: Props) {
       {shown.length === 0 ? <p>No contents.</p> : null}
       <RowList label="Contents" changes={useRowChanges(draft, (d) => d.contents)} onReorder={(from, to) => update((d) => ({ ...d, contents: moveContent(d.contents, from, to) }))}>
         {shown.map((row, index) => (
-          <ContentCard key={row.key} row={row} name={names.get(row.key) ?? "the new work"} index={index} count={shown.length} update={update} canMakeWork={data.newWorkKindId !== null} />
+          <ContentCard key={row.key} row={row} place={{ name: names.get(row.key) ?? "the new work", index, count: shown.length }} update={update} canMakeWork={data.newWorkKindId !== null} />
         ))}
       </RowList>
       <ListButton
