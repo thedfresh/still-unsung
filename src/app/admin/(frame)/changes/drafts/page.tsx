@@ -1,17 +1,13 @@
 import Link from "next/link";
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { requireAdminPage } from "@/components/admin/admin-shell";
 import { IndexGrid, ROW_ABOVE_CLASS, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
-import { JobPage } from "@/components/admin/job-page";
+import { JobPage, jobPage } from "@/components/admin/job-page";
 import { Button } from "@/components/admin/ui/components";
 import { discardKeptDraftAction } from "@/app/admin/(frame)/changes/drafts/actions";
+import { utcMinute } from "@/lib/dates/utc-minute";
 import { draftHref, draftTitle } from "@/lib/draft-links";
 import { listDrafts } from "@/lib/data/drafts";
 
 export const metadata = { title: "Drafts" };
-
-const utc = (date: Date) => `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 /** The drafts' columns (HSA-541): when it was kept, the record it edits, and Discard. */
 const COLUMNS: readonly GridColumn[] = [
@@ -21,8 +17,7 @@ const COLUMNS: readonly GridColumn[] = [
 ];
 
 /** The Drafts tab (HSA-438): the unsaved work the signed-in admin kept, newest first. */
-async function Drafts() {
-  const admin = await requireAdminPage();
+export default jobPage(async function Drafts(_props: PageProps<"/admin/changes/drafts">, admin) {
   const drafts = await listDrafts(admin);
   return (
     <JobPage
@@ -44,7 +39,7 @@ async function Drafts() {
             return {
               id: at,
               cells: {
-                kept: <span className="tabular-nums">{utc(draft.updatedAt)}</span>,
+                kept: <span className="tabular-nums">{utcMinute(draft.updatedAt)}</span>,
                 draft: (
                   <Link href={draftHref(draft.kind, draft.key)} className={`${ROW_LINK_CLASS} block truncate`}>
                     {title}
@@ -66,12 +61,4 @@ async function Drafts() {
       )}
     </JobPage>
   );
-}
-
-export default function DraftsPage() {
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <Drafts />
-    </Suspense>
-  );
-}
+});

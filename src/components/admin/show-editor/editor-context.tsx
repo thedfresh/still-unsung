@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS, ROW_CONTROL_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, FIELD_CLASS, INPUT_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { newPersonNamed, type PersonPick } from "@/lib/people/new-person";
@@ -97,10 +97,5 @@ export const BUTTON = BUTTON_CLASS.secondary;
 export const INPUT = INPUT_CLASS;
 export const SECTION_CARD = ROW_CLASS;
 export const PRIMARY = BUTTON_CLASS.primary;
-export const SAVE = BUTTON_CLASS.save;
 export const FIELD = FIELD_CLASS;
-export const CHOICE = CHOICE_CLASS;
-export const CHOICE_INPUT = CHOICE_INPUT_CLASS;
-/** A control on the one line of a setlist row (HSA-349): the shared `ROW_CONTROL_CLASS`. */
-export const ROW_CONTROL = ROW_CONTROL_CLASS;
-export { markClass, MarkWord, MarkWords, proposedClass, ProposedWord } from "@/components/admin/drafts/marks";
+export { markClass, MarkWord, proposedClass, ProposedWord } from "@/components/admin/drafts/marks";

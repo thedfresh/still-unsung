@@ -3,11 +3,11 @@ import { Message } from "@/components/admin/ui/components";
 import { LINK_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { ImportRulesView } from "@/lib/data/guide-pages";
+import { utcMinute as utc } from "@/lib/dates/utc-minute";
 
 export const MISSING_RULES_MESSAGE =
   "The import rules page does not exist yet. An agent can create it through the tools; ask in a session.";
 
-const utc = (date: Date) => `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 /** The import rules as formatted text, with the version, the time of the last change and a link to it. */
 export function ImportRulesPage({ rules }: { rules: ImportRulesView | null }) {

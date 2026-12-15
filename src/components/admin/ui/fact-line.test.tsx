@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FactLine, HowSure } from "@/components/admin/ui/fact-line";
+import { HowSure } from "@/components/admin/ui/fact-line";
 
 // HSA-501: the fact line and its how-sure word. Every level of the schema's Certainty is offered,
 // worded from `src/lib/certainty.ts` ("Not known"). Invented data only.
@@ -72,14 +72,5 @@ describe("the how-sure word", () => {
     fireEvent.click(word("Confirmed, how sure: the date"));
     fireEvent.click(screen.getByRole("menuitemradio", { name: "Probable" }));
     expect(word("Probable, how sure: the date")).toBeTruthy();
-  });
-});
-
-describe("the fact line", () => {
-  it("puts the label left of the value, then how sure and the cite mark", () => {
-    render(<FactLine label="Date" value={<span>1980-02-04</span>} sure={<span>SURE</span>} cite={<span>CITE</span>} />);
-    expect(screen.getByText("Date")).toBeTruthy();
-    const text = screen.getByText("1980-02-04").parentElement!.textContent;
-    expect(text).toBe("1980-02-04SURECITE");
   });
 });

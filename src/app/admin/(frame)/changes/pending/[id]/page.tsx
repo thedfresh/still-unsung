@@ -1,19 +1,15 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
 import { discardPendingPreviewAction } from "@/app/admin/(frame)/changes/pending/actions";
-import { requireAdminPage } from "@/components/admin/admin-shell";
-import { JobCard, JobPage } from "@/components/admin/job-page";
+import { JobCard, JobPage, jobPage } from "@/components/admin/job-page";
 import { PendingApplyForm } from "@/components/admin/pending-apply-form";
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { Button, Message, TextLink } from "@/components/admin/ui/components";
 import { getPendingPreview, type PendingPreview } from "@/lib/data/changes/pending";
+import { utcMinute as utc } from "@/lib/dates/utc-minute";
 import { parseId } from "@/lib/ids";
 
 export const metadata = { title: "Open preview" };
-
-const utc = (date: Date) => `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 function Status({ preview }: { preview: PendingPreview }) {
   if (preview.state === "applied") {
@@ -52,9 +48,7 @@ function Decide({ id, canApply }: { id: number; canApply: boolean }) {
   );
 }
 
-async function PendingPreviewView({ params }: { params: PageProps<"/admin/changes/pending/[id]">["params"] }) {
-  // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
+export default jobPage(async function PendingPreview({ params }: PageProps<"/admin/changes/pending/[id]">) {
   const id = parseId((await params).id);
   if (id === null) notFound();
   const preview = await getPendingPreview(id);
@@ -72,12 +66,4 @@ async function PendingPreviewView({ params }: { params: PageProps<"/admin/change
       </JobCard>
     </JobPage>
   );
-}
-
-export default function PendingPreviewPage({ params }: PageProps<"/admin/changes/pending/[id]">) {
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <PendingPreviewView params={params} />
-    </Suspense>
-  );
-}
+});

@@ -1,8 +1,5 @@
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { requireAdminPage } from "@/components/admin/admin-shell";
 import { IndexGrid, ROW_ABOVE_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
-import { JobCard } from "@/components/admin/job-page";
+import { JobCard, jobPage } from "@/components/admin/job-page";
 import { Button, Field } from "@/components/admin/ui/components";
 import { SettingsShell } from "@/components/admin/settings-shell";
 import { UserRemove } from "@/components/admin/user-remove";
@@ -27,10 +24,9 @@ const COLUMNS: readonly GridColumn[] = [
   { key: "remove", label: "Remove", width: "5rem" },
 ];
 
-async function Users({ error }: { error: Promise<string | undefined> }) {
-  // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
-  const code = await error;
+export default jobPage(async function Users({ searchParams }: PageProps<"/admin/users">) {
+  const { error } = await searchParams;
+  const code = typeof error === "string" ? error : undefined;
   const users = await listUsers();
   return (
     <SettingsShell href="/admin/users" intro="Only these users can sign in. Sign-up is closed." code={code} messages={ERRORS}>
@@ -73,13 +69,4 @@ async function Users({ error }: { error: Promise<string | undefined> }) {
       </JobCard>
     </SettingsShell>
   );
-}
-
-export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
-  const error = searchParams.then((p) => (typeof p.error === "string" ? p.error : undefined));
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <Users error={error} />
-    </Suspense>
-  );
-}
+});

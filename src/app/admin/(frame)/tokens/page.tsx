@@ -1,13 +1,11 @@
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { requireAdminPage } from "@/components/admin/admin-shell";
 import { IndexGrid, ROW_ABOVE_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
-import { JobCard } from "@/components/admin/job-page";
+import { JobCard, jobPage } from "@/components/admin/job-page";
 import { SettingsShell } from "@/components/admin/settings-shell";
 import { TokenForm } from "@/components/admin/token-form";
 import { Badge, Button } from "@/components/admin/ui/components";
 import { listAgentTokens } from "@/lib/data/agent-tokens";
 import { listUsers } from "@/lib/data/users";
+import { utcMinute } from "@/lib/dates/utc-minute";
 import { createTokenAction, revokeTokenAction } from "./actions";
 
 export const metadata = { title: "Agent tokens" };
@@ -18,9 +16,7 @@ const ERRORS: Record<string, string> = {
   unauthorized: "Sign in again.",
 };
 
-function formatDate(date: Date | null): string {
-  return date ? date.toISOString().slice(0, 16).replace("T", " ") + " UTC" : "never";
-}
+const formatDate = (date: Date | null): string => (date ? utcMinute(date) : "never");
 
 /** The tokens' columns (HSA-541): the label, the agent user, when it was last used, and Revoke. */
 const COLUMNS: readonly GridColumn[] = [
@@ -30,10 +26,9 @@ const COLUMNS: readonly GridColumn[] = [
   { key: "status", label: "Status", width: "8rem" },
 ];
 
-async function Tokens({ error }: { error: Promise<string | undefined> }) {
-  // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
-  const code = await error;
+export default jobPage(async function Tokens({ searchParams }: PageProps<"/admin/tokens">) {
+  const { error } = await searchParams;
+  const code = typeof error === "string" ? error : undefined;
   const [tokens, users] = await Promise.all([listAgentTokens(), listUsers()]);
   const agents = users.filter((user) => user.role === "AGENT").map(({ id, email }) => ({ id, email }));
   return (
@@ -71,13 +66,4 @@ async function Tokens({ error }: { error: Promise<string | undefined> }) {
       )}
     </SettingsShell>
   );
-}
-
-export default function TokensPage({ searchParams }: PageProps<"/admin/tokens">) {
-  const error = searchParams.then((p) => (typeof p.error === "string" ? p.error : undefined));
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <Tokens error={error} />
-    </Suspense>
-  );
-}
+});

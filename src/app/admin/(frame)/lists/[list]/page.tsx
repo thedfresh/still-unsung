@@ -1,8 +1,5 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { requireAdminPage } from "@/components/admin/admin-shell";
-import { JobCard } from "@/components/admin/job-page";
+import { JobCard, jobPage } from "@/components/admin/job-page";
 import { SettingsShell } from "@/components/admin/settings-shell";
 import { TextLink } from "@/components/admin/ui/components";
 import { ListEditor } from "@/components/admin/lists/list-editor";
@@ -13,9 +10,7 @@ import { listConfigBySlug } from "@/lib/lists/config";
 export const metadata = { title: "List" };
 
 /** The HTTP 404 for an unknown list comes from `src/proxy.ts`; see the note on the show page. */
-async function List({ params }: { params: PageProps<"/admin/lists/[list]">["params"] }) {
-  // Sign-in first: nothing is read before this call.
-  const user = await requireAdminPage();
+export default jobPage(async function List({ params }: PageProps<"/admin/lists/[list]">, user) {
   const config = listConfigBySlug((await params).list);
   if (!config) notFound();
   const [rows, recent] = await Promise.all([getListRows(config), recentEvidence(user.id)]);
@@ -28,12 +23,4 @@ async function List({ params }: { params: PageProps<"/admin/lists/[list]">["para
       </JobCard>
     </SettingsShell>
   );
-}
-
-export default function ListPage({ params }: PageProps<"/admin/lists/[list]">) {
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <List params={params} />
-    </Suspense>
-  );
-}
+});

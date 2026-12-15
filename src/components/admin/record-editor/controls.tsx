@@ -3,7 +3,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { Card } from "@/components/admin/ui/record-shell";
 import { BUTTON_CLASS, CHOICE_CLASS, CHOICE_INPUT_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS, type CardKind } from "@/components/admin/ui/styles";
-import { IconAction } from "@/components/admin/ui/icon-action";
 import { HowSure } from "@/components/admin/ui/fact-line";
 import type { Choice, DateText } from "@/lib/records/edit-types";
 
@@ -97,20 +96,12 @@ export const newKey = (prefix: string) => `${prefix}-new-${++newRowCount}`;
 /** The fields every new row has: not stored, nothing to delete. */
 export const fresh = (prefix: string) => ({ key: newKey(prefix), id: null, rev: 1, removed: false });
 
-type RowKey = { key: string; id: number | null; removed: boolean };
-
 /** How a section changes the form's draft. `D` is the draft of one editor. */
 export type Update<D> = (change: (draft: D) => D) => void;
 
 /** Add a new row to one list of the draft. `row` holds the fields the kind of row needs. */
 export function AddRow<D, L extends keyof D>({ list, label, row, update }: { list: L; label: string; row: object; update: Update<D> }) {
   return <ListButton label={label} onClick={() => update((d) => ({ ...d, [list]: [...(d[list] as unknown[]), { ...fresh(String(list)), ...row }] }))} />;
-}
-
-/** Remove a row: a stored row is marked for deletion, a new row leaves the list. */
-export function RemoveRow<D, L extends keyof D>({ list, rowKey, label, update }: { list: L; rowKey: string; label: string; update: Update<D> }) {
-  // The × is 28 px; its hit area reaches 44 px (HSA-449).
-  return <IconAction icon="remove" words={label} className="relative self-start after:absolute after:-inset-2" onClick={() => update((d) => ({ ...d, [list]: dropRow(d[list] as unknown as RowKey[], rowKey) }))} />;
 }
 
 /** True inside the record frame (HSA-437): a section is then a card, so the boxes inside it fall away. */
@@ -187,7 +178,6 @@ const ALL_PARTS: Array<[DatePartKey, string]> = [
   ["endMonth", "End month"],
   ["endDay", "End day"],
 ];
-const MORE_PARTS = ALL_PARTS.filter(([part]) => part !== "year" && part !== "endYear");
 
 /** The number boxes of a date, one for each part named. */
 function DateParts({ date, parts, tag, set }: { date: DateText; parts: Array<[DatePartKey, string]>; tag: string; set: (patch: Partial<DateText>) => void }) {
@@ -218,39 +208,10 @@ export function DateEndBoxes({ date, onChange, end, tag }: DateProps & { end: bo
 }
 
 /** How sure a date is, as the word after it. */
-function DateSure({ date, set, tag, className }: { date: DateText; set: (patch: Partial<DateText>) => void; tag: string; className?: string }) {
+function DateSure({ date, set, tag }: { date: DateText; set: (patch: Partial<DateText>) => void; tag: string }) {
   return (
-    <div className={className}>
+    <div>
       <HowSure fact={`the date${tag}`} value={date.certainty} onChange={(certainty) => set({ certainty })} />
-    </div>
-  );
-}
-
-/** The short part of a date in a row's line: the year, the end year, the date as written and how sure it is. The rest is `DateMore`. */
-export function DateLine({ date, onChange, tag = "" }: DateProps) {
-  const set = patcher(date, onChange);
-  return (
-    <>
-      <div className="w-24 min-w-0">
-        <TextField label={`Year${tag}`} value={date.year} inputMode="numeric" onChange={(year) => set({ year })} />
-      </div>
-      <div className="w-24 min-w-0">
-        <TextField label={`End year${tag}`} value={date.endYear} inputMode="numeric" onChange={(endYear) => set({ endYear })} />
-      </div>
-      <div className="w-44 min-w-0">
-        <TextField label={`How the source words the date${tag}`} value={date.asWritten} onChange={(asWritten) => set({ asWritten })} />
-      </div>
-      <DateSure date={date} set={set} tag={tag} className="flex min-h-11 min-w-0 items-end" />
-    </>
-  );
-}
-
-/** The rest of a date, opened from a row's ⋯: month, day, and the end's month and day. */
-export function DateMore({ date, onChange, tag = "" }: DateProps) {
-  const set = patcher(date, onChange);
-  return (
-    <div className="grid gap-3 sm:grid-cols-4">
-      <DateParts date={date} parts={MORE_PARTS} tag={tag} set={set} />
     </div>
   );
 }

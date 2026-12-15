@@ -1,20 +1,18 @@
 import { pageCount } from "@/lib/lists/pages";
 import Link from "next/link";
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { requireAdminPage } from "@/components/admin/admin-shell";
 import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
-import { JobCard, JobPage } from "@/components/admin/job-page";
+import { JobCard, JobPage, jobPage } from "@/components/admin/job-page";
 import { UndoModal } from "@/components/admin/changes/undo-modal";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { TextLink } from "@/components/admin/ui/components";
 import { CHANGES_PAGE_SIZE, listChangesets, type ChangesetRow } from "@/lib/data/changes/list";
 import { pageOfChange } from "@/lib/data/changes/pending";
+import { utcMinute } from "@/lib/dates/utc-minute";
 import { adminHref } from "@/lib/record-links";
 
 export const metadata = { title: "Changes" };
 
-const utc = (change: ChangesetRow) => (change.appliedAt ? `${change.appliedAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : "not applied");
+const utc = (change: ChangesetRow) => (change.appliedAt ? utcMinute(change.appliedAt) : "not applied");
 
 /** The log's columns (HSA-541): when, what the change did, and who made it. */
 const COLUMNS: readonly GridColumn[] = [
@@ -81,10 +79,10 @@ const positive = (value: string | string[] | undefined): number | null => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-async function Changes({ query }: { query: Promise<{ page: number | null; change: number | null }> }) {
-  // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
-  const { page: asked, change: openId } = await query;
+export default jobPage(async function Changes({ searchParams }: PageProps<"/admin/changes">) {
+  const query = await searchParams;
+  const asked = positive(query.page);
+  const openId = positive(query.change);
   // A link to one change names no page: find the page that holds it.
   const requested = asked ?? (openId !== null ? await pageOfChange(openId) : 1);
   const { changes, total, page } = await listChangesets(requested);
@@ -121,13 +119,4 @@ async function Changes({ query }: { query: Promise<{ page: number | null; change
       </p>
     </JobPage>
   );
-}
-
-export default function ChangesPage({ searchParams }: PageProps<"/admin/changes">) {
-  const query = searchParams.then((p) => ({ page: positive(p.page), change: positive(p.change) }));
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <Changes query={query} />
-    </Suspense>
-  );
-}
+});
