@@ -73,7 +73,7 @@ describe("a source linked to Zotero", () => {
   it("lists its creators as read-only lines, with no form for them", () => {
     show(true);
     expect(screen.getByText("Invented Author (author)")).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: "Name of creator 1" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Name of Invented Author" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add a creator" })).toBeNull();
   });
 
@@ -87,7 +87,7 @@ describe("a source with no Zotero record", () => {
   it("has a Title box with the title, and its creators as a form", () => {
     show(false);
     expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Invented Notebook");
-    expect((screen.getByRole("textbox", { name: "Name of creator 1" }) as HTMLInputElement).value).toBe("Invented Author");
+    expect((screen.getByRole("textbox", { name: "Name of Invented Author" }) as HTMLInputElement).value).toBe("Invented Author");
     expect(screen.getByRole("button", { name: "Add a creator" })).toBeTruthy();
   });
 
@@ -97,23 +97,43 @@ describe("a source with no Zotero record", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add a content" }));
     fireEvent.click(screen.getByRole("button", { name: "Add a content" }));
     expect(screen.queryByRole("textbox", { name: /^Order of content/ })).toBeNull();
-    expect((screen.getByRole("button", { name: "Move down content 1" }) as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByRole("button", { name: "Move down content 2" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(menuOf("content 1")).toEqual(["Delete"]);
-    fireEvent.click(screen.getByRole("button", { name: "More for content 2" }));
+    // Two new contents read alike, so each gets a word that tells them apart (HSA-538).
+    expect((screen.getByRole("button", { name: "Move down the new work no. 1" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Move down the new work no. 2" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(menuOf("the new work no. 1")).toEqual(["Delete"]);
+    fireEvent.click(screen.getByRole("button", { name: "More for the new work no. 2" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
-    fireEvent.click(screen.getByRole("button", { name: "More for content 1" }));
+    // One new content is left: it reads "the new work", with no number.
+    fireEvent.click(screen.getByRole("button", { name: "More for the new work" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     expect(screen.getByText("No contents.")).toBeTruthy();
   });
 
-  it("moves a creator down with its ↓ button", () => {
+  it("names each content by its work, never by its number (HSA-538)", () => {
+    const one = data(false);
+    one.draft.contents.push({ key: "content-1", id: 5, rev: 1, removed: false, workId: 41, workLabel: "Invented Song", versionId: "", versionLabel: "", place: "", position: "1" });
+    render(<SourceEditor data={one} recent={[]} kept={null} />);
+    expect(screen.getByRole("textbox", { name: /^Where in the source, Invented Song/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More for Invented Song" })).toBeTruthy();
+  });
+
+  it("names each creator by its saved name, and moves a creator down with its ↓ button", () => {
     const two = data(false);
     two.draft.creators.push({ key: "creator-2", id: 2, rev: 1, removed: false, name: "Invented Editor", creatorType: "editor", personId: null, personLabel: "", position: 2 });
     render(<SourceEditor data={two} recent={[]} kept={null} />);
-    fireEvent.click(screen.getByRole("button", { name: "Move down creator 1" }));
-    expect((screen.getByRole("textbox", { name: "Name of creator 1" }) as HTMLInputElement).value).toBe("Invented Editor");
-    expect((screen.getByRole("textbox", { name: "Name of creator 2" }) as HTMLInputElement).value).toBe("Invented Author");
+    expect(screen.getByRole("textbox", { name: "Type of Invented Editor" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Move down Invented Author" }));
+    const names = screen.getAllByRole("textbox", { name: /^Name of Invented / }) as HTMLInputElement[];
+    expect(names.map((box) => [box.getAttribute("aria-label") ?? box.labels?.[0]?.textContent, box.value])).toEqual([
+      [expect.stringContaining("Name of Invented Editor"), "Invented Editor"],
+      [expect.stringContaining("Name of Invented Author"), "Invented Author"],
+    ]);
+  });
+
+  it("keeps a creator's label while its name is typed", () => {
+    show(false);
+    fireEvent.change(screen.getByRole("textbox", { name: "Name of Invented Author" }), { target: { value: "Invented Writer" } });
+    expect((screen.getByRole("textbox", { name: "Name of Invented Author" }) as HTMLInputElement).value).toBe("Invented Writer");
   });
 });
 
