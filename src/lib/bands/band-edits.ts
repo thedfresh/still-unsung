@@ -7,7 +7,16 @@ import { entryCreateEdits, entryUpdateEdits } from "@/lib/records/lineup-entry-e
 import { newPeopleOf, newPersonEdit, newPersonRef, personValue } from "@/lib/people/new-person";
 import { showsTouched, type BandContext, type BandShowFact, type MemberFact } from "@/lib/membership/band-checks";
 import { lineupChangeWords } from "@/lib/data/wording/bands";
+import { itemName, itemNamesByKey } from "@/lib/data/labels/item-label";
 import type { BandDraft, MemberRow } from "./edit-types";
+
+/** The name of each kept member, by the person ("Robert Hunter"), as the Members card shows it. */
+export const memberNames = (rows: readonly MemberRow[]) =>
+  itemNamesByKey(
+    rows.filter((row) => !row.removed),
+    (row) => row.personLabel,
+    "member",
+  );
 
 /**
  * The edits that turn the stored band (`base`) into the form's draft: one `update` of the band,
@@ -30,29 +39,31 @@ function bandValues(draft: BandDraft, problems: string[]): Record<string, unknow
 }
 
 /** The columns of a member's lineup entry that the form edits. A message goes to `problems` for a member with no person. */
-function memberValues(bandId: number, row: MemberRow, index: number, problems: string[]): Record<string, unknown> | null {
+function memberValues(bandId: number, row: MemberRow, name: string, problems: string[]): Record<string, unknown> | null {
   if (row.personId === null) {
     problems.push("Every member needs a person.");
     return null;
   }
-  return { bandId, personId: personValue(row.personId), ...dateParts(row.date, problems, `Dates of member ${index + 1}`), certainty: row.certainty, sings: row.sings };
+  return { bandId, personId: personValue(row.personId), ...dateParts(row.date, problems, `The membership of ${name}`), certainty: row.certainty, sings: row.sings };
 }
 
 /** A removed member goes with all that hangs from it (instruments, citations, notes, outside IDs, links), in one delete; a new member and its instruments save together. */
 function memberEdits(bandId: number, base: BandDraft, draft: BandDraft, problems: string[]): Edit[] {
   const baseOf = new Map(base.members.map((row) => [row.key, row]));
+  const names = memberNames(draft.members);
   const edits: Edit[] = [];
-  draft.members.forEach((row, index) => {
+  draft.members.forEach((row) => {
     const old = baseOf.get(row.key);
+    const name = names.get(row.key) ?? itemName(row.personLabel, "member");
     if (row.id === null) {
       if (row.removed) return;
-      const fields = memberValues(bandId, row, index, problems);
+      const fields = memberValues(bandId, row, name, problems);
       if (!fields) return;
       edits.push(...entryCreateEdits(row.key, fields, row.instruments));
     } else if (old && row.removed) {
       edits.push({ op: "delete", type: "LineupEntry", id: row.id, rev: old.rev, withParts: true });
     } else if (old) {
-      const fields = changedFields(memberValues(bandId, row, index, problems) ?? {}, memberValues(bandId, old, index, []) ?? {});
+      const fields = changedFields(memberValues(bandId, row, name, problems) ?? {}, memberValues(bandId, old, name, []) ?? {});
       edits.push(...entryUpdateEdits(row.id, old.rev, fields, old.instruments, row.instruments), ...citationEdits(row.id, old, row, problems));
     }
   });

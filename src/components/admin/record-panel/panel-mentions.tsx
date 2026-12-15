@@ -11,7 +11,7 @@ import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, FIELD_C
 import type { PickerKind } from "@/lib/data/picker";
 import { dateBoxPreview } from "@/lib/partial-date";
 import { RecordFooter } from "./record-footer";
-import { addMention, patchMention, removeMention, setTargetKind, type PanelMention } from "@/lib/records/record-panel";
+import { addMention, panelMentionNames, patchMention, removeMention, setTargetKind, type PanelMention } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
 const BUTTON = BUTTON_CLASS.secondary;
@@ -70,7 +70,7 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
           {preview === null ? "" : "error" in preview ? preview.error : `On the page: ${preview.text}`}
         </span>
       </div>
-      <TextField label={`Date as written, ${title}`} value={mention.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
+      <TextField label={`How the source words the date, ${title}`} value={mention.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
       <div className="flex flex-wrap items-end gap-3">
         <label className={COMPACT_CHOICE_CLASS}>
           <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={uncertain} onChange={(e) => set({ dateCertainty: e.target.checked ? "PROBABLE" : "CONFIRMED" })} />
@@ -86,10 +86,10 @@ function MentionDate({ mention, title, set }: { mention: PanelMention; title: st
  * One mention, in the one row pattern (HSA-511): its fields, and Delete in the ⋯ menu. Mentions
  * have no order. A removed mention has no menu, only Keep.
  */
-function MentionCard({ mention, index, count, props }: { mention: PanelMention; index: number; count: number; props: RecordPanelProps }) {
+function MentionCard({ mention, mentionName, index, count, props }: { mention: PanelMention; mentionName: string; index: number; count: number; props: RecordPanelProps }) {
   const { name, update, marks, pending, referenceKinds, mentionCite, makePerson } = props;
   const mark = marks.get(mention.key);
-  const title = `mention ${index + 1} on ${name}`;
+  const title = `${mentionName} on ${name}`;
   const set = (patch: Parameters<typeof patchMention>[2]) => update((p) => patchMention(p, mention.key, patch));
   return (
     <ListRow name={title} index={index} count={count} {...panelRowProps(mention, mark, pending, () => update((p) => removeMention(p, mention.key)))}>
@@ -131,6 +131,7 @@ function MentionCard({ mention, index, count, props }: { mention: PanelMention; 
 export function PanelMentions(props: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]> }) {
   const { panel, name, update, pending, referenceKinds } = props;
   const first = referenceKinds[0];
+  const names = panelMentionNames(panel.mentions);
   return (
     <div className="flex flex-col gap-2">
       <h4 className="font-semibold">Mentions</h4>
@@ -138,7 +139,7 @@ export function PanelMentions(props: RecordPanelProps & { panel: NonNullable<Rec
       {panel.mentions.length === 0 ? <p>No mentions on {name}.</p> : null}
       <RowList label={`Mentions on ${name}`}>
         {panel.mentions.map((mention, index) => (
-          <MentionCard key={mention.key} mention={mention} index={index} count={panel.mentions.length} props={props} />
+          <MentionCard key={mention.key} mention={mention} mentionName={names.get(mention.key) ?? "the mention"} index={index} count={panel.mentions.length} props={props} />
         ))}
       </RowList>
       <ListButton label={`Add a mention to ${name}`} disabled={pending || !first} onClick={() => update((p, newKey) => addMention(p, newKey("ref"), first.id))} />

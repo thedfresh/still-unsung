@@ -2,7 +2,7 @@ import { rowInSetWords } from "@/lib/data/wording/record-frame";
 import { publicMarkOf } from "@/lib/data/visibility/filters";
 import { newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
 import { addCitation, type CitationValues, type PanelCitation } from "@/lib/citations/cite";
-import { isAttaching, NEW_MENTION_FIELDS, panelChanges, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
+import { isAttaching, NEW_MENTION_FIELDS, panelChanges, panelMentionNames, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { DraftLineupEntry } from "./draft-lineup";
 import { recordingWords } from "./draft-recordings";
@@ -232,13 +232,15 @@ function noteRules(work: DraftDoc, live: Map<string, string>): NoteRules {
 /** The panel of a stored mention's own record (HSA-358): it holds the mention's citations. */
 export const mentionPanelKey = (mention: Pick<PanelMention, "id">): string => `ref-${mention.id}`;
 
-/** The panels of the stored mentions that stay on a live record, with the words that name each: "mention 1 on set 2". */
+/** The panels of the stored mentions that stay on a live record, with the words that name each: "the mention of Box of Rain on set 2". */
 function mentionPanels(work: DraftDoc, live: Map<string, string>): Map<string, string> {
   const out = new Map<string, string>();
   for (const [key, where] of live) {
-    work.panels[key]?.mentions.forEach((mention, at) => {
-      if (mention.id !== null && !mention.removed && work.panels[mentionPanelKey(mention)]) out.set(mentionPanelKey(mention), `mention ${at + 1} on ${where}`);
-    });
+    const mentions = work.panels[key]?.mentions ?? [];
+    const names = panelMentionNames(mentions);
+    for (const mention of mentions) {
+      if (mention.id !== null && !mention.removed && work.panels[mentionPanelKey(mention)]) out.set(mentionPanelKey(mention), `${names.get(mention.key) ?? "the mention"} on ${where}`);
+    }
   }
   return out;
 }

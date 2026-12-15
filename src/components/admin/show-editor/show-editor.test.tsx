@@ -104,7 +104,7 @@ describe("About this show", () => {
     expect(cards).toEqual(["When and where", "Bill", "Lineup", "Recordings", "Page text and notes", "Sources · 0"]);
     const card = (title: string) => screen.getByRole("region", { name: title });
     const when = within(card("When and where"));
-    for (const label of ["Date", "Date as written (optional)", "Time label", "Scheduled time", "Order on the date", "Status", "Event", "Event kind", "Show type"]) expect(when.getByLabelText(label)).toBeTruthy();
+    for (const label of ["Date", "How the source words the date (optional)", "Time label", "Scheduled time", "Order on the date", "Status", "Event", "Event kind", "Show type"]) expect(when.getByLabelText(label)).toBeTruthy();
     expect(when.getByRole("button", { name: "Find place" })).toBeTruthy();
     const bill = within(card("Bill"));
     expect(bill.getByLabelText("Billed as")).toBeTruthy();

@@ -5,6 +5,7 @@ import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { useValueChanges } from "@/components/admin/record-editor/record-editor";
 import { moveItem } from "@/lib/order/move-item";
 import { countNote } from "@/lib/data/wording/record-groups";
+import { quotedNames } from "@/lib/data/labels/item-label";
 import type { NameMark } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
@@ -14,12 +15,13 @@ const MARKS: Array<[NameMark, string]> = [
   ["spelling", "Match spelling (private)"],
 ];
 
-/** One list of the work's other names, in order. Each name says how it is used (item 142). */
+/** One list of the work's other names, in order. Each name says how it is used (item 142), and each row is called by its name (HSA-538). */
 export function NamesSection({ draft, update }: EditorProps) {
   const change = (index: number, patch: Partial<(typeof draft.names)[number]>) =>
     update((d) => ({ ...d, names: d.names.map((name, at) => (at === index ? { ...name, ...patch } : name)) }));
   const move = (from: number, to: number) => update((d) => ({ ...d, names: moveItem(d.names, from, to) }));
   const changes = useValueChanges(draft, (d) => d.names, (index) => `name-${index}`);
+  const names = quotedNames(draft.names.map((name) => name.text), "name");
   return (
     <Section id="names" title="Other names" note={countNote(draft.names.length, "name")}>
       <p>A name is shown on the page, found by search only, or kept as a private match spelling for paste and import.</p>
@@ -29,16 +31,16 @@ export function NamesSection({ draft, update }: EditorProps) {
           <ListRow
             key={index}
             rowKey={`name-${index}`}
-            name={`name ${index + 1}`}
+            name={names[index]}
             index={index}
             count={draft.names.length}
             onMove={(to) => move(index, to)}
             onDelete={() => update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }))}
           >
             <div className="min-w-48 flex-1">
-              <TextField label={`Name ${index + 1}`} value={name.text} onChange={(text) => change(index, { text })} />
+              <TextField label={`Spelling of ${names[index]}`} value={name.text} onChange={(text) => change(index, { text })} />
             </div>
-            <SelectField label={`Use of name ${index + 1}`} value={name.mark} onChange={(mark) => change(index, { mark: mark as NameMark })} options={MARKS} />
+            <SelectField label={`Use of ${names[index]}`} value={name.mark} onChange={(mark) => change(index, { mark: mark as NameMark })} options={MARKS} />
           </ListRow>
         ))}
       </RowList>

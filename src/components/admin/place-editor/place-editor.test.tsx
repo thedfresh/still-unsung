@@ -141,10 +141,13 @@ describe("the names of a place", () => {
     expect(screen.getByRole("dialog", { name: /^Cite .*Invented Arena"$/ })).toBeTruthy();
   });
 
-  it("adds a new name at the end, called a new name", () => {
+  it("adds a new name at the end, called the new name; two new names get a word that tells them apart", () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "Add a name" }));
-    expect(screen.getByRole("textbox", { name: /^Spelling of new name 1\b/ })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^Spelling of the new name\b/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a name" }));
+    expect(screen.getByRole("textbox", { name: /^Spelling of the new name no\. 1\b/ })).toBeTruthy();
+    expect(screen.getByRole("textbox", { name: /^Spelling of the new name no\. 2\b/ })).toBeTruthy();
   });
 
   it("lists each stored name with its shows", () => {

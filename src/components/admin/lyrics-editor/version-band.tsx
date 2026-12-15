@@ -114,7 +114,7 @@ export function VersionBand({ variantOpen, promote, ...props }: VersionProps & {
           after={<HowSure fact="the date" value={version.dateCertainty} onChange={(v) => set({ dateCertainty: v })} />}
           hint={version.date.trim() === "" ? undefined : <LineHint>{"error" in preview ? preview.error : `Reads: ${preview.text}`}</LineHint>}
         />
-        <TextLine label="Date as written" value={version.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
+        <TextLine label="How the source words the date" value={version.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
       </Band>
 
       <Band label="Where from">

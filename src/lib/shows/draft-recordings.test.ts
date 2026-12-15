@@ -145,8 +145,8 @@ describe("the outside IDs of a record in the show editor", () => {
     work = withPanel(work, "rec-80", (p) => patchExternalId(p, "external-new1", { value: "tape-7" }));
     const changes = build(base, work);
     expect(changes.map((c) => [c.key, c.kind, c.title])).toEqual([
-      ["external-90", "changed", "Outside ID 1 on the show"],
-      ["external-new1", "new", "Outside ID 1 on the SBD recording #80"],
+      ["external-90", "changed", "The Invented Archive ID on the show"],
+      ["external-new1", "new", "The Invented Tapes ID on the SBD recording #80"],
     ]);
     expect(changes.flatMap((c) => c.edits)).toEqual([
       { op: "update", type: "ExternalId", id: 90, rev: 3, fields: { value: "inv-1980-b" } },
@@ -168,7 +168,7 @@ describe("the outside IDs of a record in the show editor", () => {
     // A new row that repeats the stored one: the error is on the new row only.
     let work = withPanel(base, "show", (p, newKey) => addExternalId(p, newKey("external"), 1));
     work = withPanel(work, "show", (p) => patchExternalId(p, "external-new1", { value: " inv-1980 " }));
-    expect(build(base, work).map((c) => [c.key, c.error])).toEqual([["external-new1", "Outside ID 2 on the show repeats another: the same system and value."]]);
+    expect(build(base, work).map((c) => [c.key, c.error])).toEqual([["external-new1", 'The Invented Archive ID "inv-1980" no. 2 on the show repeats another: the same system and value.']]);
     // Another system, or the repeat removed, is fine.
     expect(build(base, withPanel(work, "show", (p) => patchExternalId(p, "external-new1", { linkSystemId: 2 })))[0].error).toBeUndefined();
     // A removed stored row comes back with Keep: no change is left.

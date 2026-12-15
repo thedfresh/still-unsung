@@ -35,6 +35,8 @@ const ROW_1 = "Song, row 1, set 1";
 const ROW_2 = "Other Song, row 2, set 1";
 const ROW_3 = "Song, row 3, set 1";
 const CARDS = ["How it was played", "Words sung", "Notes", "Sources · 0"];
+/** Any words-sung switch: named by its passage and its state ("Verse 1: Not sung"), never by its place number (HSA-538). */
+const PLACE_SWITCH = /^[^:]+: (Sung|Not heard|Not sung)$/;
 
 describe("the segment panel's cards", () => {
   it("shows the four cards in order, with no closed group", async () => {
@@ -48,7 +50,7 @@ describe("the segment panel's cards", () => {
     // The words version's picker is in the words card's strip.
     const words = screen.getByRole("region", { name: "Words sung" });
     expect(within(words).getByText("Standard version")).toBeTruthy();
-    expect(await within(words).findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    expect(await within(words).findByRole("button", { name: "Verse 1: Not sung" })).toBeTruthy();
   });
 
   it("renders the same cards from a song's performances (?work=)", async () => {
@@ -58,7 +60,7 @@ describe("the segment panel's cards", () => {
     expect(document.getElementById("segment-panel-title")?.textContent).toBe("Song");
     expect(screen.getByText("Performance 1 of 2 in this show · Set 1")).toBeTruthy();
     expect(cards()).toEqual(CARDS);
-    expect(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Chorus: Not sung" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Next performance/ }));
     expect(screen.getByText("Performance 2 of 2 in this show · Set 1")).toBeTruthy();
     expect(cards()).toEqual(CARDS);
@@ -69,8 +71,8 @@ describe("the words-sung switch", () => {
   it("cycles Sung → Not heard → Not sung → Sung; each step changes the draft, and only that row turns green", async () => {
     open();
     fireEvent.click(rowOf(ROW_1));
-    const place = (state: string) => screen.getByRole("button", { name: `Verse 2, place 3 of 3: ${state}` });
-    fireEvent.click(await screen.findByRole("button", { name: "Verse 2, place 3 of 3: Not sung" }));
+    const place = (state: string) => screen.getByRole("button", { name: `Verse 2: ${state}` });
+    fireEvent.click(await screen.findByRole("button", { name: "Verse 2: Not sung" }));
     expect(place("Sung").textContent).toBe("Sung");
     expect(countLine()).toBe("1 unsaved change");
     expect(rowOf(ROW_1).dataset.change).toBe("changed");
@@ -80,7 +82,7 @@ describe("the words-sung switch", () => {
     expect(place("Not heard")).toBeTruthy();
     expect(countLine()).toBe("1 unsaved change");
     // Another place is one more change.
-    fireEvent.click(screen.getByRole("button", { name: "Verse 1, place 1 of 3: Not sung" }));
+    fireEvent.click(screen.getByRole("button", { name: "Verse 1: Not sung" }));
     expect(countLine()).toBe("2 unsaved changes");
     fireEvent.click(place("Not heard"));
     expect(place("Not sung")).toBeTruthy();
@@ -94,7 +96,7 @@ describe("the words-sung switch", () => {
     open();
     fireEvent.click(rowOf(ROW_2));
     expect(await screen.findByText(/repeat a passage or leave the words version's order/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /, place \d+ of \d+: / })).toBeNull();
+    expect(screen.queryByRole("button", { name: PLACE_SWITCH })).toBeNull();
     expect(screen.getByRole("list", { name: `Passages covered, in order, on ${ROW_2}` })).toBeTruthy();
   });
 
@@ -103,22 +105,22 @@ describe("the words-sung switch", () => {
     fireEvent.click(rowOf(ROW_1));
     expect(await screen.findByText(/a passage that is not in this version/)).toBeTruthy();
     expect(screen.queryByText(/repeat a passage or leave the words version's order/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /, place \d+ of \d+: / })).toBeNull();
+    expect(screen.queryByRole("button", { name: PLACE_SWITCH })).toBeNull();
   });
 
   it("keeps the ordered-list view to its own row: the next row shows its switches", async () => {
     open();
     fireEvent.click(rowOf(ROW_1));
-    expect(await screen.findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Verse 1: Not sung" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit the passages as an ordered list" }));
-    expect(screen.queryByRole("button", { name: /, place \d+ of \d+: / })).toBeNull();
+    expect(screen.queryByRole("button", { name: PLACE_SWITCH })).toBeNull();
     // ‹ › to row 2, which shows its list with its own note, then to row 3.
     const next = () => fireEvent.click(screen.getByRole("button", { name: /^Next \w+: / }));
     next();
     expect(await screen.findByText(/repeat a passage or leave the words version's order/)).toBeTruthy();
     next();
     expect(document.getElementById("segment-panel-title")?.textContent).toBe("Song");
-    expect(await screen.findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Verse 1: Not sung" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Edit the passages as an ordered list" })).toBeTruthy();
   });
 });

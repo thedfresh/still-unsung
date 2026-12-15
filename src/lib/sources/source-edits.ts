@@ -6,7 +6,26 @@ import { workValue } from "@/lib/records/new-records";
 import type { Edit } from "@/lib/shows/edit-edits";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
 import { sourceWorkColumns } from "./source-work-values";
+import { itemName, itemNamesByKey } from "@/lib/data/labels/item-label";
 import type { ContentRow, CreatorRow, SourceDraft } from "./edit-types";
+
+/** The name of each kept content, by its work ("Box of Rain"); the editor's labels use the same names (HSA-538). */
+export const contentNames = (rows: readonly ContentRow[]) =>
+  itemNamesByKey(
+    rows.filter((row) => !row.removed),
+    (row) => row.workLabel,
+    "work",
+  );
+
+/** The name of each kept creator, by its saved name (`saved`), so a label does not change while the name is typed. */
+export const creatorNames = (rows: readonly CreatorRow[], saved: readonly CreatorRow[]) => {
+  const stored = new Map(saved.map((row) => [row.key, row.name]));
+  return itemNamesByKey(
+    rows.filter((row) => !row.removed),
+    (row) => stored.get(row.key) ?? "",
+    "creator",
+  );
+};
 
 /**
  * The edits that turn the stored source (`base`) into the form's draft: one `update` of the source,
@@ -46,13 +65,15 @@ function sourceValues(draft: SourceDraft, linked: boolean, problems: string[]): 
 }
 
 function contentEdits(sourceId: number, base: SourceDraft, draft: SourceDraft, problems: string[]): Edit[] {
-  const values = (row: ContentRow, index: number): Record<string, unknown> | null => {
+  const names = contentNames(draft.contents);
+  const values = (row: ContentRow): Record<string, unknown> | null => {
     if (row.workId === null) {
-      problems.push(`Content ${index + 1} needs a work.`);
+      problems.push("Every content needs a work.");
       return null;
     }
-    const versionId = whole(row.versionId, problems, `The version of content ${index + 1}`);
-    const position = whole(row.position, problems, `The order of content ${index + 1}`);
+    const name = names.get(row.key) ?? itemName(row.workLabel, "work");
+    const versionId = whole(row.versionId, problems, `The version of ${name}`);
+    const position = whole(row.position, problems, `The order of ${name}`);
     // A new work (a negative ID) sends the `ref` of its create (HSA-515).
     return sourceWorkColumns({ sourceId, workId: workValue(row.workId), versionId, place: row.place }, position);
   };

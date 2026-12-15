@@ -10,6 +10,7 @@ import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { useRowChanges } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
+import { memberNames } from "@/lib/bands/band-edits";
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
@@ -71,7 +72,7 @@ function MemberFields({ row, name, props, makeNew }: { row: MemberRow; name: str
  * tap opens the fields in place, each labelled with that name. The cite mark by the line cites the
  * membership: a membership is its own record, so a new member has none until its save.
  */
-function MemberLine({ row, index, count, props }: { row: MemberRow; index: number; count: number; props: Props }) {
+function MemberLine({ row, name, index, count, props }: { row: MemberRow; name: string; index: number; count: number; props: Props }) {
   const { update, data } = props;
   const refusal = useContext(SaveRefusal);
   const newPerson = useNewPerson();
@@ -81,7 +82,6 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
       const person = newPerson(typed, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
       return { ...d, members: patchRow(d.members, row.key, { personId: person.id, personLabel: person.label }) };
     });
-  const name = memberName(row.personLabel);
   const cite = useRef<CiteMarkHandle>(null);
   const plays = row.instruments.flatMap((pick) => data.instrumentChoices.find((choice) => choice.id === pick.instrumentId)?.label ?? []);
   return (
@@ -116,13 +116,14 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
 /** The band's members: a lineup entry at band level for each, with dates, instruments, who sings and how sure. */
 export function Members(props: Props) {
   const shown = props.draft.members.filter((m) => !m.removed);
+  const names = memberNames(props.draft.members);
   return (
     <Section id="members" title="Members" kind="played" note={countNote(shown.length, "member")}>
       <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>
       {shown.length === 0 ? <p>No members.</p> : null}
       <RowList changes={useRowChanges(props.draft, (d) => d.members)}>
         {shown.map((row, index) => (
-          <MemberLine key={row.key} row={row} index={index} count={shown.length} props={props} />
+          <MemberLine key={row.key} row={row} name={names.get(row.key) ?? memberName(row.personLabel)} index={index} count={shown.length} props={props} />
         ))}
       </RowList>
       <AddRow

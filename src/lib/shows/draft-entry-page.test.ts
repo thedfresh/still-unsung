@@ -110,7 +110,7 @@ describe("a mention's date, note, page text, public mark and cite", () => {
     const by = { sourceId: 3, recordingId: null, contributorId: null, label: "an invented source" };
     const cited = withPanel(base, "ref-70", (p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), null, { by, place: "", citedOn: "", excerpt: "", note: "" }) }));
     const [cite] = build(base, cited);
-    expect(cite.title).toBe("Citation of the whole of mention 1 on the show");
+    expect(cite.title).toBe("Citation of the whole of the mention of Song on the show");
     expect(cite.edits[0]).toMatchObject({ op: "create", type: "Citation", fields: { entityId: 70 } });
     // Removed: the mention's new citation does not save; the delete takes what is stored.
     const stored = draftOfData({ ...show(), panels: { ...panels(), "ref-70": panel(70, { citations: cited.panels["ref-70"].citations.map((c) => ({ ...c, id: 5, key: "cite-5" })) }) } });
@@ -137,7 +137,7 @@ describe("a note attached from elsewhere", () => {
     const base = draftOfData(show());
     const work = withPanel(base, "bill-40", (p, newKey) => attachNote(p, newKey("note"), found));
     const [change] = build(base, work);
-    expect(change).toMatchObject({ kind: "new", title: "Note 1 on Invented Act on the bill", edits: [{ op: "create", type: "NoteAttachment", fields: { noteId: 300, entityId: 40 } }] });
+    expect(change).toMatchObject({ kind: "new", title: 'The note "A remark kept elsewhere." on Invented Act on the bill', edits: [{ op: "create", type: "NoteAttachment", fields: { noteId: 300, entityId: 40 } }] });
     expect(work.panels["bill-40"].notes[0].elsewhere).toEqual(["Show 1979-01-01"]);
     expect(build(base, withPanel(work, "bill-40", (p) => removeNote(p, p.notes[0].key)))).toEqual([]);
   });

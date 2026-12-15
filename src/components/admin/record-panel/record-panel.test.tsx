@@ -37,25 +37,29 @@ const renderPanel = (pending: boolean) =>
     />,
   );
 
+// Two IDs of one system: each is named by its system and its value (HSA-538).
+const FIRST = 'the Test Archive ID "invented-tape-1" of the show';
+const SECOND = 'the Test Archive ID "invented-tape-2" of the show';
+
 describe("RecordPanel outside IDs", () => {
   it("disables Keep, the ⋯ menu, the fields and Add while a save runs", () => {
     const { getByRole } = renderPanel(true);
-    for (const name of ["Keep outside ID 1 of the show", "More for outside ID 2 of the show", "Add an outside ID of the show"]) {
+    for (const name of [`Keep ${FIRST}`, `More for ${SECOND}`, "Add an outside ID of the show"]) {
       expect((getByRole("button", { name }) as HTMLButtonElement).matches(":disabled")).toBe(true);
     }
-    expect((getByRole("textbox", { name: "Value of outside ID 2 of the show" }) as HTMLInputElement).matches(":disabled")).toBe(true);
+    expect((getByRole("textbox", { name: `Value of ${SECOND}` }) as HTMLInputElement).matches(":disabled")).toBe(true);
   });
 
   it("gives a removed outside ID only Keep, and a kept one the ⋯ menu with Delete (HSA-511)", () => {
     const { getByRole, queryByRole, getAllByRole } = renderPanel(false);
-    expect(queryByRole("button", { name: "More for outside ID 1 of the show" })).toBeNull();
-    fireEvent.click(getByRole("button", { name: "More for outside ID 2 of the show" }));
+    expect(queryByRole("button", { name: `More for ${FIRST}` })).toBeNull();
+    fireEvent.click(getByRole("button", { name: `More for ${SECOND}` }));
     expect(getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Delete"]);
   });
 
   it("enables them when no save runs", () => {
     const { getByRole } = renderPanel(false);
-    expect((getByRole("button", { name: "Keep outside ID 1 of the show" }) as HTMLButtonElement).matches(":disabled")).toBe(false);
+    expect((getByRole("button", { name: `Keep ${FIRST}` }) as HTMLButtonElement).matches(":disabled")).toBe(false);
     expect(getByRole("group", { name: "Outside IDs" })).toBeTruthy();
   });
 });

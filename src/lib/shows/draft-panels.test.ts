@@ -32,7 +32,7 @@ describe("the record panel of the show, a set and a segment", () => {
     const base = draftOfData(show());
     const work = withNote(withNote(base, "set-20", "On the set."), "seg-30", "On the song.");
     const changes = build(base, work);
-    expect(changes.map((c) => c.title)).toEqual(['Note 1 on set 1', 'Note 1 on "Song" (set 1)']);
+    expect(changes.map((c) => c.title)).toEqual(["The new note on set 1", 'The new note on "Song" (set 1)']);
     expect(changes[0].edits[1]).toMatchObject({ op: "create", type: "NoteAttachment", fields: { entityId: 20 } });
     expect(changes[1].edits[1]).toMatchObject({ op: "create", type: "NoteAttachment", fields: { entityId: 30 } });
     expect(new Set(changes.map((c) => c.key)).size).toBe(2);
@@ -90,7 +90,7 @@ describe("the record panel of the show, a set and a segment", () => {
       const fresh = show({ show: panel(1, [shared(5, "New text.", 2)]), "set-20": panel(20, [shared(6, "New text.", 2)]), "seg-30": panel(30) });
       const next = rebaseAfterSave(base, work, changes, new Set([update.key]), fresh)!;
       expect(next.work.panels["set-20"].notes[0]).toMatchObject({ body: "New text.", noteRev: 2 });
-      expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Note 2 on the show"]);
+      expect(build(next.base, next.work).map((c) => c.title)).toEqual(["The new note on the show"]);
     });
 
     it("keeps the old base of a note whose update did not save, so a later save still sees its version", () => {
@@ -192,7 +192,7 @@ describe("the record panel of the show, a set and a segment", () => {
     const fresh = show({ show: panel(1, [storedNote(50, "Saved.")]), "set-20": panel(20), "seg-30": panel(30) });
     const next = rebaseAfterSave(base, work, changes, ticked, fresh)!;
     expect(next.work.panels.show.notes[0]).toMatchObject({ key: "note-50", attachmentId: 50 });
-    expect(build(next.base, next.work).map((c) => c.title)).toEqual(["Note 1 on set 1"]);
+    expect(build(next.base, next.work).map((c) => c.title)).toEqual(["The new note on set 1"]);
   });
 
   it("sees a stored note changed since the draft began", () => {
@@ -362,9 +362,9 @@ describe("the record panel of the show, a set and a segment", () => {
       const work = mention(withNote(withNote(withNote(base, "bill-40", "On the act."), "lu-50", "On the guest."), "vo-60", "On the singer."), "vo-60");
       const changes = build(base, work);
       expect(changes.map((c) => c.title)).toEqual([
-        "Note 1 on Test Opener on the bill",
-        "Note 1 on Ann Guest at the show",
-        'Note 1 on Dee Singer, harmony on "Song" (set 1)',
+        "The new note on Test Opener on the bill",
+        "The new note on Ann Guest at the show",
+        'The new note on Dee Singer, harmony on "Song" (set 1)',
         expect.stringContaining('Dee Singer, harmony on "Song" (set 1)'),
       ]);
       expect(changes.slice(0, 3).map((c) => c.edits[1])).toEqual([40, 50, 60].map((entityId) => expect.objectContaining({ op: "create", type: "NoteAttachment", fields: expect.objectContaining({ entityId }) })));

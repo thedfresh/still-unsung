@@ -1,5 +1,6 @@
 import { citationChanges, type PanelCitation } from "@/lib/citations/cite";
 import type { PickerKind } from "@/lib/data/picker";
+import { capitalFirst, externalIdNames, mentionNames, noteNames } from "@/lib/data/labels/item-label";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { dateTextOf, parseDateText, spanColumns, type DateBox, type DateSpan } from "@/lib/partial-date";
 import { diffLines, pageRows, whoSees, word, type Change } from "@/lib/changes/draft-change";
@@ -166,6 +167,15 @@ export const removeExternalId = (panel: DraftPanel, key: string, removed = true)
  */
 const sameId = (row: ExternalIdRow): string => `${row.linkSystemId}:${row.value.trim()}`;
 
+/** The name of each outside ID, by its system (`externalIdNames`): the form and the review call a row the same. */
+export const externalIdRowNames = (rows: readonly ExternalIdRow[], systems: readonly Choice[]) => externalIdNames(rows, (row) => systems.find((s) => s.id === row.linkSystemId)?.label ?? null);
+
+/** The name of each note, by its first words (`noteNames`). A new note stays "the new note" while its text is typed. */
+export const panelNoteNames = (notes: readonly PanelNote[]) => noteNames(notes, (note) => (note.noteId === null ? "" : note.body));
+
+/** The name of each mention, by the record it names (`mentionNames`). */
+export const panelMentionNames = (mentions: readonly PanelMention[]) => mentionNames(mentions);
+
 function externalIdChanges(entityId: number, base: ExternalIdRow[], work: ExternalIdRow[], where: string, systems: Choice[]): Change[] {
   const baseOf = new Map(base.map((row) => [row.key, row]));
   const system = (id: number) => systems.find((s) => s.id === id)?.label ?? `System ${id}`;
@@ -176,18 +186,20 @@ function externalIdChanges(entityId: number, base: ExternalIdRow[], work: Extern
   // The database keeps one outside ID for a system and value of a record: a repeat anywhere in the draft is an error.
   const seen = new Map<string, number>();
   for (const row of work) if (!row.removed) seen.set(sameId(row), (seen.get(sameId(row)) ?? 0) + 1);
+  const names = externalIdRowNames(work, systems);
   const out: Change[] = [];
-  work.forEach((row, at) => {
+  work.forEach((row) => {
     const old = baseOf.get(row.key);
     if ((row.id !== null && !old) || (row.id === null && row.removed)) return;
+    const title = `${capitalFirst(names.get(row.key) ?? "the outside ID")} on ${where}`;
     const problems: string[] = [];
     const edits = externalIdEdits(entityId, old ? [old] : [], [row], problems);
-    if (edits.length > 0 && !row.removed && seen.get(sameId(row))! > 1) problems.push(`Outside ID ${at + 1} on ${where} repeats another: the same system and value.`);
+    if (edits.length > 0 && !row.removed && seen.get(sameId(row))! > 1) problems.push(`${title} repeats another: the same system and value.`);
     const kind = row.id === null ? "new" : row.removed ? "removed" : "changed";
     if (kind === "changed" && edits.length === 0 && problems.length === 0) return;
     const [was, now] = [rows(old), rows(row.removed ? undefined : row)];
     const lines = diffLines(was.map(([field, before], i) => [field, before, now[i][1]]));
-    out.push({ key: row.key, kind, title: `Outside ID ${at + 1} on ${where}`, lines, edits, needs: [], ...(problems.length > 0 ? { error: problems[0] } : {}) });
+    out.push({ key: row.key, kind, title, lines, edits, needs: [], ...(problems.length > 0 ? { error: problems[0] } : {}) });
   });
   return out;
 }
@@ -212,9 +224,10 @@ const noteStep = (n: PanelNote): NoteStep => ({ key: n.key, noteId: n.noteId, no
 
 function noteChanges(entityId: number, base: DraftPanel | undefined, work: DraftPanel, where: string, rules: NoteRules): Change[] {
   const baseOf = new Map((base?.notes ?? []).map((n) => [n.key, n]));
+  const names = panelNoteNames(work.notes);
   const out: Change[] = [];
-  work.notes.forEach((note, at) => {
-    const title = `Note ${at + 1} on ${where}`;
+  work.notes.forEach((note) => {
+    const title = `${capitalFirst(names.get(note.key) ?? "the note")} on ${where}`;
     const body = noteText(note);
     const problem = body === "" ? { error: "Write the note text." } : {};
     const old = baseOf.get(note.key);
@@ -320,9 +333,10 @@ function mentionChanges(entityId: number, base: DraftPanel | undefined, work: Dr
   // A stored date the box cannot read, still as stored, is the stored columns: no change. Cleared, it differs and is written.
   const keptDate = (m: PanelMention) => m.id !== null && !parseDateText(m.date).ok && m.date.trim() === (baseOf.get(m.key)?.date ?? "").trim();
   const values = (m: PanelMention) => (m.target === null ? null : mentionFields(entityId, m, keptDate(m)));
+  const names = panelMentionNames(work.mentions);
   const out: Change[] = [];
-  work.mentions.forEach((mention, at) => {
-    const title = `Mention ${at + 1} on ${where}`;
+  work.mentions.forEach((mention) => {
+    const title = `${capitalFirst(names.get(mention.key) ?? "the mention")} on ${where}`;
     const old = baseOf.get(mention.key);
     const date = parseDateText(mention.date);
     // A date box left as stored is read as stored.

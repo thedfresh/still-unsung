@@ -10,7 +10,7 @@ import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/comp
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import { noteLead } from "@/lib/data/text/lead";
-import { addNote, attachNote, isAttaching, NOTE_SEARCH_MIN, patchNote, removeNote, type FoundNote, type PanelNote } from "@/lib/records/record-panel";
+import { addNote, attachNote, isAttaching, NOTE_SEARCH_MIN, panelNoteNames, patchNote, removeNote, type FoundNote, type PanelNote } from "@/lib/records/record-panel";
 import type { RecordPanelProps } from "./record-panel";
 
 const BUTTON = BUTTON_CLASS.secondary;
@@ -20,10 +20,10 @@ const BUTTON = BUTTON_CLASS.secondary;
  * it is attached, and Delete in the ⋯ menu. Notes have no order. A removed note has no menu, only
  * Keep.
  */
-function NoteCard({ note, index, count, props }: { note: PanelNote; index: number; count: number; props: RecordPanelProps }) {
+function NoteCard({ note, noteName, index, count, props }: { note: PanelNote; noteName: string; index: number; count: number; props: RecordPanelProps }) {
   const { name, update, marks, pending } = props;
   const mark = marks.get(note.key);
-  const title = `note ${index + 1} on ${name}`;
+  const title = `${noteName} on ${name}`;
   const set = (patch: Parameters<typeof patchNote>[2]) => update((p) => patchNote(p, note.key, patch));
   return (
     <ListRow name={title} index={index} count={count} {...panelRowProps(note, mark, pending, () => update((p) => removeNote(p, note.key)))}>
@@ -56,13 +56,14 @@ function NoteCard({ note, index, count, props }: { note: PanelNote; index: numbe
 /** The record's notes, public and private. A new note and its link to the record save together. */
 export function PanelNotes(props: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]> }) {
   const { panel, name, update, pending } = props;
+  const names = panelNoteNames(panel.notes);
   return (
     <div className="flex flex-col gap-2">
       <h4 className="font-semibold">Notes</h4>
       {panel.notes.length === 0 ? <p>No notes on {name}.</p> : null}
       <RowList label={`Notes on ${name}`}>
         {panel.notes.map((note, index) => (
-          <NoteCard key={note.key} note={note} index={index} count={panel.notes.length} props={props} />
+          <NoteCard key={note.key} note={note} noteName={names.get(note.key) ?? "the note"} index={index} count={panel.notes.length} props={props} />
         ))}
       </RowList>
       <ListButton label={`Add a note to ${name}`} disabled={pending} onClick={() => update((p, newKey) => addNote(p, newKey("note"), "", false))} />
