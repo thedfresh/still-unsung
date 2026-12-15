@@ -130,7 +130,8 @@ export function SegmentPanel({ steps, onLeave, inSong = false }: Props) {
       </section>
     );
   }
-  return <OpenPanel box={box} {...open} steps={steps} onLeave={onLeave} inSong={inSong} />;
+  // Keyed by the row (HSA-539): another row starts a new panel, so an open cite form closes and cannot cite the new row.
+  return <OpenPanel key={open.segment.key} box={box} {...open} steps={steps} onLeave={onLeave} inSong={inSong} />;
 }
 
 /** The song's shows before and after this one, by name, for a show with no row of the song. */

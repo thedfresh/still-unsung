@@ -5,7 +5,7 @@ import { sourceExistsAction } from "@/app/admin/picker-action";
 import { citationLine, citationsOf, factOf } from "@/lib/citations/cite";
 import type { KeptEntries } from "./citation-fields";
 import { CiteForm, type CiteProps } from "./cite-form";
-import { CitePopover } from "./cite-popover";
+import { CitePanel, focusSoon } from "./cite-panel";
 import { useSourceInHand, valuesOfHand } from "./source-in-hand";
 
 interface Props extends Omit<CiteProps, "aspects"> {
@@ -25,6 +25,9 @@ export interface CiteMarkHandle {
   cite: () => void;
 }
 
+/** The words with a capital first letter, for a heading. */
+export const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+
 /** The server's answer: true or false, or null when it cannot say. */
 async function storedOnServer(sourceId: number): Promise<boolean | null> {
   const found = await sourceExistsAction({ sourceId });
@@ -34,19 +37,19 @@ async function storedOnServer(sourceId: number): Promise<boolean | null> {
 /**
  * The small "cite" mark at the end of one fact's line (HSA-230, HSA-361, HSA-501). It is muted
  * text with a dotted underline that firms up on hover or focus; a cited fact shows "cited" and the
- * count in ink (gold is for Save only), and hovering or focusing it lists the sources. A click opens the one cite form in
- * a popover by the fact (`CitePopover`): focus moves in, Escape closes it and returns focus to the
- * mark. While a source is in hand, a click on an uncited fact cites that source at once, with the
- * page and quote last used; a cited fact still opens the popover, where each citation can be edited.
+ * count in ink (gold is for Save only), and hovering or focusing it lists the sources. A click opens
+ * the one cite form in the right panel, in place of its cards (`CitePanel`, HSA-539): "Back",
+ * Cancel and Escape bring the cards back and return the focus to the mark. While a source is in
+ * hand, a click on an uncited fact cites that source at once, with the page and quote last used; a
+ * cited fact still opens the form, where each citation can be edited.
  */
 export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...props }: Props) {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   const formId = useId();
-  const frame = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const { hand, stop } = useSourceInHand();
-  // The add form's unsaved entries stay here when Escape closes the popover: only Cancel discards them.
+  // The add form's unsaved entries stay here when Back or Escape closes the form: only Cancel discards them.
   const [kept, setKept] = useState<KeptEntries | null>(null);
   const cited = citationsOf(props.citations ?? [], aspect);
   const what = `${factOf(aspect, props.name)}${context ? ` (${context})` : ""}`;
@@ -59,7 +62,7 @@ export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...
 
   const close = () => {
     setOpen(false);
-    button.current?.focus();
+    focusSoon(button);
   };
   const click = async () => {
     setLost(null);
@@ -99,12 +102,11 @@ export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...
   // 32 px tall, as a compact control, so the mark lines up at the end of its fact's line.
   const FRAME = "group/mark relative inline-flex min-h-8 items-center self-start align-middle font-normal";
   return (
-    <span ref={frame} className={FRAME}>
+    <span className={FRAME}>
       <button
         ref={button}
         type="button"
         aria-label={name}
-        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? formId : undefined}
         aria-describedby={cited.length > 0 ? tipId : undefined}
@@ -124,13 +126,13 @@ export function CiteMark({ aspect, context, stored = storedOnServer, handle, ...
           {lost}
         </span>
       ) : null}
-      {/* A popover (HSA-501): the form gets the width of a dialog, not the field's column. In the body, so no field's styles reach it. */}
+      {/* The form takes the panel (HSA-539): it gets the panel's width, not the field's column. */}
       {open ? (
-        <CitePopover title={`Cite ${what}`} anchor={frame} onClose={close}>
-          <div id={formId}>
-            <CiteForm {...props} aspects={[aspect]} kept={kept} onKeep={setKept} />
+        <CitePanel kicker={aspect === null ? "Cite a record" : "Cite a fact"} title={capital(what)} onClose={close}>
+          <div id={formId} className="contents">
+            <CiteForm {...props} aspects={[aspect]} kept={kept} onKeep={setKept} onClose={close} />
           </div>
-        </CitePopover>
+        </CitePanel>
       ) : null}
     </span>
   );

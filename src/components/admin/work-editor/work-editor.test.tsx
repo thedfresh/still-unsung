@@ -251,6 +251,16 @@ describe("every performance of a song, with its segment panel beside the list (H
     expect(screen.getByRole("link", { name: /^Earlier performance: 1978-03-06 ·/ }).getAttribute("href")).toBe(href(30));
   });
 
+  it("closes an open cite form when Later steps to the song's other row of the same show, and adds nothing (HSA-539)", () => {
+    const view = render(page(30));
+    fireEvent.click(within(document.getElementById("segment-sources")!.closest<HTMLElement>("[data-card]")!).getByRole("button", { name: /^Cite / }));
+    expect(document.querySelector("[data-cite-panel]")).not.toBeNull();
+    view.rerender(page(32));
+    expect(screen.getByText("Performance 7 of 9 · Comfort")).toBeTruthy();
+    expect(document.querySelector("[data-cite-panel]")).toBeNull();
+    expect(countLine()).toBe("No unsaved changes");
+  });
+
   it("puts a change made in the panel into the show's draft, counted in the panel's save bar", async () => {
     render(page(30));
     expect(countLine()).toBe("No unsaved changes");

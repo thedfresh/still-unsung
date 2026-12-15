@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { BackToIndex } from "@/components/admin/back-to-index";
+import { focusSoon } from "@/components/admin/citations/cite-panel";
 import { LabelsAbove } from "@/components/admin/ui/compact";
 import { CardGrid, RecordShell } from "@/components/admin/ui/record-shell";
 import { stepsLabel } from "@/lib/admin-index";
@@ -211,7 +212,8 @@ function ShowShell({ show, steps, recent, stored, draft, proposal, openHistory, 
   const menu = useShowMenu(show, actions);
   const closing = (close: (open: boolean) => void) => () => {
     close(false);
-    menuButton.current?.focus();
+    // A frame later: the cite form held the panel, and its header shows again only then (HSA-539).
+    focusSoon(menuButton);
   };
   const about = tools.open === null;
   const kind = showCardKind(doc.show.bandLabel, editedShowBill(show.bill, { bandId: show.band?.id ?? null, hunterId: show.hunter?.id ?? null }));

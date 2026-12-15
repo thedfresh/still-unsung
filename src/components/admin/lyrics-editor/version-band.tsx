@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
+import { WholeCite as WholeCiteForm } from "@/components/admin/citations/cite-form";
+import { CitingArea } from "@/components/admin/citations/cite-panel";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
@@ -39,10 +40,9 @@ function VersionMenu(props: VersionProps & { onCite: () => void }) {
   );
 }
 
-/** The cite form of the whole version, from its ⋯, under its heading. */
+/** The cite form of the whole version, from its ⋯, in place of the version's bands. */
 function WholeCite({ props, onClose }: { props: VersionProps; onClose: () => void }) {
-  const cite = citeProps(props);
-  return <WholeCitePopover {...cite} aspects={CITED_FACTS.version} title={`Citations of ${cite.name}`} onClose={onClose} />;
+  return <WholeCiteForm {...citeProps(props)} aspects={CITED_FACTS.version} onClose={onClose} />;
 }
 
 /** A stored version deleted in the draft: one strip with Undo. */
@@ -93,6 +93,8 @@ export function VersionBand({ variantOpen, promote, ...props }: VersionProps & {
   const preview = dateBoxPreview(version);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border-2 border-gold-darker p-3">
+      {/* A cite form takes the version's place while it is open (HSA-539): no popover. */}
+      <CitingArea noun="version">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={headingId} className="text-lg font-semibold">
           {versionName(version)}
@@ -157,6 +159,7 @@ export function VersionBand({ variantOpen, promote, ...props }: VersionProps & {
         <LyricRecordPanel data={data} draft={draft} recordKey={version.key} name={name} changesHeading="Changes to this version" marks={marks} locked={locked} />
         <RecordFooter name={name} value={version} pending={locked} onChange={(patch) => set(patch)} />
       </Band>
+      </CitingArea>
     </section>
   );
 }

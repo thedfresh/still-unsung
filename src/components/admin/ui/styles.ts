@@ -19,7 +19,16 @@ export const BUTTON_CLASS = {
   danger: `${BUTTON_BASE} border-danger bg-danger text-paper hover:border-danger-dark hover:bg-danger-dark`,
   /** HSA-232: the show editor's notice of an agent's proposal, in the proposal's colour. */
   proposed: `${BUTTON_BASE} border-proposed bg-paper text-proposed hover:bg-panel`,
+  /** HSA-539: the cite form's "Add the citation", in the sources' blue. */
+  source: `${BUTTON_BASE} border-source bg-source text-white hover:border-ink hover:bg-ink`,
 } as const;
+
+/**
+ * A support chip of the cite form ("A source", "A recording", "Someone told us", HSA-539): a 40 px
+ * pill around a hidden radio button. Picked, it is filled in the sources' blue.
+ */
+export const SUPPORT_CHIP_CLASS =
+  "inline-flex min-h-10 cursor-pointer items-center rounded-full border border-source/40 bg-paper px-3.5 text-small font-semibold text-source transition-colors hover:border-source has-checked:border-source has-checked:bg-source has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink";
 
 /**
  * A filter chip of an index (year, band, "Words not done"): a 40 px pill. Set, it is white with a

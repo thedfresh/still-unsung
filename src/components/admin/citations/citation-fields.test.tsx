@@ -26,24 +26,26 @@ describe("the person beside the support", () => {
     fields();
     expect(screen.getByText("Relayed by (optional):")).toBeTruthy();
     expect(screen.queryByText("Listened by (optional):")).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A recording" }));
     expect(screen.getByText("Listened by (optional):")).toBeTruthy();
     expect(screen.queryByText("Relayed by (optional):")).toBeNull();
     expect(screen.getByText("Nobody named")).toBeTruthy();
   });
 
-  it("is the Contributor, required, for a contributor only", () => {
-    fields();
-    fireEvent.click(screen.getByRole("radio", { name: "Contributor only" }));
-    expect(screen.getByText("Contributor:")).toBeTruthy();
-    expect(screen.getByText("No contributor picked yet")).toBeTruthy();
+  it("is Who told us, required, when someone told us", () => {
+    const { onDone } = fields();
+    fireEvent.click(screen.getByRole("radio", { name: "Someone told us" }));
+    expect(screen.getByText("Who told us:")).toBeTruthy();
+    expect(screen.getByText("Nobody picked yet")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Add the citation the date of the show" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(onDone).not.toHaveBeenCalled();
     expect(screen.queryByText("Relayed by (optional):")).toBeNull();
   });
 
   it("offers the recordings of the show only for a recording", () => {
     fields();
     expect(screen.queryByRole("combobox", { name: "Recording of this show" })).toBeNull();
-    fireEvent.click(screen.getByRole("radio", { name: "Recording" }));
+    fireEvent.click(screen.getByRole("radio", { name: "A recording" }));
     expect(screen.getByRole("combobox", { name: "Recording of this show" })).toBeTruthy();
   });
 });

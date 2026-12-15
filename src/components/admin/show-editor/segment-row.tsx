@@ -96,8 +96,8 @@ export function SegmentRow({ setKey, segment, number }: Props) {
     setCiting(false);
     requestAnimationFrame(() => article.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus());
   };
-  // A change to the row's words sung marks the row too (HSA-534).
-  const mark = rowMark(segment, marks, "changed");
+  // A change to the row's words sung (HSA-534) or to its citations (HSA-539) marks the row too.
+  const mark = rowMark(segment, marks, "changed", doc.panels[segment.key]?.citations);
   // The row the user moved says "moved"; the rows it only shifted have no mark (HSA-528).
   const shown = mark === "changed" && onlyMoved.has(segment.key) ? "moved" : mark;
   const offer = proposed.marks.get(segment.key);
