@@ -250,7 +250,10 @@ describe("the review locks the form", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review and save" }));
     await screen.findByRole("dialog", { name: "Review the changes" });
     await waitFor(() => expect(text().matches(":disabled")).toBe(true));
-    fireEvent.click(await screen.findByRole("button", { name: "Back to editing" }));
+    // Back is disabled while the preview is made, and a click on it does nothing: wait until it is enabled.
+    const back = await screen.findByRole("button", { name: "Back to editing" });
+    await waitFor(() => expect((back as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(back);
     await waitFor(() => expect(text().matches(":disabled")).toBe(false));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
