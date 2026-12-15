@@ -26,7 +26,7 @@ function VersionVariants({ data, doc, version, onOpenVariant }: VariedProps & { 
   const variants = variantsOf(doc, version.key).filter((variant) => !variant.removed);
   return (
     <section aria-label={`Variants of ${versionName(version)}`} className="flex flex-col gap-2">
-      <h2 className="font-semibold">Variants of {versionName(version)}</h2>
+      <h3 className="font-semibold">Where each variant was used</h3>
       {variants.length === 0 ? (
         <p className={HINT_CLASS}>No variant of this version yet.</p>
       ) : (
@@ -61,14 +61,14 @@ export interface ConvertContext {
 }
 
 /**
- * The renditions of the work's rows, by show date, each linked to its row in the show editor
+ * The renditions of the work's rows, by show date, each opening its segment panel on the song's page
  * (HSA-371). Each has a ⋯ with "Make a variant…" (HSA-374), which opens the form under it.
  */
 function Renditions({ data, convert, unsaved }: { data: LyricsEditData; convert: ConvertContext; unsaved: boolean }) {
   const [converting, setConverting] = useState<number | null>(null);
   return (
     <section aria-label="Renditions, by show date" className="flex flex-col gap-2">
-      <h2 className="font-semibold">Renditions, by show date</h2>
+      <h3 className="font-semibold">Renditions, by show date</h3>
       {data.renditions.length === 0 ? (
         <p className={HINT_CLASS}>No rendition yet.</p>
       ) : (
@@ -95,7 +95,7 @@ function Renditions({ data, convert, unsaved }: { data: LyricsEditData; convert:
 function WhereItVaried({ convert, unsaved, ...props }: VariedProps & { convert: ConvertContext; unsaved: boolean }) {
   return (
     <div className="flex flex-col gap-4">
-      {props.version ? <VersionVariants {...props} version={props.version} /> : <p>Open a version to see its variants.</p>}
+      {props.version ? <VersionVariants {...props} version={props.version} /> : <p>Select a version in the list to see its variants.</p>}
       <Renditions data={props.data} convert={convert} unsaved={unsaved} />
     </div>
   );
@@ -127,7 +127,7 @@ export function LyricsHistory({ data, leave, unsaved, onClose }: { data: LyricsE
  */
 export function WhereItVariedGroup({ unsaved, convert, ...props }: VariedProps & { unsaved: boolean; convert: ConvertContext }) {
   return (
-    <Card id="where-it-varied" title="Where it varied" kind="words">
+    <Card id="where-it-varied" title="Where it varied" kind="words" wide>
       <WhereItVaried {...props} convert={convert} unsaved={unsaved} />
     </Card>
   );
