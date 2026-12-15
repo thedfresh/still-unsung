@@ -15,6 +15,8 @@ export interface RecordFooterProps {
   pending: boolean;
   /** Other controls on the footer's line, after the two of the footer. */
   children?: ReactNode;
+  /** False: the card's strip sets who sees the record ("Public ▾", the show: HSA-555), so the footer has no check box. */
+  publicBox?: boolean;
 }
 
 /**
@@ -24,7 +26,7 @@ export interface RecordFooterProps {
  * text with its preview (the shared `TextEditor`). A record with page text opens with the text
  * shown. Every change goes into the draft; the review lists it and the save writes it.
  */
-export function RecordFooter({ name, value, onChange, pending, children }: RecordFooterProps) {
+export function RecordFooter({ name, value, onChange, pending, children, publicBox = true }: RecordFooterProps) {
   const [open, setOpen] = useState(value.pageText !== "");
   const box = useRef<HTMLDivElement>(null);
   // "+ Page text" moves the focus into the box it opens.
@@ -37,17 +39,19 @@ export function RecordFooter({ name, value, onChange, pending, children }: Recor
   return (
     <div role="group" aria-label={`Page text and visibility of ${name}`} className="flex flex-col gap-2 border-t border-line pt-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <label className={COMPACT_CHOICE_CLASS}>
-          <input
-            type="checkbox"
-            className={COMPACT_CHOICE_INPUT_CLASS}
-            aria-label={`Public: readers can see ${name}`}
-            disabled={pending}
-            checked={value.publicMark}
-            onChange={(e) => onChange({ publicMark: e.target.checked })}
-          />
-          Public
-        </label>
+        {publicBox ? (
+          <label className={COMPACT_CHOICE_CLASS}>
+            <input
+              type="checkbox"
+              className={COMPACT_CHOICE_INPUT_CLASS}
+              aria-label={`Public: readers can see ${name}`}
+              disabled={pending}
+              checked={value.publicMark}
+              onChange={(e) => onChange({ publicMark: e.target.checked })}
+            />
+            Public
+          </label>
+        ) : null}
         {open ? null : (
           <button
             type="button"

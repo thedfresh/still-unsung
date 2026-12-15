@@ -48,7 +48,7 @@ export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemov
           const name = `${names.get(row.key) ?? "the outside ID"}${of}`;
           return (
             // The outside IDs have no order: a row has no Move. A removed row has no menu, only Keep.
-            <ListRow key={row.key} rowKey={row.key} name={name} index={index} count={rows.length} onDelete={row.removed ? undefined : () => onRemove(row.key)}>
+            <ListRow key={row.key} rowKey={row.key} name={name} index={index} count={rows.length} added={row.id === null} onDelete={row.removed ? undefined : () => onRemove(row.key)}>
               {row.removed ? (
                 <>
                   <span className="pb-2 line-through">

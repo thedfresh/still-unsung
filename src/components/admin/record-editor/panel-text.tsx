@@ -26,12 +26,12 @@ export function PageTextSection<D extends PanelDraft>({ draft, update }: PanelPr
   );
 }
 
-/** Who sees the record, as the page text card's strip says it: "Public ▾". */
-function PublicChoice({ noun, value, onChange }: { noun: string; value: boolean; onChange: (publicMark: boolean) => void }) {
+/** Who sees the record, as the page text card's strip says it: "Public ▾". The show's card uses it too (HSA-555). */
+export function PublicChoice({ noun, value, onChange, disabled = false }: { noun: string; value: boolean; onChange: (publicMark: boolean) => void; disabled?: boolean }) {
   return (
     <label className="inline-flex items-center gap-1">
       <span className="sr-only">Who sees this {noun}</span>
-      <select value={value ? "public" : "private"} onChange={(event) => onChange(event.target.value === "public")} className="min-h-9 cursor-pointer rounded-control border-0 bg-transparent py-0 pl-1 pr-6 font-medium text-inherit">
+      <select value={value ? "public" : "private"} disabled={disabled} onChange={(event) => onChange(event.target.value === "public")} className="min-h-9 cursor-pointer rounded-control border-0 bg-transparent py-0 pl-1 pr-6 font-medium text-inherit">
         <option value="public">Public</option>
         <option value="private">Not public</option>
       </select>
@@ -71,7 +71,7 @@ export function NotesCard<D extends PanelDraft>(props: PanelProps<D>) {
 export function NoteCard<D extends { notes: NoteRow[] }>({ row, name, index, count, update }: { row: NoteRow; name: string; index: number; count: number; update: Update<D> }) {
   const set = (patch: Partial<NoteRow>) => update((d) => ({ ...d, notes: patchRow(d.notes, row.key, patch) }));
   return (
-    <ListRow rowKey={row.key} name={name} index={index} count={count} onDelete={() => update((d) => ({ ...d, notes: dropRow(d.notes, row.key) }))}>
+    <ListRow rowKey={row.key} name={name} index={index} count={count} added={row.id === null} onDelete={() => update((d) => ({ ...d, notes: dropRow(d.notes, row.key) }))}>
       <div className="flex min-w-0 flex-1 basis-full flex-col gap-3">
         {row.alsoAttachedTo > 0 ? (
           <p>

@@ -16,7 +16,7 @@ import { useSetActions } from "./set-menu";
 import { partLabel, SET_PARTS, SetPartSection, type SetPart } from "./set-parts";
 import { DropLine, ListRow, RowList } from "@/components/admin/ui/list-row";
 import { ListButton } from "@/components/admin/record-editor/controls";
-import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { SetRows } from "./set-rows";
 import { countNote } from "@/lib/data/wording/record-groups";
 import { setTypeWords } from "@/lib/data/wording/shows";
@@ -154,6 +154,7 @@ function SetRow({ set, index, count }: { set: DraftSet; index: number; count: nu
       actions={actions}
       onCite={stored ? () => setCiting(true) : undefined}
       onDelete={() => tools.removeSetAsk(set.key)}
+      added={set.id === null}
       after={
         <section aria-labelledby={`set-${set.key}-title`} className="flex flex-col gap-3">
           {set.segments.length === 0 ? (
@@ -218,9 +219,7 @@ function SetsBody() {
             <button type="submit" disabled={pending || setTypes.length === 0} className={PRIMARY}>
               Add the set
             </button>
-            <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => setAdding(false)}>
-              Cancel
-            </button>
+            <CancelClose closeWords="Close Add a set without adding" onCancel={() => setAdding(false)} />
           </span>
         </form>
       ) : (

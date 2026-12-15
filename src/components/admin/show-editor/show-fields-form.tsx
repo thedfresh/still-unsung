@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
+import { PublicChoice } from "@/components/admin/record-editor/panel-text";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
 import { mainPlaceName } from "@/lib/data/labels/main-place-name";
@@ -173,10 +174,17 @@ export function HunterPerformed() {
   );
 }
 
-/** The show's public mark and page text (HSA-351), in the "Page text and notes" card. */
+/** The show's page text (HSA-351), in the "Page text and notes" card. Its strip sets who sees the show. */
 export function ShowPageText() {
   const { draft, set } = useShowFields();
-  return <RecordFooter name="the show" value={draft} onChange={set} />;
+  return <RecordFooter name="the show" value={draft} onChange={set} publicBox={false} />;
+}
+
+/** Who sees the show (HSA-555): the "Public ▾" menu of the page text card's strip, as on a band, person, place or source. */
+export function ShowPublicChoice() {
+  const { draft, set } = useShowFields();
+  const { pending } = useEditor();
+  return <PublicChoice noun="show" value={draft.publicMark} disabled={pending} onChange={(publicMark) => set({ publicMark })} />;
 }
 
 type Patch = (patch: Partial<ShowDraft>) => void;

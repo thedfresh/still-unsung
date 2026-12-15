@@ -7,7 +7,7 @@ import { ListButton } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { PickerLine } from "@/components/admin/ui/picker-line";
 import { useSettledWords } from "@/components/admin/ui/settled-words";
-import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, HINT_CLASS, INPUT_CLASS } from "@/components/admin/ui/styles";
 import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import { noteLead } from "@/lib/data/text/lead";
@@ -89,7 +89,7 @@ function noteDetail(note: FoundNote): string {
  * picker line (HSA-513), with the cursor in it. Type some words of a stored note and the matches
  * narrow as you type, in the shared drop-down. Each match shows the note's opening words and, as
  * its detail, who sees it and where it is attached. A pick attaches the note to the record and
- * closes the line; so do Escape and "Close the note search". The text needs `NOTE_SEARCH_MIN`
+ * closes the line; so do Escape and the line's Cancel and × (HSA-555). The text needs `NOTE_SEARCH_MIN`
  * characters; the server takes at most 100.
  */
 function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProps & { panel: NonNullable<RecordPanelProps["panel"]>; findNotes: NonNullable<RecordPanelProps["findNotes"]> }) {
@@ -156,9 +156,6 @@ function AttachNote({ panel, name, update, pending, findNotes }: RecordPanelProp
           </>
         }
       />
-      <button type="button" className={`${TEXT_BUTTON_CLASS} self-start`} onClick={() => setOpen(false)}>
-        Close the note search
-      </button>
     </div>
   );
 }
