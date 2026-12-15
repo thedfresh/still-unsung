@@ -2,6 +2,8 @@
  * The words of the band editor's checks and review (HSA-247). Pure: no database, no React.
  */
 
+import { itemName } from "@/lib/data/labels/item-label";
+
 const showsWord = (count: number) => (count === 1 ? "show" : "shows");
 
 /** The review line for a change of members that gives some shows of the band another lineup. */
@@ -16,7 +18,7 @@ export function outsideMembersWords(count: number): string {
 
 /** What a member is called in its row and its fields' labels (HSA-536): the person's name, never "member 1". */
 export function memberName(personLabel: string): string {
-  return personLabel.trim() === "" ? "the new member" : personLabel.trim();
+  return itemName(personLabel, "member");
 }
 
 /** The years a member was in the band, from the typed years: "1977–1978", "from 1977", "to 1978", "dates not known". */

@@ -135,6 +135,7 @@ describe("buildBandEdits", () => {
       d.members[0].date = { ...NO_DATE, month: "5" };
     });
     expect(built.problems).toContain("Every member needs a person.");
-    expect(built.problems.some((p) => p.startsWith("Dates of member 1:"))).toBe(true);
+    // A member is named by the person, never by its row (HSA-538). Both rows read "Test Player" here, so each gets "no. N".
+    expect(built.problems.some((p) => p.startsWith("The membership of Test Player no. 1:"))).toBe(true);
   });
 });

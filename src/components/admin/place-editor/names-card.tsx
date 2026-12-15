@@ -9,6 +9,7 @@ import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { itemNamesByKey } from "@/lib/data/labels/item-label";
 import { nameSummaryWords } from "@/lib/data/wording";
 import { nameInUseWords, nameYearsText, placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
 import { moveKept } from "@/lib/order/move-item";
@@ -52,7 +53,7 @@ function NameDetails({ row, who, update }: { row: PlaceNameRow; who: string; upd
 
 interface CardProps {
   row: PlaceNameRow;
-  /** What the row is called: the stored name, or "new name 1" for a name not saved yet. */
+  /** What the row is called: the stored name, or "the new name" for a name not saved yet (`itemNames`). */
   who: string;
   index: number;
   count: number;
@@ -111,18 +112,22 @@ export function NamesCard({ draft, update, data }: { draft: PlaceDraft; update: 
   const used = new Map(data.namesUsed.map((n) => [n.nameId, n]));
   const saved = useSavedDraft<PlaceDraft>();
   const storedName = new Map((saved?.names ?? []).map((n) => [n.key, n.name]));
-  const newKeys = shown.filter((n) => !storedName.has(n.key)).map((n) => n.key);
-  const whoOf = (row: PlaceNameRow) => {
-    const stored = storedName.get(row.key);
-    return stored !== undefined ? `the name "${stored}"` : `new name ${newKeys.indexOf(row.key) + 1}`;
-  };
+  // A name is called by its saved spelling, so its label does not change while it is typed.
+  const who = itemNamesByKey(
+    shown,
+    (row) => {
+      const stored = storedName.get(row.key);
+      return stored !== undefined ? `the name "${stored}"` : "";
+    },
+    "name",
+  );
   const onSite = shownPlaceName(shown);
   return (
     <Section id="names" title="Names, in the order they show" note={placeNamesNote()}>
       <p className="text-small text-muted">Drag a name by its handle, or use ↑ ↓. A moved name turns green and counts as one change. When a name was in use comes from the shows.</p>
       <RowList label="Names" changes={useRowChanges(draft, (d) => d.names)} onReorder={(from, to) => update((d) => moveName(d, from, to))}>
         {shown.map((row, index) => (
-          <NameCard key={row.key} row={row} who={whoOf(row)} index={index} count={shown.length} shown={row === onSite} use={used.get(row.id ?? -1)} update={update} />
+          <NameCard key={row.key} row={row} who={who.get(row.key) ?? "the new name"} index={index} count={shown.length} shown={row === onSite} use={used.get(row.id ?? -1)} update={update} />
         ))}
       </RowList>
       <AddRow list="names" label="Add a name" update={update} row={{ name: "", position: next, notes: [], citations: [] }} />
