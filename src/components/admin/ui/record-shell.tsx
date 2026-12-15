@@ -172,6 +172,14 @@ export function CardGrid({ children }: { children: ReactNode }) {
   return <div className="grid min-w-0 grid-cols-1 items-start gap-3 @3xl:grid-cols-2">{children}</div>;
 }
 
+/**
+ * Small cards side by side under a large one (HSA-536: Names, Notes and Sources under the page
+ * text): three columns where the panel has room, one under that. It takes the grid's whole width.
+ */
+export function CardRow({ children }: { children: ReactNode }) {
+  return <div className="grid min-w-0 grid-cols-1 items-start gap-3 @3xl:col-span-2 @2xl:grid-cols-3">{children}</div>;
+}
+
 interface CardProps {
   /** The id of the card's heading; the card is named by it. */
   id: string;

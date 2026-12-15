@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 import type { ChangeKind } from "@/lib/changes/draft-change";
 import { markClass, MarkWord } from "@/components/admin/drafts/marks";
 import type { RowChange } from "@/lib/order/row-changes";
@@ -167,9 +167,14 @@ interface RowProps {
   index: number;
   count: number;
   /** The main fields, in the row's line. */
-  children: ReactNode;
+  children?: ReactNode;
   /** What a closed row says about the fields behind it. Empty: the button reads "Details". */
   summary?: string;
+  /**
+   * True: the summary is the row's line itself, and a tap on it opens the fields (a band's member,
+   * HSA-536: "Robert Hunter · vocals, guitar · 1977–1978 ›"). Default: the summary is a small line under the fields.
+   */
+  lineSummary?: boolean;
   /** The fields that open in place. */
   details?: ReactNode;
   /** True when a field behind the summary is wrong: a new save refusal opens the row. It can be closed again. */
@@ -196,8 +201,38 @@ interface RowProps {
   change?: RowMark;
 }
 
+/**
+ * The button that opens a row's fields: a small line under the row's fields, or the row's line
+ * itself (`inLine`, a band's member: "Robert Hunter · vocals, guitar · 1977–1978 ›").
+ */
+function SummaryButton({ buttonRef, inLine, open, controls, name, summary, onClick }: { buttonRef: RefObject<HTMLButtonElement | null>; inLine: boolean; open: boolean; controls: string; name: string; summary: string; onClick: () => void }) {
+  const words = summary === "" ? "Details" : summary;
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={inLine ? "flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-ink hover:underline" : "w-full min-w-0 text-left text-small text-muted underline-offset-2 hover:text-ink hover:underline"}
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={`Details of ${name}`}
+      onClick={onClick}
+    >
+      {inLine ? (
+        <>
+          <span className="min-w-0 break-words">{words}</span>
+          <span aria-hidden="true" className="text-muted">
+            {open ? "‹" : "›"}
+          </span>
+        </>
+      ) : (
+        words
+      )}
+    </button>
+  );
+}
+
 /** One row of a `RowList`. */
-export function ListRow({ rowKey, name, index, count, children, summary = "", details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after, change }: RowProps) {
+export function ListRow({ rowKey, name, index, count, children, summary = "", lineSummary = false, details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after, change }: RowProps) {
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
   const listChanges = useContext(Changes);
@@ -223,6 +258,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
   const lifted = reorder?.drag?.from === index ? reorder.drag : null;
   const dropSide = reorder?.drag?.over?.index === index ? reorder.drag.over.side : null;
   const summaryButton = useRef<HTMLButtonElement>(null);
+  const summaryButtonOf = (inLine: boolean) => <SummaryButton buttonRef={summaryButton} inLine={inLine} open={open} controls={detailsId} name={name} summary={summary} onClick={() => toggle()} />;
   const handle = useRef<HTMLSpanElement>(null);
   const record = useEntryPanel(name, panel);
   // Only a new refusal opens the row, not each render, so the row can be closed while the refusal
@@ -284,7 +320,10 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
           ⠿
         </span>
       ) : null}
-      <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">
+        {details && lineSummary ? summaryButtonOf(true) : null}
+        {children}
+      </div>
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
         {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={mark} />}
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
@@ -293,17 +332,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", de
       </span>
       {details ? (
         <>
-          <button
-            ref={summaryButton}
-            type="button"
-            className="w-full min-w-0 text-left text-small text-muted underline-offset-2 hover:text-ink hover:underline"
-            aria-expanded={open}
-            aria-controls={detailsId}
-            aria-label={`Details of ${name}`}
-            onClick={toggle}
-          >
-            {summary === "" ? "Details" : summary}
-          </button>
+          {lineSummary ? null : summaryButtonOf(false)}
           <div id={detailsId} hidden={!open} className="flex w-full min-w-0 basis-full flex-col gap-3 border-t border-line pt-3">
             {open ? details : null}
           </div>

@@ -5,6 +5,7 @@ import { MarkdownBody } from "@/components/ui/markdown-body";
 import { insertLink, openLink } from "@/lib/records/wikilink-text";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "./styles";
 import { SuggestionList, UnmatchedList, useLinkRows, useUnmatchedLinks, type LinkRow } from "./text-editor-links";
+import { TextEditorToolbar } from "./text-editor-toolbar";
 
 interface Props {
   /** The name of the box for a screen reader, and of its preview: "Page text of the show". */
@@ -17,6 +18,11 @@ interface Props {
   disabled?: boolean;
   /** False for a text that holds no wikilinks (the stored text of a source): no `[[` suggestions, no check. */
   links?: boolean;
+  /**
+   * True: the short toolbar over the box (B, I, "Link a record", "Paste long text", Preview), the
+   * page text's (HSA-536). Preview then takes the box's place at every width.
+   */
+  toolbar?: boolean;
 }
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -43,20 +49,22 @@ function useGrowingBox(value: string, mode: string) {
  * record, as the public page reads it, after a paste and before a save, with a button that selects
  * it in the text. Who sees a note is the `VisibilitySwitch`, not part of this box.
  */
-export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = false, links = true }: Props) {
+export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = false, links = true, toolbar = false }: Props) {
   const listId = useId();
   const [mode, setMode] = useState<"write" | "preview">("write");
   const box = useGrowingBox(value, mode);
   const [caret, setCaret] = useState(0);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number | null>(null);
-  const nextCaret = useRef<number | null>(null);
+  const nextCaret = useRef<number | [number, number] | null>(null);
   // "Text of note 1 on the show" is previewed as "note 1 on the show".
   const lower = lowerFirst(label.replace(/^Text of /, ""));
-  // After a pick the caret goes after the new link.
+  // After a pick the caret goes after the new link; after a toolbar edit, the edit's selection is set.
   useLayoutEffect(() => {
     if (nextCaret.current === null || !box.current) return;
-    box.current.setSelectionRange(nextCaret.current, nextCaret.current);
+    const [start, end] = typeof nextCaret.current === "number" ? [nextCaret.current, nextCaret.current] : nextCaret.current;
+    if (toolbar) box.current.focus();
+    box.current.setSelectionRange(start, end);
     nextCaret.current = null;
   });
 
@@ -103,19 +111,31 @@ export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = 
     });
   }
 
-  const BUTTON = BUTTON_CLASS.secondary;
+  // With the toolbar, Preview takes the box's place at every width; without it, the two stand side by side from 1400 px.
+  const wide = toolbar ? "" : "min-[1400px]:";
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div role="group" aria-label={`View of ${lower}`} className="flex gap-2 min-[1400px]:hidden">
-        <button type="button" className={BUTTON} aria-pressed={mode === "write"} aria-label={`Write ${lower}`} onClick={() => setMode("write")}>
-          Write
-        </button>
-        <button type="button" className={BUTTON} aria-pressed={mode === "preview"} aria-label={`Preview ${lower}`} onClick={() => setMode("preview")}>
-          Preview
-        </button>
-      </div>
-      <div className="grid min-w-0 gap-3 min-[1400px]:grid-cols-2">
-        <div className={`${mode === "preview" ? "hidden min-[1400px]:flex" : "flex"} relative min-w-0 flex-col gap-1`}>
+      {toolbar ? (
+        <TextEditorToolbar
+          box={box}
+          value={value}
+          disabled={disabled}
+          lower={lower}
+          preview={mode === "preview"}
+          onPreview={(on) => setMode(on ? "preview" : "write")}
+          onPaste={paste}
+          onEdit={(edit) => {
+            nextCaret.current = [edit.start, edit.end];
+            setCaret(edit.end);
+            setDismissed(null);
+            onChange(edit.text);
+          }}
+        />
+      ) : (
+        <ViewSwitch lower={lower} mode={mode} setMode={setMode} />
+      )}
+      <div className={`grid min-w-0 gap-3 ${toolbar ? "" : "min-[1400px]:grid-cols-2"}`}>
+        <div className={`${mode === "preview" ? `hidden ${wide}flex` : "flex"} relative min-w-0 flex-col gap-1`}>
           <label className={FIELD_CLASS}>
             {label}
             <textarea
@@ -149,9 +169,24 @@ export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = 
             </p>
           ) : null}
         </div>
-        <Preview label={`Preview of ${lower}`} value={value} className={mode === "write" ? "hidden min-[1400px]:flex" : "flex"} />
+        <Preview label={`Preview of ${lower}`} value={value} className={mode === "write" ? `hidden ${wide}flex` : "flex"} />
       </div>
       <UnmatchedList links={unmatched} onFind={find} />
+    </div>
+  );
+}
+
+/** Write or Preview, one at a time, under 1400 px: the box with no toolbar. */
+function ViewSwitch({ lower, mode, setMode }: { lower: string; mode: "write" | "preview"; setMode: (mode: "write" | "preview") => void }) {
+  const BUTTON = BUTTON_CLASS.secondary;
+  return (
+    <div role="group" aria-label={`View of ${lower}`} className="flex gap-2 min-[1400px]:hidden">
+      <button type="button" className={BUTTON} aria-pressed={mode === "write"} aria-label={`Write ${lower}`} onClick={() => setMode("write")}>
+        Write
+      </button>
+      <button type="button" className={BUTTON} aria-pressed={mode === "preview"} aria-label={`Preview ${lower}`} onClick={() => setMode("preview")}>
+        Preview
+      </button>
     </div>
   );
 }

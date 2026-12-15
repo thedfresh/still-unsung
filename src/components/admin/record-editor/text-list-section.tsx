@@ -18,11 +18,29 @@ export function OtherNamesSection<D extends { otherNames: string[] }>({ draft, u
  * and ↑ ↓ move a text, the ⋯ menu deletes it. `noun` is the singular ("other name"). `saved` is
  * the list as saved: a text that differs from it is a changed row (HSA-528).
  */
-export function TextListSection({ id, title, noun, items, saved, onChange }: { id: string; title: string; noun: string; items: string[]; saved?: string[]; onChange: (items: string[]) => void }) {
+export function TextListSection(props: TextListProps) {
+  return (
+    <Section id={props.id} title={props.title} note={countNote(props.items.length, props.noun)}>
+      <TextList {...props} />
+    </Section>
+  );
+}
+
+interface TextListProps {
+  id: string;
+  title: string;
+  noun: string;
+  items: string[];
+  saved?: string[];
+  onChange: (items: string[]) => void;
+}
+
+/** The rows of a `TextListSection` and its "+ Add" button, for a card that holds more than the list (a person's Names). */
+export function TextList({ id, title, noun, items, saved, onChange }: TextListProps) {
   const move = (from: number, to: number) => onChange(moveItem(items, from, to));
   const changes = saved ? valueChanges(saved, items, (index) => `${id}-${index}`) : undefined;
   return (
-    <Section id={id} title={title} note={countNote(items.length, noun)}>
+    <>
       <RowList label={title} onReorder={move} changes={changes}>
         {items.map((item, index) => (
           // A text has no key of its own: its place in the list is its key.
@@ -34,6 +52,6 @@ export function TextListSection({ id, title, noun, items, saved, onChange }: { i
         ))}
       </RowList>
       <ListButton label={`Add an ${noun}`} onClick={() => onChange([...items, ""])} />
-    </Section>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import type { Choice, CitationRow, DateText, FrameData, PanelData, PanelDraft, P
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import type { BandShowFact } from "@/lib/membership/band-checks";
 import type { Strip } from "./timeline";
+import type { RoleCard } from "@/lib/people/edit-types";
 
 /**
  * What the band editor reads and what its form holds, beyond the shared parts in
@@ -61,6 +62,8 @@ export interface BandEditData extends PanelData, FrameData {
   outside: { count: number; shows: Array<{ id: number; label: string; href: string }> };
   /** The saved members with no dates, by the person's name. */
   undated: string[];
+  /** The band's shows first, then where else it appears, with the kind line and the role line (HSA-536). */
+  roles: RoleCard;
   /** The band's shows, a count for each year (null: no year known), in year order. */
   showsByYear: Array<{ year: number | null; count: number }>;
 }
