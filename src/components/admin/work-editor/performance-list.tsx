@@ -30,7 +30,8 @@ function Squares({ squares }: { squares: PerformanceSquares | "new version" }) {
   if (squares === null || squares === "order" || squares === "new version" || squares.length === 0) {
     const key = squares === null ? "none" : Array.isArray(squares) ? "empty" : squares;
     return (
-      <span data-squares={key} className="truncate text-small text-muted" title={key === "order" ? performanceTagNote("order") : undefined}>
+      // The sand ground's muted ink: the grey one is under 4.5:1 on the selected row's tint (HSA-542).
+      <span data-squares={key} className="truncate text-small text-ground-muted" title={key === "order" ? performanceTagNote("order") : undefined}>
         {NO_SQUARES_WORDS[key]}
       </span>
     );

@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { nameSortSql } from "@/lib/data/order";
+import { mainNameSql } from "./place-name";
 import { visibleSql, type Viewer } from "@/lib/data/visibility";
 import { workTitleWithWriters, type TitleCredit } from "@/lib/data/labels";
 import { foldName } from "@/lib/fold-name";
@@ -31,7 +32,7 @@ export interface NameHit {
   kind: NameKind;
   id: number;
   /**
-   * The record's own name: a work's title, a place's latest public name. A work whose title another
+   * The record's own name: a work's title, a place's main name the viewer may see (item 194). A work whose title another
    * work shares adds the words its slug adds, or its kind (`workTitleWithWriters`): a hit is a pick from a list.
    */
   label: string;
@@ -84,9 +85,8 @@ function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope):
     rows.push(Prisma.sql`SELECT 'band', t.id, t.name, t.slug, t."displayName", 'name' FROM bands t WHERE t."displayName" IS NOT NULL AND ${visible}`);
   }
   if (kinds.includes("place")) {
-    // The label is the latest public name; any public name matches.
-    const latest = Prisma.sql`(SELECT l.name FROM place_names l WHERE l."placeId" = p.id AND ${visibleSql("placeName", "l.id", viewer)} ORDER BY l.position DESC LIMIT 1)`;
-    rows.push(Prisma.sql`SELECT 'place', p.id, ${latest}, p.slug, pn.name, 'name' FROM place_names pn JOIN places p ON p.id = pn."placeId" WHERE ${visibleSql("placeName", "pn.id", viewer)}`);
+    // The label is the main name the viewer may see (item 194); any visible name matches.
+    rows.push(Prisma.sql`SELECT 'place', p.id, ${mainNameSql("p", viewer)}, p.slug, pn.name, 'name' FROM place_names pn JOIN places p ON p.id = pn."placeId" WHERE ${visibleSql("placeName", "pn.id", viewer)}`);
   }
   if (kinds.includes("event")) {
     // An event is a name on its shows (item 147), with no record of its own: one hit for each

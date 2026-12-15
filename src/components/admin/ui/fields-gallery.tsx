@@ -24,7 +24,7 @@ function RowsPart() {
           <ListRow
             key={name}
             rowKey={name}
-            name={`sample ${index + 1}`}
+            name={name}
             index={index}
             count={names.length}
             onMove={(to) => move(index, to)}

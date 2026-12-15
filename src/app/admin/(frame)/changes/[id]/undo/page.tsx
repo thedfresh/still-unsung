@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { JobCard, JobPage } from "@/components/admin/job-page";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { Button, TextLink } from "@/components/admin/ui/components";
 import { UndoRefusal } from "@/components/admin/undo-refusal";
@@ -20,7 +21,8 @@ async function UndoView({ params }: { params: PageProps<"/admin/changes/[id]/und
   if (id === null || !(await changesetExists(id))) notFound();
   const { readout, messages } = await dryRunUndo(admin, id);
   return (
-    <AdminShell title={`Undo change ${id}`}>
+    <JobPage job="changes" active="log" title="Changes">
+      <JobCard id="undo" title={`Undo change ${id}`}>
       {messages.length > 0 ? (
         <UndoRefusal title="This change cannot be undone now:" messages={messages} />
       ) : (
@@ -38,7 +40,8 @@ async function UndoView({ params }: { params: PageProps<"/admin/changes/[id]/und
       <p>
         <TextLink href={changeHref(id)}>Back to the changes</TextLink>
       </p>
-    </AdminShell>
+      </JobCard>
+    </JobPage>
   );
 }
 

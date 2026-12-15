@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
 import type { BandDraft, MemberRow } from "./edit-types";
-import { buildBandEdits } from "./band-edits";
+import { buildBandEdits, memberNames, pickMember } from "./band-edits";
 import type { CitationRow } from "@/lib/records/edit-types";
 
 const citation = (patch: Partial<CitationRow> = {}): CitationRow => ({ key: "cite-new-1", id: null, rev: 0, removed: false, aspect: null, sourceId: null, recordingId: null, contributorId: null, label: "", place: "", citedOn: "", excerpt: "", note: "", ...patch });
@@ -129,12 +129,52 @@ describe("buildBandEdits", () => {
     });
   });
 
+  it("tells one person who is a member twice apart by the years, not by a number (HSA-541)", () => {
+    const twice = [
+      member({ key: "member-1", date: { ...NO_DATE, year: "1977", endYear: "1978" } }),
+      member({ key: "member-2", date: { ...NO_DATE, year: "1980" } }),
+    ];
+    expect([...memberNames(twice).values()]).toEqual(["Test Player (1977–1978)", "Test Player (1980)"]);
+    // The card names by the saved years: a year being typed does not move the label.
+    const saved = new Map([["member-2", { ...NO_DATE, year: "1980" }]]);
+    const typing = [twice[0], { ...twice[1], date: { ...NO_DATE, year: "19" } }];
+    expect(memberNames(typing, (row) => saved.get(row.key) ?? row.date).get("member-2")).toBe("Test Player (1980)");
+  });
+
   it("refuses a member with no person and a date that is not a date", () => {
     const built = build((d) => {
       d.members.push(member({ key: "member-new-1", id: null, personId: null }));
       d.members[0].date = { ...NO_DATE, month: "5" };
     });
     expect(built.problems).toContain("Every member needs a person.");
-    expect(built.problems.some((p) => p.startsWith("Dates of member 1:"))).toBe(true);
+    // A member is named by the person, never by its row (HSA-538). Both rows read "Test Player" here, so each gets "no. N".
+    expect(built.problems.some((p) => p.startsWith("The membership of Test Player no. 1:"))).toBe(true);
+  });
+});
+
+describe("pickMember (HSA-553)", () => {
+  const defaults = { 9: [1, 2], 10: [3] };
+  const fresh = member({ key: "member-new-1", id: null, rev: 0, personId: null, personLabel: "", instruments: [] });
+
+  it("gives a new member the person's default instruments", () => {
+    expect(pickMember(fresh, { personId: 9, personLabel: "Test Player" }, defaults)).toMatchObject({
+      personId: 9,
+      personLabel: "Test Player",
+      instruments: [
+        { instrumentId: 1, id: null },
+        { instrumentId: 2, id: null },
+      ],
+    });
+  });
+
+  it("swaps the defaults when another person is picked, but keeps instruments ticked by hand", () => {
+    const first = pickMember(fresh, { personId: 9, personLabel: "Test Player" }, defaults);
+    expect(pickMember(first, { personId: 10, personLabel: "Other Player" }, defaults).instruments).toEqual([{ instrumentId: 3, id: null }]);
+    const ticked = { ...first, instruments: [{ instrumentId: 4, id: null }] };
+    expect(pickMember(ticked, { personId: 10, personLabel: "Other Player" }, defaults).instruments).toEqual([{ instrumentId: 4, id: null }]);
+  });
+
+  it("leaves a stored member's instruments as they are", () => {
+    expect(pickMember(member(), { personId: 10, personLabel: "Other Player" }, defaults)).toMatchObject({ personId: 10, instruments: [{ instrumentId: 1, id: 50 }] });
   });
 });

@@ -199,9 +199,9 @@ jobs:
   e2e:
     name: Playwright (${{ matrix.width }})
     needs: [changes, build]
-    # Off from 2026-12-14 until the admin redesign (HSA-525 to HSA-541) is done: the user's call.
-    # To turn them on, remove `false &&` here and set E2E_ON=true in the "Build and test" job.
-    if: false && needs.changes.outputs.app == 'true'
+    # Off 2026-12-07 (HSA-447) and 2026-12-14 to 15 (admin redesign); on again with HSA-542. To turn them
+    # off, add `false &&` here and set E2E_ON=false in the "Build and test" job.
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     # A normal job takes about 4 minutes. 10 fails a stalled runner fast (HSA-542).
     timeout-minutes: 10
@@ -345,7 +345,7 @@ jobs:
           if [ "$CODE" != true ]; then echo "Docs only: nothing to build or test."; exit 0; fi
           [ "$BUILD" = success ] || { echo "::error::Build: $BUILD"; exit 1; }
           [ "$UNIT" = success ] || { echo "::error::Unit and database tests: $UNIT"; exit 1; }
-          E2E_ON=false  # true only together with removing `false &&` on the e2e job
+          E2E_ON=true  # set false only together with `false &&` on the e2e job
           if [ "$E2E_ON" = true ] && [ "$APP" = true ]; then
             [ "$E2E" = success ] || { echo "::error::Playwright: $E2E"; exit 1; }
           else

@@ -9,16 +9,33 @@ import { PASSAGE_CHANGE_OPTIONS } from "@/lib/data/wording/passages";
 import { versionName, type PassageChange, type VariantDraft, type VariantPassageDraft } from "@/lib/lyrics/draft";
 import { linesOf, passageName, patchPassage } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, patchVariantPassage, removeVariantPassage, variantName } from "@/lib/lyrics/draft-variants";
+import { itemNames } from "@/lib/data/labels/item-label";
 import { PassagePick } from "./lyric-controls";
 import type { VersionProps } from "./version-cite";
 
-type LineProps = Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft; line: VariantPassageDraft; number: number };
+/** `name`: what the line is called, by its passage ("verse 2"), or "the new passage" (HSA-538). */
+type LineProps = Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft; line: VariantPassageDraft; name: string };
+
+/**
+ * The name of each line, by its stored passage ("verse 2"). A line with no passage, or a passage
+ * made in this draft (its label is typed in the line), is "the new passage": its labels stay put.
+ */
+function lineNames(draft: LineProps["draft"], variant: VariantDraft): string[] {
+  return itemNames(
+    variant.passages,
+    (line) => {
+      const passage = draft.doc.passages.find((p) => p.key === line.passageKey && !p.removed);
+      return passage && passage.id !== null ? passageName(passage, draft.relabels) : "";
+    },
+    "passage",
+  );
+}
 
 /**
  * The passage of one line. "Changed" and "Left out" pick a passage the variant's version sings;
  * "Added" may pick any passage of the work, or make a new one.
  */
-function LinePassage({ draft, variant, line, number }: LineProps) {
+function LinePassage({ draft, variant, line, name }: LineProps) {
   const version = draft.doc.versions.find((v) => v.key === variant.versionKey);
   const sung = new Set((version?.places ?? []).map((place) => place.passageKey));
   const choices = draft.doc.passages
@@ -29,7 +46,7 @@ function LinePassage({ draft, variant, line, number }: LineProps) {
     <>
       {/* Only an added line can make a new passage: a changed or dropped line names one the version sings. */}
       <PassagePick
-        label={`Passage at line ${number} of ${variantName(variant)}`}
+        label={`Passage of ${name} in ${variantName(variant)}`}
         value={line.passageKey}
         choices={choices}
         onPick={(passageKey) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { passageKey }))}
@@ -45,18 +62,18 @@ function LinePassage({ draft, variant, line, number }: LineProps) {
         }
       />
       {/* HSA-374: a new passage needs a label before the save; code proposes one. */}
-      {picked && picked.id === null ? <NewPassageLabel draft={draft} passageKey={picked.key} label={picked.label} number={number} variant={variant} /> : null}
+      {picked && picked.id === null ? <NewPassageLabel draft={draft} passageKey={picked.key} label={picked.label} name={name} variant={variant} /> : null}
     </>
   );
 }
 
 /** The label of a new passage made on a line, filled in with the label code proposes. */
-function NewPassageLabel({ draft, passageKey, label, number, variant }: Pick<LineProps, "draft" | "number" | "variant"> & { passageKey: string; label: string }) {
+function NewPassageLabel({ draft, passageKey, label, name, variant }: Pick<LineProps, "draft" | "name" | "variant"> & { passageKey: string; label: string }) {
   const id = useId();
   return (
     <span className="flex flex-col">
       <label htmlFor={id} className="sr-only">
-        Label of the new passage at line {number} of {variantName(variant)}
+        Label of {name} in {variantName(variant)}
       </label>
       <input id={id} value={label} placeholder="label, for example verse 4" className={COMPACT_INPUT_CLASS} onChange={(e) => draft.update((d) => patchPassage(d, passageKey, { label: e.target.value }))} />
     </span>
@@ -64,11 +81,11 @@ function NewPassageLabel({ draft, passageKey, label, number, variant }: Pick<Lin
 }
 
 /** One passage the variant changes: the passage, how (changed, added, left out), its words, and the ⋯ with Delete. */
-function PassageLine(props: LineProps & { count: number }) {
-  const { draft, variant, line, number, count, marks, locked } = props;
+function PassageLine(props: LineProps & { index: number; count: number }) {
+  const { draft, variant, line, name, index, count, marks, locked } = props;
   const wordsId = useId();
   return (
-    <ListRow rowKey={line.key} name={`line ${number} of ${variantName(variant)}`} index={number - 1} count={count} disabled={locked} change={marks.get(line.key)} onDelete={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))}>
+    <ListRow rowKey={line.key} name={`${name} in ${variantName(variant)}`} index={index} count={count} disabled={locked} change={marks.get(line.key)} onDelete={() => draft.update((d) => removeVariantPassage(d, variant.key, line.key))}>
       <LinePassage {...props} />
       <Segmented label="How" options={PASSAGE_CHANGE_OPTIONS} value={line.change} onChange={(v) => draft.update((d) => patchVariantPassage(d, variant.key, line.key, { change: v as PassageChange }))} />
       <span className="flex min-w-48 flex-1 flex-col">
@@ -77,7 +94,7 @@ function PassageLine(props: LineProps & { count: number }) {
         ) : (
           <>
             <label htmlFor={wordsId} className="sr-only">
-              Words of {variantName(variant)} at line {number} (private)
+              Words of {name} in {variantName(variant)} (private)
             </label>
             <textarea
               id={wordsId}
@@ -97,12 +114,13 @@ function PassageLine(props: LineProps & { count: number }) {
 /** "Passages it changes": each a passage, marked changed, added or left out, with its words. The words are private. */
 export function VariantPassages(props: Pick<VersionProps, "draft" | "marks" | "locked"> & { variant: VariantDraft }) {
   const { draft, variant, locked } = props;
+  const names = lineNames(draft, variant);
   return (
     <div className="flex flex-col gap-1">
       {variant.passages.length === 0 ? <p className={HINT_CLASS}>No passage yet.</p> : null}
       <RowList label={`Passages ${variantName(variant)} changes`}>
         {variant.passages.map((line, i) => (
-          <PassageLine key={line.key} {...props} line={line} number={i + 1} count={variant.passages.length} />
+          <PassageLine key={line.key} {...props} line={line} name={names[i]} index={i} count={variant.passages.length} />
         ))}
       </RowList>
       <ListButton

@@ -33,6 +33,8 @@ vi.mock("@/app/admin/picker-action", () => ({
   workVersionsAction: (input: { workIds: number[] }) => edge.workVersions(input),
   workPassagesAction: (input: { workId: number }) => edge.workPassages(input),
   versionVariantsAction: (input: { versionId: number }) => edge.versionLyrics(input),
+  // A one-tap cite checks that the source in hand is still stored: in a test, it always is.
+  sourceExistsAction: async () => ({ ok: true, data: true }),
 }));
 vi.mock("@/app/admin/(frame)/changes/undo-action", () => ({ checkUndoAction: () => edge.checkUndo() }));
 

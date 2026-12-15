@@ -23,7 +23,21 @@ interface Props {
  */
 export function ServerReviewPanel({ review, saveLabel, onSave, onBack, children }: Props) {
   return (
-    <Modal title="Review the changes" onClose={onBack} busy={review.pending}>
+    <Modal
+      title="Review the changes"
+      onClose={onBack}
+      busy={review.pending}
+      actions={
+        <>
+          <button type="button" data-autofocus disabled={!review.ready} className={BUTTON_CLASS.save} onClick={onSave}>
+            {review.pending ? "Working…" : saveLabel}
+          </button>
+          <button type="button" disabled={review.pending} className={BUTTON_CLASS.secondary} onClick={onBack}>
+            Back to editing
+          </button>
+        </>
+      }
+    >
       {children}
       <SaveProblems messages={review.messages} conflicts={review.conflicts} />
       <h3 className="font-semibold">What the save will do</h3>
@@ -35,14 +49,6 @@ export function ServerReviewPanel({ review, saveLabel, onSave, onBack, children 
       ) : (
         <p role="status">{review.pending ? "Making the preview…" : "No preview yet."}</p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" data-autofocus disabled={!review.ready} className={BUTTON_CLASS.save} onClick={onSave}>
-          {review.pending ? "Working…" : saveLabel}
-        </button>
-        <button type="button" disabled={review.pending} className={BUTTON_CLASS.secondary} onClick={onBack}>
-          Back to editing
-        </button>
-      </div>
     </Modal>
   );
 }

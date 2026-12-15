@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { choices, byPosition, readPanel } from "@/lib/data/records/panel";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { workShowSpan } from "@/lib/data/counting";
@@ -25,7 +26,7 @@ function readWork(db: PrismaClient, id: number) {
       entity: { select: PANEL_ENTITY_SELECT },
       writtenForBand: { select: { name: true } },
       writtenForPerson: { select: { name: true } },
-      placeWritten: { select: { id: true, names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } },
+      placeWritten: { select: { id: true, ...MAIN_PLACE_NAME } },
       defaultSingers: { orderBy: { id: "asc" }, include: { person: { select: { name: true } } } },
       suiteParts: { orderBy: { position: "asc" }, include: { partWork: { select: { id: true, title: true } } } },
       partOfSuites: { include: { suiteWork: { select: { id: true, title: true } } } },
@@ -51,7 +52,7 @@ function fieldsOf(work: Work): WorkFields {
     writtenForCertainty: work.writtenForCertainty,
     date: dateTextOf(work),
     placeWrittenId: work.placeWrittenId,
-    placeWrittenLabel: work.placeWritten?.names[0]?.name ?? "",
+    placeWrittenLabel: mainNameOf(work.placeWritten) ?? "",
     timeWritten: work.timeWritten ?? "",
     displayVersionId: work.displayVersionId,
     ...panelFieldsOf(work.entity),

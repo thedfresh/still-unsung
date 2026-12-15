@@ -101,13 +101,19 @@ export async function orderedShowYears(
   where: Prisma.ShowWhereInput = {},
 ): Promise<number[]> {
   const rows = await db.show.findMany({ where, select: YEAR_SPAN_SELECT });
-  const years = new Set<number>();
-  for (const row of rows) {
-    if (row.dateYear === null) continue;
-    const last = row.dateEndYear !== null && row.dateEndYear > row.dateYear ? row.dateEndYear : row.dateYear;
-    for (let year = row.dateYear; year <= last; year += 1) years.add(year);
-  }
-  return [...years].sort((a, b) => a - b);
+  return [...new Set(rows.flatMap(showYears))].sort((a, b) => a - b);
+}
+
+/**
+ * Each year a show runs in, oldest first: from its start to its end, so a show that runs into the
+ * new year is in both years, as `showsInYearWhere` finds it. A show with no year has none.
+ */
+export function showYears(show: { dateYear: number | null; dateEndYear: number | null }): number[] {
+  if (show.dateYear === null) return [];
+  const last = show.dateEndYear !== null && show.dateEndYear > show.dateYear ? show.dateEndYear : show.dateYear;
+  const years: number[] = [];
+  for (let year = show.dateYear; year <= last; year += 1) years.push(year);
+  return years;
 }
 
 const YEAR_SPAN_SELECT = { dateYear: true, dateEndYear: true } as const;

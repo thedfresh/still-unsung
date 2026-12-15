@@ -97,9 +97,9 @@ function newPeopleEdits(draft: WorkDraft, edits: readonly Edit[]): Edit[] {
  * this section has no list.
  */
 function appearanceEdits(workId: number, base: WorkDraft, draft: WorkDraft, problems: string[]): Edit[] {
-  const values = (row: AppearanceRow, index: number) => {
+  const values = (row: AppearanceRow) => {
     if (row.sourceId === null) {
-      if (!row.removed) problems.push(`Appears on ${index + 1} needs a source.`);
+      if (!row.removed) problems.push("Every row of Appears on needs a source.");
       return null;
     }
     return sourceWorkColumns({ sourceId: row.sourceId, workId, versionId: row.versionId, place: row.place });

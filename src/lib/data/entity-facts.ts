@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import type { GroupedBand } from "@/lib/band-group";
 import { bandMemberCounts } from "@/lib/data/membership";
 import { personRoles } from "@/lib/data/people/roles";
+import { showIndex } from "@/lib/data/order";
 import { workWordsProgress } from "@/lib/data/progress";
 import { sourceCitationCounts } from "@/lib/data/sources/cited";
 import { workCitationCounts } from "@/lib/data/works/cited";
@@ -12,12 +13,14 @@ export interface EntityRow {
   id: number;
   name: string;
   updatedAt: Date;
+  /** The names the grid's search matches (HSA-548): those the admin name search reads (`matchNames`, scope "all"), and a key. */
+  names?: string[];
   /** The shows of the record as its public page counts them (HSA-531, HSA-532); null when the kind has no count or the count was not read. */
   shows: number | null;
   /** A band row's colour: the fields that choose its group. Other kinds have none. */
   band?: GroupedBand;
-  /** A work row: its first and last play (show IDs; null when never played) and the lyrics mark. */
-  work?: { firstShow: number | null; lastShow: number | null; lyricsGroomed: boolean };
+  /** A work row: the shows of its Shows count (show IDs) and the lyrics mark. */
+  work?: { showIds: readonly number[]; lyricsGroomed: boolean };
   /** A person, band, place or source row: the columns its loader reads with the list. */
   facts?: RecordFacts;
 }
@@ -31,7 +34,7 @@ export interface PageFacts {
 /**
  * The columns that are read for one page only (HSA-531, HSA-532), on top of what the list's loader
  * read: a fixed number of queries, whatever the page holds, and none for an empty page.
- * - works: the years of the first and last play, the words documented and the citations (3);
+ * - works: the words documented and the citations (2); the years come from the show index;
  * - people: the roles (1); bands: the members (1); sources: the creators and the citations (2);
  * - places: none.
  */
@@ -62,25 +65,19 @@ export async function pageFacts(kind: EntityKind, db: PrismaClient, rows: readon
 
 /**
  * The song list's own columns for one page of works (HSA-531): the years of the first and last
- * play, the lyrics mark, the words documented (the progress module) and the citations. Three
- * queries in all, whatever the page holds.
+ * play, the lyrics mark, the words documented (the progress module) and the citations. Two
+ * queries and the request's show index, whatever the page holds.
  */
 async function songFacts(db: PrismaClient, rows: readonly EntityRow[]): Promise<Map<number, SongFacts>> {
   const ids = rows.map((row) => row.id);
-  const showIds = [...new Set(rows.flatMap((row) => [row.work?.firstShow ?? null, row.work?.lastShow ?? null]).filter((id) => id !== null))];
-  const [words, citations, shows] = await Promise.all([
-    workWordsProgress(db, ids),
-    workCitationCounts(db, ids),
-    db.show.findMany({ where: { id: { in: showIds } }, select: { id: true, dateYear: true } }),
-  ]);
-  const yearOf = new Map(shows.map((show) => [show.id, show.dateYear]));
-  const year = (id: number | null | undefined) => (id == null ? null : (yearOf.get(id) ?? null));
+  // The show index is the request's one whole-archive pass (the loader read it): the years cost no query.
+  const [words, citations, index] = await Promise.all([workWordsProgress(db, ids), workCitationCounts(db, ids), showIndex(db)]);
   return new Map(
     rows.map((row) => [
       row.id,
       {
-        first: year(row.work?.firstShow),
-        last: year(row.work?.lastShow),
+        // The earliest and latest counted show that has a year (HSA-541): a show with no year is passed over.
+        ...index.yearSpan(row.work?.showIds ?? []),
         lyricsGroomed: row.work?.lyricsGroomed ?? false,
         words: words.get(row.id) ?? { done: 0, of: 0 },
         citations: citations.get(row.id) ?? 0,

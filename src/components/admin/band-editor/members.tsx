@@ -8,8 +8,9 @@ import { InstrumentChecks } from "@/components/admin/record-editor/instrument-ch
 import { PersonField } from "@/components/admin/record-editor/person-field";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { useRowChanges } from "@/components/admin/record-editor/record-editor";
+import { useRowChanges, useSavedDraft } from "@/components/admin/record-editor/record-editor";
 import type { BandDraft, BandEditData, MemberRow } from "@/lib/bands/edit-types";
+import { memberNames, pickMember } from "@/lib/bands/band-edits";
 import { RecordCiteMark, useNewPerson } from "@/components/admin/record-editor/record-cite";
 import { newPeopleOf } from "@/lib/people/new-person";
 import { dateParts, NO_DATE } from "@/lib/records/edit-values";
@@ -41,7 +42,16 @@ function MemberFields({ row, name, props, makeNew }: { row: MemberRow; name: str
   const setDate = (patch: Partial<DateText>) => set({ date: { ...row.date, ...patch } });
   return (
     <>
-      <PersonField label={`Who ${name} is`} emptyText="No person yet" clearable={false} personId={row.personId} personLabel={row.personLabel} onChange={set} onNew={makeNew} />
+      <PersonField
+        label={`Who ${name} is`}
+        emptyText="No person yet"
+        clearable={false}
+        personId={row.personId}
+        personLabel={row.personLabel}
+        // A new member starts with the person's default instruments (HSA-553).
+        onChange={(person) => update((d) => ({ ...d, members: d.members.map((m) => (m.key === row.key ? pickMember(m, person, data.personInstruments) : m)) }))}
+        onNew={makeNew}
+      />
       <div className="grid min-w-0 gap-3 @2xl:grid-cols-2">
         <DateEnd legend={`When ${name} joined`} verb={`${name} joined`} date={row.date} end={false} onChange={(date) => set({ date })} />
         <DateEnd legend={`When ${name} left`} verb={`${name} left`} date={row.date} end onChange={(date) => set({ date })} />
@@ -71,7 +81,7 @@ function MemberFields({ row, name, props, makeNew }: { row: MemberRow; name: str
  * tap opens the fields in place, each labelled with that name. The cite mark by the line cites the
  * membership: a membership is its own record, so a new member has none until its save.
  */
-function MemberLine({ row, index, count, props }: { row: MemberRow; index: number; count: number; props: Props }) {
+function MemberLine({ row, name, index, count, props }: { row: MemberRow; name: string; index: number; count: number; props: Props }) {
   const { update, data } = props;
   const refusal = useContext(SaveRefusal);
   const newPerson = useNewPerson();
@@ -81,7 +91,6 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
       const person = newPerson(typed, newPeopleOf(d.members.filter((m) => !m.removed).map((m) => ({ id: m.personId, label: m.personLabel }))));
       return { ...d, members: patchRow(d.members, row.key, { personId: person.id, personLabel: person.label }) };
     });
-  const name = memberName(row.personLabel);
   const cite = useRef<CiteMarkHandle>(null);
   const plays = row.instruments.flatMap((pick) => data.instrumentChoices.find((choice) => choice.id === pick.instrumentId)?.label ?? []);
   return (
@@ -116,13 +125,16 @@ function MemberLine({ row, index, count, props }: { row: MemberRow; index: numbe
 /** The band's members: a lineup entry at band level for each, with dates, instruments, who sings and how sure. */
 export function Members(props: Props) {
   const shown = props.draft.members.filter((m) => !m.removed);
+  // A person who is a member twice is named by the saved years, so the label holds still while a year is typed (HSA-541).
+  const savedDates = new Map((useSavedDraft<BandDraft>()?.members ?? []).map((m) => [m.key, m.date]));
+  const names = memberNames(props.draft.members, (row) => savedDates.get(row.key) ?? row.date);
   return (
     <Section id="members" title="Members" kind="played" note={countNote(shown.length, "member")}>
       <p>A date range says when the person was in the band. With no dates, the person was a member throughout. Robert Hunter is a member of every show of his own bands.</p>
       {shown.length === 0 ? <p>No members.</p> : null}
       <RowList changes={useRowChanges(props.draft, (d) => d.members)}>
         {shown.map((row, index) => (
-          <MemberLine key={row.key} row={row} index={index} count={shown.length} props={props} />
+          <MemberLine key={row.key} row={row} name={names.get(row.key) ?? memberName(row.personLabel)} index={index} count={shown.length} props={props} />
         ))}
       </RowList>
       <AddRow

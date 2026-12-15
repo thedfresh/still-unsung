@@ -137,13 +137,14 @@ export function rowTags(segment: DraftSegment, memberIds: ReadonlySet<number> = 
 /**
  * The change mark of a setlist row (HSA-534): its own, else "changed" when one of its words-sung
  * records changed (a passage covered, a variant tick, a rendition), so the words-sung switch turns
- * that row green and no other.
+ * that row green and no other. A citation of the row added, edited or taken off marks it too
+ * (HSA-539): a one-tap cite with a source in hand turns its row green.
  */
-export function rowMark<K extends string>(segment: DraftSegment, marks: ReadonlyMap<string, K>, changed: K): K | undefined {
+export function rowMark<K extends string>(segment: DraftSegment, marks: ReadonlyMap<string, K>, changed: K, citations: readonly { key: string }[] = []): K | undefined {
   const own = marks.get(segment.key);
   if (own) return own;
   const lyrics = lyricsOf(segment);
-  return [...lyrics.portion, ...lyrics.ticks, ...lyrics.renditions].some((record) => marks.has(record.key)) ? changed : undefined;
+  return [...lyrics.portion, ...lyrics.ticks, ...lyrics.renditions, ...citations].some((record) => marks.has(record.key)) ? changed : undefined;
 }
 
 /** The tag of a row that readers cannot see (HSA-351). */

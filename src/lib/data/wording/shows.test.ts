@@ -12,6 +12,7 @@ import {
   publicDate,
   showBillLine,
   showBillText,
+  setTypeWords,
   showCardKind,
   showFacts,
   showNotice,
@@ -140,6 +141,12 @@ describe("the year list's card words", () => {
     expect(showCardKind("Invented Band", null)).toBe("Invented Band");
     expect(showCardKind(null, { openedFor: [], with: ["Band A"] })).toBe("With Band A");
     expect(showCardKind(null, null)).toBe("Show");
+  });
+
+  it("names the plain set type the main set, and other set types as they are", () => {
+    expect(setTypeWords("Set")).toBe("Main set");
+    expect(setTypeWords("Encore")).toBe("Encore");
+    expect(setTypeWords("Second set")).toBe("Second set");
   });
 
   it("marks a year-only or month-only date as not known exactly", () => {

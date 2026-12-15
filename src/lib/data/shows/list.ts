@@ -1,9 +1,8 @@
-import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { bandGroup, type BandGroup } from "@/lib/band-group";
 import { bandThemeClass } from "@/lib/band-theme";
-import { orderedShowIds, orderedShowYears, showsInYearWhere } from "@/lib/data/order";
+import { orderedShowIds, orderedShowYears, showsInYearWhere, showYears } from "@/lib/data/order";
 import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
 import { showWordsNotDoneWhere, showWordsProgress, type WordsProgress } from "@/lib/data/progress";
 import { hiddenWhere, publicMarkOf } from "@/lib/data/visibility";
@@ -13,9 +12,9 @@ import { parseShowSearch } from "@/lib/shows/search";
 import { DEFAULT_SHOW_SORT, type ShowSort } from "@/lib/validation/shows";
 import { chosenPlaceName } from "@/lib/data/labels";
 import { showCitationCounts, showNoSourceWhere } from "./cited";
-import { JOIN, LATEST_PLACE_NAME } from "./review-queries";
-
-export const SHOWS_PER_PAGE = 50;
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
+import type { ShowGridFacts } from "@/lib/shows/index-grid";
+import { JOIN } from "./review-queries";
 
 export interface ShowListRow {
   id: number;
@@ -39,6 +38,8 @@ export interface ShowListRow {
   tags: IndexTag[];
   /** The public page of the show, or null when it has none (no slug, or the show is private). */
   publicHref: string | null;
+  /** What the grid's chips, search and sort read (HSA-548). */
+  grid: ShowGridFacts;
 }
 
 /** The records that a filter names, so the page can say what it filters by and link to them. */
@@ -52,8 +53,6 @@ export interface ShowList {
   filters: ShowListFilterNames;
   rows: ShowListRow[];
   total: number;
-  page: number;
-  pageCount: number;
   /** The years of the shows the other filters keep, in the show order: the year links. */
   years: number[];
 }
@@ -140,34 +139,40 @@ export async function showIndexIds(query: string, sort: ShowSort, filter: ShowsF
 
 async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowListFilterNames> {
   const [place, band, work] = await Promise.all([
-    filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } }),
+    filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: MAIN_PLACE_NAME }),
     filter.band === undefined ? null : db.band.findUnique({ where: { id: filter.band }, select: { name: true } }),
     filter.work === undefined ? null : db.work.findUnique({ where: { id: filter.work }, select: { title: true } }),
   ]);
   return {
-    place: filter.place !== undefined && place ? { id: filter.place, name: place.names[0]?.name ?? `Place ${filter.place}` } : null,
+    place: filter.place !== undefined && place ? { id: filter.place, name: mainNameOf(place) ?? `Place ${filter.place}` } : null,
     band: filter.band !== undefined && band ? { id: filter.band, name: band.name } : null,
     work: filter.work !== undefined && work ? { id: filter.work, name: work.title } : null,
   };
 }
 
+/** The IDs of the shows of `where` that also match `rule`: one query, for a chip's flag on each row. */
+async function idsAlso(db: PrismaClient, where: Prisma.ShowWhereInput, rule: Prisma.ShowWhereInput): Promise<Set<number>> {
+  return new Set((await db.show.findMany({ where: { AND: [where, rule] }, select: { id: true } })).map((show) => show.id));
+}
+
 /**
- * One page of shows in the one show order, oldest first by default (HSA-502). A plain query: no
- * trigram index work yet. A fixed number of queries (the order, the years, the shows, the sets with
- * their segment counts, the words documented, the citations, the band groups when a chip is on),
- * whatever the page holds.
+ * Every show of the index in the sort asked for, with what the grid's chips and sort read on each
+ * row (HSA-548: the whole index in one grid, filtered in the browser). Each flag comes from its
+ * rule's module: the year span, the band group, the visibility rule, "Words not done" and "No
+ * source". A fixed number of queries, whatever the number of shows.
  */
-export async function listShows(
-  query: string,
-  page: number,
-  db: PrismaClient = getPrisma(),
-  sort: ShowSort = DEFAULT_SHOW_SORT,
-  filter: ShowsFilter = {},
-): Promise<ShowList> {
+export async function listShows(query: string, db: PrismaClient = getPrisma(), sort: ShowSort = DEFAULT_SHOW_SORT, filter: ShowsFilter = {}): Promise<ShowList> {
   const { base, where } = await indexWhere(query, filter, db);
-  const [orderedIds, years] = await Promise.all([sortedIds(db, where, sort), orderedShowYears(db, base)]);
+  const [orderedIds, showOrder, years, hidden, wordsNotDone, noSource] = await Promise.all([
+    sortedIds(db, where, sort),
+    sort === "oldest" ? null : orderedShowIds(db, where),
+    orderedShowYears(db, base),
+    idsAlso(db, where, hiddenWhere("show")),
+    idsAlso(db, where, showWordsNotDoneWhere()),
+    idsAlso(db, where, showNoSourceWhere()),
+  ]);
   const total = orderedIds.length;
-  const { rows: pageIds, page: current, pages: pageCount } = cutPage(orderedIds, page, SHOWS_PER_PAGE);
+  const pageIds = orderedIds;
   const found = await db.show.findMany({
     ...JOIN,
     where: { id: { in: pageIds } },
@@ -178,6 +183,7 @@ export async function listShows(
       dateYear: true,
       dateMonth: true,
       dateDay: true,
+      dateEndYear: true,
       dateAsWritten: true,
       dateCertainty: true,
       timeLabel: true,
@@ -185,16 +191,20 @@ export async function listShows(
       scheduledTimeCertainty: true,
       status: true,
       slug: true,
+      updatedAt: true,
       entity: { select: { isPublic: true } },
       placeNameId: true,
       placeName: { select: { name: true } },
-      place: { select: LATEST_PLACE_NAME },
+      // The place's names and its main-name mark: the row shows the main name, the search matches any (item 194).
+      place: { select: MAIN_PLACE_NAME },
       band: { select: { name: true, slug: true, isHunterBand: true } },
       showType: { select: { name: true } },
     },
   });
   const byId = new Map(found.map((show) => [show.id, show]));
   const shows = pageIds.map((id) => byId.get(id)!);
+  // The place of each dated show in the one show order; a show with no year sorts last.
+  const position = new Map((showOrder ?? orderedIds).map((id, index) => [id, index]));
   const [sets, words, citations] = await Promise.all([
     db.set.findMany({ where: { showId: { in: pageIds } }, select: { showId: true, _count: { select: { segments: true } } } }),
     showWordsProgress(db, pageIds),
@@ -230,7 +240,21 @@ export async function listShows(
         hidden: !shown,
       }),
       publicHref: shown ? publicHref("Show", show.slug) : null,
+      grid: {
+        order: show.dateYear === null ? null : position.get(show.id)!,
+        // A time is stored as a moment on 1 January 1970 (24:00 is the next midnight, the last time of its date).
+        minutes: show.scheduledTime === null ? null : Math.round(show.scheduledTime.getTime() / 60000),
+        changed: show.updatedAt.getTime(),
+        when: { year: show.dateYear, month: show.dateMonth, day: show.dateDay },
+        years: showYears(show),
+        group: bandGroup(show.band),
+        status: show.status,
+        hidden: hidden.has(show.id),
+        wordsNotDone: wordsNotDone.has(show.id),
+        noSource: noSource.has(show.id),
+        names: [...new Set([...(show.placeName ? [show.placeName.name] : []), ...(show.place?.names.map((name) => name.name) ?? [])])],
+      },
     };
   });
-  return { filters: await filterNames(filter, db), rows, total, page: current, pageCount, years };
+  return { filters: await filterNames(filter, db), rows, total, years };
 }

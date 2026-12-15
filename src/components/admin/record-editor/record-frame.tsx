@@ -25,7 +25,7 @@ import { WHOLE_RECORD_CITE_ID, WholeCiteHandle } from "./record-cite";
  * line after a merge, which the server draws, and a screen's own list and the panel it opens.
  */
 export interface RecordHead {
-  /** The kind in the small line above the name: "Work · Song". */
+  /** The kind in the small line above the name: "Song · by Robert Hunter". */
   kind: string;
   name: string;
   /** The record's short facts, made by the counting and wording modules: the list card's summary line. */

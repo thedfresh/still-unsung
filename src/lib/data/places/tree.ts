@@ -3,7 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countedShowsAtPlaces, showsAttachedToPlaces, type ShowRule } from "@/lib/data/counting";
 import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { mainPlaceName } from "@/lib/data/labels/main-place-name";
 import { isTownKind } from "@/lib/data/wording";
 import { chainOf, insideOf, rollUp, spansOf, treeOf, type PlaceCount, type PlaceSpan, type PlaceTree } from "@/lib/places/tree";
 
@@ -21,10 +21,10 @@ export interface TreePlace {
   slug: string | null;
   /** True when the place is public (the visibility rule). */
   shown: boolean;
-  /** The latest public name (the highest position). Null when the place is private or no name is public. */
+  /** The main public name (`mainPlaceName` of the public names). Null when the place is private or no name is public. */
   name: string | null;
-  /** The latest name, public or not: the label the admin reads. Null when the place has no name. */
-  latestName: string | null;
+  /** The main name, public or not: the label the admin reads. Null when the place has no name. */
+  mainName: string | null;
 }
 
 /** Every place in one query: a few hundred rows. */
@@ -37,7 +37,8 @@ async function readTree(db: PrismaClient): Promise<PlaceTree<TreePlace>> {
       slug: true,
       placeKind: { select: { name: true } },
       ...ENTITY_FLAG,
-      names: { orderBy: { position: "asc" }, select: { name: true, ...ENTITY_FLAG } },
+      mainNameId: true,
+      names: { orderBy: { position: "asc" }, select: { id: true, name: true, ...ENTITY_FLAG } },
     },
   });
   return treeOf(
@@ -49,8 +50,8 @@ async function readTree(db: PrismaClient): Promise<PlaceTree<TreePlace>> {
         kind: row.placeKind?.name ?? null,
         slug: row.slug,
         shown,
-        name: shown ? (shownPlaceName(row.names.filter((name) => isShown(name)))?.name ?? null) : null,
-        latestName: shownPlaceName(row.names)?.name ?? null,
+        name: shown ? (mainPlaceName(row.names.filter((name) => isShown(name)), row.mainNameId)?.name ?? null) : null,
+        mainName: mainPlaceName(row.names, row.mainNameId)?.name ?? null,
       };
     }),
   );

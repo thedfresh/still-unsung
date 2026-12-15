@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { datePart, describeRecord, segmentLabel, setLabel, type Row } from "@/lib/changes/labels";
 import { modelInfo, usesEntityPublicFlag } from "@/lib/content-access";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 
 export type Tx = Prisma.TransactionClient;
 
@@ -81,13 +82,10 @@ export async function labelRow(tx: Tx, type: string, row: Row, withId = true, ca
     return segmentLabel(work?.title ?? null, await showDateOf(tx, set?.showId, cache), row);
   }
   if (type === "Place") {
-    // A place has no name of its own: it reads by its first PlaceName, also one made in the same save.
+    // A place has no name of its own: it reads by its main name (item 194), also one made in the same save.
     const id = row.id;
-    const first =
-      typeof id === "number"
-        ? await memo(cache, `placeOf:${id}`, () => tx.placeName.findFirst({ where: { placeId: id }, orderBy: { position: "asc" }, select: { name: true } }))
-        : null;
-    return describeRecord(type, first ? { ...row, name: first.name } : row, null, withId);
+    const main = typeof id === "number" ? await placeMainName(tx, id, cache) : null;
+    return describeRecord(type, main !== null ? { ...row, name: main } : row, null, withId);
   }
   if (type !== "Show") return describeRecord(type, row, null, withId);
   const placeNameId = row.placeNameId;
@@ -96,7 +94,12 @@ export async function labelRow(tx: Tx, type: string, row: Row, withId = true, ca
   if (typeof placeNameId === "number") {
     name = (await memo(cache, `placeName:${placeNameId}`, () => tx.placeName.findUnique({ where: { id: placeNameId }, select: { name: true } })))?.name ?? null;
   } else if (typeof placeId === "number") {
-    name = (await memo(cache, `placeOf:${placeId}`, () => tx.placeName.findFirst({ where: { placeId }, orderBy: { position: "asc" }, select: { name: true } })))?.name ?? null;
+    name = await placeMainName(tx, placeId, cache);
   }
   return describeRecord(type, row, name, withId);
+}
+
+/** The main name of a place (item 194), as the transaction sees it; null for none. */
+async function placeMainName(tx: Tx, placeId: number, cache?: LookupCache): Promise<string | null> {
+  return memo(cache, `placeOf:${placeId}`, async () => mainNameOf(await tx.place.findUnique({ where: { id: placeId }, select: MAIN_PLACE_NAME })));
 }

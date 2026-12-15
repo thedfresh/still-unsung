@@ -326,7 +326,7 @@ describe("legacy import: shows", () => {
   });
 
   it("is not public in any public read of a show (item 120)", async () => {
-    const list = JSON.stringify(await listShows("", 1, prisma));
+    const list = JSON.stringify(await listShows("", prisma));
     expect(list).not.toContain("legacyData");
     expect(list).not.toContain("setlist text of the entry");
   });

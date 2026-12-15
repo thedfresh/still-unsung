@@ -3,6 +3,7 @@
 import { CatalogueFrame, useCatalogueRead, type CatalogueRead } from "@/components/admin/catalogue/catalogue-frame";
 import { NameCell, PageTextPill, TextCell, YearCell } from "@/components/admin/catalogue/record-cells";
 import type { FilterChip } from "@/components/admin/index/filter-chips";
+import { FACTS_TINT } from "@/components/admin/index/index-parts";
 import type { GridColumn, GridRow } from "@/components/admin/index/index-grid";
 import { kindChoiceFromAddress, type EntityKind, type ListPaneRow } from "@/lib/entity-lists";
 import { PERSON_ROLE_PLURALS, PERSON_ROLES } from "@/lib/people/roles";
@@ -69,7 +70,6 @@ const CELLS: Record<RecordKind, (row: ListPaneRow) => GridRow["cells"]> = {
 /** The tints of a filter in force: page text in the notes tint, citations in the sources blue, a role or kind in the facts sand. */
 const NOTES_TINT = "border-kind-notes bg-kind-notes-tint text-kind-notes";
 const SOURCES_TINT = "border-kind-sources bg-kind-sources-tint text-kind-sources";
-const FACTS_TINT = "border-kind-facts bg-kind-facts-tint text-kind-facts";
 
 /**
  * The kind chip of the places and sources lists, from the choices the list read gives. Places: a
@@ -77,9 +77,11 @@ const FACTS_TINT = "border-kind-facts bg-kind-facts-tint text-kind-facts";
  * than the default is in force: its tint, with ✕ back to the default. While the first read runs,
  * the kind in the address shows at once (`kindChoiceFromAddress`); the default shows nothing.
  */
-function kindChip(kind: "places" | "sources", { address, data, query }: CatalogueRead): FilterChip[] {
-  const types = data?.types ?? kindChoiceFromAddress(kind, query.type);
-  if (!types) return [];
+function kindChip(kind: "places" | "sources", { address, data }: CatalogueRead): FilterChip[] {
+  const asked = address.state.chips.type ?? "";
+  const choices = data?.types ?? kindChoiceFromAddress(kind, asked);
+  if (!choices) return [];
+  const types = { ...choices, value: asked || choices.defaultValue };
   const href = (value: string) => address.withParam("type", value === types.defaultValue ? null : value);
   const options = types.options.map((option) => ({ ...option, href: href(option.value) }));
   const chip: FilterChip = { kind: "choice", key: "type", label: "Kind", value: types.value, options, dashed: kind === "sources" };
@@ -88,17 +90,18 @@ function kindChip(kind: "places" | "sources", { address, data, query }: Catalogu
 
 /** The chips of each list (HSA-532). */
 function chipsOf(kind: RecordKind, read: CatalogueRead): FilterChip[] {
-  const { address, query } = read;
-  const noPageText = address.toggle("noPageText", "No page text", query.noPageText === "1", NOTES_TINT);
+  const { address } = read;
+  const chips = address.state.chips;
+  const noPageText = address.toggle("noPageText", "No page text", chips.noPageText === "1", NOTES_TINT);
   if (kind === "people") {
     const roles = PERSON_ROLES.map((role) => ({ value: role, label: PERSON_ROLE_PLURALS[role], href: address.withParam("role", role) }));
     const clear = address.withParam("role", null);
-    const role: FilterChip = { kind: "choice", key: "role", label: "Role", value: query.role ?? "", options: [{ value: "", label: "Any role", href: clear }, ...roles], tint: FACTS_TINT, clearHref: clear, dashed: true };
+    const role: FilterChip = { kind: "choice", key: "role", label: "Role", value: chips.role ?? "", options: [{ value: "", label: "Any role", href: clear }, ...roles], tint: FACTS_TINT, clearHref: clear, dashed: true };
     return [role, noPageText];
   }
   if (kind === "bands") return [noPageText];
   if (kind === "places") return [...kindChip(kind, read), noPageText];
-  return [...kindChip(kind, read), address.toggle("notCited", "Not cited yet", query.notCited === "1", SOURCES_TINT)];
+  return [...kindChip(kind, read), address.toggle("notCited", "Not cited yet", chips.notCited === "1", SOURCES_TINT)];
 }
 
 /** The noun of each list's count: "1 person", "3 people". */

@@ -14,6 +14,7 @@ import type { LabelledRole } from "@/lib/lyrics/labels";
 import { addEntry, addNewPassage, addOtherNewPassage, keepEntry, liveEntries, lyricsOf, moveEntryTo, leaveOut, nextPassageLabel, otherNewPassages, storedLabels, storedPassage, tickVariant, type DraftPortionEntry, type DraftTick, type LyricPassage } from "@/lib/shows/draft-lyrics";
 import { fillFromVersion } from "@/lib/shows/draft-words-switch";
 import { entryWords } from "@/lib/shows/draft-panels";
+import { itemNames } from "@/lib/data/labels/item-label";
 import type { DraftSegment } from "@/lib/shows/draft";
 import type { EditPassage, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { markClass, MarkWord, useEditor } from "./editor-context";
@@ -145,9 +146,8 @@ function EntryRow({ segment, entry, label, number, count, where }: { segment: Dr
   );
 }
 
-/** The name of an entry's controls: its passage, with its number in the list when the passage comes more than once, so each name is unique. */
-const entryLabel = (live: DraftPortionEntry[], entry: DraftPortionEntry, index: number) =>
-  live.filter((e) => e.passage.ref === entry.passage.ref).length > 1 ? `${entry.passage.label} (no. ${index + 1})` : entry.passage.label;
+/** The names of the entries' controls: each by its passage; a passage that comes more than once gets "no. 1", "no. 2" (`itemNames`), so each name is unique. */
+const entryLabels = (live: DraftPortionEntry[]) => itemNames(live, (entry) => entry.passage.label, "passage");
 
 /**
  * "+ Add a passage" opens the picker line (HSA-513): a passage of the work, one made in this save,
@@ -223,6 +223,7 @@ function LeftOut({ segment, name }: { segment: DraftSegment; name: string }) {
 export function PassagesCovered({ segment, name, passages, found, motifs }: { segment: DraftSegment; name: string; passages: EditPassage[] | null; found: EditVersionLyrics | null; motifs: Motifs }) {
   const { update, pending } = useEditor();
   const live = liveEntries(segment);
+  const labels = entryLabels(live);
   const hasWork = segment.values.workId !== null || !!segment.newWork;
   const places = found?.places ?? [];
   return (
@@ -243,7 +244,7 @@ export function PassagesCovered({ segment, name, passages, found, motifs }: { se
       {live.length > 0 ? (
         <RowList label={`Passages covered, in order, on ${name}`} onReorder={pending ? undefined : (from, to) => update((d) => moveEntryTo(d, segment.key, live[from].key, to))}>
           {live.map((entry, i) => (
-            <EntryRow key={entry.key} segment={segment} entry={entry} label={entryLabel(live, entry, i)} number={i + 1} count={live.length} where={name} />
+            <EntryRow key={entry.key} segment={segment} entry={entry} label={labels[i]} number={i + 1} count={live.length} where={name} />
           ))}
         </RowList>
       ) : null}

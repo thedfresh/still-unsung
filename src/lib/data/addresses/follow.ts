@@ -1,5 +1,6 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { sharedTitleSlugWords } from "@/lib/data/labels/work-title";
+import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { visibleWhere } from "@/lib/data/visibility/where";
 import { AppError } from "@/lib/errors";
 import { isHunterKey } from "@/lib/people/hunter";
@@ -23,8 +24,8 @@ export interface Current {
 
 /** One step of a place chain, read from the database. */
 const placeStep = (tx: Tx) => async (id: number): Promise<PlaceStep | undefined> => {
-  const place = await tx.place.findUnique({ where: { id }, select: { slug: true, parentId: true, placeKind: { select: { name: true } }, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } } });
-  return place ? { slug: place.slug, name: place.names[0]?.name ?? null, parentId: place.parentId, kind: place.placeKind?.name ?? null } : undefined;
+  const place = await tx.place.findUnique({ where: { id }, select: { slug: true, parentId: true, placeKind: { select: { name: true } }, ...PUBLIC_MAIN_PLACE_NAME } });
+  return place ? { slug: place.slug, name: mainNameOf(place), parentId: place.parentId, kind: place.placeKind?.name ?? null } : undefined;
 };
 
 const name = (row: { slug: string | null; name: string } | null, kind: Exclude<SlugKind, "Show">): Current | null =>
@@ -98,12 +99,9 @@ export async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Cur
       return name(band && { slug: band.slug, name: band.displayName?.trim() || band.name }, kind);
     }
     case "Place": {
-      // The latest public name: a private name never shows in an address.
-      const place = await tx.place.findUnique({
-        where,
-        select: { slug: true, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } },
-      });
-      return place ? { slug: place.slug, facts: { kind, name: place.names[0]?.name ?? null } } : null;
+      // The main public name (item 194): a private name never shows in an address.
+      const place = await tx.place.findUnique({ where, select: { slug: true, ...PUBLIC_MAIN_PLACE_NAME } });
+      return place ? { slug: place.slug, facts: { kind, name: mainNameOf(place) } } : null;
     }
   }
 }

@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
+import { addCitation } from "@/lib/citations/cite";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPlaceEditData } from "@/lib/data/places/edit";
@@ -9,7 +10,6 @@ import { indexSteps } from "@/lib/data/index-steps";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { switchShowNames } from "@/lib/data/places/switch-name";
 import { tree } from "@/lib/data/places/tree";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { moveKept } from "@/lib/order/move-item";
 import { buildActionEdits } from "@/lib/data/compound/actions";
 import { createContentMcpServer } from "@/lib/mcp/server";
@@ -193,11 +193,11 @@ describe("the place editor", () => {
   });
 
   // HSA-537: one ↑ in the Names card is one moved row; the save writes the new order, and the name
-  // the site shows is the one the order rule picks from it.
+  // the site shows is the one the main-name rule picks from it: with no mark, the latest (item 194).
   it("saves an order moved with ↑, and the public name follows the order rule", async () => {
     const hall = await makePlace(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]);
     const publicName = async () => (await tree(db)).byId.get(hall.id)?.name;
-    expect(await publicName()).toBe(shownPlaceName(["Invented Hall", "Invented Hall Annex", "Invented Hall Last"]));
+    expect(await publicName()).toBe("Invented Hall Last");
     const result = await savePlace(hall.id, (draft) => {
       // ↑ on the last name: the move the card makes.
       draft.names = moveKept(draft.names, 2, 1);
@@ -205,7 +205,7 @@ describe("the place editor", () => {
     if (result.status !== "saved") throw new Error(JSON.stringify(result));
     const order = (await getPlaceEditData(hall.id))!.draft.names.map((n) => n.name);
     expect(order).toEqual(["Invented Hall", "Invented Hall Last", "Invented Hall Annex"]);
-    expect(await publicName()).toBe(shownPlaceName(order));
+    expect(await publicName()).toBe(order.at(-1));
     expect(await publicName()).toBe("Invented Hall Annex");
   });
 
@@ -245,6 +245,20 @@ describe("the place editor", () => {
     expect(restored.draft.names[1].citations).toHaveLength(1);
   });
 
+  it("saves a citation that the panel's cite form added to the draft, with its details, as one change (HSA-539)", async () => {
+    const hall = await makePlace(["Invented Hall"]);
+    const source = await db.source.create({ data: { id: await entity("SOURCE"), key: "invented-poster", title: "Invented poster" } });
+    // "Add the citation" puts the citation in the draft with `addCitation`, as the form's `onAdd` does; Save sends it.
+    const values = { by: { sourceId: source.id, recordingId: null, contributorId: null, label: 'source "Invented poster"', sourceTitle: "Invented poster" }, place: "the poster", citedOn: "", excerpt: "Doors at 8", note: "a poster, not a ticket" };
+    const result = await savePlace(hall.id, (draft) => {
+      draft.citations = addCitation(draft.citations, "cite-new-1", null, values);
+    });
+    if (result.status !== "saved") throw new Error(JSON.stringify(result));
+    const back = (await getPlaceEditData(hall.id))!;
+    expect(back.draft.citations.map((c) => [c.aspect, c.sourceId, c.place, c.excerpt, c.note])).toEqual([[null, source.id, "the poster", "Doors at 8", "a poster, not a ticket"]]);
+    expect(await db.changeset.count()).toBe(1);
+  });
+
   it("switches ticked shows to another name of their place in one change, and one undo brings the old name back", async () => {
     const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
     const other = await makePlace(["Invented Barn"]);
@@ -268,7 +282,7 @@ describe("the place editor", () => {
     expect((await db.show.findMany({ where: { id: { in: [first, second] } }, select: { placeNameId: true } })).map((s) => s.placeNameId)).toEqual([hall.nameIds[0], hall.nameIds[0]]);
   });
 
-  it("counts a show with no name of its own under the latest name, as the public page does, and says so on a reorder", async () => {
+  it("counts a show with no name of its own under the main name (the latest, with no mark), as the public page does, and says so on a reorder", async () => {
     const hall = await makePlace(["Invented Hall", "Invented Hall Annex"]);
     await addShow({ slug: "1971-01-01", year: 1971, month: 1, day: 1, placeId: hall.id });
     await addShow({ slug: "1980-01-01", year: 1980, month: 1, day: 1, placeId: hall.id });
@@ -279,7 +293,7 @@ describe("the place editor", () => {
     // The editor and the public page read the one rule: the latest name has the same count.
     await db.place.update({ where: { id: hall.id }, data: { slug: "invented-hall-annex" } });
     const page = (await getPublicPlacePage("invented-hall-annex"))!;
-    expect(page.names.map((n) => [n.latest, n.shows])).toEqual([[false, 1], [true, 2]]);
+    expect(page.names.map((n) => [n.main, n.shows])).toEqual([[false, 1], [true, 2]]);
 
     // A reorder makes the first name the latest: the two unnamed shows change their name, and the review says so.
     const draft: PlaceDraft = structuredClone(data.draft);

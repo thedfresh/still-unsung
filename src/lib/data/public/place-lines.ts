@@ -2,14 +2,15 @@ import type { TreePlace } from "@/lib/data/places";
 import type { PlaceLineRow } from "./place-queries";
 import type { PublicPlaceLink } from "./place-types";
 import { isShown } from "@/lib/data/visibility";
+import { mainPlaceNameOf } from "@/lib/data/labels/main-place-name";
 
-/** The latest public name of a place (the highest position), or null when no name is public. */
-export function currentName(row: Pick<PlaceLineRow, "names">): string | null {
-  return row.names.at(-1)?.name ?? null;
+/** The main public name of a place (`mainPlaceName`), or null when no name is public. */
+export function currentName(row: Pick<PlaceLineRow, "names" | "mainNameId">): string | null {
+  return mainPlaceNameOf(row);
 }
 
 /**
- * A place as a line: its latest public name, kind and count. Null when the place is private or has
+ * A place as a line: its main public name, kind and count. Null when the place is private or has
  * no public name, so a private place never shows. `counts` holds the roll-up count of each place.
  */
 export function lineOf(row: PlaceLineRow, counts: Map<number, number>): PublicPlaceLink | null {

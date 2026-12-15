@@ -129,7 +129,8 @@ test.describe("the save bar and the cards at 1080 × 810 (HSA-527)", () => {
     await waitForHydration(add);
     await add.click();
     await add.click();
-    await page.getByRole("button", { name: "More for member 2" }).click();
+    // Two new members read alike, so each gets "no. N" (HSA-538).
+    await page.getByRole("button", { name: "More for the new member no. 2" }).click();
     const items = page.getByRole("menu").getByRole("menuitem");
     expect(await items.count()).toBeGreaterThan(0);
     for (const item of await items.all()) {

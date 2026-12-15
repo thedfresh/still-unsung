@@ -19,7 +19,16 @@ export const BUTTON_CLASS = {
   danger: `${BUTTON_BASE} border-danger bg-danger text-paper hover:border-danger-dark hover:bg-danger-dark`,
   /** HSA-232: the show editor's notice of an agent's proposal, in the proposal's colour. */
   proposed: `${BUTTON_BASE} border-proposed bg-paper text-proposed hover:bg-panel`,
+  /** HSA-539: the cite form's "Add the citation", in the sources' blue. */
+  source: `${BUTTON_BASE} border-source bg-source text-white hover:border-ink hover:bg-ink`,
 } as const;
+
+/**
+ * A support chip of the cite form ("A source", "A recording", "Someone told us", HSA-539): a 40 px
+ * pill around a hidden radio button. Picked, it is filled in the sources' blue.
+ */
+export const SUPPORT_CHIP_CLASS =
+  "inline-flex min-h-10 cursor-pointer items-center rounded-full border border-source/40 bg-paper px-3.5 text-small font-semibold text-source transition-colors hover:border-source has-checked:border-source has-checked:bg-source has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink";
 
 /**
  * A filter chip of an index (year, band, "Words not done"): a 40 px pill. Set, it is white with a
@@ -34,6 +43,13 @@ export const FILTER_CHIP_CLASS =
  */
 export const TOGGLE_CHIP_CLASS =
   "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-add-line bg-paper px-3 text-small text-muted transition-colors hover:border-ground-muted hover:text-ink aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-doubt-tint aria-pressed:text-doubt disabled:cursor-not-allowed disabled:opacity-60";
+
+/**
+ * A tab as a chip (HSA-541: the tabs of Changes and Settings): a 40 px pill on the sand. The open
+ * tab is white with a small lift, as a raised choice; the others are a dashed outline.
+ */
+export const TAB_CHIP_CLASS =
+  "inline-flex min-h-10 items-center rounded-full border border-dashed border-add-line px-3.5 text-small text-ground-muted no-underline transition-colors hover:border-ground-muted hover:text-ink aria-[current=page]:border-solid aria-[current=page]:border-transparent aria-[current=page]:bg-paper aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-lift";
 
 /** A chip in a card that opens a choice ("Complete ▾", "Sung by … ▾"): a 36 px pill with a solid edge. */
 export const CHOICE_CHIP_CLASS =
@@ -50,8 +66,12 @@ export const INNER_CARD_CLASS = "min-w-0 break-words rounded-inner-card border b
 /** The ground of a panel, under its inner cards. */
 export const PANEL_GROUND_CLASS = "bg-panel";
 
-/** The strip rounds its own top corners (the card's radius less its 1 px edge), as the card does not clip it. */
-const CARD_HEADING_BASE = "-mx-4 mb-3 rounded-t-[calc(var(--radius-inner-card)-1px)] px-4 py-2 text-small font-bold";
+/**
+ * The strip rounds its own top corners (the card's radius less its 1 px edge), as the card does not clip it.
+ * Muted words in the strip (a note, an uncited Cite) take the sand ground's muted ink: the grey
+ * muted ink has too little contrast on a tint (WCAG 1.4.3, under 4.5:1; HSA-542).
+ */
+const CARD_HEADING_BASE = "-mx-4 mb-3 rounded-t-[calc(var(--radius-inner-card)-1px)] px-4 py-2 text-small font-bold [&_.text-muted]:text-ground-muted";
 /** The heading strip of an inner card, one tint per kind (`KIND_ROLES` in `src/lib/colour-roles.ts`). */
 export const CARD_HEADING_CLASS = {
   played: `${CARD_HEADING_BASE} bg-kind-played-tint text-kind-played`,
@@ -119,12 +139,7 @@ export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-ink";
 /** The label column of a compact line: 120 px, beside the control from 640 px wide. */
 export const LINE_LABEL_CLASS = "flex min-h-8 items-center text-small font-semibold text-body";
 
-// The table is shared with the public pages (Markdown text): one definition, in the shared styles.
-// The admin card has the warm-cards look; the public card keeps its own.
-export { TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
-/** A box of the admin: a white card with a hairline edge and the soft shadow. */
-export const CARD_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-4 shadow-soft";
-/** A row of a list: the table style for narrow screens. */
+/** A box in a readout (a change, a show review): a white card with a hairline edge and the soft shadow. */
 export const ROW_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-3 shadow-soft";
 /** A link of the admin: ink, never gold (gold is for Save only). Under the pointer its line thickens. */
 export const LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";

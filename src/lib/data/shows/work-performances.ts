@@ -10,7 +10,7 @@ import { placeStates, type PerformanceSquares } from "@/lib/data/progress/rules"
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import { shortDate, timeLetter } from "@/lib/data/wording";
 import { ADMIN_SHOW_NAME_SELECT, JOIN } from "./review-queries";
-import { SHOWS_PER_PAGE, showIndexIds } from "./list";
+import { showIndexIds } from "./list";
 
 /**
  * One performance of a song in the admin (HSA-503, HSA-535): one segment of the work, with its
@@ -115,11 +115,11 @@ export async function workPerformances(workId: number, db: PrismaClient = getPri
   const showOf = new Map(shows.map((show) => [show.id, show]));
   const rowsOf = byShow(segments);
   const params = new URLSearchParams({ work: String(workId) });
-  return ids.flatMap((showId, position) => {
+  return ids.flatMap((showId) => {
     const show = showOf.get(showId);
     if (!show) return [];
     const letter = timeLetter(show.timeLabel);
-    const base = stepHref(`/admin/shows/${showId}`, "/admin/shows", params, position, SHOWS_PER_PAGE);
+    const base = stepHref(`/admin/shows/${showId}`, "/admin/shows", params);
     return (rowsOf.get(showId) ?? []).map((segment) => {
       const counts = countedIds.has(segment.id) && !countedShows.has(showId);
       if (counts) countedShows.add(showId);

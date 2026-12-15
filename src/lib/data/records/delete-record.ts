@@ -1,10 +1,12 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { MODEL, typeOfTable } from "@/lib/content-access";
 import { saveAndApply, type SaveResult } from "@/lib/data/changes/admin-save";
+import { derivedOf } from "@/lib/data/changes/derived";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
 import { NO_LOSSES, recordLosses, type RecordLosses } from "@/lib/data/compound/record-losses";
 import { deletesFromEditor, recordBlocks, recordDeleteName } from "@/lib/data/compound/record-uses";
+import { mainPlaceName } from "@/lib/data/labels/main-place-name";
 import { recordGoesWords, type BlockGroup } from "@/lib/data/wording/record-delete";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -81,16 +83,17 @@ export interface DeletedRecordLine {
  * change, as the review names it (`describeTarget`). A delete takes the names with the place; a
  * merge moves them to the place that stays (HSA-403): either way the item keeps the name as it was.
  */
-export function nameBefore(type: string, before: Record<string, unknown>, items: ReadonlyArray<{ tableName: string; before: unknown }>): string {
+export function nameBefore(type: string, before: Record<string, unknown>, items: ReadonlyArray<{ tableName: string; before: unknown }>, mainNameId: number | null = null): string {
   const kind = type === "Person" ? "person" : type.toLowerCase();
   const own = (before.title ?? before.name) as string | undefined;
   if (own) return `${kind} "${own}"`;
+  // A place reads by its main name as it was (item 194): its mark, else its latest name.
   const names = items
     .filter((i) => i.tableName === MODEL.models.PlaceName.table)
-    .map((i) => i.before as { name: string; position: number; placeId: number })
+    .map((i) => i.before as { id: number; name: string; position: number; placeId: number })
     .filter((name) => name.placeId === before.id);
-  const first = names.sort((a, b) => a.position - b.position)[0];
-  return first ? `${kind} "${first.name}"` : kind;
+  const main = mainPlaceName(names.sort((a, b) => a.position - b.position), mainNameId);
+  return main ? `${kind} "${main.name}"` : kind;
 }
 
 /**
@@ -132,5 +135,8 @@ export async function editorChangeRoot(type: string, changesetId: number, pick: 
   const deletes = change.items.filter((item) => item.action === "DELETE");
   const root = pick(deletes.filter((item) => item.tableName === MODEL.models[type].table));
   if (!root || !root.before) return null;
-  return { root, items: deletes, name: nameBefore(type, root.before as Record<string, unknown>, change.items), undone: change.status === "UNDONE" };
+  const before = root.before as Record<string, unknown>;
+  // A place deleted with its main name let go of the mark first; the delete kept it (`derived`).
+  const mark = typeof before.mainNameId === "number" ? before.mainNameId : (derivedOf(root.detail)?.mainNameId ?? null);
+  return { root, items: deletes, name: nameBefore(type, before, change.items, mark), undone: change.status === "UNDONE" };
 }

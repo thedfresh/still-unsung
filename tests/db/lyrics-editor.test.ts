@@ -11,6 +11,7 @@ import { changeProblems, lyricsChanges, lyricsEdits } from "@/lib/lyrics/draft-c
 import { addPassage, insertPlace, joinPlaces, movePlaceTo, passageDeleteRefusal, patchPassage, patchPlace, removePassage, removePlace, splitPlace } from "@/lib/lyrics/draft-places";
 import { addNewPassageTo, addVariantPassage, declareVariant, patchVariant, patchVariantPassage, removeVariant, removeVariantPassage, variantDeleteRefusal, variantMoveLock } from "@/lib/lyrics/draft-variants";
 import { relabelEdits } from "@/lib/data/compound/lyrics";
+import { countedChanges, movedInDraft } from "@/lib/order/row-changes";
 import { getShowEditData } from "@/lib/data/shows/edit";
 import { draftVariantsOf, joinedChanges, withLyricsPart } from "@/lib/drafts/joined";
 import { draftOfData, editsOf } from "@/lib/shows/draft";
@@ -75,6 +76,27 @@ const withVersion = (name: string, patch: Parameters<typeof patchVersion>[2] = {
   const next = patchVersion(made.doc, made.key, { name, ...patch });
   return standard ? setDisplay(next, made.key) : next;
 };
+
+describe("the lyric page's \"Where it varied\" links (HSA-541)", () => {
+  it("open a rendition on the song's own row on the song's page, and one on another song's row on its show", async () => {
+    const passageId = (await db.entity.create({ data: { kind: "PASSAGE" } })).id;
+    await db.passage.create({ data: { id: passageId, workId, label: "verse 1" } });
+    // The seeded row is a play of Test Song; a second row in the same set is a medley that sings its verse.
+    await db.segment.update({ where: { id: segmentId }, data: { workId } });
+    const medley = (await db.entity.create({ data: { kind: "WORK" } })).id;
+    await db.work.create({ data: { id: medley, title: "Invented Medley", workKindId: (await db.workKind.findFirstOrThrow()).id } });
+    const { setId, showId } = await db.segment.findUniqueOrThrow({ where: { id: segmentId }, select: { setId: true, set: { select: { showId: true } } } }).then((row) => ({ setId: row.setId, showId: row.set.showId }));
+    const other = (await db.entity.create({ data: { kind: "SEGMENT" } })).id;
+    await db.segment.create({ data: { id: other, setId, sortKey: "b", workId: medley } });
+    for (const [segment, description] of [[segmentId, "own row"], [other, "medley row"]] as const) {
+      const id = (await db.entity.create({ data: { kind: "RENDITION" } })).id;
+      await db.rendition.create({ data: { id, segmentId: segment, passageId, description } });
+    }
+    const hrefs = Object.fromEntries((await read()).renditions.map((rendition) => [rendition.description, rendition.href]));
+    expect(hrefs["own row"]).toBe(`/admin/works/${workId}?play=${segmentId}`);
+    expect(hrefs["medley row"]).toBe(`/admin/shows/${showId}?row=seg-${other}`);
+  });
+});
 
 describe("the lyric page's draft", () => {
   it("makes a words version with every field and the standard choice, a tune version and a based-on entry; all show again after a reload", async () => {
@@ -302,6 +324,20 @@ describe("the lyric page's places and passages (HSA-370)", () => {
     expect((await read()).history[0].changesetId).toBe(moved);
     expect((await undoAsAdmin(admin, moved)).status).toBe("undone");
     expect(await placesNow()).toEqual(["place 1", "place 2", "place 3", "place 4", "place 5"]);
+    expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
+  });
+
+  it("saves a new passage order from one ↑ through the shared save: the save bar counts one change (HSA-540)", async () => {
+    const data = await songWithPlaces();
+    const key = `ver-${data.versions[0].id}`;
+    const chorus = `place-${data.versions[0].places[1].id}`;
+    const base = draftOfLyrics(data);
+    // ↑ on the chorus: it moves from the second place to the first. The verses keep their order, so no label changes.
+    const work = movePlaceTo(base, key, chorus, 0);
+    const changes = lyricsChanges(base, work, { evidenceKinds: data.evidenceKinds, referenceKinds: data.referenceKinds });
+    expect(countedChanges(changes, movedInDraft(base, work).keys()).count).toBe(1);
+    await saveLyrics(() => work);
+    expect(await placesNow()).toEqual(["place 2", "place 1", "place 3", "place 4", "place 5"]);
     expect(await labelsNow()).toEqual(["verse 1", "chorus", "verse 2", "verse 3"]);
   });
 

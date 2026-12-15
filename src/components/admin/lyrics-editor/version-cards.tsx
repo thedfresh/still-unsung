@@ -1,7 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
-import { WholeCitePopover } from "@/components/admin/citations/cite-popover";
+import { useState } from "react";
+import { WholeCite as WholeCiteForm } from "@/components/admin/citations/cite-form";
 import { MarkWord } from "@/components/admin/drafts/marks";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { RecordFooter } from "@/components/admin/record-panel/record-footer";
@@ -9,6 +9,7 @@ import { HowSure } from "@/components/admin/ui/fact-line";
 import { Line, LineHint, Segmented } from "@/components/admin/ui/compact";
 import { TextLink } from "@/components/admin/ui/components";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
+import { Card } from "@/components/admin/ui/record-shell";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import { CITED_FACTS } from "@/lib/citations/cite";
@@ -19,8 +20,7 @@ import { citeProps, versionRecordName, type VersionProps } from "./version-cite"
 import { BasedOn, ChangedBy, EvidenceKind, FirstKnownFrom, TextLine, WordsFrom } from "./version-facts";
 import type { PromoteTicking } from "./promote-ticks";
 import { VariantList, type VariantOpen } from "./variant-list";
-import { VersionPlaces } from "./version-places";
-import { Band } from "./lyric-controls";
+import { VersionWords } from "./version-places";
 
 /** The version's ⋯: cite the whole version, and delete it. Delete waits, with its reason, while a row, place or variant uses it. */
 function VersionMenu(props: VersionProps & { onCite: () => void }) {
@@ -39,10 +39,9 @@ function VersionMenu(props: VersionProps & { onCite: () => void }) {
   );
 }
 
-/** The cite form of the whole version, from its ⋯, under its heading. */
+/** The cite form of the whole version, from its ⋯, in place of the version's bands. */
 function WholeCite({ props, onClose }: { props: VersionProps; onClose: () => void }) {
-  const cite = citeProps(props);
-  return <WholeCitePopover {...cite} aspects={CITED_FACTS.version} title={`Citations of ${cite.name}`} onClose={onClose} />;
+  return <WholeCiteForm {...citeProps(props)} aspects={CITED_FACTS.version} onClose={onClose} />;
 }
 
 /** A stored version deleted in the draft: one strip with Undo. */
@@ -78,85 +77,101 @@ function CarriedBy({ data, version }: VersionProps) {
   );
 }
 
+type FactProps = VersionProps & { set: (patch: Partial<VersionFields>) => void };
+
+/** The "Version" card: the name, the setlist name, what it is of and the date; its ⋯ cites or deletes the version. */
+function VersionFactsCard({ onCite, ...facts }: FactProps & { onCite: () => void }) {
+  const { version, marks, set } = facts;
+  const preview = dateBoxPreview(version);
+  return (
+    <Card
+      id="version-facts"
+      title="Version"
+      note={
+        <span className="flex flex-wrap items-center gap-2">
+          <MarkWord kind={marks.get(version.key)} />
+          <VersionMenu {...facts} onCite={onCite} />
+        </span>
+      }
+    >
+      <TextLine label="Name" required value={version.name} onChange={(v) => set({ name: v })} hint={version.name.trim() === "" ? <LineHint>A version needs a name.</LineHint> : undefined} />
+      <TextLine label="Name on the setlist" value={version.displayName} placeholder="same as the name" onChange={(v) => set({ displayName: v })} />
+      <Segmented label="Of the" options={VERSION_OF_OPTIONS} value={version.versionOf} onChange={(v) => set({ versionOf: v as VersionFields["versionOf"] })} />
+      <TextLine
+        label="Date"
+        value={version.date}
+        placeholder="e.g. 1977"
+        onChange={(date) => set({ date })}
+        after={<HowSure fact="the date" value={version.dateCertainty} onChange={(v) => set({ dateCertainty: v })} />}
+        hint={version.date.trim() === "" ? undefined : <LineHint>{"error" in preview ? preview.error : `Reads: ${preview.text}`}</LineHint>}
+      />
+      <TextLine label="How the source words the date" value={version.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
+    </Card>
+  );
+}
+
+/** The "Where it is from" card: who it is first known from, who changed it, the kind of evidence, and what it is based on. */
+function WhereFromCard(facts: FactProps) {
+  return (
+    <Card id="version-where-from" title="Where it is from">
+      <FirstKnownFrom {...facts} />
+      <ChangedBy {...facts} />
+      <EvidenceKind {...facts} />
+      <BasedOn {...facts} />
+    </Card>
+  );
+}
+
+/** The "Wording" card of a words version: where the words come from, the two marks, and the sources that carry it. */
+function WordingCard(facts: FactProps) {
+  const { version, set } = facts;
+  return (
+    <Card id="version-wording" title="Wording">
+      <WordsFrom {...facts} />
+      <span className="flex flex-wrap gap-x-4">
+        <label className={COMPACT_CHOICE_CLASS}>
+          <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={version.wordingReviewed} onChange={(e) => set({ wordingReviewed: e.target.checked })} />
+          Wording reviewed
+        </label>
+        <label className={COMPACT_CHOICE_CLASS}>
+          <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={version.wordingPublic} onChange={(e) => set({ wordingPublic: e.target.checked })} />
+          Wording public: readers see the words
+        </label>
+      </span>
+      <CarriedBy {...facts} />
+    </Card>
+  );
+}
+
 /**
- * The opened version, in the centre of the lyric page (HSA-369): its facts in bands, each with its
- * cite mark, then its record panel and footer. Every change goes into the page's draft.
+ * The selected version in the panel (HSA-540), as open cards: its facts, where it is from and its
+ * wording (sand), the words of its passages and its variants (teal), then its notes, mentions and
+ * changes. Every change goes into the page's draft. The whole-version cite form takes the panel.
  */
-export function VersionBand({ variantOpen, promote, ...props }: VersionProps & { variantOpen: VariantOpen; promote?: PromoteTicking }) {
+export function VersionCards({ variantOpen, promote, ...props }: VersionProps & { variantOpen: VariantOpen; promote?: PromoteTicking }) {
   const { data, draft, version, marks, locked } = props;
   const [citing, setCiting] = useState(false);
-  const headingId = useId();
   if (version.removed) return <DeletedVersion {...props} />;
   const set = (patch: Partial<VersionFields>) => draft.update((d) => patchVersion(d, version.key, patch));
   const facts = { ...props, set };
   const name = versionRecordName(version);
-  const preview = dateBoxPreview(version);
+  const words = version.versionOf === "WORDS";
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-card border-2 border-gold-darker p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id={headingId} className="text-lg font-semibold">
-          {versionName(version)}
-        </h2>
-        <MarkWord kind={marks.get(version.key)} />
-        <VersionMenu {...props} onCite={() => setCiting(true)} />
-      </div>
+    <>
       {citing ? <WholeCite props={props} onClose={() => setCiting(false)} /> : null}
-
-      <Band label="Version">
-        <TextLine label="Name" required value={version.name} onChange={(v) => set({ name: v })} hint={version.name.trim() === "" ? <LineHint>A version needs a name.</LineHint> : undefined} />
-        <TextLine label="Name on the setlist" value={version.displayName} placeholder="same as the name" onChange={(v) => set({ displayName: v })} />
-        <Segmented label="Of the" options={VERSION_OF_OPTIONS} value={version.versionOf} onChange={(v) => set({ versionOf: v as VersionFields["versionOf"] })} />
-        <TextLine
-          label="Date"
-          value={version.date}
-          placeholder="e.g. 1977"
-          onChange={(date) => set({ date })}
-          after={<HowSure fact="the date" value={version.dateCertainty} onChange={(v) => set({ dateCertainty: v })} />}
-          hint={version.date.trim() === "" ? undefined : <LineHint>{"error" in preview ? preview.error : `Reads: ${preview.text}`}</LineHint>}
-        />
-        <TextLine label="Date as written" value={version.dateAsWritten} onChange={(dateAsWritten) => set({ dateAsWritten })} />
-      </Band>
-
-      <Band label="Where from">
-        <FirstKnownFrom {...facts} />
-        <ChangedBy {...facts} />
-        <EvidenceKind {...facts} />
-        <BasedOn {...props} />
-      </Band>
-
-      {version.versionOf === "WORDS" ? (
-        <Band label="Wording">
-          <WordsFrom {...facts} />
-          <span className="flex flex-wrap gap-x-4">
-            <label className={COMPACT_CHOICE_CLASS}>
-              <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={version.wordingReviewed} onChange={(e) => set({ wordingReviewed: e.target.checked })} />
-              Wording reviewed
-            </label>
-            <label className={COMPACT_CHOICE_CLASS}>
-              <input type="checkbox" className={COMPACT_CHOICE_INPUT_CLASS} checked={version.wordingPublic} onChange={(e) => set({ wordingPublic: e.target.checked })} />
-              Wording public: readers see the words
-            </label>
-          </span>
-          <CarriedBy {...props} />
-        </Band>
-      ) : null}
-
-      {version.versionOf === "WORDS" ? (
-        <Band label="Places">
-          <VersionPlaces {...props} />
-        </Band>
-      ) : null}
-
-      {version.versionOf === "WORDS" ? (
-        <Band label="Variants of this version">
+      <VersionFactsCard {...facts} onCite={() => setCiting(true)} />
+      <WhereFromCard {...facts} />
+      {words ? <WordingCard {...facts} /> : null}
+      {words ? <VersionWords {...props} /> : null}
+      {words ? (
+        <Card id="version-variants" title="Variants of this version" kind="words" wide>
           <VariantList {...props} open={variantOpen} promote={promote} />
-        </Band>
+        </Card>
       ) : null}
-
-      <Band label="Notes, mentions and changes">
+      <Card id="version-notes" title="Notes, mentions and changes" kind="notes" wide>
         <LyricRecordPanel data={data} draft={draft} recordKey={version.key} name={name} changesHeading="Changes to this version" marks={marks} locked={locked} />
         <RecordFooter name={name} value={version} pending={locked} onChange={(patch) => set(patch)} />
-      </Band>
-    </section>
+      </Card>
+    </>
   );
 }

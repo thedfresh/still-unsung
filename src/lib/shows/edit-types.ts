@@ -293,6 +293,8 @@ export interface EditPlace {
   label: string;
   /** The place's names, in position order. */
   names: EditChoice[];
+  /** The name the curator marked as the main name (item 194); null for none: the latest is the main name. */
+  mainNameId: number | null;
 }
 
 /** The show's own facts that the editor sets beside the date, place and band (S8). */

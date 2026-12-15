@@ -2,6 +2,8 @@ import { z } from "zod";
 import { BAND_GROUPS, type BandGroup } from "@/lib/band-group";
 import type { WordsProgress } from "@/lib/data/progress/rules";
 import type { IndexTag } from "@/lib/data/wording/review";
+import type { EntityGridFacts } from "@/lib/entity-grid";
+import { GRID_SORT_SCHEMA } from "@/lib/lists/grid";
 import { PERSON_ROLES, type PersonRole } from "@/lib/people/roles";
 import type { NewRecordKindName } from "@/lib/records/new-record";
 
@@ -40,23 +42,13 @@ export function entityKindOf(text: string): EntityKind | null {
 export const SORTS = ["name", "name-desc", "recent", "shows"] as const;
 export type EntitySort = (typeof SORTS)[number];
 
-export const SORT_LABEL: Record<EntitySort, string> = {
-  name: "Name, A to Z",
-  "name-desc": "Name, Z to A",
-  recent: "Recently changed",
-  shows: "Most shows",
-};
-
-/** The sorts a list offers: "Most shows" only on Places (HSA-435). */
-export function sortsOf(kind: EntityKind): EntitySort[] {
-  return SORTS.filter((sort) => sort !== "shows" || kind === "places");
-}
-
-/** The query string of a list page: a search text, a sort and a page number. Bad values fall back. */
+/**
+ * The query string of a list page. Bad values fall back. The browser filters and sorts the whole
+ * list (HSA-548, `entityGrid`); the server reads only `type`, to send the kind chip's choices.
+ */
 export const entityListParamsSchema = z.object({
   q: z.string().trim().max(100).catch(""),
-  sort: z.enum(SORTS).catch("name"),
-  page: z.coerce.number().int().min(1).max(100_000).catch(1),
+  ...GRID_SORT_SCHEMA,
   /**
    * Places: a place kind ("venue", "city"…), "all" or "none" (no kind); empty is the default.
    * Sources: a source kind, or "none"; empty is every kind (HSA-532).
@@ -173,9 +165,7 @@ export function kindChoiceFromAddress(kind: "places" | "sources", type: string):
   return { options: [{ value: type, label }], value: type, defaultValue: kind === "places" ? DEFAULT_PLACE_TYPE : "" };
 }
 
-export const ENTITIES_PER_PAGE = 50;
-
-/** One row of the list pane, as the browser gets it: no dates, only what the row shows. */
+/** One row of the list pane, as the browser gets it: what the row shows, and what the grid reads. */
 export interface ListPaneRow {
   id: number;
   name: string;
@@ -188,14 +178,14 @@ export interface ListPaneRow {
   song?: SongFacts;
   /** People, bands, places and sources: their own columns. */
   facts?: RecordFacts;
+  /** What the grid's chips, search and sort read (HSA-548). */
+  grid: EntityGridFacts;
 }
 
-/** One page of a catalogue list for the list pane (HSA-435). */
+/** Every record of a catalogue list for the list pane (HSA-435, HSA-548). */
 export interface ListPaneData {
   rows: ListPaneRow[];
   total: number;
-  page: number;
-  pageCount: number;
   /** Places and sources: the kind chip's choices and the choice in force. */
   types: { options: Array<{ value: string; label: string }>; value: string; defaultValue: string } | null;
   /** The line after a delete from an editor, for the top of the pane (HSA-402). */

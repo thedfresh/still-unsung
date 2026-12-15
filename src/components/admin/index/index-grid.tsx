@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ADMIN_CARD_CLASS, SELECTED_ROW_CLASS } from "@/components/admin/ui/styles";
+import type { SortDir } from "@/lib/lists/instant";
 
 /**
  * The grid of an admin index (HSA-530): one white card, the column names on a pale strip, then one
@@ -42,16 +43,53 @@ export const ROW_ABOVE_CLASS = "relative z-10";
 const LINE_CLASS = "grid items-center gap-x-4 px-5";
 const cellClass = (column: GridColumn) => `min-w-0 ${column.numeric ? "text-right tabular-nums" : ""}`;
 
-/** The grid of an index: the header strip and a row for each record. `current` is the row last opened. */
-export function IndexGrid({ label, columns, rows, current }: { label: string; columns: readonly GridColumn[]; rows: readonly GridRow[]; current: number | null }) {
+/** The sort of a grid (HSA-548): the column in force and its direction, the columns that sort, and a tap on a heading. */
+export interface GridSortControl {
+  key: string;
+  dir: SortDir;
+  keys: readonly string[];
+  onSort: (key: string) => void;
+}
+
+/** A column's heading: with a sort, a button that sorts the grid by the column, with an arrow on the column in force. */
+function HeaderCell({ column, sort }: { column: GridColumn; sort: GridSortControl | undefined }) {
+  if (!sort || !sort.keys.includes(column.key)) {
+    return (
+      <span role="columnheader" className={cellClass(column)}>
+        {column.label}
+      </span>
+    );
+  }
+  const on = sort.key === column.key;
+  return (
+    <span role="columnheader" aria-sort={on ? (sort.dir === "asc" ? "ascending" : "descending") : "none"} className={cellClass(column)}>
+      <button
+        type="button"
+        onClick={() => sort.onSort(column.key)}
+        className={`inline-flex min-h-10 max-w-full items-center gap-1 text-left font-semibold hover:text-ink focus-visible:outline-2 focus-visible:outline-ink ${column.numeric ? "flex-row-reverse" : ""} ${on ? "text-ink" : ""}`}
+      >
+        <span className="truncate">{column.label}</span>
+        <span aria-hidden="true" className="w-3 shrink-0 text-center">
+          {on ? (sort.dir === "desc" ? "↓" : "↑") : ""}
+        </span>
+      </button>
+    </span>
+  );
+}
+
+/**
+ * The grid of an index: the header strip and a row for each record. `current` is the row last
+ * opened. With `sort`, each heading of `sort.keys` sorts the grid (HSA-548).
+ */
+export function IndexGrid({ label, columns, rows, current, sort }: { label: string; columns: readonly GridColumn[]; rows: readonly GridRow[]; current: number | null; sort?: GridSortControl }) {
   const style = { gridTemplateColumns: gridTemplate(columns) };
   return (
-    <div role="table" aria-label={label} aria-rowcount={rows.length + 1} className={ADMIN_CARD_CLASS}>
+    // `shrink-0`: the card clips (`overflow-hidden`), so as a flex item it could shrink to the space left
+    // and cut off its own rows, and the index around it would never scroll (the iPad showed 10 of 50).
+    <div role="table" aria-label={label} aria-rowcount={rows.length + 1} className={`${ADMIN_CARD_CLASS} shrink-0`}>
       <div role="row" style={style} className={`${LINE_CLASS} h-10 border-b border-hairline bg-index-head text-small font-semibold text-ground-muted`}>
         {columns.map((column) => (
-          <span key={column.key} role="columnheader" className={cellClass(column)}>
-            {column.label}
-          </span>
+          <HeaderCell key={column.key} column={column} sort={sort} />
         ))}
       </div>
       {rows.map((row) => {
@@ -63,7 +101,8 @@ export function IndexGrid({ label, columns, rows, current }: { label: string; co
             role="row"
             data-current={isCurrent || undefined}
             style={style}
-            className={`${LINE_CLASS} relative h-11 border-b border-hairline last:border-b-0 ${row.theme ?? ""} ${isCurrent ? SELECTED_ROW_CLASS : "hover:bg-panel"}`}
+            // A row out of view skips its layout and paint (`content-visibility`): a grid of thousands of rows stays quick (HSA-548).
+            className={`${LINE_CLASS} relative h-11 border-b border-hairline [contain-intrinsic-size:auto_44px] [content-visibility:auto] last:border-b-0 ${row.theme ?? ""} ${isCurrent ? SELECTED_ROW_CLASS : "hover:bg-panel"}`}
           >
             {columns.map((column) => (
               <span key={column.key} role="cell" className={cellClass(column)}>
@@ -100,5 +139,23 @@ export function ProgressCell({ done, of, label }: { done: number; of: number; la
         {done} of {of}
       </span>
     </span>
+  );
+}
+
+/**
+ * The scroll of an index grid (HSA-548). At 900 px and wider the index page stays still: the grid
+ * takes the room left under the title, the search and the chips, and scrolls on its own, with its
+ * header row in view. The card clips with `overflow: clip`, not `hidden`: a card that hides its
+ * overflow is a scroll box of its own, and the header row would stick to it, not to this scroll.
+ * Under 900 px the whole page scrolls, as before.
+ */
+export const GRID_SCROLL_CLASS =
+  "split:min-h-0 split:flex-1 split:overflow-y-auto split:overscroll-contain split:rounded-admin-card split:[&>[role=table]]:overflow-clip split:[&>[role=table]>[role=row]:first-child]:sticky split:[&>[role=table]>[role=row]:first-child]:top-0 split:[&>[role=table]>[role=row]:first-child]:z-20";
+
+export function GridScroll({ children }: { children: ReactNode }) {
+  return (
+    <div data-grid-scroll className={GRID_SCROLL_CLASS}>
+      {children}
+    </div>
   );
 }

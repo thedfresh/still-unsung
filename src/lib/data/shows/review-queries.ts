@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { MAIN_NAME_NAMES, MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
 import { PANEL_ENTITY_SELECT } from "@/lib/data/visibility/filters";
 
 /**
@@ -12,11 +13,8 @@ const NAME = { select: { name: true } } as const;
 const TITLE = { select: { title: true } } as const;
 export const DATE_SELECT = { dateYear: true, dateMonth: true, dateDay: true, dateAsWritten: true } as const;
 
-const FIRST_PLACE_NAME = { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } as const;
-/** The latest name of a place (highest position): the name a show takes when it carries none (item 81). */
-export const LATEST_PLACE_NAME = { names: { orderBy: { position: "desc" }, take: 1, select: { name: true } } } as const;
-/** What `adminShowName` of the labels module reads from a show. */
-export const ADMIN_SHOW_NAME_SELECT = { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { select: LATEST_PLACE_NAME } } as const;
+/** What `adminShowName` of the labels module reads from a show: the place's main name (`MAIN_PLACE_NAME`) is the name a show takes when it carries none. */
+export const ADMIN_SHOW_NAME_SELECT = { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { select: MAIN_PLACE_NAME } } as const;
 
 const PERSON_WITH_INSTRUMENTS = {
   person: NAME,
@@ -28,7 +26,7 @@ export function loadShow(db: PrismaClient, id: number) {
     ...JOIN,
     where: { id },
     include: {
-      place: { include: LATEST_PLACE_NAME },
+      place: { include: MAIN_NAME_NAMES },
       placeName: NAME,
       band: NAME,
       showType: NAME,
@@ -82,7 +80,7 @@ const SEGMENT_ROW = { select: { segmentId: true, segment: { select: { summary: t
 export const NAMING_SELECT = {
   id: true,
   kind: true,
-  show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } },
+  show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: MAIN_NAME_NAMES } } },
   set: { select: { position: true, showId: true, show: { select: DATE_SELECT } } },
   segment: {
     select: { summary: true, work: TITLE, set: { select: { showId: true, show: { select: DATE_SELECT } } } },
@@ -90,7 +88,7 @@ export const NAMING_SELECT = {
   work: TITLE,
   person: NAME,
   band: NAME,
-  place: { include: FIRST_PLACE_NAME },
+  place: { include: MAIN_NAME_NAMES },
   placeName: { select: { name: true, placeId: true } },
   period: { select: { name: true, bandId: true } },
   // A version, variant or passage links to its work's lyric page: it reads the work's ID.
@@ -116,7 +114,7 @@ export const NAMING_SELECT = {
   segmentVariant: SEGMENT_ROW,
   rendition: SEGMENT_ROW,
   appearance: SEGMENT_ROW,
-  billEntry: { select: { showId: true, show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: LATEST_PLACE_NAME } } } } },
+  billEntry: { select: { showId: true, show: { select: { ...DATE_SELECT, placeNameId: true, placeName: NAME, place: { include: MAIN_NAME_NAMES } } } } },
 } as const;
 
 /** What `describeTarget` (review-map.ts) reads of any record to name it. The hot paths use this narrow select; a mention then reads "Reference #id". */

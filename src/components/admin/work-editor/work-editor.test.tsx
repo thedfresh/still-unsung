@@ -103,6 +103,31 @@ describe("the header of a work", () => {
     expect(kindLine()).toBe("Song · by Robert Hunter");
   });
 
+  it("names each credit, singer, source and other name by what it is, never by its number (HSA-538)", () => {
+    const credit = (id: number, personLabel: string, roleId: number) => ({ key: `c${id}`, id, rev: 1, removed: false, personId: id, personLabel, roleId, versionId: null, passageId: null, kind: "AS_CREDITED", certainty: "CONFIRMED" });
+    show({
+      creditRoles: [
+        { id: 1, label: "Lyrics" },
+        { id: 2, label: "Music" },
+      ],
+      draft: {
+        ...data().draft,
+        names: [{ text: "Invented Other Title", mark: "search" }],
+        credits: [credit(1, "Robert Hunter", 1), credit(2, "Robert Hunter", 1), credit(3, "Jerry Garcia", 2)],
+        singers: [{ key: "s1", id: 7, rev: 1, removed: false, personId: 3, personLabel: "Jerry Garcia" }],
+        appearances: [{ key: "a1", id: 4, rev: 1, removed: false, sourceId: 11, sourceLabel: "Invented Album", sourceKind: "album", versionId: null, place: "Track 3" }],
+      },
+    });
+    expect(screen.getByRole("combobox", { name: "Role of Jerry Garcia (music)" })).toBeTruthy();
+    // Two credits that read alike get a word that tells them apart.
+    expect(screen.getByRole("combobox", { name: "Role of Robert Hunter (lyrics) no. 1" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Role of Robert Hunter (lyrics) no. 2" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "More for Jerry Garcia" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: /^Where in Invented Album/ }) as HTMLInputElement).value).toBe("Track 3");
+    expect((screen.getByRole("textbox", { name: 'Spelling of the name "Invented Other Title"' }) as HTMLInputElement).value).toBe("Invented Other Title");
+    expect(screen.getByRole("combobox", { name: 'Use of the name "Invented Other Title"' })).toBeTruthy();
+  });
+
   it("says Private for a work readers do not see, and counts shows in the plural", () => {
     show({ playedAt: { shows: 0, first: null, last: null }, publicHref: null, draft: { ...data().draft, fields: { ...data().draft.fields, publicMark: false } } });
     expect(summary()).toBe("Private · Played at 0 shows");
@@ -213,7 +238,7 @@ describe("every performance of a song, with its segment panel beside the list (H
     // The segment panel's cards, on the performance's row, with no second header.
     expect([...document.querySelectorAll("#segment-panel [data-card] h2")].map((heading) => heading.textContent)).toEqual(["How it was played", "Words sung", "Notes", "Sources · 0"]);
     expect(document.getElementById("segment-panel-title")).toBeNull();
-    expect(await screen.findByRole("button", { name: "Verse 1, place 1 of 3: Not sung" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Verse 1: Not sung" })).toBeTruthy();
     // The About row takes the song back, with the index's params.
     expect(screen.getByRole("link", { name: /About this song/ }).getAttribute("href")).toBe("/admin/works/12?q=invented");
     expect(screen.getByRole("link", { name: "Earlier performance: 1978-03-05 · Invented Hall 5" }).getAttribute("href")).toBe(href(105));
@@ -226,11 +251,21 @@ describe("every performance of a song, with its segment panel beside the list (H
     expect(screen.getByRole("link", { name: /^Earlier performance: 1978-03-06 ·/ }).getAttribute("href")).toBe(href(30));
   });
 
+  it("closes an open cite form when Later steps to the song's other row of the same show, and adds nothing (HSA-539)", () => {
+    const view = render(page(30));
+    fireEvent.click(within(document.getElementById("segment-sources")!.closest<HTMLElement>("[data-card]")!).getByRole("button", { name: /^Cite / }));
+    expect(document.querySelector("[data-cite-panel]")).not.toBeNull();
+    view.rerender(page(32));
+    expect(screen.getByText("Performance 7 of 9 · Comfort")).toBeTruthy();
+    expect(document.querySelector("[data-cite-panel]")).toBeNull();
+    expect(countLine()).toBe("No unsaved changes");
+  });
+
   it("puts a change made in the panel into the show's draft, counted in the panel's save bar", async () => {
     render(page(30));
     expect(countLine()).toBe("No unsaved changes");
-    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
-    expect(screen.getByRole("button", { name: "Chorus, place 2 of 3: Sung" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus: Not sung" }));
+    expect(screen.getByRole("button", { name: "Chorus: Sung" })).toBeTruthy();
     expect(countLine()).toBe("1 unsaved change");
   });
 
@@ -241,7 +276,7 @@ describe("every performance of a song, with its segment panel beside the list (H
     expect(rows()[2].querySelector("[data-unsaved]")?.getAttribute("title")).toBe("Unsaved changes in this show");
     expect(rows()[2].textContent).toContain("Unsaved changes in this show.");
     // A change in show 1's panel marks both of the song's rows at show 1 at once.
-    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus: Not sung" }));
     expect(marked()).toEqual([2, 5, 6]);
   });
 
@@ -269,7 +304,7 @@ describe("every performance of a song, with its segment panel beside the list (H
   it("draws the open row's squares from the show's draft, so they match the switches before a save", async () => {
     render(page(30));
     expect(squaresOf(5)).toEqual(["notSung", "notSung", "notSung"]);
-    fireEvent.click(await screen.findByRole("button", { name: "Chorus, place 2 of 3: Not sung" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Chorus: Not sung" }));
     expect(squaresOf(5)).toEqual(["notSung", "sung", "notSung"]);
     // The song's other row at the same show keeps its own squares.
     expect(squaresOf(6)).toEqual(["notSung", "notSung", "notSung"]);

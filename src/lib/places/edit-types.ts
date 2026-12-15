@@ -11,7 +11,7 @@ export interface PlaceFields extends PanelFields, SlugFields {
   placeKindId: string;
 }
 
-/** One name of the place (item 81). The highest position is the latest name. */
+/** One name of the place (item 81). The highest position is the latest name; the main name is the draft's `mainNameId`, else the latest (item 194). */
 export interface PlaceNameRow extends Stored {
   name: string;
   position: number;
@@ -23,7 +23,7 @@ export interface PlaceNameRow extends Stored {
 /** What the shows say about one stored name. Derived from the shows, never typed. */
 export interface PlaceNameUse {
   nameId: number;
-  /** Every show that has the name. For the latest name it includes the shows with no name of their own (`nameUse`). */
+  /** Every show that has the name. For the main name it includes the shows with no name of their own (`nameUse`). */
   shows: number;
   /** Of `shows`, the ones with no name of their own. */
   unnamed: number;
@@ -42,12 +42,14 @@ export interface PlaceDraft extends PanelDraft {
   parentLabel: string;
   /** The names in order, oldest first. */
   names: PlaceNameRow[];
+  /** The stored name the curator marked as the main name (item 194); null for no mark: the latest name is the main name. */
+  mainNameId: number | null;
 }
 
 export interface PlaceEditData extends PanelData, FrameData {
   id: number;
   rev: number;
-  /** The latest name, for the page heading. */
+  /** The main name, for the page heading. */
   name: string;
   draft: PlaceDraft;
   kindChoices: Choice[];
@@ -55,8 +57,10 @@ export interface PlaceEditData extends PanelData, FrameData {
   chain: string[];
   /** The places directly inside this one, with their kind. Read-only. */
   inside: string[];
-  /** How many shows each stored name carries, and their first and last year (a show with no name of its own counts under the latest name). Read-only. */
+  /** How many shows each stored name carries, and their first and last year (a show with no name of its own counts under the main name). Read-only. */
   namesUsed: PlaceNameUse[];
+  /** The stored names that readers do not see: the site shows the main name of the others (HSA-541). Read-only. */
+  privateNameIds: number[];
   /** The shows at the place and inside it, and the address of their list. Read-only. */
   showCount: number;
   showsHref: string;

@@ -46,7 +46,8 @@ const KINDS: Kind[] = [
   },
   { type: "Person", name: 'person "Invented Player"', build: (h) => richPerson(h), goes: ["1 instrument", "1 citation", "1 mention", "1 outside ID", "1 note"], losses: (h) => ({ links: [], wikilinks: noteLink(h) }), emptied: ["personInstruments", "references", "externalIds"] },
   { type: "Band", name: 'band "Invented Band"', build: richBand, goes: ["1 period", "1 member entry", "1 instrument", "3 citations", "3 outside IDs", "3 notes"], losses: (h) => ({ links: [], wikilinks: noteLink(h) }), emptied: ["bands", "lineup", "lineupInstruments", "periods", "externalIds"] },
-  { type: "Place", name: 'place "Invented Hall"', build: richPlace, goes: ["2 names", "2 citations", "2 outside IDs", "2 notes"], losses: (h) => ({ links: [], wikilinks: noteLink(h) }), emptied: ["places", "placeNames", "externalIds"] },
+  // A place reads by its main name (item 194): with no mark, its latest name.
+  { type: "Place", name: 'place "Invented Arena"', build: richPlace, goes: ["2 names", "2 citations", "2 outside IDs", "2 notes"], losses: (h) => ({ links: [], wikilinks: noteLink(h) }), emptied: ["places", "placeNames", "externalIds"] },
   {
     type: "Source",
     name: 'source "Invented Tape List"',

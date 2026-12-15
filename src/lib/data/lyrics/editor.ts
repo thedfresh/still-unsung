@@ -7,6 +7,7 @@ import { shortDate } from "@/lib/data/wording/dates";
 import { recordingName } from "@/lib/data/wording/review";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { getPrisma } from "@/lib/db";
+import { performanceHref } from "@/lib/admin-index";
 import { publicHref } from "@/lib/record-links";
 import { showRowHref } from "@/lib/drafts/joined";
 import { passageKey, placeKey, variantKey, versionKey, type FirstKnown, type LyricsEditData, type StoredVariant, type StoredVersion, type WordsFrom } from "@/lib/lyrics/draft";
@@ -201,7 +202,15 @@ export async function getLyricsEditData(workId: number, db: PrismaClient = getPr
       },
     })),
     variants,
-    renditions: lyrics.renditions.map((rendition) => ({ id: rendition.id, line: rendition.row.line, href: rowHref(rendition.row), description: rendition.description ?? "" })),
+    // A rendition on one of the song's own rows opens its segment panel on the song's page (HSA-540),
+    // among the song's performances. On another song's row (a medley that sings one of its passages),
+    // the song's page has no panel for it: the link opens the row on its show (HSA-541).
+    renditions: lyrics.renditions.map((rendition) => ({
+      id: rendition.id,
+      line: rendition.row.line,
+      href: rendition.ownRow ? performanceHref(`/admin/works/${workId}`, new URLSearchParams(), rendition.row.segmentId) : rowHref(rendition.row),
+      description: rendition.description ?? "",
+    })),
     panels: read.panels,
     referenceKinds: read.referenceKinds,
     evidenceKinds: choices(evidenceKinds),

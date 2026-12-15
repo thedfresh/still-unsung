@@ -29,8 +29,9 @@ test("opens a change from the log, and Undo asks in the modal, then undoes it", 
 
   // A link to one change finds its page; the list marks the open line.
   await page.goto(`/admin/changes?change=${id}`);
-  const list = page.getByRole("complementary", { name: "List" });
-  await expect(list.locator("li a[aria-current=page]")).toHaveCount(1);
+  // The log is an index grid under the open change's card (HSA-541): the open change's row is marked.
+  const list = page.getByRole("table", { name: "Log of changes" });
+  await expect(list.locator("[role=row][data-current]")).toHaveCount(1);
   await expect(page.getByRole("main")).toContainText("Evidence: own knowledge");
 
   await page.getByRole("button", { name: `Undo change ${id}` }).click();
@@ -38,6 +39,6 @@ test("opens a change from the log, and Undo asks in the modal, then undoes it", 
   // The log opens the undo, a change of its own, and says which change it undid.
   await expect(page).toHaveURL(new RegExp(`/admin/changes\\?change=(?!${id}$)\\d+$`));
   await expect(page.getByRole("main")).toContainText(`This change undid change ${id}.`);
-  // The first change now reads as undone, in the list beside it.
-  await expect(list.getByText("Undone.").first()).toBeVisible();
+  // The first change now reads as undone, in the log under the card.
+  await expect(list.locator(`#row-${id}`)).toContainText("Undone: ");
 });

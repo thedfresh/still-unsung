@@ -69,8 +69,10 @@ const lineWords = (line: ChangeLine): string => (line.before !== null && line.af
  */
 export function panelNotes(recordId: number, base: PanelDraft, draft: PanelDraft, words: PanelWords): string[] {
   const cited = (mention: PanelMention) => (mention.id === null ? 0 : (words.mentionCitations?.[mention.key] ?? 0));
+  // The changes of the mentions and the outside IDs, found by their rows' keys: a row's title is its name, not its kind (HSA-538).
+  const listed = new Set([...base.references, ...draft.references, ...base.externalIds, ...draft.externalIds].map((row) => row.key));
   return panelChanges(panelOf(recordId, base), panelOf(recordId, draft), "this record", words.kinds, undefined, cited, words.systems)
-    .filter((change) => /^(Mention|Outside ID) /.test(change.title) && !change.error)
+    .filter((change) => listed.has(change.key) && !change.error)
     .map((change) => `${change.title}: ${change.lines.map(lineWords).join("; ")}`);
 }
 

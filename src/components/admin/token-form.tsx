@@ -21,7 +21,6 @@ export function TokenForm({ action, agents }: Props) {
   if (agents.length === 0) return <p>Add a user with the AGENT role first. Only an agent user can have a token.</p>;
   return (
     <form action={formAction} className="flex flex-col gap-3">
-      <h2 className="text-lead font-semibold">Make a token</h2>
       <Field label="Agent user">
         <select name="userId" required className={INPUT_CLASS}>
           {agents.map((agent) => (

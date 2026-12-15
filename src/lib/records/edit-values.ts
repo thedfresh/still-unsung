@@ -93,7 +93,8 @@ export function dateParts(date: DateText, problems: string[], what: string) {
   const start = parsePartialDate(date.year, date.month, date.day);
   const end = parsePartialDate(date.endYear, date.endMonth, date.endDay);
   if (!start.ok) problems.push(`${what}: ${start.error}`);
-  if (!end.ok) problems.push(`End of ${what.toLowerCase()}: ${end.error}`);
+  // Only the first letter goes to lower case: a person's name in `what` keeps its capitals.
+  if (!end.ok) problems.push(`End of ${what.charAt(0).toLowerCase()}${what.slice(1)}: ${end.error}`);
   const none = { year: null, month: null, day: null };
   const [s, e] = [start.ok ? start.date : none, end.ok ? end.date : none];
   // A range whose end does not start after its whole start is refused by the save (rule 25), not

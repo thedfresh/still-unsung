@@ -87,17 +87,20 @@ export function valuesOfHand(hand: SourceInHand): CitationValues {
   };
 }
 
-/** The blue strip at the top of the frame, while a source is in hand. */
+/**
+ * The blue bar across the top of the frame while a source is in hand (HSA-539): 44 px, the
+ * source's name, what it does, and "Put it down". Its words wrap in a narrow window.
+ */
 export function SourceStrip() {
   const { hand, stop } = useSourceInHand();
   if (!hand) return null;
   return (
-    <div role="status" data-source-strip className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1 bg-source px-4 py-1 text-small text-white">
-      <span>
-        Citing: <strong className="font-semibold">{hand.title}</strong>
+    <div role="status" data-source-strip className="flex min-h-11 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-source px-5 py-1.5 text-small text-white">
+      <span className="min-w-0 break-words">
+        <strong className="font-bold">Source in hand:</strong> {hand.title} <span className="opacity-80">· every cite button uses it in one tap</span>
       </span>
-      <button type="button" className="rounded-control px-2 font-semibold underline underline-offset-2 hover:bg-white/15" onClick={stop}>
-        Stop citing it
+      <button type="button" className="ml-auto inline-flex min-h-8 items-center rounded-control border border-white/60 px-3 font-semibold hover:bg-white/15" onClick={stop}>
+        Put it down
       </button>
     </div>
   );

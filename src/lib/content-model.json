@@ -1426,6 +1426,13 @@
      "hasDefault": false,
      "fk": "Place"
     },
+    "mainNameId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "fk": "PlaceName"
+    },
     "slug": {
      "type": "String",
      "required": false,

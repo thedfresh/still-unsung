@@ -40,4 +40,18 @@ describe("AdminTopBar", () => {
     fireEvent.click(getByRole("button", { name: /^Settings and Changes/ }));
     expect(getByTestId("changes-badge-menu").textContent).toContain("3");
   });
+
+  it("clears its search box with the × inside it and with Escape, and keeps the focus in the box (HSA-548)", () => {
+    const { getByRole, queryByRole } = render(<AdminTopBar />);
+    const box = getByRole("combobox", { name: "Search the archive" }) as HTMLInputElement;
+    expect(queryByRole("button", { name: "Clear search" })).toBeNull();
+    fireEvent.change(box, { target: { value: "Invented" } });
+    fireEvent.click(getByRole("button", { name: "Clear search" }));
+    expect(box.value).toBe("");
+    expect(document.activeElement).toBe(box);
+    expect(queryByRole("button", { name: "Clear search" })).toBeNull();
+    fireEvent.change(box, { target: { value: "Invented" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(box.value).toBe("");
+  });
 });

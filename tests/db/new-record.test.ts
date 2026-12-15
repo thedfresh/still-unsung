@@ -3,7 +3,9 @@ import { recentChanges } from "@/lib/data/changes/recent";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { readListPane } from "@/lib/data/list-pane";
 import { createListRecord } from "@/lib/data/records/new-record";
+import { entityGrid } from "@/lib/entity-grid";
 import type { EntityKind } from "@/lib/entity-lists";
+import { gridStateOf, shownGridRows } from "@/lib/lists/grid";
 import { NEW_RECORD_PANEL_FIELDS } from "@/lib/data/visibility/filters";
 import { getPrisma } from "@/lib/db";
 import { NEW_RECORD_KINDS, newListRecordEdits, type NewRecordKindName } from "@/lib/records/new-record";
@@ -74,8 +76,10 @@ describe("a new record from its admin list page", () => {
       const lines = await recentChanges(1);
       expect(lines.map((line) => line.id)).toEqual([changesetId]);
       // The kind's list finds the new record by its name (HSA-472).
-      const found = await readListPane({ kind: LIST_OF[kind], q: `invented ${kind}`, sort: "name", page: 1, type: "all", deleted: null });
-      expect(found.rows.map((row) => row.id)).toContain(recordId);
+      const found = await readListPane({ kind: LIST_OF[kind], deleted: null });
+      const spec = entityGrid(LIST_OF[kind], "all");
+      const shown = shownGridRows(found.rows, gridStateOf(new URLSearchParams({ q: `invented ${kind}` }), spec), spec);
+      expect(shown.map((row) => row.id)).toContain(recordId);
       expect((await undoAsAdmin(admin, changesetId)).status).toBe("undone");
       expect(await COUNT[kind]()).toBe(before);
     }

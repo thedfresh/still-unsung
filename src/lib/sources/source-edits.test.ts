@@ -72,7 +72,7 @@ describe("buildSourceEdits", () => {
       d.contents[0].workId = null;
       d.contents.push({ key: "content-new-1", id: null, rev: 1, removed: false, workId: 41, workLabel: "Other", versionId: "x", versionLabel: "", place: "", position: "" });
     });
-    expect(built.problems).toEqual(["Enter the key.", "Enter the title.", "Content 1 needs a work.", "The version of content 2 must be a whole number."]);
+    expect(built.problems).toEqual(["Enter the key.", "Enter the title.", "Every content needs a work.", "The version of Other must be a whole number."]);
   });
 
   it("makes a new work first, once for one title, and points each content at it (HSA-515)", () => {

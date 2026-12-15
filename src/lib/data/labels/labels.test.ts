@@ -29,7 +29,7 @@ describe("placeLinesIn", () => {
     slug: name.toLowerCase().replaceAll(" ", "-"),
     shown,
     name: shown ? name : null,
-    latestName: name,
+    mainName: name,
   });
   const places = treeOf([
     place(1, null, "USA", "country"),

@@ -20,14 +20,14 @@ describe("recordIndexOf", () => {
 });
 
 describe("indexParams", () => {
-  it("keeps the Shows index's filters, sort and page, and drops a show page's own params and the delete", () => {
-    const params = new URLSearchParams("q=1980&group=roadhog&year=1980&sort=newest&page=2&notPublic=1&status=CANCELED&place=4&row=abc&show=1&deleted=9&at=3");
-    expect(indexParams("/admin/shows", params).toString()).toBe("q=1980&group=roadhog&year=1980&sort=newest&page=2&notPublic=1&status=CANCELED&place=4");
+  it("keeps the Shows index's filters and sort, and drops a show page's own params, the delete and an old page (HSA-548)", () => {
+    const params = new URLSearchParams("q=1980&group=roadhog&year=1980&sort=place&dir=desc&page=2&notPublic=1&status=CANCELED&place=4&row=abc&show=1&deleted=9&at=3");
+    expect(indexParams("/admin/shows", params).toString()).toBe("q=1980&group=roadhog&year=1980&sort=place&dir=desc&notPublic=1&status=CANCELED&place=4");
   });
 
-  it("keeps a catalogue index's search, kind, Public, sort and page, and drops empty values", () => {
+  it("keeps a catalogue index's search, kind, Public and sort, and drops empty values and an old page", () => {
     const params = new URLSearchParams("q=&type=city&notPublic=1&sort=recent&page=3&new=1&declare=1");
-    expect(indexParams("/admin/places", params).toString()).toBe("type=city&notPublic=1&sort=recent&page=3");
+    expect(indexParams("/admin/places", params).toString()).toBe("type=city&notPublic=1&sort=recent");
   });
 });
 
@@ -39,9 +39,9 @@ describe("recordFromIndexHref", () => {
 });
 
 describe("backToIndex", () => {
-  it("opens the index with the record's filters, sort and page, and the record as `at`", () => {
+  it("opens the index with the record's filters and sort, and the record as `at`", () => {
     expect(backToIndex("/admin/shows/12", new URLSearchParams("group=solo&year=1985&sort=newest&page=2&row=abc"))).toEqual({
-      href: "/admin/shows?group=solo&year=1985&sort=newest&page=2&at=12",
+      href: "/admin/shows?group=solo&year=1985&sort=newest&at=12",
       label: "Back to Shows",
     });
   });
@@ -58,14 +58,13 @@ describe("backToIndex", () => {
 });
 
 describe("stepHref (HSA-516)", () => {
-  it("keeps the index's params, with the page that holds the record", () => {
-    const params = new URLSearchParams("year=1980&sort=newest&page=1&row=abc");
-    expect(stepHref("/admin/shows/7", "/admin/shows", params, 50, 50)).toBe("/admin/shows/7?year=1980&sort=newest&page=2");
-    expect(stepHref("/admin/shows/7", "/admin/shows", new URLSearchParams("year=1980&page=2"), 49, 50)).toBe("/admin/shows/7?year=1980");
+  it("keeps the index's params, the grid's sort among them, and no page (HSA-548: one grid)", () => {
+    const params = new URLSearchParams("year=1980&sort=place&dir=desc&page=3&row=abc");
+    expect(stepHref("/admin/shows/7", "/admin/shows", params)).toBe("/admin/shows/7?year=1980&sort=place&dir=desc");
   });
 
   it("gives the bare path when the index has no params, on a lyric page too", () => {
-    expect(stepHref("/admin/works/5/lyrics", "/admin/works", new URLSearchParams("declare=1"), 3, 50)).toBe("/admin/works/5/lyrics");
+    expect(stepHref("/admin/works/5/lyrics", "/admin/works", new URLSearchParams("declare=1"))).toBe("/admin/works/5/lyrics");
   });
 });
 

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { CitingProvider, CitingSwap } from "@/components/admin/citations/cite-panel";
 import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
 import { HeaderMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { ADMIN_CARD_CLASS, CARD_HEADING_CLASS, INNER_CARD_CLASS, PANEL_GROUND_CLASS, SELECTED_ROW_CLASS, type CardKind } from "@/components/admin/ui/styles";
@@ -21,7 +22,7 @@ function toneClasses(tone: ShellTone): { theme: string; header: string; kindInk:
 }
 
 export interface ShellList {
-  /** The kind line above the name: "Person", "Work · Song", "Band". */
+  /** The kind line above the name: "Person", "Song · by Robert Hunter", "Band". */
   kind: string;
   name: string;
   /** One line under the name: the record's short facts, made by the counting and wording modules. */
@@ -34,7 +35,8 @@ export interface ShellList {
    * show, HSA-533) the row is a button: the list's other rows open in the same panel, and a tap
    * on the About row brings the record's own facts back.
    */
-  about: { noun: string; href: string; note?: string; onSelect?: () => void };
+  /** `waits`: the reason the link to the record's page waits (unsaved changes); it is not a link then. */
+  about: { noun: string; href: string; note?: string; onSelect?: () => void; waits?: string | null };
   /** True while the panel shows the record's own facts: the About row is the selected row. */
   aboutSelected: boolean;
   /** The screen's own list, under the About row. Empty until a later ticket gives the screen one. */
@@ -84,6 +86,8 @@ export const PANEL_BODY_ID = "record-panel-body";
 export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel: ShellPanel; ownPanel?: ReactNode }) {
   const tone = toneClasses(list.tone);
   return (
+    // The cite form takes the panel (HSA-539), from a fact in the panel or a row of the list.
+    <CitingProvider noun={list.about.noun}>
     <div data-record-shell className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3 split:flex-row split:gap-3 split:overflow-hidden split:p-0">
       <section aria-label={`${list.kind}: ${list.name}`} className={`${ADMIN_CARD_CLASS} ${tone.theme} flex shrink-0 flex-col ${LIST_WIDTH[list.width ?? "wide"]}`}>
         <div data-list-header className={`flex flex-col gap-0.5 px-4 pb-3 pt-3 ${tone.header}`}>
@@ -101,6 +105,7 @@ export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel:
       {/* A row of the list may bring a panel of its own: a song's performance opens the show's segment panel (HSA-535). */}
       {ownPanel ?? <ShellPanelSection panel={panel} />}
     </div>
+    </CitingProvider>
   );
 }
 
@@ -110,7 +115,10 @@ export function RecordShell({ list, panel, ownPanel }: { list: ShellList; panel:
  */
 export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
   return (
+    <CitingProvider noun="record">
     <section id="record-panel" aria-labelledby="record-panel-name" className="relative flex min-h-0 min-w-0 flex-1 flex-col rounded-admin-card bg-editing shadow-soft">
+      {/* While a cite form is open, it takes the place of the header, the cards and the save bar (HSA-539); they stay mounted. */}
+      <CitingSwap>
       <div data-record-header className="flex flex-col gap-0.5 border-b border-hairline px-5 pb-3 pt-3">
         <p className="text-small text-ground-muted">{panel.context}</p>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -129,12 +137,17 @@ export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
         </div>
         {panel.line ? <div className="text-small text-ground-muted">{panel.line}</div> : null}
       </div>
-      <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
-        {panel.children}
+      {/* The drawer (`overlay`) is placed in the body's box: under the header and above the save bar (HSA-541). */}
+      <div data-panel-body-box className="relative flex min-h-0 flex-1 flex-col">
+        <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
+          {panel.children}
+        </div>
+        {panel.overlay}
       </div>
       {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
-      {panel.overlay}
+      </CitingSwap>
     </section>
+    </CitingProvider>
   );
 }
 
@@ -153,6 +166,15 @@ function AboutRow({ list }: { list: ShellList }) {
       <button type="button" data-about-row="" aria-current={aboutSelected ? "true" : undefined} className={className} onClick={about.onSelect}>
         {words}
       </button>
+    );
+  }
+  // A link to another page waits while the draft has unsaved changes, as Back does (HSA-541).
+  if (about.waits) {
+    return (
+      <span role="link" aria-disabled="true" data-about-row="" title={about.waits} className={`${className} text-muted`}>
+        {words}
+        <span className="sr-only">. {about.waits}</span>
+      </span>
     );
   }
   return (
@@ -200,14 +222,24 @@ interface CardProps {
 export function Card({ id, title, kind = "facts", note, wide = false, children }: CardProps) {
   return (
     <section aria-labelledby={id} data-section={id} data-card={kind} className={`${INNER_CARD_CLASS} flex scroll-mt-4 flex-col ${wide ? "@3xl:col-span-2" : ""}`}>
-      <div className={`${CARD_HEADING_CLASS[kind]} flex flex-wrap items-baseline justify-between gap-x-3`}>
-        {/* It takes the focus from a script: a row's tag opens the segment panel at its card. */}
-        <h2 id={id} tabIndex={-1} className="m-0 text-small font-bold focus:outline-none">
-          {title}
-        </h2>
-        {note ? <span className="font-medium">{note}</span> : null}
-      </div>
+      <HeadingStrip id={id} title={title} note={note} className={CARD_HEADING_CLASS[kind]} />
       <div className="flex min-w-0 flex-col gap-3">{children}</div>
     </section>
+  );
+}
+
+/**
+ * The heading strip of a card, or of a group in a list card (the lyric page's versions, HSA-540):
+ * the title, and a short note at the right. The colour classes are the caller's.
+ */
+export function HeadingStrip({ id, title, note, className }: { id: string; title: string; note?: ReactNode; className: string }) {
+  return (
+    <div className={`${className} flex flex-wrap items-baseline justify-between gap-x-3`}>
+      {/* It takes the focus from a script: a row's tag opens the segment panel at its card. */}
+      <h2 id={id} tabIndex={-1} className="m-0 text-small font-bold focus:outline-none">
+        {title}
+      </h2>
+      {note ? <span className="font-medium">{note}</span> : null}
+    </div>
   );
 }

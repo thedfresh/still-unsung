@@ -1,7 +1,9 @@
 import "@/components/admin/editor-edge-mocks";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { editSegment, editShowOfRows } from "@/lib/shows/test-objects";
+import { HISTORY_ID } from "./history-drawer";
+import { RowTags } from "./row-chips";
 import { countLine, openShow, rowOf } from "./show-editor-screen";
 
 // HSA-533: the show in the record shell. The setlist sits in the list card, one line a row, with
@@ -80,6 +82,17 @@ describe("the setlist in the list card", () => {
     expect(screen.getByRole("heading", { name: "When and where" })).toBeTruthy();
   });
 
+  it("collapses four tags to their count on the selected row, so the title keeps its room (HSA-541)", () => {
+    const tags = ["probably", "partial", "not public", "sung by A. Guest"].map((label) => ({ label, group: "how" as const, tone: "plain" as const }));
+    const { unmount } = render(<RowTags name={ROW_1} tags={tags} onOpen={() => {}} />);
+    const shown = () => within(screen.getByRole("list", { name: `Facts of ${ROW_1}` })).getAllByRole("button").map((button) => button.textContent);
+    expect(shown()).toEqual(["probably", "partial", "not public", "+1"]);
+    unmount();
+    render(<RowTags name={ROW_1} tags={tags} onOpen={() => {}} compact />);
+    expect(shown()).toEqual(["+4"]);
+    expect(screen.getByRole("button", { name: /^probably, partial, not public, sung by A. Guest: open them/ })).toBeTruthy();
+  });
+
   it("cuts a long title short in its own cell, with the whole title in its title, and keeps the switch in a cell of its own", () => {
     open();
     const line = lineOf(ROW_2);
@@ -104,7 +117,7 @@ describe("About this show", () => {
     expect(cards).toEqual(["When and where", "Bill", "Lineup", "Recordings", "Page text and notes", "Sources · 0"]);
     const card = (title: string) => screen.getByRole("region", { name: title });
     const when = within(card("When and where"));
-    for (const label of ["Date", "Date as written (optional)", "Time label", "Scheduled time", "Order on the date", "Status", "Event", "Event kind", "Show type"]) expect(when.getByLabelText(label)).toBeTruthy();
+    for (const label of ["Date", "How the source words the date (optional)", "Time label", "Scheduled time", "Order on the date", "Status", "Event", "Event kind", "Show type"]) expect(when.getByLabelText(label)).toBeTruthy();
     expect(when.getByRole("button", { name: "Find place" })).toBeTruthy();
     const bill = within(card("Bill"));
     expect(bill.getByLabelText("Billed as")).toBeTruthy();
@@ -120,6 +133,49 @@ describe("About this show", () => {
   it("puts the band and the bill in the list card's header", () => {
     open();
     expect(screen.getByRole("region", { name: /^Invented Band:/ })).toBeTruthy();
+  });
+
+  it("reads the list card's header from the draft: a new date and time label show before the save (HSA-541)", () => {
+    open();
+    expect(screen.getByRole("region", { name: "Invented Band: 1980-01-02" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-03-04" } });
+    fireEvent.change(screen.getByLabelText("Time label"), { target: { value: "late show" } });
+    expect(screen.getByRole("region", { name: "Invented Band: 1981-03-04 · late show" })).toBeTruthy();
+    // A date box that does not parse yet keeps the saved date.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-1" } });
+    expect(screen.queryByRole("region", { name: /^Invented Band: 1981-1\b/ })).toBeNull();
+  });
+
+  it("names a set once: the heading \"Set 1\", then its type as \"Main set\" (HSA-553)", () => {
+    open();
+    const heading = screen.getByRole("heading", { name: "Set 1" });
+    const line = heading.parentElement!;
+    const type = within(line).getByRole("combobox", { name: "Set type of set 1" }) as HTMLSelectElement;
+    expect(type.selectedOptions[0].textContent).toBe("Main set");
+    // The select's label is for screen readers only: the line reads "Set 1 · Main set".
+    expect(within(line).getByText("Set type of set 1").className).toBe("sr-only");
+  });
+
+  it("writes the end date's year, month and day into the show's date range (HSA-553)", () => {
+    open();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-03-04" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "End day" }), { target: { value: "6" } });
+    expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("1981-03-04");
+    expect(screen.getByText("On the page: March 4, 1981 to March 6, 1981")).toBeTruthy();
+    fireEvent.change(screen.getByRole("textbox", { name: "End year" }), { target: { value: "1981" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "End month" }), { target: { value: "4" } });
+    expect(screen.getByText("On the page: March 4, 1981 to April 6, 1981")).toBeTruthy();
+  });
+
+  it("places the History drawer in the panel body's box: under the header and above the save bar (HSA-541)", () => {
+    open();
+    const box = document.getElementById(HISTORY_ID)!.parentElement!;
+    expect(box.hasAttribute("data-panel-body-box")).toBe(true);
+    expect(box.querySelector("#record-panel-body")).toBeTruthy();
+    expect(box.querySelector("[data-record-header]")).toBeNull();
+    const saveBar = document.querySelector("#record-panel [role='region'] p.whitespace-nowrap");
+    expect(saveBar).toBeTruthy();
+    expect(box.contains(saveBar)).toBe(false);
   });
 
   it("leaves no closed group in the show editor", () => {

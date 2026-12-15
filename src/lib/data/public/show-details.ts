@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { showStats, type ShowWorkStat } from "@/lib/data/counting";
-import { showDateLine, showLabelOf } from "@/lib/data/labels";
+import { mainPlaceNameOf, showDateLine, showLabelOf } from "@/lib/data/labels";
 import {
   loadPublicWords,
   loadSegmentDetails,
@@ -62,7 +62,7 @@ const NAME_OF: Record<string, (to: SegmentReferenceRow["to"]) => string | null |
   WORK: (to) => to.work?.title,
   SUBJECT: (to) => to.subject?.name,
   SOURCE: (to) => to.source?.title,
-  PLACE: (to) => to.place?.names[0]?.name,
+  PLACE: (to) => mainPlaceNameOf(to.place),
   PLACE_NAME: (to) => to.placeName?.name,
   SHOW: (to) => {
     if (!to.show) return null;

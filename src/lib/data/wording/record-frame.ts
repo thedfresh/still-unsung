@@ -33,7 +33,8 @@ export function rowInSetWords(number: string, workLabel: string | null, setNumbe
  * work reads "Song · traditional"; a work with no credit reads its kind alone.
  */
 export function workKindLine(kind: string | undefined, credits: ReadonlyArray<{ name: string; kind: string }>, traditional: boolean): string {
-  const head = kind ?? "Work";
+  // The kinds are stored in lower case ("song"): the line starts with a capital (HSA-541).
+  const head = kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Work";
   if (traditional) return `${head} · traditional`;
   const attributed = credits.filter((credit) => credit.kind === "ATTRIBUTED");
   const names = [...new Set((attributed.length > 0 ? attributed : credits).map((credit) => credit.name).filter(Boolean))];

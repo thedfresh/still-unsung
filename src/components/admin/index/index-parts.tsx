@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { DeletedLine } from "@/components/admin/deleted-line";
 import { ButtonLink, TextLink } from "@/components/admin/ui/components";
+import { IconAction } from "@/components/admin/ui/icon-action";
+import { FIELD_CLASS, INPUT_CLASS, LABEL_CLASS } from "@/components/admin/ui/styles";
+import { SEARCH_MAX } from "@/lib/lists/instant";
 import type { IndexTag } from "@/lib/data/wording/review";
 
 type DeletedLineProps = ComponentProps<typeof DeletedLine>;
@@ -10,8 +13,7 @@ type DeletedLineProps = ComponentProps<typeof DeletedLine>;
 /**
  * The parts that every admin index shares (HSA-502): the top line, the tags and the scroll back to
  * the record last opened. Every index draws its rows on the grid (`index-grid.tsx`) with the filter
- * chips (`filter-chips.tsx`) (HSA-530 to HSA-532). The one-line row (`IndexRow`) is left only for
- * the song editor's list of performances.
+ * chips (`filter-chips.tsx`) (HSA-530 to HSA-532).
  */
 
 /** The Public filter's choices on every index: every record, or only those the public may not see. */
@@ -19,6 +21,9 @@ export const PUBLIC_OPTIONS = [
   { value: "", label: "Public and not public" },
   { value: "1", label: "Not public only" },
 ] as const;
+
+/** The tint of a chip in force that picks a kind, a role or a status: the facts sand. */
+export const FACTS_TINT = "border-kind-facts bg-kind-facts-tint text-kind-facts";
 
 /**
  * The top of an index: the line of a delete just made, then the filter bar along the top with
@@ -35,6 +40,49 @@ export function IndexTop({ deleted, newHref, newLabel, children }: { deleted: De
         {children}
       </div>
     </>
+  );
+}
+
+/** The × inside a search box that holds text: it empties the box (HSA-548). The caller keeps the focus in the box. */
+export function ClearSearch({ onClear, className = "" }: { onClear: () => void; className?: string }) {
+  return <IconAction icon="remove" words="Clear search" onClick={onClear} className={className} />;
+}
+
+/**
+ * The search box of an index grid (HSA-548): it filters the grid as you type, in the browser. The ×
+ * inside the box and Escape empty it; the focus stays in the box.
+ */
+export function GridSearch({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const clear = () => {
+    onChange("");
+    input.current?.focus();
+  };
+  return (
+    <div role="search" aria-label={label} className={`${FIELD_CLASS} flex-[1_1_18rem]`}>
+      <label htmlFor={id} className={LABEL_CLASS}>
+        {label}
+      </label>
+      <span className="relative flex items-center">
+        <input
+          id={id}
+          ref={input}
+          type="search"
+          value={value}
+          maxLength={SEARCH_MAX}
+          autoComplete="off"
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || value === "") return;
+            event.preventDefault();
+            clear();
+          }}
+          className={`${INPUT_CLASS} min-w-0 flex-1 pr-10 [&::-webkit-search-cancel-button]:hidden`}
+        />
+        {value !== "" ? <ClearSearch onClear={clear} className="absolute right-1.5" /> : null}
+      </span>
+    </div>
   );
 }
 
@@ -58,12 +106,6 @@ export function NoMatchLine({ base, q, singular, newWord }: { base: string; q: s
   );
 }
 
-/** A row of an index: one line of at least 48 px, with the band stripe when the page gives one. */
-export const INDEX_ROW_CLASS = "flex min-h-12 min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-paper px-3 py-1.5";
-
-/** The name of a row: the link that opens the record. */
-export const INDEX_LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";
-
 const TONE: Record<IndexTag["tone"], string> = {
   doubt: "border-doubt bg-doubt-tint text-doubt",
   notpublic: "border-notpublic bg-notpublic-tint text-notpublic",
@@ -84,15 +126,6 @@ export function IndexTags({ tags, fit = false }: { tags: readonly IndexTag[]; fi
         </span>
       ))}
     </span>
-  );
-}
-
-/** One row of an index. `id` lets "Back to <list>" scroll to it. */
-export function IndexRow({ id, current, stripe = "", children }: { id: number; current: boolean; stripe?: string; children: ReactNode }) {
-  return (
-    <li id={`row-${id}`} data-current={current || undefined} className={`${INDEX_ROW_CLASS} ${stripe} ${current ? "outline outline-2 -outline-offset-2 outline-ink" : ""}`}>
-      {children}
-    </li>
   );
 }
 

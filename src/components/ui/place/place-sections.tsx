@@ -15,6 +15,7 @@ import {
   RECORD_FACT_LABELS,
   kindText,
   listedShowsLead,
+  MAIN_NAME_MARK,
   nameUseText,
   notCountedNote,
   placeChildrenHeading,
@@ -33,10 +34,10 @@ function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }
     <li className="flex flex-col gap-1">
       <span>
         <span className="font-medium text-ink">{name.name}</span>
-        {several && name.latest && <span className="text-small text-body"> (the latest name)</span>}
+        {several && name.main && <span className="text-small text-body"> {MAIN_NAME_MARK}</span>}
       </span>
       <span className="text-small text-body">
-        {nameUseText({ name: name.name, latest: name.latest, shows: name.shows, first, last })}
+        {nameUseText({ name: name.name, main: name.main, shows: name.shows, first, last })}
         {name.first && name.last && name.shows > 1 && (
           <>
             {" "}

@@ -2,7 +2,8 @@ import { modelInfo } from "@/lib/content-access";
 import type { Tx } from "@/lib/data/changes/rows";
 import { showOfWords } from "@/lib/data/labels/show-title";
 import { describeTarget } from "@/lib/data/shows/review-map";
-import { LATEST_PLACE_NAME, MENTION_TARGET_SELECT } from "@/lib/data/shows/review-queries";
+import { MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
+import { MENTION_TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { showInUseWords, type ShowUses } from "@/lib/data/wording/evidence";
 import type { Part } from "./parts";
 
@@ -41,7 +42,7 @@ export async function showUses(tx: Tx, showId: number, gone: readonly Pick<Part,
 export async function showDeleteName(tx: Tx, showId: number): Promise<string | null> {
   const show = await tx.show.findUnique({
     where: { id: showId },
-    select: { dateYear: true, dateMonth: true, dateDay: true, dateAsWritten: true, placeNameId: true, placeName: { select: { name: true } }, place: { select: LATEST_PLACE_NAME }, band: { select: { name: true } } },
+    select: { dateYear: true, dateMonth: true, dateDay: true, dateAsWritten: true, placeNameId: true, placeName: { select: { name: true } }, place: { select: MAIN_PLACE_NAME }, band: { select: { name: true } } },
   });
   return show ? showOfWords(show) : null;
 }

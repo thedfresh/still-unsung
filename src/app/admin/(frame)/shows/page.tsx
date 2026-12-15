@@ -18,7 +18,7 @@ async function Shows({ searchParams }: Pick<PageProps<"/admin/shows">, "searchPa
   const adding = (await searchParams).new === "1";
   const recent = adding ? await recentEvidence(user.id) : [];
   return (
-    <AdminShell title="Shows" paned bare={adding} shell={!adding}>
+    <AdminShell shell={!adding}>
       {adding ? (
         <NewShowForm recent={recent} />
       ) : (

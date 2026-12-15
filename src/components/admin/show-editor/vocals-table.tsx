@@ -15,6 +15,7 @@ import { Cite } from "./cite";
 import { proposedClass, ProposedWord, useEditor, useNewPerson } from "./editor-context";
 import { useShowEntryPanel } from "./entry-menu";
 import { DELIVERY } from "./segment-fields";
+import { itemNamesByKey } from "@/lib/data/labels/item-label";
 
 /** A singer's delivery: the row's (blank), or one of the row's delivery choices. */
 const VOCAL_DELIVERY = [["", "As row"], ...DELIVERY.slice(1)] as const;
@@ -39,26 +40,9 @@ function scopeOptions(passages: EditChoice[] | null, vocal: DraftVocal): Array<[
 /**
  * The name of each line's controls: the singer and the role ("Jerry Garcia (lead)"). The part
  * is not in it, so a name does not change while the description is typed. Two lines that read
- * alike get a number, so every name is unique.
+ * alike get "no. 1", "no. 2" (`itemNames`), so every name is unique.
  */
-function lineNames(vocals: DraftVocal[]): Map<string, string> {
-  const base = (vocal: DraftVocal) => `${singerName(vocal)} (${vocal.role.toLowerCase()})`;
-  const seen = new Map<string, number>();
-  const names = new Map<string, string>();
-  for (const vocal of vocals) {
-    const text = base(vocal);
-    seen.set(text, (seen.get(text) ?? 0) + 1);
-    names.set(vocal.key, text);
-  }
-  const index = new Map<string, number>();
-  for (const vocal of vocals) {
-    const text = names.get(vocal.key) ?? "";
-    if ((seen.get(text) ?? 0) < 2) continue;
-    index.set(text, (index.get(text) ?? 0) + 1);
-    names.set(vocal.key, `${text} no. ${index.get(text)}`);
-  }
-  return names;
-}
+const lineNames = (vocals: DraftVocal[]) => itemNamesByKey(vocals, (vocal) => `${singerName(vocal)} (${vocal.role.toLowerCase()})`, "singer");
 
 const scopeValue = (vocal: DraftVocal) => (vocal.passage ? passageValue(vocal.passage) : vocal.scopeNote !== null ? NOTE : WHOLE);
 

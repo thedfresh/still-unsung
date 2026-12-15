@@ -2,6 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { pathFor } from "@/lib/data/addresses";
 import { orderedShowIds } from "@/lib/data/order/show-order";
+import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
 import { dateWords } from "@/lib/data/wording";
 import { kindOfPrefix, parseShowDate } from "@/lib/wikilinks";
@@ -47,11 +48,11 @@ async function placeOf(db: PrismaClient, name: string): Promise<Resolution | nul
   const found = await db.placeName.findFirst({
     where: allOf(visibleWhere("placeName"), { name: { equals: name, mode: "insensitive" } }),
     orderBy: { position: "desc" },
-    select: { place: { select: { id: true, slug: true } } },
+    select: { place: { select: { id: true, slug: true, ...PUBLIC_MAIN_PLACE_NAME } } },
   });
   if (!found) return null;
-  const current = await db.placeName.findFirst({ where: { placeId: found.place.id }, orderBy: { position: "desc" }, select: { name: true } });
-  return { label: current?.name ?? name, path: pathFor("Place", found.place.slug) };
+  // The link reads as the place's main public name (item 194), whichever of its names it typed.
+  return { label: mainNameOf(found.place) ?? name, path: pathFor("Place", found.place.slug) };
 }
 
 /**

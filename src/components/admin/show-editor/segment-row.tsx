@@ -96,8 +96,8 @@ export function SegmentRow({ setKey, segment, number }: Props) {
     setCiting(false);
     requestAnimationFrame(() => article.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus());
   };
-  // A change to the row's words sung marks the row too (HSA-534).
-  const mark = rowMark(segment, marks, "changed");
+  // A change to the row's words sung (HSA-534) or to its citations (HSA-539) marks the row too.
+  const mark = rowMark(segment, marks, "changed", doc.panels[segment.key]?.citations);
   // The row the user moved says "moved"; the rows it only shifted have no mark (HSA-528).
   const shown = mark === "changed" && onlyMoved.has(segment.key) ? "moved" : mark;
   const offer = proposed.marks.get(segment.key);
@@ -119,7 +119,11 @@ export function SegmentRow({ setKey, segment, number }: Props) {
         data-change={shown && shown !== "removed" ? shown : undefined}
         style={lifted ? liftedStyle(lifted.dy) : undefined}
         className={`group/row min-w-0 rounded-card border shadow-card ${mark && mark !== "removed" ? changedRowClass(mark) : "bg-paper"} ${selected ? "border-ink ring-1 ring-ink" : "border-line"} ${mark === "removed" ? markClass(mark) : ""} ${proposedClass(offer, mark)} ${lifted ? LIFTED_ROW : ""}`}
-        onFocus={select}
+        // Focus on a tag does not select the row: the selected row folds its tags, so the tag would go
+        // before its click arrives. The tag's click opens the row at the tag's card.
+        onFocus={(event) => {
+          if (!(event.target instanceof Element && event.target.closest("[data-row-tags]"))) select();
+        }}
         onClick={select}
       >
         {/* One line, never wrapped (HSA-533): the title's cell gives way first and its text ends in "…". */}
@@ -130,7 +134,7 @@ export function SegmentRow({ setKey, segment, number }: Props) {
           </span>
           <TitleField setKey={setKey} segment={segment} name={name} />
           <span className="flex min-w-0 items-center gap-x-1">
-            <RowTags name={name} tags={tags} onOpen={(group) => tools.openRow(segment.key, group)} />
+            <RowTags name={name} tags={tags} compact={selected} onOpen={(group) => tools.openRow(segment.key, group)} />
             <ProposedWord kind={offer} />
             <CiteCount recordKey={segment.key} />
             {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={shown} />}

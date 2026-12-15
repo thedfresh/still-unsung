@@ -2,7 +2,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import type { Tx } from "@/lib/data/changes/rows";
 import { adminShowName } from "@/lib/data/labels";
-import { ADMIN_SHOW_NAME_SELECT, JOIN, LATEST_PLACE_NAME } from "@/lib/data/shows/review-queries";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
+import { ADMIN_SHOW_NAME_SELECT, JOIN } from "@/lib/data/shows/review-queries";
 import { AppError } from "@/lib/errors";
 import type { Actor } from "@/lib/roles";
 import { MAX_DRAFT_LENGTH, type DraftKind, type DraftRef } from "@/lib/validation/drafts";
@@ -86,7 +87,7 @@ async function draftNames(rows: { kind: string; recordKey: string }[]): Promise<
     workIds.length ? db.work.findMany({ where: { id: { in: workIds } }, select: { id: true, title: true } }) : [],
     personIds.length ? db.person.findMany({ where: { id: { in: personIds } }, select: { id: true, name: true } }) : [],
     bandIds.length ? db.band.findMany({ where: { id: { in: bandIds } }, select: { id: true, name: true } }) : [],
-    placeIds.length ? db.place.findMany({ ...JOIN, where: { id: { in: placeIds } }, select: { id: true, ...LATEST_PLACE_NAME } }) : [],
+    placeIds.length ? db.place.findMany({ ...JOIN, where: { id: { in: placeIds } }, select: { id: true, ...MAIN_PLACE_NAME } }) : [],
     sourceIds.length ? db.source.findMany({ where: { id: { in: sourceIds } }, select: { id: true, title: true } }) : [],
   ]);
   for (const show of shows) put("show", show.id, [adminShowName(show), show.band?.name].filter(Boolean).join(" · "));
@@ -96,7 +97,10 @@ async function draftNames(rows: { kind: string; recordKey: string }[]): Promise<
   }
   for (const person of people) put("person", person.id, person.name);
   for (const band of bands) put("band", band.id, band.name);
-  for (const place of places) if (place.names[0]) put("place", place.id, place.names[0].name);
+  for (const place of places) {
+    const name = mainNameOf(place);
+    if (name !== null) put("place", place.id, name);
+  }
   for (const source of sources) put("source", source.id, source.title);
   return names;
 }

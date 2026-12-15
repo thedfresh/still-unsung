@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Line } from "@/components/admin/ui/compact";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { menuKeys } from "@/components/admin/ui/menu-keys";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
 import { CERTAINTY, certaintyWord, isDoubt } from "@/lib/certainty";
@@ -84,20 +83,5 @@ export function HowSure({ fact, value, onChange, options = CERTAINTY, disabled =
         </ul>
       ) : null}
     </span>
-  );
-}
-
-/**
- * One fact on a line (HSA-501): the label at the left, the value, then how sure it is and its cite
- * mark. `sure` is the `HowSure` word; `cite` is the cite mark. Both are optional: a fact with no
- * doubt shows the value and the mark only.
- */
-export function FactLine({ label, htmlFor, labelId, value, sure, cite }: { label: string; htmlFor?: string; labelId?: string; value: ReactNode; sure?: ReactNode; cite?: ReactNode }) {
-  return (
-    <Line label={label} htmlFor={htmlFor} labelId={labelId}>
-      {value}
-      {sure}
-      {cite}
-    </Line>
   );
 }

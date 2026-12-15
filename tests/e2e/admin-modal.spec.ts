@@ -19,7 +19,8 @@ test("Review and save is a modal: the page behind is inert, and Escape closes it
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
 
   await page.goto(`/admin/people/${entity.id}`);
-  await openGroup(page, "The person");
+  // The name is in the "Names" card (HSA-536).
+  await openGroup(page, "Names");
   await page.getByRole("textbox", { name: "Name", exact: true }).fill("Modal Renamed Person");
   // One edit: the save bar's "Save 1 change". A new name changes the address, so the server asks for the review.
   const opener = page.getByRole("button", { name: "Save 1 change" });

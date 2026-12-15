@@ -28,16 +28,6 @@ export function ProposedWord({ kind }: { kind: ChangeKind | undefined }) {
   );
 }
 
-/** The draft's word, then the proposal's word, of one line. */
-export function MarkWords({ draft, proposed }: { draft: ChangeKind | undefined; proposed: ChangeKind | undefined }) {
-  return (
-    <>
-      <MarkWord kind={draft} />
-      <ProposedWord kind={proposed} />
-    </>
-  );
-}
-
 /** The word that names a mark, so colour is not the only sign. */
 export function MarkWord({ kind }: { kind: ChangeKind | undefined }) {
   if (!kind) return null;

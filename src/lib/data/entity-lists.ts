@@ -1,20 +1,21 @@
-import { bandShowSpans, personShowSpans, playWhere, songKindWhere, workPageSummaries, type ShowSpan } from "@/lib/data/counting";
+import { bandShowSpans, countedPlayWhere, personShowSpans, songKindWhere,workPageSummaries, type ShowSpan } from "@/lib/data/counting";
 import { pageFacts, type EntityRow } from "@/lib/data/entity-facts";
 import { personRoleWhere } from "@/lib/data/people/roles";
 import { placeCounts } from "@/lib/data/places/tree";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
-import { lyricsNotGroomedWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
+import { lyricsNotGroomedWhere, wordsNotDoneWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
 import { groupWhere } from "@/lib/data/shows/list";
 import { sourceNotCitedWhere } from "@/lib/data/sources/cited";
 import { hasPageText, noPageTextWhere } from "@/lib/data/text/page-text";
-import { cutPage } from "@/lib/lists/pages";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { BAND_GROUPS } from "@/lib/band-group";
 import { chainOf } from "@/lib/data/places";
 import { idsByName } from "@/lib/data/picker";
 import { holdsName } from "@/lib/data/search/fold";
 import { allOf, hiddenWhere } from "@/lib/data/visibility";
-import { DEFAULT_PLACE_TYPE, ENTITIES_PER_PAGE, NO_LIST_FILTER, placeKindLabel, type EntityKind, type EntitySort, type ListFilter, type SongFacts } from "@/lib/entity-lists";
+import { kindMatches, type EntityGridFacts } from "@/lib/entity-grid";
+import { DEFAULT_PLACE_TYPE, NO_LIST_FILTER, placeKindLabel, type EntityKind, type EntitySort, type ListFilter, type SongFacts } from "@/lib/entity-lists";
 import { compareNamedRecords } from "@/lib/order/names";
 
 export type { EntityRow } from "@/lib/data/entity-facts";
@@ -24,11 +25,12 @@ export interface EntityList {
    * Each row says whether the public may not see the record (`hidden`). A work row has its song
    * columns (`song`); a person, band, place or source row its own (`facts`).
    */
-  rows: Array<EntityRow & { hidden: boolean; song?: SongFacts }>;
+  rows: Array<EntityRow & { hidden: boolean; song?: SongFacts; works?: WorkGridFlags }>;
   total: number;
-  page: number;
-  pageCount: number;
 }
+
+/** What the song grid's chips read on a work (HSA-548). */
+export type WorkGridFlags = Required<Pick<EntityGridFacts, "song" | "wordsLeft" | "playedBy" | "wordsLeftBy">>;
 
 /**
  * `counted`: read the show counts. A page of the index and the "Most shows" sort need them; a
@@ -40,9 +42,12 @@ type Loader = (db: PrismaClient, q: string, type: string, counted: boolean, filt
 async function workFilterWhere(filter: ListFilter, db: PrismaClient): Promise<Prisma.WorkWhereInput[]> {
   const and: Prisma.WorkWhereInput[] = [];
   if (!filter.allKinds) and.push(songKindWhere());
-  // A play of the work (`playWhere`, at any show, as the work left counts) at a show of the band group.
-  if (filter.group !== undefined) and.push({ segments: { some: allOf(playWhere(), { set: { show: await groupWhere(filter.group, db) } }) } });
-  if (filter.wordsNotDone) and.push(workWordsNotDoneWhere());
+  const group = filter.group !== undefined ? { set: { show: await groupWhere(filter.group, db) } } : null;
+  // A play at a show of the band group, on the Shows column's rule (`workPageSummaries`), so a song
+  // the chip keeps has a Shows count of at least 1 (HSA-541).
+  if (group) and.push({ segments: { some: allOf(countedPlayWhere({ anyKind: true }), group) } });
+  // With a band chosen, only that band's segments count as words still to do.
+  if (filter.wordsNotDone) and.push(group ? { segments: { some: allOf(wordsNotDoneWhere(), group) } } : workWordsNotDoneWhere());
   if (filter.notGroomed) and.push(lyricsNotGroomedWhere());
   return and;
 }
@@ -59,19 +64,20 @@ const PAGE_TEXT_SELECT = { entity: { select: { pageText: true } } } as const;
  * The row of a person or band: its Shows, First and Last from the spans (no count when the spans
  * were not read), and whether it has page text.
  */
-function spannedRow(row: { id: number; name: string; updatedAt: Date; entity: { pageText: string | null } }, spans: Map<number, ShowSpan> | null): EntityRow {
+function spannedRow(row: { id: number; name: string; updatedAt: Date; entity: { pageText: string | null } }, spans: Map<number, ShowSpan> | null, names: string[]): EntityRow {
   const span = spans?.get(row.id);
   return {
     id: row.id,
     name: row.name,
+    names,
     updatedAt: row.updatedAt,
     shows: spans ? (span?.shows ?? 0) : null,
     facts: { first: span?.first ?? null, last: span?.last ?? null, pageText: hasPageText(row.entity.pageText) },
   };
 }
 
-/** A kind chip's test of a record's kind: "all", "none" (no kind) or one kind's name, in lower case. */
-const kindMatches = (wanted: string, kind: string | null | undefined) => (wanted === "all" ? true : wanted === "none" ? !kind : kind?.toLowerCase() === wanted);
+/** The names of a record, each once: the grid's search matches any of them. */
+const namesOf = (...names: ReadonlyArray<string | null | undefined | readonly string[]>): string[] => [...new Set(names.flat().filter((name): name is string => !!name))];
 
 const LOADERS: Record<EntityKind, Loader> = {
   works: async (db, q, _type, counted, filter) => {
@@ -80,7 +86,7 @@ const LOADERS: Record<EntityKind, Loader> = {
       db.work.findMany({
         // Other names (shown or not) and match spellings find a work. The row shows the title only.
         where: allOf(names ? { id: { in: names } } : {}, ...chips),
-        select: { id: true, title: true, lyricsGroomed: true, updatedAt: true },
+        select: { id: true, title: true, otherNames: true, matchSpellings: true, lyricsGroomed: true, updatedAt: true },
       }),
       // Shows: the count of the work's own page (HSA-531), so a song reads the same number here and there.
       counted ? workPageSummaries(db) : null,
@@ -90,9 +96,10 @@ const LOADERS: Record<EntityKind, Loader> = {
       return {
         id: row.id,
         name: row.title,
+        names: namesOf(row.title, row.otherNames, row.matchSpellings),
         updatedAt: row.updatedAt,
         shows: plays ? (play?.timesPlayed ?? 0) : null,
-        work: { firstShow: play?.first ?? null, lastShow: play?.last ?? null, lyricsGroomed: row.lyricsGroomed },
+        work: { showIds: play?.showIds ?? [], lyricsGroomed: row.lyricsGroomed },
       };
     });
   },
@@ -101,38 +108,39 @@ const LOADERS: Record<EntityKind, Loader> = {
     const [rows, spans] = await Promise.all([
       db.person.findMany({
         where: allOf(found, filter.role ? personRoleWhere(filter.role) : {}, filter.noPageText ? noPageTextWhere() : {}),
-        select: { id: true, name: true, updatedAt: true, ...PAGE_TEXT_SELECT },
+        select: { id: true, name: true, key: true, otherNames: true, updatedAt: true, ...PAGE_TEXT_SELECT },
       }),
       // Shows, First and Last: as the person's public page counts them (HSA-532).
       counted ? personShowSpans(db) : null,
     ]);
-    return rows.map((row) => spannedRow(row, spans));
+    return rows.map((row) => spannedRow(row, spans, namesOf(row.name, row.otherNames, row.key)));
   },
   bands: async (db, q, _type, counted, filter) => {
     const found = q ? { id: { in: await idsByName(db, "band", q, LIST_MATCH_LIMIT) } } : {};
     const [rows, spans] = await Promise.all([
       db.band.findMany({
         where: allOf(found, filter.noPageText ? noPageTextWhere() : {}),
-        select: { id: true, name: true, slug: true, isHunterBand: true, updatedAt: true, ...PAGE_TEXT_SELECT },
+        select: { id: true, name: true, displayName: true, slug: true, isHunterBand: true, updatedAt: true, ...PAGE_TEXT_SELECT },
       }),
       // Shows, First and Last: as the band's public page counts them (HSA-532).
       counted ? bandShowSpans(db) : null,
     ]);
-    return rows.map((row) => ({ ...spannedRow(row, spans), band: { slug: row.slug, isHunterBand: row.isHunterBand } }));
+    return rows.map((row) => ({ ...spannedRow(row, spans, namesOf(row.name, row.displayName)), band: { slug: row.slug, isHunterBand: row.isHunterBand } }));
   },
   sources: async (db, q, type, _counted, filter) => {
     // The title and other names find a source (the one name search), and so does its short key.
     const found = q ? { OR: [{ id: { in: await idsByName(db, "source", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {};
     const sources = await db.source.findMany({
       where: allOf(found, filter.notCited ? sourceNotCitedWhere() : {}),
-      select: { id: true, title: true, dateYear: true, sourceKind: { select: { name: true } }, updatedAt: true },
+      select: { id: true, title: true, key: true, otherNames: true, dateYear: true, sourceKind: { select: { name: true } }, updatedAt: true },
     });
     // No counting rule counts shows for a source: its row shows no count. Every kind when none is chosen.
     return sources
       .filter((source) => kindMatches(type || "all", source.sourceKind?.name))
-      .map(({ id, title, dateYear, sourceKind, updatedAt }) => ({
+      .map(({ id, title, key, otherNames, dateYear, sourceKind, updatedAt }) => ({
         id,
         name: title,
+        names: namesOf(title, otherNames, key),
         updatedAt,
         shows: null,
         facts: { kind: sourceKind?.name ?? null, year: dateYear },
@@ -149,7 +157,7 @@ const LOADERS: Record<EntityKind, Loader> = {
           parentId: true,
           updatedAt: true,
           placeKind: { select: { name: true } },
-          names: { orderBy: { position: "asc" }, select: { name: true } },
+          ...MAIN_PLACE_NAME,
           ...PAGE_TEXT_SELECT,
         },
       }),
@@ -158,8 +166,8 @@ const LOADERS: Record<EntityKind, Loader> = {
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const parents = new Map(rows.map((row) => [row.id, row.parentId]));
-    // The latest name is the last by position (item 81), as the place editor calls it.
-    const nameOf = (row: (typeof rows)[number]) => shownPlaceName(row.names)?.name ?? `Place ${row.id}`;
+    // The main name (item 194), as the place editor calls it.
+    const nameOf = (row: (typeof rows)[number]) => mainNameOf(row) ?? `Place ${row.id}`;
     const inside = (row: (typeof rows)[number]): string[] =>
       chainOf(parents, row.id).ids.flatMap((id) => {
         const up = byId.get(id);
@@ -173,6 +181,7 @@ const LOADERS: Record<EntityKind, Loader> = {
       .map(({ row, path }) => ({
         id: row.id,
         name: nameOf(row),
+        names: namesOf(row.names.map((n) => n.name), path),
         updatedAt: row.updatedAt,
         shows: counts ? (counts.get(row.id)?.total ?? 0) : null,
         facts: { inside: path, kind: row.placeKind?.name ?? null, pageText: hasPageText(row.entity.pageText) },
@@ -189,29 +198,47 @@ export function sortRows(rows: EntityRow[], sort: EntitySort): EntityRow[] {
   return sort === "name-desc" ? copy.reverse() : copy;
 }
 
+/** The IDs of the works that the song list's chips keep, for one set of chips: the chips' own rule (`workFilterWhere`). */
+async function workIds(db: PrismaClient, chips: Partial<ListFilter>): Promise<Set<number>> {
+  const where = await workFilterWhere({ ...NO_LIST_FILTER, allKinds: true, ...chips }, db);
+  return new Set((await db.work.findMany({ where: allOf(...where), select: { id: true } })).map((work) => work.id));
+}
+
 /**
- * One page of a catalogue list. One query finds the matches (names only), then the sort and the
- * page cut run in code, because the sort ignores a leading article and no column holds that form.
- * Then the page's own columns (`pageFacts`): a fixed number of queries, whatever the page size.
+ * What the song grid's chips read on each work (HSA-548), each from the chips' own rule: a song
+ * kind, "Words not done", and for each band group "Played by" and "Words not done" with it.
+ */
+async function workGridFlags(db: PrismaClient): Promise<(id: number) => WorkGridFlags> {
+  const [song, wordsLeft, ...byGroup] = await Promise.all([
+    workIds(db, { allKinds: false }),
+    workIds(db, { wordsNotDone: true }),
+    ...BAND_GROUPS.flatMap((group) => [workIds(db, { group }), workIds(db, { group, wordsNotDone: true })]),
+  ]);
+  const groupsWith = (id: number, offset: number) => BAND_GROUPS.filter((_, i) => byGroup[2 * i + offset].has(id));
+  return (id) => ({ song: song.has(id), wordsLeft: wordsLeft.has(id), playedBy: groupsWith(id, 0), wordsLeftBy: groupsWith(id, 1) });
+}
+
+/**
+ * Every record of a catalogue list (HSA-548: the whole list in one grid). One query finds the
+ * matches (names only), then the sort runs in code, because the sort ignores a leading article and
+ * no column holds that form. Then the rows' own columns (`pageFacts`) and, for the works, the
+ * chips' flags: a fixed number of queries, whatever the number of rows.
  */
 export async function listEntities(
   kind: EntityKind,
   q: string,
   sort: EntitySort,
-  page: number,
   type = "",
   db: PrismaClient = getPrisma(),
   notPublic = false,
   filter: ListFilter = NO_LIST_FILTER,
 ): Promise<EntityList> {
   const hidden = await hiddenIds(kind, db);
-  const all = await indexRows(kind, { q, sort, type, notPublic, filter }, hidden, true, db);
-  const { pages, rows, ...cut } = cutPage(all, page, ENTITIES_PER_PAGE);
-  const { songs, records } = await pageFacts(kind, db, rows);
+  const rows = await indexRows(kind, { q, sort, type, notPublic, filter }, hidden, true, db);
+  const [{ songs, records }, flags] = await Promise.all([pageFacts(kind, db, rows), kind === "works" ? workGridFlags(db) : null]);
   return {
-    ...cut,
-    rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id), song: songs?.get(row.id), facts: records?.get(row.id) ?? row.facts })),
-    pageCount: pages,
+    total: rows.length,
+    rows: rows.map((row) => ({ ...row, hidden: hidden.has(row.id), song: songs?.get(row.id), facts: records?.get(row.id) ?? row.facts, works: flags?.(row.id) })),
   };
 }
 
@@ -229,16 +256,6 @@ export interface EntityIndexQuery {
 async function indexRows(kind: EntityKind, query: EntityIndexQuery, hidden: Set<number> | null, counted: boolean, db: PrismaClient): Promise<EntityRow[]> {
   const loaded = await LOADERS[kind](db, query.q, query.type, counted, query.filter ?? NO_LIST_FILTER);
   return sortRows(query.notPublic && hidden ? loaded.filter((row) => hidden.has(row.id)) : loaded, query.sort);
-}
-
-/**
- * Every record of a catalogue index, in its order, over all its pages (HSA-516): the same rows,
- * filters and sort as the index shows. A record's previous and next links step through these,
- * never a second sort. Only the "Most shows" sort reads the counts.
- */
-export async function entityIndexRows(kind: EntityKind, query: EntityIndexQuery, db: PrismaClient = getPrisma()): Promise<Array<{ id: number; name: string }>> {
-  const hidden = query.notPublic ? await hiddenIds(kind, db) : null;
-  return (await indexRows(kind, query, hidden, query.sort === "shows", db)).map((row) => ({ id: row.id, name: row.name }));
 }
 
 /** The IDs of the records of a kind that the public may not see: one query, by the visibility rule. */

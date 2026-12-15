@@ -68,18 +68,18 @@ export function NotesCard<D extends PanelDraft>(props: PanelProps<D>) {
  * of a `RowList` (HSA-511). Notes have no order, so the ⋯ menu has only Delete: it takes the note
  * off this record.
  */
-export function NoteCard<D extends { notes: NoteRow[] }>({ row, index, count, update }: { row: NoteRow; index: number; count: number; update: Update<D> }) {
+export function NoteCard<D extends { notes: NoteRow[] }>({ row, name, index, count, update }: { row: NoteRow; name: string; index: number; count: number; update: Update<D> }) {
   const set = (patch: Partial<NoteRow>) => update((d) => ({ ...d, notes: patchRow(d.notes, row.key, patch) }));
   return (
-    <ListRow rowKey={row.key} name={`note ${index + 1}`} index={index} count={count} onDelete={() => update((d) => ({ ...d, notes: dropRow(d.notes, row.key) }))}>
+    <ListRow rowKey={row.key} name={name} index={index} count={count} onDelete={() => update((d) => ({ ...d, notes: dropRow(d.notes, row.key) }))}>
       <div className="flex min-w-0 flex-1 basis-full flex-col gap-3">
         {row.alsoAttachedTo > 0 ? (
           <p>
             This note is also attached to {row.alsoAttachedTo} other {row.alsoAttachedTo === 1 ? "record" : "records"}. An edit changes it there too.
           </p>
         ) : null}
-        <TextEditor label={`Text of note ${index + 1}`} rows={4} hint="Markdown with wikilinks." value={row.body} onChange={(body) => set({ body })} />
-        <VisibilitySwitch title={`note ${index + 1}`} value={row.publicMark} onChange={(publicMark) => set({ publicMark })} />
+        <TextEditor label={`Text of ${name}`} rows={4} hint="Markdown with wikilinks." value={row.body} onChange={(body) => set({ body })} />
+        <VisibilitySwitch title={name} value={row.publicMark} onChange={(publicMark) => set({ publicMark })} />
       </div>
     </ListRow>
   );

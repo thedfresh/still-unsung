@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS } from "@/components/admin/ui/styles";
+import { mainPlaceName } from "@/lib/data/labels/main-place-name";
 import { SHOW_STATUS_OPTIONS } from "@/lib/data/wording/review";
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import { isAbsentAt, setAbsent } from "@/lib/shows/draft-lineup";
@@ -74,11 +75,12 @@ export function WhenAndWhereCard() {
             update((d) => ({ ...d, show: { ...d.show, placeNames: [], placeLabel: null, fields: { ...d.show.fields, placeId: null, placeNameId: null } } }));
             return;
           }
-          // A new place starts with its latest name (item 81).
+          // A new place starts with its main name (item 194).
           const list = choice.names ?? [];
+          const main = mainPlaceName(list, choice.mainNameId);
           update((d) => ({
             ...d,
-            show: { ...d.show, placeNames: list, placeLabel: choice.label, fields: { ...d.show.fields, placeId: choice.id, placeNameId: list.at(-1)?.id ?? null } },
+            show: { ...d.show, placeNames: list, placeLabel: choice.label, fields: { ...d.show.fields, placeId: choice.id, placeNameId: main?.id ?? null } },
           }));
         }}
         onNew={(text) => {
