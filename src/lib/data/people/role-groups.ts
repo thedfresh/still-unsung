@@ -1,11 +1,12 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { bandShows, billShows, lineupShows, showTags, taperShows, type ListedShows } from "@/lib/data/counting";
-import { showIndex } from "@/lib/data/order";
+import { bandShows, billShows, lineupShows, taperShows } from "@/lib/data/counting";
 import { segmentLabel } from "@/lib/changes/labels";
 import { sortByName } from "@/lib/order/names";
 import { adminHref } from "@/lib/record-links";
-import { BAND_GROUPS, PERSON_GROUPS, ROWS_SHOWN, roleGroups, type FoundGroup, type RoleGroup, type RoleGroupKey, type RoleRow } from "@/lib/people/role-groups";
-import { entityRows, showLines, showRows } from "./role-rows";
+import { BAND_GROUPS, PERSON_GROUPS, roleGroups, type FoundGroup, type RoleGroup, type RoleGroupKey, type RoleRow } from "@/lib/people/role-groups";
+import { foundGroup } from "@/lib/records/list-card";
+import { showGroup, showLines } from "@/lib/data/shows/show-rows";
+import { entityRows } from "./role-rows";
 
 /**
  * Where a person or a band appears, grouped by role (HSA-536), for the record's list card. A group
@@ -16,7 +17,7 @@ import { entityRows, showLines, showRows } from "./role-rows";
  */
 
 /** A group of rows, cut at `ROWS_SHOWN`; `count` says how many count, `listed` how many there are. */
-const group = (rows: RoleRow[], count = rows.length, years?: FoundGroup["years"]): FoundGroup => ({ count, listed: rows.length, rows: rows.slice(0, ROWS_SHOWN), years });
+const group = foundGroup;
 
 /** Every record that names this one: in its page text, in a note attached to it, in a guide page, or by a mention. Three queries. */
 async function namedIn(db: PrismaClient, id: number): Promise<FoundGroup> {
@@ -35,15 +36,6 @@ async function namedIn(db: PrismaClient, id: number): Promise<FoundGroup> {
   const records = await entityRows(db, ids, "named");
   const guides = links.flatMap((link) => (link.fromGuidePage ? [{ key: `guide-${link.id}`, label: link.fromGuidePage.title, detail: "Guide page", href: null }] : []));
   return group([...[...new Set(ids)].flatMap((one) => records.get(one) ?? []), ...guides]);
-}
-
-/**
- * A group of shows, oldest first: every show listed, each one the count leaves out tagged; the
- * count and the years of the first and last are of the counted shows.
- */
-async function showGroup(db: PrismaClient, shows: ListedShows, key: string): Promise<FoundGroup> {
-  const [lines, index, tags] = await Promise.all([showLines(db, shows.ids), showIndex(db), showTags(db, shows)]);
-  return group(showRows(lines, key, tags), shows.counted.size, index.yearSpan(shows.counted));
 }
 
 /** Songs by title, each a link to the song: the person's credits, the works the person sings by default, the works written for a band. */

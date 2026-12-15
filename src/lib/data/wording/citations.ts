@@ -125,6 +125,62 @@ export function certaintyLine(what: string, certainty: PublicCertainty, cited: b
   return `${capitalize(what)}: ${words}, ${who}.`;
 }
 
+/** The groups of a source's "Facts it supports" (HSA-537), by the kind of record a citation is on, in this order. */
+export const CITED_KIND_TITLES: Readonly<Record<string, string>> = {
+  SHOW: "Shows",
+  SET: "Sets",
+  SEGMENT: "Segments",
+  PORTION_ENTRY: "Words sung",
+  SEGMENT_VARIANT: "Variants sung",
+  VOCAL_ENTRY: "Singers",
+  LINEUP_ENTRY: "Lineup entries",
+  BILL_ENTRY: "Bill entries",
+  RECORDING: "Recordings",
+  WORK: "Songs",
+  CREDIT: "Credits",
+  WORK_SINGER: "Default singers",
+  SUITE_PART: "Suite parts",
+  VERSION: "Versions",
+  VERSION_BASIS: "Bases of versions",
+  PASSAGE: "Passages",
+  VERSION_PASSAGE: "Passages of versions",
+  VARIANT: "Variants",
+  VARIANT_PASSAGE: "Passages of variants",
+  RENDITION: "Renditions",
+  APPEARANCE: "Appearances",
+  PERSON: "People",
+  BAND: "Bands",
+  PERIOD: "Band periods",
+  PLACE: "Places",
+  PLACE_NAME: "Place names",
+  SOURCE: "Sources",
+  SOURCE_WORK: "Contents of sources",
+  REFERENCE: "Mentions",
+  SUBJECT: "Subjects",
+  GUIDE_PAGE: "Guide pages",
+};
+
+/** The title of a group of a source's facts: `CITED_KIND_TITLES`, or the kind in words. */
+export function citedKindTitle(kind: string): string {
+  return CITED_KIND_TITLES[kind] ?? capitalize(kind.toLowerCase().replaceAll("_", " "));
+}
+
+/** What a row of "Facts it supports" says of its fact: the aspect, or "the whole record". */
+export function citedFactWords(aspect: string | null): string {
+  return aspectWords(aspect) ?? "the whole record";
+}
+
+/** The kind line of a source's list card (HSA-537): "Source · book", "Source · book · Zotero". */
+export function sourceCardKind(kind: string | null, linked: boolean): string {
+  return ["Source", kind, linked ? "Zotero" : null].filter((part): part is string => !!part).join(" · ");
+}
+
+/** The line under a source's name (HSA-537): "Cited for 3 facts · no text yet". */
+export function sourceCardLine(facts: number, hasText: boolean): string {
+  const cited = facts === 0 ? "Not cited yet" : `Cited for ${facts} ${facts === 1 ? "fact" : "facts"}`;
+  return hasText ? cited : `${cited} · no text yet`;
+}
+
 /** The entries a citation adds to the full source list: its source, its recording, or its contributor. */
 export function sourceKeys(c: PublicCitation): { key: string; label: string }[] {
   const out: { key: string; label: string }[] = [];

@@ -1,4 +1,5 @@
 import type { Choice, DateText, FrameData, PanelData, PanelDraft, PanelFields, SlugFields, Stored } from "@/lib/records/edit-types";
+import type { ListCardFacts } from "@/lib/records/list-card";
 
 /**
  * What the source editor reads and what its form holds, beyond the shared parts in
@@ -67,4 +68,6 @@ export interface SourceEditData extends PanelData, FrameData {
   newWorkKindId: number | null;
   /** The records that cite the source, as lines of text. Read-only. */
   citedBy: string[];
+  /** The list card (HSA-537): the kind line, the line under the name, and the facts the source supports by record kind. */
+  card: ListCardFacts;
 }
