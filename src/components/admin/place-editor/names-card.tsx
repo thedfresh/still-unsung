@@ -8,7 +8,7 @@ import { RecordCiteMark } from "@/components/admin/record-editor/record-cite";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { shownPlaceName } from "@/lib/data/labels/place-name";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { nameSummaryWords } from "@/lib/data/wording";
 import { nameInUseWords, nameYearsText, placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
 import { moveKept } from "@/lib/order/move-item";

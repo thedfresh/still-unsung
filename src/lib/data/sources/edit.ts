@@ -7,6 +7,8 @@ import { byPosition, choices, readPanel } from "@/lib/data/records/panel";
 import { publicHref } from "@/lib/record-links";
 import { versionChoiceLabel } from "@/lib/data/wording/passages";
 import { usualWorkKindId } from "@/lib/data/wording/songs";
+import { hasPageText } from "@/lib/data/text/page-text";
+import { sourceCard } from "./list-card";
 
 /**
  * Everything the source editor shows, with the `rev` of each row it may change. A fixed number of
@@ -21,6 +23,7 @@ function readSource(db: PrismaClient, id: number) {
       creators: { orderBy: { position: "asc" }, include: { person: { select: { name: true } } } },
       contents: { orderBy: [{ position: "asc" }, { id: "asc" }], include: { work: { select: { title: true } }, version: { select: { name: true, versionOf: true } } } },
       _count: { select: { citedBy: true } },
+      sourceKind: { select: { name: true } },
     },
   });
 }
@@ -65,11 +68,13 @@ async function citedByLines(db: PrismaClient, id: number, total: number): Promis
 export async function getSourceEditData(id: number, db: PrismaClient = getPrisma()): Promise<SourceEditData | null> {
   const source = await readSource(db, id);
   if (!source) return null;
-  const [panel, kinds, workKinds, citedBy] = await Promise.all([
+  const [panel, kinds, workKinds, citedBy, card] = await Promise.all([
     readPanel(db, id, "source"),
     db.sourceKind.findMany(byPosition),
     db.workKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     citedByLines(db, id, source._count.citedBy),
+    // A stored text is trimmed and an empty one kept as null, as page text is (`hasPageText`).
+    sourceCard(db, { id, kind: source.sourceKind?.name ?? null, linked: source.zoteroKey !== null, hasText: hasPageText(source.extractedText) }),
   ]);
   return {
     ...panel.data,
@@ -102,5 +107,6 @@ export async function getSourceEditData(id: number, db: PrismaClient = getPrisma
     kindChoices: choices(kinds),
     newWorkKindId: usualWorkKindId(workKinds),
     citedBy,
+    card,
   };
 }

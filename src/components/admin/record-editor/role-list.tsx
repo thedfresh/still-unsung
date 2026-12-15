@@ -2,7 +2,7 @@ import Link from "next/link";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { privatePillWords, roleShowTagNote } from "@/lib/data/wording";
 import type { RoleCard } from "@/lib/people/edit-types";
-import { groupCountWords, type CardGroup, type CardRow } from "@/lib/records/list-card";
+import { groupCountWords, type CardGroup, type CardRow, type ListCardFacts } from "@/lib/records/list-card";
 
 /** One grid for every row: the date or the name, then the place or the kind (it gives way first). */
 const ROW_GRID = "grid min-h-10 grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-2.5 border-b border-hairline px-2.5 text-small last:border-b-0";
@@ -72,6 +72,19 @@ export function roleHead(data: { name: string; roles: RoleCard; draft: { fields:
     name: data.name,
     pills: [...privatePillWords(data.draft.fields.publicMark), data.roles.line],
     list: <GroupedList groups={data.roles.groups} />,
+  };
+}
+
+/**
+ * The parts of a place's or source's list card that its card facts give (HSA-537): the kind line,
+ * the name, the summary (not public, then the card's line) and the grouped list.
+ */
+export function cardHead(data: { name: string; card: ListCardFacts; draft: { fields: { publicMark: boolean } } }) {
+  return {
+    kind: data.card.kind,
+    name: data.name,
+    pills: [...privatePillWords(data.draft.fields.publicMark), data.card.line],
+    list: <GroupedList groups={data.card.groups} />,
   };
 }
 

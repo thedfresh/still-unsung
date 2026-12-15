@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import "@/components/admin/editor-edge-mocks";
 import { countLine } from "@/components/admin/show-editor/show-editor-screen";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
-import { shownPlaceName } from "@/lib/data/labels/place-name";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 

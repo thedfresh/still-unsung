@@ -2,6 +2,7 @@ import { bandShowSpans, personShowSpans, playWhere, songKindWhere, workPageSumma
 import { pageFacts, type EntityRow } from "@/lib/data/entity-facts";
 import { personRoleWhere } from "@/lib/data/people/roles";
 import { placeCounts } from "@/lib/data/places/tree";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { lyricsNotGroomedWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
 import { groupWhere } from "@/lib/data/shows/list";
 import { sourceNotCitedWhere } from "@/lib/data/sources/cited";
@@ -158,7 +159,7 @@ const LOADERS: Record<EntityKind, Loader> = {
     const byId = new Map(rows.map((row) => [row.id, row]));
     const parents = new Map(rows.map((row) => [row.id, row.parentId]));
     // The latest name is the last by position (item 81), as the place editor calls it.
-    const nameOf = (row: (typeof rows)[number]) => row.names.at(-1)?.name ?? `Place ${row.id}`;
+    const nameOf = (row: (typeof rows)[number]) => shownPlaceName(row.names)?.name ?? `Place ${row.id}`;
     const inside = (row: (typeof rows)[number]): string[] =>
       chainOf(parents, row.id).ids.flatMap((id) => {
         const up = byId.get(id);

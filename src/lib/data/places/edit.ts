@@ -5,7 +5,7 @@ import { chainOf } from "@/lib/places/tree";
 import { placeCounts, tree } from "./tree";
 import { placeNameUse } from "./name-use";
 import { placeCard } from "./list-card";
-import { shownPlaceName } from "@/lib/data/labels/place-name";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";

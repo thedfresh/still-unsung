@@ -9,7 +9,7 @@ import { indexSteps } from "@/lib/data/index-steps";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { switchShowNames } from "@/lib/data/places/switch-name";
 import { tree } from "@/lib/data/places/tree";
-import { shownPlaceName } from "@/lib/data/labels/place-name";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { moveKept } from "@/lib/order/move-item";
 import { buildActionEdits } from "@/lib/data/compound/actions";
 import { createContentMcpServer } from "@/lib/mcp/server";

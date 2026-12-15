@@ -7,7 +7,7 @@
  */
 
 /** The kinds of place that are areas, not venues: the levels above a venue. */
-import { SHOWN_PLACE_NAME } from "@/lib/data/labels/place-name";
+import { SHOWN_PLACE_NAME } from "@/lib/data/labels/shown-place-name";
 import { publicCertaintyNote } from "./dates";
 import { notCountedSentence } from "./people";
 

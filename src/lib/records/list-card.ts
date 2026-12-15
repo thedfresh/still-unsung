@@ -37,6 +37,15 @@ export interface CardGroup extends FoundGroup {
   title: string;
 }
 
+/** What a place's or source's list card shows (HSA-537): the kind line, the line under the name, and the groups. */
+export interface ListCardFacts {
+  /** "Place · theatre · part of Passaic, NJ", "Source · book". */
+  kind: string;
+  /** "Hunter played here at 2 shows · 1978", "Cited for 3 facts · no text yet". */
+  line: string;
+  groups: CardGroup[];
+}
+
 /** The rows a group shows at most; the count still says how many there are. */
 export const ROWS_SHOWN = 200;
 

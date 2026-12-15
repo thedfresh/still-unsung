@@ -5,11 +5,9 @@ import { RecordEditor, type EditorPageProps } from "@/components/admin/record-ed
 import { FactList, FactsSection } from "@/components/admin/record-editor/facts-section";
 import { SourcesCard } from "@/components/admin/record-editor/panel-links";
 import { NotesCard, PageTextCard } from "@/components/admin/record-editor/panel-text";
-import { GroupedList } from "@/components/admin/record-editor/role-list";
-import { CardRow } from "@/components/admin/ui/record-shell";
+import { cardHead } from "@/components/admin/record-editor/role-list";
 import { RecordPicker } from "@/components/admin/record-picker";
 import { TextLink } from "@/components/admin/ui/components";
-import { privatePillWords } from "@/lib/data/wording";
 import { NEW_RECORD_ID, typedName } from "@/lib/records/new-records";
 import type { PlaceDraft, PlaceEditData } from "@/lib/places/edit-types";
 import { keptPlaceDraft } from "@/lib/places/kept-draft";
@@ -86,10 +84,7 @@ export function PlaceEditor(props: EditorPageProps<PlaceEditData>) {
       citationsOf={(draft) => [...draft.citations, ...draft.names.flatMap((row) => row.citations)]}
       build={(rev, base, work) => buildPlaceEdits(data.id, rev, base, work, data.namesUsed)}
       head={{
-        kind: data.card.kind,
-        name: data.name,
-        pills: [...privatePillWords(data.draft.fields.publicMark), data.card.line],
-        list: <GroupedList groups={data.card.groups} />,
+        ...cardHead(data),
         tone: "facts",
         aboutNote: "names, page text, sources",
         type: "Place",
@@ -101,15 +96,12 @@ export function PlaceEditor(props: EditorPageProps<PlaceEditData>) {
       {(sections) => (
         <>
           <NamesCard {...sections} />
-          <CardRow>
-            <Basics {...sections} />
-            <ShowsByName draft={sections.draft} data={data} />
-          </CardRow>
+          {/* Half cards pair in the panel's grid where it has room. */}
+          <Basics {...sections} />
+          <ShowsByName draft={sections.draft} data={data} />
           <PageTextCard {...sections} noun="place" />
-          <CardRow>
-            <NotesCard {...sections} />
-            <SourcesCard {...sections} noun="place" />
-          </CardRow>
+          <NotesCard {...sections} />
+          <SourcesCard {...sections} noun="place" />
           <FactsSection data={data} record="place">
             <FactList label="Places above this one" items={data.chain} empty="No place above this one." />
             <FactList label="Places inside this one" items={data.inside} empty="No place is inside this one." />

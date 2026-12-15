@@ -3,7 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { countedShowsAtPlaces, showsAttachedToPlaces, type ShowRule } from "@/lib/data/counting";
 import { ENTITY_FLAG, isShown } from "@/lib/data/visibility";
-import { shownPlaceName } from "@/lib/data/labels/place-name";
+import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
 import { isTownKind } from "@/lib/data/wording";
 import { chainOf, insideOf, rollUp, spansOf, treeOf, type PlaceCount, type PlaceSpan, type PlaceTree } from "@/lib/places/tree";
 

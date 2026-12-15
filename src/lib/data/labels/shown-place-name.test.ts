@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shownPlaceName, SHOWN_PLACE_NAME } from "./place-name";
+import { shownPlaceName, SHOWN_PLACE_NAME } from "./shown-place-name";
 import { placeNamesNote } from "@/lib/data/wording/places";
 
 // HSA-537: the Names card's note says which name the site shows. It reads the one order rule, so a
