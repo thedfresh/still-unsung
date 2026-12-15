@@ -3,6 +3,9 @@
 /** The link system of the Live Music Archive's items (archive.org/details/<identifier>). */
 export const ARCHIVE_LINK_SYSTEM = "Live Music Archive";
 
+/** The link system of a recording's etree ID (db.etree.org/shn/<id>). */
+export const ETREE_LINK_SYSTEM = "EtreeDB";
+
 /** The words of the 24-bit copy's link, beside the main item's name. */
 export const FLAC_24_LABEL = "FLAC 24";
 

@@ -45,7 +45,7 @@ const NUMBER_OK: Array<{ file: string; line: string; why: string }> = [
       ["set-parts.tsx", "<RecordFooter name={`set ${n}`}"],
       ["set-parts.tsx", '<ShowPanel recordKey={set.key} name={`set ${n}`}'],
       ["sets-section.tsx", "label={`Add a row to set ${position}`}"],
-      ["sets-section.tsx", "Set {n}: {typeName}"],
+      ["sets-section.tsx", "Set {n}"],
       ["sets-section.tsx", "label={`Set type of set ${n}`}"],
       ["sets-section.tsx", 'name={`set ${n}`} aspect="SET_TYPE"'],
       ["sets-section.tsx", "<RecordCite recordKey={set.key} name={`set ${n}`}"],

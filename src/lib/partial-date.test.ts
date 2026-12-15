@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateTextOf, parseDateText } from "./partial-date";
+import { dateTextOf, joinDateText, parseDateText, splitDateText } from "./partial-date";
 
 // The show editor's one date box (S8). Invented dates only.
 
@@ -58,5 +58,38 @@ describe("dateTextOf", () => {
       expect(dateTextOf(span(text))).toBe(text);
     }
     expect(dateTextOf(span("1978-07-20 to 22"))).toBe("1978-07-20 to 1978-07-22");
+  });
+});
+
+describe("the end boxes of the show's date (HSA-553)", () => {
+  const none = { year: "", month: "", day: "" };
+
+  it("split the box's text into the start and the end's year, month and day", () => {
+    expect(splitDateText("1980-02-04")).toEqual({ start: "1980-02-04", end: none });
+    expect(splitDateText("1980-02-04 to 1980-02-06")).toEqual({ start: "1980-02-04", end: { year: "1980", month: "02", day: "06" } });
+    expect(splitDateText("1980-02 to 1980-03")).toEqual({ start: "1980-02", end: { year: "1980", month: "03", day: "" } });
+    expect(splitDateText("1978-07-20 to 22")).toEqual({ start: "1978-07-20", end: { year: "", month: "", day: "22" } });
+    expect(splitDateText("1978-07-30 to 08-02")).toEqual({ start: "1978-07-30", end: { year: "", month: "08", day: "02" } });
+  });
+
+  it("write each part back into its own box while it is typed", () => {
+    const ends = [
+      { year: "19", month: "", day: "" },
+      { year: "1980", month: "2", day: "" },
+      { year: "", month: "", day: "6" },
+      { year: "", month: "3", day: "1" },
+      { year: "1981", month: "", day: "4" },
+    ];
+    for (const end of ends) expect(splitDateText(joinDateText("1980-02-04", end))).toEqual({ start: "1980-02-04", end });
+    expect(joinDateText("1980-02-04", none)).toBe("1980-02-04");
+  });
+
+  it("give the stored end through the date box's reader", () => {
+    expect(span(joinDateText("1980-02-04", { year: "1980", month: "02", day: "06" }))).toEqual({ start: { year: 1980, month: 2, day: 4 }, end: { year: 1980, month: 2, day: 6 } });
+    expect(span(joinDateText("1980-02-04", { year: "", month: "", day: "6" })).end).toEqual({ year: 1980, month: 2, day: 6 });
+    expect(span(joinDateText("1980-02-28", { year: "", month: "3", day: "1" })).end).toEqual({ year: 1980, month: 3, day: 1 });
+    expect(span(joinDateText("1980", { year: "1981", month: "", day: "" })).end).toEqual({ year: 1981, month: null, day: null });
+    expect(errorOf(joinDateText("1980-02-04", { year: "1980", month: "", day: "6" }))).not.toBeNull();
+    expect(errorOf(joinDateText("1980-02", { year: "", month: "", day: "6" }))).toMatch(/end of the range in full/);
   });
 });

@@ -12,6 +12,33 @@ import { BUTTON, proposedClass, ProposedWord, useEditor, useNewPerson } from "./
 import { useShowEntryPanel } from "./entry-menu";
 import { Card } from "@/components/admin/ui/record-shell";
 import { countNote } from "@/lib/data/wording/record-groups";
+import { recordingIdFields, recordingIdValue, setRecordingId } from "@/lib/recordings/recording-ids";
+import { withPanel } from "@/lib/shows/draft-panels";
+
+/**
+ * The recording's Live Music Archive ID and etree ID (HSA-553): its outside-ID rows of those two
+ * systems, in the same draft as the ⋯ panel's list. An empty field removes the ID.
+ */
+function RecordingIds({ recording: r }: { recording: DraftRecording }) {
+  const { doc, update, pending, linkSystems } = useEditor();
+  const ids = useId();
+  const name = recordingWords(r);
+  const panel = doc.panels[r.key];
+  // A draft kept before its outside IDs were edited holds none: the ⋯ panel lists them read-only then, and so do these fields.
+  if (!panel?.externalIds) return null;
+  return recordingIdFields(linkSystems).map((field, at) => (
+    <Line key={field.linkSystemId} label={field.label} htmlFor={`${ids}-id-${at}`}>
+      <input
+        id={`${ids}-id-${at}`}
+        aria-label={`${field.label} of ${name}`}
+        value={recordingIdValue(panel, field.linkSystemId)}
+        disabled={pending}
+        onChange={(e) => update((d) => withPanel(d, r.key, (p, newKey) => setRecordingId(p, field.linkSystemId, e.target.value, () => newKey("external"))))}
+        className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`}
+      />
+    </Line>
+  ));
+}
 
 /** The fields of one recording, opened in place under its line. */
 function RecordingForm({ recording: r }: { recording: DraftRecording }) {
@@ -50,7 +77,7 @@ function RecordingForm({ recording: r }: { recording: DraftRecording }) {
         <input id={`${ids}-featured`} aria-label={`Featured text of ${name}`} value={r.featuredText} disabled={pending} onChange={(e) => set({ featuredText: e.target.value })} className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`} />
       </Line>
       {/* A stored recording has a record panel, opened from its ⋯ menu: notes, mentions, outside IDs and changes. A new one gets it once saved. */}
-      {r.id !== null && doc.panels[r.key] ? null : <p className={HINT_CLASS}>Save the recording first: its notes, mentions and outside IDs hang from a saved record.</p>}
+      {r.id !== null && doc.panels[r.key] ? <RecordingIds recording={r} /> : <p className={HINT_CLASS}>Save the recording first: its notes, mentions and outside IDs hang from a saved record.</p>}
     </div>
   );
 }
