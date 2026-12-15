@@ -35,6 +35,14 @@ export function Pane({
   );
 }
 
+/**
+ * The area of an index or a record (HSA-502): one column at the full width, on the sand, 12 px from
+ * the window's edges from 900 px. No list sits beside a record.
+ */
+export function RecordArea({ children }: { children: ReactNode }) {
+  return <div className="grid min-h-0 flex-1 grid-cols-1 split:grid-rows-[minmax(0,1fr)] split:p-3">{children}</div>;
+}
+
 /** What the record pane shows while a page loads. The top bar stays. */
 export function RecordLoading() {
   return (

@@ -1,30 +1,36 @@
 import { pageCount } from "@/lib/lists/pages";
 import Link from "next/link";
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
-import { ChangesList } from "@/components/admin/changes/changes-list";
+import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
+import { JobCard, JobPage, jobPage } from "@/components/admin/job-page";
 import { UndoModal } from "@/components/admin/changes/undo-modal";
 import { ReadoutView } from "@/components/admin/readout-view";
 import { TextLink } from "@/components/admin/ui/components";
 import { CHANGES_PAGE_SIZE, listChangesets, type ChangesetRow } from "@/lib/data/changes/list";
 import { pageOfChange } from "@/lib/data/changes/pending";
+import { utcMinute } from "@/lib/dates/utc-minute";
 import { adminHref } from "@/lib/record-links";
 
 export const metadata = { title: "Changes" };
 
-const utc = (change: ChangesetRow) => (change.appliedAt ? `${change.appliedAt.toISOString().slice(0, 16).replace("T", " ")} UTC` : "not applied");
+const utc = (change: ChangesetRow) => (change.appliedAt ? utcMinute(change.appliedAt) : "not applied");
 
-/** One change in the record pane: who, when, what it did, and Undo. */
-function ChangeDetail({ change }: { change: ChangesetRow }) {
+/** The log's columns (HSA-541): when, what the change did, and who made it. */
+const COLUMNS: readonly GridColumn[] = [
+  { key: "when", label: "When", width: "11rem" },
+  { key: "what", label: "What it did", width: "minmax(0px, 1fr)" },
+  { key: "by", label: "By", width: "minmax(0px, 16rem)" },
+];
+
+/** One change in a card above the log: who, when, what it did, and Undo. */
+function ChangeDetail({ change, page }: { change: ChangesetRow; page: number }) {
   // A show that heads a group of the readout links from its heading already: list only the others.
   const headed = new Set(change.readoutData.groups.map((group) => group.href));
   const shows = change.shows.filter((show) => !headed.has(adminHref("Show", show.id) ?? undefined));
   return (
-    <>
+    <JobCard id="change-detail" title={`${change.status === "UNDONE" ? "Undone: " : ""}${change.counts}`}>
+      <TextLink href={`/admin/changes?page=${page}`}>‹ Back to the log</TextLink>
       <p>
-        {change.status === "UNDONE" ? "Undone. " : ""}
-        {change.counts} By {change.userEmail ?? "unknown"} ({change.userRole}). Evidence: {change.evidence}. {utc(change)}.
+        By {change.userEmail ?? "unknown"} ({change.userRole}). Evidence: {change.evidence}. {utc(change)}.
       </p>
       {shows.length > 0 ? (
         <p>
@@ -39,16 +45,20 @@ function ChangeDetail({ change }: { change: ChangesetRow }) {
           ))}
         </p>
       ) : null}
-      {/* The line above says the counts: the readout does not say them again. */}
+      {/* The title says the counts: the readout does not say them again. */}
       <ReadoutView readout={change.readoutData} counts={false} />
-      {change.undoesId !== null ? <p>This change undid change {change.undoesId}.</p> : null}
+      {change.undoesId !== null ? (
+        <p>
+          This change undid <TextLink href={`/admin/changes?change=${change.undoesId}`}>change {change.undoesId}</TextLink>.
+        </p>
+      ) : null}
       {change.status === "UNDONE" ? <p>This change was undone.</p> : null}
       {change.status === "APPLIED" ? (
         <div>
           <UndoModal id={change.id} />
         </div>
       ) : null}
-    </>
+    </JobCard>
   );
 }
 
@@ -69,51 +79,44 @@ const positive = (value: string | string[] | undefined): number | null => {
   return Number.isInteger(n) && n > 0 ? n : null;
 };
 
-async function Changes({ query }: { query: Promise<{ page: number | null; change: number | null }> }) {
-  // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
-  const { page: asked, change: openId } = await query;
+export default jobPage(async function Changes({ searchParams }: PageProps<"/admin/changes">) {
+  const query = await searchParams;
+  const asked = positive(query.page);
+  const openId = positive(query.change);
   // A link to one change names no page: find the page that holds it.
   const requested = asked ?? (openId !== null ? await pageOfChange(openId) : 1);
   const { changes, total, page } = await listChangesets(requested);
   const pages = pageCount(total, CHANGES_PAGE_SIZE);
   const open = changes.find((change) => change.id === openId) ?? null;
-  const list = (
-    <ChangesList
-      active="log"
-      intro="One line for each applied change, newest first. An undo is a change too."
-      empty="No changes yet."
-      rows={changes.map((change) => ({
-        id: String(change.id),
-        href: `/admin/changes?page=${page}&change=${change.id}`,
-        title: `${change.status === "UNDONE" ? "Undone. " : ""}${change.counts}`,
-        meta: `By ${change.userEmail ?? "unknown"}. ${utc(change)}.`,
-        current: change.id === open?.id,
-      }))}
-      footer={changes.length > 0 ? <Pager page={page} pages={pages} /> : undefined}
-    />
-  );
   return (
-    <AdminShell title={open ? `Change ${open.id}` : "Log of changes"} list={list}>
-      {open ? (
-        <ChangeDetail change={open} />
+    <JobPage job="changes" active="log" title="Changes" intro="Every applied change, newest first. An undo is a change too. Open one to read what it did, and to undo it.">
+      {open ? <ChangeDetail change={open} page={page} /> : null}
+      {changes.length === 0 ? (
+        <p>No changes yet.</p>
       ) : (
-        <>
-          <p>Pick a change in the list to read what it added and changed. An applied change has Undo.</p>
-          <p>
-            <TextLink href="/admin/import-rules">Import rules: the text an agent receives</TextLink>
-          </p>
-        </>
+        <IndexGrid
+          label="Log of changes"
+          columns={COLUMNS}
+          current={open?.id ?? null}
+          rows={changes.map((change) => ({
+            id: change.id,
+            cells: {
+              when: <span className="tabular-nums">{utc(change)}</span>,
+              what: (
+                <Link href={`/admin/changes?page=${page}&change=${change.id}`} className={`${ROW_LINK_CLASS} block truncate`} title={change.counts}>
+                  {change.status === "UNDONE" ? "Undone: " : ""}
+                  {change.counts}
+                </Link>
+              ),
+              by: <span className="block truncate">{change.userEmail ?? "unknown"}</span>,
+            },
+          }))}
+        />
       )}
-    </AdminShell>
+      {changes.length > 0 ? <Pager page={page} pages={pages} /> : null}
+      <p>
+        <TextLink href="/admin/import-rules">Import rules: the text an agent receives</TextLink>
+      </p>
+    </JobPage>
   );
-}
-
-export default function ChangesPage({ searchParams }: PageProps<"/admin/changes">) {
-  const query = searchParams.then((p) => ({ page: positive(p.page), change: positive(p.change) }));
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <Changes query={query} />
-    </Suspense>
-  );
-}
+});

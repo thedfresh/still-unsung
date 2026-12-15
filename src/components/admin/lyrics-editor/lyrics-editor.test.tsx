@@ -113,6 +113,28 @@ describe("the lyric page in the record shell", () => {
     // The panel's words follow the new order.
     expect(within(panelSection()).getAllByRole("textbox", { name: /^Words of / }).map((box) => (box as HTMLTextAreaElement).value)).toEqual(["first line of the chorus", "first line of verse one", "first line of verse two"]);
   });
+
+  it("makes \"About this song\" wait while the draft has unsaved changes, as Back does (HSA-541)", () => {
+    renderPage();
+    expect(within(listCard()).getByRole("link", { name: /About this song/ }).getAttribute("href")).toBe("/admin/works/12");
+    fireEvent.click(within(placesList()).getByRole("button", { name: "Move down verse 1, part 1 of Book words" }));
+    const about = within(listCard()).getByRole("link", { name: /About this song/ });
+    expect(about.getAttribute("aria-disabled")).toBe("true");
+    expect(about.getAttribute("href")).toBeNull();
+    expect(about.getAttribute("title")).toBe("Save or discard your changes before you open the song.");
+  });
+
+  it("folds each passage's words to one line on a version of 40 passages or more, and opens one in place (HSA-541)", () => {
+    const places = Array.from({ length: 40 }, (_, i) => place(400 + i, i + 1, 1, `line ${String.fromCharCode(97 + (i % 26))} of the long song`));
+    const long = { ...data, versions: [storedVersion(20, "Book words", { places }), data.versions[1]] };
+    render(<LyricsEditor data={long} recent={[]} kept={null} steps={{ previous: null, next: null }} />);
+    const side = within(panelSection());
+    expect(side.queryAllByRole("textbox", { name: /^Words of / })).toHaveLength(0);
+    const folded = side.getAllByRole("button", { name: /: open the words of / });
+    expect(folded).toHaveLength(40);
+    fireEvent.click(folded[0]);
+    expect(side.getAllByRole("textbox", { name: /^Words of / })).toHaveLength(1);
+  });
 });
 
 describe("every lyric action of the old page is reachable", () => {

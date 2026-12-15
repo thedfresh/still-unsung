@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { PaneGrid } from "@/components/admin/pane-grid";
+import { RecordArea } from "@/components/admin/pane";
 import { entityKindOf } from "@/lib/entity-lists";
 
 /**
@@ -9,5 +9,5 @@ import { entityKindOf } from "@/lib/entity-lists";
  */
 export default async function CatalogueKindLayout({ children, params }: LayoutProps<"/admin/[kind]">) {
   if (!entityKindOf((await params).kind)) notFound();
-  return <PaneGrid>{children}</PaneGrid>;
+  return <RecordArea>{children}</RecordArea>;
 }

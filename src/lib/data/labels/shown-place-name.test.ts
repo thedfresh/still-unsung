@@ -16,6 +16,6 @@ describe("the name of a place the site shows", () => {
   it("is the one the Names card's note names", () => {
     const end = names.indexOf(shownPlaceName(names)!) === 0 ? "first" : "last";
     expect(SHOWN_PLACE_NAME).toBe(end);
-    expect(placeNamesNote()).toBe(`${end} one is the name on the site`);
+    expect(placeNamesNote()).toBe(`${end} public one is the name on the site`);
   });
 });

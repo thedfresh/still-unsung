@@ -11,6 +11,7 @@ import { Message } from "@/components/admin/ui/components";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
+import { utcMinute as utc } from "@/lib/dates/utc-minute";
 import type { CopiedOutcome, PreparedCopy } from "./use-show-draft";
 
 export const PROPOSAL_DRAWER_ID = "proposal-drawer";
@@ -21,7 +22,6 @@ export const DRAFT_OPEN_REASON = "Save or discard your draft first, or copy the 
 const CONFLICTS_OPEN_REASON = "Settle the conflicts in your draft first.";
 const NEW_PREVIEW = "Nothing was saved. The agent must make a new preview.";
 
-const utc = (date: Date) => `${new Date(date).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 
 /** The notice's words: "An agent proposes 3 changes", or the number of proposals when there are several. */
 export function proposalNotice(proposals: ShowProposal[]): string {

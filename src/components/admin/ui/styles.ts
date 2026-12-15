@@ -44,6 +44,13 @@ export const FILTER_CHIP_CLASS =
 export const TOGGLE_CHIP_CLASS =
   "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-dashed border-add-line bg-paper px-3 text-small text-muted transition-colors hover:border-ground-muted hover:text-ink aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-doubt-tint aria-pressed:text-doubt disabled:cursor-not-allowed disabled:opacity-60";
 
+/**
+ * A tab as a chip (HSA-541: the tabs of Changes and Settings): a 40 px pill on the sand. The open
+ * tab is white with a small lift, as a raised choice; the others are a dashed outline.
+ */
+export const TAB_CHIP_CLASS =
+  "inline-flex min-h-10 items-center rounded-full border border-dashed border-add-line px-3.5 text-small text-ground-muted no-underline transition-colors hover:border-ground-muted hover:text-ink aria-[current=page]:border-solid aria-[current=page]:border-transparent aria-[current=page]:bg-paper aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:shadow-lift";
+
 /** A chip in a card that opens a choice ("Complete ▾", "Sung by … ▾"): a 36 px pill with a solid edge. */
 export const CHOICE_CHIP_CLASS =
   "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-ground-line bg-paper px-3 text-small text-ink transition-colors hover:border-field-line hover:bg-panel disabled:cursor-not-allowed disabled:opacity-60";
@@ -128,12 +135,7 @@ export const COMPACT_CHOICE_INPUT_CLASS = "size-4 shrink-0 accent-ink";
 /** The label column of a compact line: 120 px, beside the control from 640 px wide. */
 export const LINE_LABEL_CLASS = "flex min-h-8 items-center text-small font-semibold text-body";
 
-// The table is shared with the public pages (Markdown text): one definition, in the shared styles.
-// The admin card has the warm-cards look; the public card keeps its own.
-export { TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
-/** A box of the admin: a white card with a hairline edge and the soft shadow. */
-export const CARD_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-4 shadow-soft";
-/** A row of a list: the table style for narrow screens. */
+/** A box in a readout (a change, a show review): a white card with a hairline edge and the soft shadow. */
 export const ROW_CLASS = "min-w-0 break-words rounded-inner-card border border-hairline bg-editing p-3 shadow-soft";
 /** A link of the admin: ink, never gold (gold is for Save only). Under the pointer its line thickens. */
 export const LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";

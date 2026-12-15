@@ -165,10 +165,27 @@ function PlaceRow(props: PlaceProps) {
   );
 }
 
-/** One place's words in the panel's Words card: the words and "starts a printed stanza", under the place's name. */
-function PlaceWords(props: PlaceProps) {
+/** From this many passages, the Words card folds each passage's box to one line that opens it (HSA-541). */
+export const FOLD_WORDS_FROM = 40;
+
+/**
+ * One place's words in the panel's Words card: the words and "starts a printed stanza", under the
+ * place's name. Folded (a version of 40 passages or more), it is one line with the first words; a
+ * tap opens the box in place.
+ */
+function PlaceWords({ folded = false, ...props }: PlaceProps & { folded?: boolean }) {
   const { draft, version, place } = props;
   const wordsId = useId();
+  const [open, setOpen] = useState(false);
+  if (folded && !open) {
+    return (
+      <button type="button" data-place-words={place.key} aria-expanded="false" className="flex min-h-10 min-w-0 items-center gap-2 rounded-control px-1 text-left text-small hover:bg-panel" onClick={() => setOpen(true)}>
+        <span className="shrink-0 font-semibold">{partTitleWords(props.number, partPassage(props))}</span>
+        <span className="min-w-0 truncate text-ground-muted">{firstLineWords(place.wording)}</span>
+        <span className="sr-only">: open the words of {partOf(props)}</span>
+      </button>
+    );
+  }
   return (
     <div data-place-words={place.key} className="flex min-w-0 flex-col gap-1">
       <label htmlFor={wordsId} className="text-small font-semibold">
@@ -190,11 +207,14 @@ function PlaceWords(props: PlaceProps) {
 export function VersionWords(props: VersionProps) {
   const { version } = props;
   const count = version.places.length;
+  // A long version (a suite, a long poem) folds each box to a line, so the card stays short to scan (HSA-541).
+  const folded = count >= FOLD_WORDS_FROM;
   return (
     <Card id="version-words" title="Words" kind="words" wide note={countNote(count, "passage")}>
       {count === 0 ? <p className={HINT_CLASS}>No passages in this version yet. Add one in the list.</p> : null}
+      {folded ? <p className={HINT_CLASS}>Each passage is one line here: open one to edit its words.</p> : null}
       {version.places.map((place, i) => (
-        <PlaceWords key={place.key} {...props} place={place} number={i + 1} count={count} />
+        <PlaceWords key={place.key} {...props} place={place} number={i + 1} count={count} folded={folded} />
       ))}
     </Card>
   );

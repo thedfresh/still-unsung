@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { PaneGrid } from "@/components/admin/pane-grid";
+import { RecordArea } from "@/components/admin/pane";
 
 /**
  * The shows (HSA-502): the full-width index at `/admin/shows`, or one show at the full width. No
@@ -7,5 +7,5 @@ import { PaneGrid } from "@/components/admin/pane-grid";
  * data: each page checks the sign-in.
  */
 export default function ShowsLayout({ children }: { children: ReactNode }) {
-  return <PaneGrid>{children}</PaneGrid>;
+  return <RecordArea>{children}</RecordArea>;
 }

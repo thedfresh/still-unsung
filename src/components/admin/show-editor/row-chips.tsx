@@ -20,11 +20,13 @@ const TONE_CLASS: Record<TagTone, string> = {
 /**
  * The tags of a row (HSA-503): only what differs from the default, the first three and "+n" for
  * the rest. A click on a tag opens the row in the segment panel, at the group that holds the fact.
+ * On the selected row (`compact`), ↑ ↓, ⋯ and the switch take the room: the tags collapse to their
+ * count ("+2"), so the title keeps its first words (HSA-541).
  */
-export function RowTags({ name, tags, onOpen }: { name: string; tags: readonly RowTag[]; onOpen: (group: PanelGroup) => void }) {
+export function RowTags({ name, tags, onOpen, compact = false }: { name: string; tags: readonly RowTag[]; onOpen: (group: PanelGroup) => void; compact?: boolean }) {
   if (tags.length === 0) return null;
-  const shown = tags.slice(0, SHOWN);
-  const rest = tags.slice(SHOWN);
+  const shown = compact ? [] : tags.slice(0, SHOWN);
+  const rest = compact ? tags : tags.slice(SHOWN);
   // The row's own click selects it with no group: the tag's group must win.
   const open = (event: MouseEvent, group: PanelGroup) => {
     event.stopPropagation();

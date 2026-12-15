@@ -1,6 +1,7 @@
 "use client";
 
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
+import { useSettledWords } from "@/components/admin/ui/settled-words";
 import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { Choice, ExternalIdRow, PanelDraft } from "@/lib/records/edit-types";
 import { choiceOptions, dropRow, fresh, ListButton, patchRow, SelectField, Section, TextField } from "./controls";
@@ -32,7 +33,13 @@ export interface ExternalIdListProps {
  * (HSA-360).
  */
 export function ExternalIdList({ rows, systems, of = "", onAdd, onPatch, onRemove, onKeep }: ExternalIdListProps) {
-  const names = externalIdRowNames(rows, systems);
+  // Each row by its system and value as they were when it showed, so its label holds still while they change (HSA-541).
+  const system = useSettledWords(rows, (row) => String(row.linkSystemId));
+  const value = useSettledWords(rows, (row) => row.value);
+  const names = externalIdRowNames(
+    rows.map((row) => ({ ...row, linkSystemId: Number(system(row)), value: value(row) })),
+    systems,
+  );
   return (
     <>
       {rows.length === 0 ? <p>No outside IDs.</p> : null}

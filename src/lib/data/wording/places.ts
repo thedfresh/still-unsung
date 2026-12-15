@@ -11,9 +11,9 @@ import { SHOWN_PLACE_NAME } from "@/lib/data/labels/shown-place-name";
 import { publicCertaintyNote } from "./dates";
 import { notCountedSentence } from "./people";
 
-/** The note on the place editor's Names card (HSA-537), from the order rule: "last one is the name on the site". */
+/** The note on the place editor's Names card (HSA-537), from the order rule: "last public one is the name on the site". */
 export function placeNamesNote(): string {
-  return `${SHOWN_PLACE_NAME} one is the name on the site`;
+  return `${SHOWN_PLACE_NAME} public one is the name on the site`;
 }
 
 /** The mark on the name the site shows (`shownPlaceName`), in the Names card. */

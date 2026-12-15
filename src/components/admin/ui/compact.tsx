@@ -11,7 +11,7 @@ import { LINE_LABEL_CLASS } from "./styles";
 const LABELS_LEFT_GRID = "grid min-w-0 gap-x-2 sm:grid-cols-[var(--line-label,7.5rem)_minmax(0,1fr)]";
 
 /**
- * True inside a record panel's cards (HSA-527): a fact line (`Line`, `FactLine`) puts its label
+ * True inside a record panel's cards (HSA-527): a fact line (`Line`) puts its label
  * above its controls, as a plain field does. The show's "About this show" cards set it (HSA-533).
  */
 const LabelsAboveContext = createContext(false);

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { CiteMark } from "@/components/admin/citations/cite-mark";
 import { CitingArea } from "@/components/admin/citations/cite-panel";
 import { useSourceInHand } from "@/components/admin/citations/source-in-hand";
-import { FactLine, HowSure } from "@/components/admin/ui/fact-line";
+import { Line } from "@/components/admin/ui/compact";
+import { HowSure } from "@/components/admin/ui/fact-line";
 import { Part } from "@/components/admin/ui/gallery-part";
 import { addCitation, type PanelCitation } from "@/lib/citations/cite";
 import { STATE_ROLES } from "@/lib/colour-roles";
@@ -48,12 +49,10 @@ function FactLineStates() {
           ["d", "Status"],
         ] as const
       ).map(([key, label]) => (
-        <FactLine
-          key={key}
-          label={label}
-          value={<span className="text-small">A value of the fact</span>}
-          sure={<HowSure fact={`the ${label.toLowerCase()} (gallery)`} value={levels[key]} onChange={(value) => setLevels((l) => ({ ...l, [key]: value }))} />}
-        />
+        <Line key={key} label={label}>
+          <span className="text-small">A value of the fact</span>
+          <HowSure fact={`the ${label.toLowerCase()} (gallery)`} value={levels[key]} onChange={(value) => setLevels((l) => ({ ...l, [key]: value }))} />
+        </Line>
       ))}
     </div>
   );
@@ -81,9 +80,18 @@ function CiteStates() {
     <div className="flex flex-col gap-2 rounded-card bg-editing p-3">
       {/* The cite form takes this box's place while it is open, as it takes a record's panel (HSA-539). */}
       <CitingArea noun="design page">
-      <FactLine label="Not cited" value={<span className="text-small">Cite mark with no source</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={[]} context="gallery, not cited" />} />
-      <FactLine label="Cited" value={<span className="text-small">Cite mark with one source</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={cited} context="gallery, cited" />} />
-      <FactLine label="Your own" value={<span className="text-small">Try it: click Cite to open the cite form</span>} cite={<CiteMark {...props} aspect="SHOW_DATE" citations={rows} context="gallery, try it" />} />
+      <Line label="Not cited">
+        <span className="text-small">Cite mark with no source</span>
+        <CiteMark {...props} aspect="SHOW_DATE" citations={[]} context="gallery, not cited" />
+      </Line>
+      <Line label="Cited">
+        <span className="text-small">Cite mark with one source</span>
+        <CiteMark {...props} aspect="SHOW_DATE" citations={cited} context="gallery, cited" />
+      </Line>
+      <Line label="Your own">
+        <span className="text-small">Try it: click Cite to open the cite form</span>
+        <CiteMark {...props} aspect="SHOW_DATE" citations={rows} context="gallery, try it" />
+      </Line>
       <p className="flex flex-wrap items-center gap-2 text-small">
         {hand ? "A source is in hand: the marks above cite it in one click." : "No source in hand."}
         <button type="button" className="underline" onClick={() => (hand ? undefined : keep({ sourceId: 1, title: "An invented notebook", place: "p. 4", excerpt: "", note: "" }))} disabled={!!hand}>

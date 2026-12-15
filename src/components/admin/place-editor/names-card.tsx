@@ -124,7 +124,9 @@ export function NamesCard({ draft, update, data }: { draft: PlaceDraft; update: 
     },
     "name",
   );
-  const onSite = shownPlaceName(shown);
+  // The site shows the latest public name (the place tree's rule): a private name never gets the mark (HSA-541).
+  const hidden = new Set(data.privateNameIds);
+  const onSite = shownPlaceName(shown.filter((row) => row.id === null || !hidden.has(row.id)));
   return (
     <Section id="names" title="Names, in the order they show" note={placeNamesNote()}>
       <p className="text-small text-muted">Drag a name by its handle, or use ↑ ↓. A moved name turns green and counts as one change. When a name was in use comes from the shows.</p>

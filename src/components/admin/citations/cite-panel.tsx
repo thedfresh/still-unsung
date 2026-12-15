@@ -40,11 +40,6 @@ export function CitingProvider({ noun, children }: { noun: string; children: Rea
   return <CitingContext.Provider value={value}>{children}</CitingContext.Provider>;
 }
 
-/** True while a cite form holds the panel. */
-export function useCitingOpen(): boolean {
-  return !!useContext(CitingContext)?.owner;
-}
-
 /** The noun of the record the cite form returns to: "show". Off a record screen, "record". */
 export function useCitingNoun(): string {
   return useContext(CitingContext)?.noun ?? "record";

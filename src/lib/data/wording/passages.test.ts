@@ -15,6 +15,8 @@ describe("the words of a song's performance list (HSA-535)", () => {
     expect(workKindLine("Song", [], false)).toBe("Song");
     expect(workKindLine("Song", [{ name: "Robert Hunter", kind: "ATTRIBUTED" }], true)).toBe("Song · traditional");
     expect(workKindLine(undefined, [], false)).toBe("Work");
+    // HSA-541: a kind stored in lower case starts the line with a capital.
+    expect(workKindLine("song", [{ name: "Robert Hunter", kind: "AS_CREDITED" }], false)).toBe("Song · by Robert Hunter");
   });
 });
 

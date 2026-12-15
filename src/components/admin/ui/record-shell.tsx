@@ -22,7 +22,7 @@ function toneClasses(tone: ShellTone): { theme: string; header: string; kindInk:
 }
 
 export interface ShellList {
-  /** The kind line above the name: "Person", "Work · Song", "Band". */
+  /** The kind line above the name: "Person", "Song · by Robert Hunter", "Band". */
   kind: string;
   name: string;
   /** One line under the name: the record's short facts, made by the counting and wording modules. */
@@ -35,7 +35,8 @@ export interface ShellList {
    * show, HSA-533) the row is a button: the list's other rows open in the same panel, and a tap
    * on the About row brings the record's own facts back.
    */
-  about: { noun: string; href: string; note?: string; onSelect?: () => void };
+  /** `waits`: the reason the link to the record's page waits (unsaved changes); it is not a link then. */
+  about: { noun: string; href: string; note?: string; onSelect?: () => void; waits?: string | null };
   /** True while the panel shows the record's own facts: the About row is the selected row. */
   aboutSelected: boolean;
   /** The screen's own list, under the About row. Empty until a later ticket gives the screen one. */
@@ -136,12 +137,15 @@ export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
         </div>
         {panel.line ? <div className="text-small text-ground-muted">{panel.line}</div> : null}
       </div>
-      <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
-        {panel.children}
+      {/* The drawer (`overlay`) is placed in the body's box: under the header and above the save bar (HSA-541). */}
+      <div data-panel-body-box className="relative flex min-h-0 flex-1 flex-col">
+        <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
+          {panel.children}
+        </div>
+        {panel.overlay}
       </div>
       {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
       </CitingSwap>
-      {panel.overlay}
     </section>
     </CitingProvider>
   );
@@ -162,6 +166,15 @@ function AboutRow({ list }: { list: ShellList }) {
       <button type="button" data-about-row="" aria-current={aboutSelected ? "true" : undefined} className={className} onClick={about.onSelect}>
         {words}
       </button>
+    );
+  }
+  // A link to another page waits while the draft has unsaved changes, as Back does (HSA-541).
+  if (about.waits) {
+    return (
+      <span role="link" aria-disabled="true" data-about-row="" title={about.waits} className={`${className} text-muted`}>
+        {words}
+        <span className="sr-only">. {about.waits}</span>
+      </span>
     );
   }
   return (

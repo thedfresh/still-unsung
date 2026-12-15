@@ -3,6 +3,8 @@
  * stays in `readout.ts`; this is only the short list. Pure: no database.
  */
 
+import { utcMinute } from "@/lib/dates/utc-minute";
+
 export interface ChangeLine {
   id: number;
   /** `applied`, `undone` or `pending` (an open preview). */
@@ -19,5 +21,5 @@ export interface ChangeLine {
 
 export function changeLineText(line: ChangeLine): string {
   const undoes = line.undoes === null ? "" : ` It undid change ${line.undoes}.`;
-  return `Change ${line.id} (${line.state}, ${line.at.toISOString().slice(0, 16).replace("T", " ")} UTC, by ${line.who ?? "unknown"}): ${line.counts} Evidence: ${line.evidence}.${undoes}`;
+  return `Change ${line.id} (${line.state}, ${utcMinute(line.at)}, by ${line.who ?? "unknown"}): ${line.counts} Evidence: ${line.evidence}.${undoes}`;
 }

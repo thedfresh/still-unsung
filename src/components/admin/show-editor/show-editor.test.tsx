@@ -1,7 +1,9 @@
 import "@/components/admin/editor-edge-mocks";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { editSegment, editShowOfRows } from "@/lib/shows/test-objects";
+import { HISTORY_ID } from "./history-drawer";
+import { RowTags } from "./row-chips";
 import { countLine, openShow, rowOf } from "./show-editor-screen";
 
 // HSA-533: the show in the record shell. The setlist sits in the list card, one line a row, with
@@ -80,6 +82,17 @@ describe("the setlist in the list card", () => {
     expect(screen.getByRole("heading", { name: "When and where" })).toBeTruthy();
   });
 
+  it("collapses four tags to their count on the selected row, so the title keeps its room (HSA-541)", () => {
+    const tags = ["probably", "partial", "not public", "sung by A. Guest"].map((label) => ({ label, group: "how" as const, tone: "plain" as const }));
+    const { unmount } = render(<RowTags name={ROW_1} tags={tags} onOpen={() => {}} />);
+    const shown = () => within(screen.getByRole("list", { name: `Facts of ${ROW_1}` })).getAllByRole("button").map((button) => button.textContent);
+    expect(shown()).toEqual(["probably", "partial", "not public", "+1"]);
+    unmount();
+    render(<RowTags name={ROW_1} tags={tags} onOpen={() => {}} compact />);
+    expect(shown()).toEqual(["+4"]);
+    expect(screen.getByRole("button", { name: /^probably, partial, not public, sung by A. Guest: open them/ })).toBeTruthy();
+  });
+
   it("cuts a long title short in its own cell, with the whole title in its title, and keeps the switch in a cell of its own", () => {
     open();
     const line = lineOf(ROW_2);
@@ -120,6 +133,28 @@ describe("About this show", () => {
   it("puts the band and the bill in the list card's header", () => {
     open();
     expect(screen.getByRole("region", { name: /^Invented Band:/ })).toBeTruthy();
+  });
+
+  it("reads the list card's header from the draft: a new date and time label show before the save (HSA-541)", () => {
+    open();
+    expect(screen.getByRole("region", { name: "Invented Band: 1980-01-02" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-03-04" } });
+    fireEvent.change(screen.getByLabelText("Time label"), { target: { value: "late show" } });
+    expect(screen.getByRole("region", { name: "Invented Band: 1981-03-04 · late show" })).toBeTruthy();
+    // A date box that does not parse yet keeps the saved date.
+    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-1" } });
+    expect(screen.queryByRole("region", { name: /^Invented Band: 1981-1\b/ })).toBeNull();
+  });
+
+  it("places the History drawer in the panel body's box: under the header and above the save bar (HSA-541)", () => {
+    open();
+    const box = document.getElementById(HISTORY_ID)!.parentElement!;
+    expect(box.hasAttribute("data-panel-body-box")).toBe(true);
+    expect(box.querySelector("#record-panel-body")).toBeTruthy();
+    expect(box.querySelector("[data-record-header]")).toBeNull();
+    const saveBar = document.querySelector("#record-panel [role='region'] p.whitespace-nowrap");
+    expect(saveBar).toBeTruthy();
+    expect(box.contains(saveBar)).toBe(false);
   });
 
   it("leaves no closed group in the show editor", () => {

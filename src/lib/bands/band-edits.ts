@@ -10,13 +10,34 @@ import { lineupChangeWords } from "@/lib/data/wording/bands";
 import { itemName, itemNamesByKey } from "@/lib/data/labels/item-label";
 import type { BandDraft, MemberRow } from "./edit-types";
 
-/** The name of each kept member, by the person ("Robert Hunter"), as the Members card shows it. */
-export const memberNames = (rows: readonly MemberRow[]) =>
-  itemNamesByKey(
-    rows.filter((row) => !row.removed),
-    (row) => row.personLabel,
+/** The years of a membership in words: "1977–1978", "1977", "until 1978", or "" with no year. */
+const memberYears = (date: MemberRow["date"]): string => {
+  const start = date.year.trim();
+  const end = date.endYear.trim();
+  if (start && end && end !== start) return `${start}–${end}`;
+  return start || (end ? `until ${end}` : "");
+};
+
+/**
+ * The name of each kept member, by the person ("Robert Hunter"), as the Members card shows it. One
+ * person who is a member twice is told apart by the years ("Robert Hunter (1977–1978)", HSA-541);
+ * "no. 1", "no. 2" only when the years read alike too. `dateOf` gives the dates to name by: the
+ * Members card passes the saved ones, so a label holds still while a year is typed.
+ */
+export function memberNames(rows: readonly MemberRow[], dateOf: (row: MemberRow) => MemberRow["date"] = (row) => row.date) {
+  const kept = rows.filter((row) => !row.removed);
+  const same = (row: MemberRow) => row.personLabel.trim().toLowerCase();
+  const total = new Map<string, number>();
+  for (const row of kept) total.set(same(row), (total.get(same(row)) ?? 0) + 1);
+  return itemNamesByKey(
+    kept,
+    (row) => {
+      const years = memberYears(dateOf(row));
+      return row.personLabel.trim() !== "" && (total.get(same(row)) ?? 0) > 1 && years !== "" ? `${row.personLabel.trim()} (${years})` : row.personLabel;
+    },
     "member",
   );
+}
 
 /**
  * The edits that turn the stored band (`base`) into the form's draft: one `update` of the band,

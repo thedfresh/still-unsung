@@ -1,7 +1,6 @@
-import { Suspense } from "react";
-import { RecordLoading } from "@/components/admin/pane";
-import { requireAdminPage } from "@/components/admin/admin-shell";
-import { Button, DataTable, Field, Td, Th } from "@/components/admin/ui/components";
+import { IndexGrid, ROW_ABOVE_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
+import { JobCard, jobPage } from "@/components/admin/job-page";
+import { Button, Field } from "@/components/admin/ui/components";
 import { SettingsShell } from "@/components/admin/settings-shell";
 import { UserRemove } from "@/components/admin/user-remove";
 import { INPUT_CLASS } from "@/components/admin/ui/styles";
@@ -18,62 +17,56 @@ const ERRORS: Record<string, string> = {
   unauthorized: "Sign in again.",
 };
 
-async function Users({ error }: { error: Promise<string | undefined> }) {
-  // Sign-in first: nothing is read before this call.
-  await requireAdminPage();
-  const code = await error;
+/** The users' columns (HSA-541): the email, the role, and Remove. */
+const COLUMNS: readonly GridColumn[] = [
+  { key: "email", label: "Email", width: "minmax(0px, 1fr)" },
+  { key: "role", label: "Role", width: "8rem" },
+  { key: "remove", label: "Remove", width: "5rem" },
+];
+
+export default jobPage(async function Users({ searchParams }: PageProps<"/admin/users">) {
+  const { error } = await searchParams;
+  const code = typeof error === "string" ? error : undefined;
   const users = await listUsers();
   return (
-    <SettingsShell title="Users" code={code} messages={ERRORS}>
-      <p>Only these users can sign in. Sign-up is closed.</p>
-      <DataTable label="Users">
-        <caption className="sr-only">Users</caption>
-        <thead>
-          <tr>
-            <Th scope="col">Email</Th>
-            <Th scope="col">Role</Th>
-            <Th scope="col">Remove</Th>
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((user) => (
-            <tr key={user.id}>
-              <Td className="break-all">{user.email}</Td>
-              <Td>{user.role}</Td>
-              <Td>
-                <UserRemove userId={user.id} email={user.email ?? `user ${user.id}`} action={removeUserAction} />
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </DataTable>
-      <form action={addUserAction} className="flex flex-col gap-3">
-        <h2 className="text-lead font-semibold">Add a user</h2>
-        <Field label="Email">
-          <input name="email" type="email" required autoComplete="off" className={INPUT_CLASS} />
-        </Field>
-        <Field label="Role">
-          <select name="role" required className={INPUT_CLASS}>
-            {ROLES.map((role) => (
-              <option key={role} value={role}>
-                {role}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Button type="submit" variant="primary" className="self-start">
-          Add user
-        </Button>
-      </form>
+    <SettingsShell href="/admin/users" intro="Only these users can sign in. Sign-up is closed." code={code} messages={ERRORS}>
+      <IndexGrid
+        label="Users"
+        columns={COLUMNS}
+        current={null}
+        // A user's place in the list is its row's id: the grid needs a number, and a user's ID is text.
+        rows={users.map((user, at) => ({
+          id: at,
+          cells: {
+            email: <span className="block truncate">{user.email}</span>,
+            role: user.role,
+            remove: (
+              <span className={ROW_ABOVE_CLASS}>
+                <UserRemove userId={user.id} email={user.email ?? "this user"} action={removeUserAction} />
+              </span>
+            ),
+          },
+        }))}
+      />
+      <JobCard id="add-user" title="Add a user">
+        <form action={addUserAction} className="flex flex-wrap items-end gap-3">
+          <Field label="Email">
+            <input name="email" type="email" required autoComplete="off" className={INPUT_CLASS} />
+          </Field>
+          <Field label="Role">
+            <select name="role" required className={INPUT_CLASS}>
+              {ROLES.map((role) => (
+                <option key={role} value={role}>
+                  {role}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Button type="submit" variant="primary">
+            Add user
+          </Button>
+        </form>
+      </JobCard>
     </SettingsShell>
   );
-}
-
-export default function UsersPage({ searchParams }: PageProps<"/admin/users">) {
-  const error = searchParams.then((p) => (typeof p.error === "string" ? p.error : undefined));
-  return (
-    <Suspense fallback={<RecordLoading />}>
-      <Users error={error} />
-    </Suspense>
-  );
-}
+});

@@ -5,7 +5,7 @@ import { moveItem } from "@/lib/order/move-item";
 import { valueChanges } from "@/lib/order/row-changes";
 import { useSavedDraft } from "./record-editor";
 import { countNote } from "@/lib/data/wording/record-groups";
-import { quotedNames } from "@/lib/data/labels/item-label";
+import { quotedNames, savedQuotedNames } from "@/lib/data/labels/item-label";
 import { ListButton, Section, TextField, type Update } from "./controls";
 
 /** The record's other names, for an editor whose draft has `otherNames` (a person, a source). */
@@ -40,8 +40,9 @@ interface TextListProps {
 export function TextList({ id, title, noun, items, saved, onChange }: TextListProps) {
   const move = (from: number, to: number) => onChange(moveItem(items, from, to));
   const changes = saved ? valueChanges(saved, items, (index) => `${id}-${index}`) : undefined;
-  // Each row is called by its text ("the other name "Bob""), never by its number (HSA-538).
-  const names = quotedNames(items, noun);
+  // Each row is called by its saved text ("the other name "Bob""), never by its number (HSA-538),
+  // so its label holds still while the text is typed (HSA-541).
+  const names = saved ? savedQuotedNames(items, saved, noun) : quotedNames(items, noun);
   return (
     <>
       <RowList label={title} onReorder={move} changes={changes}>

@@ -10,8 +10,7 @@ type DeletedLineProps = ComponentProps<typeof DeletedLine>;
 /**
  * The parts that every admin index shares (HSA-502): the top line, the tags and the scroll back to
  * the record last opened. Every index draws its rows on the grid (`index-grid.tsx`) with the filter
- * chips (`filter-chips.tsx`) (HSA-530 to HSA-532). The one-line row (`IndexRow`) is left only for
- * the song editor's list of performances.
+ * chips (`filter-chips.tsx`) (HSA-530 to HSA-532).
  */
 
 /** The Public filter's choices on every index: every record, or only those the public may not see. */
@@ -58,12 +57,6 @@ export function NoMatchLine({ base, q, singular, newWord }: { base: string; q: s
   );
 }
 
-/** A row of an index: one line of at least 48 px, with the band stripe when the page gives one. */
-export const INDEX_ROW_CLASS = "flex min-h-12 min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-paper px-3 py-1.5";
-
-/** The name of a row: the link that opens the record. */
-export const INDEX_LINK_CLASS = "inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2 hover:decoration-2";
-
 const TONE: Record<IndexTag["tone"], string> = {
   doubt: "border-doubt bg-doubt-tint text-doubt",
   notpublic: "border-notpublic bg-notpublic-tint text-notpublic",
@@ -84,15 +77,6 @@ export function IndexTags({ tags, fit = false }: { tags: readonly IndexTag[]; fi
         </span>
       ))}
     </span>
-  );
-}
-
-/** One row of an index. `id` lets "Back to <list>" scroll to it. */
-export function IndexRow({ id, current, stripe = "", children }: { id: number; current: boolean; stripe?: string; children: ReactNode }) {
-  return (
-    <li id={`row-${id}`} data-current={current || undefined} className={`${INDEX_ROW_CLASS} ${stripe} ${current ? "outline outline-2 -outline-offset-2 outline-ink" : ""}`}>
-      {children}
-    </li>
   );
 }
 

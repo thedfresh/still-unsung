@@ -99,7 +99,7 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
     relationLoadStrategy: "join",
     where: { OR: [{ segment: { workId } }, { segment: { wordsVersion: { workId } } }, { passage: { workId } }] },
     orderBy: { id: "asc" },
-    include: { passage: { select: { label: true } }, firstKnownFrom: PERSON, firstKnownFromBand: BAND, origin: PERSON },
+    include: { passage: { select: { label: true } }, segment: { select: { workId: true } }, firstKnownFrom: PERSON, firstKnownFromBand: BAND, origin: PERSON },
   });
   const ticks = work.versions.flatMap((version) => version.variants.flatMap((variant) => variant.segments));
   // Every row the read names, in one pass, in show order: the rows that tick a variant, the rows of the renditions and the rows that use a passage.
@@ -156,9 +156,10 @@ export async function getLyricsData(workId: number, db: PrismaClient = getPrisma
         credits: _count.credits,
       },
     })),
-    renditions: [...renditions].sort(inShowOrder).flatMap(({ passage, ...rendition }) => {
+    renditions: [...renditions].sort(inShowOrder).flatMap(({ passage, segment, ...rendition }) => {
       const found = rows.get(rendition.segmentId);
-      return found ? [{ ...rendition, passage: passage?.label ?? null, row: found.row }] : [];
+      // `ownRow`: the row is one of this work's own segments, not another song's that uses its words (HSA-541).
+      return found ? [{ ...rendition, passage: passage?.label ?? null, row: found.row, ownRow: segment.workId === workId }] : [];
     }),
   };
 }

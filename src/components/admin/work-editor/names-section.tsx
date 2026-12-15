@@ -2,10 +2,10 @@
 
 import { ListButton, SelectField, Section, TextField } from "@/components/admin/record-editor/controls";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { useValueChanges } from "@/components/admin/record-editor/record-editor";
+import { useSavedDraft, useValueChanges } from "@/components/admin/record-editor/record-editor";
 import { moveItem } from "@/lib/order/move-item";
 import { countNote } from "@/lib/data/wording/record-groups";
-import { quotedNames } from "@/lib/data/labels/item-label";
+import { savedQuotedNames } from "@/lib/data/labels/item-label";
 import type { NameMark } from "@/lib/works/edit-types";
 import type { EditorProps } from "./editor-props";
 
@@ -21,7 +21,13 @@ export function NamesSection({ draft, update }: EditorProps) {
     update((d) => ({ ...d, names: d.names.map((name, at) => (at === index ? { ...name, ...patch } : name)) }));
   const move = (from: number, to: number) => update((d) => ({ ...d, names: moveItem(d.names, from, to) }));
   const changes = useValueChanges(draft, (d) => d.names, (index) => `name-${index}`);
-  const names = quotedNames(draft.names.map((name) => name.text), "name");
+  // Each row by its saved spelling, so its label holds still while it is typed (HSA-541).
+  const saved = useSavedDraft<typeof draft>()?.names.map((name) => name.text) ?? [];
+  const names = savedQuotedNames(
+    draft.names.map((name) => name.text),
+    saved,
+    "name",
+  );
   return (
     <Section id="names" title="Other names" note={countNote(draft.names.length, "name")}>
       <p>A name is shown on the page, found by search only, or kept as a private match spelling for paste and import.</p>

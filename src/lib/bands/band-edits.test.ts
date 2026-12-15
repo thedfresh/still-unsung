@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
 import type { BandDraft, MemberRow } from "./edit-types";
-import { buildBandEdits } from "./band-edits";
+import { buildBandEdits, memberNames } from "./band-edits";
 import type { CitationRow } from "@/lib/records/edit-types";
 
 const citation = (patch: Partial<CitationRow> = {}): CitationRow => ({ key: "cite-new-1", id: null, rev: 0, removed: false, aspect: null, sourceId: null, recordingId: null, contributorId: null, label: "", place: "", citedOn: "", excerpt: "", note: "", ...patch });
@@ -127,6 +127,18 @@ describe("buildBandEdits", () => {
     it("counts a removed member's shows", () => {
       expect(run((d) => (d.members[0].removed = true)).notes?.[0]).toContain("2 shows");
     });
+  });
+
+  it("tells one person who is a member twice apart by the years, not by a number (HSA-541)", () => {
+    const twice = [
+      member({ key: "member-1", date: { ...NO_DATE, year: "1977", endYear: "1978" } }),
+      member({ key: "member-2", date: { ...NO_DATE, year: "1980" } }),
+    ];
+    expect([...memberNames(twice).values()]).toEqual(["Test Player (1977–1978)", "Test Player (1980)"]);
+    // The card names by the saved years: a year being typed does not move the label.
+    const saved = new Map([["member-2", { ...NO_DATE, year: "1980" }]]);
+    const typing = [twice[0], { ...twice[1], date: { ...NO_DATE, year: "19" } }];
+    expect(memberNames(typing, (row) => saved.get(row.key) ?? row.date).get("member-2")).toBe("Test Player (1980)");
   });
 
   it("refuses a member with no person and a date that is not a date", () => {

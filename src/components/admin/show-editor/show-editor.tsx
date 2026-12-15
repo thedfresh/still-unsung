@@ -7,12 +7,11 @@ import { focusSoon } from "@/components/admin/citations/cite-panel";
 import { LabelsAbove } from "@/components/admin/ui/compact";
 import { CardGrid, RecordShell } from "@/components/admin/ui/record-shell";
 import { stepsLabel } from "@/lib/admin-index";
-import { editedShowBill } from "@/lib/bills/lines";
 import { CITED_FACTS } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { ShowProposal } from "@/lib/data/changes/pending";
 import type { IndexSteps } from "@/lib/data/index-steps";
-import { shortDate, showCardKind } from "@/lib/data/wording";
+import { draftCardHeader } from "@/lib/shows/draft-card";
 import { proposalMarks } from "@/lib/shows/proposal-marks";
 import { panelRowKeys } from "@/lib/shows/segment-panel";
 import type { ShowEditData } from "@/lib/shows/edit-types";
@@ -39,11 +38,12 @@ type Draft = ReturnType<typeof useShowDraft>;
 
 /**
  * The History drawer (HSA-517): closed, it is hidden; open, it lies over the panel's body on the
- * right (HSA-533), under the panel's header, 360 px wide or the whole panel when it is narrower.
+ * right (HSA-533), under the panel's header and above its save bar (the shell places it in the
+ * body's box, HSA-541), 360 px wide or the whole panel when it is narrower.
  */
 const historyClass = (open: boolean) =>
   open
-    ? "absolute bottom-0 right-0 top-0 z-20 flex w-[22.5rem] max-w-full flex-col gap-6 overflow-y-auto overflow-x-hidden rounded-r-admin-card border-l-2 border-ink bg-paper px-3 py-3 shadow-raised"
+    ? "absolute bottom-0 right-0 top-0 z-20 flex w-[22.5rem] max-w-full flex-col gap-6 overflow-y-auto overflow-x-hidden border-l-2 border-ink bg-paper px-3 py-3 shadow-raised"
     : "hidden";
 
 /** The History drawer's state (HSA-357): a "Changes to this …" link opens it on one record. */
@@ -216,13 +216,13 @@ function ShowShell({ show, steps, recent, stored, draft, proposal, openHistory, 
     focusSoon(menuButton);
   };
   const about = tools.open === null;
-  const kind = showCardKind(doc.show.bandLabel, editedShowBill(show.bill, { bandId: show.band?.id ?? null, hunterId: show.hunter?.id ?? null }));
-  const date = shortDate({ dateYear: show.year, dateMonth: show.month, dateDay: show.day, dateAsWritten: show.dateAsWritten });
+  // The header follows the draft (HSA-541): a new date or bill shows before the save.
+  const header = draftCardHeader(doc, show);
   return (
     <RecordShell
       list={{
-        kind,
-        name: show.facts.timeLabel ? `${date} · ${show.facts.timeLabel}` : date,
+        kind: header.kind,
+        name: header.name,
         summary: doc.show.placeLabel ?? "",
         tone: { band: show.theme },
         // The draft stays on the server, so Back never waits.
