@@ -16,9 +16,10 @@ test("a draft started in one browser opens in another, for the same user", async
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
 
   await page.goto(`/admin/people/${entity.id}`);
-  await openGroup(page, "Other names");
+  // The other names are in the "Names" card (HSA-536); an unsaved row is "the new other name" (HSA-538).
+  await openGroup(page, "Names");
   await page.getByRole("button", { name: "Add an other name" }).click();
-  await page.getByRole("textbox", { name: "Other name 1" }).fill("Tex");
+  await page.getByRole("textbox", { name: "Spelling of the new other name" }).fill("Tex");
   await expect.poll(async () => (await query(`SELECT 1 FROM drafts WHERE "userId" = $1 AND "recordKey" = $2`, [admin.id, String(entity.id)])).length).toBe(1);
 
   // The second device: another browser with its own session of the same user.
@@ -30,8 +31,8 @@ test("a draft started in one browser opens in another, for the same user", async
   await second.goto(`/admin/people/${entity.id}`);
   await expect(second.getByText("A draft from an earlier visit is open.")).toBeVisible();
   // The cards are open (HSA-527): the draft's edit shows at once, and the save bar counts it.
-  await openGroup(second, "Other names");
-  await expect(second.getByRole("textbox", { name: "Other name 1" })).toHaveValue("Tex");
+  await openGroup(second, "Names");
+  await expect(second.getByRole("textbox", { name: "Spelling of the new other name" })).toHaveValue("Tex");
   await expect(second.getByRole("region", { name: "Unsaved changes" }).getByText(/^1\s*unsaved\s*change$/)).toBeVisible();
   await other.close();
 });

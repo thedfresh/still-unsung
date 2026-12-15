@@ -207,6 +207,9 @@ interface RowProps {
  */
 function SummaryButton({ buttonRef, inLine, open, controls, name, summary, onClick }: { buttonRef: RefObject<HTMLButtonElement | null>; inLine: boolean; open: boolean; controls: string; name: string; summary: string; onClick: () => void }) {
   const words = summary === "" ? "Details" : summary;
+  // The name holds the words the button shows (WCAG 2.5.3, label in name): "Details of Robert
+  // Hunter: Robert Hunter · vocals · 1977–1978". With no summary it shows "Details", which the name holds.
+  const label = summary === "" ? `Details of ${name}` : `Details of ${name}: ${summary}`;
   return (
     <button
       ref={buttonRef}
@@ -214,7 +217,7 @@ function SummaryButton({ buttonRef, inLine, open, controls, name, summary, onCli
       className={inLine ? "flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-ink hover:underline" : "w-full min-w-0 text-left text-small text-muted underline-offset-2 hover:text-ink hover:underline"}
       aria-expanded={open}
       aria-controls={controls}
-      aria-label={`Details of ${name}`}
+      aria-label={label}
       onClick={onClick}
     >
       {inLine ? (

@@ -12,7 +12,8 @@ test("the Lists tab opens a list, saves a value at once, and shows the evidence 
   const admin = await seedSignedInUser("ADMIN");
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   await page.goto("/admin/lists");
-  const list = page.getByRole("complementary", { name: "List" });
+  // The lists are rows of the index grid on Settings → Lists (HSA-541).
+  const list = page.getByRole("table", { name: "Lists" });
   await list.getByRole("link", { name: "Set types" }).click();
   await expect(page).toHaveURL(/\/admin\/lists\/set-types$/);
   await expect(page.getByText("Evidence for every change on this list:")).toBeVisible();
@@ -27,5 +28,5 @@ test("the Lists tab opens a list, saves a value at once, and shows the evidence 
   await expect(page.getByRole("button", { name: `Edit ${name}`, exact: true })).toBeVisible();
   await expect(page.getByRole("form", { name: "Add a set type" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add a set type" })).toBeVisible();
-  await expect(list.getByRole("link", { name: "Set types" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Settings", exact: true }).getByRole("link", { name: "Lists", exact: true })).toHaveAttribute("aria-current", "page");
 });

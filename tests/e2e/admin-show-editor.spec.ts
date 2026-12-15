@@ -20,8 +20,9 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
   await query(`INSERT INTO shows (id, "dateYear", "showTypeId", "updatedAt") VALUES ($1, 1980, $2, now())`, [showId, typeId]);
 
   await page.goto(`/admin/shows/${showId}`);
-  await openGroup(page, "The show");
-  const form = page.getByRole("region", { name: "The show", exact: true });
+  // The date and the show type are on the "When and where" card (HSA-533).
+  await openGroup(page, "When and where");
+  const form = page.getByRole("region", { name: "When and where", exact: true });
   await expect(form.getByRole("textbox", { name: "Date", exact: true })).toHaveValue("1980");
   // A choice made before the page hydrates is lost: wait until the select is live.
   const type = form.getByRole("combobox", { name: "Show type" });
@@ -37,14 +38,13 @@ test("the show editor opens, saves one change and shows it after a reload", asyn
   expect((await query<{ showTypeId: number }>(`SELECT "showTypeId" FROM shows WHERE id = $1`, [showId]))[0].showTypeId).toBe(otherId);
 
   await page.reload();
-  await openGroup(page, "The show");
-  await expect(page.getByRole("region", { name: "The show", exact: true }).getByRole("combobox", { name: "Show type" })).toHaveValue(String(otherId));
+  await openGroup(page, "When and where");
+  await expect(page.getByRole("region", { name: "When and where", exact: true }).getByRole("combobox", { name: "Show type" })).toHaveValue(String(otherId));
 });
 
 // HSA-512: the bill is on the one row pattern. Alt ↓ on an act's drag handle moves it down; the
 // save stores the new order.
-// Off until HSA-543: since HSA-528 one move is one change, so "Review and save" does not show.
-test.fixme("an act of the bill moves down by Alt ↓ and the save stores the new order", async ({ context, baseURL, page }) => {
+test("an act of the bill moves down by Alt ↓ and the save stores the new order", async ({ context, baseURL, page }) => {
   const admin = await seedSignedInUser("ADMIN");
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   const tag = randomBytes(4).toString("hex");
@@ -61,9 +61,8 @@ test.fixme("an act of the bill moves down by Alt ↓ and the save stores the new
   }
 
   await page.goto(`/admin/shows/${showId}`);
-  // The bill is a group inside "The show", above the setlist (HSA-503).
-  await openGroup(page, "The show");
-  await openGroup(page, "The bill");
+  // The bill is the "Bill" card of "About this show" (HSA-533).
+  await openGroup(page, "Bill");
   const bill = page.getByRole("list", { name: "The bill" });
   const handle = bill.getByRole("img", { name: `Drag ${acts[0].name} on the bill` });
   await waitForHydration(handle);
@@ -71,10 +70,10 @@ test.fixme("an act of the bill moves down by Alt ↓ and the save stores the new
   await page.keyboard.press("Alt+ArrowDown");
   await expect(bill.getByRole("listitem").first()).toContainText(acts[1].name);
 
-  // A move changes two positions, so the save goes through the review.
+  // One move is one change (HSA-528, HSA-543): the save bar saves it at once.
   const bar = page.getByRole("region", { name: "Unsaved changes" });
-  await bar.getByRole("button", { name: "Review and save" }).click();
-  await page.getByRole("button", { name: /^Save \d+ changes$/ }).click();
+  await expect(bar).toContainText("1 unsaved change");
+  await bar.getByRole("button", { name: "Save 1 change" }).click();
   await expect(bar).toContainText("No unsaved changes");
   const stored = await query<{ actBandId: number }>(`SELECT "actBandId" FROM bill_entries WHERE "showId" = $1 ORDER BY position`, [showId]);
   expect(stored.map((row) => row.actBandId)).toEqual([acts[1].band, acts[0].band]);

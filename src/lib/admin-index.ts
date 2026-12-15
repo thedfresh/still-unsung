@@ -42,17 +42,11 @@ export function recordFromIndexHref(recordPath: string, index: string, params: U
 }
 
 /**
- * The address of the record at `position` (from 0) in an index's results, for a record's previous
- * and next links (HSA-516). It keeps the index's params, with the page that holds the record, so
- * "Back to <list>" opens that page.
+ * The address of a record in an index's results, for a record's previous and next links (HSA-516).
+ * It keeps the index's params, so "Back to <list>" opens the grid as it was (HSA-548: one grid, no pages).
  */
-export function stepHref(recordPath: string, index: string, params: URLSearchParams, position: number, perPage: number): string {
-  const kept = indexParams(index, params);
-  const page = Math.floor(position / perPage) + 1;
-  if (page > 1) kept.set("page", String(page));
-  else kept.delete("page");
-  const text = kept.toString();
-  return text ? `${recordPath}?${text}` : recordPath;
+export function stepHref(recordPath: string, index: string, params: URLSearchParams): string {
+  return recordFromIndexHref(recordPath, index, params);
 }
 
 /** `?play=<segment ID>`: the performance of a song open in the song's panel (HSA-535). */

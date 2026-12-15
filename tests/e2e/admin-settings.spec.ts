@@ -18,11 +18,13 @@ test("opens each setting from the list, and signs out from Your account", async 
   const admin = await seedSignedInUser("ADMIN");
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
   await page.goto("/admin/settings");
+  // Each setting is a chip beside the "Settings" title (HSA-541): the open one is marked.
   const list = page.getByRole("navigation", { name: "Settings", exact: true });
   for (const setting of SETTINGS) {
     await list.getByRole("link", { name: setting.name, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${setting.path}$`));
-    await expect(page.getByRole("heading", { level: 1, name: setting.name })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Settings", exact: true })).toBeVisible();
+    await expect(list.getByRole("link", { name: setting.name, exact: true })).toHaveAttribute("aria-current", "page");
   }
 
   await page.getByRole("button", { name: "Sign out" }).click();

@@ -9,6 +9,10 @@ import type { EntityKind } from "@/lib/entity-lists";
 import { listShows } from "@/lib/data/shows/list";
 import { indexSteps } from "@/lib/data/index-steps";
 import { listFilterOf, type ListFilter } from "@/lib/entity-lists";
+import { listPaneRows } from "@/lib/data/list-pane";
+import { entityGrid } from "@/lib/entity-grid";
+import { gridStateOf, shownGridRows } from "@/lib/lists/grid";
+import { SHOW_GRID } from "@/lib/shows/index-grid";
 import { query } from "../support/auth-fixtures";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
@@ -39,7 +43,7 @@ beforeAll(async () => {
   songs.alpha = await song("Invented Alpha");
 });
 
-const dates = async (filter: Parameters<typeof listShows>[4]) => (await listShows("", 1, db, "oldest", filter)).rows.map((row) => row.date);
+const dates = async (filter: Parameters<typeof listShows>[3]) => (await listShows("", db, "oldest", filter)).rows.map((row) => row.date);
 
 describe("the admin show list's filters (HSA-404)", () => {
   it("keeps only the shows the public may not see", async () => {
@@ -52,7 +56,7 @@ describe("the admin show list's filters (HSA-404)", () => {
   });
 
   it("joins the two filters, and the total counts the filtered shows", async () => {
-    const list = await listShows("", 1, db, "oldest", { notPublic: true, status: "SPURIOUS" });
+    const list = await listShows("", db, "oldest", { notPublic: true, status: "SPURIOUS" });
     expect(list.rows.map((row) => row.date)).toEqual(["1980-01-04"]);
     expect(list.total).toBe(1);
   });
@@ -60,10 +64,10 @@ describe("the admin show list's filters (HSA-404)", () => {
   it("reads the filters in the list's own queries: no query is added", async () => {
     const counter = queryCounter();
     try {
-      await listShows("", 1, counter.client, "oldest", {});
+      await listShows("", counter.client, "oldest", {});
       const plain = counter.count();
       counter.reset();
-      await listShows("", 1, counter.client, "oldest", { notPublic: true, status: "TOOK_PLACE" });
+      await listShows("", counter.client, "oldest", { notPublic: true, status: "TOOK_PLACE" });
       expect(counter.count()).toBe(plain);
     } finally {
       await counter.client.$disconnect();
@@ -144,7 +148,7 @@ describe("the Shows index's \"Words not done\" and \"No source\" filters (HSA-53
     of1981.deep = deep.id;
   });
 
-  const ids = async (filter: Parameters<typeof listShows>[4]) => (await listShows("", 1, db, "oldest", { year: 1981, ...filter })).rows.map((row) => row.id);
+  const ids = async (filter: Parameters<typeof listShows>[3]) => (await listShows("", db, "oldest", { year: 1981, ...filter })).rows.map((row) => row.id);
 
   it("\"Words not done\" keeps the shows with a segment whose words are still to do", async () => {
     expect(await ids({ wordsNotDone: true })).toEqual([of1981.notDone]);
@@ -155,8 +159,16 @@ describe("the Shows index's \"Words not done\" and \"No source\" filters (HSA-53
     expect(await ids({ noSource: true, wordsNotDone: true })).toEqual([]);
   });
 
+  it("the grid's chips keep the same shows as these filters (HSA-548)", async () => {
+    const { rows } = await listShows("", db);
+    const grid = (chips: Record<string, string>) => shownGridRows(rows, gridStateOf(new URLSearchParams({ year: "1981", ...chips }), SHOW_GRID), SHOW_GRID).map((row) => row.id);
+    expect(grid({ wordsNotDone: "1" })).toEqual(await ids({ wordsNotDone: true }));
+    expect(grid({ noSource: "1" })).toEqual(await ids({ noSource: true }));
+    expect(grid({ noSource: "1", wordsNotDone: "1" })).toEqual([]);
+  });
+
   it("gives each row its words documented and its citations, the show's and its parts'", async () => {
-    const rows = (await listShows("", 1, db, "oldest", { year: 1981 })).rows;
+    const rows = (await listShows("", db, "oldest", { year: 1981 })).rows;
     expect(rows.map((row) => [row.id, row.words, row.citations])).toEqual([
       [of1981.notDone, { done: 0, of: 1 }, 1],
       [of1981.done, { done: 1, of: 1 }, 0],
@@ -168,13 +180,13 @@ describe("the Shows index's \"Words not done\" and \"No source\" filters (HSA-53
   it("reads the two filters in the list's own queries: no query is added", async () => {
     const counter = queryCounter();
     try {
-      await listShows("", 1, counter.client, "oldest", { year: 1981 });
+      await listShows("", counter.client, "oldest", { year: 1981 });
       const plain = counter.count();
       counter.reset();
-      await listShows("", 1, counter.client, "oldest", { year: 1981, wordsNotDone: true });
+      await listShows("", counter.client, "oldest", { year: 1981, wordsNotDone: true });
       expect(counter.count()).toBe(plain);
       counter.reset();
-      await listShows("", 1, counter.client, "oldest", { year: 1981, noSource: true });
+      await listShows("", counter.client, "oldest", { year: 1981, noSource: true });
       expect(counter.count()).toBe(plain);
     } finally {
       await counter.client.$disconnect();
@@ -221,7 +233,7 @@ describe("the song list (HSA-531)", () => {
 
   type Chips = Parameters<typeof listFilterOf>[0];
   const filter = (chips: Chips = {}): ListFilter => listFilterOf(chips);
-  const songs = async (works: ListFilter = filter(), q = "qq", client = db) => listEntities("works", q, "name", 1, "", client, false, works);
+  const songs = async (works: ListFilter = filter(), q = "qq", client = db) => listEntities("works", q, "name", "", client, false, works);
   const titles = async (works?: ListFilter) => (await songs(works)).rows.map((row) => row.name);
 
   it("opens on the Hunter songs, A to Z, ignoring a leading article; \"All works\" adds the other kinds", async () => {
@@ -322,7 +334,7 @@ describe("the song list's band chip and years (HSA-541)", () => {
     await addSegment(await addSet(later, setType), "a", { workId: ww.noYearFirst });
   });
 
-  const rows = (chips: Parameters<typeof listFilterOf>[0] = {}) => listEntities("works", "ww", "name", 1, "", db, false, listFilterOf(chips)).then((list) => list.rows);
+  const rows = (chips: Parameters<typeof listFilterOf>[0] = {}) => listEntities("works", "ww", "name", "", db, false, listFilterOf(chips)).then((list) => list.rows);
   const names = async (chips: Parameters<typeof listFilterOf>[0] = {}) => (await rows(chips)).map((row) => row.name);
 
   it("\"Played by <band>\" leaves out a song whose only play by the band is not counted, as its Shows count is 0", async () => {
@@ -334,6 +346,16 @@ describe("the song list's band chip and years (HSA-541)", () => {
     expect(await names({ wordsNotDone: "1" })).toEqual(["Ww Other Band Left"]);
     expect(await names({ group: "dinosaurs", wordsNotDone: "1" })).toEqual([]);
     expect(await names({ group: "robert-hunter", wordsNotDone: "1" })).toEqual(["Ww Other Band Left"]);
+  });
+
+  it("the grid's chips and search keep the same songs as the list's filters (HSA-548)", async () => {
+    const all = await listPaneRows("works", db);
+    const spec = entityGrid("works");
+    const cases: Array<Record<string, string>> = [{}, { group: "dinosaurs" }, { wordsNotDone: "1" }, { group: "dinosaurs", wordsNotDone: "1" }, { group: "robert-hunter", wordsNotDone: "1" }, { works: "all" }];
+    for (const chips of cases) {
+      const state = gridStateOf(new URLSearchParams({ q: "ww", ...chips }), spec);
+      expect(shownGridRows(all, state, spec).map((row) => row.name)).toEqual(await names(chips as Parameters<typeof listFilterOf>[0]));
+    }
   });
 
   it("reads First and Last from the earliest and latest counted show that has a year", async () => {
@@ -395,7 +417,7 @@ describe("the people, bands, places and sources lists (HSA-532)", () => {
   });
 
   const list = (kind: EntityKind, chips: Parameters<typeof listFilterOf>[0] = {}, type = "", q = "zz", client = db) =>
-    listEntities(kind, q, "name", 1, type, client, false, listFilterOf(chips));
+    listEntities(kind, q, "name", type, client, false, listFilterOf(chips));
   const names = async (kind: EntityKind, chips: Parameters<typeof listFilterOf>[0] = {}, type = "") => (await list(kind, chips, type)).rows.map((row) => row.name);
 
   it("gives each person the roles from the person's links, and Shows, First and Last as the public page counts them", async () => {
@@ -411,6 +433,25 @@ describe("the people, bands, places and sources lists (HSA-532)", () => {
     expect(player.shows).toBeGreaterThanOrEqual(2);
     // The show with no known year is not the first or the last.
     expect([player.facts?.first, player.facts?.last]).toEqual([1984, 1986]);
+  });
+
+  it("the grid's chips and search keep the same records as the lists' filters (HSA-548)", async () => {
+    const cases: Array<[EntityKind, Record<string, string>, string]> = [
+      ["people", { role: "taper" }, ""],
+      ["people", { noPageText: "1" }, ""],
+      ["bands", { noPageText: "1" }, ""],
+      ["places", {}, ""],
+      ["places", { noPageText: "1" }, "all"],
+      ["places", {}, "city"],
+      ["sources", {}, ""],
+      ["sources", { notCited: "1" }, ""],
+      ["sources", {}, "book"],
+    ];
+    for (const [kind, chips, type] of cases) {
+      const spec = entityGrid(kind);
+      const state = gridStateOf(new URLSearchParams({ q: "zz", ...chips, ...(type ? { type } : {}) }), spec);
+      expect(shownGridRows(await listPaneRows(kind, db), state, spec).map((row) => row.name)).toEqual(await names(kind, chips, type));
+    }
   });
 
   it("the role chip and \"No page text\" filter the people", async () => {

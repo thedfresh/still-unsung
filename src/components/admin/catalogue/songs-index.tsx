@@ -5,6 +5,7 @@ import { MarkPill, NameCell, YearCell } from "@/components/admin/catalogue/recor
 import { bandGroupChip } from "@/components/admin/index/index-address";
 import type { FilterChip } from "@/components/admin/index/filter-chips";
 import { ProgressCell, type GridColumn, type GridRow } from "@/components/admin/index/index-grid";
+import { parseBandGroup } from "@/lib/band-group";
 import type { ListPaneRow } from "@/lib/entity-lists";
 
 /** The columns of the song list (HSA-531): one template for the header and every row. */
@@ -43,22 +44,23 @@ function songCells(song: ListPaneRow, href: string): GridRow["cells"] {
  */
 export function SongsIndex() {
   const read = useCatalogueRead("works");
-  const { address, query } = read;
-  const allWorks = query.works === "all";
+  const { address } = read;
+  const chosen = address.state.chips;
+  const allWorks = chosen.works === "all";
   const chips: FilterChip[] = [
     {
       kind: "choice",
       key: "works",
       label: "Kind",
-      value: query.works ?? "",
+      value: allWorks ? "all" : "",
       options: [
         { value: "", label: "Hunter songs", href: address.withParam("works", null) },
         { value: "all", label: "All works", href: address.withParam("works", "all") },
       ],
     },
-    bandGroupChip(address, query.group, "Played by", "Played by any band", (name) => `Played by ${name}`),
-    address.toggle("wordsNotDone", "Words not done", query.wordsNotDone === "1", WORDS_TINT),
-    address.toggle("notGroomed", "Lyrics not groomed", query.notGroomed === "1", WORDS_TINT),
+    bandGroupChip(address, parseBandGroup(chosen.group ?? "") ?? undefined, "Played by", "Played by any band", (name) => `Played by ${name}`),
+    address.toggle("wordsNotDone", "Words not done", chosen.wordsNotDone === "1", WORDS_TINT),
+    address.toggle("notGroomed", "Lyrics not groomed", chosen.notGroomed === "1", WORDS_TINT),
   ];
   const noun = (count: number) => (allWorks ? (count === 1 ? "work" : "works") : count === 1 ? "song" : "songs");
   return <CatalogueFrame kind="works" read={read} title="Songs" chips={chips} noun={noun} columns={SONG_COLUMNS} row={(song, href) => ({ cells: songCells(song, href) })} />;
