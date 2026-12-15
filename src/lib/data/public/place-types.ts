@@ -61,13 +61,13 @@ export interface PublicPlaceList {
 
 /**
  * One name of a place with when it was in use, worked out from the shows (item 81). A show with no
- * name of its own uses the latest name.
+ * name of its own uses the main name.
  */
 export interface PublicPlaceName {
   id: number;
   name: string;
-  /** The latest name: the one a show uses by default. */
-  latest: boolean;
+  /** The main name (item 194): the one a show uses by default. */
+  main: boolean;
   /** Counted shows at the place itself that used this name. */
   shows: number;
   first: PublicShowLabel | null;

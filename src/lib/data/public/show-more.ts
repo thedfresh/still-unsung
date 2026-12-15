@@ -1,7 +1,7 @@
 import { isHunterKey } from "@/lib/people/hunter";
 import type { LineupEntryFact } from "@/lib/membership/lineup";
 import { entryRole, membersOn, type BandOf } from "@/lib/membership/members";
-import { recordCard, showDateLine, showLabelOf } from "@/lib/data/labels";
+import { mainPlaceNameOf, recordCard, showDateLine, showLabelOf } from "@/lib/data/labels";
 import { singersForSegment, type ShowSingerContext } from "@/lib/data/membership/show-singers";
 import type { CitationKindRow, LineupRow, MentionRow, WrittenAboutRow } from "./show-more-queries";
 import type { PublicSegmentRow } from "./show-queries";
@@ -163,7 +163,7 @@ function pageTextMention(row: MentionRow): PublicMention | null {
     : from.work
       ? recordCard("Work", { label: from.work.title, slug: from.work.slug })
       : from.place
-        ? recordCard("Place", { label: from.place.names[0]?.name ?? null, slug: from.place.slug })
+        ? recordCard("Place", { label: mainPlaceNameOf(from.place), slug: from.place.slug })
         : from.band
           ? recordCard("Band", { label: from.band.name, slug: from.band.slug })
           : from.person

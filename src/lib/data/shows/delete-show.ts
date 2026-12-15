@@ -6,7 +6,8 @@ import { collectParts, rootKey, type Part } from "@/lib/data/compound/parts";
 import { showDeleteName, showInUseRefusal } from "@/lib/data/compound/show-uses";
 import { showOfWords } from "@/lib/data/labels/show-title";
 import { describeTarget } from "@/lib/data/shows/review-map";
-import { LATEST_PLACE_NAME, TARGET_SELECT } from "@/lib/data/shows/review-queries";
+import { MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
+import { TARGET_SELECT } from "@/lib/data/shows/review-queries";
 import { notesStayWords } from "@/lib/data/wording/evidence";
 import { getPrisma } from "@/lib/db";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -98,7 +99,7 @@ export async function deletedShowLine(changesetId: number, db: PrismaClient = ge
   const [band, placeName, place] = await Promise.all([
     before.bandId === null ? null : db.band.findUnique({ where: { id: before.bandId }, select: { name: true } }),
     before.placeNameId === null ? null : db.placeName.findUnique({ where: { id: before.placeNameId }, select: { name: true } }),
-    before.placeId === null ? null : db.place.findUnique({ where: { id: before.placeId }, select: LATEST_PLACE_NAME }),
+    before.placeId === null ? null : db.place.findUnique({ where: { id: before.placeId }, select: MAIN_PLACE_NAME }),
   ]);
   const name = showOfWords({ ...before, band, placeName, place });
   const parts = change.items.filter((item) => item !== showItem).flatMap((item) => {

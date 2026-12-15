@@ -5,7 +5,7 @@ import { chainOf } from "@/lib/places/tree";
 import { placeCounts, tree } from "./tree";
 import { placeNameUse } from "./name-use";
 import { placeCard } from "./list-card";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { mainPlaceName } from "@/lib/data/labels/main-place-name";
 import { placeNameLinks } from "@/lib/data/compound/place-name-uses";
 import { ENTITY_FLAG, isShown, PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import type { PlaceTree } from "@/lib/places/tree";
@@ -55,8 +55,8 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     db.citation.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
     placeCard(db, id, placesRead),
   ]);
-  /** A place's latest name, public or not. */
-  const labelOf = (placeId: number) => places.byId.get(placeId)?.latestName ?? `Place ${placeId}`;
+  /** A place's main name, public or not. */
+  const labelOf = (placeId: number) => places.byId.get(placeId)?.mainName ?? `Place ${placeId}`;
   const names: PlaceNameRow[] = place.names.map((row) => ({
     ...storedRow("name", row),
     name: row.name,
@@ -64,12 +64,12 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     notes: noteRows(nameNotes.filter((a) => a.entityId === row.id)),
     citations: citationRows(nameCitations.filter((c) => c.entityId === row.id)),
   }));
-  const latest = shownPlaceName(names)?.name ?? `Place ${id}`;
+  const main = mainPlaceName(names, place.mainNameId)?.name ?? `Place ${id}`;
   return {
     ...panel.data,
     id: place.id,
     rev: place.rev,
-    name: latest,
+    name: main,
     publicHref: panelFieldsOf(place.entity).publicMark ? publicHref("Place", place.slug) : null,
     draft: {
       ...panel.draft,
@@ -77,6 +77,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
       parentId: place.parentId,
       parentLabel: place.parentId === null ? "" : labelOf(place.parentId),
       names,
+      mainNameId: place.mainNameId,
     },
     kindChoices: choices(kinds),
     chain: chainOf(places.parents, id).ids.map(labelOf),

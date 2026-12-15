@@ -36,13 +36,13 @@ export async function placeCard(db: PrismaClient, id: number, placesRead: Promis
   // "Part of": the place line of the place above, from every place, public or not (the admin sees all).
   const above = chainOf(places.parents, id).ids.flatMap((at) => {
     const up = places.byId.get(at);
-    return up?.latestName ? [{ name: up.latestName, slug: null, kind: up.kind }] : [];
+    return up?.mainName ? [{ name: up.mainName, slug: null, kind: up.kind }] : [];
   });
   const partOf = above.length === 0 ? null : placeLine(above[0].name, null, above.slice(1)).map((part) => part.name).join(", ");
   const inside: CardRow[] = sortByName(
     (places.children.get(id) ?? []).flatMap((child) => {
       const one = places.byId.get(child);
-      return one ? [{ key: `inside-${child}`, label: one.latestName ?? `Place ${child}`, detail: one.kind ?? "", href: adminHref("Place", child) }] : [];
+      return one ? [{ key: `inside-${child}`, label: one.mainName ??`Place ${child}`, detail: one.kind ?? "", href: adminHref("Place", child) }] : [];
     }),
     (row) => row.label,
   );

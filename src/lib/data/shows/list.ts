@@ -12,6 +12,7 @@ import { parseShowSearch } from "@/lib/shows/search";
 import { DEFAULT_SHOW_SORT, type ShowSort } from "@/lib/validation/shows";
 import { chosenPlaceName } from "@/lib/data/labels";
 import { showCitationCounts, showNoSourceWhere } from "./cited";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import type { ShowGridFacts } from "@/lib/shows/index-grid";
 import { JOIN } from "./review-queries";
 
@@ -138,12 +139,12 @@ export async function showIndexIds(query: string, sort: ShowSort, filter: ShowsF
 
 async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowListFilterNames> {
   const [place, band, work] = await Promise.all([
-    filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } }),
+    filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: MAIN_PLACE_NAME }),
     filter.band === undefined ? null : db.band.findUnique({ where: { id: filter.band }, select: { name: true } }),
     filter.work === undefined ? null : db.work.findUnique({ where: { id: filter.work }, select: { title: true } }),
   ]);
   return {
-    place: filter.place !== undefined && place ? { id: filter.place, name: place.names[0]?.name ?? `Place ${filter.place}` } : null,
+    place: filter.place !== undefined && place ? { id: filter.place, name: mainNameOf(place) ?? `Place ${filter.place}` } : null,
     band: filter.band !== undefined && band ? { id: filter.band, name: band.name } : null,
     work: filter.work !== undefined && work ? { id: filter.work, name: work.title } : null,
   };
@@ -194,8 +195,8 @@ export async function listShows(query: string, db: PrismaClient = getPrisma(), s
       entity: { select: { isPublic: true } },
       placeNameId: true,
       placeName: { select: { name: true } },
-      // Every name of the place, the latest first: the row shows the latest, the search matches any.
-      place: { select: { names: { orderBy: { position: "desc" }, select: { name: true } } } },
+      // The place's names and its main-name mark: the row shows the main name, the search matches any (item 194).
+      place: { select: MAIN_PLACE_NAME },
       band: { select: { name: true, slug: true, isHunterBand: true } },
       showType: { select: { name: true } },
     },

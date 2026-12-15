@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, visibleEntityWhere, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { PUBLIC_MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
 import { JOIN, NAMED, publicSegments, SEGMENT_VARIANTS_WHERE, SHOW_LINE, wordsPublicWhere } from "./selects";
 
 /**
@@ -108,9 +109,7 @@ export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
           work: { select: { title: true } },
           subject: { select: { name: true, subjectKind: { select: { name: true } } } },
           source: { select: { title: true } },
-          place: {
-            select: { names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } },
-          },
+          place: { select: PUBLIC_MAIN_PLACE_NAME },
           placeName: { select: { name: true } },
           show: { select: SHOW_LINE },
         },

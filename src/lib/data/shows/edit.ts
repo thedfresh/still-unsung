@@ -9,6 +9,7 @@ import { legacyParts } from "@/lib/shows/legacy-view";
 import { clockText } from "@/lib/data/wording";
 import { usualWorkKindId } from "@/lib/data/wording/songs";
 import { adminShowName } from "@/lib/data/labels";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { JOIN } from "./review-queries";
@@ -48,8 +49,6 @@ function buildSets(
     ...panelFieldsOf(set.entity),
   }));
 }
-
-const placeLabel = (names: string[]) => names[0] ?? "Unnamed place";
 
 /** One act on the bill, as the editor shows it: its name and its admin page. */
 function billEntryOf(entry: {
@@ -156,7 +155,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
       placeNameId: true,
       billedAs: true, legacyData: true, status: true,
       slug: true, entity: { select: PANEL_ENTITY_SELECT },
-      place: { select: { id: true, names: { orderBy: { position: "asc" }, select: { id: true, name: true } } } },
+      place: { select: { id: true, ...MAIN_PLACE_NAME } },
       placeName: { select: { name: true } },
       band: { select: { id: true, name: true, isHunterBand: true, slug: true } },
       bill: {
@@ -205,8 +204,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
   return {
     id: show.id,
     rev: show.rev,
-    // `place.names` runs oldest first: the latest name is the last.
-    title: adminShowName({ ...show, place: show.place ? { names: show.place.names.slice(-1) } : null }),
+    title: adminShowName(show),
     slug: show.slug,
     // The admin shows the show's own band, public or not, as the Shows index does.
     stripe: bandStripeClass(show.band),
@@ -220,7 +218,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     eventKinds: eventKinds.map((kind) => ({ id: kind.id, label: kind.name })),
     hunter: hunter ? { id: hunter.id, label: hunter.name } : null,
     place: show.place
-      ? { id: show.place.id, label: placeLabel(show.place.names.map((n) => n.name)), names: show.place.names.map((n) => ({ id: n.id, label: n.name })) }
+      ? { id: show.place.id, label: mainNameOf(show.place) ?? "Unnamed place", names: show.place.names.map((n) => ({ id: n.id, label: n.name })), mainNameId: show.place.mainNameId }
       : null,
     placeNameId: show.placeNameId,
     billedAs: show.billedAs,

@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, PAGE_TEXT, visibleWhere } from "@/lib/data/visibility";
+import { PUBLIC_MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
 import { JOIN, loadShowLines } from "./selects";
 
 /**
@@ -11,14 +12,14 @@ import { JOIN, loadShowLines } from "./selects";
  * private place counts nowhere (HSA-269).
  */
 
-/** A place with its kind, its flag and its public names, oldest name first (the last is the latest). */
+/** A place with its kind, its flag, its main-name mark and its public names, oldest name first (`PUBLIC_MAIN_PLACE_NAME`). */
 const PLACE_LINE = {
   id: true,
   slug: true,
   parentId: true,
   placeKind: { select: { name: true } },
   ...ENTITY_FLAG,
-  names: { where: visibleWhere("placeName"), orderBy: { position: "asc" }, select: { id: true, name: true } },
+  ...PUBLIC_MAIN_PLACE_NAME,
 } as const;
 
 /** The place page's own row, by slug. Null when no public place has the slug. */

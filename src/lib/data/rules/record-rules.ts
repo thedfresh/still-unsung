@@ -60,6 +60,13 @@ export const placeTree: Check = async (db, scope) => {
   }
   const nameless = await db.place.findMany({ where: { ...whereIn("id", ids), names: { none: {} } }, select: { id: true } });
   for (const place of nameless) out.push({ rule: 19, record: `Place ${place.id}`, message: `Place ${place.id} has no name: a place keeps at least one name.` });
+  // Item 194: the main name is one of the place's own names. The key is deferred, so a name that is gone shows here first.
+  const marked = await db.place.findMany({ where: { ...whereIn("id", ids), mainNameId: { not: null } }, select: { id: true, mainNameId: true, mainName: { select: { placeId: true, name: true } } } });
+  for (const place of marked) {
+    if (place.mainName?.placeId === place.id) continue;
+    const which = place.mainName ? `the name "${place.mainName.name}" of place ${place.mainName.placeId}` : `name ${place.mainNameId}, which does not exist`;
+    out.push({ rule: 19, record: `Place ${place.id}`, message: `Place ${place.id} has ${which} as its main name: choose one of its own names.` });
+  }
   return out;
 };
 

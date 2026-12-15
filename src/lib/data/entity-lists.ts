@@ -2,7 +2,7 @@ import { bandShowSpans, countedPlayWhere, personShowSpans, songKindWhere,workPag
 import { pageFacts, type EntityRow } from "@/lib/data/entity-facts";
 import { personRoleWhere } from "@/lib/data/people/roles";
 import { placeCounts } from "@/lib/data/places/tree";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { lyricsNotGroomedWhere, wordsNotDoneWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
 import { groupWhere } from "@/lib/data/shows/list";
 import { sourceNotCitedWhere } from "@/lib/data/sources/cited";
@@ -157,7 +157,7 @@ const LOADERS: Record<EntityKind, Loader> = {
           parentId: true,
           updatedAt: true,
           placeKind: { select: { name: true } },
-          names: { orderBy: { position: "asc" }, select: { name: true } },
+          ...MAIN_PLACE_NAME,
           ...PAGE_TEXT_SELECT,
         },
       }),
@@ -166,8 +166,8 @@ const LOADERS: Record<EntityKind, Loader> = {
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
     const parents = new Map(rows.map((row) => [row.id, row.parentId]));
-    // The latest name is the last by position (item 81), as the place editor calls it.
-    const nameOf = (row: (typeof rows)[number]) => shownPlaceName(row.names)?.name ?? `Place ${row.id}`;
+    // The main name (item 194), as the place editor calls it.
+    const nameOf = (row: (typeof rows)[number]) => mainNameOf(row) ?? `Place ${row.id}`;
     const inside = (row: (typeof rows)[number]): string[] =>
       chainOf(parents, row.id).ids.flatMap((id) => {
         const up = byId.get(id);

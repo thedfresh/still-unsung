@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, NOTE_FLAG, PUBLIC_ENTITY_ROW, PUBLIC_NOTE, visibleWhere } from "@/lib/data/visibility";
+import { PUBLIC_MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
 import { INSTRUMENT_NAMES, JOIN, SHOW_LINE } from "./selects";
 
 /**
@@ -109,7 +110,7 @@ const PAGE_TEXT_AUTHOR_LINE = {
     id: true,
     show: { select: SHOW_LINE },
     work: { select: { title: true, slug: true } },
-    place: { select: { slug: true, names: { where: visibleWhere("placeName"), orderBy: { position: "desc" }, take: 1, select: { name: true } } } },
+    place: { select: { slug: true, ...PUBLIC_MAIN_PLACE_NAME } },
     band: { select: { name: true, slug: true } },
     person: { select: { name: true, slug: true } },
   },

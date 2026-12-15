@@ -6,18 +6,40 @@
  * item 36).
  */
 
-/** The kinds of place that are areas, not venues: the levels above a venue. */
-import { SHOWN_PLACE_NAME } from "@/lib/data/labels/shown-place-name";
 import { publicCertaintyNote } from "./dates";
 import { notCountedSentence } from "./people";
 
-/** The note on the place editor's Names card (HSA-537), from the order rule: "last public one is the name on the site". */
-export function placeNamesNote(): string {
-  return `${SHOWN_PLACE_NAME} public one is the name on the site`;
+/** Why the site shows the name it shows: the curator chose it; no name is chosen; or the chosen name is private. */
+export type ShownNameReason = "chosen" | "latest" | "chosen-private";
+
+/**
+ * The note on the place editor's Names card (item 194): which name the site shows, and why. `main`
+ * is the main public name (`mainPlaceName` of the public names).
+ */
+export function placeNamesNote(main: string | null, why: ShownNameReason): string {
+  if (main === null) return "No name is public, so the site shows no name for this place.";
+  if (why === "chosen") return `The site shows "${main}", the main name you chose. The address follows it, and a new show gets it.`;
+  if (why === "chosen-private") return `The site shows "${main}", the latest public name, because the main name you chose is private.`;
+  return `The site shows "${main}", the latest public name, because no name is chosen as the main name. Choose one with "Main name".`;
 }
 
-/** The mark on the name the site shows (`shownPlaceName`), in the Names card. */
+/** The mark on the name the site shows (`mainPlaceName`), in the Names card. */
 export const SHOWN_NAME_MARK = "The name on the site, and the default for new shows.";
+
+/** The mark after the main name in a public place page's list of names, when the place has several (HSA-416, item 194). */
+export const MAIN_NAME_MARK = "(the main name)";
+
+/** The Names card's choice of the main name (item 194): its label on each name, and its hint on a name not saved yet. */
+export const MAIN_NAME_WORDS = {
+  choice: "Main name",
+  unsaved: "Save the new name first. Then it can be the main name.",
+  notOwn: "The main name is not one of this place's names. Choose one of its names as the main name.",
+} as const;
+
+/** Why the name the curator chose as the main name cannot be removed (item 194). */
+export function mainNameRemoveWords(name: string): string {
+  return `The name "${name}" is the main name, so it cannot be removed. First choose another main name.`;
+}
 
 /** The kind line of a place's list card (HSA-537): "Place · theatre · part of Passaic, NJ". */
 export function placeCardKind(kind: string | null, partOf: string | null): string {
@@ -90,7 +112,8 @@ export function kindText(kind: string | null): string {
 
 interface UseFacts {
   name: string;
-  latest: boolean;
+  /** True for the main name (item 194). */
+  main: boolean;
   shows: number;
   /** The dates, already in words. */
   first: string | null;
@@ -103,7 +126,7 @@ interface UseFacts {
  */
 export function nameUseText(use: UseFacts): string {
   if (use.shows === 0 || !use.first || !use.last) {
-    return use.latest ? "No show uses it yet. It is the latest name, so a new show gets it by default." : "No show uses it yet.";
+    return use.main ? "No show uses it yet. It is the main name, so a new show gets it by default." : "No show uses it yet.";
   }
   const when = use.shows === 1 || use.first === use.last ? `on ${use.first}` : `from ${use.first} to ${use.last}`;
   return `Used at ${use.shows === 1 ? "one show" : `${use.shows} shows`}, ${when}.`;
@@ -112,7 +135,7 @@ export function nameUseText(use: UseFacts): string {
 /** What the shows and the records outside say of one name of a place: the numbers from `nameUse` and the name's links. */
 export interface NameUseFacts {
   shows: number;
-  /** Of `shows`, those with no name of their own: they take the latest name. */
+  /** Of `shows`, those with no name of their own: they take the main name. */
   unnamed?: number;
   firstYear: number | null;
   lastYear: number | null;
@@ -121,13 +144,13 @@ export interface NameUseFacts {
 /**
  * What the place editor says of a name's use, by years (HSA-245): "3 shows use this name, from 1971
  * to 1985." A show with no year adds to the count and to no year. A show with no name of its own
- * counts under the latest name, as on the place page, and the line says so.
+ * counts under the main name, as on the place page, and the line says so.
  */
 export function nameYearsText(use: NameUseFacts): string {
   if (use.shows === 0) return "No show uses this name.";
   const who = use.shows === 1 ? "One show uses" : `${use.shows} shows use`;
   const unnamed = use.unnamed ?? 0;
-  const own = unnamed === 0 ? "" : unnamed === 1 ? " One has no name of its own, so it takes the latest name." : ` ${unnamed} have no name of their own, so they take the latest name.`;
+  const own = unnamed === 0 ? "" : unnamed === 1 ? " One has no name of its own, so it takes the main name." : ` ${unnamed} have no name of their own, so they take the main name.`;
   if (use.firstYear === null || use.lastYear === null) return `${who} this name.${own}`;
   return `${use.firstYear === use.lastYear ? `${who} this name, in ${use.firstYear}.` : `${who} this name, from ${use.firstYear} to ${use.lastYear}.`}${own}`;
 }
@@ -152,7 +175,7 @@ export function nameInUseWords(name: string, use: NameBlockFacts): string | null
   const first: string[] = [];
   const unnamed = use.unnamed ?? 0;
   if (use.shows > 0) {
-    found.push(`${use.shows} ${use.shows === 1 ? "show uses" : "shows use"} it${unnamed > 0 ? ` (${unnamed} with no name of their own take the latest name)` : ""}`);
+    found.push(`${use.shows} ${use.shows === 1 ? "show uses" : "shows use"} it${unnamed > 0 ? ` (${unnamed} with no name of their own take the main name)` : ""}`);
     first.push("switch those shows to another name");
   }
   if (use.outsideIds > 0) {
@@ -168,10 +191,11 @@ export function nameInUseWords(name: string, use: NameBlockFacts): string | null
 }
 
 /**
- * The review's line when the latest name changes (a reorder, a removal, a new name): a show with no
- * name of its own shows the latest name, so these shows change their name on the place page.
+ * The review's line when the main name changes (a new mark, or with no mark a reorder, a removal or
+ * a new name): a show with no name of its own shows the main name, so these shows change their name
+ * on the place page.
  */
-export function latestNameChangeWords(unnamed: number, was: string, now: string): string | null {
+export function mainNameChangeWords(unnamed: number, was: string, now: string): string | null {
   if (unnamed === 0) return null;
   return `${unnamed} ${unnamed === 1 ? "show without its own name will show" : "shows without their own name will show"} "${now}" instead of "${was}".`;
 }

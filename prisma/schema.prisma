@@ -786,28 +786,36 @@ model Place {
   parent      Place?     @relation("PlaceParent", fields: [parentId], references: [id], onDelete: Restrict)
   children    Place[]    @relation("PlaceParent")
 
+  /// Item 194: the curator's main name, one of the place's own names (save rule 19). Null: the
+  /// latest name is the main name. Hand-written SQL makes the key deferred, so a save or an undo
+  /// may write a place and its names in either order.
+  mainNameId Int?
+  mainName   PlaceName? @relation("PlaceMainName", fields: [mainNameId], references: [id], onDelete: NoAction)
+
   slug      String?  @unique
   legacyId  String?
   rev       Int      @default(1)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  names          PlaceName[]
+  names          PlaceName[] @relation("PlaceNames")
   shows          Show[]
   worksWrittenAt Work[]
 
   @@index([parentId])
+  @@index([mainNameId])
   @@map("places")
 }
 
-/// Item 81: a place's names, undated. `position` orders them; the highest is the latest
-/// name, the default for a new show. When each was in use is derived from the shows.
+/// Item 81: a place's names, undated. `position` orders them; the highest is the latest name.
+/// The main name (item 194: `Place.mainNameId`, else the latest) is the default for a new show.
+/// When each was in use is derived from the shows.
 model PlaceName {
   id     Int    @id
   entity Entity @relation(fields: [id], references: [id], onDelete: Cascade)
 
   placeId  Int
-  place    Place  @relation(fields: [placeId], references: [id], onDelete: Restrict)
+  place    Place  @relation("PlaceNames", fields: [placeId], references: [id], onDelete: Restrict)
   name     String
   position Int
 
@@ -816,7 +824,8 @@ model PlaceName {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  shows Show[]
+  shows  Show[]
+  mainOf Place[] @relation("PlaceMainName")
 
   @@unique([placeId, position])
   @@unique([id, placeId])

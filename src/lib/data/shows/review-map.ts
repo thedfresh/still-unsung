@@ -4,6 +4,7 @@ import { adminHref, lyricsHref } from "@/lib/record-links";
 import { pathFor } from "@/lib/data/addresses/paths";
 import { showRowHref } from "@/lib/drafts/joined";
 import { adminShowName } from "@/lib/data/labels";
+import { mainPlaceNameOf, type PlaceWithNames } from "@/lib/data/labels/main-place-name";
 import {
   capitalize,
   certaintyNote,
@@ -28,11 +29,9 @@ import type {
 } from "./review-types";
 
 type DateRow = Parameters<typeof shortDate>[0];
-type PlaceWithNames = { names: Array<{ name: string }> } | null;
-
-/** The first name of a place (lowest position), which is the default name for a show. */
-export function placeNameOf(place: PlaceWithNames): string | null {
-  return place?.names[0]?.name ?? null;
+/** The main name of a place (item 194), which is the default name for a show. */
+export function placeNameOf(place: PlaceWithNames | null): string | null {
+  return mainPlaceNameOf(place);
 }
 
 

@@ -116,6 +116,7 @@ const BLOCKS: Readonly<Record<string, readonly [one: string, many: string]>> = {
   "Rendition.originId": ["{n} rendition comes from {t}", "{n} renditions come from {t}"],
   "SourceCreator.personId": ["{n} source names {t} as a creator", "{n} sources name {t} as a creator"],
   "Place.parentId": ["{n} place is inside {t}", "{n} places are inside {t}"],
+  "Place.mainNameId": ["{n} place has {t} as its main name", "{n} places have {t} as their main name"],
   "Reference.toId": ["{n} mention on another record names {t}", "{n} mentions on other records name {t}"],
   "Reference.saidById": ["{n} mention was said by {t}", "{n} mentions were said by {t}"],
   "Citation.contributorId": ["{n} citation was given by {t}", "{n} citations were given by {t}"],

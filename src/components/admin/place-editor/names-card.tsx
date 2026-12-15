@@ -8,10 +8,11 @@ import { RecordCiteMark } from "@/components/admin/record-editor/record-cite";
 import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
+import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS } from "@/components/admin/ui/styles";
+import { isMarkedMainName, mainPlaceName } from "@/lib/data/labels/main-place-name";
 import { itemNamesByKey, noteNames } from "@/lib/data/labels/item-label";
 import { nameSummaryWords } from "@/lib/data/wording";
-import { nameInUseWords, nameYearsText, placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
+import { MAIN_NAME_WORDS, mainNameRemoveWords, nameInUseWords,nameYearsText, placeNamesNote, SHOWN_NAME_MARK, type ShownNameReason } from "@/lib/data/wording/places";
 import { moveKept } from "@/lib/order/move-item";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow, PlaceNameUse } from "@/lib/places/edit-types";
 import { citationEdits, noteEdits } from "@/lib/records/panel-edits";
@@ -61,14 +62,37 @@ interface CardProps {
   index: number;
   count: number;
   shown: boolean;
+  /** True when the row is the main name (item 194): the marked name, else the latest. */
+  main: boolean;
+  /** True when the curator chose this name as the main name: it cannot be removed. */
+  marked: boolean;
   use: PlaceNameUse | undefined;
   update: Update<PlaceDraft>;
 }
 
-function NameCard({ row, who, index, count, shown, use, update }: CardProps) {
+/** The row's "Main name" choice (item 194): one radio group over the names, so one name at a time. A name not saved yet cannot be chosen. */
+function MainNameChoice({ row, who, main, update }: Pick<CardProps, "row" | "who" | "main" | "update">) {
+  const id = row.id;
+  return (
+    <label className={COMPACT_CHOICE_CLASS} title={id === null ? MAIN_NAME_WORDS.unsaved : undefined}>
+      <input
+        type="radio"
+        name="place-main-name"
+        className={COMPACT_CHOICE_INPUT_CLASS}
+        aria-label={`${MAIN_NAME_WORDS.choice}: ${who}`}
+        checked={main}
+        disabled={id === null}
+        onChange={() => update((d) => ({ ...d, mainNameId: id }))}
+      />
+      {MAIN_NAME_WORDS.choice}
+    </label>
+  );
+}
+
+function NameCard({ row, who, index, count, shown, main, marked, use, update }: CardProps) {
   const set = (patch: Partial<PlaceNameRow>) => update((d) => ({ ...d, names: patchRow(d.names, row.key, patch) }));
-  /** Why the name stays: a show uses it, or its delete would take an outside ID or a mention. */
-  const blocked = row.id !== null && use ? nameInUseWords(row.name, use) : null;
+  /** Why the name stays: a show uses it, its delete would take an outside ID or a mention, or it is the chosen main name. */
+  const blocked = (row.id !== null && use ? nameInUseWords(row.name, use) : null) ?? (marked ? mainNameRemoveWords(row.name) : null);
   const refusal = useContext(SaveRefusal);
   const found: string[] = [];
   noteEdits(row.id ?? 0, { notes: [] }, row, found);
@@ -98,6 +122,7 @@ function NameCard({ row, who, index, count, shown, use, update }: CardProps) {
         rows={row.id === null ? undefined : row.citations}
         change={(edit) => update((d) => ({ ...d, names: d.names.map((n) => (n.key === row.key ? { ...n, citations: edit(n.citations) } : n)) }))}
       />
+      <MainNameChoice row={row} who={who} main={main} update={update} />
       <p className="min-w-0 max-w-full pb-2 text-small">
         {row.id === null ? null : nameYearsText(use ?? { shows: 0, unnamed: 0, firstYear: null, lastYear: null })} {shown ? <strong>{SHOWN_NAME_MARK}</strong> : null}
       </p>
@@ -124,15 +149,18 @@ export function NamesCard({ draft, update, data }: { draft: PlaceDraft; update: 
     },
     "name",
   );
-  // The site shows the latest public name (the place tree's rule): a private name never gets the mark (HSA-541).
+  // The site shows the main public name (the place tree's rule): a private name never gets the mark (HSA-541).
   const hidden = new Set(data.privateNameIds);
-  const onSite = shownPlaceName(shown.filter((row) => row.id === null || !hidden.has(row.id)));
+  const shownPublic = shown.filter((row) => row.id === null || !hidden.has(row.id));
+  const onSite = mainPlaceName(shownPublic, draft.mainNameId);
+  const main = mainPlaceName(shown, draft.mainNameId);
+  const why: ShownNameReason = isMarkedMainName(shownPublic, draft.mainNameId) ? "chosen" : isMarkedMainName(shown, draft.mainNameId) ? "chosen-private" : "latest";
   return (
-    <Section id="names" title="Names, in the order they show" note={placeNamesNote()}>
+    <Section id="names" title="Names, in the order they show" note={placeNamesNote(onSite?.name.trim() || null, why)}>
       <p className="text-small text-muted">Drag a name by its handle, or use ↑ ↓. A moved name turns green and counts as one change. When a name was in use comes from the shows.</p>
       <RowList label="Names" changes={useRowChanges(draft, (d) => d.names)} onReorder={(from, to) => update((d) => moveName(d, from, to))}>
         {shown.map((row, index) => (
-          <NameCard key={row.key} row={row} who={who.get(row.key) ?? "the new name"} index={index} count={shown.length} shown={row === onSite} use={used.get(row.id ?? -1)} update={update} />
+          <NameCard key={row.key} row={row} who={who.get(row.key) ?? "the new name"} index={index} count={shown.length} shown={row === onSite} main={row === main} marked={row.id !== null && row.id === draft.mainNameId} use={used.get(row.id ?? -1)} update={update} />
         ))}
       </RowList>
       <AddRow list="names" label="Add a name" update={update} row={{ name: "", position: next, notes: [], citations: [] }} />
