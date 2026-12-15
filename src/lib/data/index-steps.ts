@@ -1,11 +1,15 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { indexParams, recordIndexOf, stepHref } from "@/lib/admin-index";
-import { entityIndexRows, placeTypeOf } from "@/lib/data/entity-lists";
+import { placeTypeOf } from "@/lib/data/entity-lists";
+import { kindChoices, listPaneRows } from "@/lib/data/list-pane";
 import { adminShowNames } from "@/lib/data/shows/edit-neighbours";
-import { SHOWS_PER_PAGE, showIndexIds } from "@/lib/data/shows/list";
-import { ENTITIES_PER_PAGE, entityKindOf, entityListParamsSchema, listFilterOf } from "@/lib/entity-lists";
-import { showListParamsSchema, showsFilterOf } from "@/lib/validation/shows";
+import { listShows } from "@/lib/data/shows/list";
+import { entityGrid } from "@/lib/entity-grid";
+import { entityKindOf } from "@/lib/entity-lists";
+import { gridStateOf, shownGridRows } from "@/lib/lists/grid";
+import { SHOW_GRID } from "@/lib/shows/index-grid";
+import { showListParamsSchema, showsServerFilterOf } from "@/lib/validation/shows";
 
 /** A record before or after this one in the index: its address and its name. */
 export interface IndexStep {
@@ -21,28 +25,28 @@ export interface IndexSteps {
 
 const NO_STEPS: IndexSteps = { previous: null, next: null };
 
-/** The results of one index, in its order over all its pages, and the name of each record. */
+/** The results of one index, in its order, and the name of each record. */
 interface Results {
   ids: number[];
-  perPage: number;
   names: (ids: number[]) => Promise<Map<number, string>>;
 }
 
-/** The Shows index with these params: the same filters and sort as the index. */
+/** The Shows index with these params: the same rows, chips, search and sort as its grid (`SHOW_GRID`). */
 async function showResults(params: URLSearchParams, db: PrismaClient): Promise<Results> {
-  const query = showListParamsSchema.parse(Object.fromEntries(params));
-  const ids = await showIndexIds(query.q, query.sort, showsFilterOf(query), db);
-  return { ids, perPage: SHOWS_PER_PAGE, names: (wanted) => adminShowNames(db, wanted) };
+  const list = await listShows("", db, "oldest", showsServerFilterOf(showListParamsSchema.parse(Object.fromEntries(params))));
+  const ids = shownGridRows(list.rows, gridStateOf(params, SHOW_GRID), SHOW_GRID).map((row) => row.id);
+  return { ids, names: (wanted) => adminShowNames(db, wanted) };
 }
 
-/** A catalogue index with these params: the same rows, filters and sort as the index. */
+/** A catalogue index with these params: the same rows, chips, search and sort as its grid (`entityGrid`). */
 async function entityResults(index: string, params: URLSearchParams, db: PrismaClient): Promise<Results | null> {
   const kind = entityKindOf(index.slice("/admin/".length));
   if (!kind) return null;
-  const query = entityListParamsSchema.parse(Object.fromEntries(params));
-  const rows = await entityIndexRows(kind, { q: query.q, sort: query.sort, type: query.type, notPublic: query.notPublic === "1", filter: listFilterOf(query) }, db);
-  const byId = new Map(rows.map((row) => [row.id, row.name]));
-  return { ids: rows.map((row) => row.id), perPage: ENTITIES_PER_PAGE, names: async (wanted) => new Map(wanted.map((id) => [id, byId.get(id) ?? ""])) };
+  const [rows, choices] = await Promise.all([listPaneRows(kind, db), kindChoices(kind, db)]);
+  const spec = entityGrid(kind, choices?.fallback);
+  const shown = shownGridRows(rows, gridStateOf(params, spec), spec);
+  const byId = new Map(shown.map((row) => [row.id, row.name]));
+  return { ids: shown.map((row) => row.id), names: async (wanted) => new Map(wanted.map((id) => [id, byId.get(id) ?? ""])) };
 }
 
 /**
@@ -61,9 +65,10 @@ async function* tries(index: string, id: number, asked: URLSearchParams, db: Pri
 
 /**
  * The previous and next record of a record page (HSA-516), through the results of the index it was
- * opened from: the filters, sort and page that its address carries (HSA-502). Each link carries
- * them on, with the page that holds its record. The lyric page of a work steps to the lyric page
- * of the next work. Every editor's previous and next links read this, never a second sort.
+ * opened from: the filters and sort that its address carries (HSA-502), read by the index's grid
+ * spec (HSA-548), so they step in the order the grid shows. Each link carries them on. The lyric
+ * page of a work steps to the lyric page of the next work. Every editor's previous and next links
+ * read this, never a second sort.
  */
 export async function indexSteps(path: string, search: URLSearchParams, db: PrismaClient = getPrisma()): Promise<IndexSteps> {
   const record = recordIndexOf(path);
@@ -74,11 +79,9 @@ export async function indexSteps(path: string, search: URLSearchParams, db: Pris
     if (!results) return NO_STEPS;
     const at = results.ids.indexOf(record.id);
     if (at < 0) continue;
-    const around = [at - 1, at + 1].map((position) => ({ position, id: results.ids[position] ?? null }));
-    const names = await results.names(around.flatMap((one) => (one.id === null ? [] : [one.id])));
-    const [previous, next] = around.map(({ position, id }) =>
-      id === null ? null : { href: stepHref(`${record.index}/${id}${suffix}`, record.index, params, position, results.perPage), label: names.get(id) ?? "" },
-    );
+    const around = [at - 1, at + 1].map((position) => results.ids[position] ?? null);
+    const names = await results.names(around.flatMap((id) => (id === null ? [] : [id])));
+    const [previous, next] = around.map((id) => (id === null ? null : { href: stepHref(`${record.index}/${id}${suffix}`, record.index, params), label: names.get(id) ?? "" }));
     return { previous, next };
   }
   return NO_STEPS;

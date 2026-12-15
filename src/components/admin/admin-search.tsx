@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, type FormEvent } from "react";
 import { adminSearchAction } from "@/app/admin/picker-action";
+import { ClearSearch } from "@/components/admin/index/index-parts";
 import { searchData } from "@/components/admin/ui/recent-picks";
 import { useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { SearchField } from "@/components/ui/search-field";
@@ -44,9 +45,24 @@ export function AdminSearch() {
     if (first) open(first.href);
   }
 
+  /** Empty the box (the × or Escape, HSA-548); the focus stays in it. */
+  function clear() {
+    setText("");
+    document.getElementById(id)?.focus();
+  }
+
   return (
-    <form role="search" aria-label="Archive" className="w-full split:w-64" onSubmit={onSubmit}>
+    <form
+      role="search"
+      aria-label="Archive"
+      className="w-full split:w-64"
+      onSubmit={onSubmit}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && text !== "") clear();
+      }}
+    >
       <SearchField
+        after={text !== "" ? <ClearSearch onClear={clear} className="absolute top-1 right-1" /> : null}
         id={id}
         text={text}
         setText={setText}
@@ -56,7 +72,7 @@ export function AdminSearch() {
         problem={problem}
         onSelect={(option) => open(option.key)}
         placeholder="Search the archive"
-        inputClassName="h-9 w-full min-w-0 rounded-button border border-field-line bg-panel pl-9 pr-3 text-small text-ink placeholder:text-ground-muted"
+        inputClassName="h-9 w-full min-w-0 rounded-button border border-field-line bg-panel pl-9 pr-9 text-small text-ink placeholder:text-ground-muted [&::-webkit-search-cancel-button]:hidden"
         iconClassName="left-3 top-2.5 size-4 text-ground-muted"
       />
     </form>

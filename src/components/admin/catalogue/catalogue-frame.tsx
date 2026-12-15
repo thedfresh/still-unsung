@@ -1,46 +1,50 @@
 "use client";
 
+import { useMemo } from "react";
 import { FilterChips, type FilterChip } from "@/components/admin/index/filter-chips";
-import { useIndexAddress, type IndexAddress } from "@/components/admin/index/index-address";
-import { IndexGrid, type GridColumn, type GridRow } from "@/components/admin/index/index-grid";
-import { IndexRead, IndexTop, NoMatchLine, PUBLIC_OPTIONS, useScrollToRow } from "@/components/admin/index/index-parts";
-import { Pager } from "@/components/admin/list-controls";
-import { SearchForm } from "@/components/admin/search-form";
+import { changedChip, publicChip, useIndexAddress, useShownRows, type IndexAddress } from "@/components/admin/index/index-address";
+import { GridScroll, IndexGrid, type GridColumn, type GridRow } from "@/components/admin/index/index-grid";
+import { GridSearch, IndexRead, IndexTop, NoMatchLine, useScrollToRow } from "@/components/admin/index/index-parts";
 import { useListRead } from "@/components/admin/use-list-read";
-import { ENTITY_CONFIGS, entityListParamsSchema, SORT_LABEL, sortsOf, type EntityKind, type EntityListParams, type EntitySort, type ListPaneData, type ListPaneRow } from "@/lib/entity-lists";
+import { shownCountText } from "@/lib/data/wording/lists";
+import { entityGrid } from "@/lib/entity-grid";
+import { ENTITY_CONFIGS, type EntityKind, type ListPaneData, type ListPaneRow } from "@/lib/entity-lists";
+import type { GridSpec } from "@/lib/lists/grid";
 import { parseId } from "@/lib/ids";
 
-/** The order, as the line above the grid says it. */
-const ORDER_WORDS: Record<EntitySort, string> = { name: "A to Z", "name-desc": "Z to A", recent: "recently changed", shows: "most shows" };
-
-/** The params of every chip of a catalogue list: the search form sends again those that are set. */
-const CHIP_PARAMS = ["works", "group", "wordsNotDone", "notGroomed", "role", "noPageText", "notCited", "type"] as const;
-
-/** A catalogue list's address, parsed, and its page as the list read gives it (null while it loads). */
+/** A catalogue list's address and grid state, its rows as the list read gives them (null while they load), and the rows in view. */
 export interface CatalogueRead {
   index: string;
   address: IndexAddress;
-  query: EntityListParams;
+  spec: GridSpec<ListPaneRow>;
   data: ListPaneData | null;
   failed: boolean;
+  /** The rows the search and the chips keep, in the sort; null while the list loads. */
+  shown: ListPaneRow[] | null;
 }
 
+/** The grid of each kind, with the kind chip's default as the address leaves it out (venues, every source kind). */
+const GRIDS = Object.fromEntries(Object.keys(ENTITY_CONFIGS).map((kind) => [kind, entityGrid(kind as EntityKind)])) as Record<EntityKind, GridSpec<ListPaneRow>>;
+
 /**
- * The address and the list read of a catalogue list (HSA-531, HSA-532). Every chip, the page and the
- * row last opened (`at`) are in the address. It reads its page from `/api/admin/list`, a GET that a
- * newer read cancels; the old rows stay in view while the new ones load.
+ * The address and the list read of a catalogue list (HSA-531, HSA-532, HSA-548). It reads every
+ * record once from `/api/admin/list`; the search, the chips and the column headings filter and sort
+ * the grid in the browser. Every chip, the search, the sort and the row last opened (`at`) are in
+ * the address.
  */
 export function useCatalogueRead(kind: EntityKind): CatalogueRead {
   const index = `/admin/${kind}`;
-  const address = useIndexAddress(index);
-  const query = entityListParamsSchema.parse(Object.fromEntries(address.params));
-  const read = address.readParams;
-  read.set("kind", kind);
+  const address = useIndexAddress(index, GRIDS[kind]);
+  const read = new URLSearchParams({ kind });
   const deleted = parseId(address.params.get("deleted") ?? "");
   if (deleted !== null) read.set("deleted", String(deleted));
   const { data, failed } = useListRead<ListPaneData>(`/api/admin/list?${read}`);
-  useScrollToRow(address.at, data !== null);
-  return { index, address, query, data, failed };
+  // The kind chip's default comes with the list (venues, or every place when no kind is "venue").
+  const fallback = data?.types?.defaultValue;
+  const spec = useMemo(() => (fallback === undefined ? GRIDS[kind] : entityGrid(kind, fallback)), [kind, fallback]);
+  const shown = useShownRows(data?.rows ?? null, address.state, spec);
+  useScrollToRow(address.at, shown !== null);
+  return { index, address, spec, data, failed, shown };
 }
 
 interface FrameProps {
@@ -57,41 +61,42 @@ interface FrameProps {
 }
 
 /**
- * A catalogue list at the full width (HSA-531, HSA-532): the title with the filter chips and the
- * count; the deleted line, "+ New" and the search form; then one grid of records and the pager. "Back
- * to <list>" on a record opens the list as it was.
+ * A catalogue list at the full width (HSA-531, HSA-532, HSA-548): the title with the filter chips
+ * and the count; the deleted line, "+ New" and the search box; then one grid of every record that
+ * the search and the chips keep. Each column heading sorts the grid. "Back to <list>" on a record
+ * opens the list as it was.
  */
 export function CatalogueFrame({ kind, read, title, chips, noun, columns, row }: FrameProps) {
-  const { index, address, query, data, failed } = read;
+  const { index, address, spec, data, failed, shown } = read;
   const config = ENTITY_CONFIGS[kind];
-  const summary = data === null ? "" : `${data.total} ${noun(data.total)} · ${ORDER_WORDS[query.sort]}${data.pageCount > 1 ? ` · page ${data.page} of ${data.pageCount}` : ""}`;
+  const { state } = address;
+  const summary = data === null || shown === null ? "" : shownCountText(shown.length, data.rows.length, noun(1), noun(2));
+  const allChips = [...chips, publicChip(address), changedChip(address, index, spec, state.sort === "changed")];
+  const keys = spec.sorts.map((sort) => sort.key);
   return (
-    // The page draws no card around the list (the grid is the card), so the list is its own scroll.
-    <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-4 pb-5 split:overflow-y-auto">
-      <FilterChips title={title} chips={chips} summary={summary} />
+    // The page draws no card around the list (the grid is the card). At 900 px and wider the page
+    // stays still and the grid scrolls in its card (`GridScroll`).
+    <div className="flex min-h-0 flex-1 flex-col gap-3 px-5 pt-4 pb-5 split:overflow-hidden">
+      <FilterChips title={title} chips={allChips} summary={summary} navigate={address.navigate} />
       <IndexTop deleted={data?.deleted} newHref={`${index}?new=1`} newLabel={`+ New ${config.newWord}`}>
-        <SearchForm
-          action={index}
-          label={config.searchLabel}
-          q={query.q}
-          sort={query.sort}
-          defaultSort="name"
-          sortOptions={sortsOf(kind).map((value) => ({ value, label: SORT_LABEL[value] }))}
-          hidden={address.kept(CHIP_PARAMS)}
-          choices={[{ name: "notPublic", label: "Public", value: query.notPublic ?? "", options: PUBLIC_OPTIONS }]}
-        />
+        <GridSearch label={config.searchLabel} value={state.q} onChange={(q) => address.update({ q })} />
       </IndexTop>
-      <IndexRead data={data} failed={failed}>
-        {(list) => (
-          <>
-            {list.rows.length === 0 ? (
-              <NoMatchLine base={index} q={query.q} singular={config.newWord} newWord={config.newWord} />
-            ) : (
-              <IndexGrid label={title} columns={columns} current={address.at} rows={list.rows.map((record) => ({ id: record.id, ...row(record, address.rowHref(record.id)) }))} />
-            )}
-            <Pager page={list.page} pageCount={list.pageCount} href={address.pageHref} />
-          </>
-        )}
+      <IndexRead data={shown} failed={failed}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <NoMatchLine base={index} q={state.q.trim()} singular={config.newWord} newWord={config.newWord} />
+          ) : (
+            <GridScroll>
+              <IndexGrid
+                label={title}
+                columns={columns}
+                current={address.at}
+                sort={{ key: state.sort, dir: state.dir, keys, onSort: address.sortBy }}
+                rows={rows.map((record) => ({ id: record.id, ...row(record, address.rowHref(record.id)) }))}
+              />
+            </GridScroll>
+          )
+        }
       </IndexRead>
     </div>
   );
