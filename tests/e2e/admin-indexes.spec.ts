@@ -97,6 +97,27 @@ for (const size of [
       }
     });
 
+    test("the Changes log keeps its pages, and its grid scrolls in its card with the header in view", async ({ page }) => {
+      // 50 old changes: the first page holds 50 rows, more than the window holds. They are dated
+      // long ago, so the changes of other tests stay on the first page.
+      const [user] = await query<{ id: string }>(`SELECT id FROM users WHERE role = 'ADMIN' LIMIT 1`);
+      await query(
+        `INSERT INTO changesets ("userId", path, status, summary, "ownKnowledge", "appliedAt") SELECT $1, 'ADMIN', 'APPLIED', 'Invented change ' || n, true, timestamp '1990-01-01' + n * interval '1 minute' FROM generate_series(1, 50) n`,
+        [user.id],
+      );
+      await page.goto("/admin/changes");
+      const grid = page.getByRole("table", { name: "Log of changes" });
+      const rows = grid.locator("[id^=row-]");
+      await expect(rows).toHaveCount(50);
+      await expect(page.getByRole("navigation", { name: "Pages of changes" })).toHaveCount(1);
+      expect(await grid.evaluate((card) => card.scrollHeight > card.clientHeight)).toBe(true);
+      await rows.first().hover();
+      for (let i = 0; i < 20; i += 1) await page.mouse.wheel(0, 1000);
+      await expect(rows.last()).toBeInViewport();
+      await expect(grid.getByRole("row").first()).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(size.height);
+    });
+
     test("a show opens at the full width, and Back to Shows restores the search, the chips, the sort and the scroll", async ({ page }) => {
       const { year, ids } = await seedYear();
       await page.goto(`/admin/shows?year=${year}`);
