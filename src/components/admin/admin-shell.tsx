@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Pane } from "@/components/admin/pane";
-import { PaneGrid } from "@/components/admin/pane-grid";
-import { PageHeader } from "@/components/admin/ui/components";
 import { getCurrentUser } from "@/lib/current-user";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser } from "@/lib/roles";
@@ -22,52 +20,23 @@ export async function requireAdminPage(): Promise<CurrentUser> {
 }
 
 interface ShellProps {
-  title: string;
-  /** The page draws its own h1 and fills the record pane. */
-  wide?: boolean;
-  /** The list pane, left of the record. A page with no list uses the full width. */
-  list?: ReactNode;
-  /** The third column, from 1800 px: history and facts kept elsewhere. */
-  side?: ReactNode;
-  /** The page sits inside a layout that draws the list pane: only the record pane is drawn here. */
-  paned?: boolean;
-  /** The page draws everything in the record pane, edge to edge: the record frame has its own header and padding (HSA-437). */
-  bare?: boolean;
-  /** The page is a record shell (HSA-527): its list card and panel are cards of their own, so the pane draws none. */
+  /** The page is a record shell (HSA-527) or an index: its cards are its own, so the pane draws none. */
   shell?: boolean;
   children: ReactNode;
 }
 
 /**
- * The panes of one admin page (HSA-434). The top bar and the sign-in check of the frame are in
- * `(frame)/layout.tsx` and stay while the user moves between pages. This draws the optional list,
- * the record and an optional side column. From 900 px the window does not scroll; each pane does.
- * A `wide` page draws its own h1.
+ * The main pane of an index or a record page (HSA-434), edge to edge: the page draws its own header
+ * and padding. The top bar and the sign-in check of the frame are in `(frame)/layout.tsx`. An index
+ * or a record shell draws its own cards on the sand (`shell`); a new record's form sits in one white
+ * card. The Changes and Settings pages use `JobPage` instead (HSA-541).
  */
-export async function AdminShell({ title, wide = false, list, side, paned = false, bare = false, shell = false, children }: ShellProps) {
+export async function AdminShell({ shell = false, children }: ShellProps) {
   // The page keeps its own sign-in check: nothing is read before this call.
   await requireAdminPage();
-  const record = (
-    <Pane as="main" id="record" label="Record" card={!shell} className="flex flex-col">
-      {bare || shell ? (
-        children
-      ) : wide ? (
-        // From 900 px the columns scroll on their own and run to the card's lower edge: no padding
-        // below them, so the sand around the card (HSA-525) costs the show's setlist no row.
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 py-3 sm:px-6 split:relative split:overflow-hidden split:pb-0">{children}</div>
-      ) : (
-        <div className="flex flex-col gap-6 px-4 py-6 sm:px-8 split:py-5">
-          <PageHeader title={title} />
-          {children}
-        </div>
-      )}
-    </Pane>
-  );
-  // A page inside a layout that draws the list pane (the catalogue, HSA-435) gives only its record.
-  if (paned) return record;
   return (
-    <PaneGrid list={list} side={side}>
-      {record}
-    </PaneGrid>
+    <Pane as="main" id="record" label="Record" card={!shell} className="flex flex-col">
+      {children}
+    </Pane>
   );
 }

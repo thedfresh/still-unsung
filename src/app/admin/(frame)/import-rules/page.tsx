@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
-import { SettingsList } from "@/components/admin/settings-list";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { JobCard } from "@/components/admin/job-page";
+import { SettingsShell } from "@/components/admin/settings-shell";
 import { ImportRulesPage } from "@/components/admin/import-rules-view";
 import { getImportRulesForAdmin } from "@/lib/data/guide-pages";
 
@@ -12,9 +13,11 @@ async function Rules() {
   await requireAdminPage();
   const rules = await getImportRulesForAdmin();
   return (
-    <AdminShell title="Import rules" list={<SettingsList />}>
-      <ImportRulesPage rules={rules} />
-    </AdminShell>
+    <SettingsShell href="/admin/import-rules">
+      <JobCard id="import-rules" title="Import rules">
+        <ImportRulesPage rules={rules} />
+      </JobCard>
+    </SettingsShell>
   );
 }
 

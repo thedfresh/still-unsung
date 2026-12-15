@@ -1,15 +1,19 @@
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell } from "@/components/admin/admin-shell";
-import { SettingsList } from "@/components/admin/settings-list";
+import { JobCard } from "@/components/admin/job-page";
+import { SettingsShell } from "@/components/admin/settings-shell";
 import { DesignGallery } from "@/components/admin/design-gallery";
+
+export const metadata = { title: "Design" };
 
 export default function DesignPage() {
   return (
     <Suspense fallback={<RecordLoading />}>
-      <AdminShell title="Design" list={<SettingsList />}>
-        <DesignGallery />
-      </AdminShell>
+      <SettingsShell href="/admin/design">
+        <JobCard id="design" title="Design">
+          <DesignGallery />
+        </JobCard>
+      </SettingsShell>
     </Suspense>
   );
 }

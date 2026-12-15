@@ -5,7 +5,6 @@ import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
 import { EntityIndex } from "@/components/admin/catalogue/entity-index";
 import { SongsIndex } from "@/components/admin/catalogue/songs-index";
 import { NewRecordForm } from "@/components/admin/new-record-form";
-import { adminJob } from "@/lib/admin-nav";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { ENTITY_CONFIGS, entityKindOf } from "@/lib/entity-lists";
 
@@ -27,9 +26,8 @@ async function KindIndex({ params, searchParams }: PageProps<"/admin/[kind]">) {
   const name = typeof query.name === "string" ? query.name.slice(0, 100) : "";
   const recent = adding ? await recentEvidence(user.id) : [];
   return (
-    // The top bar's word for the kind: "Songs" for the works. Each list sits on the sand ground, its
-    // grid a card of its own, and draws its own h1 (HSA-531, HSA-532).
-    <AdminShell title={adminJob(kind).label} paned bare={adding} shell={!adding}>
+    // Each list sits on the sand ground, its grid a card of its own, and draws its own h1 (HSA-531, HSA-532).
+    <AdminShell shell={!adding}>
       {adding ? (
         // A record made before any show uses it (HSA-401).
         <NewRecordForm key={name} kind={config.newKind} word={config.newWord} editorPath={`/admin/${kind}`} recent={recent} initialName={name} />

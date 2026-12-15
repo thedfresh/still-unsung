@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
 import { discardPendingPreviewAction } from "@/app/admin/(frame)/changes/pending/actions";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { JobCard, JobPage } from "@/components/admin/job-page";
 import { PendingApplyForm } from "@/components/admin/pending-apply-form";
 import { PreviewWarnings } from "@/components/admin/preview-warnings";
 import { ReadoutView } from "@/components/admin/readout-view";
@@ -59,14 +60,17 @@ async function PendingPreviewView({ params }: { params: PageProps<"/admin/change
   const preview = await getPendingPreview(id);
   if (!preview) notFound();
   return (
-    <AdminShell title={`Preview ${preview.id}`} paned>
-      <Status preview={preview} />
-      <p>
-        By {preview.userEmail ?? "unknown"} ({preview.userRole}). Evidence: {preview.evidence}. Made {utc(preview.createdAt)}.
-      </p>
-      {preview.readout ? <ReadoutView readout={preview.readout} /> : <p>{preview.counts}</p>}
-      {preview.state === "open" ? <Decide id={preview.id} canApply={preview.readout !== null} /> : null}
-    </AdminShell>
+    <JobPage job="changes" active="previews" title="Changes">
+      <JobCard id="preview" title={preview.counts}>
+        <TextLink href="/admin/changes/pending">‹ Back to the previews</TextLink>
+        <Status preview={preview} />
+        <p>
+          By {preview.userEmail ?? "unknown"} ({preview.userRole}). Evidence: {preview.evidence}. Made {utc(preview.createdAt)}.
+        </p>
+        {preview.readout ? <ReadoutView readout={preview.readout} /> : null}
+        {preview.state === "open" ? <Decide id={preview.id} canApply={preview.readout !== null} /> : null}
+      </JobCard>
+    </JobPage>
   );
 }
 

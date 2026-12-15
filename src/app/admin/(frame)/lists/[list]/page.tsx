@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
-import { AdminShell, requireAdminPage } from "@/components/admin/admin-shell";
+import { requireAdminPage } from "@/components/admin/admin-shell";
+import { JobCard } from "@/components/admin/job-page";
+import { SettingsShell } from "@/components/admin/settings-shell";
+import { TextLink } from "@/components/admin/ui/components";
 import { ListEditor } from "@/components/admin/lists/list-editor";
 import { recentEvidence } from "@/lib/data/changes/admin-save";
 import { getListRows } from "@/lib/data/lists";
@@ -17,10 +20,13 @@ async function List({ params }: { params: PageProps<"/admin/lists/[list]">["para
   if (!config) notFound();
   const [rows, recent] = await Promise.all([getListRows(config), recentEvidence(user.id)]);
   return (
-    <AdminShell title={config.plural} paned>
-      <p>{config.purpose}</p>
-      <ListEditor key={config.slug} config={config} rows={rows} recent={recent} />
-    </AdminShell>
+    <SettingsShell href="/admin/lists">
+      <JobCard id="list" title={config.plural}>
+        <TextLink href="/admin/lists">‹ Back to the lists</TextLink>
+        <p>{config.purpose}</p>
+        <ListEditor key={config.slug} config={config} rows={rows} recent={recent} />
+      </JobCard>
+    </SettingsShell>
   );
 }
 
