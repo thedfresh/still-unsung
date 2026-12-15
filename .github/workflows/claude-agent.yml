@@ -255,9 +255,13 @@ jobs:
             - The ticket is already In Progress: an earlier step checked that it was Ready and assigned
               to you, and moved it. Do not move it to In Progress again. Never move it to Done. Never
               change its assignee.
-            - Checks: run `npm run build` and `npm test`. Browser tests (Playwright) are off until the
-              admin redesign is done: do not run, write or fix them. If your change breaks one, leave
-              it; say which in the pull request.
+            - Checks: run `npm run build`, `npm test`, and only the browser tests your change adds or
+              touches, by file: `npx playwright test <those spec files>`. Do not run the full browser
+              suite (`npm run test:e2e`): CI runs it on the pull request.
+            - Before you push, list each visible name your change renamed or removed: a button, a
+              label, a heading, a link text or an accessible name. Search `tests/e2e/` for each one
+              (`grep -rn "<name>" tests/e2e`). Update every test that still uses the old name, and
+              run those spec files too. Tests in other files fail in CI when you skip this.
             - Run every check in the foreground and wait for it to finish. Do not start a command in the
               background, and do not end your work while a command runs: a run that ends while its
               tests run leaves no commit and no pull request.
