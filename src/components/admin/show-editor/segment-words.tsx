@@ -8,6 +8,7 @@ import { draftVariantsOf, joinedLyricsHref } from "@/lib/drafts/joined";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { LabelledRole } from "@/lib/lyrics/labels";
@@ -71,7 +72,9 @@ interface ListedVariant {
  */
 export function VariantsUsed({ segment, name, found }: { segment: DraftSegment; name: string; found: EditVersionLyrics | null }) {
   const { doc, update, pending, marks } = useEditor();
-  const [picking, setPicking] = useState(false);
+  // While "Tick a variant" is open: the variants ticked when it opened, so Cancel puts them back (HSA-555).
+  const [tickedBefore, setTickedBefore] = useState<ListedVariant[] | null>(null);
+  const picking = tickedBefore !== null;
   const version = segment.values.wordsVersion;
   const ticks = lyricsOf(segment).ticks.filter((t) => !t.removed);
   // The stored variants of the words version, then those declared on its lyric page in this draft (HSA-373).
@@ -81,13 +84,29 @@ export function VariantsUsed({ segment, name, found }: { segment: DraftSegment; 
   // A ticked variant stays listed while the read runs, and a tick of another version stays until it is taken off.
   const all = [...ofVersion, ...ticks.filter((t) => !ofVersion.some((v) => same(t, v))).map((t): ListedVariant => ({ ...t.variant, ref: t.variantRef }))];
   // A row shows its ticks; "Tick a variant" shows every variant of the version.
-  const listed = picking ? all : all.filter((variant) => ticks.some((t) => same(t, variant)));
+  const ticked = (variant: ListedVariant) => ticks.some((t) => same(t, variant));
+  const listed = picking ? all : all.filter(ticked);
+  // Cancel and ×: close the list and put each tick back as it was when the list opened.
+  const cancelPicking = () => {
+    const before = tickedBefore ?? [];
+    const was = (variant: ListedVariant) => before.some((b) => (variant.ref ? b.ref === variant.ref : !b.ref && b.id === variant.id));
+    update((d) => all.filter((variant) => was(variant) !== ticked(variant)).reduce((doc, variant) => tickVariant(doc, segment.key, { id: variant.id, label: variant.label }, was(variant), variant.ref), d));
+    setTickedBefore(null);
+  };
   return (
     <section aria-label={`Variants used on ${name}`} className="flex flex-col gap-1">
       <h4 className="text-small font-semibold text-kind-words">{version ? `Variants, of ${version.label}` : "Variants"}</h4>
       {!version ? <p className={HINT_CLASS}>None can be picked: the row names no words version.</p> : null}
       {version && found && all.length === 0 ? <p className={HINT_CLASS}>The words version has no variants yet.</p> : null}
-      {!picking && all.length > listed.length ? <ListButton label="Tick a variant" words={`Tick a variant used on ${name}`} disabled={pending} onClick={() => setPicking(true)} /> : null}
+      {!picking && all.length > listed.length ? <ListButton label="Tick a variant" words={`Tick a variant used on ${name}`} disabled={pending} onClick={() => setTickedBefore(all.filter(ticked))} /> : null}
+      {picking ? (
+        <span className="flex flex-wrap items-center gap-2">
+          <button type="button" className={TEXT_BUTTON_CLASS} disabled={pending} aria-label={`Done: keep the variants ticked on ${name}`} onClick={() => setTickedBefore(null)}>
+            Done
+          </button>
+          <CancelClose cancelName={`Cancel the ticks of variants on ${name}`} closeWords={`Close the variants of ${name} without ticking`} disabled={pending} onCancel={cancelPicking} />
+        </span>
+      ) : null}
       {listed.length > 0 ? (
         <ul className="flex flex-col">
           {listed.map((variant) => {
