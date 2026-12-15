@@ -52,15 +52,15 @@ describe("playMark", () => {
 describe("longestGap", () => {
   it("finds the longest gap and the show that ends it; the earliest wins a tie", () => {
     const marked = markPlays([row(10, true), row(12, true), row(13, true), row(14, false)], PLACES);
-    expect(longestGap(marked)).toEqual({ gap: 1, showId: 12 });
-    expect(longestGap(markPlays([row(10, true), row(11, true), row(14, true)], PLACES))).toEqual({ gap: 2, showId: 14 });
+    expect(longestGap(marked)).toEqual({ gap: 1, fromShowId: 10, showId: 12 });
+    expect(longestGap(markPlays([row(10, true), row(11, true), row(14, true)], PLACES))).toEqual({ gap: 2, fromShowId: 11, showId: 14 });
   });
 
   it("gives the earlier gap when two gaps are equal", () => {
     // Shows 11 and 13 hold other songs: the gaps before shows 12 and 14 are both 1.
     const marked = markPlays([row(10, true), row(12, true), row(14, true)], PLACES);
     expect(marked.map((one) => one.gap)).toEqual([null, 1, 1]);
-    expect(longestGap(marked)).toEqual({ gap: 1, showId: 12 });
+    expect(longestGap(marked)).toEqual({ gap: 1, fromShowId: 10, showId: 12 });
   });
 
   it("is null for a song played once, or only heard", () => {

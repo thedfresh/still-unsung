@@ -61,6 +61,12 @@ describe("publicDate", () => {
     expect(publicDate(date({ dateCertainty: "POSSIBLE" }))).toEqual({ text: "November 14, 1980 (possible)", iso: null });
     expect(publicDate(date({ dateCertainty: "PROBABLE" }))).toEqual({ text: "November 14, 1980", iso: null });
   });
+
+  it("shows the date as written in place of the built date", () => {
+    const written = date({ dateMonth: 10, dateDay: null, dateAsWritten: "October–December 1974" });
+    expect(publicDate({ ...written, dateYear: 1974 }).text).toBe("October–December 1974");
+    expect(headingDate({ ...written, dateYear: 1974 })).toBe("October–December 1974");
+  });
 });
 
 describe("headingDate", () => {

@@ -9,6 +9,8 @@ import { INSTRUMENT_NAMES, JOIN, SHOW_LINE } from "./selects";
  * only public fields: a citation gives its kinds only, never its excerpt, note or place.
  */
 const PERSON_LINE = { select: { name: true, slug: true, ...ENTITY_FLAG } } as const;
+/** The person of a lineup row: the line, the key, and the default instruments a member shows when no entry names any. */
+const LINEUP_PERSON = { select: { ...PERSON_LINE.select, key: true, defaultInstruments: INSTRUMENT_NAMES } } as const;
 
 /** Where the lineup entries of a show can sit: the band (its members), the show, its sets and segments. */
 export interface LineupScope {
@@ -51,7 +53,7 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
       absent: true,
       memberOverride: true,
       // The key only tells the builder who Hunter is (`isHunterKey`); it never leaves the builder.
-      person: { select: { ...PERSON_LINE.select, key: true } },
+      person: LINEUP_PERSON,
       instruments: INSTRUMENT_NAMES,
     },
   });

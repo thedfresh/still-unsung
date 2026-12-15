@@ -99,8 +99,8 @@ export const SONG_FACT_LABELS = {
   last: FINAL_LABEL,
   only: ONLY_LABEL,
   gap: "Longest gap",
-  /** The note after the longest gap, before the date of the play that ends it: "before 1980-02-26". */
-  gapEnds: "before",
+  /** The note after the longest gap, between the plays that start and end it: "between 1979-05-01 and 1980-02-26". */
+  gapBetween: "between",
 } as const;
 
 /** The headings of the song page's performance table, by column key. */

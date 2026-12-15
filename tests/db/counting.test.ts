@@ -144,7 +144,7 @@ describe("show and work counts", () => {
     expect(summary).toMatchObject({ timesPlayed: 2, first: ids.main, last: ids.atHiddenVenue, firstHeard: ids.main, heardCount: 0, segmentCount: 3 });
     // The longest gap is the gap of the play that ends it, as `workPlays` gives it.
     const plays = await workPlays(db, ids.songB);
-    expect(summary.longestGap).toEqual({ gap: plays[1].gap, showId: ids.atHiddenVenue });
+    expect(summary.longestGap).toEqual({ gap: plays[1].gap, fromShowId: plays[0].showId, showId: ids.atHiddenVenue });
   });
 });
 

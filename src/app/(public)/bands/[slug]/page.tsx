@@ -22,7 +22,6 @@ function summaryOf(band: PublicBandPage): string {
   return bandSummary({
     name: band.name,
     isHunterBand: band.isHunterBand,
-    members: band.memberCount,
     totalShows: band.totalShows,
     notCounted: band.listedShows - band.totalShows,
     first: band.first ? publicDate(band.first.date).text : null,

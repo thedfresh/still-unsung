@@ -4,7 +4,7 @@ import { OutsideLinks } from "@/components/ui/record/outside-links";
 import { RecordPage, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
 import { WrittenAbout } from "@/components/ui/show/show-foot";
 import { Performances, PlaySummary, SongTiles } from "@/components/ui/song/performances";
-import { CreditsLine, Releases, SongFacts, SuiteParts, Versions } from "@/components/ui/song/song-sections";
+import { CreditsLine, Releases, SongFacts, SuiteParts, songFactRows, Versions } from "@/components/ui/song/song-sections";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
@@ -36,7 +36,6 @@ async function SongPage({ params, searchParams }: Props) {
       <div className="flex flex-col gap-6">
         <SuiteParts suite={work.suite} partOf={work.partOf} />
         <Versions versions={work.versions} />
-        <RecordNotes notes={work.notes} id="song-notes" />
       </div>
     ),
     end: (
@@ -67,7 +66,11 @@ async function SongPage({ params, searchParams }: Props) {
       foot={foot}
     >
       <PlaySummary plays={plays} />
-      <SongFacts work={work} />
+      {/* The notes use the full width when no facts sit beside them. */}
+      <div className={`grid grid-cols-1 gap-6 ${work.notes.length > 0 && songFactRows(work).length > 0 ? "md:grid-cols-2" : ""}`}>
+        <RecordNotes notes={work.notes} id="song-notes" />
+        <SongFacts work={work} />
+      </div>
       <Performances plays={plays} slug={work.slug} query={query} />
     </RecordPage>
   );

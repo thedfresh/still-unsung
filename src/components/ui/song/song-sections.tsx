@@ -65,6 +65,13 @@ export function CreditsLine({ work }: { work: PublicWorkPage }) {
 
 /** The facts about the work: written, written for, default singer and delivery. With none, the section and its heading are left out. */
 export function SongFacts({ work }: { work: PublicWorkPage }) {
+  const facts = songFactRows(work);
+  if (facts.length === 0) return null;
+  return <Facts id="about-song" title="About the song" facts={facts} />;
+}
+
+/** The rows of the "About the song" section; empty when the page has none. */
+export function songFactRows(work: PublicWorkPage): [string, string][] {
   const written = work.written.dateYear !== null || work.written.dateAsWritten ? publicDate(work.written).text : null;
   const delivery = work.defaultDelivery && work.defaultDelivery !== "SUNG" ? deliveryWords(work.defaultDelivery) : null;
   const facts: [string, string][] = [
@@ -73,8 +80,7 @@ export function SongFacts({ work }: { work: PublicWorkPage }) {
     ...(work.singers.length > 0 ? [usualLeadsFact(work.singers.map((singer) => singer.name))] : []),
     ...(delivery ? [["Usually", delivery] as [string, string]] : []),
   ];
-  if (facts.length === 0) return null;
-  return <Facts id="about-song" title="About the song" facts={facts} />;
+  return facts;
 }
 
 function versionFacts(version: PublicVersion): string {

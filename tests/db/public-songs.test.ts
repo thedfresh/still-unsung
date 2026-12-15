@@ -69,7 +69,7 @@ describe("the song page's facts and table", () => {
 
   it("gives the longest gap and the show that ends it, marks the first and the final play, and names each row's set", async () => {
     const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
-    expect(plays.longestGap).toMatchObject({ gap: 2, show: { slug: fixture.showSlugs[3] } });
+    expect(plays.longestGap).toMatchObject({ gap: 2, from: { slug: counted(plays)[0].show.slug }, show: { slug: fixture.showSlugs[3] } });
     expect(counted(plays).map((row) => row.mark)).toEqual(["first", "final"]);
     expect(counted(plays).map((row) => row.set)).toEqual([`set ${fixture.tag}`, `set ${fixture.tag}`]);
     // No band in the fixture: the band column says none rather than guess.

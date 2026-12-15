@@ -42,10 +42,9 @@ export function notCountedSentence(total: number, notCounted: number, verb: stri
 }
 
 /** The summary paragraph at the top of a band page, built from the data (SEO rules, section 7). */
-export function bandSummary(facts: Span & { name: string; isHunterBand: boolean; members: number }): string {
+export function bandSummary(facts: Span & { name: string; isHunterBand: boolean }): string {
   const what = facts.isHunterBand ? `${facts.name} is one of Robert Hunter's own bands.` : `${facts.name} is a band that Robert Hunter sat in with.`;
-  const who = facts.members === 0 ? "" : ` The archive lists ${membersText(facts.members).toLowerCase()}.`;
-  return `${what}${who} ${span(facts, "by the band")}`;
+  return `${what} ${span(facts, "by the band")}`;
 }
 
 /** The summary paragraph at the top of a person page. It says what the archive records, never more. */

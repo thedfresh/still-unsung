@@ -152,8 +152,8 @@ export interface PublicPerformances {
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   firstHeard: PublicFirstHeard | null;
-  /** The longest gap between two plays (the counting module's `longestGap`), and the show that ends it. */
-  longestGap: { gap: number; show: PublicShowLabel } | null;
+  /** The longest gap between two plays (the counting module's `longestGap`), the show it starts after and the show that ends it. */
+  longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** The rows of this page, in the asked order: every instance, counted or not. */
   rows: PublicPerformance[];
   /** The rows on every page. */

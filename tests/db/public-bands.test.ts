@@ -103,7 +103,6 @@ describe("a band page in the round 3 style", () => {
   it("lists an invented band's members and its shows as cards, grouped by year", async () => {
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.members.map((member) => member.person.name)).toEqual([fixture.names.jane]);
-    expect(a.memberCount).toBe(1);
     const years = cardGroups(a.shows.rows, "year").map((group) => [group.title, group.cards.map((card) => card.slug)]);
     expect(years).toEqual([
       ["1977", [fixture.showSlugs.first]],

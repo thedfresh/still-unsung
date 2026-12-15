@@ -38,9 +38,12 @@ export function playMark(row: { debut: boolean; lastPlay: boolean }): PlayMark {
   return null;
 }
 
-/** The longest gap of a work: its size in counted shows, and the show of the play that ends it. */
+/** The longest gap of a work: its size in counted shows, the show of the play before it and the show of the play that ends it. */
 export interface LongestGap {
   gap: number;
+  /** The show of the play the gap starts after. */
+  fromShowId: number;
+  /** The show of the play that ends the gap. */
   showId: number;
 }
 
@@ -48,10 +51,14 @@ export interface LongestGap {
  * The longest gap among a work's marked rows (`markPlays`): only a counted play has a gap. The
  * earliest wins a tie. Null when no play has a gap (never played, or played once).
  */
-export function longestGap(rows: readonly { showId: number; gap: number | null }[]): LongestGap | null {
+export function longestGap(rows: readonly { showId: number; gap: number | null; countedPlay?: boolean }[]): LongestGap | null {
   let best: LongestGap | null = null;
+  let previous: number | null = null;
   for (const row of rows) {
-    if (row.gap !== null && (best === null || row.gap > best.gap)) best = { gap: row.gap, showId: row.showId };
+    // A row that is not a counted play has no gap and does not start one.
+    if (row.countedPlay === false) continue;
+    if (row.gap !== null && previous !== null && (best === null || row.gap > best.gap)) best = { gap: row.gap, fromShowId: previous, showId: row.showId };
+    previous = row.showId;
   }
   return best;
 }

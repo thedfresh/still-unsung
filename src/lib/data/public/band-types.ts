@@ -74,8 +74,6 @@ export interface PublicBandPage extends PublicRecordTail {
   name: string;
   isHunterBand: boolean;
   members: PublicBandMember[];
-  /** The people who were ever a member: one person with two memberships counts once. */
-  memberCount: number;
   totalShows: number;
   /** Listed shows (item 189): the counted ones and the studio sessions and interviews. The rows of the shows list. */
   listedShows: number;

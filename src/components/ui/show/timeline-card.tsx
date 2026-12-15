@@ -6,13 +6,13 @@ import { SMALL_LABEL, TITLE_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
-import { publicCertaintyWords, countSentence, incompleteNote, isoDateText, partialDateNote, placeLineText, showBillText } from "@/lib/data/wording";
+import { publicCertaintyWords, countSentence, incompleteNote, listDateText, partialDateNote, placeLineText, showBillText } from "@/lib/data/wording";
 import { SetLines } from "./show-card";
 
 /** The date column: the ISO date as far as it is known, its doubt in words, and the band. */
 function DateColumn({ card }: { card: PublicShowCard }) {
   const href = publicHref("Show", card.slug);
-  const iso = isoDateText(card.date) ?? "Date not known";
+  const iso = listDateText(card.date) ?? "Date not known";
   const place = placeLineText(card.placeLine, card.placeCertainty);
   const doubt = [publicCertaintyWords(card.date.dateCertainty), partialDateNote(card.date)].filter(Boolean).join(", ");
   return (
