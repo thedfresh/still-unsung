@@ -136,12 +136,15 @@ export function ShellPanelSection({ panel }: { panel: ShellPanel }) {
         </div>
         {panel.line ? <div className="text-small text-ground-muted">{panel.line}</div> : null}
       </div>
-      <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
-        {panel.children}
+      {/* The drawer (`overlay`) is placed in the body's box: under the header and above the save bar (HSA-541). */}
+      <div data-panel-body-box className="relative flex min-h-0 flex-1 flex-col">
+        <div id={PANEL_BODY_ID} className={`@container flex min-h-0 flex-1 flex-col gap-3 px-5 py-4 split:overflow-y-auto ${PANEL_GROUND_CLASS}`}>
+          {panel.children}
+        </div>
+        {panel.overlay}
       </div>
       {panel.foot ? <div className="rounded-b-admin-card border-t border-hairline bg-editing px-5 py-2">{panel.foot}</div> : null}
       </CitingSwap>
-      {panel.overlay}
     </section>
     </CitingProvider>
   );

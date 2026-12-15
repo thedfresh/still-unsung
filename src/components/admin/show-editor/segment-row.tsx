@@ -130,7 +130,7 @@ export function SegmentRow({ setKey, segment, number }: Props) {
           </span>
           <TitleField setKey={setKey} segment={segment} name={name} />
           <span className="flex min-w-0 items-center gap-x-1">
-            <RowTags name={name} tags={tags} onOpen={(group) => tools.openRow(segment.key, group)} />
+            <RowTags name={name} tags={tags} compact={selected} onOpen={(group) => tools.openRow(segment.key, group)} />
             <ProposedWord kind={offer} />
             <CiteCount recordKey={segment.key} />
             {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={shown} />}
