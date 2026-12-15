@@ -28,7 +28,7 @@ import { placeLine } from "@/lib/data/labels/place-line";
 
 /**
  * When each name was in use, from the shows at the place itself (item 81): the count, the first and
- * the last show of each name. A show with no name of its own counts for the latest name.
+ * the last show of each name. A show with no name of its own counts for the main name.
  */
 function buildNames(
   place: PublicPlaceRowData,
@@ -42,7 +42,7 @@ function buildNames(
     return {
       id: name.id,
       name: name.name,
-      latest: use?.latest ?? false,
+      main: use?.main ?? false,
       shows: use?.shows ?? 0,
       first: labels.get(use?.firstShowId ?? -1) ?? null,
       last: labels.get(use?.lastShowId ?? -1) ?? null,
@@ -52,7 +52,7 @@ function buildNames(
 }
 
 /** The use of each name from the counted shows at the place: the one rule of the place editor too (`nameUse`). */
-const placeNameUses = (place: PublicPlaceRowData, direct: PlaceShowRow[]) => nameUse(place.names.map((n) => n.id), direct);
+const placeNameUses = (place: PublicPlaceRowData, direct: PlaceShowRow[]) => nameUse(place.names.map((n) => n.id), direct, place.mainNameId);
 
 /**
  * Everything a place page needs, by slug. Null when no public place has the slug. One page of

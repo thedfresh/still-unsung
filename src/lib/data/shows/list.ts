@@ -13,7 +13,8 @@ import { parseShowSearch } from "@/lib/shows/search";
 import { DEFAULT_SHOW_SORT, type ShowSort } from "@/lib/validation/shows";
 import { chosenPlaceName } from "@/lib/data/labels";
 import { showCitationCounts, showNoSourceWhere } from "./cited";
-import { JOIN, LATEST_PLACE_NAME } from "./review-queries";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
+import { JOIN } from "./review-queries";
 
 export const SHOWS_PER_PAGE = 50;
 
@@ -140,12 +141,12 @@ export async function showIndexIds(query: string, sort: ShowSort, filter: ShowsF
 
 async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowListFilterNames> {
   const [place, band, work] = await Promise.all([
-    filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: { names: { orderBy: { position: "asc" }, take: 1, select: { name: true } } } }),
+    filter.place === undefined ? null : db.place.findUnique({ where: { id: filter.place }, select: MAIN_PLACE_NAME }),
     filter.band === undefined ? null : db.band.findUnique({ where: { id: filter.band }, select: { name: true } }),
     filter.work === undefined ? null : db.work.findUnique({ where: { id: filter.work }, select: { title: true } }),
   ]);
   return {
-    place: filter.place !== undefined && place ? { id: filter.place, name: place.names[0]?.name ?? `Place ${filter.place}` } : null,
+    place: filter.place !== undefined && place ? { id: filter.place, name: mainNameOf(place) ?? `Place ${filter.place}` } : null,
     band: filter.band !== undefined && band ? { id: filter.band, name: band.name } : null,
     work: filter.work !== undefined && work ? { id: filter.work, name: work.title } : null,
   };
@@ -188,7 +189,7 @@ export async function listShows(
       entity: { select: { isPublic: true } },
       placeNameId: true,
       placeName: { select: { name: true } },
-      place: { select: LATEST_PLACE_NAME },
+      place: { select: MAIN_PLACE_NAME },
       band: { select: { name: true, slug: true, isHunterBand: true } },
       showType: { select: { name: true } },
     },

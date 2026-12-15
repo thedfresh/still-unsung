@@ -1,34 +1,35 @@
 import { isShown, publicName, type Shown } from "@/lib/data/visibility";
+import { mainPlaceNameOf, type PlaceWithNames } from "./main-place-name";
 
 type Flagged = Shown;
 
-/** What `placeNameUsed` reads from a show: select `placeNameId`, `placeName` (`NAMED`) and `place` (its flag and its latest public name). */
+/** What `placeNameUsed` reads from a show: select `placeNameId`, `placeName` (`NAMED`) and `place` (its flag, its mark and its public names: `PUBLIC_MAIN_PLACE_NAME`). */
 export interface ShowPlaceFacts {
   placeNameId: number | null;
   placeName: ({ name: string } & Flagged) | null;
-  place: (Flagged & { names: { name: string }[] }) | null;
+  place: (Flagged & PlaceWithNames) | null;
 }
 
 /** What `chosenPlaceName` reads from a show, with no flags: the admin sees every record. */
 export interface ShowPlaceChoice {
   placeNameId: number | null;
   placeName: { name: string } | null;
-  place: { names: { name: string }[] } | null;
+  place: PlaceWithNames | null;
 }
 
 /**
- * The choice of item 81, with no visibility: the name the show carries, or, when it carries none, the
- * latest name of its place (`names` holds that one name, the highest position). The admin uses it as it
- * is; `placeNameUsed` adds the rule for public pages.
+ * The choice of items 81 and 194, with no visibility: the name the show carries, or, when it carries
+ * none, the main name of its place (`mainPlaceName`). The admin uses it as it is; `placeNameUsed`
+ * adds the rule for public pages.
  */
 export function chosenPlaceName(show: ShowPlaceChoice): string | null {
   if (show.placeNameId !== null) return show.placeName?.name ?? null;
-  return show.place?.names[0]?.name ?? null;
+  return mainPlaceNameOf(show.place);
 }
 
 /**
  * The name of its place that a show used (item 81): the name the show carries, or, when it carries
- * none, the latest public name of its place. Null when the place or the name is not public, so the
+ * none, the main public name of its place. Null when the place or the name is not public, so the
  * name of a private place never shows. The one rule for every public page.
  */
 export function placeNameUsed(show: ShowPlaceFacts): string | null {

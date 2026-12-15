@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { showTags, type ListedShows } from "@/lib/data/counting";
 import { chosenPlaceName } from "@/lib/data/labels";
-import { LATEST_PLACE_NAME } from "@/lib/data/shows/review-queries";
+import { MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
 import { compareShows, showIndex, SHOW_ORDER_SELECT } from "@/lib/data/order";
 import { shortDate, timeLetter } from "@/lib/data/wording";
 import { adminHref } from "@/lib/record-links";
@@ -20,7 +20,7 @@ export const SHOW_ROW_SELECT = {
   placeId: true,
   placeNameId: true,
   placeName: { select: { name: true } },
-  place: { select: LATEST_PLACE_NAME },
+  place: { select: MAIN_PLACE_NAME },
   band: { select: { name: true } },
 } as const;
 

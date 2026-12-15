@@ -25,6 +25,7 @@ import { HUNTER_DELETE_WORDS, HUNTER_KEY, isHunterKey } from "@/lib/people/hunte
 import { repointDetailRows } from "@/lib/data/compound/detail-rows";
 import { checkMerge } from "@/lib/data/compound/merge";
 import { clearDisplayVersions } from "@/lib/data/compound/display-version";
+import { clearedPointers, clearMainNames } from "@/lib/data/compound/main-name-pointer";
 import { referrersOf } from "@/lib/data/compound/referrers";
 import { delegateOf, labelRow, readRow, type Tx } from "@/lib/data/changes/rows";
 
@@ -237,9 +238,9 @@ async function deleteRecord(tx: Tx, index: number, edit: ParsedEdit, same: SameC
     );
   }
   const forwarded = await forwardAddresses(tx, edit, before);
-  // A work's display version was cleared before its versions went: an undo sets it back.
-  const displayVersionId = same.displayVersions.get(id);
-  const derived = displayVersionId === undefined ? forwarded : { addresses: [], backlinkNotes: [], backlinkGuidePages: [], ...forwarded, displayVersionId };
+  // A work's display version, or a place's main name, was cleared before its rows went: an undo sets it back.
+  const pointers = clearedPointers(edit.type, id, same);
+  const derived = Object.keys(pointers).length === 0 ? forwarded : { addresses: [], backlinkNotes: [], backlinkGuidePages: [], ...forwarded, ...pointers };
   const result = await delegateOf(tx, edit.type).deleteMany({ where: { id, ...(edit.rev === undefined ? {} : { rev: edit.rev }) } });
   if (result.count !== 1) throw new ConflictAbort([{ index, type: edit.type, id, expectedRev: edit.rev ?? 0, current: await readRow(tx, edit.type, id), proposed: {} }]);
   if (modelInfo(edit.type).entityKind) await tx.entity.deleteMany({ where: { id } });
@@ -252,6 +253,8 @@ interface SameCall {
   restoredSources: ReadonlySet<number>;
   /** A deleted work and its display version, which the call cleared first (the versions go before the work). */
   displayVersions: Map<number, number>;
+  /** A deleted place and its main name, which the call cleared first (the names go before the place). */
+  mainNames: Map<number, number>;
 }
 
 /**
@@ -305,13 +308,13 @@ async function orderDeletes(tx: Tx, deletes: Indexed): Promise<Indexed> {
 export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, stored = new Map<string, Row>() } = {}): Promise<AppliedItem[]> {
   const refIds = new Map<string, number>();
   const items: AppliedItem[] = [];
-  // Slugs that follow other rows: a place's latest name, a shared-title work's credits (item 188).
+  // Slugs that follow other rows: a place's main name (item 194), a shared-title work's credits (item 188).
   const followers = [new FollowedSlugs("Place", "PlaceName", "placeId"), new FollowedSlugs("Work", "Credit", "workId")];
   const all: Indexed = [...edits.entries()];
   const idsOf = (op: ParsedEdit["op"]) => new Set(edits.filter((e) => e.op === op && e.type === "Source" && e.id !== undefined).map((e) => e.id as number));
   // An undo brings a source back with its creators: the creators come after the source is made.
-  const same: SameCall = { deletedSources: idsOf("delete"), restoredSources: undo ? idsOf("create") : new Set(), displayVersions: new Map() };
-  for (const [work, version] of await clearDisplayVersions(tx, edits)) same.displayVersions.set(work, version);
+  // A record that points at a row of its own that goes with it lets go first, so the deletes can run.
+  const same: SameCall = { deletedSources: idsOf("delete"), restoredSources: undo ? idsOf("create") : new Set(), displayVersions: await clearDisplayVersions(tx, edits), mainNames: await clearMainNames(tx, edits) };
   const order = [...all.filter(([, e]) => e.op !== "delete"), ...(await orderDeletes(tx, all.filter(([, e]) => e.op === "delete")))];
   // A merge moves the detail rows of the loser before any record is updated: a show that keeps its
   // place name needs the name row at the survivor first. Each moved row is an item of the change,

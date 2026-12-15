@@ -7,6 +7,7 @@ function baseDraft(): PlaceDraft {
     fields: { placeKindId: "4", pageText: "", publicMark: true },
     parentId: 20,
     parentLabel: "Marin County",
+    mainNameId: null,
     names: [
       { key: "name-1", id: 1, rev: 2, removed: false, name: "Old Hall", position: 1, notes: [], citations: [] },
       { key: "name-2", id: 2, rev: 1, removed: false, name: "New Hall", position: 2, notes: [], citations: [] },
@@ -123,6 +124,32 @@ describe("buildPlaceEdits", () => {
     // The latest name with shows that have no name of their own is in use too.
     const latest = structuredClone(base);
     latest.names[1].removed = true;
-    expect(buildPlaceEdits(7, 3, base, latest, [usage(1), usage(2, { shows: 2, unnamed: 2 })]).problems[0]).toContain("2 shows use it (2 with no name of their own take the latest name)");
+    expect(buildPlaceEdits(7, 3, base, latest, [usage(1), usage(2, { shows: 2, unnamed: 2 })]).problems[0]).toContain("2 shows use it (2 with no name of their own take the main name)");
+  });
+
+  it("sends the main-name mark as a field of the place, and a cleared mark as null (item 194)", () => {
+    expect(build((d) => (d.mainNameId = 1)).edits).toEqual([{ op: "update", type: "Place", id: 7, rev: 3, fields: { mainNameId: 1 } }]);
+    const base = { ...baseDraft(), mainNameId: 1 };
+    expect(buildPlaceEdits(7, 3, base, { ...structuredClone(base), mainNameId: null }).edits).toEqual([{ op: "update", type: "Place", id: 7, rev: 3, fields: { mainNameId: null } }]);
+  });
+
+  it("says what a new main name does to the shows with no name of their own; a reorder under a mark changes nothing", () => {
+    const uses = [usage(1), usage(2, { shows: 3, unnamed: 3 })];
+    const base = baseDraft();
+    expect(buildPlaceEdits(7, 3, base, { ...structuredClone(base), mainNameId: 1 }, uses).notes).toEqual(['3 shows without their own name will show "Old Hall" instead of "New Hall".']);
+    const marked = { ...baseDraft(), mainNameId: 2 };
+    const reordered = structuredClone(marked);
+    reordered.names = [reordered.names[1], reordered.names[0]];
+    expect(buildPlaceEdits(7, 3, marked, reordered, uses).notes).toBeUndefined();
+  });
+
+  it("refuses to remove the chosen main name, and a main name that is not one of the place's names", () => {
+    const base = { ...baseDraft(), mainNameId: 1 };
+    const draft = structuredClone(base);
+    draft.names[0].removed = true;
+    expect(buildPlaceEdits(7, 3, base, draft).problems).toEqual(['The name "Old Hall" is the main name, so it cannot be removed. First choose another main name.']);
+    // Another main name in the same save lets it go.
+    expect(buildPlaceEdits(7, 3, base, { ...draft, mainNameId: 2 }).problems).toEqual([]);
+    expect(build((d) => (d.mainNameId = 99)).problems).toEqual(["The main name is not one of this place's names. Choose one of its names as the main name."]);
   });
 });

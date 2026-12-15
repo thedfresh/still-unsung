@@ -3,8 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { edge } from "@/components/admin/editor-edge-mocks";
 import { countLine } from "@/components/admin/show-editor/show-editor-screen";
 import { PlaceEditor } from "@/components/admin/place-editor/place-editor";
-import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
-import { placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
+import { MAIN_NAME_WORDS, mainNameRemoveWords, placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
 import type { PlaceDraft, PlaceEditData, PlaceNameRow } from "@/lib/places/edit-types";
 
 // HSA-472, HSA-537: the place editor's list card, its names (their order, the mark on the name the
@@ -17,8 +16,9 @@ afterEach(cleanup);
 const name = (id: number, text: string, position: number): PlaceNameRow => ({ key: `name-${id}`, id, rev: 1, removed: false, name: text, position, notes: [], citations: [] });
 const NAMES = ["Invented Hall", "Invented Arena", "Invented Dome"];
 
-function data(): PlaceEditData {
+function data(mainNameId: number | null = null): PlaceEditData {
   const draft: PlaceDraft = {
+    mainNameId,
     fields: { pageText: "", publicMark: true, placeKindId: "", slug: "invented-dome" },
     notes: [],
     citations: [],
@@ -69,7 +69,13 @@ function data(): PlaceEditData {
   } as PlaceEditData;
 }
 
-const show = () => render(<PlaceEditor data={data()} recent={[]} kept={null} />);
+const show = (mainNameId: number | null = null) => render(<PlaceEditor data={data(mainNameId)} recent={[]} kept={null} />);
+/** The "Main name" radio of a stored name. */
+const mainChoice = (stored: string) => screen.getByRole("radio", { name: `${MAIN_NAME_WORDS.choice}: the name "${stored}"` }) as HTMLInputElement;
+/** Every "Main name" radio, top to bottom: one group over the names. */
+const mainRadios = () => [...document.querySelectorAll<HTMLInputElement>('[data-section="names"] input[type="radio"][name="place-main-name"]')];
+/** The names whose "Main name" radio is checked. */
+const checkedMain = () => mainRadios().filter((radio) => radio.checked).map((radio) => radio.getAttribute("aria-label"));
 const spelling = (stored: string) => screen.getByRole("textbox", { name: `Spelling of the name "${stored}"` }) as HTMLInputElement;
 const rowOf = (stored: string) => spelling(stored).closest("li")!;
 /** The cite form in the right panel (HSA-539), named by the fact it cites. */
@@ -99,16 +105,58 @@ describe("a place's list card", () => {
 });
 
 describe("the names of a place", () => {
-  it("opens the panel with the Names card, whose note says which name the site shows, from the order rule", () => {
+  it("opens the panel with the Names card, whose note says which name the site shows and why: no name is chosen, so the latest", () => {
     show();
     const cards = [...document.querySelectorAll("#record-panel [data-section]")].map((card) => card.getAttribute("data-section"));
     expect(cards[0]).toBe("names");
     const names = document.querySelector('[data-section="names"]') as HTMLElement;
-    expect(within(names).getByText(placeNamesNote())).toBeTruthy();
-    // The mark sits on the name the rule picks, and only there.
-    const onSite = shownPlaceName(NAMES)!;
+    expect(within(names).getByText(placeNamesNote("Invented Dome", "latest"))).toBeTruthy();
+    // The mark sits on the name the rule picks, and only there; its "Main name" is the one checked.
     expect(screen.getAllByText(SHOWN_NAME_MARK)).toHaveLength(1);
-    expect(rowOf(onSite).textContent).toContain(SHOWN_NAME_MARK);
+    expect(rowOf("Invented Dome").textContent).toContain(SHOWN_NAME_MARK);
+    expect(checkedMain()).toEqual(['Main name: the name "Invented Dome"']);
+  });
+
+  it("sets the main name with its choice, one at a time: the mark and the note follow it, and it counts as one change (HSA-549)", () => {
+    show();
+    fireEvent.click(mainChoice("Invented Hall"));
+    expect(checkedMain()).toEqual(['Main name: the name "Invented Hall"']);
+    expect(rowOf("Invented Hall").textContent).toContain(SHOWN_NAME_MARK);
+    expect(rowOf("Invented Dome").textContent).not.toContain(SHOWN_NAME_MARK);
+    const names = document.querySelector('[data-section="names"]') as HTMLElement;
+    expect(within(names).getByText(placeNamesNote("Invented Hall", "chosen"))).toBeTruthy();
+    expect(countLine()).toBe("1 unsaved change");
+    // A second choice moves the one mark; a reorder no longer moves it.
+    fireEvent.click(mainChoice("Invented Arena"));
+    expect(checkedMain()).toEqual(['Main name: the name "Invented Arena"']);
+    fireEvent.click(screen.getByRole("button", { name: 'Move up the name "Invented Dome"' }));
+    expect(rowOf("Invented Arena").textContent).toContain(SHOWN_NAME_MARK);
+  });
+
+  it("reads a stored main name, and keeps the chosen main name from a delete until another is chosen", () => {
+    show(2);
+    expect(checkedMain()).toEqual(['Main name: the name "Invented Arena"']);
+    expect(rowOf("Invented Arena").textContent).toContain(SHOWN_NAME_MARK);
+    // "Invented Arena" has no show, so only the mark keeps it: its menu has no Delete.
+    expect(menuOf('the name "Invented Arena"')).toEqual(["Cite this row"]);
+    fireEvent.click(screen.getByRole("button", { name: 'More for the name "Invented Arena"' }));
+    expect(screen.getByText(mainNameRemoveWords("Invented Arena"))).toBeTruthy();
+  });
+
+  it("names the latest public name in the note when the chosen main name is private", () => {
+    render(<PlaceEditor data={{ ...data(2), privateNameIds: [2] }} recent={[]} kept={null} />);
+    const names = document.querySelector('[data-section="names"]') as HTMLElement;
+    expect(within(names).getByText(placeNamesNote("Invented Dome", "chosen-private"))).toBeTruthy();
+    expect(rowOf("Invented Dome").textContent).toContain(SHOWN_NAME_MARK);
+  });
+
+  it("keeps a new name from the main-name choice until it is saved", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Add a name" }));
+    const radios = mainRadios();
+    expect(radios).toHaveLength(4);
+    expect(radios[3].disabled).toBe(true);
+    expect(radios[3].closest("label")?.getAttribute("title")).toBe(MAIN_NAME_WORDS.unsaved);
   });
 
   it("puts the mark on the latest public name: a private last name is passed over, as the site does (HSA-541)", () => {
@@ -137,7 +185,8 @@ describe("the names of a place", () => {
     expect(countLine()).toBe("1 unsaved change");
     expect(rowOf("Invented Dome").getAttribute("data-change")).toBe("moved");
     expect(rowOf("Invented Arena").getAttribute("data-change")).toBeNull();
-    expect(rowOf(shownPlaceName(order())!).textContent).toContain(SHOWN_NAME_MARK);
+    // No name is chosen, so the main name is the latest: now "Invented Arena".
+    expect(rowOf(order().at(-1)!).textContent).toContain(SHOWN_NAME_MARK);
     // ↓ moves it back: the list is as saved, and no row is green.
     fireEvent.click(screen.getByRole("button", { name: 'Move down the name "Invented Dome"' }));
     expect(order()).toEqual(NAMES);

@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { chosenPlaceName } from "@/lib/data/labels";
-import { LATEST_PLACE_NAME } from "@/lib/data/shows/review-queries";
+import { MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { SHOW_ROW_SELECT } from "@/lib/data/shows/show-rows";
 import { shortDate } from "@/lib/data/wording";
 import { adminHref } from "@/lib/record-links";
@@ -39,14 +39,14 @@ export async function entityRows(db: PrismaClient, ids: Iterable<number>, key: s
       work: { select: { title: true } },
       person: { select: { name: true } },
       band: { select: { name: true } },
-      place: { select: LATEST_PLACE_NAME },
+      place: { select: MAIN_PLACE_NAME },
       source: { select: { title: true, key: true } },
     },
   });
   return new Map(
     rows.map((row) => {
       const show = row.show ? `${shortDate(row.show)}, ${chosenPlaceName(row.show) ?? "place not known"}` : null;
-      const name = show ?? row.work?.title ?? row.person?.name ?? row.band?.name ?? row.place?.names[0]?.name ?? row.source?.title ?? row.source?.key ?? `A ${kindWord(row.kind).toLowerCase()}`;
+      const name = show ?? row.work?.title ?? row.person?.name ?? row.band?.name ?? mainNameOf(row.place) ?? row.source?.title ?? row.source?.key ?? `A ${kindWord(row.kind).toLowerCase()}`;
       const type = KIND_WORDS[row.kind]?.type;
       return [row.id, { key: `${key}-${row.id}`, label: name, detail: kindWord(row.kind), href: type ? adminHref(type, row.id) : null }] as const;
     }),

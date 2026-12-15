@@ -26,10 +26,10 @@ interface EditedShow {
   day: number | null;
   dateAsWritten: string | null;
   placeNameId: number | null;
-  place: { names: Array<{ id: number; label: string }> } | null;
+  place: { names: Array<{ id: number; label: string }>; mainNameId: number | null } | null;
 }
 
-/** `adminShowLine` of a show as the show editor reads it: the name the show carries, else its place's latest name. */
+/** `adminShowLine` of a show as the show editor reads it: the name the show carries, else its place's main name. */
 export function editedShowLine(show: EditedShow): string {
   const names = show.place?.names ?? [];
   const carried = show.placeNameId === null ? undefined : names.find((name) => name.id === show.placeNameId);
@@ -40,7 +40,7 @@ export function editedShowLine(show: EditedShow): string {
     dateAsWritten: show.dateAsWritten,
     placeNameId: show.placeNameId,
     placeName: carried ? { name: carried.label } : null,
-    place: { names: names.slice(-1).map((name) => ({ name: name.label })) },
+    place: { mainNameId: show.place?.mainNameId ?? null, names: names.map((name) => ({ id: name.id, name: name.label })) },
   });
 }
 

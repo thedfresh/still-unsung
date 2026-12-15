@@ -64,12 +64,12 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
 });
 
 describe("a place's names in order, with use derived from the shows (item 81)", () => {
-  it("gives each name's count, first and last show; a show with no name of its own uses the latest", async () => {
+  it("gives each name's count, first and last show; a show with no name of its own uses the main name, here the latest", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     const [old, current] = hall.names;
-    expect([old.name, old.latest, old.shows]).toEqual([fixture.names.hallOld, false, 2]);
+    expect([old.name, old.main, old.shows]).toEqual([fixture.names.hallOld, false, 2]);
     expect([old.first?.slug, old.last?.slug]).toEqual([fixture.showSlugs.hallOld1, fixture.showSlugs.hallOld2]);
-    expect([current.name, current.latest, current.shows]).toEqual([fixture.names.hallNew, true, 2]);
+    expect([current.name, current.main, current.shows]).toEqual([fixture.names.hallNew, true, 2]);
     expect([current.first?.slug, current.last?.slug]).toEqual([fixture.showSlugs.hallNew, fixture.showSlugs.hallDefault]);
   });
 

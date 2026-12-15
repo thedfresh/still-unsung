@@ -24,6 +24,8 @@ export interface DerivedLinks {
   entityCreatedAt?: string;
   /** For a deleted work: its display version, cleared so its versions could go. An undo sets it back. */
   displayVersionId?: number;
+  /** For a deleted place: its main name (item 194), cleared so its names could go. An undo sets it back. */
+  mainNameId?: number;
 }
 
 /** Read the addresses and backlinks of a record. Call it before the delete. */
@@ -52,6 +54,7 @@ export function derivedOf(detail: unknown): DerivedLinks | null {
     ...(found.madeAddress === undefined ? {} : { madeAddress: found.madeAddress }),
     ...(found.entityCreatedAt === undefined ? {} : { entityCreatedAt: found.entityCreatedAt }),
     ...(found.displayVersionId === undefined ? {} : { displayVersionId: found.displayVersionId }),
+    ...(found.mainNameId === undefined ? {} : { mainNameId: found.mainNameId }),
   };
 }
 
@@ -92,5 +95,7 @@ export async function restoreDerived(tx: Tx, id: number, derived: DerivedLinks):
   if (derived.madeAddress !== undefined) await tx.address.deleteMany({ where: { path: derived.madeAddress, entityId: derived.mergedInto ?? null } });
   // The versions are back by now: the work points at its display version again.
   if (derived.displayVersionId !== undefined) await tx.work.updateMany({ where: { id }, data: { displayVersionId: derived.displayVersionId } });
+  // The names are back by now: the place points at its main name again.
+  if (derived.mainNameId !== undefined) await tx.place.updateMany({ where: { id }, data: { mainNameId: derived.mainNameId } });
   await rewriteTexts(tx, derived.backlinkNotes, derived.backlinkGuidePages, derived.backlinkEntities ?? []);
 }

@@ -2,6 +2,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { matchNames, type NameHit, type NameKind } from "@/lib/data/search/names";
 import { sortByName } from "@/lib/order/names";
+import { mainPlaceName } from "@/lib/data/labels/main-place-name";
+import { MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
 import type { EditChoice, EditPassage, EditVersion, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { versionLabel } from "./shows/edit-segments";
 
@@ -16,6 +18,8 @@ export interface PickerChoice {
   hint: string | null;
   /** For a place: its names in position order, so the show can pick one. */
   names?: EditChoice[];
+  /** For a place: its main name (item 194), the name a show takes when it moves to the place. */
+  mainNameId?: number | null;
   /** For a person: the default instruments, by instrument ID. */
   instrumentIds?: number[];
 }
@@ -77,17 +81,19 @@ export async function searchPicker(kind: PickerKind, q: string, db: PrismaClient
     });
   }
   if (kind === "place") {
-    // A place's label is its first name by position.
-    const rows = await db.place.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, names: { orderBy: { position: "asc" }, select: { id: true, name: true } } },
+    // A place's label is its main name (item 194); its other names are the hint.
+    const rows = await db.place.findMany({ where: { id: { in: ids } }, select: { id: true, ...MAIN_PLACE_NAME } });
+    return inIdOrder(ids, rows).map((row) => {
+      const main = mainPlaceName(row.names, row.mainNameId);
+      const others = row.names.filter((n) => n !== main);
+      return {
+        id: row.id,
+        label: main?.name ?? `Place ${row.id}`,
+        hint: others.length > 0 ? `Also: ${others.map((n) => n.name).join(", ")}` : null,
+        names: row.names.map((n) => ({ id: n.id, label: n.name })),
+        mainNameId: main?.id ?? null,
+      };
     });
-    return inIdOrder(ids, rows).map((row) => ({
-      id: row.id,
-      label: row.names[0]?.name ?? `Place ${row.id}`,
-      hint: row.names.length > 1 ? `Also: ${row.names.slice(1).map((n) => n.name).join(", ")}` : null,
-      names: row.names.map((n) => ({ id: n.id, label: n.name })),
-    }));
   }
   if (kind === "person") {
     // A person's default instruments, so a lineup entry can start with them.
