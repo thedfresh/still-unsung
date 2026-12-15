@@ -9,6 +9,7 @@ import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { MoreMenu, type MenuItem } from "@/components/admin/ui/row-menu";
 import { useEntryPanel, type EntryPanel } from "@/components/admin/record-panel/entry-menu";
 import { TrashIcon } from "@/components/admin/ui/icon-action";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 
 /**
  * The one pattern for a list inside a record (HSA-504): members, names, credits, passages, places,
@@ -199,6 +200,11 @@ interface RowProps {
   after?: ReactNode;
   /** How the row differs from the saved record, when the list's `changes` does not say. */
   change?: RowMark;
+  /**
+   * True for a row the draft added (HSA-555): Cancel and × drop it, as Delete does. By default, a
+   * row the list or `change` marks "new". A list with no marks passes it.
+   */
+  added?: boolean;
 }
 
 /**
@@ -235,12 +241,14 @@ function SummaryButton({ buttonRef, inLine, open, controls, name, summary, onCli
 }
 
 /** One row of a `RowList`. */
-export function ListRow({ rowKey, name, index, count, children, summary = "", lineSummary = false, details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after, change }: RowProps) {
+export function ListRow({ rowKey, name, index, count, children, summary = "", lineSummary = false, details, refused, onMove, actions = [], onCite, panel, onDelete, blocked, disabled, className = "", after, change, added }: RowProps) {
   const ctx = useContext(OpenRow);
   const reorder = useContext(Reorder);
   const listChanges = useContext(Changes);
   const movedByHand = useContext(MovedByHand);
   const mark = change ?? listChanges?.get(rowKey);
+  // A new row is a box the curator opened: Cancel and × take it back out of the draft (HSA-555).
+  const cancel = (added ?? mark === "new") && onDelete && !blocked ? onDelete : undefined;
   const detailsId = useId();
   /** Move this row by hand: the list marks it, not the neighbour it swapped with. */
   const moveTo = (to: number) => {
@@ -330,6 +338,7 @@ export function ListRow({ rowKey, name, index, count, children, summary = "", li
       <span className="ml-auto flex shrink-0 items-center gap-2 self-end pb-0.5">
         {mark === "removed" ? <MarkWord kind={mark} /> : <ChangeDot mark={mark} />}
         {blocked ? <span className="max-w-64 text-small text-muted">{blocked}</span> : null}
+        {cancel ? <CancelClose cancelName={`Cancel ${name}`} closeWords={`Close ${name} without saving`} disabled={disabled} onCancel={cancel} /> : null}
         {onMove ? <MoveButtons name={name} canUp={!disabled && index > 0} canDown={!disabled && index < count - 1} onStep={(direction) => moveTo(index + direction)} /> : null}
         {items.length > 0 ? <MoreMenu name={name} items={items} disabled={disabled} buttonRef={record.button} /> : null}
       </span>

@@ -113,7 +113,7 @@ export function CreditsSection(props: EditorProps) {
 function SingerCard({ row, name, index, count, update }: { row: SingerRow; name: string; index: number; count: number; update: EditorProps["update"] }) {
   const set = (patch: Partial<SingerRow>) => update((d) => ({ ...d, singers: patchRow(d.singers, row.key, patch) }));
   return (
-    <ListRow rowKey={row.key} name={name} index={index} count={count} onDelete={() => update((d) => ({ ...d, singers: dropRow(d.singers, row.key) }))}>
+    <ListRow rowKey={row.key} name={name} index={index} count={count} added={row.id === null} onDelete={() => update((d) => ({ ...d, singers: dropRow(d.singers, row.key) }))}>
       <div className="min-w-48 flex-1">
         <PersonField label={`Who ${name} is`} emptyText="Unknown: not Hunter, singer not known" personId={row.personId} personLabel={row.personLabel} onChange={set} />
       </div>

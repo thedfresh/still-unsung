@@ -2,6 +2,7 @@
 
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveItem } from "@/lib/order/move-item";
+import { useAddedRows } from "@/components/admin/ui/added-rows";
 import { valueChanges } from "@/lib/order/row-changes";
 import { useSavedDraft } from "./record-editor";
 import { countNote } from "@/lib/data/wording/record-groups";
@@ -38,7 +39,16 @@ interface TextListProps {
 
 /** The rows of a `TextListSection` and its "+ Add" button, for a card that holds more than the list (a person's Names). */
 export function TextList({ id, title, noun, items, saved, onChange }: TextListProps) {
-  const move = (from: number, to: number) => onChange(moveItem(items, from, to));
+  // Which rows this draft added, by row, not by place: only they get Cancel and × (HSA-555).
+  const added = useAddedRows(items.length, saved);
+  const move = (from: number, to: number) => {
+    added.move(from, to);
+    onChange(moveItem(items, from, to));
+  };
+  const remove = (index: number) => {
+    added.remove(index);
+    onChange(items.filter((_, at) => at !== index));
+  };
   const changes = saved ? valueChanges(saved, items, (index) => `${id}-${index}`) : undefined;
   // Each row is called by its saved text ("the other name "Bob""), never by its number (HSA-538),
   // so its label holds still while the text is typed (HSA-541).
@@ -48,14 +58,17 @@ export function TextList({ id, title, noun, items, saved, onChange }: TextListPr
       <RowList label={title} onReorder={move} changes={changes}>
         {items.map((item, index) => (
           // A text has no key of its own: its place in the list is its key.
-          <ListRow key={index} rowKey={`${id}-${index}`} name={names[index]} index={index} count={items.length} onMove={(to) => move(index, to)} onDelete={() => onChange(items.filter((_, at) => at !== index))}>
+          <ListRow key={index} rowKey={`${id}-${index}`} name={names[index]} index={index} count={items.length} onMove={(to) => move(index, to)} onDelete={() => remove(index)} added={added.isAdded(index)}>
             <div className="min-w-48 flex-1">
               <TextField label={`Spelling of ${names[index]}`} value={item} onChange={(text) => onChange(items.map((old, at) => (at === index ? text : old)))} />
             </div>
           </ListRow>
         ))}
       </RowList>
-      <ListButton label={`Add an ${noun}`} onClick={() => onChange([...items, ""])} />
+      <ListButton label={`Add an ${noun}`} onClick={() => {
+          added.add();
+          onChange([...items, ""]);
+        }} />
     </>
   );
 }

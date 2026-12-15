@@ -10,15 +10,15 @@ import type { LegacyPart } from "@/lib/shows/legacy-view";
 import { Cite } from "./cite";
 import { useEditor, useNewPerson } from "./editor-context";
 import { LegacyPanel } from "./legacy-panel";
-import { ShowPageText } from "./show-fields-form";
+import { ShowPageText, ShowPublicChoice } from "./show-fields-form";
 
 /**
- * "Page text and notes" (HSA-533), a card of "About this show": the show's public mark and page
- * text, then its notes, mentions, outside IDs and the link to its changes.
+ * "Page text and notes" (HSA-533), a card of "About this show": who sees the show ("Public ▾" in
+ * the strip, HSA-555), its page text, then its notes, mentions, outside IDs and the link to its changes.
  */
 export function PageTextCard() {
   return (
-    <Card id="show-panel" title="Page text and notes" kind="notes" wide>
+    <Card id="show-panel" title="Page text and notes" kind="notes" wide note={<ShowPublicChoice />}>
       <ShowPageText />
       <ShowPanel recordKey="show" name="the show" changesLabel="Changes to this show" />
     </Card>

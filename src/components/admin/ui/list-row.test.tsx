@@ -372,3 +372,22 @@ describe("Cite this row", () => {
     expect(onCite).toHaveBeenCalledTimes(1);
   });
 });
+
+// HSA-555: a row the draft added is a box the curator opened: Cancel and × drop it.
+describe("a new row", () => {
+  it("has Cancel and × that drop it, as Delete does; a stored row has neither", () => {
+    const onDelete = vi.fn();
+    render(
+      <RowList changes={new Map([["one", "new" as const]])}>
+        <ListRow rowKey="one" name="the new note" index={0} count={3} onDelete={onDelete} />
+        <ListRow rowKey="two" name="the old note" index={1} count={3} onDelete={onDelete} />
+        <ListRow rowKey="three" name="the added name" index={2} count={3} added onDelete={onDelete} />
+      </RowList>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the new note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close the new note without saving" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the added name" }));
+    expect(onDelete).toHaveBeenCalledTimes(3);
+    expect(screen.queryByRole("button", { name: "Cancel the old note" })).toBeNull();
+  });
+});

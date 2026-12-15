@@ -14,7 +14,7 @@ function AppearanceCard({ row, name, index, count, props }: { row: AppearanceRow
   const { update, data } = props;
   const set = (patch: Partial<AppearanceRow>) => update((d) => ({ ...d, appearances: patchRow(d.appearances, row.key, patch) }));
   return (
-    <ListRow rowKey={row.key} name={name} index={index} count={count} onDelete={() => update((d) => ({ ...d, appearances: dropRow(d.appearances, row.key) }))}>
+    <ListRow rowKey={row.key} name={name} index={index} count={count} added={row.id === null} onDelete={() => update((d) => ({ ...d, appearances: dropRow(d.appearances, row.key) }))}>
       <div className="min-w-48 flex-1">
         {row.id === null ? (
           // No "+ New": the work draft makes new sources for citations only.

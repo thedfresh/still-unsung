@@ -8,7 +8,8 @@ import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { versionGroupTitle } from "@/lib/data/wording/lyric-page";
 import { countNote } from "@/lib/data/wording/record-groups";
 import { itemNamesByKey } from "@/lib/data/labels/item-label";
-import { addVersion, setDisplay, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
+import { addVersion, removeVersion, setDisplay, type LyricsEditData, type VersionDraft, type VersionOf } from "@/lib/lyrics/draft";
 import { ListGroup } from "./list-group";
 import { PassageList } from "./passage-list";
 import type { LyricsDraft } from "./use-lyrics-draft";
@@ -43,6 +44,8 @@ function VersionRow({ version, name, open, mark, withDefault, ...props }: Props 
           {name}
         </button>
         <MarkWord kind={mark} />
+        {/* A version this draft added: Cancel and × take it back out, as Delete does (HSA-555). */}
+        {version.id === null && !version.removed ? <CancelClose cancelName={`Cancel ${name}`} closeWords={`Close ${name} without saving`} disabled={props.locked} onCancel={() => draft.update((d) => removeVersion(d, version.key))} /> : null}
         {withDefault && !version.removed ? (
           <label className={COMPACT_CHOICE_CLASS}>
             <input type="radio" name="shown-by-default" className={COMPACT_CHOICE_INPUT_CLASS} checked={draft.doc.displayKey === version.key} onChange={() => draft.update((d) => setDisplay(d, version.key))} aria-label={`Show ${name} by default`} />

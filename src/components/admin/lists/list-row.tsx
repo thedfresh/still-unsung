@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ListFields } from "@/components/admin/lists/list-fields";
 import { ListRow } from "@/components/admin/ui/list-row";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { BUTTON_CLASS } from "@/components/admin/ui/styles";
 import type { ListRow as Row } from "@/lib/data/lists";
 import type { ListConfig } from "@/lib/lists/config";
@@ -58,9 +59,7 @@ export function ListRowView({ config, row, index, count, busy, send, move, fail 
             <button type="submit" disabled={busy} aria-busy={busy || undefined} className={BUTTON_CLASS.save}>
               {busy ? "Saving…" : "Save"}
             </button>
-            <button type="button" disabled={busy} onClick={() => setEditing(false)} className={BUTTON}>
-              Cancel
-            </button>
+            <CancelClose closeWords={`Close Edit ${name} without saving`} disabled={busy} onCancel={() => setEditing(false)} />
           </div>
         </form>
       </ListRow>

@@ -126,7 +126,13 @@ describe("About this show", () => {
     const lineup = within(card("Lineup"));
     expect(lineup.getByRole("group", { name: "Did Hunter perform?" })).toBeTruthy();
     expect(within(card("Recordings")).getByRole("button", { name: /Add a recording/ })).toBeTruthy();
-    expect(within(card("Page text and notes")).getByRole("checkbox", { name: "Public: readers can see the show" })).toBeTruthy();
+    // Who sees the show is the strip's "Public ▾" menu, as on a band or person (HSA-555): no check box.
+    const pageText = within(card("Page text and notes"));
+    const choice = pageText.getByRole("combobox", { name: "Who sees this show" }) as HTMLSelectElement;
+    const was = choice.value;
+    fireEvent.change(choice, { target: { value: was === "public" ? "private" : "public" } });
+    expect(choice.value).not.toBe(was);
+    expect(pageText.queryByRole("checkbox", { name: /^Public/ })).toBeNull();
     expect(within(card("Sources · 0")).getByText("Old site data")).toBeTruthy();
   });
 

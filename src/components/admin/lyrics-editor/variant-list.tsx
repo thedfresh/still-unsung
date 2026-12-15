@@ -24,6 +24,7 @@ import {
 } from "@/lib/lyrics/draft-variants";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { DeleteWithReason, versionChoices } from "./lyric-controls";
 import { LyricRecordPanel } from "./lyric-record-panel";
 import { PromoteBar, PromoteTick, type PromoteTicking } from "./promote-ticks";
@@ -178,6 +179,18 @@ export function VariantList({ promote, ...props }: VersionProps & { open: Varian
                 </button>
                 <span className={`${HINT_CLASS} text-small`}>· {stored ? stored.usedAtWords : "new"}</span>
                 <MarkWord kind={marks.get(variant.key)} />
+                {/* A variant this draft added: Cancel and × take it back out and close its card (HSA-555). */}
+                {variant.id === null ? (
+                  <CancelClose
+                    cancelName={`Cancel the variant ${variantName(variant)}`}
+                    closeWords={`Close the variant ${variantName(variant)} without saving`}
+                    disabled={locked}
+                    onCancel={() => {
+                      draft.update((d) => removeVariant(d, variant.key));
+                      if (opened) open.set(null);
+                    }}
+                  />
+                ) : null}
               </span>
               {opened ? <VariantPanel {...props} variant={variant} /> : null}
             </li>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { IconAction } from "@/components/admin/ui/icon-action";
 import { TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
 
@@ -53,13 +54,10 @@ export function PickerLine({ label, word, chosen, emptyText, onClear, open, onOp
         </button>
         {after}
       </div>
-      {/* Cancel and × close the search and return to the line, as Escape does (HSA-553). */}
+      {/* Cancel and × close the search and return to the line, as Escape does (HSA-553, HSA-555). */}
       <div ref={field} hidden={!open} className="flex min-w-0 items-center gap-2">
         <div className="min-w-0 flex-1">{search}</div>
-        <button type="button" onClick={() => onOpenChange(false)} className={TEXT_BUTTON_CLASS}>
-          Cancel
-        </button>
-        <IconAction icon="remove" words={`Close the search for ${word}`} onClick={() => onOpenChange(false)} />
+        <CancelClose closeWords={`Close the search for ${word}`} onCancel={() => onOpenChange(false)} />
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { EvidenceOnlyBar, SAVE_BAR_ROOM } from "@/components/admin/save-bar";
 import { SaveProblems } from "@/components/admin/save-problems";
 import { Button } from "@/components/admin/ui/components";
 import { RowList } from "@/components/admin/ui/list-row";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { ListButton } from "@/components/admin/record-editor/controls";
 import { useAdminSave } from "@/components/admin/use-admin-save";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
@@ -103,9 +104,7 @@ export function ListEditor({ config, rows, recent }: Props) {
               <Button type="submit" variant="save" busy={form.pending} disabled={!form.ready}>
                 {form.pending ? "Saving…" : `Add ${config.label}`}
               </Button>
-              <Button type="button" variant="secondary" disabled={form.pending} onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
+              <CancelClose closeWords={`Close Add a ${config.label} without adding`} disabled={form.pending} onCancel={() => setAdding(false)} />
             </div>
           </form>
         ) : (

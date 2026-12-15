@@ -2,10 +2,11 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { ListButton } from "@/components/admin/record-editor/controls";
+import { CancelClose } from "@/components/admin/ui/cancel-close";
 import { ChoicePicker } from "@/components/admin/ui/choice-picker";
 import { Line, LineHint } from "@/components/admin/ui/compact";
 import { IconAction } from "@/components/admin/ui/icon-action";
-import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS, TEXT_BUTTON_CLASS } from "@/components/admin/ui/styles";
+import { BUTTON_CLASS, COMPACT_CHOICE_CLASS, COMPACT_CHOICE_INPUT_CLASS, COMPACT_INPUT_CLASS, COMPACT_TEXTAREA_CLASS, HINT_CLASS } from "@/components/admin/ui/styles";
 import type { PromotionForm } from "@/lib/data/lyrics/promote";
 import { PASSAGE_CHANGE_OPTIONS, partTitleWords } from "@/lib/data/wording/passages";
 import { PROMOTE_WORDS, promoteCountWords, STANDARD_LATER_WORDS, standardWords } from "@/lib/data/wording/promote";
@@ -85,9 +86,7 @@ function WordsTakenFrom({ choices, setChoices, locked, recordings }: PromoteStep
           <button type="button" className={BUTTON_CLASS.secondary} disabled={locked || picked === ""} onClick={add}>
             Cite it
           </button>
-          <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => setAdding(false)}>
-            Close
-          </button>
+          <CancelClose closeWords="Close Cite a show or recording without citing" onCancel={() => setAdding(false)} />
         </div>
       ) : (
         <ListButton label="Cite a show or recording" disabled={locked || free.length === 0} onClick={() => setAdding(true)} />

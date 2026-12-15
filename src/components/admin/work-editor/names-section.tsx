@@ -4,6 +4,7 @@ import { ListButton, SelectField, Section, TextField } from "@/components/admin/
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { useSavedDraft, useValueChanges } from "@/components/admin/record-editor/record-editor";
 import { moveItem } from "@/lib/order/move-item";
+import { useAddedRows } from "@/components/admin/ui/added-rows";
 import { countNote } from "@/lib/data/wording/record-groups";
 import { savedQuotedNames } from "@/lib/data/labels/item-label";
 import type { NameMark } from "@/lib/works/edit-types";
@@ -19,10 +20,20 @@ const MARKS: Array<[NameMark, string]> = [
 export function NamesSection({ draft, update }: EditorProps) {
   const change = (index: number, patch: Partial<(typeof draft.names)[number]>) =>
     update((d) => ({ ...d, names: d.names.map((name, at) => (at === index ? { ...name, ...patch } : name)) }));
-  const move = (from: number, to: number) => update((d) => ({ ...d, names: moveItem(d.names, from, to) }));
   const changes = useValueChanges(draft, (d) => d.names, (index) => `name-${index}`);
+  const savedNames = useSavedDraft<typeof draft>()?.names;
+  // Which rows this draft added, by row, not by place: only they get Cancel and × (HSA-555).
+  const added = useAddedRows(draft.names.length, savedNames);
+  const move = (from: number, to: number) => {
+    added.move(from, to);
+    update((d) => ({ ...d, names: moveItem(d.names, from, to) }));
+  };
+  const remove = (index: number) => {
+    added.remove(index);
+    update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }));
+  };
   // Each row by its saved spelling, so its label holds still while it is typed (HSA-541).
-  const saved = useSavedDraft<typeof draft>()?.names.map((name) => name.text) ?? [];
+  const saved = savedNames?.map((name) => name.text) ?? [];
   const names = savedQuotedNames(
     draft.names.map((name) => name.text),
     saved,
@@ -41,7 +52,8 @@ export function NamesSection({ draft, update }: EditorProps) {
             index={index}
             count={draft.names.length}
             onMove={(to) => move(index, to)}
-            onDelete={() => update((d) => ({ ...d, names: d.names.filter((_, at) => at !== index) }))}
+            onDelete={() => remove(index)}
+            added={added.isAdded(index)}
           >
             <div className="min-w-48 flex-1">
               <TextField label={`Spelling of ${names[index]}`} value={name.text} onChange={(text) => change(index, { text })} />
@@ -50,7 +62,10 @@ export function NamesSection({ draft, update }: EditorProps) {
           </ListRow>
         ))}
       </RowList>
-      <ListButton label="Add a name" onClick={() => update((d) => ({ ...d, names: [...d.names, { text: "", mark: "shown" }] }))} />
+      <ListButton label="Add a name" onClick={() => {
+          added.add();
+          update((d) => ({ ...d, names: [...d.names, { text: "", mark: "shown" }] }));
+        }} />
     </Section>
   );
 }
