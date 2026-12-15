@@ -20,7 +20,11 @@ test.describe("the picker line", () => {
     const work = await seedBookText();
     await page.goto(`/admin/works/${work.workId}/lyrics`);
     // Part 3 sings verse 3; it becomes a repeat of verse 2. (A pick that changes the order of first
-    // use makes the page propose new labels, so this one keeps every label.)
+    // use makes the page propose new labels, so this one keeps every label.) The part is a row of the
+    // version in the list card, and its passage picker opens from its Details (HSA-540).
+    const details = page.getByRole("button", { name: "Details of verse 3, part 3 of Book text" });
+    await waitForHydration(details);
+    await details.click();
     const line = page.locator('[data-picker="passage of part 3"]');
     await expect(line).toContainText("verse 3");
 
@@ -42,7 +46,7 @@ test.describe("the picker line", () => {
     // The one save bar at the foot holds the change (HSA-516).
     const bar = page.getByRole("region", { name: "Unsaved changes" });
     await expect(bar).toBeVisible();
-    await expect(bar.getByRole("button", { name: "Review and save" })).toBeEnabled();
+    await expect(bar.getByRole("button", { name: /^(Save 1 change|Review and save)$/ })).toBeEnabled();
   });
 
   test("a credit makes a new person with + New, saved with the credit", async ({ page }) => {
@@ -56,8 +60,9 @@ test.describe("the picker line", () => {
     const add = page.getByRole("button", { name: "Add a credit" });
     await waitForHydration(add);
     await add.click();
-    await page.getByRole("button", { name: /^Find person of credit \d+$/ }).last().click();
-    await page.getByRole("combobox", { name: /^Search person of credit \d+ by name$/ }).fill(name);
+    // A credit with no person yet is "the new credit" (HSA-538).
+    await page.getByRole("button", { name: "Find person of the new credit" }).click();
+    await page.getByRole("combobox", { name: "Search person of the new credit by name" }).fill(name);
     await page.getByRole("option", { name: `+ New person: ${name}` }).click();
     await expect(page.getByText(`${name} (new person)`)).toBeVisible();
 
@@ -102,8 +107,7 @@ test.describe("the picker line", () => {
     await query(`INSERT INTO recordings (id, "showId", "updatedAt") VALUES ($1, $2, now())`, [recordingId, showId]);
 
     await page.goto(`/admin/shows/${showId}`);
-    // Recordings is a group inside "The show", above the setlist (HSA-503).
-    await openGroup(page, "The show");
+    // Recordings is a card of "About this show" (HSA-533).
     await openGroup(page, "Recordings");
     const recordings = page.getByRole("list", { name: "Recordings" });
     const details = recordings.getByRole("button", { name: /^Details of the / });
@@ -123,7 +127,6 @@ test.describe("the picker line", () => {
     await expect(bar).toContainText("No unsaved changes");
 
     await page.reload();
-    await openGroup(page, "The show");
     await openGroup(page, "Recordings");
     const again = page.getByRole("list", { name: "Recordings" });
     await waitForHydration(again.getByRole("button", { name: /^Details of the / }));

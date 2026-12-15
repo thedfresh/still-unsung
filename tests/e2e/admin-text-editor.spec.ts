@@ -18,7 +18,8 @@ test("the page text suggests a record after [[, and lists a link that matches no
   await context.addCookies([{ name: "authjs.session-token", value: admin.sessionToken, url: baseURL! }]);
 
   await page.goto(`/admin/people/${entity.id}`);
-  await openGroup(page, "Page text and visibility");
+  // A person's page text is the "Page text" card (HSA-536).
+  await openGroup(page, "Page text");
   const text = page.getByRole("textbox", { name: /^Page text/ });
   await text.click();
   await text.pressSequentially(`Heard with [[${name}`);

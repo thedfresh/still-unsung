@@ -11,6 +11,8 @@ interface Props {
   busy?: boolean;
   /** The classes of the frame's body, when a page needs another layout. */
   bodyClassName?: string;
+  /** The buttons that finish the modal (Save, Back): kept in view at its foot while the body scrolls. */
+  actions?: ReactNode;
   children: ReactNode;
 }
 
@@ -45,7 +47,7 @@ if (typeof document !== "undefined") {
  * Escape and the × close it unless `busy`. Focus goes to the first field or the main action
  * (mark it `data-autofocus`) on open, and back to the button that opened it on close.
  */
-export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex-col gap-3", children }: Props) {
+export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex-col gap-3", actions, children }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const closer = useRef(onClose);
@@ -102,16 +104,23 @@ export function Modal({ title, onClose, busy = false, bodyClassName = "flex flex
         if (working.current) el.showModal();
         else closer.current();
       }}
-      className="m-auto max-h-[90vh] w-[min(96vw,52rem)] overflow-y-auto rounded-card border-2 border-gold-darker bg-paper p-0 text-ink backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]"
+      // 90 % of the visible height (dvh): on an iPad, vh counts the space under Safari's bars, so the
+      // foot of a long modal was out of reach. The dialog scrolls; its title and actions stay in view.
+      className="m-auto max-h-[90dvh] w-[min(96vw,52rem)] overflow-y-auto overscroll-contain rounded-card border-2 border-gold-darker bg-paper p-0 text-ink backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]"
     >
-      <div className="relative flex flex-col gap-3 p-3">
+      <div data-modal-head className="sticky top-0 z-10 bg-paper px-3 pt-3 pb-2">
         <CloseButton title={title} disabled={busy} onClose={() => closer.current()} />
         <h2 id={titleId} className="pr-12 text-lg font-semibold">
           {title}
         </h2>
-        <div ref={body} className={bodyClassName}>
-          {children}
-        </div>
+      </div>
+      <div ref={body} className="flex flex-col gap-3 px-3 pb-3">
+        <div className={bodyClassName}>{children}</div>
+        {actions ? (
+          <div data-modal-actions className="sticky bottom-0 z-10 -mx-3 -mb-3 flex flex-wrap gap-2 border-t border-hairline bg-paper px-3 py-2">
+            {actions}
+          </div>
+        ) : null}
       </div>
     </dialog>
   );

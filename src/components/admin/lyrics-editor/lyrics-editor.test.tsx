@@ -159,7 +159,7 @@ describe("every lyric action of the old page is reachable", () => {
 
   it("a passage's fields open in place in the list: the passage picker", () => {
     renderPage();
-    fireEvent.click(within(placesList()).getByRole("button", { name: "Details of verse 1, part 1 of Book words" }));
+    fireEvent.click(within(placesList()).getByRole("button", { name: /^Details of verse 1, part 1 of Book words: / }));
     expect(within(placesList()).getAllByRole("button", { name: /passage of part 1/i }).length).toBeGreaterThan(0);
   });
 
