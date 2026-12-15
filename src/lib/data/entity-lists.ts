@@ -1,9 +1,9 @@
-import { bandShowSpans, personShowSpans, playWhere, songKindWhere, workPageSummaries, type ShowSpan } from "@/lib/data/counting";
+import { bandShowSpans, countedPlayWhere, personShowSpans, songKindWhere,workPageSummaries, type ShowSpan } from "@/lib/data/counting";
 import { pageFacts, type EntityRow } from "@/lib/data/entity-facts";
 import { personRoleWhere } from "@/lib/data/people/roles";
 import { placeCounts } from "@/lib/data/places/tree";
 import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
-import { lyricsNotGroomedWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
+import { lyricsNotGroomedWhere, wordsNotDoneWhere, workWordsNotDoneWhere } from "@/lib/data/progress";
 import { groupWhere } from "@/lib/data/shows/list";
 import { sourceNotCitedWhere } from "@/lib/data/sources/cited";
 import { hasPageText, noPageTextWhere } from "@/lib/data/text/page-text";
@@ -40,9 +40,12 @@ type Loader = (db: PrismaClient, q: string, type: string, counted: boolean, filt
 async function workFilterWhere(filter: ListFilter, db: PrismaClient): Promise<Prisma.WorkWhereInput[]> {
   const and: Prisma.WorkWhereInput[] = [];
   if (!filter.allKinds) and.push(songKindWhere());
-  // A play of the work (`playWhere`, at any show, as the work left counts) at a show of the band group.
-  if (filter.group !== undefined) and.push({ segments: { some: allOf(playWhere(), { set: { show: await groupWhere(filter.group, db) } }) } });
-  if (filter.wordsNotDone) and.push(workWordsNotDoneWhere());
+  const group = filter.group !== undefined ? { set: { show: await groupWhere(filter.group, db) } } : null;
+  // A play at a show of the band group, on the Shows column's rule (`workPageSummaries`), so a song
+  // the chip keeps has a Shows count of at least 1 (HSA-541).
+  if (group) and.push({ segments: { some: allOf(countedPlayWhere({ anyKind: true }), group) } });
+  // With a band chosen, only that band's segments count as words still to do.
+  if (filter.wordsNotDone) and.push(group ? { segments: { some: allOf(wordsNotDoneWhere(), group) } } : workWordsNotDoneWhere());
   if (filter.notGroomed) and.push(lyricsNotGroomedWhere());
   return and;
 }
@@ -92,7 +95,7 @@ const LOADERS: Record<EntityKind, Loader> = {
         name: row.title,
         updatedAt: row.updatedAt,
         shows: plays ? (play?.timesPlayed ?? 0) : null,
-        work: { firstShow: play?.first ?? null, lastShow: play?.last ?? null, lyricsGroomed: row.lyricsGroomed },
+        work: { showIds: play?.showIds ?? [], lyricsGroomed: row.lyricsGroomed },
       };
     });
   },

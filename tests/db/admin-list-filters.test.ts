@@ -284,6 +284,65 @@ describe("the song list (HSA-531)", () => {
   });
 });
 
+// HSA-541 on invented records, titled "Ww …" and with shows in 1987 or no year: "Played by" keeps a
+// song only with a counted play by the band, and First and Last pass over a show with no year.
+describe("the song list's band chip and years (HSA-541)", () => {
+  const ww = { privateOnly: 0, otherBandLeft: 0, noYearFirst: 0 };
+
+  beforeAll(async () => {
+    const setType = await testSetType("541");
+    const songKind = await songWorkKind();
+    const work = async (title: string) => (await db.work.create({ data: { id: await entity("WORK"), title, workKindId: songKind } })).id;
+    ww.privateOnly = await work("Ww Private Only");
+    ww.otherBandLeft = await work("Ww Other Band Left");
+    ww.noYearFirst = await work("Ww No Year First");
+    const band = async (name: string, slug: string) => (await db.band.create({ data: { id: await entity("BAND"), name, slug, isHunterBand: true } })).id;
+    const dinos = await band("Invented Dinosaurs", "dinosaurs");
+    const solo = await band("Invented Solo", "robert-hunter");
+
+    // Played by the Dinosaurs only at a private show: its Shows count is 0.
+    const hidden = await addShow({ slug: "1987-01-10", year: 1987, month: 1, day: 10, bandId: dinos, isPublic: false });
+    await addSegment(await addSet(hidden, setType), "a", { workId: ww.privateOnly });
+
+    // One passage, so each play is words documentable. The Dinosaurs' play is marked; the solo play is not.
+    const version = (await db.version.create({ data: { id: await entity("VERSION"), workId: ww.otherBandLeft, name: "Book text" } })).id;
+    await db.work.update({ where: { id: ww.otherBandLeft }, data: { displayVersionId: version } });
+    const passage = (await db.passage.create({ data: { id: await entity("PASSAGE"), workId: ww.otherBandLeft, label: "verse 1" } })).id;
+    await db.versionPassage.create({ data: { id: await entity("VERSION_PASSAGE"), versionId: version, position: 1, passageId: passage } });
+    const dinoShow = await addShow({ slug: "1987-02-10", year: 1987, month: 2, day: 10, bandId: dinos });
+    const marked = await addSegment(await addSet(dinoShow, setType), "a", { workId: ww.otherBandLeft });
+    await db.portionEntry.create({ data: { id: await entity("PORTION_ENTRY"), segmentId: marked, position: 1, passageId: passage } });
+    const soloShow = await addShow({ slug: "1987-03-10", year: 1987, month: 3, day: 10, bandId: solo });
+    await addSegment(await addSet(soloShow, setType), "a", { workId: ww.otherBandLeft });
+
+    // Played first at a show with no year, then in 1987.
+    const noYear = await addShow({ slug: "ww-no-year", year: null, month: null, day: null, bandId: solo });
+    await addSegment(await addSet(noYear, setType), "a", { workId: ww.noYearFirst });
+    const later = await addShow({ slug: "1987-04-10", year: 1987, month: 4, day: 10, bandId: solo });
+    await addSegment(await addSet(later, setType), "a", { workId: ww.noYearFirst });
+  });
+
+  const rows = (chips: Parameters<typeof listFilterOf>[0] = {}) => listEntities("works", "ww", "name", 1, "", db, false, listFilterOf(chips)).then((list) => list.rows);
+  const names = async (chips: Parameters<typeof listFilterOf>[0] = {}) => (await rows(chips)).map((row) => row.name);
+
+  it("\"Played by <band>\" leaves out a song whose only play by the band is not counted, as its Shows count is 0", async () => {
+    expect((await rows()).find((row) => row.id === ww.privateOnly)?.shows).toBe(0);
+    expect(await names({ group: "dinosaurs" })).toEqual(["Ww Other Band Left"]);
+  });
+
+  it("with \"Words not done\" too, counts only the chosen band's segments", async () => {
+    expect(await names({ wordsNotDone: "1" })).toEqual(["Ww Other Band Left"]);
+    expect(await names({ group: "dinosaurs", wordsNotDone: "1" })).toEqual([]);
+    expect(await names({ group: "robert-hunter", wordsNotDone: "1" })).toEqual(["Ww Other Band Left"]);
+  });
+
+  it("reads First and Last from the earliest and latest counted show that has a year", async () => {
+    const row = (await rows()).find((one) => one.id === ww.noYearFirst)!;
+    expect(row.shows).toBe(2);
+    expect([row.song?.first, row.song?.last]).toEqual([1987, 1987]);
+  });
+});
+
 // HSA-532 on invented records, named "Zz …" and with shows in 1984 to 1986, so the tests above do
 // not see them: the people, bands, places and sources lists' columns, their chips, the latest name
 // of a place and the fixed number of queries a page.
