@@ -39,7 +39,7 @@ async function SongList({ searchParams }: Pick<PageProps<"/songs">, "searchParam
   // The songs this page lists, as an ItemList (SEO rules, HSA-397), in title order. Only the plain
   // list carries it: a search or a filter is not indexed.
   const origin = siteOriginFromHeaders(requestHeaders);
-  const songs = isPlainList(SONGS_LIST, query) ? songListJsonLd(list.rows, origin) : null;
+  const songs = isPlainList(SONGS_LIST, query) ? songListJsonLd(list.rows.filter((row) => row.plays > 0), origin) : null;
   return (
     <>
       {songs && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(songs) }} />}

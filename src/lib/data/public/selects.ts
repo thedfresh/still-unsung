@@ -10,17 +10,6 @@ export const JOIN = { relationLoadStrategy: "join" } as const;
 /** The instruments of a lineup entry or a person, in the order they were entered. */
 export const INSTRUMENT_NAMES = { orderBy: { id: "asc" }, select: { instrument: { select: { displayName: true } } } } as const;
 
-type InstrumentRows = readonly { instrument: { displayName: string } }[];
-
-/**
- * The instruments a member shows: the band's own for that member (the entry's), else the
- * musician's default instruments. One rule for the band page and the show page.
- */
-export function memberInstruments(own: InstrumentRows, defaults: InstrumentRows): string[] {
-  const rows = own.length > 0 ? own : defaults;
-  return rows.map((item) => item.instrument.displayName);
-}
-
 /** A related record's name and whether it is public, for `publicName`. */
 export const NAMED = { select: { name: true, ...ENTITY_FLAG } } as const;
 

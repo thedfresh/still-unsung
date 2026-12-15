@@ -4,6 +4,7 @@ import { jsonLdText } from "@/lib/json-ld";
 import { show as baseShow, set, song } from "@/lib/shows/test-objects";
 import {
   headingDate,
+  listDateText,
   hunterAbsentNote,
   hunterPartNote,
   incompleteNote,
@@ -66,6 +67,13 @@ describe("publicDate", () => {
     const written = date({ dateMonth: 10, dateDay: null, dateAsWritten: "October–December 1974" });
     expect(publicDate({ ...written, dateYear: 1974 }).text).toBe("October–December 1974");
     expect(headingDate({ ...written, dateYear: 1974 })).toBe("October–December 1974");
+  });
+});
+
+describe("listDateText", () => {
+  it("gives the date as written in a show list, else the quotable form", () => {
+    expect(listDateText(date({ dateAsWritten: "October–December 1980" }))).toBe("October–December 1980");
+    expect(listDateText(date({ dateAsWritten: null }))).toBe("1980-11-14");
   });
 });
 

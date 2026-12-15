@@ -21,7 +21,7 @@ import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
-import { memberInstruments } from "./selects";
+import { instrumentNames, memberInstruments } from "@/lib/membership/instruments";
 import { buildLinks, dateOf } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import { isShown } from "@/lib/data/visibility";
@@ -96,7 +96,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     members: memberRows.map((row) => ({
       id: row.id,
       person: { id: row.person.id, slug: row.person.slug, name: row.person.name },
-      instruments: memberInstruments(row.instruments, row.person.defaultInstruments),
+      instruments: memberInstruments(instrumentNames(row.instruments), instrumentNames(row.person.defaultInstruments)),
       sings: row.sings,
       date: dateOf(row),
       certainty: row.dateCertainty,
