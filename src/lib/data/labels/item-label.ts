@@ -46,6 +46,47 @@ export function quotedNames(texts: readonly string[], noun: string): string[] {
   return itemNames(texts, (text) => (text.trim() === "" ? "" : `the ${noun} "${text.trim()}"`), noun);
 }
 
+/** The names of notes, by their first words ("the note "Taped from the soundboard…""); a note with no text yet is "the new note". */
+export function noteNames<T extends { key: string }>(notes: readonly T[], bodyOf: (note: T) => string): Map<string, string> {
+  return itemNamesByKey(
+    notes,
+    (note) => {
+      const words = firstWords(bodyOf(note));
+      return words === "" ? "" : `the note "${words}"`;
+    },
+    "note",
+  );
+}
+
+/**
+ * The names of outside IDs, by their system ("the Archive.org ID"). Two IDs of one system add the
+ * value ("the Archive.org ID "gd1977""); an ID with no system yet is "the new outside ID".
+ */
+export function externalIdNames<T extends { key: string; value: string }>(rows: readonly T[], systemOf: (row: T) => string | null): Map<string, string> {
+  const bySystem = (row: T) => {
+    const system = systemOf(row);
+    return system ? `the ${system} ID` : "";
+  };
+  const count = new Map<string, number>();
+  for (const row of rows) count.set(bySystem(row), (count.get(bySystem(row)) ?? 0) + 1);
+  return itemNamesByKey(
+    rows,
+    (row) => {
+      const base = bySystem(row);
+      return base !== "" && (count.get(base) ?? 0) > 1 && row.value.trim() !== "" ? `${base} "${row.value.trim()}"` : base;
+    },
+    "outside ID",
+  );
+}
+
+/** The names of mentions, by the record each names ("the mention of Box of Rain"); a mention with no record yet is "the new mention". */
+export function mentionNames<T extends { key: string; target: { label: string } | null }>(rows: readonly T[]): Map<string, string> {
+  return itemNamesByKey(rows, (row) => (row.target && row.target.label.trim() !== "" ? `the mention of ${row.target.label.trim()}` : ""), "mention");
+}
+
+/** A name at the start of a sentence or a title: its first letter in capitals ("The note "Taped…""). */
+export const capitalFirst = (name: string): string => `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+
 /** The first words of a text, for a note's name: up to `max` words, with "…" when the text goes on. */
 export function firstWords(text: string, max = 6): string {
   const words = text.replace(/[*_`#>[\]]/g, "").trim().split(/\s+/).filter((w) => w !== "");

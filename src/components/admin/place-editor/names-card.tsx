@@ -9,7 +9,7 @@ import { NoteCard } from "@/components/admin/record-editor/panel-text";
 import { SaveRefusal } from "@/components/admin/record-editor/row-more";
 import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { shownPlaceName } from "@/lib/data/labels/shown-place-name";
-import { itemNamesByKey } from "@/lib/data/labels/item-label";
+import { itemNamesByKey, noteNames } from "@/lib/data/labels/item-label";
 import { nameSummaryWords } from "@/lib/data/wording";
 import { nameInUseWords, nameYearsText, placeNamesNote, SHOWN_NAME_MARK } from "@/lib/data/wording/places";
 import { moveKept } from "@/lib/order/move-item";
@@ -28,6 +28,8 @@ interface NameParts {
 
 /** A name's own notes and citations. A new name has no record yet, so it gets them after its save. */
 function NameDetails({ row, who, update }: { row: PlaceNameRow; who: string; update: Update<PlaceDraft> }) {
+  // A note is called by its saved first words, so its label does not change while it is typed.
+  const savedNotes = new Map((useSavedDraft<PlaceDraft>()?.names.find((n) => n.key === row.key)?.notes ?? []).map((n) => [n.key, n.body]));
   if (row.id === null) return <p className="text-small text-muted">Save the new name first. Then add its note or cite a source.</p>;
   /** The draft of the one name, so the shared note and citation cards work on it as on a record. */
   const part: Update<NameParts> = (change) =>
@@ -36,6 +38,7 @@ function NameDetails({ row, who, update }: { row: PlaceNameRow; who: string; upd
       names: d.names.map((n) => (n.key === row.key ? { ...n, ...change({ notes: n.notes, citations: n.citations }) } : n)),
     }));
   const notes = row.notes.filter((n) => !n.removed);
+  const noteName = noteNames(notes, (note) => savedNotes.get(note.key) ?? "");
   return (
     <div className="flex flex-col gap-3">
       <h3 className="text-small font-semibold">
@@ -43,7 +46,7 @@ function NameDetails({ row, who, update }: { row: PlaceNameRow; who: string; upd
       </h3>
       <RowList label={`Notes of ${who}`}>
         {notes.map((note, i) => (
-          <NoteCard key={note.key} row={note} index={i} count={notes.length} update={part} />
+          <NoteCard key={note.key} row={note} name={`${noteName.get(note.key) ?? "the note"} of ${who}`} index={i} count={notes.length} update={part} />
         ))}
       </RowList>
       <AddRow list="notes" label={`Add a note to ${who}`} update={part} row={{ attachmentId: null, body: "", publicMark: false, alsoAttachedTo: 0 }} />

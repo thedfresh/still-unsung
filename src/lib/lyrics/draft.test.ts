@@ -185,7 +185,7 @@ describe("lyricsChanges", () => {
     let doc = patchPanel(base, "ver-20", (p, newKey) => ({ ...p, notes: [...p.notes, { key: newKey("note"), noteId: null, noteRev: 0, attachmentId: null, body: "A note.", publicMark: false, elsewhere: [], removed: false }] }));
     doc = patchVersion(doc, "ver-20", { pageText: "About this text.", publicMark: false });
     const changes = lyricsChanges(base, doc, labels);
-    expect(changes.map((c) => c.title)).toEqual(["Version: book words", 'Note 1 on version "book words"']);
+    expect(changes.map((c) => c.title)).toEqual(["Version: book words", 'The new note on version "book words"']);
     expect(changes[0].edits[0].fields).toEqual({ pageText: "About this text.", isPublic: false });
   });
 });
