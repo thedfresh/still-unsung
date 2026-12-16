@@ -189,7 +189,9 @@ test.describe("public show page", () => {
     await page.goto(path);
     const table = page.locator("[data-segment-table] table").first();
     // Wait for the streamed body before measuring the column.
-    await expect(table.getByRole("columnheader")).toHaveText(["No.", "What", "Who and what", "Gap", "Notes"]);
+    // Every heading sorts (HSA-557); "No." carries the mark of the sort in force, the order played.
+    await expect(table.getByRole("columnheader")).toHaveText([/^No\.▲$/, "What", "Who and what", "Gap", "Notes"]);
+    await expect(table.getByRole("columnheader", { name: "No." })).toHaveAttribute("aria-sort", "ascending");
     const column = await page.locator("[data-show-body]").evaluate((el) => {
       const style = getComputedStyle(el);
       return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);

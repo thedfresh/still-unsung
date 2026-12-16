@@ -8,14 +8,13 @@ import { getPublicPlacePage } from "@/lib/data/public/place";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import { kindText, placeSummary, publicDate } from "@/lib/data/wording";
 import { placeJsonLd } from "@/lib/json-ld";
-import { listPage } from "@/lib/lists/query";
 import { publicHref } from "@/lib/record-links";
 
 type Props = PageProps<"/places/[slug]">;
 
-/** The place and one page of its shows. The metadata and the page read it with the same arguments, so once. */
-async function readPlace({ params, searchParams }: Props) {
-  return getPublicPlacePage((await params).slug, await listPage(searchParams));
+/** The place and every show there. The metadata and the page read it with the same arguments, so once. */
+async function readPlace({ params }: Props) {
+  return getPublicPlacePage((await params).slug);
 }
 
 /** The page's summary: under the header, and the description of its metadata. */

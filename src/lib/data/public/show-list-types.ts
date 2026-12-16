@@ -35,8 +35,7 @@ export interface PublicShowIndex {
 export interface PublicShowList {
   /** The shows that pass every filter. */
   total: number;
-  page: number;
-  pages: number;
+  /** Every show that passes, as a card, in show order. */
   cards: PublicShowCard[];
   /** Every year with its count of shows under the band choice, whatever the date filter: the year strip. */
   years: { year: number; count: number }[];

@@ -7,7 +7,6 @@ import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { BandChips } from "@/components/ui/show/band-chips";
 import { ShowTimeline } from "@/components/ui/show/show-timeline";
 import { YearStrip } from "@/components/ui/show/year-strip";
-import { Pager } from "@/components/ui/list/pager";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicShows } from "@/lib/data/public/show-list";
@@ -69,16 +68,17 @@ function Steps({ period, query }: { period: Period; query: ShowListQuery }) {
   );
 }
 
-/** The address of a period's list: the path, the chosen band groups and the page. */
-function addressOf(period: Period): ListAddress<{ band: readonly string[]; page: number }> {
-  return { path: periodPath(period), defaults: { band: [], page: 1 }, filters: ["band"] };
+/** The address of a period's list: the path and the chosen band groups. */
+function addressOf(period: Period): ListAddress<{ band: readonly string[] }> {
+  return { path: periodPath(period), defaults: { band: [] }, filters: ["band"] };
 }
 
 async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[period]">, "params" | "searchParams">) {
   const [period, requestHeaders, rawQuery] = await Promise.all([periodOf(params), headers(), searchParams]);
   if (!period) notFound();
   const chosen = parseShowListQuery(rawQuery);
-  const query = { ...PLAIN_SHOW_LIST, date: periodText(period), band: chosen.band, page: chosen.page };
+  // An old `?page=` address shows the whole list: the list has no pages (HSA-557).
+  const query = { ...PLAIN_SHOW_LIST, date: periodText(period), band: chosen.band };
   const list = await listPublicShows(query);
   const words = periodWords(period);
   const origin = siteOriginFromHeaders(requestHeaders);
@@ -105,7 +105,6 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
       <Steps period={period} query={query} />
       <BandChips chips={list.chips} allCount={list.allBands} path={path} onlyWithShows />
       <ShowTimeline cards={list.cards} />
-      <Pager page={list.page} pages={list.pages} href={(n) => listHref(addressOf(period), { band: query.band, page: n })} label="Pages of shows" />
     </>
   );
 }

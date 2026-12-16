@@ -41,7 +41,7 @@ describe("visibility: one definition (HSA-269)", () => {
     const privateShows = [fixture.shows.privateSegment, fixture.shows.privateSet];
 
     // The song page: the shows where the song was played.
-    const plays = await getPublicWorkPerformances(fixture.works.song, {}, db);
+    const plays = await getPublicWorkPerformances(fixture.works.song, db);
     const songPageShows = plays.rows.filter((row) => row.kind === "played").map((row) => row.show.id);
     for (const id of privateShows) expect(songPageShows).not.toContain(id);
 
@@ -86,7 +86,7 @@ describe("counting: one answer per count (HSA-292)", () => {
       // The Show view's comeback flag is the song page's gap against the one threshold (HSA-325).
       expect(stat?.bustout, key).toBe(play?.gap != null && play.gap >= BUSTOUT_GAP);
     }
-    const page = await getPublicWorkPerformances(fixture.works.song, {}, db);
+    const page = await getPublicWorkPerformances(fixture.works.song, db);
     expect(page.rows.find((row) => row.show.id === fixture.shows.afterGap)?.gap).toBe(3);
   });
 
@@ -124,7 +124,7 @@ describe("places: one tree, one roll-up (HSA-274)", () => {
     // The surfaces read the same answers: the admin record page and the public place page.
     const admin = await getPlaceEditData(city, db);
     expect(admin?.showCount).toBe(3);
-    const page = await getPublicPlacePage(fixture.citySlug, 1, db);
+    const page = await getPublicPlacePage(fixture.citySlug, db);
     expect([page?.totalShows, page?.directShows]).toEqual([2, 1]);
     expect(page?.children.map((child) => [child.id, child.shows])).toEqual([[venue, 1]]);
   });

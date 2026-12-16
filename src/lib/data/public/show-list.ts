@@ -1,4 +1,3 @@
-import { cutPage } from "@/lib/lists/pages";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
@@ -9,11 +8,8 @@ import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
-import { CARDS_PER_PAGE, getShowCards } from "./cards";
+import { allCards, getShowCards } from "./cards";
 import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
-
-/** Shows per page: a page of cards. */
-export const SHOWS_PER_PAGE = CARDS_PER_PAGE;
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
   kind,
@@ -96,21 +92,17 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
 }
 
 /**
- * The show list (A2.1 to A2.6): the shows that pass every filter, in date order, one page of
- * cards, and the band chips with their counts. The filter runs in memory on the show index
+ * The show list (A2.1 to A2.6): the shows that pass every filter, in date order, every one as a
+ * card with no pages (HSA-557), and the band chips with their counts. The filter runs in memory on the show index
  * (`src/lib/data/shows/public-list.ts`); a fixed number of queries, whatever the number of shows.
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
   const { filter, matches, unmatched } = await resolve(query, db);
   const { shows, beforeBands, years, bands } = await filterShows(db, filter);
   const chipList = bandChips(countByGroup(beforeBands, bands), query.band);
-  const { rows: shown, page, pages } = cutPage(shows, query.page, SHOWS_PER_PAGE);
-  const ids = shown.map((row) => row.id);
   return {
     total: shows.length,
-    page,
-    pages,
-    cards: await getShowCards(ids, db),
+    cards: await allCards(shows.map((row) => row.id), db),
     years,
     chips: chipList,
     allBands: beforeBands.length,

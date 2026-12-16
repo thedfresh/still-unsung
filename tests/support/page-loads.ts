@@ -91,7 +91,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
   };
   const workPage = async (index: number) => {
     const work = await getPublicWorkPage(plan.works[index].slug, db);
-    return { work, plays: work ? await getPublicWorkPerformances(work.id, {}, db) : null };
+    return { work, plays: work ? await getPublicWorkPerformances(work.id, db) : null };
   };
 
   // The two reads of HSA-290 on their own: every public band, and the segments of the biggest show.
@@ -138,14 +138,14 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Song page, typical", kind: "record", load: () => workPage(typicalWork) },
     { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
     { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
-    { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, 1, db) },
-    { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, 1, db) },
+    { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, db) },
+    { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, db) },
     { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
-    { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, 1, db) },
+    { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, db) },
     { name: "People list", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, {}), db) },
     { name: "People list, searched for the leak text", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, { q: LEAK_MARK }), db) },
-    { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, 1, db) },
+    { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, db) },
     {
       name: "Sitemap",
       kind: "pass",

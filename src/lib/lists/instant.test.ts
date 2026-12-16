@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareNames } from "@/lib/order/names";
-import { countedShown, holdsSearch, inTab, instantHref, nameRanks, nextDir, searchKey, shownGroups, sortRows, stateOf, type InstantColumn } from "./instant";
+import { countedShown, holdsSearch, inTab, instantHref, keptParams, nameRanks, nextDir, searchKey, shownGroups, sortHref, sortRows, sortValues, stateOf, type InstantColumn } from "./instant";
 
 describe("countedShown", () => {
   const row = (key: string, uncounted?: boolean) => ({ key, cells: {}, values: {}, names: [key], uncounted });
@@ -105,6 +105,47 @@ describe("the instant list's address", () => {
     expect(instantHref("/songs", "", { q: "", sort: "title", dir: "asc", tab: "" }, defaults, "wrote")).toBe("/songs");
     expect(instantHref("/songs", "?sang=Ann&page=3", { q: " fern ", sort: "plays", dir: "desc", tab: "hunter" }, defaults, "wrote")).toBe("/songs?sang=Ann&q=fern&sort=plays&dir=desc&wrote=hunter");
     expect(instantHref("/songs", "?q=old&sort=plays&dir=desc", { q: "", sort: "title", dir: "desc", tab: "" }, defaults, "wrote")).toBe("/songs?dir=desc");
+  });
+});
+
+// HSA-557: the tables on record pages sort in the browser with the same rules.
+describe("a record page's sorted table", () => {
+  const keys = (list: { key: string }[]) => list.map((one) => one.key);
+
+  it("turns text into ranks in the name order, keeps numbers, and gives an empty value null", () => {
+    // Invented rows: a title, a gap, and the row's place in the table's own order.
+    const rows = [
+      { title: "The Zebra Walk", gap: 4 },
+      { title: "", gap: null },
+      { title: "Alpha Song", gap: 0 },
+      { title: "Alpha Song", gap: 12 },
+    ];
+    const values = sortValues(rows, { order: (_row, i) => i, title: (row) => row.title, gap: (row) => row.gap }, compareNames);
+    expect(values.map((one) => one.order)).toEqual([0, 1, 2, 3]);
+    // "The" is ignored, so Zebra comes after Alpha; two names that compare equal share a rank.
+    expect(values.map((one) => one.title)).toEqual([2, null, 0, 0]);
+    expect(values.map((one) => one.gap)).toEqual([4, null, 0, 12]);
+  });
+
+  it("breaks a tie by the table's own order, not by name, in both directions", () => {
+    const rows = [
+      { key: "late", values: { date: 2, band: 0 } },
+      { key: "early", values: { date: 0, band: 0 } },
+      { key: "other", values: { date: 1, band: 1 } },
+    ];
+    expect(keys(sortRows(rows, "band", "asc", "date"))).toEqual(["early", "late", "other"]);
+    expect(keys(sortRows(rows, "band", "desc", "date"))).toEqual(["other", "early", "late"]);
+  });
+
+  it("writes the sort to the address, keeps the other parameters and the anchor, and drops an old page", () => {
+    const defaults = { sort: "date", dir: "asc" } as const;
+    expect(sortHref("/songs/alpha", "?page=2", "#performances-section", { sort: "after", dir: "asc" }, defaults)).toBe("/songs/alpha?sort=after&dir=asc#performances-section");
+    expect(sortHref("/shows/x", "?view=complete&sort=gap&dir=desc", "", { sort: "date", dir: "asc" }, defaults)).toBe("/shows/x?view=complete");
+    expect(sortHref("/people/jane", "", "", { sort: "date", dir: "desc" }, defaults)).toBe("/people/jane?dir=desc");
+  });
+
+  it("carries every other parameter into the no-script form", () => {
+    expect(keptParams("view=complete&sort=gap&dir=desc&page=3")).toEqual([["view", "complete"]]);
   });
 });
 

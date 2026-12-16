@@ -154,8 +154,6 @@ export const WROTE_TABS: readonly { value: string; label: string }[] = [
   { value: "traditional", label: "Traditional" },
 ];
 
-/** The lead of the line of sort links shown under 640 px, where the table headings are hidden. */
-export const SORT_BY_LABEL = "Sort by:";
 
 /** The link under a song's title to a page with its words (item 121): "Lyrics and notes on Whitegum". */
 export function lyricsLinkText(site: string): string {

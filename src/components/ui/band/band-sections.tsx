@@ -80,21 +80,17 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
 
 /**
  * Every listed show of the band (item 189), in date order, grouped by year: the year list's cards
- * (`TimelineCard`), each year heading a link to that year's page.
+ * (`TimelineCard`), each year heading a link to that year's page. Cards stay cards, with no pages (HSA-557).
  */
 export function BandShows({ band }: { band: PublicBandPage }) {
   return (
     <ListSection
       id="shows-section"
       title="Shows"
-      record={{ kind: "Band", slug: band.slug }}
       total={band.listedShows}
       empty="The archive records no show by this band yet."
       intro={`${listedShowsLead(band.totalShows, band.listedShows, `by ${band.name}`)} ${UNCOUNTED_SHOWS}`}
       table={<ShowsByYear cards={band.shows.rows} />}
-      page={band.shows.page}
-      pages={band.shows.pages}
-      label="Pages of shows"
     />
   );
 }

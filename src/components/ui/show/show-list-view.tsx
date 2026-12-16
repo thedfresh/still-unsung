@@ -5,7 +5,6 @@ import { ALL_SHOWS_WORDS, filterWords, SHOWS_LIST } from "@/lib/shows/show-list"
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { SearchField } from "@/components/ui/list/list-form";
 import { LiveForm } from "@/components/ui/list/live-form";
-import { Pager } from "@/components/ui/list/pager";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { ShowCards } from "./show-card";
 
@@ -97,7 +96,7 @@ function Matches({ list }: { list: PublicShowList }) {
   );
 }
 
-/** The count line, the matches, the cards by year and the pages. */
+/** The count line, the matches, and every card by year: no pages (HSA-557). */
 export function ShowListView({ query, list }: { query: ShowListQuery; list: PublicShowList }) {
   const words = filterWords(query);
   return (
@@ -109,7 +108,6 @@ export function ShowListView({ query, list }: { query: ShowListQuery; list: Publ
       </p>
       <Matches list={list} />
       <ShowCards cards={list.cards} groupBy="year" />
-      <Pager page={list.page} pages={list.pages} href={(page) => listHref(SHOWS_LIST, { ...query, page })} label="Pages of shows" />
     </div>
   );
 }

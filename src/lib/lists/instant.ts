@@ -103,9 +103,34 @@ function compareValues(a: number | null | undefined, b: number | null | undefine
   return dir === "asc" ? a - b : b - a;
 }
 
-/** The rows in the order of the column and direction. Ties go by name, A to Z, in both directions. */
-export function sortRows<T extends Pick<InstantRow, "values">>(rows: readonly T[], sort: string, dir: SortDir): T[] {
-  return [...rows].sort((a, b) => compareValues(a.values[sort], b.values[sort], dir) || compareValues(a.values[NAME_KEY], b.values[NAME_KEY], "asc"));
+/**
+ * The rows in the order of the column and direction. Ties go by the `tie` column, up, in both
+ * directions: by name on a list, by the table's own order (a date, the order played) on a record page.
+ */
+export function sortRows<T extends Pick<InstantRow, "values">>(rows: readonly T[], sort: string, dir: SortDir, tie: string = NAME_KEY): T[] {
+  return [...rows].sort((a, b) => compareValues(a.values[sort], b.values[sort], dir) || compareValues(a.values[tie], b.values[tie], "asc"));
+}
+
+/** What a column sorts by in one row: a number, a text (ranked in the name order), or null (empty: last). */
+export type SortValue = number | string | null;
+
+/**
+ * The sort values of rows, for every column at once: a number stays as it is; a text becomes its
+ * rank in the name order (`compare`), so the browser only compares numbers; an empty text is null
+ * and sorts last. The values come in the order of `rows`.
+ */
+export function sortValues<T>(rows: readonly T[], columns: Record<string, (row: T, index: number) => SortValue>, compare: (a: string, b: string) => number): Record<string, number | null>[] {
+  const out = rows.map((): Record<string, number | null> => ({}));
+  for (const [key, valueOf] of Object.entries(columns)) {
+    const raw = rows.map((row, i) => valueOf(row, i));
+    const texts = raw.flatMap((value, i) => (typeof value === "string" && value.trim() !== "" ? [{ i, text: value.trim() }] : []));
+    const ranks = nameRanks(texts, (one) => one.text, compare);
+    raw.forEach((value, i) => {
+      out[i][key] = typeof value === "number" ? value : null;
+    });
+    for (const one of texts) out[one.i][key] = ranks.get(one) ?? null;
+  }
+  return out;
 }
 
 /** The groups that have a row in view, in the order of the table's column and direction. */
@@ -157,12 +182,34 @@ export function instantHref(path: string, search: string, state: InstantState, d
     else params.set(key, value);
   };
   set("q", state.q.trim(), "");
-  set("sort", state.sort, defaults.sort);
-  // The plain sort in its plain direction needs no parameter; any other sort names its direction.
-  if (state.sort === defaults.sort && state.dir === defaults.dir) params.delete("dir");
-  else params.set("dir", state.dir);
+  setSort(params, state, defaults);
   set(tabParam, state.tab, "");
-  params.delete("page");
   const text = params.toString();
   return text ? `${path}?${text}` : path;
+}
+
+/**
+ * Write a sort to the address's parameters. The plain sort in its plain direction needs no
+ * parameter; any other sort names its direction. An old `page` goes: the table holds every row.
+ */
+function setSort(params: URLSearchParams, state: Pick<InstantState, "sort" | "dir">, defaults: Pick<InstantState, "sort" | "dir">): void {
+  // Always "sort" then "dir", wherever the address had them: one sort, one address.
+  params.delete("sort");
+  params.delete("dir");
+  params.delete("page");
+  if (state.sort !== defaults.sort) params.set("sort", state.sort);
+  if (state.sort !== defaults.sort || state.dir !== defaults.dir) params.set("dir", state.dir);
+}
+
+/** The address of a sorted table on a record page (HSA-557): its other parameters and its anchor stay. */
+export function sortHref(path: string, search: string, hash: string, state: Pick<InstantState, "sort" | "dir">, defaults: Pick<InstantState, "sort" | "dir">): string {
+  const params = new URLSearchParams(search);
+  setSort(params, state, defaults);
+  const text = params.toString();
+  return `${path}${text ? `?${text}` : ""}${hash}`;
+}
+
+/** The parameters a table's no-script sort form carries on: every one but the sort and an old page. */
+export function keptParams(search: string): [string, string][] {
+  return [...new URLSearchParams(search).entries()].filter(([key]) => key !== "sort" && key !== "dir" && key !== "page");
 }

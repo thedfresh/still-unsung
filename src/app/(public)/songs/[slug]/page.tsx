@@ -10,12 +10,10 @@ import { getPublicWorkPage } from "@/lib/data/public/work";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { WORKING_TITLE_NOTE, songLead, songSummary } from "@/lib/data/wording";
 import { workJsonLd } from "@/lib/json-ld";
-import { parseQuery } from "@/lib/lists/query";
-import { songPageParamsSchema } from "@/lib/validation/song-list";
 
 type Props = PageProps<"/songs/[slug]">;
 
-/** Every page of the performances list carries a canonical link to the plain address. */
+/** Every sort of the performances table (and an old `?page=` address) carries a canonical link to the plain address. */
 export async function generateMetadata({ params }: Props) {
   const work = await getPublicWorkPage((await params).slug);
   return recordMetadata("Work", work && { name: work.title, slug: work.slug, summary: songLead(work) });
@@ -26,11 +24,10 @@ export async function generateMetadata({ params }: Props) {
  * 404 before the page renders. The data is not cached yet (CONVENTIONS section 5). No lyrics and no
  * version wording: the text policy holds until it is decided otherwise (HSA-199, item 88).
  */
-async function SongPage({ params, searchParams }: Props) {
+async function SongPage({ params }: Props) {
   const work = await getPublicWorkPage((await params).slug);
   if (!work) notFound();
-  const query = parseQuery(songPageParamsSchema, await searchParams);
-  const plays = await getPublicWorkPerformances(work.id, query);
+  const plays = await getPublicWorkPerformances(work.id);
   const foot = {
     start: (
       <div className="flex flex-col gap-6">
@@ -71,7 +68,7 @@ async function SongPage({ params, searchParams }: Props) {
         <RecordNotes notes={work.notes} id="song-notes" />
         <SongFacts work={work} />
       </div>
-      <Performances plays={plays} slug={work.slug} query={query} />
+      <Performances plays={plays} />
     </RecordPage>
   );
 }

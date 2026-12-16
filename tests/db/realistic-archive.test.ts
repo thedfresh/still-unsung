@@ -100,9 +100,9 @@ describe("the leak test", () => {
       expect(await getPublicWorkPage(work.slug, timing.db), work.slug).toBeNull();
       expect(await publicWorkExists(work.slug, timing.db), work.slug).toBe(false);
     }
-    for (const place of plan.places.filter((p) => !p.isPublic)) expect(await getPublicPlacePage(place.slug, 1, timing.db), place.slug).toBeNull();
-    for (const band of plan.bands.filter((b) => !b.isPublic)) expect(await getPublicBandPage(band.slug, 1, timing.db), band.slug).toBeNull();
-    for (const person of plan.people.filter((p) => !p.isPublic).slice(0, 10)) expect(await getPublicPersonPage(person.slug, 1, timing.db), person.slug).toBeNull();
+    for (const place of plan.places.filter((p) => !p.isPublic)) expect(await getPublicPlacePage(place.slug, timing.db), place.slug).toBeNull();
+    for (const band of plan.bands.filter((b) => !b.isPublic)) expect(await getPublicBandPage(band.slug, timing.db), band.slug).toBeNull();
+    for (const person of plan.people.filter((p) => !p.isPublic).slice(0, 10)) expect(await getPublicPersonPage(person.slug, timing.db), person.slug).toBeNull();
   }, 180_000);
 });
 

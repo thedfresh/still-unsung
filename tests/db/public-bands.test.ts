@@ -15,7 +15,11 @@ import { seedPublicBands, type PublicBandFixture } from "../support/public-band-
 
 const db = getPrisma();
 
-/** The queries of one band page with its page of show cards (HSA-316): 13 before the cards (HSA-425), 19 with them (one is the sets and segments Hunter sat out, HSA-400). */
+/**
+ * The queries of one band page with every show card (HSA-316, HSA-557): 13 before the cards (HSA-425),
+ * 19 with them (one is the sets and segments Hunter sat out, HSA-400). A band of 100 shows or more
+ * takes the batched segment read: two more.
+ */
 const BAND_PAGE_QUERIES = 19;
 
 let fixture: PublicBandFixture;
@@ -26,14 +30,14 @@ beforeEach(async () => {
 });
 
 
-async function bandPage(slug: string, page = 1) {
-  const band = await getPublicBandPage(slug, page, db);
+async function bandPage(slug: string) {
+  const band = await getPublicBandPage(slug, db);
   expect(band).not.toBeNull();
   return band!;
 }
 
-async function personPage(slug: string, page = 1) {
-  const person = await getPublicPersonPage(slug, page, db);
+async function personPage(slug: string) {
+  const person = await getPublicPersonPage(slug, db);
   expect(person).not.toBeNull();
   return person!;
 }
@@ -128,10 +132,10 @@ describe("a band page in the round 3 style", () => {
   it("reads a fixed number of queries, whatever the number of shows", async () => {
     const counter = queryCounter();
     try {
-      await getPublicBandPage(fixture.slugs.bandB, 1, counter.client);
+      await getPublicBandPage(fixture.slugs.bandB, counter.client);
       const one = counter.count();
       counter.reset();
-      await getPublicBandPage(fixture.slugs.bandA, 1, counter.client);
+      await getPublicBandPage(fixture.slugs.bandA, counter.client);
       expect(counter.count()).toBe(one);
       expect(one).toBe(BAND_PAGE_QUERIES);
     } finally {
@@ -201,7 +205,7 @@ describe("the person pages: the lineup rules (item 84)", () => {
       const counts: number[] = [];
       for (const slug of [fixture.slugs.gus, fixture.slugs.jane]) {
         counter.reset();
-        expect(await getPublicPersonPage(slug, 1, counter.client)).not.toBeNull();
+        expect(await getPublicPersonPage(slug, counter.client)).not.toBeNull();
         counts.push(counter.count());
       }
       // One show and two shows: the same reads. The songs on each row add no query.

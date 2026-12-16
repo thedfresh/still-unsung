@@ -5,11 +5,12 @@ import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
 import { ShowDateKind, ShowDate } from "@/components/ui/list/show-date";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { showColumns, sortTableRows } from "@/components/ui/list/sort-rows";
+import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { HEADING } from "@/components/ui/styles";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicShowLine } from "@/lib/data/public/card-types";
 import {
   PLACE_SHOW_COLUMNS,
   RECORD_FACT_LABELS,
@@ -120,7 +121,7 @@ export function PlaceTiles({ place }: { place: PublicPlacePage }) {
 }
 
 /** One show as the cells of the place's table: the date, the band, and the venue line. */
-function cellsOf(card: PublicShowCard, slug: string) {
+function cellsOf(card: PublicShowLine, slug: string) {
   return {
     date: <ShowDateKind show={card} kind={card.kind} />,
     band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
@@ -128,30 +129,35 @@ function cellsOf(card: PublicShowCard, slug: string) {
   };
 }
 
+/** The table's own order: the show order, oldest first. */
+const SHOW_DEFAULTS = { sort: "date", dir: "asc" } as const;
+
+/** The rows of the shows table, in the show order, with what each column sorts by (`sortValues`). */
+export function placeShowRows(cards: readonly PublicShowLine[], slug: string): SortRow[] {
+  const columns = showColumns<PublicShowLine>((card) => card.band?.name ?? null, (card) => card.placeLine);
+  return sortTableRows(cards, columns, (card) => ({ key: String(card.id), cells: cellsOf(card, slug), band: card.band }));
+}
+
 /**
  * Every listed show at the place and inside it (item 189), in date order, in a full-width table. The
  * venue column shows only on a page above a venue (a town, a region), where the shows differ in it.
+ * Every column sorts in the browser (`SortTable`, HSA-557).
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
   const inside = place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : "";
-  const columns: DataColumn[] = [
-    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap" },
-    { key: "band", label: PLACE_SHOW_COLUMNS.band },
-    ...(place.isVenue ? [] : [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue }]),
+  const columns: SortColumn[] = [
+    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
+    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc" },
+    ...(place.isVenue ? [] : [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc" as const }]),
   ];
-  const caption = placeShowsCaption(place.name);
   return (
     <ListSection
       id="shows-section"
       title="Shows"
-      record={{ kind: "Place", slug: place.slug }}
       total={place.listedShows}
       empty="The archive records no show here yet."
       intro={`${listedShowsLead(place.totalShows, place.listedShows, `at ${place.name}${inside}`)} ${UNCOUNTED_SHOWS}`}
-      table={<DataTable caption={caption} columns={columns} rows={place.shows.rows.map((card) => ({ key: String(card.id), cells: cellsOf(card, place.slug), band: card.band }))} />}
-      page={place.shows.page}
-      pages={place.shows.pages}
-      label="Pages of shows"
+      table={<SortTable caption={placeShowsCaption(place.name)} columns={columns} defaults={SHOW_DEFAULTS} anchor="shows-section" rows={placeShowRows(place.shows.rows, place.slug)} />}
     />
   );
 }

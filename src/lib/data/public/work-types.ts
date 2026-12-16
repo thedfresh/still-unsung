@@ -156,12 +156,8 @@ export interface PublicPerformances {
   firstHeard: PublicFirstHeard | null;
   /** The longest gap between two plays (the counting module's `longestGap`), the show it starts after and the show that ends it. */
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
-  /** The rows of this page, in the asked order: every instance, counted or not. */
+  /** Every instance, counted or not, in the show order. */
   rows: PublicPerformance[];
-  /** The rows on every page. */
-  rowCount: number;
-  page: number;
-  pages: number;
 }
 
 /** One row of the song list. */

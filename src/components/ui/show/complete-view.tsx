@@ -1,4 +1,6 @@
-import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
+import type { DataRow } from "@/components/ui/data-table";
+import { sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
+import { SortScope, SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
 import { PublicText } from "@/components/ui/public-text";
 import { SetNotes } from "@/components/ui/record-notes";
 import { SMALL_LABEL } from "@/components/ui/styles";
@@ -21,16 +23,21 @@ import { SourceMarks } from "./source-marks";
  * colour when someone other than Hunter sang, a fragment's words, a talk's words); who and what
  * (vocals, guests, versions, portions, references); the gap from the counting module; the notes.
  * Under 640 px each row is one block. The Sources view draws the same table with its footnote
- * marks. The rows come from `src/lib/shows/details.ts`.
+ * marks. The rows come from `src/lib/shows/details.ts`. Every column sorts in the browser, all sets
+ * by one sort (`SortScope`, HSA-557); the first view is the order played.
  */
 
-const COLUMNS: readonly DataColumn[] = [
-  { key: "number", label: SEGMENT_COLUMNS.number, align: "end", className: "whitespace-nowrap tabular-nums sm:w-12" },
-  { key: "what", label: SEGMENT_COLUMNS.what, className: "sm:w-[28%]" },
-  { key: "who", label: SEGMENT_COLUMNS.who },
-  { key: "gap", label: SEGMENT_COLUMNS.gap, className: "sm:w-44" },
-  { key: "notes", label: SEGMENT_COLUMNS.notes, className: "sm:w-[22%]" },
+/** The columns: every one sorts (HSA-557). "No." sorts by the order played, so its rows with no number keep their place. */
+const COLUMNS: SortColumn[] = [
+  { key: "number", label: SEGMENT_COLUMNS.number, align: "end", className: "whitespace-nowrap tabular-nums sm:w-12", firstDir: "asc" },
+  { key: "what", label: SEGMENT_COLUMNS.what, className: "sm:w-[28%]", firstDir: "asc" },
+  { key: "who", label: SEGMENT_COLUMNS.who, firstDir: "asc" },
+  { key: "gap", label: SEGMENT_COLUMNS.gap, className: "sm:w-44", firstDir: "desc" },
+  { key: "notes", label: SEGMENT_COLUMNS.notes, className: "sm:w-[22%]", firstDir: "asc" },
 ];
+
+/** A set's own order: the order played. */
+const DEFAULTS = { sort: "number", dir: "asc" } as const;
 
 function Lines({ lines }: { lines: DetailLine[] }) {
   if (lines.length === 0) return null;
@@ -115,6 +122,18 @@ function SongWhat({ row }: { row: DetailsRow }) {
   );
 }
 
+/** The rows of one set's table, in the order played, with what each column sorts by (`sortValues`). */
+export function setRows(rows: readonly DetailsRow[]): SortRow[] {
+  const columns: SortColumns<DetailsRow> = {
+    number: (_row, i) => i,
+    what: (row) => row.title,
+    who: (row) => [...row.facts, ...row.lines.map((line) => `${line.label}: ${line.items.join("; ")}`)].join(" "),
+    gap: (row) => row.gapShows,
+    notes: (row) => row.notes.map((note) => note.body).join(" "),
+  };
+  return sortTableRows(rows, columns, tableRow);
+}
+
 function tableRow(row: DetailsRow): DataRow {
   return {
     key: String(row.id),
@@ -145,7 +164,7 @@ function SetTable({ set }: { set: DetailsSet }) {
       {set.incomplete && <p className="text-small italic text-body">{set.incomplete}</p>}
       <SetNotes notes={set.notes} />
       {set.rows.length > 0 ? (
-        <DataTable caption={label} columns={COLUMNS} rows={set.rows.map(tableRow)} />
+        <SortTable caption={label} columns={COLUMNS} defaults={DEFAULTS} anchor="setlist" rows={setRows(set.rows)} />
       ) : (
         <p className="italic text-body">No songs are known for this set.</p>
       )}
@@ -210,11 +229,14 @@ export function SegmentTable({ sets }: { sets: DetailsSet[] }) {
       ) : (
         <>
           <p className="text-small text-body">{SETLIST_COUNT_NOTE}</p>
-          <div className="flex flex-col gap-6">
-            {sets.map((set) => (
-              <SetTable key={set.id} set={set} />
-            ))}
-          </div>
+          {/* Every set sorts by the same column: one sort in the address, one line of controls (HSA-557). */}
+          <SortScope columns={COLUMNS} defaults={DEFAULTS} anchor="setlist">
+            <div className="flex flex-col gap-6">
+              {sets.map((set) => (
+                <SetTable key={set.id} set={set} />
+              ))}
+            </div>
+          </SortScope>
         </>
       )}
     </section>

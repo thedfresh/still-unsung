@@ -42,9 +42,3 @@ export function listHref<Q extends ListQuery>(list: ListAddress<Q>, query: Parti
 export function isPlainList<Q extends ListQuery>(list: ListAddress<Q>, query: Q): boolean {
   return list.filters.every((key) => isDefault(query[key], list.defaults[key]));
 }
-
-/** The address of one page of a list on a page of its own, at the list's section when it has one. */
-export function pagedHref(path: string, page: number, section?: string): string {
-  const anchor = section ? `#${section}` : "";
-  return page > 1 ? `${path}?page=${page}${anchor}` : `${path}${anchor}`;
-}

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
-import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
+import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
@@ -69,14 +70,18 @@ export function PersonBands({ person }: { person: PublicPersonPage }) {
   );
 }
 
-const SHOW_COLUMNS: DataColumn[] = [
-  { key: "date", label: PERSON_SHOW_COLUMNS.date, className: "whitespace-nowrap" },
-  { key: "band", label: PERSON_SHOW_COLUMNS.band },
-  { key: "venue", label: PERSON_SHOW_COLUMNS.venue },
-  { key: "role", label: PERSON_SHOW_COLUMNS.role },
-  { key: "instruments", label: PERSON_SHOW_COLUMNS.instruments },
-  { key: "sang", label: PERSON_SHOW_COLUMNS.sang },
+/** The columns: every one sorts (HSA-557). */
+const SHOW_COLUMNS: SortColumn[] = [
+  { key: "date", label: PERSON_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
+  { key: "band", label: PERSON_SHOW_COLUMNS.band, firstDir: "asc" },
+  { key: "venue", label: PERSON_SHOW_COLUMNS.venue, firstDir: "asc" },
+  { key: "role", label: PERSON_SHOW_COLUMNS.role, firstDir: "asc" },
+  { key: "instruments", label: PERSON_SHOW_COLUMNS.instruments, firstDir: "asc" },
+  { key: "sang", label: PERSON_SHOW_COLUMNS.sang, firstDir: "asc" },
 ];
+
+/** The table's own order: the show order, oldest first. */
+const SHOW_DEFAULTS = { sort: "date", dir: "asc" } as const;
 
 /** The songs sung at one show, each a link to its song page, joined by commas. Empty when none. */
 function SangCell({ row }: { row: PublicPersonShow }) {
@@ -100,25 +105,32 @@ function showCells(row: PublicPersonShow) {
   };
 }
 
+/** The rows of the shows table, in the show order, with what each column sorts by (`sortValues`). */
+export function personShowRows(rows: readonly PublicPersonShow[]): SortRow[] {
+  const columns: SortColumns<PublicPersonShow> = {
+    ...showColumns((row) => row.band?.name ?? null, (row) => row.show.placeLine),
+    role: (row) => row.role,
+    instruments: (row) => instrumentsText(row.instruments),
+    sang: (row) => row.sang.map((song) => song.title).join(", "),
+  };
+  return sortTableRows(rows, columns, (row) => ({ key: String(row.show.id), cells: showCells(row), band: row.showBand }));
+}
+
 /**
  * Every listed show the person played at (item 189) (round 3, HSA-388), in date order, in a full-width
  * table: the date, the band, the venue line with its town, member or guest, the instruments and
  * the songs sung there. Under 640 px each row is a block (`DataTable`). All rows come from the
- * page's one read: no query per row.
+ * page's one read: no query per row. Every column sorts in the browser (`SortTable`, HSA-557).
  */
 export function PersonShows({ person }: { person: PublicPersonPage }) {
   return (
     <ListSection
       id="shows-section"
       title={PERSON_SHOWS_TITLE}
-      record={{ kind: "Person", slug: person.slug }}
       total={person.listedShows}
       empty="The archive records no show with this person yet."
       intro={personShowsIntro(UNCOUNTED_SHOWS)}
-      table={<DataTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} rows={person.shows.rows.map((row) => ({ key: String(row.show.id), cells: showCells(row), band: row.showBand }))} />}
-      page={person.shows.page}
-      pages={person.shows.pages}
-      label="Pages of shows"
+      table={<SortTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} defaults={SHOW_DEFAULTS} anchor="shows-section" rows={personShowRows(person.shows.rows)} />}
     />
   );
 }

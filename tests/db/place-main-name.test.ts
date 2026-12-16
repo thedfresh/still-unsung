@@ -112,7 +112,7 @@ describe("a place's main name", () => {
     const unnamed = await addShow({ slug: "1978-03-01", year: 1978, month: 3, day: 1, placeId: cellar.id });
     await savePlace(cellar.id, (d) => (d.mainNameId = cellar.nameIds[0]));
 
-    const page = (await getPublicPlacePage("invented-cellar-door", 1, db))!;
+    const page = (await getPublicPlacePage("invented-cellar-door", db))!;
     expect(page.name).toBe("Invented Cellar Door");
     const nameOf = new Map(page.shows.rows.map((card) => [card.id, card.placeName]));
     expect([nameOf.get(early), nameOf.get(late), nameOf.get(unnamed)]).toEqual(["Invented Cellar Door", "Invented Door", "Invented Cellar Door"]);

@@ -79,8 +79,8 @@ export interface PublicBandPage extends PublicRecordTail {
   listedShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  /** One page of shows as show cards (`getShowCards`, as the year list), in show order. */
-  shows: { rows: PublicShowCard[]; page: number; pages: number };
+  /** Every listed show as a show card (`getShowCards`, as the year list), in show order. */
+  shows: { rows: PublicShowCard[] };
   /** Listed shows of another band where this band played a set only. They are not in `totalShows`. */
   setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];
@@ -172,7 +172,8 @@ export interface PublicPersonPage extends PublicRecordTail {
   bandCount: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  shows: { rows: PublicPersonShow[]; page: number; pages: number };
+  /** Every listed show of the person, in show order. */
+  shows: { rows: PublicPersonShow[] };
   sang: PublicSungWork[];
   credits: PublicPersonCredit[];
   bill: PublicBill;

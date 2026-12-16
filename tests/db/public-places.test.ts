@@ -10,10 +10,10 @@ import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-pla
 const db = getPrisma();
 
 /**
- * The queries of one place page with its page of show cards (HSA-316), outside a request, so the
- * place tree is read more than once: 13 before the cards, 20 with them (one is the sets and segments Hunter sat out, HSA-400).
+ * The queries of one place page with every show as a line (HSA-316, HSA-557), outside a request, so
+ * the place tree is read more than once: 13 before the lines, 15 with them (the shows and their place tree).
  */
-const PLACE_PAGE_QUERIES = 20;
+const PLACE_PAGE_QUERIES = 15;
 
 let fixture: PublicPlaceFixture;
 
@@ -23,8 +23,8 @@ beforeEach(async () => {
 });
 
 
-async function pageOf(slug: string, page = 1) {
-  const place = await getPublicPlacePage(slug, page, db);
+async function pageOf(slug: string) {
+  const place = await getPublicPlacePage(slug, db);
   expect(place).not.toBeNull();
   return place!;
 }
@@ -84,7 +84,7 @@ describe("a place's names in order, with use derived from the shows (item 81)", 
 });
 
 describe("a town page in the round 3 style", () => {
-  it("lists both venues of an invented town, and every show at them and at the town, as cards", async () => {
+  it("lists both venues of an invented town, and every show at them and at the town, as lines", async () => {
     const city = await pageOf(fixture.slugs.city);
     expect(city.children.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());
     expect(city.children.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(4);
@@ -97,10 +97,10 @@ describe("a town page in the round 3 style", () => {
       `1982-01-01-place-studio-${fixture.tag}`,
       fixture.showSlugs.city,
     ]);
-    // Each row is a show card: its venue line names the venue, and it carries the song count.
+    // Each row is a show line (HSA-557): its venue line names the venue; the table shows no setlist.
     const club = city.shows.rows.find((card) => card.slug === fixture.showSlugs.club)!;
     expect(club.placeLine.map((part) => part.name)).toEqual([fixture.names.club, fixture.names.city, fixture.names.region]);
-    expect(club.count).toEqual({ songs: 1, fragments: [{ title: fixture.names.clubFragment, aborted: false }] });
+    expect(club).not.toHaveProperty("setlist");
   });
 
   it("gives the town and region line under the name, nearest first, with no country next to a region", async () => {
@@ -112,10 +112,10 @@ describe("a town page in the round 3 style", () => {
   it("reads a fixed number of queries, whatever the number of shows", async () => {
     const counter = queryCounter();
     try {
-      await getPublicPlacePage(fixture.slugs.club, 1, counter.client);
+      await getPublicPlacePage(fixture.slugs.club, counter.client);
       const one = counter.count();
       counter.reset();
-      await getPublicPlacePage(fixture.slugs.city, 1, counter.client);
+      await getPublicPlacePage(fixture.slugs.city, counter.client);
       expect(counter.count()).toBe(one);
       expect(one).toBe(PLACE_PAGE_QUERIES);
     } finally {

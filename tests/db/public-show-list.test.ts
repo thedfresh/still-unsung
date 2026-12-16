@@ -33,7 +33,6 @@ describe("the show list", () => {
     const result = await list();
     expect(result.total).toBe(5);
     expect(result.cards.map((card) => card.slug)).toEqual(shows(1, 2, 3, 4, 5));
-    expect(result.pages).toBe(1);
   });
 
   it("gives each show its compact setlist: once per run, fragments apart, private titles hidden", async () => {
@@ -182,7 +181,7 @@ describe("the show list", () => {
 
   it("lists a studio session and an interview, marked by type, and counts neither (item 189)", async () => {
     const alpha = (await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.alpha } })).id;
-    const before = await getPublicWorkPerformances(alpha, {}, db);
+    const before = await getPublicWorkPerformances(alpha, db);
     const studioSet = await listValue("set_types", "name", "Studio session (test)", { displayName: "", includeInStats: false });
     const kinds: [string, number][] = [];
     for (const [name, month] of [["Studio Session", 10], ["Interview", 11]] as const) {
@@ -211,7 +210,7 @@ describe("the show list", () => {
     const counted = new Set(await countedShowIds(db));
     for (const [, id] of kinds) expect(counted.has(id)).toBe(false);
     // The song page lists both rows, named by the show type, and counts neither.
-    const after = await getPublicWorkPerformances(alpha, {}, db);
+    const after = await getPublicWorkPerformances(alpha, db);
     expect(after.total).toBe(before.total);
     const kindAt = (slug: string) => after.rows.find((row) => row.show.slug === slug)?.kind;
     expect(kindAt("1977-studio-session-test")).toBe("studio session");

@@ -8,13 +8,12 @@ import { getPublicPersonPage } from "@/lib/data/public/person";
 import type { PublicPersonPage } from "@/lib/data/public/band-types";
 import { personSummary, publicDate } from "@/lib/data/wording";
 import { personJsonLd } from "@/lib/json-ld";
-import { listPage } from "@/lib/lists/query";
 
 type Props = PageProps<"/people/[slug]">;
 
-/** The person and one page of their shows. The metadata and the page read it with the same arguments, so once. */
-async function readPerson({ params, searchParams }: Props) {
-  return getPublicPersonPage((await params).slug, await listPage(searchParams));
+/** The person and every show of theirs. The metadata and the page read it with the same arguments, so once. */
+async function readPerson({ params }: Props) {
+  return getPublicPersonPage((await params).slug);
 }
 
 /** The page's summary: under the header, and the description of its metadata. */
