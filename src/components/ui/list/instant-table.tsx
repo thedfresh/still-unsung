@@ -3,11 +3,14 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
-import { CONTROL, FIELD } from "@/components/ui/styles";
+import { CONTROL, FIELD, LINK } from "@/components/ui/styles";
 import { shownCountText } from "@/lib/data/wording/lists";
 import { countedShown, holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
 import { Cell, Groups, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
 import { LIVE_WAIT_MS } from "./live-form";
+
+/** The words of the link that clears a list's search, tab, sort and filters. */
+export const RESET_FILTERS = "Reset all filters";
 
 export interface InstantTableProps {
   /** The list's path, such as "/songs". */
@@ -98,6 +101,19 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     if (serverFields.length > 0) reload(event.currentTarget);
   }
 
+  // Any search, tab, sort or server box away from the plain list: "Reset all filters" shows.
+  const filtered = state.q !== "" || state.tab !== "" || state.sort !== defaults.sort || serverFields.some((field) => (params.get(field.name) ?? "") !== "");
+
+  /** Back to the plain list: the server boxes need a reload, the rest only the state. */
+  function reset() {
+    clearTimeout(timer.current);
+    const plain = { q: "", tab: "", sort: defaults.sort, dir: defaults.dir };
+    latest.current = { ...latest.current, ...plain };
+    setState(latest.current);
+    if (serverFields.some((field) => (params.get(field.name) ?? "") !== "")) startTransition(() => router.replace(path, { scroll: false }));
+    else window.history.replaceState(null, "", path);
+  }
+
   const count = countedShown(rows, shown);
   const dataColumns: DataColumn[] = columns.map((column) => ({
     ...column,
@@ -123,6 +139,18 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
           <p role="status" aria-live="polite" className="py-2 text-small text-body">
             {shownCountText(count.shown, count.total, noun[0], noun[1])}
           </p>
+          {filtered && (
+            <a
+              href={path}
+              onClick={(event) => {
+                event.preventDefault();
+                reset();
+              }}
+              className={`${LINK} py-2 text-small`}
+            >
+              {RESET_FILTERS}
+            </a>
+          )}
         </div>
         {tabs && <Tabs form={formId} tabs={tabs} current={state.tab} hrefOf={(tab) => instantHref(path, `?${params.toString()}`, { ...state, tab }, defaults, tabParam)} onPick={(tab) => update({ tab })} />}
       </div>
