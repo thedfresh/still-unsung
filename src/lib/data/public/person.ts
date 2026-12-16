@@ -4,7 +4,6 @@ import { showBandTheme } from "@/lib/band-theme";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareNames } from "@/lib/order/names";
-import { cutPage } from "@/lib/lists/pages";
 import { appearancesOf, showsByBand, type Appearance } from "@/lib/people/appearances";
 import { loadBandShowLabels, loadBandsByIds, type BandLineRow } from "./band-queries";
 import type {
@@ -38,9 +37,6 @@ import { isShown } from "@/lib/data/visibility";
 import { billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
 
-/** A list longer than 200 rows is split into pages (CONVENTIONS section 8). */
-export const PERSON_SHOWS_PER_PAGE = 200;
-
 /** A band as a line, or null when the band is private: a private band never shows. */
 export function bandLink(band: BandLineRow | undefined): PublicBandLink | null {
   return isShown(band) ? { id: band.id, slug: band.slug, name: band.name, isHunterBand: band.isHunterBand } : null;
@@ -68,11 +64,11 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
 
 /**
  * Everything a person page needs, by slug. Null when no public person has the slug. The shows come
- * from the lineup rules (`appearancesOf`): a member of a band on the show's date, or a guest; one
- * page of them, in date order. A fixed number of queries (13 on a person who is not Hunter), whatever the number of
+ * from the lineup rules (`appearancesOf`): a member of a band on the show's date, or a guest; all
+ * of them, in date order. A fixed number of queries (13 on a person who is not Hunter), whatever the number of
  * shows. The email is never selected.
  */
-async function readPublicPersonPage(slug: string, page: number, db: PrismaClient): Promise<PublicPersonPage | null> {
+async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<PublicPersonPage | null> {
   const person = await loadPublicPersonRow(db, slug);
   if (!person || person.slug === null) return null;
   // The person's lineup entries are read once and shared by the shows, the bands and the "sang" list.
@@ -103,9 +99,8 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
   const bandIds = [...new Set([...entries.flatMap((entry) => (entry.bandId === null ? [] : [entry.bandId])), ...appearances.flatMap((a) => { const id = bandIdOf(a); return id === null ? [] : [id]; }), ...shows.flatMap((show) => (show.bandId === null ? [] : [show.bandId]))])];
   const bands = new Map((await loadBandsByIds(db, bandIds)).map((band) => [band.id, band]));
 
-  const { rows: shown, page: current, pages } = cutPage(appearances, page, PERSON_SHOWS_PER_PAGE);
-  const wanted = new Set<number>(shown.map((row) => row.showId));
-  for (const row of [countedRows[0], countedRows.at(-1)]) if (row) wanted.add(row.showId);
+  // Every row is in the page: its table sorts in the browser (HSA-557).
+  const wanted = new Set<number>(appearances.map((row) => row.showId));
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const labels = await showLabelsFor(db, labelRows);
@@ -141,7 +136,7 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
     bandCount: new Set(countedRows.flatMap((row) => { const band = bandLink(bands.get(bandIdOf(row) ?? -1)); return band ? [band.id] : []; })).size,
     first: labels.get(countedRows[0]?.showId ?? -1) ?? null,
     last: labels.get(countedRows.at(-1)?.showId ?? -1) ?? null,
-    shows: { rows: shown.flatMap(rowFor), page: current, pages },
+    shows: { rows: appearances.flatMap(rowFor) },
     sang: buildSang(sungRows),
     credits: buildCredits(creditRows),
     bill: buildBill(billLines, (id) => labels.get(id) ?? null),
@@ -157,8 +152,8 @@ async function readPublicPersonPage(slug: string, page: number, db: PrismaClient
 const personPageOnce = cache(readPublicPersonPage);
 
 /** The person page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
-export function getPublicPersonPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPersonPage | null> {
-  return personPageOnce(slug, page, db);
+export function getPublicPersonPage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicPersonPage | null> {
+  return personPageOnce(slug, db);
 }
 
 /** True when a public person has this slug, for the proxy's 404. */

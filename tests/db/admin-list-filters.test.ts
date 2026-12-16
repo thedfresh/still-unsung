@@ -538,7 +538,7 @@ describe("the people, bands, places and sources lists (HSA-532)", () => {
 
     it("reads Shows, First and Last as his public page does, with shows that have no lineup entry", async () => {
       const row = (await list("people", {}, "", "zz hunter")).rows.find((one) => one.id === hunter)!;
-      const page = (await getPublicPersonPage("zz-hunter", 1, db))!;
+      const page = (await getPublicPersonPage("zz-hunter", db))!;
       // His counted shows, on the counting module's rule: the page's total is their number.
       const counted = await personAppearances(db, hunter);
       expect(counted.length).toBe(page.totalShows);

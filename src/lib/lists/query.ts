@@ -17,9 +17,6 @@ export const dirParam = z.enum(["asc", "desc"]).or(z.literal("")).catch("");
 /** The text of a search box: trimmed, at most 100 characters. */
 export const searchParam = z.string().trim().max(100).catch("");
 
-/** The query string of a record page: only the page of its long list (shows or performances). */
-export const pageOnlyParamsSchema = z.object({ page: pageParam });
-
 /** The first value of a query parameter that may be given more than once. */
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -28,9 +25,4 @@ function first(value: string | string[] | undefined): string | undefined {
 /** Parse a page's `searchParams` with a schema, taking the first value of each key. */
 export function parseQuery<T extends z.ZodType>(schema: T, params: SearchParams): z.infer<T> {
   return schema.parse(Object.fromEntries(Object.entries(params).map(([key, value]) => [key, first(value)])));
-}
-
-/** The page number of a record page's long list, from the page's `searchParams`. */
-export async function listPage(searchParams: Promise<SearchParams>): Promise<number> {
-  return parseQuery(pageOnlyParamsSchema, await searchParams).page;
 }

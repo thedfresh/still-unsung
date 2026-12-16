@@ -45,6 +45,8 @@ export interface DetailsRow {
   aside: string | null;
   /** The gap line of a counted song ("4", "First known performance", "Only documented performance"), from the counting module; else null. */
   gap: string | null;
+  /** The gap in shows, what the Gap column sorts by (HSA-557); null for a debut, an only play and any row with no gap. */
+  gapShows: number | null;
   /** The notes the Show view leaves out: cuts, gaps, who sang, a guest. */
   facts: string[];
   notes: PublicNote[];
@@ -117,6 +119,7 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     href: publicHref("Work", segment.workSlug),
     aside: asideOf(segment),
     gap: null as string | null,
+    gapShows: null as number | null,
     notes: segment.notes,
     joinsNext: segment.joinsNext,
     text: null,
@@ -146,7 +149,8 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
   const lines = songLines(d);
   if (d.wordsAsHeard) lines.unshift({ label: "Words as heard", items: [d.wordsAsHeard] });
   const stat = b.stats.get(segment.id);
-  return { ...base, kind: "song", gap: stat ? gapLine(stat) : null, facts: factsOf(segment, b), lines };
+  const gapShows = stat && stat.mark !== "only" && !stat.debut ? stat.gap : null;
+  return { ...base, kind: "song", gap: stat ? gapLine(stat) : null, gapShows, facts: factsOf(segment, b), lines };
 }
 
 /** The rows of one set. An improvised piece takes the place of its rows: one row, the reading view. */

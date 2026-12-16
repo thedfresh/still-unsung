@@ -8,13 +8,12 @@ import { getPublicBandPage } from "@/lib/data/public/band";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
 import { bandSummary, publicDate } from "@/lib/data/wording";
 import { bandJsonLd } from "@/lib/json-ld";
-import { listPage } from "@/lib/lists/query";
 
 type Props = PageProps<"/bands/[slug]">;
 
-/** The band and one page of its shows. The metadata and the page read it with the same arguments, so once. */
-async function readBand({ params, searchParams }: Props) {
-  return getPublicBandPage((await params).slug, await listPage(searchParams));
+/** The band and every show of the band. The metadata and the page read it with the same arguments, so once. */
+async function readBand({ params }: Props) {
+  return getPublicBandPage((await params).slug);
 }
 
 /** The page's summary: under the header, and the description of its metadata. */

@@ -106,20 +106,20 @@ beforeEach(async () => {
 describe("bill lines", () => {
   it("counts the shows that shared a bill with Hunter's act, and those where he opened for the act", async () => {
     // Three counted shows share a bill; the spurious one does not count. Hunter opened at one.
-    const page = await getPublicBandPage(fixture.slugs.actA, 1, db);
+    const page = await getPublicBandPage(fixture.slugs.actA, db);
     expect(page?.bill).toMatchObject({ shared: 3, openedFor: 1 });
     expect(page?.bill.shows.filter((row) => row.openedFor)).toHaveLength(1);
-    const hunter = await getPublicBandPage(fixture.slugs.hunterBand, 1, db);
+    const hunter = await getPublicBandPage(fixture.slugs.hunterBand, db);
     expect(hunter?.bill.shared).toBe(0);
   });
 
   it("gives a person who was an act on a bill the same lines", async () => {
-    const page = await getPublicPersonPage(fixture.people.solo, 1, db);
+    const page = await getPublicPersonPage(fixture.people.solo, db);
     expect(page?.bill).toMatchObject({ shared: 1, openedFor: 0 });
   });
 
   it("reads the member's certainty from the lineup entry", async () => {
-    const page = await getPublicBandPage(fixture.slugs.hunterBand, 1, db);
+    const page = await getPublicBandPage(fixture.slugs.hunterBand, db);
     expect(page?.members[0]?.certainty).toBe("PROBABLE");
   });
 });
@@ -162,8 +162,8 @@ describe("lists show only records with shows or credits", () => {
     expect(venues.rows.map((row) => row.slug)).not.toContain(`empty-hall-${tag}`);
     expect(venues.roots.map((row) => row.slug)).toEqual([places.slugs.country]);
     // The page of a place with no show still exists; the page of the city lists its venues, with counts.
-    expect(await getPublicPlacePage(`empty-hall-${tag}`, 1, db)).not.toBeNull();
-    const city = await getPublicPlacePage(places.slugs.city, 1, db);
+    expect(await getPublicPlacePage(`empty-hall-${tag}`, db)).not.toBeNull();
+    const city = await getPublicPlacePage(places.slugs.city, db);
     expect(city?.children.map((row) => row.slug).sort()).toEqual([places.slugs.club, places.slugs.hall].sort());
   });
 });

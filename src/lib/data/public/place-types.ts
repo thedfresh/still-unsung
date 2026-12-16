@@ -4,7 +4,7 @@
  */
 import type { PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
-import type { PublicShowCard } from "./card-types";
+import type { PublicShowLine } from "./card-types";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A place named in a line, with the shows counted at it and inside it. */
@@ -102,8 +102,8 @@ export interface PublicPlacePage {
   venueCount: number;
   /** The places directly inside this one, each with its own count. */
   children: PublicPlaceLink[];
-  /** One page of shows as show cards (`getShowCards`, as the year list): the band, the place line, the song count. */
-  shows: { rows: PublicShowCard[]; page: number; pages: number };
+  /** Every listed show as a line (`getShowLines`): the date, the band, the place line and the type. */
+  shows: { rows: PublicShowLine[] };
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];

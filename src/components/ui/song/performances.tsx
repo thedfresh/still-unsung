@@ -1,25 +1,14 @@
 import Link from "next/link";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
-import { publicHref } from "@/lib/record-links";
-import { NO_PERFORMANCE_LINE, PERFORMANCES_INTRO, SETLIST_COUNT_NOTE, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, SORT_BY_LABEL, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
-import { DataTable, type DataColumn } from "@/components/ui/data-table";
+import { NO_PERFORMANCE_LINE, PERFORMANCES_INTRO, SETLIST_COUNT_NOTE, PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SONG_FACT_LABELS, gapCellText, performanceNotes, playSummaryLines, showsText } from "@/lib/data/wording";
 import { ListSection } from "@/components/ui/list/list-section";
+import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
 import { RecordName } from "@/components/ui/list/record-name";
 import { ShowDateLink, showDateText } from "@/components/ui/list/show-date";
+import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
-import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
-import { nextOrder, type PerformanceOrder, type PerformanceSort } from "@/lib/works/performance-order";
-
-/** The address of a view of a song page: the sort, its direction and the page, in the address. */
-function viewHref(slug: string, order: PerformanceOrder, page = 1): string {
-  const params = new URLSearchParams();
-  if (order.sort !== "date") params.set("sort", order.sort);
-  if (order.dir !== "asc") params.set("dir", order.dir);
-  if (page > 1) params.set("page", String(page));
-  const text = params.toString();
-  return `${publicHref("Work", slug) ?? ""}${text ? `?${text}` : ""}#performances-section`;
-}
+import { TITLE_LINK } from "@/components/ui/styles";
 
 /** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
 const dateOf = showDateText;
@@ -82,23 +71,23 @@ function Side({ side }: { side: PublicPerformance["before"] }) {
   );
 }
 
-/** The columns, with the Date, Band and Gap headings as links that sort; a second click reverses. */
-function columnsFor(slug: string, order: PerformanceOrder): DataColumn[] {
-  const sortBy = (column: PerformanceSort): DataColumn["sort"] => ({
-    href: viewHref(slug, nextOrder(order, column)),
-    sorted: order.sort !== column ? null : order.dir === "asc" ? "ascending" : "descending",
-  });
-  return [
-    { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", sort: sortBy("date") },
-    { key: "band", label: PERFORMANCE_COLUMNS.band, sort: sortBy("band") },
-    { key: "venue", label: PERFORMANCE_COLUMNS.venue },
-    { key: "set", label: PERFORMANCE_COLUMNS.set },
-    { key: "before", label: PERFORMANCE_COLUMNS.before },
-    { key: "after", label: PERFORMANCE_COLUMNS.after },
-    { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", sort: sortBy("gap") },
-    { key: "notes", label: PERFORMANCE_COLUMNS.notes },
-  ];
-}
+/**
+ * The columns: every one sorts (HSA-557). The keys "date", "band" and "gap" are the sorts of the
+ * old server sort, so an old `?sort=gap&dir=desc` address keeps its sort. A number sorts high first.
+ */
+const COLUMNS: SortColumn[] = [
+  { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
+  { key: "band", label: PERFORMANCE_COLUMNS.band, firstDir: "asc" },
+  { key: "venue", label: PERFORMANCE_COLUMNS.venue, firstDir: "asc" },
+  { key: "set", label: PERFORMANCE_COLUMNS.set, firstDir: "asc" },
+  { key: "before", label: PERFORMANCE_COLUMNS.before, firstDir: "asc" },
+  { key: "after", label: PERFORMANCE_COLUMNS.after, firstDir: "asc" },
+  { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", firstDir: "desc" },
+  { key: "notes", label: PERFORMANCE_COLUMNS.notes, firstDir: "asc" },
+];
+
+/** The table's own order: the show order, oldest first. */
+const DEFAULTS = { sort: "date", dir: "asc" } as const;
 
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
@@ -115,43 +104,36 @@ function cellsOf(row: PublicPerformance) {
 }
 
 /**
+ * The rows of the table, in the show order, with what each column sorts by: the date by the show
+ * order, a number as it is, a text in the name order. A row with nothing in a column sorts last.
+ */
+export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
+  const columns: SortColumns<PublicPerformance> = {
+    ...showColumns((row) => row.band?.name ?? null, (row) => row.show.placeLine),
+    set: (row) => row.set,
+    before: (row) => row.before?.title ?? null,
+    after: (row) => row.after?.title ?? null,
+    gap: (row) => row.gap,
+    notes: (row) => performanceNotes(row).join("; "),
+  };
+  return sortTableRows(rows, columns, (row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }));
+}
+
+/**
  * Every time the song was played: every instance in one full-width table, the counted
  * plays and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts).
- * A row that does not count is muted, says its kind in Notes and has no gap. Under 640 px each row
- * is a block (`DataTable`) and the headings are hidden, so a line of sort links stands in for them.
- * The sort is a link, so it works with no JavaScript.
+ * A row that does not count is muted, says its kind in Notes and has no gap; it sorts with the
+ * others and stays muted. Every column sorts in the browser (`SortTable`, HSA-557).
  */
-export function Performances({ plays, slug, query }: { plays: PublicPerformances; slug: string; query: PerformanceOrder }) {
-  const title = PERFORMANCES_TITLE;
-  const columns = columnsFor(slug, query);
+export function Performances({ plays }: { plays: PublicPerformances }) {
   return (
     <ListSection
       id="performances-section"
-      title={title}
-      record={{ kind: "Work", slug }}
-      total={plays.rowCount}
+      title={PERFORMANCES_TITLE}
+      total={plays.rows.length}
       empty={NO_PERFORMANCE_LINE}
       intro={PERFORMANCES_INTRO}
-      controls={
-        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small sm:hidden">
-          <span>{SORT_BY_LABEL}</span>
-          {columns.flatMap((column) =>
-            column.sort?.href ? (
-              <Link key={column.key} href={column.sort.href} className={SMALL_LINK}>
-                {column.label}
-                {column.sort.sorted === "ascending" ? " ▲" : column.sort.sorted === "descending" ? " ▼" : ""}
-              </Link>
-            ) : (
-              []
-            ),
-          )}
-        </p>
-      }
-      table={<DataTable caption={title} columns={columns} rows={plays.rows.map((row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }))} />}
-      page={plays.page}
-      pages={plays.pages}
-      label="Pages of performances"
-      pageHref={(n) => viewHref(slug, query, n)}
+      table={<SortTable caption={PERFORMANCES_TITLE} columns={COLUMNS} defaults={DEFAULTS} anchor="performances-section" rows={performanceRows(plays.rows)} />}
     />
   );
 }

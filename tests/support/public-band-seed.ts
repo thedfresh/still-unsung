@@ -58,6 +58,14 @@ async function show(slug: string, year: number, month: number, bandId: number, o
   return id;
 }
 
+/** A public venue with one name, set as the show's place. */
+async function atVenue(showId: number, name: string): Promise<void> {
+  const id = await entity("PLACE");
+  await query(`INSERT INTO places (id, "updatedAt") VALUES ($1, now())`, [id]);
+  await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 1, now())`, [await entity("PLACE_NAME"), id, name]);
+  await query(`UPDATE shows SET "placeId" = $1 WHERE id = $2`, [id, showId]);
+}
+
 async function set(showId: number, setTypeId: number, bandId: number | null = null, isPublic = true): Promise<number> {
   const id = await entity("SET", isPublic);
   await query(`INSERT INTO sets (id, "showId", position, "setTypeId", "bandId", "updatedAt") VALUES ($1, $2, 1, $3, $4, now())`, [id, showId, setTypeId, bandId]);
@@ -76,7 +84,8 @@ async function lineup(personId: number, columns: Record<string, unknown>, instru
   if (instrumentId !== null) await query(`INSERT INTO lineup_instruments ("lineupEntryId", "instrumentId") VALUES ($1, $2)`, [id, instrumentId]);
 }
 
-export async function seedPublicBands(): Promise<PublicBandFixture> {
+/** With `venues`, Jane's two shows get a venue each (HSA-557): the place tree is then read, one query more. */
+export async function seedPublicBands(options: { venues?: boolean } = {}): Promise<PublicBandFixture> {
   const tag = randomBytes(4).toString("hex");
   const names = {
     bandA: `Test Roadband ${tag}`,
@@ -134,6 +143,11 @@ export async function seedPublicBands(): Promise<PublicBandFixture> {
   const first = await show(showSlugs.first, 1977, 3, bandA);
   const guest = await show(showSlugs.guest, 1978, 5, bandA);
   const absent = await show(showSlugs.absent, 1978, 9, bandA);
+  // Two venues, the later show's first by name, so Jane's table can sort by place (HSA-557).
+  if (options.venues) {
+    await atVenue(first, `Zed Hall ${tag}`);
+    await atVenue(guest, `Alpha Hall ${tag}`);
+  }
   await show(showSlugs.late, 1979, 1, bandA);
   await show(`1977-06-01-band-spurious-${tag}`, 1977, 6, bandA, { status: "SPURIOUS" });
   await show(`1977-08-01-band-private-${tag}`, 1977, 8, bandA, { isPublic: false });

@@ -57,7 +57,7 @@ describe("page text (item 144)", () => {
   it("shows the record's page text on the page data, and returns it from getRecord", async () => {
     const band = await db.band.findFirstOrThrow({ where: { id: bandId } });
     await save([{ op: "update", type: "Band", id: bandId, rev: band.rev, fields: { pageText: "An invented history." } }]);
-    expect((await getPublicBandPage("invented-band", 1, db))?.pageText).toBe("An invented history.");
+    expect((await getPublicBandPage("invented-band", db))?.pageText).toBe("An invented history.");
     expect((await getRecord("Band", { id: bandId })).pageText).toBe("An invented history.");
     expect((await getPublicWorkPage("invented-tune", db))?.pageText).toBeNull();
   });

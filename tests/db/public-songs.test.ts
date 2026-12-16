@@ -30,7 +30,7 @@ async function mainPage() {
 
 describe("every time played (A3.3) and the counting rules (item 80)", () => {
   it("counts once per show; partials count; fragments, soundchecks, private shows and records on air do not", async () => {
-    const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
+    const plays = await getPublicWorkPerformances((await mainPage()).id, db);
     expect(plays.total).toBe(2);
     expect(counted(plays).map((row) => row.show.slug)).toEqual([fixture.showSlugs[0], fixture.showSlugs[3]]);
     expect(plays.first?.slug).toBe(fixture.showSlugs[0]);
@@ -38,37 +38,27 @@ describe("every time played (A3.3) and the counting rules (item 80)", () => {
   });
 
   it("lists every instance by date: a fragment between two counted plays has no gap, and the next counted play ignores it", async () => {
-    const all = await getPublicWorkPerformances((await mainPage()).id, {}, db);
+    const all = await getPublicWorkPerformances((await mainPage()).id, db);
     expect(all.rows.map((row) => [row.show.slug, row.kind, row.gap])).toEqual([
       [fixture.showSlugs[0], "played", null],
       [fixture.showSlugs[2], "fragment", null],
       [fixture.showSlugs[3], "played", 2],
       [fixture.showSlugs[4], "soundcheck", null],
     ]);
-    expect([all.total, all.heardCount, all.rowCount]).toEqual([2, 2, 4]);
-  });
-
-  it("sorts by gap with the rows that have no gap last, and reverses the date order", async () => {
-    const id = (await mainPage()).id;
-    const slugsOf = async (options: Parameters<typeof getPublicWorkPerformances>[1]) => (await getPublicWorkPerformances(id, options, db)).rows.map((row) => row.show.slug);
-    const [first, fragment, second, soundcheck] = [0, 2, 3, 4].map((i) => fixture.showSlugs[i]);
-    // The only gap number is the second play's: the debut, the fragment and the soundcheck have none and follow it in date order.
-    expect(await slugsOf({ sort: "gap" })).toEqual([second, first, fragment, soundcheck]);
-    expect(await slugsOf({ sort: "gap", dir: "desc" })).toEqual([second, first, fragment, soundcheck]);
-    expect(await slugsOf({ dir: "desc" })).toEqual([soundcheck, second, fragment, first]);
+    expect([all.total, all.heardCount, all.rows.length]).toEqual([2, 2, 4]);
   });
 });
 
 describe("the song page's facts and table", () => {
   it("marks a song played once as Only, never First or Final, and gives it no longest gap", async () => {
     const closer = await db.work.findFirstOrThrow({ where: { title: fixture.titles.closer }, select: { id: true } });
-    const plays = await getPublicWorkPerformances(closer.id, {}, db);
+    const plays = await getPublicWorkPerformances(closer.id, db);
     expect(plays.rows.map((row) => [row.show.slug, row.mark])).toEqual([[fixture.showSlugs[0], "only"]]);
     expect(plays.longestGap).toBeNull();
   });
 
   it("gives the longest gap and the show that ends it, marks the first and the final play, and names each row's set", async () => {
-    const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
+    const plays = await getPublicWorkPerformances((await mainPage()).id, db);
     expect(plays.longestGap).toMatchObject({ gap: 2, from: { slug: counted(plays)[0].show.slug }, show: { slug: fixture.showSlugs[3] } });
     expect(counted(plays).map((row) => row.mark)).toEqual(["first", "final"]);
     expect(counted(plays).map((row) => row.set)).toEqual([`set ${fixture.tag}`, `set ${fixture.tag}`]);
@@ -84,7 +74,7 @@ describe("the song page's facts and table", () => {
     // Both shows of the main song's two counted plays have the show band; the second one's set has its own.
     await query(`UPDATE shows SET "bandId" = $1 WHERE slug = ANY($2)`, [showBand, [fixture.showSlugs[0], fixture.showSlugs[3]]]);
     await query(`UPDATE sets SET "bandId" = $1 WHERE "showId" = (SELECT id FROM shows WHERE slug = $2)`, [setBand, fixture.showSlugs[3]]);
-    const plays = await getPublicWorkPerformances((await mainPage()).id, {}, db);
+    const plays = await getPublicWorkPerformances((await mainPage()).id, db);
     expect(counted(plays).map((row) => row.band)).toEqual([
       { name: `Show Band ${fixture.tag}`, slug: `show-band-${fixture.tag}` },
       { name: `Set Band ${fixture.tag}`, slug: `set-band-${fixture.tag}` },
@@ -114,7 +104,7 @@ describe("the row's colour (HSA-420)", () => {
     await db.set.update({ where: { id: setId }, data: { bandId: b } });
     const work = await mainPage();
     await addSegment(setId, "a", { workId: work.id });
-    const plays = await getPublicWorkPerformances(work.id, {}, db);
+    const plays = await getPublicWorkPerformances(work.id, db);
     const play = plays.rows.find((r) => r.show.slug === slug);
     expect(play?.showBand).toEqual({ slug: "roadhog", isHunterBand: true });
     expect(play?.band).toMatchObject({ name: `Band B ${fixture.tag}` });

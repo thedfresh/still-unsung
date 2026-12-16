@@ -15,7 +15,7 @@ import {
   type PublicPlaceRowData,
 } from "./place-queries";
 import type { PublicPlaceName, PublicPlacePage } from "./place-types";
-import { cardPage, endShowIds } from "./cards";
+import { endShowIds, getShowLines } from "./cards";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -55,12 +55,12 @@ function buildNames(
 const placeNameUses = (place: PublicPlaceRowData, direct: PlaceShowRow[]) => nameUse(place.names.map((n) => n.id), direct, place.mainNameId);
 
 /**
- * Everything a place page needs, by slug. Null when no public place has the slug. One page of
- * shows, in date order, from the places inside as well (the roll-up of HSA-185), as show cards. A
+ * Everything a place page needs, by slug. Null when no public place has the slug. Every
+ * show, in date order, from the places inside as well (the roll-up of HSA-185), as show lines (no setlist). A
  * fixed number of queries, whatever the number of shows, names or places inside; the count is in
  * `tests/db/public-places.test.ts`.
  */
-async function readPublicPlacePage(slug: string, page: number, db: PrismaClient): Promise<PublicPlacePage | null> {
+async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<PublicPlacePage | null> {
   const place = await loadPublicPlaceRow(db, slug);
   if (!place || place.slug === null) return null;
   const nameIds = place.names.map((name) => name.id);
@@ -79,12 +79,12 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
   const counts = new Map([...countRows].map(([id, count]) => [id, count.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
-  // The shows that need a label: the first and last, and the first and last of each name. The page's shows are cards.
+  // The shows that need a label: the first and last, and the first and last of each name. The page's shows are lines.
   const wanted = new Set(endShowIds(order));
   for (const use of placeNameUses(place, direct)) {
     for (const showId of [use.firstShowId, use.lastShowId]) if (showId !== null) wanted.add(showId);
   }
-  const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), cardPage(listed, page, db)]);
+  const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), getShowLines(listed, db)]);
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
@@ -114,7 +114,7 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
     venueCount: isTownKind(kind) ? inside.length : 0,
     children: inside,
-    shows,
+    shows: { rows: shows },
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
@@ -127,8 +127,8 @@ async function readPublicPlacePage(slug: string, page: number, db: PrismaClient)
 const placePageOnce = cache(readPublicPlacePage);
 
 /** The place page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
-export function getPublicPlacePage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicPlacePage | null> {
-  return placePageOnce(slug, page, db);
+export function getPublicPlacePage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicPlacePage | null> {
+  return placePageOnce(slug, db);
 }
 
 /** True when a public place has this slug, for the proxy's 404. */

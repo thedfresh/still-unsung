@@ -1,6 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { seedPublicSongs } from "../support/public-song-seed";
+import { columnText, sortTableBy } from "../support/sort-table";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 test.describe("public song pages", () => {
@@ -16,27 +17,79 @@ test.describe("public song pages", () => {
     await expect(page.getByRole("checkbox")).toHaveCount(0);
   });
 
-  test("the Date, Band and Gap headings sort; a second click reverses; a row that does not count has no gap", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop", "The headings are hidden under 640 px; a line of links stands in for them.");
+  test("the headings sort in the page; a second click reverses; a row that does not count has no gap and stays muted", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The phone and tablet widths sort by the next song, below.");
     const fixture = await seedPublicSongs();
     const path = `/songs/${fixture.slugs.main}`;
     await page.goto(path);
     const table = page.getByRole("table", { name: "Every documented performance" });
-    const kinds =() => table.locator("tbody tr").evaluateAll((rows) => rows.map((row) => row.querySelector("td:nth-child(8)")?.textContent ?? ""));
     // Date order by default: the fragment sits between the two counted plays and has a dash in the Gap cell.
     const fragment = table.locator("tbody tr").filter({ hasText: "fragment" });
     await expect(fragment.locator("td").nth(6)).toHaveText("—");
     await expect(fragment).toHaveAttribute("data-muted", "true");
-    expect((await kinds())[1]).toContain("fragment");
-    await table.getByRole("columnheader", { name: "Date" }).getByRole("link").click();
+    expect((await columnText(table, 7))[1]).toContain("fragment");
+    await sortTableBy(page, table, "Date", "desktop");
     await expect(page).toHaveURL(/dir=desc/);
     await expect(table.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
-    expect((await kinds())[0]).toContain("soundcheck");
-    await table.getByRole("columnheader", { name: "Gap" }).getByRole("link").click();
-    await expect(page).toHaveURL(/sort=gap/);
-    // The only counted play with a gap comes first; the rows with a dash follow.
+    expect((await columnText(table, 7))[0]).toContain("soundcheck");
+    await sortTableBy(page, table, "Gap", "desktop");
+    await expect(page).toHaveURL(/sort=gap&dir=desc/);
+    // The only counted play with a gap comes first; the rows with a dash follow, and the fragment stays muted.
     await expect(table.locator("tbody tr").first().locator("td").nth(6)).toHaveText(/^\d+$/);
+    await expect(fragment).toHaveAttribute("data-muted", "true");
     await checkPage(page, new URL(page.url()).pathname + new URL(page.url()).search);
+  });
+
+  test("the table sorts by the next song with no request, keeps the sort in the address, and an old page address shows every row", async ({ page }, testInfo) => {
+    const fixture = await seedPublicSongs();
+    const path = `/songs/${fixture.slugs.main}`;
+    await page.goto(`${path}?page=2`);
+    const table = page.getByRole("table", { name: "Every documented performance" });
+    await expect(table.locator("tbody tr")).toHaveCount(4);
+    // A sort asks the server for nothing: no load of this page. (A link in view may still prefetch its own page.)
+    const requests: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === path) requests.push(request.url());
+    });
+    await sortTableBy(page, table, "Next song", testInfo.project.name);
+    await expect(page).toHaveURL(/sort=after&dir=asc/);
+    // The closer follows the first play only; the opener follows two; the fragment has no next song and comes last.
+    const next = await columnText(table, 5);
+    expect(next[0]).toContain(fixture.titles.closer);
+    expect(next.slice(1, 3).every((title) => title.includes(fixture.titles.opener))).toBe(true);
+    expect(next[3]).toBe("—");
+    await sortTableBy(page, table, "Next song", testInfo.project.name);
+    await expect(page).toHaveURL(/sort=after&dir=desc/);
+    expect((await columnText(table, 5))[0]).toContain(fixture.titles.opener);
+    expect((await columnText(table, 5))[3]).toBe("—");
+    expect(requests).toEqual([]);
+    // A shared link opens at the same sort.
+    await page.goto(`${path}?sort=after&dir=asc`);
+    await expect(table.locator("tbody tr")).toHaveCount(4);
+    expect((await columnText(table, 5))[0]).toContain(fixture.titles.closer);
+  });
+
+  // With JavaScript off the streamed body stays in the HTML but hidden (see seo.spec.ts), so this test reads the document.
+  test("with no JavaScript the table is in the page, and a sort form stands in for the headings", async ({ browser }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "One width is enough for the form.");
+    const fixture = await seedPublicSongs();
+    const path = `/songs/${fixture.slugs.main}`;
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto(path);
+    const table = page.locator("#performances-section table");
+    await expect(table.locator("tbody tr")).toHaveCount(4);
+    // The form a reader sends: a sort select with every column, an order select, back to the section.
+    const form = page.locator("#performances-section form");
+    await expect(form).toHaveAttribute("action", `${path}#performances-section`);
+    await expect(form.locator('select[name="sort"] option')).toHaveText(["Date", "Band", "Venue", "Set", "Previous song", "Next song", "Gap", "Notes"]);
+    await expect(form.locator('select[name="dir"] option')).toHaveCount(2);
+    // What the form sends comes back as the page's sort: the form shows it chosen. (A shared link's order is checked above.)
+    await page.goto(`${path}?sort=after&dir=desc`);
+    await expect(table.locator("tbody tr")).toHaveCount(4);
+    await expect(form.locator('select[name="sort"] option[selected]')).toHaveText("Next song");
+    await expect(form.locator('select[name="dir"] option[selected]')).toHaveText("Descending");
+    await context.close();
   });
 
   test("the four facts, the credits and the lyrics link sit under the title; the link says it opens another site", async ({ page }) => {

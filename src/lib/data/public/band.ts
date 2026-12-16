@@ -27,7 +27,7 @@ import { loadWorkLinks } from "./work-queries";
 import { isShown } from "@/lib/data/visibility";
 import { allBandBillLines, billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
-import { cardPage, endShowIds } from "./cards";
+import { allCards, endShowIds } from "./cards";
 
 /**
  * The band list (A5.1): every public band with a counted show, with its members, in two groups.
@@ -63,11 +63,11 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
 }
 
 /**
- * Everything a band page needs, by slug. Null when no public band has the slug. One page of shows
+ * Everything a band page needs, by slug. Null when no public band has the slug. Every show
  * in date order, as show cards. A fixed number of queries, whatever the number of shows or
  * members; the count is in `tests/db/public-bands.test.ts`.
  */
-async function readPublicBandPage(slug: string, page: number, db: PrismaClient): Promise<PublicBandPage | null> {
+async function readPublicBandPage(slug: string, db: PrismaClient): Promise<PublicBandPage | null> {
   const band = await loadPublicBandRow(db, slug);
   if (!band || band.slug === null) return null;
   const [listed, setOnlyIds, memberRows, works, billLines, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
@@ -85,7 +85,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
   // The page lists every listed show (item 189); its total, first and last count only the counted ones.
   const order = listed.filter((row) => row.counted);
   const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
-  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), cardPage(listed, page, db)]);
+  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), allCards(listed.map((row) => row.showId), db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   return {
@@ -105,7 +105,7 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
     listedShows: listed.length,
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
-    shows,
+    shows: { rows: shows },
     setOnlyShows: setOnlyIds.flatMap((id) => {
       const show = labelOf1(id);
       return show ? [show] : [];
@@ -124,8 +124,8 @@ async function readPublicBandPage(slug: string, page: number, db: PrismaClient):
 const bandPageOnce = cache(readPublicBandPage);
 
 /** The band page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
-export function getPublicBandPage(slug: string, page = 1, db: PrismaClient = getPrisma()): Promise<PublicBandPage | null> {
-  return bandPageOnce(slug, page, db);
+export function getPublicBandPage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicBandPage | null> {
+  return bandPageOnce(slug, db);
 }
 
 /** True when a public band has this slug, for the proxy's 404. */

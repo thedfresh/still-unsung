@@ -32,7 +32,7 @@ async function cardLine(): Promise<string> {
 
 async function songLine(): Promise<string> {
   const alpha = await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.alpha }, select: { id: true } });
-  const row = (await getPublicWorkPerformances(alpha.id, {}, db)).rows.find((one) => one.show.slug === fixture.shows[2]);
+  const row = (await getPublicWorkPerformances(alpha.id, db)).rows.find((one) => one.show.slug === fixture.shows[2]);
   return placeLineText(row?.show.placeLine ?? []);
 }
 
@@ -56,7 +56,7 @@ describe("the place line on show lines", () => {
     const showId = (await db.show.findFirstOrThrow({ where: { slug: fixture.shows[2] } })).id;
     const [card] = await getShowCards([showId], db);
     const alpha = await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.alpha }, select: { id: true } });
-    const row = (await getPublicWorkPerformances(alpha.id, {}, db)).rows.find((one) => one.show.slug === fixture.shows[2]);
+    const row = (await getPublicWorkPerformances(alpha.id, db)).rows.find((one) => one.show.slug === fixture.shows[2]);
     for (const placeLine of [card.placeLine, row?.show.placeLine ?? []]) {
       expect(placeLine.length).toBeGreaterThan(0);
       const everything = JSON.stringify(placeLine);

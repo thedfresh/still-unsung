@@ -3,10 +3,13 @@ import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
 import { PEOPLE_LIST } from "@/lib/people/person-list";
 import type { PersonListQuery } from "@/lib/validation/people-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
-import { isPlainList, listHref, pagedHref } from "./address";
+import { isPlainList, listHref } from "./address";
 import { LIST_CONFIGS } from "./config";
 import { cutPage, firstRowNumber } from "./pages";
-import { pageOnlyParamsSchema, parseQuery } from "./query";
+import { z } from "zod";
+import { pageParam, parseQuery } from "./query";
+
+const pageOnlyParamsSchema = z.object({ page: pageParam });
 
 describe("the editable lists", () => {
   it("has a page for event kinds and none for show-group kinds (item 147)", () => {
@@ -30,8 +33,6 @@ describe("the list kit", () => {
     expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, page: 2, all: true, band: ["roadhog", "guest-appearances"], song: "Box" })).toBe(
       "/shows?band=roadhog&band=guest-appearances&song=Box&all=1&page=2",
     );
-    expect(pagedHref("/bands/roadhog", 1, "shows-section")).toBe("/bands/roadhog#shows-section");
-    expect(pagedHref("/bands/roadhog", 2, "shows-section")).toBe("/bands/roadhog?page=2#shows-section");
   });
 
   it("indexes a sorted or paged view, never a searched or filtered one", () => {
