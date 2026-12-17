@@ -99,3 +99,32 @@ describe("setLine: what the Complete line holds (HSA-491)", () => {
     expect(notes).toEqual(["A fragment", "A tease"]);
   });
 });
+
+describe("setLine: tape cuts (HSA-569)", () => {
+  /** The line with its titles only and "|" where the tape is cut. */
+  const cuts = (segments: PublicSegment[]) =>
+    buildShowSetlist([set(segments)])
+      .sets[0].line.map((entry) => `${entry.cutBefore ? "| " : ""}${entry.titles[0].title}${entry.cutAfter ? " |" : ""}`)
+      .join(", ");
+
+  it("marks a cut between two songs once, from the end of one or the start of the next", () => {
+    expect(cuts([song(1, "Alpha", { cutAtEnd: true }), song(2, "Beta"), song(3, "Gamma")])).toBe("Alpha, | Beta, Gamma");
+    expect(cuts([song(1, "Alpha"), song(2, "Beta", { cutAtStart: true }), song(3, "Gamma")])).toBe("Alpha, | Beta, Gamma");
+    expect(cuts([song(1, "Alpha", { cutAtEnd: true }), song(2, "Beta", { cutAtStart: true })])).toBe("Alpha, | Beta");
+  });
+
+  it("marks the start and end of the taped part of a set", () => {
+    expect(cuts([song(1, "Alpha", { cutAtStart: true }), song(2, "Beta", { cutAtEnd: true })])).toBe("| Alpha, Beta |");
+  });
+
+  it("gives no mark for a gap inside a song, or a cut between two parts of one split song", () => {
+    expect(cuts([song(1, "Alpha", { hasGaps: true }), song(2, "Beta")])).toBe("Alpha, Beta");
+    expect(cuts([song(1, "Alpha", { cutAtEnd: true, joinsNext: true }), frag(9, "Tease", joined), song(1, "Alpha", { cutAtStart: true })])).toBe("Alpha");
+  });
+
+  it("places a cut on a fragment or a talk at the gap between the songs beside it", () => {
+    expect(cuts([song(1, "Alpha", joined), frag(9, "Tease", { cutAtEnd: true }), song(2, "Beta")])).toBe("Alpha, | Beta");
+    expect(cuts([song(1, "Alpha"), talk("hello", { cutAtStart: true }), song(2, "Beta")])).toBe("Alpha, | Beta");
+    expect(cuts([talk("hello", { cutAtStart: true }), song(1, "Alpha")])).toBe("| Alpha");
+  });
+});

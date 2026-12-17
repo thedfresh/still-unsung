@@ -6,10 +6,11 @@
  *   line holds, and its numbered notes, is `setLine` (HSA-491): fragments and talk leave the
  *   line; a partial or aborted song keeps its place with a note; a song's guests and its own
  *   public notes join the same numbered notes, shared in the show.
- * - Short words after the title say "to the tune of …" and a doubt that it was played
- *   ("possible"). Who sang shows by the title's colour (`singersOfItem`) and in the Performance
- *   notes (`performance-notes.ts`). The recording's cuts and gaps and the singers' footnotes
- *   (`songNotes`) stay in the Verbose view, on its row.
+ * - The line holds titles only (HSA-569). "To the tune of …" and a doubt that it was played are
+ *   numbered notes. Who sang shows by the title's colour (`singersOfItem`) and in the Performance
+ *   notes (`performance-notes.ts`). A cut at a song's start or end is a "tape cut" mark on the
+ *   line (`setLine`); which song the cut fell in, gaps and the singers' footnotes (`songNotes`)
+ *   stay in the Verbose view, on its row.
  * - Certainty of the work other than "confirmed" shows in words in the title.
  * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
  * - Talk and interview segments are not songs: they are not in the line, and the Stage talk
@@ -177,10 +178,14 @@ function songLineupNote(segment: PublicSegment): string | null {
   return clauses.length > 0 ? capitalFirst(clauses.join("; ")) : null;
 }
 
-/** A song's notes that join the Complete line's numbered notes: its lineup in one note, then its own public notes. */
+/**
+ * A song's notes that join the Complete line's numbered notes: the tune and a doubt that it was
+ * played, its lineup in one note (every guest on the song, HSA-569), then its own public notes.
+ */
 function songLineNotes(segment: PublicSegment): LineNote[] {
   const lineup = songLineupNote(segment);
-  return [...(lineup ? [{ text: lineup, markdown: false }] : []), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
+  const plain = [...playNotes(segment), ...(lineup ? [lineup] : [])].map((text) => ({ text, markdown: false }));
+  return [...plain, ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
 }
 
 /**
@@ -203,13 +208,15 @@ export function songNotes(segment: PublicSegment): string[] {
   return [...out, ...peopleNotes(segment)];
 }
 
-/** The short words after a Complete title: the tune and a doubt that it was played. Partial is a note (`setLine`). Null with none. */
-export function compactAside(segment: PublicSegment): string | null {
-  // "Not known if it was played" needs a sentence: it stays in the Verbose view.
-  const played = segment.playedCertainty === "UNKNOWN" ? null : publicCertaintyWords(segment.playedCertainty);
-  const words = [asideOf(segment), played];
-  const present = words.filter((word): word is string => word !== null);
-  return present.length > 0 ? present.join(", ") : null;
+/**
+ * A song's facts that were short words after its title, as notes of the Complete line (HSA-569:
+ * the line holds titles only): "To the tune of …", then a doubt that it was played, in the
+ * Verbose view's words. A note gets its full stop where it shows.
+ */
+function playNotes(segment: PublicSegment): string[] {
+  const tune = asideOf(segment);
+  const played = segment.playedCertainty === "CONFIRMED" ? undefined : PLAYED[segment.playedCertainty];
+  return [...(tune ? [capitalFirst(tune)] : []), ...(played ? [played.replace(/\.$/, "")] : [])];
 }
 
 interface Builder {
@@ -249,7 +256,6 @@ function lineTitle(segment: PublicSegment, setSatOut: boolean): LineTitle {
     id: segment.id,
     title: titleOf(segment),
     href: publicHref("Work", segment.workSlug),
-    aside: compactAside(segment),
     singers: singersOfItem(segment),
     satOut: setSatOut || segment.hunterSatOut,
   };

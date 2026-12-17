@@ -25,17 +25,32 @@ describe("buildShowSetlist", () => {
     expect(JSON.stringify(setlist)).not.toContain("recording");
   });
 
-  it("keeps possible and the tune as short words after the title; partial is a note; a probable play says nothing", () => {
-    const line = buildShowSetlist([
+  it("puts the tune and a doubt that it was played in the notes, not on the line; a probable play says nothing (HSA-569)", () => {
+    const setlist = buildShowSetlist([
       set([
         song(1, "A", { extent: "PARTIAL", playedCertainty: "POSSIBLE" }),
-        song(2, "B", { playedCertainty: "UNKNOWN", cutAtEnd: true }),
+        song(2, "B", { playedCertainty: "UNKNOWN" }),
         song(3, "C", { tuneFrom: { title: "Old Tune", certainty: "CONFIRMED" } }),
       ]),
-    ]).sets[0].line;
-    expect(line.map((entry) => entry.titles[0].aside)).toEqual(["possible", null, "to the tune of Old Tune"]);
-    const probable = buildShowSetlist([set([song(1, "P", { playedCertainty: "PROBABLE" })])]).sets[0].line;
-    expect(probable[0].titles[0].aside).toBeNull();
+    ]);
+    expect(setlist.sets[0].line.map((entry) => entry.titles[0].title)).toEqual(["A", "B", "C"]);
+    expect(setlist.notes.map((note) => note.text)).toEqual([
+      "Partial",
+      "Possibly played: reported, but not on the known recording",
+      "Not known if it was played",
+      "To the tune of Old Tune",
+    ]);
+    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1, 2], [3], [4]]);
+    expect(buildShowSetlist([set([song(1, "P", { playedCertainty: "PROBABLE" })])]).notes).toEqual([]);
+  });
+
+  it("names every guest on each song, even when the song before had the same guests (HSA-569)", () => {
+    const guest = (id: number, name: string) => ({ id, name, instruments: ["harp"], role: "guest" as const, certainty: "CONFIRMED" as const });
+    const setlist = buildShowSetlist([
+      set([song(1, "A", { lineup: [guest(1, "Ann Guest")] }), song(2, "B", { lineup: [guest(2, "Bo Guest"), guest(1, "Ann Guest")] }), song(3, "C", { lineup: [guest(1, "Ann Guest"), guest(2, "Bo Guest")] })]),
+    ]);
+    expect(setlist.notes.map((note) => note.text)).toEqual(["With Ann Guest on harp", "With Ann Guest on harp and Bo Guest on harp"]);
+    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1], [2], [2]]);
   });
 
   it("takes a fragment out of the line from the counting mark, and who sang from singersOfItem", () => {

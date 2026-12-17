@@ -1,5 +1,5 @@
 import { runs } from "@/lib/data/setlist";
-import { HUNTER_SAT_OUT_NOTE, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, TAPE_CUT_MARK, TAPE_CUT_MEANING, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
 import { lineupText, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
 import type { LineEntry, LineNote, LineTitle } from "@/lib/shows/setlist-line";
 import { PublicText } from "@/components/ui/public-text";
@@ -36,13 +36,20 @@ function Marks({ marks }: { marks: number[] }) {
   );
 }
 
-/** One title of a piece, with its short words: "to the tune of …", "possible". */
+/** One title of a piece. The line holds titles only: the tune and a doubt are numbered notes (HSA-569). */
 function Title({ title }: { title: LineTitle }) {
+  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} />;
+}
+
+/** The quiet "[tape cut]" mark where the recording is cut, so songs may be missing (HSA-569). A screen reader hears what it means. */
+function TapeCut({ at }: { at: "before" | "after" }) {
   return (
-    <>
-      <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} />
-      {title.aside && <span className={`text-small ${title.satOut ? "text-muted" : "text-body"}`}> ({title.aside})</span>}
-    </>
+    <span data-tape-cut className="whitespace-nowrap text-small italic text-muted" title={TAPE_CUT_MEANING}>
+      {at === "after" && " "}
+      <span aria-hidden="true">[{TAPE_CUT_MARK}]</span>
+      <span className="sr-only">({TAPE_CUT_MEANING})</span>
+      {at === "before" && " "}
+    </span>
   );
 }
 
@@ -55,6 +62,7 @@ function Title({ title }: { title: LineTitle }) {
 function Entry({ entry, last, setSaid }: { entry: LineEntry; last: boolean; setSaid: boolean }) {
   return (
     <span id={`segment-${entry.id}`} className={entry.satOut ? "text-muted" : undefined} data-sat-out={entry.satOut || undefined}>
+      {entry.cutBefore && <TapeCut at="before" />}
       {entry.titles.map((title, i) => (
         <span key={title.id}>
           {i > 0 && " / "}
@@ -63,6 +71,7 @@ function Entry({ entry, last, setSaid }: { entry: LineEntry; last: boolean; setS
       ))}
       <Marks marks={entry.marks} />
       {entry.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
+      {entry.cutAfter && <TapeCut at="after" />}
       <Separator joins={entry.joinsNext} last={last} />
     </span>
   );
@@ -79,28 +88,27 @@ function Run({ run, lastRun, setSaid }: { run: LineEntry[]; lastRun: boolean; se
   );
 }
 
-/** One set as a row: its label in a left column (above the songs on a phone), with its band, lineup and incomplete line under it. */
-function SetRow({ set, only }: { set: SetlistSet; only: boolean }) {
-  // The only set of a show, with no label of its own, shows no label: the "Setlist" heading says it (HSA-413).
-  const bare = only && !set.label;
-  // A plain set shows no label on screen; a screen reader still hears "Set" (HSA-554).
+/** The set's facts, for its one quiet line (HSA-569): its band, its own lineup, and why its setlist is incomplete. */
+function setFacts(set: SetlistSet): string[] {
+  const lineup = set.lineup.length > 0 ? `Lineup for this set: ${set.lineup.map(lineupText).join("; ")}` : null;
+  return [set.band, lineup, set.incomplete].filter((fact): fact is string => Boolean(fact));
+}
+
+/**
+ * One set (HSA-569): its label as the set's heading, its one run-on line of titles, then one quiet
+ * line of the set's facts. The heading and the line stack at every width.
+ */
+function SetRow({ set }: { set: SetlistSet }) {
+  // A plain set, and the only set of a show, show no label on screen: the "Setlist" heading says it
+  // (HSA-413). A screen reader still hears "Set" (HSA-554).
   const plain = !set.label;
-  // With nothing to show beside it, the label div is sr-only: the songs then take the full width.
-  const labelHidden = plain && !set.band && set.lineup.length === 0 && !set.incomplete;
+  const facts = setFacts(set);
   return (
-    <section
-      aria-labelledby={`set-${set.id}`}
-      className={`grid grid-cols-1 gap-1 border-t border-line py-3.5 first:border-t-0 first:pt-1 sm:gap-5 sm:py-4.5 ${bare || labelHidden ? "" : "sm:grid-cols-[5.5rem_minmax(0,1fr)]"}`}
-    >
-      <div className={labelHidden ? "sr-only" : undefined}>
-        {/* A label, not a heading: the "Setlist" heading is the one heading level here (HSA-413). */}
-        <p id={`set-${set.id}`} className={`font-display text-lead font-normal italic text-band-ink${plain ? " sr-only" : ""}`}>
-          {setLabelOf(set.label)}
-        </p>
-        {set.band && <p className="text-small text-body">{set.band}</p>}
-        {set.lineup.length > 0 && <p className="text-small text-body">Lineup for this set: {set.lineup.map(lineupText).join("; ")}</p>}
-        {set.incomplete && <p className="text-small italic text-body">{set.incomplete}</p>}
-      </div>
+    <section aria-labelledby={`set-${set.id}`} className="flex flex-col gap-1 border-t border-line py-3.5 first:border-t-0 first:pt-1 sm:py-4">
+      {/* A label, not a heading element: the "Setlist" heading is the one heading level here (HSA-413). */}
+      <p id={`set-${set.id}`} className={`font-display text-lead font-normal italic text-band-ink${plain ? " sr-only" : ""}`}>
+        {setLabelOf(set.label)}
+      </p>
       {set.line.length > 0 ? (
         <ol role="list" className="text-setlist-phone text-ink sm:text-setlist">
           {runs(set.line).map((run, i, all) => (
@@ -109,6 +117,11 @@ function SetRow({ set, only }: { set: SetlistSet; only: boolean }) {
         </ol>
       ) : (
         <p className="text-setlist-phone italic text-body sm:text-setlist">No songs are known for this set.</p>
+      )}
+      {facts.length > 0 && (
+        <p data-set-facts className="text-small text-body">
+          {facts.join(" · ")}
+        </p>
       )}
     </section>
   );
@@ -136,19 +149,19 @@ function LineNotes({ notes }: { notes: LineNote[] }) {
 }
 
 /**
- * The sets of a show (round 3), the hero of the Complete view: each set is a row, its songs one
- * running line, comma-separated, with ">" for a segue. No song numbers (HSA-325). Fragments,
- * partials, stopped songs, a song's guests and its own notes are numbered notes under the sets,
- * shared in the whole show (HSA-491, in place of HSA-382's no-numbers rule); who sang is the
- * title's colour and the Performance notes; the recording's cuts and gaps are in the Complete
- * view. Server HTML.
+ * The sets of a show, the hero of the Complete view (HSA-569): each set is its heading and one
+ * run-on line of titles, comma-separated, with ">" for a segue, and "[tape cut]" where songs may
+ * be missing. No song numbers (HSA-325) and no metadata (counts, writer or cover credits) on the
+ * line. Fragments, partials, stopped songs, the tune, a doubt, a song's guests and its own notes
+ * are the song notes directly under the sets, numbered in the whole show (HSA-491); who sang is
+ * the title's colour and the Performance notes. Server HTML.
  */
 export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
   if (setlist.sets.length === 0) return <p className="text-body italic">No setlist is known.</p>;
   return (
     <div className="flex flex-col">
       {setlist.sets.map((set) => (
-        <SetRow key={set.id} set={set} only={setlist.sets.length === 1} />
+        <SetRow key={set.id} set={set} />
       ))}
       <LineNotes notes={setlist.notes} />
     </div>
