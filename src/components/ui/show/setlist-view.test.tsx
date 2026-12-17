@@ -51,7 +51,7 @@ describe("SetlistView", () => {
     ]);
     const { container } = render(<SetlistView setlist={setlist} />);
     const line = container.querySelector("ol")?.textContent ?? "";
-    expect(line).toMatch(/^Alpha, \[tape cut\]\(The recording is cut here: songs may be missing\.\) Beta1 \(note 1\)$/);
+    expect(line).toMatch(/^Alpha, \/\/\(The recording is cut here: songs may be missing\.\) Beta1 \(note 1\)$/);
     expect(container.querySelectorAll("[data-tape-cut]")).toHaveLength(1);
     expect(line).not.toContain("Old Tune");
     expect(container.querySelector("[data-set-facts]")?.textContent).toBe("Other Band · Setlist incomplete: tape cuts");

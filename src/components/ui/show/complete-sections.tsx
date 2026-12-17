@@ -1,23 +1,18 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
 import { SMALL_LINK } from "@/components/ui/styles";
-import type { MorePublicShows, PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
+import type { MorePublicShows, PublicShow } from "@/lib/data/public/show-types";
 import type { SameEvent } from "@/lib/data/shows/same-event";
 import {
   MORE_SHOWS_WORDS,
-  NEARBY_LEAD,
   NO_SETLIST_LINE,
   SHOW_SECTION_TITLES,
   hunterAbsentNote,
   hunterPartNote,
-  placeShowsLink,
   showBillWords,
   showFacts,
-  yearShowsLink,
 } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
-import { periodPath, yearPeriod } from "@/lib/shows/period";
 import type { SetlistSet } from "@/lib/shows/setlist";
 import { AlsoAt, LinkOrText, hasOtherEventShows } from "./also-at";
 import { ShowPart } from "./show-sections";
@@ -68,82 +63,53 @@ export function AboutShow({ show, sets }: { show: PublicShow; sets: SetlistSet[]
   );
 }
 
-/** One linked show of More shows: its date (and time), and its place unless the group names it. */
-function MoreLink({ lead, show, withPlace }: { lead?: string; show: PublicShowLink; withPlace: boolean }) {
+/** The other shows of the show's event, for the Verbose and Sources views (HSA-568). Nothing when there are none. */
+export function EventShows({ event, year }: { event: SameEvent | null; year: number | null }) {
+  if (!hasOtherEventShows(event)) return null;
   return (
-    <li>
-      {lead && <span className="text-body">{lead}: </span>}
-      <LinkOrText href={publicHref("Show", show.slug)} text={withPlace ? show.label : show.date} />
-    </li>
+    <ShowPart id="more-shows" title={SHOW_SECTION_TITLES.moreShows} card={false}>
+      <AlsoAt event={event} year={year} />
+    </ShowPart>
   );
-}
-
-/** One small group of More shows: its heading, then its links. Nothing when it has no link. */
-function MoreGroup({ title, children }: { title: string; children: ReactNode[] }) {
-  if (children.every((child) => !child)) return null;
-  return (
-    <div>
-      <h3 className="text-small font-semibold text-ink">{title}</h3>
-      <ul role="list" className="mt-1 flex flex-col gap-1">
-        {children}
-      </ul>
-    </div>
-  );
-}
-
-/** The previous and the next show of one group, each with its lead. */
-function stepLinks(steps: MorePublicShows["place"], withPlace: boolean): ReactNode[] {
-  return [
-    steps.prev && <MoreLink key="prev" lead={MORE_SHOWS_WORDS.previous} show={steps.prev} withPlace={withPlace} />,
-    steps.next && <MoreLink key="next" lead={MORE_SHOWS_WORDS.next} show={steps.next} withPlace={withPlace} />,
-  ];
 }
 
 /**
- * More shows (HSA-568): the other shows on the same date, the previous and next show at the
- * place and by the band, then the other shows of the show's event. Each link names a show by its
- * date (and time) and place, never by a song count. The Verbose and Sources views pass no `more`:
- * they show the event's shows only. Nothing when there is no link.
+ * More shows (HSA-568, direction C, HSA-570): the other shows on the same date, each by its date
+ * (and time) and place, never by a song count; then two links, to the show's place page and band
+ * page, with how many shows each counts. The Verbose and Sources views show the event's other
+ * shows instead (`AlsoAt`). Nothing when there is no link.
  */
-export function MoreShows({
-  event,
-  year,
-  more = null,
-  placeName = null,
-  bandName = null,
-}: {
-  event: SameEvent | null;
-  year: number | null;
-  more?: MorePublicShows | null;
-  placeName?: string | null;
-  bandName?: string | null;
-}) {
-  const groups = more
-    ? [
-        <MoreGroup key="date" title={MORE_SHOWS_WORDS.sameDate}>
-          {more.sameDate.map((show) => (
-            <MoreLink key={show.slug} show={show} withPlace />
-          ))}
-        </MoreGroup>,
-        placeName ? (
-          <MoreGroup key="place" title={MORE_SHOWS_WORDS.atPlace(placeName)}>
-            {stepLinks(more.place, false)}
-          </MoreGroup>
-        ) : null,
-        bandName ? (
-          <MoreGroup key="band" title={MORE_SHOWS_WORDS.byBand(bandName)}>
-            {stepLinks(more.band, true)}
-          </MoreGroup>
-        ) : null,
-      ]
-    : [];
-  const hasLinks = more !== null && (more.sameDate.length > 0 || (placeName && (more.place.prev || more.place.next)) || (bandName && (more.band.prev || more.band.next)));
-  if (!hasLinks && !hasOtherEventShows(event)) return null;
+export function MoreShows({ show, more }: { show: PublicShow; more: MorePublicShows | null }) {
+  if (!more) return null;
+  const venue = show.placeLine[0];
+  const placeHref = venue ? publicHref("Place", venue.slug) : null;
+  const bandHref = show.band ? publicHref("Band", show.band.slug) : null;
+  const counts = [
+    venue && placeHref && more.placeShows ? { href: placeHref, text: MORE_SHOWS_WORDS.atPlace(more.placeShows, venue.name) } : null,
+    show.band && bandHref && more.bandShows ? { href: bandHref, text: MORE_SHOWS_WORDS.byBand(more.bandShows, show.band.name) } : null,
+  ].filter((link): link is { href: string; text: string } => link !== null);
+  if (more.sameDate.length === 0 && counts.length === 0) return null;
   return (
     <ShowPart id="more-shows" title={SHOW_SECTION_TITLES.moreShows} card={false}>
-      <div className="flex flex-col gap-3">
-        {groups}
-        <AlsoAt event={event} year={year} />
+      <div className="flex flex-col gap-2.5">
+        {more.sameDate.map((other) => (
+          <p key={other.slug}>
+            <span className="block text-small font-semibold text-body">{MORE_SHOWS_WORDS.sameDate}</span>
+            <LinkOrText href={publicHref("Show", other.slug)} text={other.date} />
+            {other.place && <span className="block text-body">{other.place}</span>}
+          </p>
+        ))}
+        {counts.length > 0 && (
+          <ul role="list" className="flex flex-col">
+            {counts.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className={SMALL_LINK}>
+                  {link.text}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </ShowPart>
   );
@@ -176,35 +142,15 @@ export function Journal({ entries }: { entries: JournalEntry[] }) {
 }
 
 /**
- * The setlist's place on a show with no setlist (HSA-567): one sentence, said once, then links to
- * the shows near it: the previous and next show, the shows of its year and of its venue. A show that
- * did not take place (the header says its status) gets the links only: the sentence would suggest
- * that it took place.
+ * The setlist's place on a show with no setlist (HSA-567): one sentence, said once. The header's
+ * pills link to the shows next to it (HSA-570). A show that did not take place says nothing here:
+ * its header says its status, and the sentence would suggest that it took place.
  */
-export function NoSetlist({ show, prev, next }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null }) {
-  const venue = show.placeLine.find((part) => part.slug);
-  const links = [
-    prev ? { key: "prev", href: publicHref("Show", prev.slug), text: `‹ ${prev.label}` } : null,
-    next ? { key: "next", href: publicHref("Show", next.slug), text: `${next.label} ›` } : null,
-    show.date.dateYear !== null ? { key: "year", href: periodPath(yearPeriod(show.date.dateYear)), text: yearShowsLink(show.date.dateYear) } : null,
-    venue ? { key: "place", href: publicHref("Place", venue.slug), text: placeShowsLink(venue.name) } : null,
-  ].filter((link): link is { key: string; href: string; text: string } => link !== null && Boolean(link.href));
+export function NoSetlist({ show }: { show: PublicShow }) {
+  if (show.statusWords) return null;
   return (
-    <div className="flex flex-col gap-2" data-no-setlist>
-      {!show.statusWords && <p className="text-body">{NO_SETLIST_LINE}</p>}
-      {links.length > 0 && (
-        <p className="text-small text-body">
-          {NEARBY_LEAD}{" "}
-          {links.map((link, i) => (
-            <span key={link.key}>
-              {i > 0 && " · "}
-              <Link href={link.href} className={SMALL_LINK}>
-                {link.text}
-              </Link>
-            </span>
-          ))}
-        </p>
-      )}
-    </div>
+    <p className="text-setlist-phone text-body sm:text-setlist" data-no-setlist>
+      {NO_SETLIST_LINE}
+    </p>
   );
 }

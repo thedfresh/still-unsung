@@ -6,8 +6,8 @@ import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { addShow, entity } from "../support/show-builder";
 
-// More shows of the Complete view (HSA-568): the other shows on the same date, and the previous
-// and next show at the place and by the band, in the one show order. Invented data only.
+// More shows of the Complete view (HSA-568, HSA-570): the other shows on the same date, and the
+// counted shows at the show's place and by its band. Invented data only.
 
 const db = getPrisma();
 const ids = { main: 0, sameDate: 0, hidden: 0, placeBefore: 0, placeAfter: 0, bandBefore: 0, bandAfter: 0, yearOnly: 0, otherYearOnly: 0 };
@@ -46,26 +46,26 @@ afterAll(async () => {
 });
 
 describe("moreShowIds", () => {
-  it("finds the other visible shows of the date, and the steps at the place and by the band", async () => {
-    expect(await moreShowIds(ids.main, db)).toEqual({
-      sameDate: [ids.sameDate],
-      place: { previous: ids.placeBefore, next: ids.placeAfter },
-      band: { previous: ids.bandBefore, next: ids.bandAfter },
-    });
+  it("finds the other visible shows of the date, and the show's place and band", async () => {
+    const more = await moreShowIds(ids.main, db);
+    expect(more?.sameDate).toEqual([ids.sameDate]);
+    expect(more?.placeId).not.toBeNull();
+    expect(more?.bandId).not.toBeNull();
   });
 
-  it("gives no same-date shows to a show with only a year, and no steps with no place or band", async () => {
-    expect(await moreShowIds(ids.yearOnly, db)).toEqual({ sameDate: [], place: { previous: null, next: null }, band: { previous: null, next: null } });
+  it("gives no same-date shows to a show with only a year, and nothing for a hidden show", async () => {
+    expect(await moreShowIds(ids.yearOnly, db)).toEqual({ sameDate: [], placeId: null, bandId: null });
     expect(await moreShowIds(ids.hidden, db)).toBeNull();
   });
 });
 
 describe("getMorePublicShows", () => {
-  it("names each linked show by its date and place, with no song count", async () => {
+  it("names each same-date show by its date and place, and counts the public shows at the place and by the band", async () => {
     const more = await getMorePublicShows(ids.main, db);
     expect(more?.sameDate.map((one) => one.slug)).toEqual(["1980-03-01-late"]);
-    expect(more?.place.next?.label).toContain("Invented Hall");
-    expect(more?.band.prev?.slug).toBe("1980-02-01-band");
+    // The hall: before, main, after (the hidden show does not count). The band: before, main, after.
+    expect(more?.placeShows).toBe(3);
+    expect(more?.bandShows).toBe(3);
     expect(JSON.stringify(more)).not.toMatch(/song/i);
   });
 });

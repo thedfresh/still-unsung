@@ -79,11 +79,11 @@ export function talkLead(before: string | null, after: string | null, setLabel: 
 
 /** The small headings of More shows (HSA-568): the other shows of the date, of the place and of the band. */
 export const MORE_SHOWS_WORDS = {
-  sameDate: "The same date",
-  atPlace: (place: string) => `At ${place}`,
-  byBand: (band: string) => `By ${band}`,
-  previous: "Previous",
-  next: "Next",
+  sameDate: "Same date",
+  /** "1 show at Lyric Theatre", "12 shows at Keystone". */
+  atPlace: (count: number, place: string) => `${count} ${count === 1 ? "show" : "shows"} at ${place}`,
+  /** "All 557 Robert Hunter shows". */
+  byBand: (count: number, band: string) => `All ${count} ${band} ${count === 1 ? "show" : "shows"}`,
 } as const;
 
 /**
@@ -91,19 +91,6 @@ export const MORE_SHOWS_WORDS = {
  * shows near it (`NEARBY_LEAD`).
  */
 export const NO_SETLIST_LINE = "No setlist is known for this show.";
-
-/** The lead of the links after `NO_SETLIST_LINE`. */
-export const NEARBY_LEAD = "Shows near it:";
-
-/** The link to the shows of a year: "Shows in 1978". */
-export function yearShowsLink(year: number): string {
-  return `Shows in ${year}`;
-}
-
-/** The link to a place's page, which lists its shows: "Shows at Test Hall". */
-export function placeShowsLink(name: string): string {
-  return `Shows at ${name}`;
-}
 
 /** The Sources and credits card's link to the Sources view. */
 export const SOURCES_VIEW_LINK = "Where each fact comes from";
@@ -338,8 +325,11 @@ export function stoppedNote(portion: string | null): string {
   return `Stopped before the end${portionTail(portion)}`;
 }
 
-/** The mark on a Complete setlist line where the recording is cut at a song's start or end (HSA-569). */
-export const TAPE_CUT_MARK = "tape cut";
+/** The mark on a Complete setlist line where the recording is cut at a song's start or end (HSA-569; "//", user, 2026-12-17). */
+export const TAPE_CUT_MARK = "//";
+
+/** The heading of the Complete view's numbered song notes, under the sets (direction C, HSA-570). */
+export const SONG_NOTES_TITLE = "Notes";
 
 /** What the tape cut mark means: its hover text, and what a screen reader hears. */
 export const TAPE_CUT_MEANING = "The recording is cut here: songs may be missing.";

@@ -116,16 +116,24 @@
   /* The column of a record page under its band hero (round 3's 1200 px). */
   --container-page: 75rem;
 
-  /* The ISO date in a show's heading (round 3: 56 px; 40 px on a phone). */
-  --text-hero: 3.5rem;
-  --text-hero--line-height: 1.05;
-  --text-hero-phone: 2.5rem;
-  --text-hero-phone--line-height: 1.05;
+  /* The date in a show's heading (direction C, HSA-570: 34 px; 28 px on a phone). */
+  --text-hero: 2.125rem;
+  --text-hero--line-height: 1.15;
+  --text-hero-phone: 1.75rem;
+  --text-hero-phone--line-height: 1.15;
+  /* The show page's section headings, in the serif (direction C: 19 px). */
+  --text-show-heading: 1.1875rem;
+  --text-show-heading--line-height: 1.25;
+  /* The show page's text (direction C: 15 px; its small labels 13 px). */
+  --text-show: 0.9375rem;
+  --text-show--line-height: 1.55;
+  --text-show-small: 0.8125rem;
+  --text-show-small--line-height: 1.25rem;
 
-  /* The songs of the Complete setlist, the page's hero (round 3: 19 px; 18 px on a phone). */
-  --text-setlist: 1.1875rem;
+  /* The songs of the Complete setlist, the page's hero (direction C: 17 px; 16 px on a phone). */
+  --text-setlist: 1.0625rem;
   --text-setlist--line-height: 1.8;
-  --text-setlist-phone: 1.125rem;
+  --text-setlist-phone: 1rem;
   --text-setlist-phone--line-height: 1.75;
 
   /* The homepage's welcome sentence, in the serif (round 3: 21 px; 18.5 px on a phone, HSA-390). */
@@ -231,6 +239,13 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* The show page's Complete view (direction C, HSA-570) has one small size, 13 px: its small text
+   and labels use it in place of the site's 14 px. */
+[data-show-view="complete"] {
+  --text-small: var(--text-show-small);
+  --text-small--line-height: var(--text-show-small--line-height);
 }
 
 

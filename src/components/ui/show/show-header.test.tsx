@@ -48,7 +48,7 @@ describe("ShowHeader identity", () => {
   });
 
   it("says the status of a show that did not take place", () => {
-    expect(draw({ statusWords: "Canceled" }).querySelector("[data-show-status]")?.textContent).toBe("Status: Canceled");
+    expect(draw({ statusWords: "Canceled" }).querySelector("[data-show-status]")?.textContent).toBe("Canceled");
     expect(draw().querySelector("[data-show-status]")).toBeNull();
   });
 

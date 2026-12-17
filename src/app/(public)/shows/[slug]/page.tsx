@@ -8,7 +8,7 @@ import { ShowNeighbours } from "@/components/ui/show/show-neighbours";
 import { sameEvent } from "@/lib/data/shows/same-event";
 import { PublicText } from "@/components/ui/public-text";
 import { CompleteView } from "@/components/ui/show/complete-view";
-import { AboutFacts, MoreShows } from "@/components/ui/show/complete-sections";
+import { AboutFacts, EventShows } from "@/components/ui/show/complete-sections";
 import { VerboseView } from "@/components/ui/show/verbose-view";
 import { SourcesView } from "@/components/ui/show/sources-view";
 import { getAdjacentPublicShows, getMorePublicShows, getPublicShow } from "@/lib/data/public/show";
@@ -106,22 +106,23 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const url = `${origin}${showViewHref(show.slug, DEFAULT_SHOW_VIEW)}`;
 
   return (
-    <article className={`${bandThemeClass(show.band)} w-full bg-paper`}>
+    <article data-show-view={view} className={`${bandThemeClass(show.band)} w-full bg-paper${complete ? " text-show" : ""}`}>
       <ShowJsonLd show={show} url={url} origin={origin} view={view} />
       <ShowHeader show={show} prev={prev} next={next} view={view} />
       <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
         {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
         {!complete && <AboutFacts show={show} />}
         {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
-        {!complete && <MoreShows event={event} year={show.date.dateYear} />}
+        {!complete && <EventShows event={event} year={show.date.dateYear} />}
         {sources && rows ? (
           <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} />
         ) : rows ? (
           <VerboseView show={show} sets={rows} />
         ) : (
-          <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} prev={prev} next={next} event={event} more={more} />
+          <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} />
         )}
-        <ShowNeighbours prev={prev} next={next} where="bottom" />
+        {/* The Complete view's header pills are its only previous and next links (direction C, HSA-570). */}
+        {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
       </div>
       <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} />
     </article>
