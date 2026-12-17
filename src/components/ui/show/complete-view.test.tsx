@@ -9,11 +9,9 @@ import { CompleteView } from "./complete-view";
 
 afterEach(cleanup);
 
-const prev = { slug: "p", label: "1980-01-01, Test Barn", date: "1980-01-01", place: "Test Barn" };
-
 const draw = (over: Partial<PublicShow> = {}, extra: { stats?: ShowStatLines; more?: MorePublicShows | null } = {}) => {
   const data = show(over);
-  return render(<CompleteView show={data} setlist={buildShowSetlist(data.sets)} stats={extra.stats ?? []} prev={prev} next={null} event={null} more={extra.more ?? null} />)
+  return render(<CompleteView show={data} setlist={buildShowSetlist(data.sets)} stats={extra.stats ?? []} more={extra.more ?? null} />)
     .container;
 };
 
@@ -21,10 +19,10 @@ const member = (name: string, over: Partial<PublicLineupLine> = {}): PublicLineu
 
 // HSA-567 rework: a show with no segment in any set has no setlist, the same as a show with no set.
 describe("CompleteView with no setlist", () => {
-  it("says once that no setlist is known, with nearby links, when the show has no set", () => {
+  it("says once that no setlist is known, with no nearby links (the header has them), when the show has no set", () => {
     const page = draw();
     expect(page.querySelector("[data-no-setlist]")?.textContent).toContain(NO_SETLIST_LINE);
-    expect(page.querySelector("[data-no-setlist] a")?.getAttribute("href")).toBe("/shows/p");
+    expect(page.querySelector("[data-no-setlist] a")).toBeNull();
   });
 
   it("treats sets with no segment as no setlist: no per-set 'no songs' line", () => {
@@ -39,11 +37,10 @@ describe("CompleteView with no setlist", () => {
     expect(page.textContent).toContain("Invented Song");
   });
 
-  it("leaves out the sentence for a show that did not take place, and keeps the nearby links", () => {
+  it("says nothing in the setlist's place for a show that did not take place: the header says its status", () => {
     const page = draw({ statusWords: "Canceled" });
-    const part = page.querySelector("[data-no-setlist]");
-    expect(part?.textContent).not.toContain(NO_SETLIST_LINE);
-    expect(part?.querySelector("a")?.getAttribute("href")).toBe("/shows/p");
+    expect(page.querySelector("[data-no-setlist]")).toBeNull();
+    expect(page.textContent).not.toContain(NO_SETLIST_LINE);
   });
 });
 
@@ -96,20 +93,22 @@ describe("CompleteView sections", () => {
     expect(section?.textContent).toContain(KNOWN_COUNT_NOTE);
   });
 
-  it("links More shows by date, place and band, with no song counts; no journal section with no entries", () => {
+  it("lists More shows: the same date, then the place's and the band's show counts; no song counts; no journal section with no entries", () => {
     const other = { slug: "o", label: "1980-11-14 (Late), Test Hall", date: "1980-11-14 (Late)", place: "Test Hall" };
-    const more: MorePublicShows = { sameDate: [other], place: { prev, next: null }, band: { prev: null, next: other } };
-    const page = draw({ band: { name: "Invented Band", slug: "invented-band", isHunterBand: true } }, { more });
+    const more: MorePublicShows = { sameDate: [other], placeShows: 1, bandShows: 557 };
+    const page = draw(
+      { band: { name: "Invented Band", slug: "invented-band", isHunterBand: true }, placeLine: [{ name: "Test Barn", slug: "test-barn" }] },
+      { more },
+    );
     const section = page.querySelector('section[aria-labelledby="more-shows"]');
-    expect([...(section?.querySelectorAll("h3") ?? [])].map((h) => h.textContent)).toEqual(["The same date", "At Test Hall", "By Invented Band"]);
-    expect(section?.textContent).toContain("Previous: 1980-01-01");
-    expect(section?.textContent).toContain("Next: 1980-11-14 (Late), Test Hall");
+    expect(section?.textContent).toContain("Same date1980-11-14 (Late)Test Hall");
+    expect([...(section?.querySelectorAll("li a") ?? [])].map((a) => a.textContent)).toEqual(["1 show at Test Barn", "All 557 Invented Band shows"]);
     expect(section?.textContent).not.toMatch(/\bsongs?\b/);
     expect(page.querySelector('section[aria-labelledby="journal"]')).toBeNull();
   });
 
   it("shows no More shows section when there is no link", () => {
-    const page = draw({}, { more: { sameDate: [], place: { prev: null, next: null }, band: { prev: null, next: null } } });
+    const page = draw({}, { more: { sameDate: [], placeShows: null, bandShows: null } });
     expect(page.querySelector('section[aria-labelledby="more-shows"]')).toBeNull();
   });
 });
