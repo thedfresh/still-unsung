@@ -77,7 +77,9 @@ export function MoreShows({ event, year }: { event: SameEvent | null; year: numb
 
 /**
  * The setlist's place on a show with no setlist (HSA-567): one sentence, said once, then links to
- * the shows near it: the previous and next show, the shows of its year and of its venue.
+ * the shows near it: the previous and next show, the shows of its year and of its venue. A show that
+ * did not take place (the header says its status) gets the links only: the sentence would suggest
+ * that it took place.
  */
 export function NoSetlist({ show, prev, next }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null }) {
   const venue = show.placeLine.find((part) => part.slug);
@@ -89,7 +91,7 @@ export function NoSetlist({ show, prev, next }: { show: PublicShow; prev: Public
   ].filter((link): link is { key: string; href: string; text: string } => link !== null && Boolean(link.href));
   return (
     <div className="flex flex-col gap-2" data-no-setlist>
-      <p className="text-body">{NO_SETLIST_LINE}</p>
+      {!show.statusWords && <p className="text-body">{NO_SETLIST_LINE}</p>}
       {links.length > 0 && (
         <p className="text-small text-body">
           {NEARBY_LEAD}{" "}

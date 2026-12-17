@@ -3,7 +3,7 @@ import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import type { SameEvent } from "@/lib/data/shows/same-event";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
-import type { ShowSetlist } from "@/lib/shows/setlist";
+import { hasSetlist, type ShowSetlist } from "@/lib/shows/setlist";
 import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
@@ -81,7 +81,7 @@ export function CompleteView({
             <SectionHeading id="setlist" look="band">
               {SHOW_SECTION_TITLES.setlist}
             </SectionHeading>
-            {setlist.sets.length > 0 ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} prev={prev} next={next} />}
+            {hasSetlist(show.sets) ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} prev={prev} next={next} />}
           </section>
         </Slot>
         <Slot order="order-2">

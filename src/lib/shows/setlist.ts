@@ -255,6 +255,14 @@ function lineTitle(segment: PublicSegment, setSatOut: boolean): LineTitle {
   };
 }
 
+/**
+ * The show has a setlist: at least one set holds a public segment. A show whose sets are all empty
+ * has no setlist, the same as a show with no set (HSA-567).
+ */
+export function hasSetlist(sets: PublicSet[]): boolean {
+  return sets.some((set) => set.segments.length > 0);
+}
+
 /** The setlist of the Complete view and its stage talk, in show order. */
 export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
   const talk: StageTalkEntry[] = [];

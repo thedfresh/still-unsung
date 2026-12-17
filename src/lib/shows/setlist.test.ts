@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { hunterOut, set, song, talk, vocal } from "@/lib/shows/test-objects";
-import { buildShowSetlist, songNotes } from "./setlist";
+import { buildShowSetlist, hasSetlist, songNotes } from "./setlist";
+
+describe("hasSetlist", () => {
+  it("is false with no set, or with sets that hold no segment; true when any set holds one", () => {
+    expect(hasSetlist([])).toBe(false);
+    expect(hasSetlist([set([]), set([])])).toBe(false);
+    expect(hasSetlist([set([]), set([song(1, "A")])])).toBe(true);
+  });
+});
 
 describe("buildShowSetlist", () => {
 
