@@ -39,7 +39,7 @@ function Marks({ marks }: { marks: number[] }) {
 
 /** One title of a piece. The line holds titles only: the tune and a doubt are numbered notes (HSA-569). */
 function Title({ title }: { title: LineTitle }) {
-  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} />;
+  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain />;
 }
 
 /** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569). A screen reader hears what it means. */
