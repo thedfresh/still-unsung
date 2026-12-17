@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PublicCredit } from "@/lib/data/public/work-types";
 import {
   FINAL_LABEL,
-  FINAL_LIST_LABEL,
   FIRST_LABEL,
   ONLY_LABEL,
   PERFORMANCES_INTRO,
@@ -10,7 +9,6 @@ import {
   SETLIST_COUNT_NOTE,
   SONG_FACT_LABELS,
   SONG_LIST_WORDS,
-  comebackGapText,
   creditView,
   gapCellText,
   performanceNotes,
@@ -96,7 +94,6 @@ describe("the documented wording (HSA-442)", () => {
       only: "Only documented performance",
     });
     expect([FIRST_LABEL, FINAL_LABEL, ONLY_LABEL]).toEqual(["First documented performance", "Last documented performance", "Only documented performance"]);
-    expect(FINAL_LIST_LABEL).toBe("Last documented performances");
     expect(PERFORMANCES_INTRO).toContain("shows with a documented setlist since the last documented performance");
   });
 
@@ -105,7 +102,6 @@ describe("the documented wording (HSA-442)", () => {
     expect(playsText(1)).toBe("Documented in 1 setlist");
     expect(setlistsText(3)).toBe("3 documented setlists");
     expect(setlistsText(1)).toBe("1 documented setlist");
-    expect(comebackGapText(62)).toBe("after 62 documented setlists");
     expect(SETLIST_COUNT_NOTE).toContain("documented setlist");
     expect(Object.values(SONG_LIST_WORDS).every((words) => words.toLowerCase().includes("documented"))).toBe(true);
   });

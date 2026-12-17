@@ -1,6 +1,7 @@
 /**
- * The Performance notes of the Complete view (HSA-382): one entry per person who sang a song,
- * built from the same public rows as the setlist, never a second read.
+ * Who sang what, for the Complete view's On stage section (HSA-382, HSA-568): one entry per
+ * person who sang a song, built from the same public rows as the setlist, never a second read.
+ * On stage puts each entry's songs on the person's lineup line, so no person is listed twice.
  *
  * - Who sang comes from `singersOfItem`, the one decision the setlist's title colour reads too.
  *   Hunter never gets an entry: his songs are the plain titles.
@@ -67,8 +68,11 @@ interface Person {
   isHunter?: boolean;
 }
 
-/** One person, the same in a vocal entry and a lineup line: the slug, else the name. Null for no public name. */
-function keyOf(person: Person): string | null {
+/**
+ * One person, the same in a vocal entry and a lineup line: the slug, else the name. Null for no
+ * public name. On stage (HSA-568) matches a lineup line to its singer's entry by it.
+ */
+export function keyOf(person: Person): string | null {
   if (!person.name) return null;
   return person.personSlug ? `slug:${person.personSlug}` : `name:${person.name}`;
 }

@@ -360,6 +360,13 @@ export interface PublicShowSources {
 }
 
 /** The link to a neighbour in date order: its address, its short name and that name's two lines (`neighbourName`). */
+/** The links of the Complete view's More shows (HSA-568): the shows of `moreShowIds`, each named by its date (and time) and place. Never a song count. */
+export interface MorePublicShows {
+  sameDate: PublicShowLink[];
+  place: { prev: PublicShowLink | null; next: PublicShowLink | null };
+  band: { prev: PublicShowLink | null; next: PublicShowLink | null };
+}
+
 export interface PublicShowLink {
   slug: string;
   label: string;

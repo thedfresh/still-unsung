@@ -20,8 +20,8 @@ import { isShown, publicName, type Shown } from "@/lib/data/visibility";
 type PassageRow = { id: number; label: string; role: PublicPassage["role"]; entity: Shown["entity"] };
 type VersionRow = { id: number; name: string; displayName: string | null; entity: Shown["entity"] } | null;
 
-/** The counting facts of one counted song of a show: gap, debut, mark (only, first or final) and comeback. */
-export type PublicShowGap = Pick<ShowWorkStat, "gap" | "debut" | "mark" | "bustout">;
+/** The counting facts of one counted song of a show: gap, debut, mark (only, first or final), comeback, and the Complete view's counts. */
+export type PublicShowGap = Pick<ShowWorkStat, "gap" | "debut" | "mark" | "bustout" | "counts">;
 
 /**
  * The gap, debut, mark and comeback flag of each counted song of a show, by the id of the one
@@ -30,7 +30,7 @@ export type PublicShowGap = Pick<ShowWorkStat, "gap" | "debut" | "mark" | "busto
  */
 export async function getPublicShowGaps(showId: number, db: PrismaClient = getPrisma()): Promise<Map<number, PublicShowGap>> {
   const stats = await showStats(db, showId);
-  return new Map([...stats.values()].map((stat) => [stat.segmentId, { gap: stat.gap, debut: stat.debut, mark: stat.mark, bustout: stat.bustout }]));
+  return new Map([...stats.values()].map((stat) => [stat.segmentId, { gap: stat.gap, debut: stat.debut, mark: stat.mark, bustout: stat.bustout, counts: stat.counts }]));
 }
 
 /** The IDs of every public segment of the sets. */

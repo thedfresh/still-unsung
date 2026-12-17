@@ -6,6 +6,7 @@
 import { publicCertaintyWords } from "./dates";
 import { joinWords } from "./shows";
 import { instrumentsText } from "./people";
+import type { PlayCount } from "@/lib/counting";
 
 /** The plain headings of the show page's sections. */
 export const SHOW_SECTION_TITLES = {
@@ -13,9 +14,11 @@ export const SHOW_SECTION_TITLES = {
   about: "About this show",
   moreShows: "More shows",
   notes: "Show notes",
-  stats: "Statistics",
+  firstsAndLasts: "Firsts and lasts",
   stageTalk: "Stage talk",
   whoPlayed: "Who played",
+  onStage: "On stage",
+  journal: "Journal",
   recordings: "Recordings",
   sources: "Sources and credits",
   segments: "Every segment in order",
@@ -37,11 +40,51 @@ export const SEGMENT_COLUMNS = {
  */
 export const SETLIST_COUNT_NOTE = "Counts and gaps cover only shows with a documented setlist, not every show.";
 
-/** The Statistics card's label of the songs whose one play is at this show (a list: plural). */
-export const ONLY_LIST_LABEL = "Only documented performances";
+/** The note under the Complete view's Firsts and lasts: the counts say "known" (the user, 2026-12-16). */
+export const KNOWN_COUNT_NOTE = "Counts cover only shows with a known setlist.";
 
-/** The Statistics card's label of the songs whose last play is at this show (a list: plural). */
-export const FINAL_LIST_LABEL = "Last documented performances";
+/** An ordinal number in figures: "2nd", "3rd", "11th", "21st". */
+export function ordinalFigure(n: number): string {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const end = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${end}`;
+}
+
+/**
+ * One count of a play in Firsts and lasts (HSA-568), worded as "known": "first known performance",
+ * "2nd known performance", "first in 112 known setlists". The count is the counting module's.
+ */
+export function playCountText(count: PlayCount): string {
+  switch (count.kind) {
+    case "only":
+      return "only known performance";
+    case "first":
+      return "first known performance";
+    case "last":
+      return "last known performance";
+    case "number":
+      return `${ordinalFigure(count.number)} known performance`;
+    case "return":
+      return `first in ${count.gap} known setlists`;
+  }
+}
+
+/** The lead of a talk's entry in Stage talk (HSA-568): "Before Song A", "After Song A", or the set's name with no song beside it. */
+export function talkLead(before: string | null, after: string | null, setLabel: string): string {
+  // Talk often introduces the next song, so the next song names it first.
+  if (after !== null) return `Before ${after}`;
+  if (before !== null) return `After ${before}`;
+  return setLabel || "Main set";
+}
+
+/** The small headings of More shows (HSA-568): the other shows of the date, of the place and of the band. */
+export const MORE_SHOWS_WORDS = {
+  sameDate: "The same date",
+  atPlace: (place: string) => `At ${place}`,
+  byBand: (band: string) => `By ${band}`,
+  previous: "Previous",
+  next: "Next",
+} as const;
 
 /**
  * The one sentence of a show with no setlist (HSA-567). The page says it once, then links to the
@@ -67,6 +110,11 @@ export const SOURCES_VIEW_LINK = "Where each fact comes from";
 
 /** The short link to the Sources view, at the end of the Sources line. */
 export const FULL_SOURCES_LINK = "full sources ›";
+
+/** A recording's taper after its links: "taped by Jane Doe". */
+export function tapedByText(taper: string): string {
+  return `taped by ${taper}`;
+}
 
 /** What a screen reader hears after a link to another site. */
 export const OUTSIDE_LINK_NOTE = "(opens another site)";
@@ -100,34 +148,15 @@ export function quotedWords(text: string): string {
 /** The label of the songs that have their first counted play at this show, and are played again. */
 export const FIRST_LABEL = "First documented performance";
 
-/** The label of the songs that return after a gap of `BUSTOUT_GAP` shows or more. */
-export const COMEBACK_LABEL = "Comeback";
-
 /** The label of the songs whose one counted play is at this show: never "first" or "final". */
 export const ONLY_LABEL = "Only documented performance";
 
 /** The label of the songs that have their last counted play at this show, after earlier plays. */
 export const FINAL_LABEL = "Last documented performance";
 
-/** "(after 62 shows)" after the title of a comeback. */
-export function comebackGapText(gap: number): string {
-  return `after ${gap} documented ${gap === 1 ? "setlist" : "setlists"}`;
-}
-
 /** The mark of a note's set, when the show has more than one set: "Set 2:", "Encore:". A plain set is "Main set:" (HSA-554). */
 export function setNoteLead(setLabel: string): string {
   return `${setLabel || "Main set"}:`;
-}
-
-/**
- * The lead of one piece of stage talk, named by the songs next to it in its set: "Before A:",
- * "After A:" or "Between A and B:". A talk with no song beside it in its set names the set.
- */
-export function talkLead(before: string | null, after: string | null, setLabel: string): string {
-  if (before !== null && after !== null) return `Between ${before} and ${after}:`;
-  if (after !== null) return `Before ${after}:`;
-  if (before !== null) return `After ${before}:`;
-  return `${setLabel}:`;
 }
 
 /** The note after a talk's lead when it comes from an interview. */
@@ -161,13 +190,10 @@ export function usualLeadsFact(names: readonly (string | null)[]): [label: strin
   return [names.length === 1 ? "Usual singer" : "Usual lead vocals", names.map((name) => name ?? "not known").join(", ")];
 }
 
-/** The heading of the Complete view's cards of singers and guests. */
-export const PERFORMANCE_NOTES_TITLE = "Performance notes";
+/** The lead of the songs a person sang, on the person's line in On stage: "sang". */
+export const SANG_LABEL = "sang";
 
-/** The label of a Performance notes card: the songs a person sang. */
-export const SANG_LABEL = "Sang";
-
-/** The line under the Performance notes that explains the title colour. */
+/** The line under On stage that explains the title colour. */
 export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
 
 /** The words for a set whose label is empty (the plain set), where a sentence needs a name: "Set". */

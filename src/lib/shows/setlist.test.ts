@@ -62,14 +62,15 @@ describe("buildShowSetlist", () => {
 describe("stage talk lines", () => {
   const lines = (sets: Parameters<typeof buildShowSetlist>[0], words?: Map<number, string>) => buildShowSetlist(sets, words).talk.map((entry) => entry.lead);
 
-  it("names each talk by the songs next to it in its set", () => {
+  it("names each talk 'before' the next song in its set, else 'after' the song before it", () => {
     const sets = [set([talk("a"), song(1, "A"), talk("b"), song(2, "B"), talk("c")], { label: "Set 1" })];
-    expect(lines(sets)).toEqual(["Before A:", "Between A and B:", "After B:"]);
+    expect(lines(sets)).toEqual(["Before A", "Before B", "After B"]);
   });
 
   it("looks past another talk to the nearest song, and names the set when it holds no song", () => {
-    expect(lines([set([song(1, "A"), talk("x"), talk("y"), song(2, "B")])])).toEqual(["Between A and B:", "Between A and B:"]);
-    expect(lines([set([talk("only")], { label: "Interview" })])).toEqual(["Interview:"]);
+    expect(lines([set([song(1, "A"), talk("x"), talk("y"), song(2, "B")])])).toEqual(["Before B", "Before B"]);
+    expect(lines([set([talk("only")], { label: "Interview" })])).toEqual(["Interview"]);
+    expect(lines([set([talk("only")], { label: "" })])).toEqual(["Main set"]);
   });
 
   it("gives the public words, else the summary", () => {

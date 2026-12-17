@@ -47,7 +47,7 @@ export interface SetlistSet {
 export interface StageTalkEntry {
   number: number;
   id: number;
-  /** Where the talk fell, named by the songs beside it: "Before A:", "After A:", "Between A and B:". */
+  /** Where the talk fell, named by a song beside it (`talkLead`): "Before A", else "After A". */
   lead: string;
   /** The interview's title, for an interview segment, in words. */
   interview: string | null;

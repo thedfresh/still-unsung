@@ -1,49 +1,38 @@
 /**
- * The Stats section of the Show view (HSA-325, HSA-378): the songs whose play at this show is the
- * first, a comeback, the only or the final documented performance. The mark and the comeback flag
- * come from the counting module's `showStats` (`playMark`, `isBustout`); this file only groups the
- * setlist's rows by them. It never decides a mark. Pure: no database, no React.
+ * Firsts and lasts of the Complete view (HSA-568): the songs of the show with a count past the
+ * user's thresholds (2026-12-16), in setlist order. The counts come from the counting module
+ * (`playCounts`, through `showStats`); this file only lists the setlist's titles that have one. It
+ * never decides a count. Pure: no database, no React.
  */
-import type { PlayMark } from "@/lib/counting";
+import type { PlayCount, PlayMark } from "@/lib/counting";
 import type { SetlistSet } from "@/lib/shows/setlist";
 
 /** The facts of one counted song, by the id of its first counted segment (`getPublicShowGaps`). */
-export type SongFacts = { gap: number | null; mark: PlayMark; bustout: boolean };
+export type SongFacts = { gap: number | null; mark: PlayMark; bustout: boolean; counts: PlayCount[] };
 
 export interface StatSong {
   id: number;
   title: string;
   href: string | null;
+  /** The counts of this play, in the counting module's order: the place among the plays, then a return. Never empty. */
+  counts: PlayCount[];
 }
 
-export interface ShowStatLines {
-  /** The first play of a song played more than once. */
-  firsts: StatSong[];
-  /** The gap is the number of counted shows since the previous play; it is 50 or more. */
-  comebacks: (StatSong & { gap: number })[];
-  /** The one play of a song played once. */
-  onlys: StatSong[];
-  /** The last play of a song played more than once. It can also be a comeback. */
-  finals: StatSong[];
-}
+/** The songs of the show with a count, each once, in setlist order. */
+export type ShowStatLines = StatSong[];
 
-const LIST_OF: Record<Exclude<PlayMark, null>, "firsts" | "onlys" | "finals"> = { first: "firsts", only: "onlys", final: "finals" };
-
-/** The firsts, comebacks, onlys and finals of the show's songs, each in setlist order. */
+/** The songs with a count, in setlist order. A song with none is left out. */
 export function buildShowStats(sets: readonly SetlistSet[], facts: ReadonlyMap<number, SongFacts>): ShowStatLines {
-  const out: ShowStatLines = { firsts: [], comebacks: [], onlys: [], finals: [] };
   // Each title of the line is a song's segment; a fragment or talk has no title there.
-  for (const item of sets.flatMap((set) => set.line.flatMap((entry) => entry.titles))) {
-    const fact = facts.get(item.id);
-    if (!fact) continue;
-    const song = { id: item.id, title: item.title, href: item.href };
-    if (fact.mark) out[LIST_OF[fact.mark]].push(song);
-    if (fact.bustout && fact.gap !== null) out.comebacks.push({ ...song, gap: fact.gap });
-  }
-  return out;
+  return sets
+    .flatMap((set) => set.line.flatMap((entry) => entry.titles))
+    .flatMap((item) => {
+      const counts = facts.get(item.id)?.counts ?? [];
+      return counts.length > 0 ? [{ id: item.id, title: item.title, href: item.href, counts }] : [];
+    });
 }
 
-/** Has the show anything to put in the Stats section? */
+/** Has the show anything to put in Firsts and lasts? */
 export function hasShowStats(stats: ShowStatLines): boolean {
-  return stats.firsts.length + stats.comebacks.length + stats.onlys.length + stats.finals.length > 0;
+  return stats.length > 0;
 }
