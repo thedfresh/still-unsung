@@ -16,7 +16,7 @@ import { SourceMarks } from "./source-marks";
 
 /**
  * Stage talk (Complete view, HSA-568): its own section, apart from the setlist line. Each talk is
- * a quote in the sans, with a band-coloured rule on its left, under a plain label that ties it to
+ * a quote in the page's body text (direction C, HSA-571), under a small grey label that ties it to
  * its song: "Before A", else "After A" (`talkLead`); then the interview in italics. A talk shows
  * its words as heard when they are public, in curly quotes, else its summary, always in full (no
  * "read all" control). Both go through the shared text renderer, so a link in them is a link.
@@ -28,9 +28,9 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
       <SectionHeading id="stage-talk" look="band">
         {SHOW_SECTION_TITLES.stageTalk}
       </SectionHeading>
-      <ol role="list" className="flex flex-col gap-5">
+      <ol role="list" className="flex flex-col gap-3.5">
         {entries.map((entry) => (
-          <li key={entry.id} id={`talk-${entry.number}`} className="border-l-3 border-band-bar py-0.5 pl-4">
+          <li key={entry.id} id={`talk-${entry.number}`}>
             <p className="text-small font-semibold text-body">
               {entry.lead}
               {entry.interview && (
@@ -41,7 +41,7 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
               )}
             </p>
             {entry.text && (
-              <blockquote className={`mt-1.5 text-lead text-ink ${entry.isWords ? "whitespace-pre-line" : ""}`.trim()}>
+              <blockquote className={`max-w-[66ch] text-body ${entry.isWords ? "whitespace-pre-line" : ""}`.trim()}>
                 <PublicText source={entry.isWords ? quotedWords(entry.text) : entry.text} />
               </blockquote>
             )}
