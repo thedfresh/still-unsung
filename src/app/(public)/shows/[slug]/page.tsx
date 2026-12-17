@@ -11,7 +11,7 @@ import { CompleteView } from "@/components/ui/show/complete-view";
 import { AboutFacts, MoreShows } from "@/components/ui/show/complete-sections";
 import { VerboseView } from "@/components/ui/show/verbose-view";
 import { SourcesView } from "@/components/ui/show/sources-view";
-import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
+import { getAdjacentPublicShows, getMorePublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
@@ -82,15 +82,17 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const asked = showViewOf((await searchParams).view);
   const view: ShowView = asked === "sources" && !(await mayViewSources()) ? DEFAULT_SHOW_VIEW : asked;
   const complete = view === "complete";
-  const [{ prev, next }, event, requestHeaders, details, gaps, evidence, talkWords] = await Promise.all([
+  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, talkWords] = await Promise.all([
     getAdjacentPublicShows(show.id),
+    // Only the Complete view has More shows' date, place and band links (HSA-568).
+    complete ? getMorePublicShows(show.id) : null,
     // The other shows of the event, from the show index (no query of its own).
     sameEvent(show.id),
     headers(),
     // Only the Verbose and Sources views read the passages, changes and references.
     complete ? null : getPublicSegmentDetails(show.sets),
-    // The gap, debut and comeback flag of each counted song, from the counting module: the Verbose
-    // line and the Complete view's Statistics section.
+    // The gap, debut and counts of each counted song, from the counting module: the Verbose
+    // line and the Complete view's Firsts and lasts.
     getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
@@ -117,7 +119,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
         ) : rows ? (
           <VerboseView show={show} sets={rows} />
         ) : (
-          <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} prev={prev} next={next} event={event} />
+          <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} prev={prev} next={next} event={event} more={more} />
         )}
         <ShowNeighbours prev={prev} next={next} where="bottom" />
       </div>

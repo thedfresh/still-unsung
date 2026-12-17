@@ -18,7 +18,7 @@ import { addSegment, addSet, addShow, entity, row, songWorkKind } from "../suppo
 const db = getPrisma();
 let fixture: AgreementFixture;
 let soundcheckSegment: number;
-// The comeback rows: 49 filler shows, then the song (gap 49), then the other work (gap 50).
+// The comeback rows: BUSTOUT_GAP - 1 filler shows, then the song (gap 99), then the other work (gap 100).
 let comeback: { song: number; later: number };
 // A work played once, in the `comeback.later` show.
 let once: number;
@@ -36,12 +36,13 @@ beforeAll(async () => {
   // Counted shows after the last show of the fixture, so the gaps are exact: between the last play
   // of "later" (the afterGap show) and the play below lie 49 filler shows and the show of the song.
   const main = await row("set_types", ["name", "displayName", "includeInStats"], [`main ${fixture.tag}`, "Main", true], false);
-  const make = async (slug: string, year: number, workId: number) => {
-    const id = await addShow({ slug: `${slug}-${fixture.tag}`, year });
+  const make = async (slug: string, year: number, workId: number, month?: number) => {
+    const id = await addShow({ slug: `${slug}-${fixture.tag}`, year, month });
     await addSegment(await addSet(id, main), "0001", { workId });
     return id;
   };
-  for (let i = 0; i < BUSTOUT_GAP - 1; i += 1) await make(`filler-${i}`, 1980 + i, fixture.works.other);
+  // Twelve filler shows a year from 1980, so they all fall before the comeback shows of 2030.
+  for (let i = 0; i < BUSTOUT_GAP - 1; i += 1) await make(`filler-${i}`, 1980 + Math.floor(i / 12), fixture.works.other, (i % 12) + 1);
   comeback = { song: await make("comeback-song", 2030, fixture.works.song), later: await make("comeback-later", 2031, fixture.works.later) };
 
   // A song played once: in the last show, after "later" (its final play and a comeback).
@@ -72,7 +73,7 @@ describe("showStats", () => {
 
   it("gives a counted song its gap on its first segment, and a debut as a debut", async () => {
     const early = (await showStats(db, fixture.shows.early)).get(fixture.works.song);
-    expect(early).toEqual({ segmentId: fixture.segments.earlyFirst, gap: 0, debut: false, mark: null, bustout: false });
+    expect(early).toEqual({ segmentId: fixture.segments.earlyFirst, gap: 0, debut: false, mark: null, bustout: false, counts: expect.any(Array) });
     const first = (await showStats(db, fixture.shows.yearOnly)).get(fixture.works.song);
     expect(first).toMatchObject({ gap: null, debut: true });
     const last = await showStats(db, fixture.shows.afterGap);
@@ -103,7 +104,7 @@ describe("showStats", () => {
   it("gives the page the same stats, keyed by segment, and the words of the Details line", async () => {
     const gaps = await getPublicShowGaps(fixture.shows.afterGap, db);
     const stat = (await showStats(db, fixture.shows.afterGap)).get(fixture.works.song)!;
-    expect(gaps.get(stat.segmentId)).toEqual({ gap: 3, debut: false, mark: null, bustout: false });
+    expect(gaps.get(stat.segmentId)).toEqual({ gap: 3, debut: false, mark: null, bustout: false, counts: stat.counts });
     expect(gapLine({ gap: 3, debut: false, mark: null })).toBe("3");
     expect(gapLine({ gap: 3, debut: false, mark: "final" })).toBe("3");
     expect(gapLine({ gap: 0, debut: false, mark: null })).toBe("0");
@@ -112,26 +113,32 @@ describe("showStats", () => {
     expect(gapLine({ gap: null, debut: false, mark: null })).toBeNull();
   });
 
-  it("marks each play only, first or final, and the Stats lists group them: a once-played song is in onlys only", async () => {
-    // The once-played song is only; "later" ends here, after a gap of 50: final and a comeback.
+  it("marks each play only, first or final, and Firsts and lasts lists the counts: a once-played song is only", async () => {
+    // The once-played song is only; "later" ends here, after a gap of BUSTOUT_GAP: final and a comeback.
     const last = await showStats(db, comeback.later);
-    expect(last.get(once)).toMatchObject({ debut: true, mark: "only", bustout: false });
+    expect(last.get(once)).toMatchObject({ debut: true, mark: "only", bustout: false, counts: [{ kind: "only" }] });
     expect(last.get(fixture.works.later)).toMatchObject({ mark: "final", bustout: true });
     expect((await showStats(db, fixture.shows.afterGap)).get(fixture.works.later)).toMatchObject({ mark: "first" });
     expect((await showStats(db, comeback.song)).get(fixture.works.song)).toMatchObject({ mark: "final", bustout: false });
     expect((await showStats(db, fixture.shows.early)).get(fixture.works.song)?.mark).toBeNull();
 
-    // The Show view's lists, through the page's own reads: they group, they never decide.
+    // The Complete view's list, through the page's own reads: it lists, it never decides.
     const show = (await getPublicShow(`comeback-later-${fixture.tag}`, db))!;
     const stats = buildShowStats(buildShowSetlist(show.sets).sets, await getPublicShowGaps(show.id, db));
-    const titles = (songs: { title: string }[]) => songs.map((song) => song.title);
-    expect(titles(stats.onlys)).toEqual([`Once Song ${fixture.tag}`]);
-    expect(titles(stats.firsts)).toEqual([]);
-    expect(titles(stats.finals)).toEqual([`Agreement Later ${fixture.tag}`]);
-    expect(titles(stats.comebacks)).toEqual([`Agreement Later ${fixture.tag}`]);
+    const lines = Object.fromEntries(stats.map((song) => [song.title, song.counts]));
+    expect(lines[`Once Song ${fixture.tag}`]).toEqual([{ kind: "only" }]);
+    expect(lines[`Agreement Later ${fixture.tag}`]).toEqual([{ kind: "last" }, { kind: "return", gap: BUSTOUT_GAP }]);
   });
 
-  it("marks a song played twice at one show only, in onlys, with the gap line on the first segment alone", async () => {
+  it("counts a play by its place among the song's plays: the first of two is first, with no return", async () => {
+    // "later" is played twice: at the afterGap show, then at comeback.later.
+    expect(await workPlays(db, fixture.works.later)).toHaveLength(2);
+    expect((await showStats(db, fixture.shows.afterGap)).get(fixture.works.later)?.counts).toEqual([{ kind: "first" }]);
+    // An ordinary play of a song played at many shows has no count.
+    expect((await showStats(db, fixture.shows.early)).get(fixture.works.song)?.counts).toEqual([]);
+  });
+
+  it("marks a song played twice at one show only, with the gap line on the first segment alone", async () => {
     const stat = (await showStats(db, twice.show)).get(twice.work);
     expect(stat).toMatchObject({ segmentId: twice.segments[0], debut: true, mark: "only", bustout: false });
     const show = (await getPublicShow(`twice-show-${fixture.tag}`, db))!;
@@ -139,9 +146,7 @@ describe("showStats", () => {
     expect([...gaps.keys()]).toContain(twice.segments[0]);
     expect(gaps.has(twice.segments[1])).toBe(false);
     const stats = buildShowStats(buildShowSetlist(show.sets).sets, gaps);
-    expect(stats.onlys.map((song) => song.title)).toEqual([`Twice Song ${fixture.tag}`]);
-    expect(stats.firsts).toEqual([]);
-    expect(stats.finals).toEqual([]);
+    expect(stats.map((song) => [song.title, song.counts])).toEqual([[`Twice Song ${fixture.tag}`, [{ kind: "only" }]]]);
     const rows = buildDetailsRows(show.sets, await getPublicSegmentDetails(show.sets, db), gaps).flatMap((set) => set.rows);
     expect(rows.map((one) => one.gap)).toEqual([ONLY_LABEL, null]);
   });
@@ -151,6 +156,6 @@ describe("showStats", () => {
     const details = await getPublicSegmentDetails(show.sets, db);
     const rows = buildDetailsRows(show.sets, details, await getPublicShowGaps(show.id, db)).flatMap((set) => set.rows);
     expect(rows.find((one) => one.title === `Once Song ${fixture.tag}`)?.gap).toBe("Only documented performance");
-    expect(rows.find((one) => one.title === `Agreement Later ${fixture.tag}`)?.gap).toBe("50");
+    expect(rows.find((one) => one.title === `Agreement Later ${fixture.tag}`)?.gap).toBe(String(BUSTOUT_GAP));
   });
 });

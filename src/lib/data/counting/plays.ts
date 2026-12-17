@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Certainty, Prisma, PrismaClient } from "@/generated/prisma/client";
-import { isBustout, longestGap, markPlays, type LongestGap, type PlayMark } from "@/lib/counting";
+import { isBustout, longestGap, markPlays, playCounts, type LongestGap, type PlayCount, type PlayMark } from "@/lib/counting";
 import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
@@ -182,6 +182,8 @@ export interface ShowWorkStat {
   mark: PlayMark;
   /** A comeback: the gap is `BUSTOUT_GAP` shows or more (HSA-325). */
   bustout: boolean;
+  /** The counts the Complete view shows for this play, past the user's thresholds (`playCounts`, HSA-568). */
+  counts: PlayCount[];
 }
 
 /**
@@ -198,8 +200,13 @@ export async function showStats(db: PrismaClient, showId: number): Promise<Map<n
   const out = new Map<number, ShowWorkStat>();
   if (workIds.length === 0) return out;
   for (const [workId, { plays }] of await readWorks(db, workIds, {})) {
-    const play = plays.find((one) => one.showId === showId);
-    if (play) out.set(workId, { segmentId: play.segmentId, gap: play.gap, debut: play.debut, mark: play.mark, bustout: isBustout(play.gap) });
+    // Without the heard rows, every row is a counted play: its place in the list is its number.
+    const at = plays.findIndex((one) => one.showId === showId);
+    const play = plays[at];
+    if (play) {
+      const counts = playCounts({ number: at + 1, plays: plays.length, gap: play.gap });
+      out.set(workId, { segmentId: play.segmentId, gap: play.gap, debut: play.debut, mark: play.mark, bustout: isBustout(play.gap), counts });
+    }
   }
   return out;
 }

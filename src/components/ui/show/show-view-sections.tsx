@@ -3,16 +3,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TITLE_LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import {
-  COMEBACK_LABEL,
-  FINAL_LIST_LABEL,
-  FIRST_LABEL,
-  ONLY_LIST_LABEL,
-  SETLIST_COUNT_NOTE,
-  SHOW_SECTION_TITLES,
-  comebackGapText,
-  setNoteLead,
-} from "@/lib/data/wording";
+import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, playCountText, setNoteLead } from "@/lib/data/wording";
 import type { SetlistSet } from "@/lib/shows/setlist";
 import { hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
 import { ShowPart } from "./show-sections";
@@ -69,41 +60,25 @@ function SongLink({ song }: { song: StatSong }) {
   );
 }
 
-/** One list of the Statistics card: a label, then its songs, comma-separated. Nothing when there are none. */
-function StatLine<T extends StatSong>({ label, songs, suffix, separator = ", " }: { label: string; songs: T[]; suffix?: (song: T) => string; separator?: string }) {
-  if (songs.length === 0) return null;
-  return (
-    <div>
-      <dt className="text-small font-semibold text-ink">{label}</dt>
-      <dd className="mt-1 text-body">
-        {songs.map((song, i) => (
-          <span key={song.id}>
-            {i > 0 && separator}
-            <SongLink song={song} />
-            {suffix && <span className="text-small"> ({suffix(song)})</span>}
-          </span>
-        ))}
-      </dd>
-    </div>
-  );
-}
-
 /**
- * The Statistics section (Complete view, the slot of "firsts and lasts"): first, comeback, only
- * and final plays, from the counting module. A song played once is only "Only" (the module
- * decides it; this section only lists). Nothing when the show has none (HSA-567).
+ * Firsts and lasts (Complete view, HSA-568): one line per song with a count past the user's
+ * thresholds, in setlist order: the title, then its counts in words ("first known performance;
+ * first in 112 known setlists"). The counting module decides each count; this section only lists.
+ * Then one note: the counts cover only shows with a known setlist. Nothing when the show has none.
  */
-export function StatsSection({ stats }: { stats: ShowStatLines }) {
+export function FirstsAndLasts({ stats }: { stats: ShowStatLines }) {
   if (!hasShowStats(stats)) return null;
   return (
-    <ShowPart id="show-stats" title={SHOW_SECTION_TITLES.stats} card={false}>
-      <dl className="flex flex-col gap-3.5">
-        <StatLine label={FIRST_LABEL} songs={stats.firsts} />
-        <StatLine label={COMEBACK_LABEL} songs={stats.comebacks} suffix={(song) => comebackGapText(song.gap)} separator="; " />
-        <StatLine label={ONLY_LIST_LABEL} songs={stats.onlys} />
-        <StatLine label={FINAL_LIST_LABEL} songs={stats.finals} />
-      </dl>
-      <p className="mt-3 text-small text-body">{SETLIST_COUNT_NOTE}</p>
+    <ShowPart id="firsts-and-lasts" title={SHOW_SECTION_TITLES.firstsAndLasts} card={false}>
+      <ul role="list" className="flex flex-col gap-1.5">
+        {stats.map((song) => (
+          <li key={song.id} className="text-body">
+            <SongLink song={song} />
+            <span className="text-small">: {song.counts.map(playCountText).join("; ")}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-small text-body">{KNOWN_COUNT_NOTE}</p>
     </ShowPart>
   );
 }

@@ -5,19 +5,21 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import { PerformerRole } from "@/components/ui/performer-role";
-import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, SANG_LABEL, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { keyOf, type NoteSong, type PerformanceNotes } from "@/lib/shows/performance-notes";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
+import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
 import { SourceMarks } from "./source-marks";
 
 /**
- * Stage talk and interview segments (round 3): each a quote in the sans, with a band-coloured rule
- * on its left. A plain lead line names the songs beside it ("Between A and B"), then the interview in italics; the colon stays when there is no interview.
- * A talk shows its words as heard when they are public, in curly quotes, else its summary. Both go
- * through the shared text renderer, so a link in them is a link. The "talk" mark in the setlist
- * links to its entry.
+ * Stage talk (Complete view, HSA-568): its own section, apart from the setlist line. Each talk is
+ * a quote in the sans, with a band-coloured rule on its left, under a plain label that ties it to
+ * its song: "Before A", else "After A" (`talkLead`); then the interview in italics. A talk shows
+ * its words as heard when they are public, in curly quotes, else its summary, always in full (no
+ * "read all" control). Both go through the shared text renderer, so a link in them is a link.
  */
 export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   if (entries.length === 0) return null;
@@ -30,7 +32,7 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
         {entries.map((entry) => (
           <li key={entry.id} id={`talk-${entry.number}`} className="border-l-3 border-band-bar py-0.5 pl-4">
             <p className="text-small font-semibold text-body">
-              {entry.interview ? entry.lead.replace(/:$/, "") : entry.lead}
+              {entry.lead}
               {entry.interview && (
                 <span className="font-normal">
                   {" "}
@@ -74,7 +76,7 @@ export function ShowPart({ id, title, card, children }: { id: string; title: str
 }
 
 /** A lineup person's name, linked to the person's page when the person has one (HSA-254). */
-function LineupName({ line }: { line: PublicLineupLine }) {
+function LineupName({ line }: { line: Pick<PublicLineupLine, "name" | "personSlug"> }) {
   const href = publicHref("Person", line.personSlug);
   return href ? (
     <Link href={href} className={TITLE_LINK}>
@@ -89,7 +91,7 @@ function LineupName({ line }: { line: PublicLineupLine }) {
  * One line per person. A member or an absent member: the name, then the instruments and the part.
  * A guest reads as a sentence from `guestLineParts`: "with John Roe on guitar, in Set 2".
  */
-function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }) {
+function LineupLine({ line, notes, sang = [] }: { line: PublicLineupLine; notes: number[]; sang?: NoteSong[] }) {
   if (line.role === "guest") {
     const { lead, tail } = guestLineParts(line.instruments, line.certainty, line.where);
     return (
@@ -98,6 +100,7 @@ function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }
         <LineupName line={line} />
         <span className="text-body">{tail}</span>
         <SourceMarks notes={notes} />
+        <Sang songs={sang} />
       </li>
     );
   }
@@ -117,7 +120,18 @@ function LineupLine({ line, notes }: { line: PublicLineupLine; notes: number[] }
           {!sureMember && <PerformerRole role={line.role} certainty={line.certainty} />}
         </span>
       )}
+      <Sang songs={sang} />
     </li>
+  );
+}
+
+/** "sang A, B" on its own line under a person in On stage (HSA-568). Nothing for a person who sang no song. */
+function Sang({ songs }: { songs: NoteSong[] }) {
+  if (songs.length === 0) return null;
+  return (
+    <span className="block basis-full text-small text-body">
+      {SANG_LABEL} <Songs songs={songs} />
+    </span>
   );
 }
 
@@ -134,6 +148,39 @@ export function Lineup({ lineup, notes, card = false }: { lineup: PublicLineupLi
           <LineupLine key={line.id} line={line} notes={notes?.get(line.id) ?? []} />
         ))}
       </ul>
+    </ShowPart>
+  );
+}
+
+/**
+ * On stage (Complete view, HSA-568): the bill, then who played (`whoPlayed`), one line per person.
+ * A person who sang has the songs on the same line ("sang A, B"), so no person is listed twice; a
+ * singer with no lineup line gets a line of their own. Then the lines that explain a coloured or
+ * grey title (`SingerLines`). Nothing when the show has none of these.
+ */
+export function OnStage({ bill, lineup, singers }: { bill: string | null; lineup: PublicLineupLine[]; singers: PerformanceNotes }) {
+  const byKey = new Map(singers.people.map((person) => [person.key, person]));
+  const listed = new Set(lineup.map((line) => keyOf(line)));
+  const unlisted = singers.people.filter((person) => !listed.has(person.key));
+  if (!bill && lineup.length === 0 && unlisted.length === 0 && !hasSingerLines(singers)) return null;
+  return (
+    <ShowPart id="on-stage" title={SHOW_SECTION_TITLES.onStage} card={false}>
+      {bill && <p className="mb-2 text-body">{bill}</p>}
+      {(lineup.length > 0 || unlisted.length > 0) && (
+        <ul role="list" className="flex flex-col">
+          {lineup.map((line) => {
+            const key = keyOf(line);
+            return <LineupLine key={line.id} line={line} notes={[]} sang={key ? byKey.get(key)?.sang : undefined} />;
+          })}
+          {unlisted.map((person) => (
+            <li key={person.key} className="border-t border-line py-1.5 first:border-t-0 first:pt-0">
+              <LineupName line={{ name: person.name, personSlug: person.personSlug }} />
+              <Sang songs={person.sang} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <SingerLines notes={singers} />
     </ShowPart>
   );
 }
@@ -162,14 +209,18 @@ function TypeBadge({ type, href }: { type: string | null; href?: string }) {
   );
 }
 
-function RecordingLine({ recording, sources }: { recording: PublicRecording; sources: RecordingSources | undefined }) {
-  const facts = [
-    recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
-    // In circulation is the usual case: only its absence is worth a word.
-    recording.inCirculation ? null : "not in circulation",
-    // The taper belongs to the Sources view (the view-level grid).
-    sources && recording.taper ? `taped by ${recording.taper}` : null,
-  ].filter(Boolean);
+function RecordingLine({ recording, sources, brief, player }: { recording: PublicRecording; sources: RecordingSources | undefined; brief: boolean; player?: ReactNode }) {
+  // The Complete view's brief line names only the taper (HSA-568); the other views keep the length and circulation.
+  const facts = brief
+    ? [recording.taper ? tapedByText(recording.taper) : null]
+    : [
+        recording.lengthMinutes !== null ? `${recording.lengthMinutes} minutes` : null,
+        // In circulation is the usual case: only its absence is worth a word.
+        recording.inCirculation ? null : "not in circulation",
+        // The taper belongs to the Sources view (the view-level grid).
+        sources && recording.taper ? tapedByText(recording.taper) : null,
+      ];
+  const shown = facts.filter(Boolean);
   // The type, then the archive item's name as a link, then any facts.
   return (
     // The list's grid sets the badge column, so every badge lines up (subgrid).
@@ -183,9 +234,15 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
             <span aria-hidden="true"> ↗</span>
           </a>
         ))}
-        {facts.length > 0 && <span className="text-small text-body">{facts.join("; ")}</span>}
+        {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}
         {sources && <SourceMarks notes={sources.notes} />}
       </span>
+      {/* The player's place, under its recording's links (2026-12-16): the player is built after the launch. */}
+      {player && (
+        <div data-recording-player className="col-span-2 pt-1">
+          {player}
+        </div>
+      )}
       {sources && sources.supports.length > 0 && (
         <span className="col-start-2 text-small text-body">
           Supports:{" "}
@@ -203,17 +260,39 @@ function RecordingLine({ recording, sources }: { recording: PublicRecording; sou
 }
 
 /**
- * The recordings: a type badge and the links to other sites (an archive item by its name), then
- * the length, and "not in circulation" when so. No source text (user, 2026-12-08). Nothing when the show has none: recordings launch empty. The Sources view passes
- * `sources`: then each recording also names its taper and the claims it supports.
+ * The recordings: a type badge and the links to other sites (an archive item by its name). No
+ * source text (user, 2026-12-08). Nothing when the show has none: recordings launch empty.
+ *
+ * - `brief` (the Complete view, HSA-568): the type pill, the taper when known, and the links;
+ *   `players` puts a player under its recording, the place kept for the player built later.
+ * - Else (the Verbose and Sources views): the length too, and "not in circulation" when so. The
+ *   Sources view passes `sources`: then each recording also names its taper and the claims it supports.
  */
-export function Recordings({ recordings, sources, card = false }: { recordings: PublicRecording[]; sources?: RecordingSources[]; card?: boolean }) {
+export function Recordings({
+  recordings,
+  sources,
+  card = false,
+  brief = false,
+  players,
+}: {
+  recordings: PublicRecording[];
+  sources?: RecordingSources[];
+  card?: boolean;
+  brief?: boolean;
+  players?: ReadonlyMap<number, ReactNode>;
+}) {
   if (recordings.length === 0) return null;
   return (
     <ShowPart id="recordings" title={SHOW_SECTION_TITLES.recordings} card={card}>
       <ul role="list" className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3">
         {recordings.map((recording) => (
-          <RecordingLine key={recording.id} recording={recording} sources={sources?.find((one) => one.id === recording.id)} />
+          <RecordingLine
+            key={recording.id}
+            recording={recording}
+            sources={sources?.find((one) => one.id === recording.id)}
+            brief={brief}
+            player={players?.get(recording.id)}
+          />
         ))}
       </ul>
     </ShowPart>

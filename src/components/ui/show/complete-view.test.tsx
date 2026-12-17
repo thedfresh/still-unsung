@@ -1,20 +1,23 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { PublicShow } from "@/lib/data/public/show-types";
-import { NO_SETLIST_LINE } from "@/lib/data/wording";
+import type { MorePublicShows, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
+import { KNOWN_COUNT_NOTE, NO_SETLIST_LINE } from "@/lib/data/wording";
 import { buildShowSetlist } from "@/lib/shows/setlist";
-import { set, show, song } from "@/lib/shows/test-objects";
+import type { ShowStatLines } from "@/lib/shows/show-stats";
+import { set, show, song, talk, vocal } from "@/lib/shows/test-objects";
 import { CompleteView } from "./complete-view";
 
 afterEach(cleanup);
 
-const stats = { firsts: [], comebacks: [], onlys: [], finals: [] };
 const prev = { slug: "p", label: "1980-01-01, Test Barn", date: "1980-01-01", place: "Test Barn" };
 
-const draw = (over: Partial<PublicShow> = {}) => {
+const draw = (over: Partial<PublicShow> = {}, extra: { stats?: ShowStatLines; more?: MorePublicShows | null } = {}) => {
   const data = show(over);
-  return render(<CompleteView show={data} setlist={buildShowSetlist(data.sets)} stats={stats} prev={prev} next={null} event={null} />).container;
+  return render(<CompleteView show={data} setlist={buildShowSetlist(data.sets)} stats={extra.stats ?? []} prev={prev} next={null} event={null} more={extra.more ?? null} />)
+    .container;
 };
+
+const member = (name: string, over: Partial<PublicLineupLine> = {}): PublicLineupLine => ({ id: name.length, name, personSlug: null, instruments: [], role: "member", certainty: "CONFIRMED", ...over });
 
 // HSA-567 rework: a show with no segment in any set has no setlist, the same as a show with no set.
 describe("CompleteView with no setlist", () => {
@@ -41,5 +44,72 @@ describe("CompleteView with no setlist", () => {
     const part = page.querySelector("[data-no-setlist]");
     expect(part?.textContent).not.toContain(NO_SETLIST_LINE);
     expect(part?.querySelector("a")?.getAttribute("href")).toBe("/shows/p");
+  });
+});
+
+// HSA-568: talk, about, recordings, on stage, firsts and lasts, more shows.
+describe("CompleteView sections", () => {
+  it("shows stage talk in its own section, labelled before or after its song, with no 'read all' control", () => {
+    // Interviews with no text: the text renderer is async, which a component test cannot draw.
+    // A talk with nothing to show at all is left out (`buildShowSetlist`).
+    const interview = () => talk(null, { workTitle: "Invented Interview", workCounts: false });
+    const page = draw({ sets: [set([interview(), song(1, "Alpha"), interview()])] });
+    const section = page.querySelector('section[aria-labelledby="stage-talk"]');
+    expect([...(section?.querySelectorAll("li > p") ?? [])].map((p) => p.firstChild?.textContent)).toEqual(["Before Alpha", "After Alpha"]);
+    expect(section?.querySelector("button")).toBeNull();
+  });
+
+  it("names the bill in On stage, not in About this show", () => {
+    const page = draw({ bill: [{ id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" }], billedAs: "Invented Billing" });
+    expect(page.querySelector('section[aria-labelledby="on-stage"]')?.textContent).toContain("Bill: Invented Act (opener)");
+    const about = page.querySelector('section[aria-labelledby="about-show"]');
+    expect(about?.textContent).toContain("Billed as: Invented Billing");
+    expect(about?.textContent).not.toContain("Invented Act");
+  });
+
+  it("lists a singer once in On stage, with the songs sung on the person's line", () => {
+    const jane = member("Jane Doe", { personSlug: "jane-doe", instruments: ["guitar"] });
+    const page = draw({ lineup: [jane], sets: [set([song(1, "Alpha", { vocals: [vocal("Jane Doe", { personSlug: "jane-doe" })] }), song(2, "Beta")])] });
+    const section = page.querySelector('section[aria-labelledby="on-stage"]');
+    expect(section?.querySelectorAll("li")).toHaveLength(1);
+    expect(section?.querySelector("li")?.textContent).toContain("sang Alpha");
+    expect(page.querySelector('section[aria-labelledby="performance-notes"]')).toBeNull();
+  });
+
+  it("shows a recording's type pill, taper and links only, with no length or circulation", () => {
+    const page = draw({
+      recordings: [{ id: 9, type: "SBD", taper: "Invented Taper", lengthMinutes: 88, inCirculation: false, links: [{ label: "Invented item", url: "https://example.org/x" }] }],
+    });
+    const section = page.querySelector('section[aria-labelledby="recordings"]');
+    expect(section?.textContent).toContain("taped by Invented Taper");
+    expect(section?.textContent).toContain("Invented item");
+    expect(section?.textContent).not.toContain("88 minutes");
+    expect(section?.textContent).not.toContain("not in circulation");
+  });
+
+  it("shows Firsts and lasts only when a song has a count, worded as known", () => {
+    expect(draw({ sets: [set([song(1, "Alpha")])] }).querySelector('section[aria-labelledby="firsts-and-lasts"]')).toBeNull();
+    cleanup();
+    const page = draw({ sets: [set([song(1, "Alpha")])] }, { stats: [{ id: 1, title: "Alpha", href: null, counts: [{ kind: "last" }, { kind: "return", gap: 112 }] }] });
+    const section = page.querySelector('section[aria-labelledby="firsts-and-lasts"]');
+    expect(section?.textContent).toContain("Alpha: last known performance; first in 112 known setlists");
+    expect(section?.textContent).toContain(KNOWN_COUNT_NOTE);
+  });
+
+  it("links More shows by date, place and band, with no song counts; no journal section with no entries", () => {
+    const other = { slug: "o", label: "1980-11-14 (Late), Test Hall", date: "1980-11-14 (Late)", place: "Test Hall" };
+    const more: MorePublicShows = { sameDate: [other], place: { prev, next: null }, band: { prev: null, next: other } };
+    const page = draw({ band: { name: "Invented Band", slug: "invented-band", isHunterBand: true } }, { more });
+    const section = page.querySelector('section[aria-labelledby="more-shows"]');
+    expect([...(section?.querySelectorAll("h3") ?? [])].map((h) => h.textContent)).toEqual(["The same date", "At Test Hall", "By Invented Band"]);
+    expect(section?.textContent).toContain("Previous: 1980-01-01");
+    expect(section?.textContent).toContain("Next: 1980-11-14 (Late), Test Hall");
+    expect(section?.textContent).not.toMatch(/\bsongs?\b/);
+    expect(page.querySelector('section[aria-labelledby="journal"]')).toBeNull();
+  });
+
+  it("shows no More shows section when there is no link", () => {
+    const page = draw({}, { more: { sameDate: [], place: { prev: null, next: null }, band: { prev: null, next: null } } });
+    expect(page.querySelector('section[aria-labelledby="more-shows"]')).toBeNull();
   });
 });

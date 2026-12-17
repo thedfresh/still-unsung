@@ -18,9 +18,10 @@ import {
 } from "./show-queries";
 import { FLAC_24_LABEL, recordingLinkLabels } from "@/lib/recordings/archive-links";
 import { flatRows, groupNotes, structureBySet } from "@/lib/data/setlist";
-import type { PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
+import type { MorePublicShows, PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
 import { countedIn, hunterSatOutIds, uncountedShowFacts } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
+import { moreShowIds } from "@/lib/data/shows/more-shows";
 import { isShown, publicName, visibleWhere } from "@/lib/data/visibility";
 
 function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): PublicRecording[] {
@@ -215,4 +216,23 @@ export async function getAdjacentPublicShows(
     return show?.slug && label ? { slug: show.slug, ...neighbourName(label) } : null;
   };
   return { prev: link(before), next: link(after) };
+}
+
+/** The More shows links of a show: the show index, then one read that names them all. Null when the show is not visible. */
+export async function getMorePublicShows(id: number, db: PrismaClient = getPrisma()): Promise<MorePublicShows | null> {
+  const more = await moreShowIds(id, db);
+  if (!more) return null;
+  const index = await showIndex(db);
+  const ids = [...new Set([...more.sameDate, more.place.previous, more.place.next, more.band.previous, more.band.next].filter((one): one is number => one !== null))];
+  const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, showLabelOf(row)]));
+  const link = (showId: number | null): PublicShowLink | null => {
+    const slug = showId === null ? null : index.get(showId)?.slug;
+    const label = showId === null ? undefined : labels.get(showId);
+    return slug && label ? { slug, ...neighbourName(label) } : null;
+  };
+  return {
+    sameDate: more.sameDate.map(link).filter((one): one is PublicShowLink => one !== null),
+    place: { prev: link(more.place.previous), next: link(more.place.next) },
+    band: { prev: link(more.band.previous), next: link(more.band.next) },
+  };
 }

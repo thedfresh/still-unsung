@@ -1,20 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Card } from "@/components/ui/card";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { TITLE_LINK } from "@/components/ui/styles";
-import {
-  FRAGMENT_OF,
-  HUNTER_SAT_OUT_LEAD,
-  OTHER_SINGER_LINE,
-  PERFORMANCE_NOTES_TITLE,
-  SANG_LABEL,
-  STOPPED_WORD,
-  UNNAMED_SINGER_LEAD,
-} from "@/lib/data/wording";
-import { PerformerRole } from "@/components/ui/performer-role";
-import { publicHref } from "@/lib/record-links";
-import { hasPerformanceNotes, type NoteSong, type PerformanceNote, type PerformanceNotes } from "@/lib/shows/performance-notes";
+import { FRAGMENT_OF, HUNTER_SAT_OUT_LEAD, OTHER_SINGER_LINE, STOPPED_WORD, UNNAMED_SINGER_LEAD } from "@/lib/data/wording";
+import type { NoteSong, PerformanceNotes } from "@/lib/shows/performance-notes";
 
 function SongName({ song }: { song: NoteSong }) {
   const title = song.href ? (
@@ -40,7 +27,8 @@ function SongName({ song }: { song: NoteSong }) {
   );
 }
 
-function Songs({ songs }: { songs: NoteSong[] }) {
+/** Songs, comma-separated, each linked to its song page. */
+export function Songs({ songs }: { songs: NoteSong[] }) {
   return songs.map((song, i) => (
     <span key={song.id}>
       {i > 0 && ", "}
@@ -49,76 +37,31 @@ function Songs({ songs }: { songs: NoteSong[] }) {
   ));
 }
 
-/** One labelled list on a card: "Sang …", "Played on …", "Played in …". Nothing when it is empty. */
-function What({ label, children, show }: { label: string; children: ReactNode; show: boolean }) {
-  if (!show) return null;
-  return (
-    <p className="mt-1 text-body">
-      <span className="font-semibold text-ink">{label}</span> {children}
-    </p>
-  );
-}
-
-function PersonCard({ note }: { note: PerformanceNote }) {
-  const href = publicHref("Person", note.personSlug);
-  const instruments = note.instruments.join(", ");
-  const hasFacts = instruments !== "" || Boolean(note.role);
-  return (
-    <Card as="li" stripe className="text-small">
-      <p>
-        {href ? (
-          <Link href={href} className={TITLE_LINK}>
-            {note.name}
-          </Link>
-        ) : (
-          <span className="font-medium text-ink">{note.name}</span>
-        )}
-        {hasFacts && (
-          <span className="text-body">
-            {" "}
-            ({instruments}
-            {instruments !== "" && note.role && " · "}
-            {note.role && <PerformerRole role={note.role} certainty={note.certainty} />})
-          </span>
-        )}
-      </p>
-      <What label={SANG_LABEL} show={note.sang.length > 0}>
-        <Songs songs={note.sang} />
-      </What>
-    </Card>
-  );
+/** True when the show has a line for `SingerLines`. */
+export function hasSingerLines(notes: PerformanceNotes): boolean {
+  return notes.anyOtherSinger || notes.unnamedSung.length > 0 || notes.satOut.length > 0;
 }
 
 /**
- * Performance notes (Complete view, HSA-382): a card for each person who sang, then a line on
- * the title colour. The setlist's numbered notes say what each fragment was (HSA-491). Nothing
- * when the show has neither.
+ * The short lines under On stage (HSA-568): what the title colour means, the songs a singer who is
+ * not named sang, and the songs Hunter sat out. So a coloured or grey title always has its
+ * explanation. Nothing when the show needs none.
  */
-export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) {
-  if (!hasPerformanceNotes(notes)) return null;
+export function SingerLines({ notes }: { notes: PerformanceNotes }) {
+  if (!hasSingerLines(notes)) return null;
   return (
-    <section aria-labelledby="performance-notes">
-      <SectionHeading id="performance-notes" look="band">
-        {PERFORMANCE_NOTES_TITLE}
-      </SectionHeading>
-      {notes.people.length > 0 && (
-        <ul role="list" className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {notes.people.map((note) => (
-            <PersonCard key={note.key} note={note} />
-          ))}
-        </ul>
-      )}
-      {notes.anyOtherSinger && <p className="mt-3 text-small text-body">{OTHER_SINGER_LINE}</p>}
+    <div className="mt-3 flex flex-col gap-1 text-small text-body">
+      {notes.anyOtherSinger && <p>{OTHER_SINGER_LINE}</p>}
       {notes.unnamedSung.length > 0 && (
-        <p className="mt-1 text-small text-body">
+        <p>
           {UNNAMED_SINGER_LEAD} <Songs songs={notes.unnamedSung} />.
         </p>
       )}
       {notes.satOut.length > 0 && (
-        <p className="mt-1 text-small text-body" data-sat-out-line>
+        <p data-sat-out-line>
           {HUNTER_SAT_OUT_LEAD} <Songs songs={notes.satOut} />.
         </p>
       )}
-    </section>
+    </div>
   );
 }

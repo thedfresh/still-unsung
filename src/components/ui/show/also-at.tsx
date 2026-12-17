@@ -6,20 +6,24 @@ import { publicHref } from "@/lib/record-links";
 import { dateWords, timeText } from "@/lib/data/wording";
 import { LINK } from "@/components/ui/styles";
 
+/** Words linked to a page, or plain words when there is no page: the links of More shows and the journal. */
+export function LinkOrText({ href, text }: { href: string | null; text: string }) {
+  return href ? (
+    <Link href={href} className={LINK}>
+      {text}
+    </Link>
+  ) : (
+    <>{text}</>
+  );
+}
+
 /** One other show of the event: its date and time, linked to its page when it has one. */
 function OtherShow({ show }: { show: IndexedShow }) {
   const time = timeText(show);
   const text = `${dateWords(show.dateYear, show.dateMonth, show.dateDay) ?? "Date not known"}${time ? ` (${time})` : ""}`;
-  const href = publicHref("Show", show.slug);
   return (
     <li>
-      {href ? (
-        <Link href={href} className={LINK}>
-          {text}
-        </Link>
-      ) : (
-        text
-      )}
+      <LinkOrText href={publicHref("Show", show.slug)} text={text} />
     </li>
   );
 }

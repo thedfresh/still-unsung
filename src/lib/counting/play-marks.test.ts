@@ -40,7 +40,7 @@ describe("playMark", () => {
     expect(marks([row(10, true), row(11, false), row(13, true), row(14, false)])).toEqual(["first", null, "final", null]);
   });
 
-  it("marks a final play after a gap of 50 or more as a comeback too; an only play is never one", () => {
+  it("marks a final play after a gap of BUSTOUT_GAP or more as a comeback too; an only play is never one", () => {
     const places = new Map([[1, 0], [2, BUSTOUT_GAP + 1]]);
     const marked = markPlays([row(1, true), row(2, true)], places);
     expect(marked.map((one) => [one.mark, isBustout(one.gap)])).toEqual([["first", false], ["final", true]]);

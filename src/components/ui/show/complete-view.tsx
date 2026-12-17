@@ -1,20 +1,19 @@
 import type { ReactNode } from "react";
-import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
+import type { MorePublicShows, PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import type { SameEvent } from "@/lib/data/shows/same-event";
-import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
+import { SHOW_SECTION_TITLES, showBillWords } from "@/lib/data/wording";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import { hasSetlist, type ShowSetlist } from "@/lib/shows/setlist";
 import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { AboutShow, MoreShows, NoSetlist } from "./complete-sections";
-import { PerformanceNotesSection } from "./performance-notes";
+import { AboutShow, Journal, MoreShows, NoSetlist } from "./complete-sections";
 import { SetlistView } from "./setlist-view";
 import { SourcesLine, WrittenAbout } from "./show-foot";
 import { SourcesViewLink } from "./sources-view-link";
-import { Lineup, Recordings, ShowPart, StageTalk } from "./show-sections";
-import { StatsSection } from "./show-view-sections";
+import { OnStage, Recordings, ShowPart, StageTalk } from "./show-sections";
+import { FirstsAndLasts } from "./show-view-sections";
 
 /**
  * The Sources and credits section: each public source by name and each public contributor's
@@ -50,12 +49,11 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
 }
 
 /**
- * The Complete view's frame (HSA-567, direction C). On a desktop, two columns under the header:
- * left, the setlist, song notes, stage talk and the journal ("Written about"); right, about this
- * show, recordings, on stage ("Who played"), firsts and lasts ("Statistics"), more shows, and the
- * sources. On a phone, one column: setlist, song notes, firsts and lasts, recordings, stage talk,
- * about this show, on stage, journal, more shows, sources. The page's sections go into their slots
- * as they are; the next parts of the build rebuild them. A section shows only when it has content.
+ * The Complete view (HSA-567 to HSA-568, direction C). On a desktop, two columns under the header:
+ * left, the setlist with its song notes, stage talk, the journal and "Written about"; right, about
+ * this show, recordings, on stage, firsts and lasts, more shows, and the sources. On a phone, one
+ * column: setlist and song notes, firsts and lasts, recordings, stage talk, about this show, on
+ * stage, journal, more shows, sources. A section shows only when it has content.
  */
 export function CompleteView({
   show,
@@ -64,6 +62,7 @@ export function CompleteView({
   prev,
   next,
   event,
+  more,
 }: {
   show: PublicShow;
   setlist: ShowSetlist;
@@ -71,7 +70,10 @@ export function CompleteView({
   prev: PublicShowLink | null;
   next: PublicShowLink | null;
   event: SameEvent | null;
+  more: MorePublicShows | null;
 }) {
+  // The show's own place (the first part of the place line): More shows walks the shows held there.
+  const venue = show.placeLine[0]?.name ?? null;
   const column = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10";
   return (
     <div data-complete-view className="flex flex-col gap-10 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-x-14">
@@ -84,11 +86,12 @@ export function CompleteView({
             {hasSetlist(show.sets) ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} prev={prev} next={next} />}
           </section>
         </Slot>
-        <Slot order="order-2">
-          <PerformanceNotesSection notes={buildPerformanceNotes(show.sets, show.lineup)} />
-        </Slot>
         <Slot order="order-5">
           <StageTalk entries={setlist.talk} />
+        </Slot>
+        <Slot order="order-8">
+          {/* Hunter's journal has no data yet: the section waits for its first entry. */}
+          <Journal entries={[]} />
         </Slot>
         <Slot order="order-8">
           <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
@@ -99,16 +102,16 @@ export function CompleteView({
           <AboutShow show={show} sets={setlist.sets} />
         </Slot>
         <Slot order="order-4">
-          <Recordings recordings={show.recordings} />
+          <Recordings recordings={show.recordings} brief />
         </Slot>
         <Slot order="order-7">
-          <Lineup lineup={whoPlayed(show.lineup, show.sets)} />
+          <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
         </Slot>
         <Slot order="order-3">
-          <StatsSection stats={stats} />
+          <FirstsAndLasts stats={stats} />
         </Slot>
         <Slot order="order-9">
-          <MoreShows event={event} year={show.date.dateYear} />
+          <MoreShows event={event} year={show.date.dateYear} more={more} placeName={venue} bandName={show.band?.name ?? null} />
         </Slot>
         <Slot order="order-10">
           <SourcesSection citations={show.citations} slug={show.slug} />

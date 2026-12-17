@@ -17,14 +17,42 @@
  */
 
 /**
- * A comeback (a "bustout"): a play after a gap of at least this many counted shows (HSA-325). The
- * one number; the Show view's Stats section reads it through `showStats`.
+ * A comeback (a "bustout"): a play after a gap of at least this many counted shows. The user's
+ * threshold (2026-12-16; HSA-568): "first in 112 shows" shows from 100. The one number; the
+ * Complete view's Firsts and lasts read it through `showStats`.
  */
-export const BUSTOUT_GAP = 50;
+export const BUSTOUT_GAP = 100;
+
+/**
+ * A rare song: one played at this many counted shows or fewer. Each of its plays gets its number
+ * ("2nd known performance"), not only the first and the last (the user, 2026-12-16; HSA-568).
+ */
+export const RARE_PLAYS = 3;
 
 /** Is a play with this gap a comeback? A debut has no gap, so it is never one. */
 export function isBustout(gap: number | null): boolean {
   return gap !== null && gap >= BUSTOUT_GAP;
+}
+
+/**
+ * A count the Complete view shows for one play (HSA-568): the only, first or last known play; the
+ * number of a play of a rare song (`RARE_PLAYS`); a return after `BUSTOUT_GAP` shows or more.
+ */
+export type PlayCount = { kind: "only" } | { kind: "first" } | { kind: "last" } | { kind: "number"; number: number } | { kind: "return"; gap: number };
+
+/**
+ * The counts of one play, past the user's thresholds; none for an ordinary play. `number` is the
+ * play's place among the song's counted plays, from 1; `plays` is how many there are. The code
+ * counts here; it never classifies a song (the 2026-11-18 rule).
+ */
+export function playCounts(play: { number: number; plays: number; gap: number | null }): PlayCount[] {
+  const out: PlayCount[] = [];
+  if (play.plays === 1) out.push({ kind: "only" });
+  else if (play.number === 1) out.push({ kind: "first" });
+  else if (play.number === play.plays) out.push({ kind: "last" });
+  else if (play.plays <= RARE_PLAYS) out.push({ kind: "number", number: play.number });
+  if (isBustout(play.gap)) out.push({ kind: "return", gap: play.gap! });
+  return out;
 }
 
 /** The mark of a counted play: its place among the work's plays. Null for a play between the first and the last. */

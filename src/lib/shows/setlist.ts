@@ -47,7 +47,7 @@ export interface SetlistSet {
 export interface StageTalkEntry {
   number: number;
   id: number;
-  /** Where the talk fell, named by the songs beside it: "Before A:", "After A:", "Between A and B:". */
+  /** Where the talk fell, named by a song beside it (`talkLead`): "Before A", else "After A". */
   lead: string;
   /** The interview's title, for an interview segment, in words. */
   interview: string | null;
@@ -228,23 +228,39 @@ interface Builder {
   setSaid: boolean;
 }
 
-/** The title of the nearest song before or after a talk in its set, or null at the edge. */
-function neighbourTitle(segments: PublicSegment[], from: number, step: 1 | -1): string | null {
-  for (let at = from + step; at >= 0 && at < segments.length; at += step) if (!isTalk(segments[at])) return titleOf(segments[at]);
+/**
+ * Whether a segment is on the set's line, so a talk can be named by it: not talk, and not a
+ * fragment, which `setLine` moves into a note. A set of fragments only keeps them on the line.
+ */
+function onLine(segments: PublicSegment[]): (segment: PublicSegment) => boolean {
+  const songs = segments.filter((segment) => !isTalk(segment));
+  const fragmentsOnly = songs.every((segment) => segment.counting === "fragment");
+  return (segment) => !isTalk(segment) && (fragmentsOnly || segment.counting !== "fragment");
+}
+
+/** The title of the nearest song on the line before or after a talk in its set, or null at the edge. */
+function neighbourTitle(segments: PublicSegment[], from: number, step: 1 | -1, shown: (segment: PublicSegment) => boolean): string | null {
+  for (let at = from + step; at >= 0 && at < segments.length; at += step) if (shown(segments[at])) return titleOf(segments[at]);
   return null;
 }
 
-/** Adds the set's talk to the Stage talk section, in order. */
+/**
+ * Adds the set's talk to the Stage talk section, in order. A talk with no public words, no
+ * summary and no interview title has nothing to show, so it is left out.
+ */
 function addTalk(segments: PublicSegment[], b: Builder): void {
+  const shown = onLine(segments);
   segments.forEach((segment, at) => {
     if (!isTalk(segment)) return;
     const words = b.talkWords.get(segment.id) ?? null;
+    const text = words ?? segment.summary;
+    if (text === null && segment.workTitle === null) return;
     b.talk.push({
       number: b.talk.length + 1,
       id: segment.id,
-      lead: talkLead(neighbourTitle(segments, at, -1), neighbourTitle(segments, at, 1), b.setLabel),
+      lead: talkLead(neighbourTitle(segments, at, -1, shown), neighbourTitle(segments, at, 1, shown), b.setLabel),
       interview: segment.workTitle === null ? null : interviewNote(segment.workTitle),
-      text: words ?? segment.summary,
+      text,
       isWords: words !== null,
     });
   });
