@@ -15,7 +15,7 @@ export interface PublicShowFixture {
   visible: string[];
   /** Text that must never appear in any HTML of the page. */
   secret: string[];
-  /** Text that the Complete view adds: it must appear at `?view=complete`. */
+  /** Text that the Verbose view adds: it must appear at `?view=verbose`. */
   detailsVisible: string[];
   /** The public words as heard of a talk: the Stage talk section shows them. */
   talkWords: string;

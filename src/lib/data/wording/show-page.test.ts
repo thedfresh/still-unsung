@@ -11,7 +11,7 @@ describe("the lead singers' words (item 157)", () => {
   });
 });
 
-describe("the Compact view's card words", () => {
+describe("the Complete view's card words", () => {
   it("names a recording type in full for a screen reader, and words an unknown type plainly", () => {
     expect(recordingTypeName("AUD")).toBe("audience recording");
     expect(recordingTypeName("SBD")).toBe("soundboard recording");

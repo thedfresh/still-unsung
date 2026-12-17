@@ -90,7 +90,7 @@ function PersonCard({ note }: { note: PerformanceNote }) {
 }
 
 /**
- * Performance notes (Compact view, HSA-382): a card for each person who sang, then a line on
+ * Performance notes (Complete view, HSA-382): a card for each person who sang, then a line on
  * the title colour. The setlist's numbered notes say what each fragment was (HSA-491). Nothing
  * when the show has neither.
  */
@@ -98,7 +98,9 @@ export function PerformanceNotesSection({ notes }: { notes: PerformanceNotes }) 
   if (!hasPerformanceNotes(notes)) return null;
   return (
     <section aria-labelledby="performance-notes">
-      <SectionHeading id="performance-notes">{PERFORMANCE_NOTES_TITLE}</SectionHeading>
+      <SectionHeading id="performance-notes" look="band">
+        {PERFORMANCE_NOTES_TITLE}
+      </SectionHeading>
       {notes.people.length > 0 && (
         <ul role="list" className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {notes.people.map((note) => (

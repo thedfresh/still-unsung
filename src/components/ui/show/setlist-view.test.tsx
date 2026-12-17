@@ -7,7 +7,7 @@ import { SetlistView } from "./setlist-view";
 // Unmount after each test, so no React work runs after jsdom is gone.
 afterEach(cleanup);
 
-// The Compact setlist has no song numbers (HSA-325); its own notes are numbered under the sets (HSA-491).
+// The Complete setlist has no song numbers (HSA-325); its own notes are numbered under the sets (HSA-491).
 describe("SetlistView", () => {
   it("renders no song numbers, a comma between songs and a segue mark where a song runs into the next", () => {
     const setlist = buildShowSetlist([

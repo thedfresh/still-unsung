@@ -54,30 +54,30 @@ async function signInAsCurator(context: BrowserContext, baseURL: string | undefi
 }
 
 test.describe("public show page", () => {
-  test("the Compact, Complete and Sources views pass checkPage at both widths, each with the canonical link to the plain address", async ({ page, context, baseURL }) => {
+  test("the Complete, Verbose and Sources views pass checkPage at both widths, each with the canonical link to the plain address", async ({ page, context, baseURL }) => {
     await signInAsCurator(context, baseURL);
     const fixture = await seedPublicShow();
-    for (const view of ["", "?view=complete", "?view=sources"]) {
+    for (const view of ["", "?view=verbose", "?view=sources"]) {
       await page.goto(`/shows/${fixture.slug}${view}`);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByRole("link", { name: { "": "Compact", "?view=complete": "Complete", "?view=sources": "Sources" }[view], exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("link", { name: { "": "Complete", "?view=verbose": "Verbose", "?view=sources": "Sources" }[view], exact: true })).toHaveAttribute("aria-current", "page");
       const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
       expect(new URL(canonical!).pathname + new URL(canonical!).search).toBe(`/shows/${fixture.slug}`);
       await checkPage(page, `/shows/${fixture.slug}${view}`);
     }
   });
 
-  test("the Compact view has no song numbers, and the Complete view keeps them", async ({ page }) => {
+  test("the Complete view has no song numbers, and the Verbose view keeps them", async ({ page }) => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);
     const setlist = page.locator('section[aria-labelledby="setlist"]');
     await expect(setlist).toBeVisible();
     expect(await setlist.innerText()).not.toMatch(/\b\d+\.\s*\S/);
-    await page.goto(`/shows/${fixture.slug}?view=complete`);
+    await page.goto(`/shows/${fixture.slug}?view=verbose`);
     await expect(page.locator('section[aria-labelledby="setlist"]')).toContainText(/1\.\s*Alpha/);
   });
 
-  test("Compact: a guest-sung title is in the singer colour with '(sung by …)' in its name; no title is underlined until hover or focus; Performance notes name the singer", async ({ page }) => {
+  test("Complete: a guest-sung title is in the singer colour with '(sung by …)' in its name; no title is underlined until hover or focus; Performance notes name the singer", async ({ page }) => {
     const fixture = await seedPublicShow();
     const tag = fixture.slug.split("-").pop();
     // The seeded works have no song page: give two of them one, so their titles are links.
@@ -117,31 +117,40 @@ test.describe("public show page", () => {
     await checkPage(page, `/shows/${fixture.slug}`);
   });
 
-  test("Compact: at 390 px the cards come after Performance notes and before Show notes; at 1440 px they sit beside the setlist", async ({ page }, testInfo) => {
+  test("Complete: at 390 px one column in the reading order; at 1440 px two columns, the setlist's notes and talk on the left, the show's facts on the right (HSA-567)", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 390 px and 1440 px.");
     const fixture = await seedPublicShow();
     const top = async (name: string) => (await page.getByRole("heading", { level: 2, name, exact: true }).boundingBox())!;
+    // The phone order: setlist, song notes, firsts and lasts, recordings, stage talk, about this show, on stage.
+    const phoneOrder = ["Setlist", "Performance notes", "Statistics", "Recordings", "Stage talk", "About this show", "Who played"];
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(`/shows/${fixture.slug}`);
-    const narrow = { notes: await top("Performance notes"), stats: await top("Statistics"), showNotes: await top("Show notes"), talk: await top("Stage talk") };
-    expect(narrow.notes.y).toBeLessThan(narrow.stats.y);
-    expect(narrow.stats.y).toBeLessThan(narrow.showNotes.y);
-    expect(narrow.showNotes.y).toBeLessThan(narrow.talk.y);
+    const narrow = [];
+    for (const name of phoneOrder) narrow.push(await top(name));
+    for (let i = 1; i < narrow.length; i++) expect(narrow[i].y, `${phoneOrder[i - 1]} above ${phoneOrder[i]}`).toBeGreaterThan(narrow[i - 1].y);
+    for (const box of narrow) expect(box.x).toBe(narrow[0].x);
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/shows/${fixture.slug}`);
-    const [setlist, stats, showNotes] = [await top("Setlist"), await top("Statistics"), await top("Show notes")];
-    expect(stats.x).toBeGreaterThan(setlist.x + setlist.width);
-    expect(stats.y).toBeLessThan(showNotes.y);
-    expect(showNotes.x).toBe(setlist.x);
+    // The left column: setlist, song notes, stage talk, in that order.
+    const left = [await top("Setlist"), await top("Performance notes"), await top("Stage talk")];
+    for (const box of left) expect(box.x).toBe(left[0].x);
+    expect(left[0].y).toBeLessThan(left[1].y);
+    expect(left[1].y).toBeLessThan(left[2].y);
+    // The right column: about this show, recordings, on stage, firsts and lasts, beside the setlist.
+    const right = [await top("About this show"), await top("Recordings"), await top("Who played"), await top("Statistics")];
+    for (const box of right) expect(box.x).toBeGreaterThan(left[0].x + left[0].width);
+    for (let i = 1; i < right.length; i++) expect(right[i].y).toBeGreaterThan(right[i - 1].y);
+    // The right column starts level with the setlist, under the full-width header.
+    expect(Math.abs(right[0].y - left[0].y)).toBeLessThan(2);
   });
 
-  test("Compact: the cards of a rich show (Statistics, Recordings with a badge, Who played, Sources and credits, the citation)", async ({ page }) => {
+  test("Complete: the sections of a rich show (Statistics, Recordings with a badge, Who played, Sources and credits, the citation)", async ({ page }) => {
     const fixture = await seedPublicShow();
     const tag = fixture.slug.split("-").pop();
     const viewer = page.waitForResponse((response) => response.url().includes("/api/viewer"));
     await page.goto(`/shows/${fixture.slug}`);
-    const cards = page.locator("[data-show-cards]");
+    const cards = page.locator("[data-complete-view]");
     const card = (id: string) => cards.locator(`section[aria-labelledby="${id}"]`);
     await expect(card("show-stats")).not.toContainText("provisional");
     await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
@@ -168,23 +177,28 @@ test.describe("public show page", () => {
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
   });
 
-  test("Compact: a sparse show has no Recordings heading, says it has no statistics and no source, and passes checkPage", async ({ page }) => {
+  test("Complete: a sparse show has no empty sections, says once that it has no setlist, leads to nearby shows, and passes checkPage (HSA-567)", async ({ page }) => {
     const tag = randomBytes(4).toString("hex");
     const slug = `1983-04-05-sparse-${tag}`;
     await addShow({ slug, year: 1983, month: 4, day: 5 });
     await page.goto(`/shows/${slug}`);
-    await expect(page.getByRole("heading", { level: 2, name: "Statistics", exact: true })).toBeVisible();
-    await expect(page.getByText("No first documented performances or comebacks at this show.")).toBeVisible();
-    await expect(page.getByText("No source is cited for this show yet.")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Recordings" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 2, name: "Setlist", exact: true })).toBeVisible();
+    for (const name of ["Statistics", "Recordings", "Sources and credits", "About this show", "Who played", "Stage talk", "More shows"]) {
+      await expect(page.getByRole("heading", { name, exact: true }), name).toHaveCount(0);
+    }
+    await expect(page.getByText("No setlist is known for this show.")).toHaveCount(1);
+    await expect(page.getByText(/No (first documented performances|source is cited)/)).toHaveCount(0);
+    const nearby = page.locator("[data-no-setlist]");
+    await expect(nearby.getByRole("link", { name: "Shows in 1983", exact: true })).toHaveAttribute("href", "/shows/1983");
+    await expect(nearby.getByRole("link", { name: /^‹ / })).toBeVisible();
     await checkPage(page, `/shows/${slug}`);
   });
 
-  test("Complete: the segment table is as wide as the page column at 1440 px; at 390 px every row is a block and nothing scrolls sideways", async ({ page }, testInfo) => {
+  test("Verbose: the segment table is as wide as the page column at 1440 px; at 390 px every row is a block and nothing scrolls sideways", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 1440 px and 390 px.");
     const fixture = await seedPublicShow();
     await addPlaysBefore(fixture.slug, fixture.workTitles.alpha);
-    const path = `/shows/${fixture.slug}?view=complete`;
+    const path = `/shows/${fixture.slug}?view=verbose`;
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(path);
     const table = page.locator("[data-segment-table] table").first();
@@ -265,9 +279,9 @@ test.describe("public show page", () => {
     expect(await (await page.request.get("/")).text()).not.toContain("How to cite this page");
   });
 
-  test("signed out: no Sources tab and no link to it, and ?view=sources shows the Compact view", async ({ page }) => {
+  test("signed out: no Sources tab and no link to it, and ?view=sources shows the Complete view", async ({ page }) => {
     const fixture = await seedPublicShow();
-    for (const path of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=complete`, `/shows/${fixture.slug}?view=sources`]) {
+    for (const path of [`/shows/${fixture.slug}`, `/shows/${fixture.slug}?view=verbose`, `/shows/${fixture.slug}?view=sources`]) {
       const answer = await page.goto(path);
       expect(answer!.status(), path).toBe(200);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -277,9 +291,9 @@ test.describe("public show page", () => {
       await expect(page.getByRole("link", { name: /Where each fact comes from|full sources/ })).toHaveCount(0);
       await expect(page.locator('section[aria-labelledby="claims"]')).toHaveCount(0);
     }
-    // ?view=sources is the default view: the Compact tab is the current one.
+    // ?view=sources is the default view: the Complete tab is the current one.
     await page.goto(`/shows/${fixture.slug}?view=sources`);
-    await expect(page.getByRole("link", { name: "Compact", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByRole("link", { name: "Complete", exact: true })).toHaveAttribute("aria-current", "page");
     await expect(page.locator('section[aria-labelledby="setlist"]')).toBeVisible();
     const html = await (await page.request.get(`/shows/${fixture.slug}?view=sources`)).text();
     expect(html).not.toContain("The claims and where they come from");
@@ -290,7 +304,7 @@ test.describe("public show page", () => {
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}`);
     await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
-    await page.goto(`/shows/${fixture.slug}?view=complete`);
+    await page.goto(`/shows/${fixture.slug}?view=verbose`);
     await expect(page.getByRole("link", { name: "full sources ›" })).toHaveAttribute("href", `/shows/${fixture.slug}?view=sources`);
     await page.getByRole("link", { name: "Sources", exact: true }).click();
     await expect(page).toHaveURL(/view=sources/);
@@ -298,23 +312,31 @@ test.describe("public show page", () => {
     await expect(page.getByRole("link", { name: "Sources", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
-  test("a wikilink in a talk summary is a live link in the Complete view, as in the Show view (HSA-410)", async ({ page }) => {
+  test("a wikilink in a talk summary is a live link in the Verbose view, as in the Complete view (HSA-410)", async ({ page }) => {
     const fixture = await seedPublicShow();
     const slug = `linked-${fixture.slug}`;
     await query(`UPDATE works SET slug = $1 WHERE title = $2`, [slug, fixture.workTitles.beta]);
     await query(`UPDATE segments SET summary = $1 WHERE summary LIKE 'A talk about the weather%'`, [`He plays [[song:${fixture.workTitles.beta}]] next.`]);
-    for (const view of ["", "?view=complete"]) {
+    for (const view of ["", "?view=verbose"]) {
       await page.goto(`/shows/${fixture.slug}${view}`);
       await expect(page.getByRole("link", { name: fixture.workTitles.beta, exact: true }).and(page.locator(`a[href="/songs/${slug}"]`)).first()).toBeVisible();
       await expect(page.getByText("[[song:")).toHaveCount(0);
     }
   });
 
-  test("the old ?view=details answers one 301 to ?view=complete", async ({ page }) => {
+  test("the old view names answer one 301: details to ?view=verbose, compact and complete to the plain address, which opens a page", async ({ page }) => {
     const fixture = await seedPublicShow();
     const answer = await page.request.get(`/shows/${fixture.slug}?view=details`, { maxRedirects: 0 });
     expect(answer.status()).toBe(301);
-    expect(answer.headers().location).toMatch(new RegExp(`/shows/${fixture.slug}\\?view=complete$`));
+    expect(answer.headers().location).toMatch(new RegExp(`/shows/${fixture.slug}\\?view=verbose$`));
+    for (const view of ["compact", "complete"]) {
+      const old = await page.request.get(`/shows/${fixture.slug}?view=${view}`, { maxRedirects: 0 });
+      expect(old.status(), view).toBe(301);
+      expect(old.headers().location, view).toMatch(new RegExp(`/shows/${fixture.slug}$`));
+      const opened = await page.goto(`/shows/${fixture.slug}?view=${view}`);
+      expect(opened!.status(), view).toBe(200);
+      await expect(page.getByRole("link", { name: "Complete", exact: true })).toHaveAttribute("aria-current", "page");
+    }
   });
 
   test("the header: the date once, in words, in the heading serif, and the venue and town as links", async ({ page }) => {
@@ -389,14 +411,14 @@ test.describe("public show page", () => {
     await expect(page.locator("[data-sat-out-line]")).toHaveText(`Hunter did not perform on: ${satOut}.`);
     await checkPage(page, `/shows/${slug}`);
 
-    await page.goto(`/shows/${slug}?view=complete`);
+    await page.goto(`/shows/${slug}?view=verbose`);
     const satOutRow = page.locator(`tr#segment-${satOutId}`);
     await expect(satOutRow).toHaveAttribute("data-muted", "true");
     await expect(satOutRow).toContainText("Hunter did not perform on this song.");
     const setRow = page.locator(`tr#segment-${setSongId}`);
     await expect(setRow).toHaveAttribute("data-muted", "true");
     await expect(setRow).not.toContainText("Hunter did not perform");
-    await checkPage(page, `/shows/${slug}?view=complete`);
+    await checkPage(page, `/shows/${slug}?view=verbose`);
   });
 });
 

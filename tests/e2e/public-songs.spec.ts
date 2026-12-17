@@ -146,7 +146,7 @@ test.describe("public song pages", () => {
       `/songs?q=${fixture.tag}`,
       `/songs/${fixture.slugs.main}`,
       `/songs/${fixture.slugs.never}`,
-      ...fixture.showSlugs.flatMap((slug) => [`/shows/${slug}`, `/shows/${slug}?view=complete`, `/shows/${slug}?view=sources`]),
+      ...fixture.showSlugs.flatMap((slug) => [`/shows/${slug}`, `/shows/${slug}?view=verbose`, `/shows/${slug}?view=sources`]),
     ];
     for (const path of paths) {
       const response = await page.goto(path);

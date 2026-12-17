@@ -1,5 +1,5 @@
 /**
- * The lines under a song row of the Complete view: version, variants, the passages sung, lyric
+ * The lines under a song row of the Verbose view: version, variants, the passages sung, lyric
  * variations, references, motifs and vocals. Pure functions: no database, no React. Split from
  * `details.ts` (HSA-384) to keep each file under 300 lines.
  */

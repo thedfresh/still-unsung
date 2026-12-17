@@ -212,7 +212,7 @@ export async function getAdjacentPublicShows(
   const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, showLabelOf(row)]));
   const link = (show: IndexedShow | null): PublicShowLink | null => {
     const label = show ? labels.get(show.id) : undefined;
-    return show?.slug && label ? { slug: show.slug, label: neighbourName(label) } : null;
+    return show?.slug && label ? { slug: show.slug, ...neighbourName(label) } : null;
   };
   return { prev: link(before), next: link(after) };
 }

@@ -7,8 +7,11 @@ import { publicCertaintyWords } from "./dates";
 import { joinWords } from "./shows";
 import { instrumentsText } from "./people";
 
-/** The plain headings of the sections after the setlist, in the order the page shows them. */
+/** The plain headings of the show page's sections. */
 export const SHOW_SECTION_TITLES = {
+  setlist: "Setlist",
+  about: "About this show",
+  moreShows: "More shows",
   notes: "Show notes",
   stats: "Statistics",
   stageTalk: "Stage talk",
@@ -19,7 +22,7 @@ export const SHOW_SECTION_TITLES = {
   claims: "The claims and where they come from",
 } as const;
 
-/** The column headings of the Complete view's segment table, one table per set (HSA-384). */
+/** The column headings of the Verbose view's segment table, one table per set (HSA-384). */
 export const SEGMENT_COLUMNS = {
   number: "No.",
   what: "What",
@@ -40,11 +43,24 @@ export const ONLY_LIST_LABEL = "Only documented performances";
 /** The Statistics card's label of the songs whose last play is at this show (a list: plural). */
 export const FINAL_LIST_LABEL = "Last documented performances";
 
-/** The Statistics card's line when the show has no first, comeback, only or last documented play. */
-export const NO_STATS_LINE = "No first documented performances or comebacks at this show.";
+/**
+ * The one sentence of a show with no setlist (HSA-567). The page says it once, then links to the
+ * shows near it (`NEARBY_LEAD`).
+ */
+export const NO_SETLIST_LINE = "No setlist is known for this show.";
 
-/** The Sources and credits card's line when no public citation is on the show. */
-export const NO_SOURCE_LINE = "No source is cited for this show yet.";
+/** The lead of the links after `NO_SETLIST_LINE`. */
+export const NEARBY_LEAD = "Shows near it:";
+
+/** The link to the shows of a year: "Shows in 1978". */
+export function yearShowsLink(year: number): string {
+  return `Shows in ${year}`;
+}
+
+/** The link to a place's page, which lists its shows: "Shows at Test Hall". */
+export function placeShowsLink(name: string): string {
+  return `Shows at ${name}`;
+}
 
 /** The Sources and credits card's link to the Sources view. */
 export const SOURCES_VIEW_LINK = "Where each fact comes from";
@@ -119,7 +135,7 @@ export function interviewNote(title: string): string {
   return `from the interview ${title}`;
 }
 
-/** The words before a fragment's title in the Compact setlist and the Performance notes: "fragment of Test Song". */
+/** The words before a fragment's title in the Complete setlist and the Performance notes: "fragment of Test Song". */
 export const FRAGMENT_OF = "fragment of";
 
 /** The screen reader's words for a singer whose entry names no public person. */
@@ -145,7 +161,7 @@ export function usualLeadsFact(names: readonly (string | null)[]): [label: strin
   return [names.length === 1 ? "Usual singer" : "Usual lead vocals", names.map((name) => name ?? "not known").join(", ")];
 }
 
-/** The heading of the Compact view's cards of singers and guests. */
+/** The heading of the Complete view's cards of singers and guests. */
 export const PERFORMANCE_NOTES_TITLE = "Performance notes";
 
 /** The label of a Performance notes card: the songs a person sang. */
@@ -159,7 +175,7 @@ export function setLabelOf(label: string | null | undefined): string {
   return label || "Set";
 }
 
-/** The words after an aborted song's title in the Compact setlist: "Test Song, stopped". */
+/** The words after an aborted song's title in the Complete setlist: "Test Song, stopped". */
 export const STOPPED_WORD = "stopped";
 
 /** The lead of the Performance notes' line of songs sung by a singer who is not named. */
@@ -262,7 +278,7 @@ function fragmentNoun(delivery: string | null, many: boolean): string {
 }
 
 /**
- * A Compact setlist note for the fragments beside a piece: "Contains a fragment of X",
+ * A Complete setlist note for the fragments beside a piece: "Contains a fragment of X",
  * "Preceded by a tease of X", "Followed by fragments of X and Y". Never "comes out of": that
  * says a melodic segue (user, 2026-12-12). `delivery` is the one delivery all share, else null.
  */
@@ -296,7 +312,7 @@ export function stoppedNote(portion: string | null): string {
   return `Stopped before the end${portionTail(portion)}`;
 }
 
-/** What a screen reader hears for a note mark in the Compact setlist: "note 2". */
+/** What a screen reader hears for a note mark in the Complete setlist: "note 2". */
 export function noteMarkLabel(number: number): string {
   return `note ${number}`;
 }

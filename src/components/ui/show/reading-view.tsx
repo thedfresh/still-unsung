@@ -4,7 +4,7 @@ import type { ReadingPiece } from "@/lib/shows/reading-piece";
 import { SourceMarks } from "./source-marks";
 
 /**
- * The reading view of an improvised piece (Complete and Sources views): its stretches in order,
+ * The reading view of an improvised piece (Verbose and Sources views): its stretches in order,
  * woven songs as one line, motifs in the margin, notes. It sits under the piece's row of the
  * segment table. Plain server HTML; the blocks come from `src/lib/shows/details.ts`.
  */

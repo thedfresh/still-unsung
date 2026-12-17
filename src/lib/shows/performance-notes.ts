@@ -1,5 +1,5 @@
 /**
- * The Performance notes of the Compact view (HSA-382): one entry per person who sang a song,
+ * The Performance notes of the Complete view (HSA-382): one entry per person who sang a song,
  * built from the same public rows as the setlist, never a second read.
  *
  * - Who sang comes from `singersOfItem`, the one decision the setlist's title colour reads too.

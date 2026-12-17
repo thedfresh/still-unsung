@@ -8,7 +8,7 @@ import { PerformerRole } from "@/components/ui/performer-role";
 import { OUTSIDE_LINK_NOTE, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName } from "@/lib/data/wording";
 import { type StageTalkEntry } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
-import { CARD_HEADING, HEADING, TITLE_LINK } from "@/components/ui/styles";
+import { CARD_HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SourceMarks } from "./source-marks";
 
@@ -23,7 +23,9 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby="stage-talk">
-      <SectionHeading id="stage-talk">{SHOW_SECTION_TITLES.stageTalk}</SectionHeading>
+      <SectionHeading id="stage-talk" look="band">
+        {SHOW_SECTION_TITLES.stageTalk}
+      </SectionHeading>
       <ol role="list" className="flex flex-col gap-5">
         {entries.map((entry) => (
           <li key={entry.id} id={`talk-${entry.number}`} className="border-l-3 border-band-bar py-0.5 pl-4">
@@ -49,23 +51,23 @@ export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
 }
 
 /**
- * A part of the show page with its heading: a card with a small heading in the Compact view's side
- * column (`card`), else a plain section, as the Complete and Sources views show it.
+ * A part of the show page with its heading: a card with a small heading, as the Verbose and Sources
+ * views show it below the table (`card`), else a plain section with the show page's section
+ * heading, a rule to the column's edge (the Complete view, HSA-567).
  */
 export function ShowPart({ id, title, card, children }: { id: string; title: string; card: boolean; children: ReactNode }) {
-  const heading = (
-    <h2 id={id} className={card ? CARD_HEADING : HEADING}>
-      {title}
-    </h2>
-  );
   return card ? (
     <Card as="section" aria-labelledby={id}>
-      {heading}
+      <h2 id={id} className={CARD_HEADING}>
+        {title}
+      </h2>
       {children}
     </Card>
   ) : (
     <section aria-labelledby={id}>
-      {heading}
+      <SectionHeading id={id} look="band">
+        {title}
+      </SectionHeading>
       {children}
     </section>
   );

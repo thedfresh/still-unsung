@@ -16,6 +16,7 @@ export function VenueLine({
   display = false,
   className = "",
   currentSlug,
+  quietDoubt = false,
 }: {
   line: readonly PlaceLinePart[];
   certainty?: string | null;
@@ -23,9 +24,11 @@ export function VenueLine({
   className?: string;
   /** The slug of the place page this line is on: that part is plain text, not a link to the same page. */
   currentSlug?: string;
+  /** The doubt as the quiet words "(not certain)", not the "?" mark (the show page's header). */
+  quietDoubt?: boolean;
 }) {
   if (line.length === 0) return null;
-  const note = <UncertainMark doubt={publicCertaintyWords(certainty)} />;
+  const note = <UncertainMark doubt={publicCertaintyWords(certainty)} quiet={quietDoubt} />;
   return (
     <span className={`${display ? "font-display" : ""} ${className}`.trim() || undefined}>
       {line.map((part, index) => {

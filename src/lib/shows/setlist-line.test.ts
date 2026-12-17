@@ -16,7 +16,7 @@ function lines(...sets: PublicSegment[][]) {
   return { text, notes: setlist.notes.map((note) => note.text), setlist };
 }
 
-describe("setLine: what the Compact line holds (HSA-491)", () => {
+describe("setLine: what the Complete line holds (HSA-491)", () => {
   it("puts a fragment before a piece as 'Preceded by', after the last piece of a run as 'Followed by'", () => {
     const { text, notes } = lines([frag(9, "Tease", joined), song(1, "Alpha", joined), song(2, "Beta", joined), frag(8, "Coda")]);
     expect(text).toEqual(["Alpha[1] > Beta[2]"]);

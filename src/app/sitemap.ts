@@ -10,7 +10,7 @@ import { listPublicShowYears } from "@/lib/data/public/show-list";
 import { listPublicWorkAddresses } from "@/lib/data/public/work";
 import { publicHref } from "@/lib/record-links";
 import { periodPath, yearPeriod } from "@/lib/shows/period";
-import { showViewHref } from "@/lib/shows/show-views";
+import { DEFAULT_SHOW_VIEW, showViewHref } from "@/lib/shows/show-views";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /**
@@ -44,6 +44,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...people.map((person) => ({ url: `${origin}${publicHref("Person", person.slug)}`, lastModified: person.updatedAt })),
     ...places.map((place) => ({ url: `${origin}${publicHref("Place", place.slug)}`, lastModified: place.updatedAt })),
     ...works.map((work) => ({ url: `${origin}${publicHref("Work", work.slug)}`, lastModified: work.updatedAt })),
-    ...shows.map((show) => ({ url: `${origin}${showViewHref(show.slug, "compact")}`, lastModified: show.updatedAt })),
+    ...shows.map((show) => ({ url: `${origin}${showViewHref(show.slug, DEFAULT_SHOW_VIEW)}`, lastModified: show.updatedAt })),
   ];
 }

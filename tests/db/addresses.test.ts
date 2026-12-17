@@ -108,14 +108,20 @@ describe("resolve: the old site's other addresses", () => {
 });
 
 describe("the proxy: the show page's views (HSA-381)", () => {
-  it("answers ?view=details with one 301 to ?view=complete, and lets ?view=complete and ?view=sources through", async () => {
+  it("answers ?view=details with one 301 to ?view=verbose, the old compact and complete with one 301 to the plain address, and lets ?view=verbose and ?view=sources through", async () => {
     await makeShow("1981-03-04-test", 1981, 3, 4);
     const details = await proxy(new NextRequest("http://localhost/shows/1981-03-04-test?view=details"));
     expect(details.status).toBe(301);
-    expect(details.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=complete");
+    expect(details.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=verbose");
     const tagged = await proxy(new NextRequest("http://localhost/shows/1981-03-04-test?view=details&utm_source=x"));
-    expect(tagged.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=complete&utm_source=x");
-    for (const view of ["complete", "sources"]) {
+    expect(tagged.headers.get("location")).toBe("http://localhost/shows/1981-03-04-test?view=verbose&utm_source=x");
+    // HSA-567: "Complete" names the default view now; both old names open it at the plain address.
+    for (const view of ["compact", "complete"]) {
+      const answer = await proxy(new NextRequest(`http://localhost/shows/1981-03-04-test?view=${view}&utm_source=x`));
+      expect(answer.status, view).toBe(301);
+      expect(answer.headers.get("location"), view).toBe("http://localhost/shows/1981-03-04-test?utm_source=x");
+    }
+    for (const view of ["verbose", "sources"]) {
       const answer = await proxy(new NextRequest(`http://localhost/shows/1981-03-04-test?view=${view}`));
       expect(answer.headers.get("location"), view).toBeNull();
       expect(answer.headers.get("x-middleware-next"), view).toBe("1");

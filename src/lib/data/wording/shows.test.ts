@@ -11,8 +11,9 @@ import {
   partialDateNote,
   placeLineText,
   publicDate,
-  showBillLine,
   showBillText,
+  showBillWords,
+  showEventLine,
   setTypeWords,
   showCardKind,
   showFacts,
@@ -94,16 +95,17 @@ describe("the facts under a show's heading", () => {
     expect(showFacts(show())).toEqual([]);
   });
 
-  it("put the event and the bill on one line, with the doubt of an act", () => {
+  it("say the event for the header and the bill apart, with the doubt of an act", () => {
     const bill = [
       { id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" as const },
       { id: 2, role: "co-bill", name: "Other Act", certainty: "PROBABLE" as const },
       { id: 3, role: "co-bill", name: "Third Act", certainty: "POSSIBLE" as const },
     ];
-    expect(showBillLine(show({ event: { label: "Test Fest 1980", kind: "festival" }, bill }))).toBe(
-      "Test Fest 1980 (festival) · Bill: Invented Act (opener), Other Act (co-bill), Third Act (co-bill, possible)",
-    );
-    expect(showBillLine(show())).toBeNull();
+    const both = show({ event: { label: "Test Fest 1980", kind: "festival" }, bill });
+    expect(showEventLine(both)).toBe("Test Fest 1980 (festival)");
+    expect(showBillWords(both)).toBe("Bill: Invented Act (opener), Other Act (co-bill), Third Act (co-bill, possible)");
+    expect(showEventLine(show())).toBeNull();
+    expect(showBillWords(show())).toBeNull();
   });
 });
 
