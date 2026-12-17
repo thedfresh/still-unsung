@@ -312,6 +312,12 @@ export function stoppedNote(portion: string | null): string {
   return `Stopped before the end${portionTail(portion)}`;
 }
 
+/** The mark on a Complete setlist line where the recording is cut at a song's start or end (HSA-569). */
+export const TAPE_CUT_MARK = "tape cut";
+
+/** What the tape cut mark means: its hover text, and what a screen reader hears. */
+export const TAPE_CUT_MEANING = "The recording is cut here: songs may be missing.";
+
 /** What a screen reader hears for a note mark in the Complete setlist: "note 2". */
 export function noteMarkLabel(number: number): string {
   return `note ${number}`;

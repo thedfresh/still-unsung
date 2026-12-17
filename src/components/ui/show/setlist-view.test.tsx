@@ -41,6 +41,23 @@ describe("SetlistView", () => {
     expect(gamma?.className).not.toMatch(/(^| )underline( |$)/);
   });
 
+  it("shows a tape cut where songs may be missing, and the set's facts on one quiet line under its titles (HSA-569)", () => {
+    const setlist = buildShowSetlist([
+      set([song(1, "Alpha", { cutAtEnd: true }), song(2, "Beta", { hasGaps: true, tuneFrom: { title: "Old Tune", certainty: "CONFIRMED" } })], {
+        label: "Set 1",
+        band: "Other Band",
+        incompleteReason: "Tape cuts",
+      }),
+    ]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    const line = container.querySelector("ol")?.textContent ?? "";
+    expect(line).toMatch(/^Alpha, \[tape cut\]\(The recording is cut here: songs may be missing\.\) Beta1 \(note 1\)$/);
+    expect(container.querySelectorAll("[data-tape-cut]")).toHaveLength(1);
+    expect(line).not.toContain("Old Tune");
+    expect(container.querySelector("[data-set-facts]")?.textContent).toBe("Other Band · Setlist incomplete: tape cuts");
+    expect(container.querySelector("[data-setlist-notes]")?.textContent).toBe("1To the tune of Old Tune.");
+  });
+
   it("keeps an aborted song in its place, with a note that it stopped", () => {
     const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
     const { container } = render(<SetlistView setlist={setlist} />);
