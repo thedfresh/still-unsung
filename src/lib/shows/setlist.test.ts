@@ -79,6 +79,24 @@ describe("stage talk lines", () => {
     const entries = buildShowSetlist([set([song(1, "A"), spoken, quiet])], new Map([[spoken.id, "Words as heard"]])).talk;
     expect(entries.map((entry) => [entry.text, entry.isWords])).toEqual([["Words as heard", true], ["Another summary", false]]);
   });
+
+  it("names a talk by a song on the line, not by a fragment that became a note", () => {
+    const fragment = (id: number, title: string) => song(id, title, { extent: "FRAGMENT", counting: "fragment" });
+    expect(lines([set([song(1, "A"), talk("x"), fragment(2, "Tease"), song(3, "B")])])).toEqual(["Before B"]);
+    expect(lines([set([song(1, "A"), fragment(2, "Tease"), talk("x")])])).toEqual(["After A"]);
+    // A set of fragments only keeps them on the line, so a talk can be named by one.
+    expect(lines([set([talk("x"), fragment(2, "Tease")])])).toEqual(["Before Tease"]);
+  });
+
+  it("leaves out a talk with no public words, no summary and no interview title", () => {
+    const empty = talk(null);
+    const built = buildShowSetlist([set([empty]), set([song(1, "A"), talk(null), talk("Said"), talk(null, { workTitle: "An interview", workCounts: false })])]);
+    expect(built.talk.map((entry) => [entry.number, entry.text, entry.interview !== null])).toEqual([
+      [1, "Said", false],
+      [2, null, true],
+    ]);
+    expect(buildShowSetlist([set([talk(null)])]).talk).toEqual([]);
+  });
 });
 
 describe("songNotes", () => {

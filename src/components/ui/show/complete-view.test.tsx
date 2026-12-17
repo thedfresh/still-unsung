@@ -50,10 +50,12 @@ describe("CompleteView with no setlist", () => {
 // HSA-568: talk, about, recordings, on stage, firsts and lasts, more shows.
 describe("CompleteView sections", () => {
   it("shows stage talk in its own section, labelled before or after its song, with no 'read all' control", () => {
-    // Talk with no text: the text renderer is async, which a component test cannot draw.
-    const page = draw({ sets: [set([talk(null), song(1, "Alpha"), talk(null)])] });
+    // Interviews with no text: the text renderer is async, which a component test cannot draw.
+    // A talk with nothing to show at all is left out (`buildShowSetlist`).
+    const interview = () => talk(null, { workTitle: "Invented Interview", workCounts: false });
+    const page = draw({ sets: [set([interview(), song(1, "Alpha"), interview()])] });
     const section = page.querySelector('section[aria-labelledby="stage-talk"]');
-    expect([...(section?.querySelectorAll("li > p") ?? [])].map((p) => p.textContent)).toEqual(["Before Alpha", "After Alpha"]);
+    expect([...(section?.querySelectorAll("li > p") ?? [])].map((p) => p.firstChild?.textContent)).toEqual(["Before Alpha", "After Alpha"]);
     expect(section?.querySelector("button")).toBeNull();
   });
 
