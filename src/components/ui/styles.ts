@@ -15,6 +15,12 @@ export const LINK = "text-gold-darker underline";
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
 
 /**
+ * A link in the text's own colour with a faint tan underline that darkens on hover (the show
+ * page's header, direction C, HSA-572). The underline keeps it apart from the text around it.
+ */
+export const QUIET_LINK = "underline decoration-tan underline-offset-3 hover:decoration-current";
+
+/**
  * A record's title as a link (a song, a show, a person): plain ink, underlined on hover and on
  * keyboard focus. The medium weight sets it apart from the text around it without colour, so it
  * passes axe `link-in-text-block`; the text around it must stay at the normal weight.

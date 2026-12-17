@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { SMALL_LINK } from "@/components/ui/styles";
+import { QUIET_LINK, SMALL_LINK } from "@/components/ui/styles";
 import { recordCard, type PlaceLinePart } from "@/lib/data/labels";
 import { publicCertaintyWords } from "@/lib/data/wording";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
@@ -17,6 +17,7 @@ export function VenueLine({
   className = "",
   currentSlug,
   quietDoubt = false,
+  quietLinks = false,
 }: {
   line: readonly PlaceLinePart[];
   certainty?: string | null;
@@ -26,6 +27,8 @@ export function VenueLine({
   currentSlug?: string;
   /** The doubt as the quiet words "(not certain)", not the "?" mark (the show page's header). */
   quietDoubt?: boolean;
+  /** Links in the text colour with a faint underline, not gold (the show page's header, HSA-572). */
+  quietLinks?: boolean;
 }) {
   if (line.length === 0) return null;
   const note = <UncertainMark doubt={publicCertaintyWords(certainty)} quiet={quietDoubt} />;
@@ -37,7 +40,7 @@ export function VenueLine({
           <Fragment key={`${index}-${part.name}`}>
             {index > 0 && ", "}
             {card.href && part.slug !== currentSlug ? (
-              <Link href={card.href} className={SMALL_LINK}>
+              <Link href={card.href} className={quietLinks ? QUIET_LINK : SMALL_LINK}>
                 {card.label}
               </Link>
             ) : (

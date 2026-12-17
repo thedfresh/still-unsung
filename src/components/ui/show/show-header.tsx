@@ -46,7 +46,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
           </h1>
           {(show.placeLine.length > 0 || show.timeText) && (
             <p className="mt-1 text-setlist leading-snug text-ink sm:text-show-heading" data-show-place>
-              <VenueLine line={show.placeLine} certainty={show.placeCertainty} quietDoubt />
+              <VenueLine line={show.placeLine} certainty={show.placeCertainty} quietDoubt quietLinks />
               {show.timeText && (
                 <span className="text-body">
                   {show.placeLine.length > 0 && " · "}
