@@ -1,5 +1,5 @@
 /**
- * The line of one set in the Compact view (HSA-491, a working draft of the rules, user
+ * The line of one set in the Complete view (HSA-491, a working draft of the rules, user
  * 2026-12-12). Pure: no database, no React.
  *
  * - **In the line:** every piece that is not a fragment, in show order: complete, partial and
@@ -46,7 +46,7 @@ export interface LineNote {
   markdown: boolean;
 }
 
-/** One piece of the Compact line. */
+/** One piece of the Complete line. */
 export interface LineEntry {
   /** The first segment of the piece. */
   id: number;

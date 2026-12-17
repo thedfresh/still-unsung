@@ -1,7 +1,7 @@
 /**
  * The one sources line of the Show view (user, 2026-12-01; data-model item 29):
  * "Sources: audience recording, listened · poster · contributor's report".
- * It is worked out from the citations' kinds only. The Compact view's Sources and credits card
+ * It is worked out from the citations' kinds only. The Complete view's Sources and credits card
  * also names each public source and credits each public contributor (`sourceCredits`).
  * Pure: no database, no React.
  */

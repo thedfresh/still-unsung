@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventLabel, placeLine, recordCard, setReference, showDateLine, showLabelOf, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
+import { eventLabel, neighbourName, placeLine, recordCard, setReference, showDateLine, showLabelOf, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
 import type { ShowLabelFacts } from "@/lib/data/labels/show-label";
 import { placeLinesIn } from "@/lib/data/labels/place-chain";
 import { compareRows, rowLine, type RowFacts } from "@/lib/data/labels/row-line";
@@ -91,6 +91,12 @@ describe("the time qualifier in a show's date line (HSA-490)", () => {
   it("prints the label after the date, and the bare date when the show has none", () => {
     expect(showDateLine(showLabelOf(row("Early")))).toBe("June 15, 1976 (Early)");
     expect(showDateLine(showLabelOf(row(null)))).toBe("June 15, 1976");
+  });
+
+  it("names a previous or next show by its short date, its time and its place; a year-only show by its year (HSA-567)", () => {
+    expect(neighbourName(showLabelOf(row("Late")))).toEqual({ label: "1976-06-15 (Late)", date: "1976-06-15 (Late)", place: null });
+    const yearOnly = showLabelOf({ ...row(null), dateMonth: null, dateDay: null });
+    expect(neighbourName({ ...yearOnly, placeName: "Test Barn" })).toEqual({ label: "1976, Test Barn", date: "1976", place: "Test Barn" });
   });
 });
 

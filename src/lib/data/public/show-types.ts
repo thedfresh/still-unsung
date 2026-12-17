@@ -359,8 +359,12 @@ export interface PublicShowSources {
   segments: Map<number, PublicSegmentSources>;
 }
 
-/** The link to a neighbour in date order: its address and its short name (`neighbourName`). */
+/** The link to a neighbour in date order: its address, its short name and that name's two lines (`neighbourName`). */
 export interface PublicShowLink {
   slug: string;
   label: string;
+  /** The date, with the time when one is printed: "1983-12-17 (Late)". */
+  date: string;
+  /** The place name the show used, with its doubt; null with no public place. */
+  place: string | null;
 }

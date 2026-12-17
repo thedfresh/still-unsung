@@ -3,14 +3,33 @@ import type { PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 
 const LINK =
-  "flex min-h-11 min-w-0 items-center gap-1.5 rounded-full border border-line bg-paper px-3.5 text-small font-medium text-body shadow-card hover:border-band-bar hover:text-ink";
+  "flex min-h-11 min-w-0 items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-1 text-body shadow-card hover:border-band-bar hover:text-ink";
 
 /**
- * The previous and the next public show in the one show order (HSA-441), at the top and at the
- * foot of the page. Each link names its target ("‹ 1983-12-17, Corte Madera"); the screen-reader
- * text adds "Previous show" or "Next show". The two sit on one line at every width: the names
- * shorten with an ellipsis, and each link is at least 44 px high. At the first or last show the
- * missing link is left out, not drawn as a dead link. Plain links, so Back returns to the show.
+ * The two lines of a pill: the date (and time), then the venue. Each ends in "…" when it is too
+ * long. A screen reader hears "Previous show: 1983-12-17 (Late), Corte Madera".
+ */
+function PillWords({ show, side }: { show: PublicShowLink; side: "previous" | "next" }) {
+  return (
+    <span className={`flex min-w-0 flex-col leading-tight ${side === "next" ? "items-end text-right" : ""}`.trim()}>
+      <span className="max-w-full truncate text-small font-semibold text-ink tabular-nums">
+        <span className="sr-only">{side === "next" ? "Next show: " : "Previous show: "}</span>
+        {show.date}
+        {show.place && <span className="sr-only">, </span>}
+      </span>
+      {show.place && <span className="max-w-full truncate text-label">{show.place}</span>}
+    </span>
+  );
+}
+
+/**
+ * The previous and the next public show in the one show order (HSA-441), as pills at the top of
+ * the header and at the foot of the page. Each pill names its target on two lines, the date (and
+ * time), then the venue (HSA-567); never a song count. Screen-reader text adds "Previous show"
+ * or "Next show" and the comma, so the link's name is a sentence (`PillWords`). The two sit
+ * on one line at every width: the words shorten with an ellipsis, and each link is at least 44 px
+ * high. At the first or last show the missing link is left out, not drawn as a dead link. Plain
+ * links, so Back returns to the show.
  */
 export function ShowNeighbours({ prev, next, where }: { prev: PublicShowLink | null; next: PublicShowLink | null; where: "top" | "bottom" }) {
   if (!prev && !next) return null;
@@ -19,14 +38,12 @@ export function ShowNeighbours({ prev, next, where }: { prev: PublicShowLink | n
       {prev ? (
         <Link href={publicHref("Show", prev.slug) ?? "/"} rel="prev" className={`${LINK} mr-auto max-w-[calc(50%-0.25rem)]`}>
           <span aria-hidden="true">‹</span>
-          <span className="sr-only">Previous show: </span>
-          <span className="truncate">{prev.label}</span>
+          <PillWords show={prev} side="previous" />
         </Link>
       ) : null}
       {next ? (
         <Link href={publicHref("Show", next.slug) ?? "/"} rel="next" className={`${LINK} ml-auto max-w-[calc(50%-0.25rem)]`}>
-          <span className="sr-only">Next show: </span>
-          <span className="truncate">{next.label}</span>
+          <PillWords show={next} side="next" />
           <span aria-hidden="true">›</span>
         </Link>
       ) : null}

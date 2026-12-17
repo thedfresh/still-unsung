@@ -11,8 +11,8 @@ const SESSION_MODULES = /^(?:@\/lib\/current-user|@\/auth|next-auth(?:\/.*)?)$/;
 
 /**
  * The one exception (HSA-419): the show page asks `mayViewSources` for `?view=sources` only, so a
- * reader who may not see the Sources view gets the Compact view. Only that request reads the
- * session; the Compact and Complete views stay the same for every reader. Any other import of a
+ * reader who may not see the Sources view gets the Complete view. Only that request reads the
+ * session; the Complete and Verbose views stay the same for every reader. Any other import of a
  * module that reaches the session fails the test. Each entry is "importer -> imported".
  */
 const ALLOWED = new Set(["src/app/(public)/shows/[slug]/page.tsx -> src/lib/shows/sources-access.ts"]);

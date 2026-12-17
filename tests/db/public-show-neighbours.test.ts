@@ -30,7 +30,7 @@ beforeEach(async () => {
     dated: await addShow({ slug: "n-1970-05-01", year: 1970, month: 5, day: 1, placeId: hall }),
     // Two shows on one date: the order on the date decides, then the ID.
     tiedFirst: await addShow({ slug: "n-1970-06-10-a", year: 1970, month: 6, day: 10, orderOnDate: 1, placeId: hall }),
-    tiedSecond: await addShow({ slug: "n-1970-06-10-b", year: 1970, month: 6, day: 10, orderOnDate: 2 }),
+    tiedSecond: await addShow({ slug: "n-1970-06-10-b", year: 1970, month: 6, day: 10, orderOnDate: 2, timeLabel: "Late" }),
     // Not open to a reader: it is skipped.
     hidden: await addShow({ slug: "n-1970-07-01", year: 1970, month: 7, day: 1, isPublic: false }),
     last: await addShow({ slug: "n-1970-08-01", year: 1970, month: 8, day: 1 }),
@@ -38,13 +38,14 @@ beforeEach(async () => {
 });
 
 describe("getAdjacentPublicShows", () => {
-  it("walks the shows in the show order, partial dates and shows on one date included, and names each target", async () => {
+  it("walks the shows in the show order, partial dates and shows on one date included, and names each target by its date (and time) and venue", async () => {
     expect(await getAdjacentPublicShows(ids.monthOnly, db)).toEqual({
-      prev: { slug: "n-1970", label: "1970" },
-      next: { slug: "n-1970-05-01", label: "1970-05-01, Test Hall" },
+      prev: { slug: "n-1970", label: "1970", date: "1970", place: null },
+      next: { slug: "n-1970-05-01", label: "1970-05-01, Test Hall", date: "1970-05-01", place: "Test Hall" },
     });
     expect((await getAdjacentPublicShows(ids.dated, db)).prev?.label).toBe("1970-05");
-    expect(await getAdjacentPublicShows(ids.tiedFirst, db)).toMatchObject({ prev: { slug: "n-1970-05-01" }, next: { slug: "n-1970-06-10-b", label: "1970-06-10" } });
+    // HSA-567: the time the page prints follows the date.
+    expect(await getAdjacentPublicShows(ids.tiedFirst, db)).toMatchObject({ prev: { slug: "n-1970-05-01" }, next: { slug: "n-1970-06-10-b", label: "1970-06-10 (Late)", date: "1970-06-10 (Late)" } });
     expect(await getAdjacentPublicShows(ids.tiedSecond, db)).toMatchObject({ prev: { slug: "n-1970-06-10-a", label: "1970-06-10, Test Hall" } });
   });
 

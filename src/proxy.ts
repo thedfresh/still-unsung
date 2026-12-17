@@ -10,7 +10,7 @@ import { entityKindOf } from "@/lib/entity-lists";
 import { listConfigBySlug } from "@/lib/lists/config";
 import { isSingle, parsePeriod, periodPath, periodText } from "@/lib/shows/period";
 import { periodRedirect } from "@/lib/shows/show-list";
-import { renamedView, viewAddress } from "@/lib/shows/show-views";
+import { renamedView, viewAddress, viewParam } from "@/lib/shows/show-views";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /** The Auth.js session cookie: the secure name is used over HTTPS. */
@@ -77,8 +77,12 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
     case "redirect": {
       // A renamed view on an old address: one hop, with the new view name.
       const target = new URL(answer.to + search, request.url);
-      const renamed = renamedView(target.searchParams.get("view"));
-      if (renamed) target.searchParams.set("view", renamed);
+      const renamed = target.pathname.startsWith("/shows/") ? renamedView(target.searchParams.get("view")) : null;
+      if (renamed) {
+        const param = viewParam(renamed);
+        if (param) target.searchParams.set("view", param);
+        else target.searchParams.delete("view");
+      }
       return NextResponse.redirect(target, answer.status);
     }
     case "gone":
@@ -89,7 +93,7 @@ async function addressResponse(request: NextRequest): Promise<NextResponse | nul
     case "not-found":
       return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
     case "record": {
-      // A renamed view (`?view=details`) answers one permanent redirect to its new address.
+      // An old view name (`?view=details`, `compact`, `complete`) answers one permanent redirect to its new address.
       const renamed = answer.kind === "Show" ? renamedView(request.nextUrl.searchParams.get("view")) : null;
       if (renamed) {
         // Keep every other query parameter (utm_source and so on); change only the view.

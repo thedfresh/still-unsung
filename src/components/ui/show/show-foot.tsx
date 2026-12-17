@@ -4,17 +4,17 @@ import { publicHref } from "@/lib/record-links";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { publicCertaintyWords } from "@/lib/data/wording";
 import { SourcesViewLink } from "./sources-view-link";
-import { HEADING, LINK } from "@/components/ui/styles";
-
+import { LINK } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /** "Written about in" (sources that point at the show) and "Mentioned in" (texts that link to it). */
 export function WrittenAbout({ writtenAbout, mentionedIn }: { writtenAbout: PublicWrittenAbout[]; mentionedIn: PublicMention[] }) {
   if (writtenAbout.length === 0 && mentionedIn.length === 0) return null;
   return (
     <section aria-labelledby="written-about" className="flex flex-col gap-3">
-      <h2 id="written-about" className={HEADING}>
+      <SectionHeading id="written-about" look="band">
         Written about
-      </h2>
+      </SectionHeading>
       {writtenAbout.length > 0 && (
         <div>
           <h3 className="font-semibold text-ink">Written about in</h3>

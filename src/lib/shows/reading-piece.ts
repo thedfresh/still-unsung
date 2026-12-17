@@ -1,5 +1,5 @@
 /**
- * The reading view of an improvised piece, as data (Complete and Sources views). Pure functions:
+ * The reading view of an improvised piece, as data (Verbose and Sources views). Pure functions:
  * no database, no React. Split from `details.ts` (HSA-384) to keep each file under 300 lines.
  */
 import type { PublicReference, PublicSegment, PublicSegmentDetails } from "@/lib/data/public/show-types";

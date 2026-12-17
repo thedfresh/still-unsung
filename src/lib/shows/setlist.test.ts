@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { hunterOut, set, song, talk, vocal } from "@/lib/shows/test-objects";
-import { buildShowSetlist, songNotes } from "./setlist";
+import { buildShowSetlist, hasSetlist, songNotes } from "./setlist";
+
+describe("hasSetlist", () => {
+  it("is false with no set, or with sets that hold no segment; true when any set holds one", () => {
+    expect(hasSetlist([])).toBe(false);
+    expect(hasSetlist([set([]), set([])])).toBe(false);
+    expect(hasSetlist([set([]), set([song(1, "A")])])).toBe(true);
+  });
+});
 
 describe("buildShowSetlist", () => {
 
@@ -9,7 +17,7 @@ describe("buildShowSetlist", () => {
     expect(line.map((entry) => entry.titles[0].title)).toEqual(["Maybe", "Unsure (possible)"]);
   });
 
-  it("numbers the song's own public notes with the line's notes; cuts, gaps and singers stay in the Complete view (HSA-491)", () => {
+  it("numbers the song's own public notes with the line's notes; cuts, gaps and singers stay in the Verbose view (HSA-491)", () => {
     const noted = song(1, "A", { cutAtStart: true, hasGaps: true, notes: [{ id: 1, body: "A public note" }], vocals: [vocal("Jane Doe")] });
     const setlist = buildShowSetlist([set([noted, song(2, "B", { extent: "PARTIAL" })])]);
     expect(setlist.notes.map((note) => note.text)).toEqual(["A public note", "Partial"]);

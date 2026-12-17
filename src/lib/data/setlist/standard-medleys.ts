@@ -1,6 +1,6 @@
 /**
  * The standard medleys (HSA-491, a working draft): pairs of songs Hunter played as one unit, so
- * the Compact setlist names a run made only of the two as one piece, "Peggy-O / Dire Wolf".
+ * the Complete setlist names a run made only of the two as one piece, "Peggy-O / Dire Wolf".
  * Matched by the work's slug, the work's public address, never by its title. The order here is
  * the order of the name. Pure: no database, no React.
  */

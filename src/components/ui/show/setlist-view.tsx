@@ -136,7 +136,7 @@ function LineNotes({ notes }: { notes: LineNote[] }) {
 }
 
 /**
- * The sets of a show (round 3), the hero of the Compact view: each set is a row, its songs one
+ * The sets of a show (round 3), the hero of the Complete view: each set is a row, its songs one
  * running line, comma-separated, with ">" for a segue. No song numbers (HSA-325). Fragments,
  * partials, stopped songs, a song's guests and its own notes are numbered notes under the sets,
  * shared in the whole show (HSA-491, in place of HSA-382's no-numbers rule); who sang is the

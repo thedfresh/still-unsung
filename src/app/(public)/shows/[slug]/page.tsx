@@ -3,13 +3,13 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CiteLine } from "@/components/ui/cite-line";
-import { PublicText } from "@/components/ui/public-text";
 import { ShowHeader } from "@/components/ui/show/show-header";
 import { ShowNeighbours } from "@/components/ui/show/show-neighbours";
-import { AlsoAt } from "@/components/ui/show/also-at";
 import { sameEvent } from "@/lib/data/shows/same-event";
-import { CompactView } from "@/components/ui/show/compact-view";
+import { PublicText } from "@/components/ui/public-text";
 import { CompleteView } from "@/components/ui/show/complete-view";
+import { AboutFacts, MoreShows } from "@/components/ui/show/complete-sections";
+import { VerboseView } from "@/components/ui/show/verbose-view";
 import { SourcesView } from "@/components/ui/show/sources-view";
 import { getAdjacentPublicShows, getPublicShow } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
@@ -24,16 +24,16 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { buildShowStats } from "@/lib/shows/show-stats";
-import { showCrumbs, showViewHref, showViewOf, type ShowView } from "@/lib/shows/show-views";
+import { DEFAULT_SHOW_VIEW, showCrumbs, showViewHref, showViewOf, type ShowView } from "@/lib/shows/show-views";
 import { mayViewSources } from "@/lib/shows/sources-access";
 import { sourceTitles } from "@/lib/shows/sources-line";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /**
- * Every view of the page carries a canonical link to the plain address, the Compact view: only it
- * is indexed (user, 2026-12-01). `?view=details` never reaches the page: `src/proxy.ts` sends it
- * to `?view=complete` with a 301.
+ * Every view of the page carries a canonical link to the plain address, the Complete view: only it
+ * is indexed (user, 2026-12-01). The old view names never reach the page: `src/proxy.ts` answers
+ * them with a 301 (`renamedView`).
  */
 export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): Promise<Metadata> {
   const show = await getPublicShow((await params).slug);
@@ -41,20 +41,20 @@ export async function generateMetadata({ params }: PageProps<"/shows/[slug]">): 
   return pageMetadata({
     title: `${showTitle(show)}, ${publicDate(show.date).text} – shows – ${SITE_NAME}`,
     description: showSummary(show),
-    path: showViewHref(show.slug, "compact"),
+    path: showViewHref(show.slug, DEFAULT_SHOW_VIEW),
   });
 }
 
 /**
  * The JSON-LD of the page (SEO rules, "Show page"): the `MusicEvent`, each set's `ItemList` and the
  * `BreadcrumbList` of the steps the header draws. The event's source list is the titles the view
- * names: the Compact view's Sources and credits card and the Sources view's list name them; the
- * Complete view names only their kinds.
+ * names: the Complete view's Sources and credits section and the Sources view's list name them; the
+ * Verbose view names only their kinds.
  */
 function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string; origin: string; view: ShowView }) {
   const steps = showCrumbs(show.date.dateYear).map((step) => ({ name: step.name, url: `${origin}${step.path}` }));
   const blocks = [
-    showJsonLd(show, url, view === "complete" ? [] : sourceTitles(show.citations)),
+    showJsonLd(show, url, view === "verbose" ? [] : sourceTitles(show.citations)),
     ...setlistJsonLd(show.sets, origin),
     breadcrumbJsonLd([...steps, { name: headingDate(show.date), url }]),
   ];
@@ -67,13 +67,12 @@ function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string
  * from `src/proxy.ts`, which runs before the page renders. The data is not cached yet: nothing
  * refreshes a cache after an agent edit (docs/CONVENTIONS.md, section 5), so the page reads fresh.
  *
- * The page opens with the band hero (round 3) at full width; the body sits on white in the page
- * column. The Compact view puts its cards (Statistics, Recordings, Who played, Sources and
- * credits) in a side column (`CompactView`, HSA-383). The Complete view shows every
- * segment in order as a full-width table, with the cards below it (`CompleteView`, HSA-259 and
- * HSA-384). The Sources view puts the claims card first, then the same table with a footnote for
- * every claim with a citation, and the full source list in place of the one-line sources summary
- * (`SourcesView`, HSA-260 and HSA-384).
+ * The page opens with the band hero (the header, HSA-567) at full width; the body sits on white in
+ * the page column. The Complete view lays its sections out in two columns on a desktop and one on
+ * a phone (`CompleteView`, HSA-567). The Verbose view shows every segment in order as a full-width
+ * table, with the cards below it (`VerboseView`, HSA-259 and HSA-384). The Sources view puts the
+ * claims card first, then the same table with a footnote for every claim with a citation, and the
+ * full source list in place of the one-line sources summary (`SourcesView`, HSA-260 and HSA-384).
  */
 async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]">, "params" | "searchParams">) {
   const show = await getPublicShow((await params).slug);
@@ -81,41 +80,44 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   // A reader who may not see the Sources view gets the default view, with no error page (HSA-419).
   // Only this view reads the session; the other two stay the same for every reader.
   const asked = showViewOf((await searchParams).view);
-  const view: ShowView = asked === "sources" && !(await mayViewSources()) ? "compact" : asked;
+  const view: ShowView = asked === "sources" && !(await mayViewSources()) ? DEFAULT_SHOW_VIEW : asked;
+  const complete = view === "complete";
   const [{ prev, next }, event, requestHeaders, details, gaps, evidence, talkWords] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // The other shows of the event, from the show index (no query of its own).
     sameEvent(show.id),
     headers(),
-    // Only the Complete and Sources views read the passages, changes and references.
-    view === "compact" ? null : getPublicSegmentDetails(show.sets),
-    // The gap, debut and comeback flag of each counted song, from the counting module: the Complete
-    // line and the Compact view's Statistics card.
+    // Only the Verbose and Sources views read the passages, changes and references.
+    complete ? null : getPublicSegmentDetails(show.sets),
+    // The gap, debut and comeback flag of each counted song, from the counting module: the Verbose
+    // line and the Complete view's Statistics section.
     getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
-    // Only the Compact view has a Stage talk section; it shows the public words of each talk.
-    view === "compact" ? getPublicTalkWords(show.sets) : undefined,
+    // Only the Complete view has a Stage talk section; it shows the public words of each talk.
+    complete ? getPublicTalkWords(show.sets) : undefined,
   ]);
   const setlist = buildShowSetlist(show.sets, talkWords);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
-  const url = `${origin}${showViewHref(show.slug, "compact")}`;
+  const url = `${origin}${showViewHref(show.slug, DEFAULT_SHOW_VIEW)}`;
 
   return (
     <article className={`${bandThemeClass(show.band)} w-full bg-paper`}>
       <ShowJsonLd show={show} url={url} origin={origin} view={view} />
       <ShowHeader show={show} prev={prev} next={next} view={view} />
-      <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-6 sm:px-6 lg:px-10">
-        {show.pageText ? <PublicText source={show.pageText} /> : null}
-        <AlsoAt event={event} year={show.date.dateYear} />
+      <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
+        {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
+        {!complete && <AboutFacts show={show} />}
+        {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
+        {!complete && <MoreShows event={event} year={show.date.dateYear} />}
         {sources && rows ? (
           <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} />
         ) : rows ? (
-          <CompleteView show={show} sets={rows} />
+          <VerboseView show={show} sets={rows} />
         ) : (
-          <CompactView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} />
+          <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} prev={prev} next={next} event={event} />
         )}
         <ShowNeighbours prev={prev} next={next} where="bottom" />
       </div>

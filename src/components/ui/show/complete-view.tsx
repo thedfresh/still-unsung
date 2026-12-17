@@ -1,244 +1,119 @@
-import type { DataRow } from "@/components/ui/data-table";
-import { sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
-import { SortScope, SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
-import { PublicText } from "@/components/ui/public-text";
-import { SetNotes } from "@/components/ui/record-notes";
-import { SMALL_LABEL } from "@/components/ui/styles";
-import { FRAGMENT_OF, SEGMENT_COLUMNS, SETLIST_COUNT_NOTE, SHOW_SECTION_TITLES, quotedWords, setLabelOf } from "@/lib/data/wording";
-import type { PublicShow } from "@/lib/data/public/show-types";
-import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
-import type { RecordingSources } from "@/lib/shows/sources";
-import { sourcesLine } from "@/lib/shows/sources-line";
+import type { ReactNode } from "react";
+import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
+import type { SameEvent } from "@/lib/data/shows/same-event";
+import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
+import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
+import { hasSetlist, type ShowSetlist } from "@/lib/shows/setlist";
 import { whoPlayed } from "@/lib/shows/who-played";
-import { ReadingView } from "./reading-view";
+import type { ShowStatLines } from "@/lib/shows/show-stats";
+import { sourceCredits, sourcesLine } from "@/lib/shows/sources-line";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { AboutShow, MoreShows, NoSetlist } from "./complete-sections";
+import { PerformanceNotesSection } from "./performance-notes";
+import { SetlistView } from "./setlist-view";
 import { SourcesLine, WrittenAbout } from "./show-foot";
-import { Lineup, Recordings } from "./show-sections";
-import { ShowNotes } from "./show-view-sections";
-import { SongTitle } from "./song-title";
-import { SourceMarks } from "./source-marks";
+import { SourcesViewLink } from "./sources-view-link";
+import { Lineup, Recordings, ShowPart, StageTalk } from "./show-sections";
+import { StatsSection } from "./show-view-sections";
 
 /**
- * The Complete view's segment table (round 3, HSA-384): every segment of every set in order, one
- * full-width `DataTable` per set. The columns: the song number; what (the title, in the singer
- * colour when someone other than Hunter sang, a fragment's words, a talk's words); who and what
- * (vocals, guests, versions, portions, references); the gap from the counting module; the notes.
- * Under 640 px each row is one block. The Sources view draws the same table with its footnote
- * marks. The rows come from `src/lib/shows/details.ts`. Every column sorts in the browser, all sets
- * by one sort (`SortScope`, HSA-557); the first view is the order played.
+ * The Sources and credits section: each public source by name and each public contributor's
+ * credit, the kinds of evidence, and a link to the Sources view. Nothing when the show has no
+ * public citation (HSA-567: no empty sections).
  */
-
-/** The columns: every one sorts (HSA-557). "No." sorts by the order played, so its rows with no number keep their place. */
-const COLUMNS: SortColumn[] = [
-  { key: "number", label: SEGMENT_COLUMNS.number, align: "end", className: "whitespace-nowrap tabular-nums sm:w-12", firstDir: "asc" },
-  { key: "what", label: SEGMENT_COLUMNS.what, className: "sm:w-[28%]", firstDir: "asc" },
-  { key: "who", label: SEGMENT_COLUMNS.who, firstDir: "asc" },
-  { key: "gap", label: SEGMENT_COLUMNS.gap, className: "sm:w-44", firstDir: "desc" },
-  { key: "notes", label: SEGMENT_COLUMNS.notes, className: "sm:w-[22%]", firstDir: "asc" },
-];
-
-/** A set's own order: the order played. */
-const DEFAULTS = { sort: "number", dir: "asc" } as const;
-
-function Lines({ lines }: { lines: DetailLine[] }) {
-  if (lines.length === 0) return null;
+export function SourcesSection({ citations, slug }: { citations: PublicShow["citations"]; slug: string }) {
+  const credits = sourceCredits(citations);
+  const kinds = sourcesLine(citations);
+  if (credits.length === 0 && kinds.length === 0) return null;
   return (
-    <dl className="flex flex-col gap-0.5">
-      {lines.map((line) => (
-        <div key={line.label} className="flex flex-wrap gap-x-2">
-          <dt className="font-semibold">{line.label}:</dt>
-          <dd className="min-w-0 break-words">
-            {line.label === "Words as heard" ? <span className="whitespace-pre-line">{line.items[0]}</span> : line.items.join("; ")}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** Who and what: the row's facts ("Sung by …", "With …"), then its labelled lines. */
-function WhoAndWhat({ row }: { row: DetailsRow }) {
-  if (row.facts.length === 0 && row.lines.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-0.5">
-      {row.facts.length > 0 && <p>{row.facts.join(" ")}</p>}
-      <Lines lines={row.lines} />
-    </div>
-  );
-}
-
-function Notes({ row }: { row: DetailsRow }) {
-  if (row.notes.length === 0) return null;
-  return row.notes.map((note) => <PublicText key={note.id} source={note.body} />);
-}
-
-function Segue({ row }: { row: DetailsRow }) {
-  if (!row.joinsNext) return null;
-  return (
-    <>
-      {" "}
-      <span aria-hidden="true">&gt;</span>
-      <span className="sr-only"> (runs into the next segment)</span>
-    </>
-  );
-}
-
-/** What a talk row holds: its heading, then the words as heard (in quotes) or the summary, in the sans. */
-function TalkWhat({ row }: { row: DetailsRow }) {
-  return (
-    <div>
-      <span className={`block ${SMALL_LABEL}`}>
-        {row.title}
-        <SourceMarks notes={row.sourceNotes} />
-      </span>
-      {row.text ? (
-        <div className={`${row.satOut ? "text-muted" : "text-ink"} ${row.isWords ? "whitespace-pre-line" : ""}`.trim()}>
-          <PublicText source={row.isWords ? quotedWords(row.text) : row.text} />
-        </div>
-      ) : (
-        <p className="italic">No summary yet.</p>
+    <ShowPart id="sources-and-credits" title={SHOW_SECTION_TITLES.sources} card={false}>
+      {credits.length > 0 && (
+        <ul role="list" className="mb-2 flex flex-col gap-1 text-ink">
+          {credits.map((credit) => (
+            <li key={credit}>{credit}</li>
+          ))}
+        </ul>
       )}
-      <Segue row={row} />
-    </div>
-  );
-}
-
-/** What a song row holds: its title (a link when the song has a page), with what follows it. */
-function SongWhat({ row }: { row: DetailsRow }) {
-  const title = <SongTitle title={row.title} href={row.href} singers={row.singers} fragment={row.fragment} satOut={row.satOut} />;
-  return (
-    <div className="text-base">
-      {row.fragment ? (
-        <span className="italic">
-          {FRAGMENT_OF} {title}
-        </span>
-      ) : (
-        title
-      )}
-      {row.continued && <span className="text-small"> (continued)</span>}
-      {row.aside && <span className="text-small"> ({row.aside})</span>}
-      <SourceMarks notes={row.sourceNotes} />
-      <Segue row={row} />
-    </div>
-  );
-}
-
-/** The rows of one set's table, in the order played, with what each column sorts by (`sortValues`). */
-export function setRows(rows: readonly DetailsRow[]): SortRow[] {
-  const columns: SortColumns<DetailsRow> = {
-    number: (_row, i) => i,
-    what: (row) => row.title,
-    who: (row) => [...row.facts, ...row.lines.map((line) => `${line.label}: ${line.items.join("; ")}`)].join(" "),
-    gap: (row) => row.gapShows,
-    notes: (row) => row.notes.map((note) => note.body).join(" "),
-  };
-  return sortTableRows(rows, columns, tableRow);
-}
-
-function tableRow(row: DetailsRow): DataRow {
-  return {
-    key: String(row.id),
-    // The id lets a song page link to the show at that segment (HSA-252); every row has one.
-    id: `segment-${row.id}`,
-    cells: {
-      number: row.number !== null ? `${row.number}.` : null,
-      what: row.kind === "talk" ? <TalkWhat row={row} /> : <SongWhat row={row} />,
-      who: <WhoAndWhat row={row} />,
-      gap: row.gap,
-      notes: <Notes row={row} />,
-    },
-    detail: row.piece ? <ReadingView id={row.id} piece={row.piece} /> : undefined,
-    // A song Hunter sat out, or a row of a set he sat out, is grey (item 153).
-    muted: row.satOut,
-  };
-}
-
-function SetTable({ set }: { set: DetailsSet }) {
-  const label = setLabelOf(set.label);
-  return (
-    <section aria-labelledby={`set-${set.id}`} className="flex flex-col gap-1.5">
-      <h3 id={`set-${set.id}`} className={`font-display text-lead italic text-band-ink${set.label ? "" : " sr-only"}`}>
-        {label}
-        {set.band && <span className="ml-2 font-sans text-small not-italic text-body">({set.band})</span>}
-      </h3>
-      {set.lineup.length > 0 && <p className="text-small text-body">Lineup for this set: {set.lineup.join("; ")}</p>}
-      {set.incomplete && <p className="text-small italic text-body">{set.incomplete}</p>}
-      <SetNotes notes={set.notes} />
-      {set.rows.length > 0 ? (
-        <SortTable caption={label} columns={COLUMNS} defaults={DEFAULTS} anchor="setlist" rows={setRows(set.rows)} />
-      ) : (
-        <p className="italic text-body">No songs are known for this set.</p>
-      )}
-    </section>
+      <SourcesLine labels={kinds} />
+      <SourcesViewLink slug={slug} kind="card" />
+    </ShowPart>
   );
 }
 
 /**
- * What sits below the table on the Complete and Sources views (round 3): Show notes, then Who
- * played and Recordings as cards in a row, then Written about, the Sources line and the citation.
- * The Sources view leaves out Who played (`lineup: false`), gives the recordings their footnotes,
- * and has the full source list in place of the Sources line (`withSourcesLink: false`). Each set's
- * notes sit above its table, so Show notes holds only the show's own notes.
+ * One section's slot. On a phone the slots share one column, in the reading order that `order`
+ * gives; from 1024 px each column lists its slots in source order. An empty slot (its section had
+ * nothing to show) takes no room.
  */
-export function BelowTable({
+function Slot({ order, children }: { order: string; children: ReactNode }) {
+  return <div className={`min-w-0 empty:hidden ${order} lg:order-none`}>{children}</div>;
+}
+
+/**
+ * The Complete view's frame (HSA-567, direction C). On a desktop, two columns under the header:
+ * left, the setlist, song notes, stage talk and the journal ("Written about"); right, about this
+ * show, recordings, on stage ("Who played"), firsts and lasts ("Statistics"), more shows, and the
+ * sources. On a phone, one column: setlist, song notes, firsts and lasts, recordings, stage talk,
+ * about this show, on stage, journal, more shows, sources. The page's sections go into their slots
+ * as they are; the next parts of the build rebuild them. A section shows only when it has content.
+ */
+export function CompleteView({
   show,
-  withSourcesLink,
-  lineup = true,
-  recordingSources,
+  setlist,
+  stats,
+  prev,
+  next,
+  event,
 }: {
   show: PublicShow;
-  withSourcesLink: boolean;
-  lineup?: boolean;
-  recordingSources?: RecordingSources[];
+  setlist: ShowSetlist;
+  stats: ShowStatLines;
+  prev: PublicShowLink | null;
+  next: PublicShowLink | null;
+  event: SameEvent | null;
 }) {
+  const column = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10";
   return (
-    <div className="flex flex-col gap-8 pb-10">
-      <ShowNotes notes={show.notes} sets={[]} />
-      {((lineup && show.lineup.length > 0) || show.recordings.length > 0) && (
-        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {lineup && <Lineup lineup={whoPlayed(show.lineup, show.sets)} card />}
-          <Recordings recordings={show.recordings} sources={recordingSources} card />
-        </div>
-      )}
-      <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
-      <div className="flex flex-col gap-4">
-        {withSourcesLink && <SourcesLine labels={sourcesLine(show.citations)} slug={show.slug} />}
+    <div data-complete-view className="flex flex-col gap-10 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-x-14">
+      <div data-show-column="main" className={column}>
+        <Slot order="order-1">
+          <section aria-labelledby="setlist" className="flex flex-col">
+            <SectionHeading id="setlist" look="band">
+              {SHOW_SECTION_TITLES.setlist}
+            </SectionHeading>
+            {hasSetlist(show.sets) ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} prev={prev} next={next} />}
+          </section>
+        </Slot>
+        <Slot order="order-2">
+          <PerformanceNotesSection notes={buildPerformanceNotes(show.sets, show.lineup)} />
+        </Slot>
+        <Slot order="order-5">
+          <StageTalk entries={setlist.talk} />
+        </Slot>
+        <Slot order="order-8">
+          <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
+        </Slot>
+      </div>
+      <div data-show-column="side" className={column}>
+        <Slot order="order-6">
+          <AboutShow show={show} sets={setlist.sets} />
+        </Slot>
+        <Slot order="order-4">
+          <Recordings recordings={show.recordings} />
+        </Slot>
+        <Slot order="order-7">
+          <Lineup lineup={whoPlayed(show.lineup, show.sets)} />
+        </Slot>
+        <Slot order="order-3">
+          <StatsSection stats={stats} />
+        </Slot>
+        <Slot order="order-9">
+          <MoreShows event={event} year={show.date.dateYear} />
+        </Slot>
+        <Slot order="order-10">
+          <SourcesSection citations={show.citations} slug={show.slug} />
+        </Slot>
       </div>
     </div>
-  );
-}
-
-/** The Complete view's body: the segment table at the full width of the page column, then the cards below it. */
-export function CompleteView({ show, sets }: { show: PublicShow; sets: DetailsSet[] }) {
-  return (
-    <div className="flex flex-col gap-8">
-      <SegmentTable sets={sets} />
-      <BelowTable show={show} withSourcesLink />
-    </div>
-  );
-}
-
-/** "Every segment in order": a heading, then one table per set. */
-export function SegmentTable({ sets }: { sets: DetailsSet[] }) {
-  return (
-    <section aria-labelledby="setlist" data-segment-table className="flex flex-col gap-3">
-      <h2 id="setlist" className="text-lead font-semibold text-band-ink">
-        {SHOW_SECTION_TITLES.segments}
-      </h2>
-      {sets.length === 0 ? (
-        <p className="italic text-body">No setlist is known.</p>
-      ) : (
-        <>
-          <p className="text-small text-body">{SETLIST_COUNT_NOTE}</p>
-          {/* Every set sorts by the same column: one sort in the address, one line of controls (HSA-557). */}
-          <SortScope columns={COLUMNS} defaults={DEFAULTS} anchor="setlist">
-            <div className="flex flex-col gap-6">
-              {sets.map((set) => (
-                <SetTable key={set.id} set={set} />
-              ))}
-            </div>
-          </SortScope>
-        </>
-      )}
-    </section>
   );
 }

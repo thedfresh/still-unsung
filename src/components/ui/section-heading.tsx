@@ -1,17 +1,23 @@
 import type { ReactNode } from "react";
 
+/** The rule after the words of each look: a thin grey line, or the band's bar colour on a show page (3:1). */
+const LOOKS = {
+  page: "after:h-px after:translate-y-[-0.375rem] after:bg-line",
+  band: "after:h-0.5 after:translate-y-[-0.3rem] after:bg-band-bar",
+} as const;
+
 /**
  * The heading of a section on a public page (round 3): the heading serif (`font-display`), with a
- * thin line that runs to the end of the row. `id` lets the section name itself with
- * `aria-labelledby`. Headings only: the section's content stays in the sans.
+ * line that runs to the end of the row, the edge of its column. `id` lets the section name itself
+ * with `aria-labelledby`. Headings only: the section's content stays in the sans. The `band` look
+ * (the show page, HSA-567) is one size for every section, with a rule in the band's bar colour,
+ * so each section reads as distinct; it needs a band theme class above it.
  */
-export function SectionHeading({ id, level = 2, children }: { id?: string; level?: 2 | 3; children: ReactNode }) {
+export function SectionHeading({ id, level = 2, look = "page", children }: { id?: string; level?: 2 | 3; look?: keyof typeof LOOKS; children: ReactNode }) {
   const Tag = level === 2 ? "h2" : "h3";
+  const size = look === "band" || level === 3 ? "text-lead" : "text-section";
   return (
-    <Tag
-      id={id}
-      className={`mb-3.5 flex items-baseline gap-3 font-display font-semibold text-ink after:h-px after:flex-1 after:translate-y-[-0.375rem] after:bg-line ${level === 2 ? "text-section" : "text-lead"}`}
-    >
+    <Tag id={id} className={`mb-3.5 flex items-baseline gap-3 font-display font-semibold text-ink after:flex-1 ${LOOKS[look]} ${size}`}>
       {children}
     </Tag>
   );

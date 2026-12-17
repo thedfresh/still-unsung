@@ -97,18 +97,16 @@ export function showFacts(show: Pick<PublicShow, "sets">): string[] {
   return [...new Set(facts.filter((fact): fact is string => Boolean(fact)))];
 }
 
-/**
- * The event and the bill on one line: "Test Fest 1990 (festival) · Bill: Act (opener), Other
- * (co-bill, possible)". Null when the show has neither.
- */
-export function showBillLine(show: Pick<PublicShow, "event" | "bill">): string | null {
-  const parts: string[] = [];
-  if (show.event) parts.push(`${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}`);
-  if (show.bill.length > 0) {
-    const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${publicCertaintyNote(entry.certainty).replace(/^ \((.*)\)$/, ", $1")})`);
-    parts.push(`Bill: ${acts.join(", ")}`);
-  }
-  return parts.length > 0 ? parts.join(" · ") : null;
+/** The event of a show, for the header: "Test Fest 1990 (festival)". Null when the show has none. */
+export function showEventLine(show: Pick<PublicShow, "event">): string | null {
+  return show.event ? `${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}` : null;
+}
+
+/** The bill of a show: "Bill: Act (opener), Other (co-bill, possible)". Null when no other act is on it. */
+export function showBillWords(show: Pick<PublicShow, "bill">): string | null {
+  if (show.bill.length === 0) return null;
+  const acts = show.bill.map((entry) => `${entry.name} (${entry.role}${publicCertaintyNote(entry.certainty).replace(/^ \((.*)\)$/, ", $1")})`);
+  return `Bill: ${acts.join(", ")}`;
 }
 
 /** The place and its certainty: "Fillmore West (possible)". */

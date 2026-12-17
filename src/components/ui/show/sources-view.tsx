@@ -5,7 +5,7 @@ import type { PublicShow } from "@/lib/data/public/show-types";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording";
 import type { DetailsSet } from "@/lib/shows/details";
 import type { ClaimLine, ShowSourcesView } from "@/lib/shows/sources";
-import { BelowTable, SegmentTable } from "./complete-view";
+import { BelowTable, SegmentTable } from "./verbose-view";
 import { SourceMarks, sourceNoteId } from "./source-marks";
 
 /**

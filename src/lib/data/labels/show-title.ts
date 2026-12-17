@@ -78,13 +78,18 @@ export function showDateLine(show: { date: DateParts; placeName: string | null; 
 
 /**
  * A show in a few words, for a link that names its target (the previous and next show): the date
- * in the short form, then the name the show used for its place: "1983-12-17, Corte Madera". A
- * partial date shows as far as it is known; a show with no public place is the date alone.
+ * in the short form with the time when the page prints one, then the name the show used for its
+ * place: "1983-12-17 (Late), Corte Madera". A partial date shows as far as it is known ("1978"); a
+ * show with no public place is the date alone. `date` and `place` are the two lines of the pill.
  */
-export function neighbourName(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty }): string {
+export function neighbourName(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty; timeText?: string | null }): {
+  label: string;
+  date: string;
+  place: string | null;
+} {
   const place = placeText(show.placeName, show.placeCertainty);
-  const date = headingDate(show.date);
-  return place ? `${date}, ${place}` : date;
+  const date = dateWithTime(headingDate(show.date), show.timeText);
+  return { label: place ? `${date}, ${place}` : date, date, place };
 }
 
 /**

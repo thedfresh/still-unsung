@@ -202,6 +202,9 @@ export function doubtMarkWords(doubt: string): string {
   return `${doubt.charAt(0).toUpperCase()}${doubt.slice(1)}`;
 }
 
+/** The quiet words of a doubt in the show page's header (HSA-567), in place of the "?" mark. */
+export const NOT_CERTAIN_WORDS = "(not certain)";
+
 /** A date for a one-line label: the ISO date as far as it is known, or "date not known". */
 export function shortDate(row: Parts & { dateAsWritten: string | null }): string {
   return isoOf(row.dateYear, row.dateMonth, row.dateDay) ?? row.dateAsWritten ?? "date not known";

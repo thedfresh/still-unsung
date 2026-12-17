@@ -117,10 +117,10 @@ test.describe("SEO", () => {
     await query(`UPDATE passages SET label = 'V1' WHERE id = $1`, [passage.passageId]);
     await row("portion_entries", ["id", "segmentId", "position", "passageId"], [await entity("PORTION_ENTRY"), songs.firstSegmentId, 1, passage.passageId]);
 
-    // The Complete view of the show is the one page that reads the wording: it must show the line in the body.
-    await page.goto(`/shows/${songs.showSlugs[0]}?view=complete`);
+    // The Verbose view of the show is the one page that reads the wording: it must show the line in the body.
+    await page.goto(`/shows/${songs.showSlugs[0]}?view=verbose`);
     await expect(page.locator("body")).toContainText(lyric);
-    for (const path of [`/shows/${songs.showSlugs[0]}?view=complete`, `/songs/${songs.slugs.main}`]) {
+    for (const path of [`/shows/${songs.showSlugs[0]}?view=verbose`, `/songs/${songs.slugs.main}`]) {
       await page.goto(path);
       await expect(page.locator("h1"), path).toBeVisible();
       expect(await page.locator("head").innerHTML(), path).not.toContain(lyric);

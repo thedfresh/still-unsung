@@ -1,5 +1,5 @@
 /**
- * Who sang one setlist item, decided once for the Compact setlist and its Performance notes
+ * Who sang one setlist item, decided once for the Complete setlist and its Performance notes
  * (HSA-382). It reads the two answers of the one singer rule that the public rows carry:
  *
  * - the segment's lead entries of the whole row (`songLead`), which name the singer;

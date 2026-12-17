@@ -9,14 +9,14 @@
  * - Short words after the title say "to the tune of …" and a doubt that it was played
  *   ("possible"). Who sang shows by the title's colour (`singersOfItem`) and in the Performance
  *   notes (`performance-notes.ts`). The recording's cuts and gaps and the singers' footnotes
- *   (`songNotes`) stay in the Complete view, on its row.
+ *   (`songNotes`) stay in the Verbose view, on its row.
  * - Certainty of the work other than "confirmed" shows in words in the title.
  * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
  * - Talk and interview segments are not songs: they are not in the line, and the Stage talk
  *   section names each by the songs beside it and shows the words as heard when they are
  *   public, else the summary.
  * - A song Hunter sat out (item 153) keeps its place, in grey. Its footnote, "Hunter did not
- *   perform on this song.", is in the Complete view; the Performance notes list it. A set he sat
+ *   perform on this song.", is in the Verbose view; the Performance notes list it. A set he sat
  *   out greys all its rows, with no footnote per row: the set's lineup line says so.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
@@ -153,7 +153,7 @@ function songLineupLines(segment: PublicSegment): string[] {
 }
 
 /**
- * A song's lineup as one note for the Compact line, as the old site did (user, 2026-12-12): the
+ * A song's lineup as one note for the Complete line, as the old site did (user, 2026-12-12): the
  * guests and members it adds in one clause, "With A on bass, B on keyboards and C (drums)"; a
  * guest with a doubt and a member who sat out keep their own clauses, after a semicolon. Null
  * when the song adds no one.
@@ -177,7 +177,7 @@ function songLineupNote(segment: PublicSegment): string | null {
   return clauses.length > 0 ? capitalFirst(clauses.join("; ")) : null;
 }
 
-/** A song's notes that join the Compact line's numbered notes: its lineup in one note, then its own public notes. */
+/** A song's notes that join the Complete line's numbered notes: its lineup in one note, then its own public notes. */
 function songLineNotes(segment: PublicSegment): LineNote[] {
   const lineup = songLineupNote(segment);
   return [...(lineup ? [{ text: lineup, markdown: false }] : []), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
@@ -203,9 +203,9 @@ export function songNotes(segment: PublicSegment): string[] {
   return [...out, ...peopleNotes(segment)];
 }
 
-/** The short words after a Compact title: the tune and a doubt that it was played. Partial is a note (`setLine`). Null with none. */
+/** The short words after a Complete title: the tune and a doubt that it was played. Partial is a note (`setLine`). Null with none. */
 export function compactAside(segment: PublicSegment): string | null {
-  // "Not known if it was played" needs a sentence: it stays in the Complete view.
+  // "Not known if it was played" needs a sentence: it stays in the Verbose view.
   const played = segment.playedCertainty === "UNKNOWN" ? null : publicCertaintyWords(segment.playedCertainty);
   const words = [asideOf(segment), played];
   const present = words.filter((word): word is string => word !== null);
@@ -243,7 +243,7 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
   });
 }
 
-/** A title of the line, as the Compact view shows it. */
+/** A title of the line, as the Complete view shows it. */
 function lineTitle(segment: PublicSegment, setSatOut: boolean): LineTitle {
   return {
     id: segment.id,
@@ -255,7 +255,15 @@ function lineTitle(segment: PublicSegment, setSatOut: boolean): LineTitle {
   };
 }
 
-/** The setlist of the Compact view and its stage talk, in show order. */
+/**
+ * The show has a setlist: at least one set holds a public segment. A show whose sets are all empty
+ * has no setlist, the same as a show with no set (HSA-567).
+ */
+export function hasSetlist(sets: PublicSet[]): boolean {
+  return sets.some((set) => set.segments.length > 0);
+}
+
+/** The setlist of the Complete view and its stage talk, in show order. */
 export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
   const talk: StageTalkEntry[] = [];
   const out = sets.map((set): SetlistSet => {
