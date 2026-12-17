@@ -84,12 +84,12 @@ describe("CompleteView sections", () => {
     expect(section?.textContent).not.toContain("not in circulation");
   });
 
-  it("shows Firsts and lasts only when a song has a count, worded as known", () => {
+  it("shows Firsts and lasts only when a song has a count, one line per kind, worded as known", () => {
     expect(draw({ sets: [set([song(1, "Alpha")])] }).querySelector('section[aria-labelledby="firsts-and-lasts"]')).toBeNull();
     cleanup();
     const page = draw({ sets: [set([song(1, "Alpha")])] }, { stats: [{ id: 1, title: "Alpha", href: null, counts: [{ kind: "last" }, { kind: "return", gap: 112 }] }] });
     const section = page.querySelector('section[aria-labelledby="firsts-and-lasts"]');
-    expect(section?.textContent).toContain("Alpha: last known performance; first in 112 known setlists");
+    expect([...(section?.querySelectorAll("li") ?? [])].map((li) => li.textContent)).toEqual(["Last known performance: Alpha", "Back after a long gap: Alpha (first in 112 known setlists)"]);
     expect(section?.textContent).toContain(KNOWN_COUNT_NOTE);
   });
 

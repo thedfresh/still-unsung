@@ -3,9 +3,9 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TITLE_LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, playCountText, setNoteLead } from "@/lib/data/wording";
+import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, setNoteLead, statCountAside, statKindLabel } from "@/lib/data/wording";
 import type { SetlistSet } from "@/lib/shows/setlist";
-import { hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
+import { groupShowStats, hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
 import { ShowPart } from "./show-sections";
 
 /**
@@ -61,24 +61,34 @@ function SongLink({ song }: { song: StatSong }) {
 }
 
 /**
- * Firsts and lasts (Complete view, HSA-568): one line per song with a count past the user's
- * thresholds, in setlist order: the title, then its counts in words ("first known performance;
- * first in 112 known setlists"). The counting module decides each count; this section only lists.
- * Then one note: the counts cover only shows with a known setlist. Nothing when the show has none.
+ * Firsts and lasts (Complete view, HSA-568; direction C, HSA-572): one line per kind of count, a
+ * small grey label then the songs, in setlist order ("Last known performances: A, B"). A rarely
+ * played song and a return keep their number in brackets. The counting module decides each count;
+ * this section only lists. Then one note: the counts cover only shows with a known setlist.
+ * Nothing when the show has none.
  */
 export function FirstsAndLasts({ stats }: { stats: ShowStatLines }) {
   if (!hasShowStats(stats)) return null;
   return (
     <ShowPart id="firsts-and-lasts" title={SHOW_SECTION_TITLES.firstsAndLasts} card={false}>
-      <ul role="list" className="flex flex-col gap-1.5">
-        {stats.map((song) => (
-          <li key={song.id} className="text-body">
-            <SongLink song={song} />
-            <span className="text-small">: {song.counts.map(playCountText).join("; ")}</span>
+      <ul role="list" className="flex flex-col gap-1.5 text-body">
+        {groupShowStats(stats).map((group) => (
+          <li key={group.kind}>
+            <span className="text-small font-semibold text-muted">{statKindLabel(group.kind, group.songs.length)}:</span>{" "}
+            {group.songs.map(({ song, count }, i) => {
+              const aside = statCountAside(count);
+              return (
+                <span key={song.id}>
+                  {i > 0 && ", "}
+                  <SongLink song={song} />
+                  {aside && <span className="text-muted"> ({aside})</span>}
+                </span>
+              );
+            })}
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-small text-body">{KNOWN_COUNT_NOTE}</p>
+      <p className="mt-2 text-small text-muted">{KNOWN_COUNT_NOTE}</p>
     </ShowPart>
   );
 }

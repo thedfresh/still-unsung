@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { QUIET_LINK } from "@/components/ui/styles";
 
 /**
  * The top of a band-coloured page (round 3): the band's tint across the whole width, under a 6 px
@@ -46,7 +47,7 @@ export function BandHero({
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-band-ink">
             {bandHref ? (
-              <Link href={bandHref} className="inline-flex min-h-6 items-center gap-2 text-band-ink underline underline-offset-3">
+              <Link href={bandHref} className={`inline-flex min-h-6 items-center gap-2 text-band-ink ${QUIET_LINK}`}>
                 {name}
               </Link>
             ) : (

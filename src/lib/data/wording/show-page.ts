@@ -69,6 +69,33 @@ export function playCountText(count: PlayCount): string {
   }
 }
 
+/**
+ * The label of one line of Firsts and lasts (direction C, HSA-572), by the kind of count and the
+ * number of songs on the line: "Last known performances", "Rarely played", "Back after a long gap".
+ */
+export function statKindLabel(kind: PlayCount["kind"], songs: number): string {
+  const plural = songs > 1 ? "s" : "";
+  switch (kind) {
+    case "only":
+      return `Only known performance${plural}`;
+    case "first":
+      return `First known performance${plural}`;
+    case "last":
+      return `Last known performance${plural}`;
+    case "number":
+      return "Rarely played";
+    case "return":
+      return "Back after a long gap";
+  }
+}
+
+/** The words in brackets after a title on a "Rarely played" or "Back after a long gap" line: "2nd known", "first in 112 known setlists". Null for the other kinds. */
+export function statCountAside(count: PlayCount): string | null {
+  if (count.kind === "number") return `${ordinalFigure(count.number)} known`;
+  if (count.kind === "return") return playCountText(count);
+  return null;
+}
+
 /** The lead of a talk's entry in Stage talk (HSA-568): "Before Song A", "After Song A", or the set's name with no song beside it. */
 export function talkLead(before: string | null, after: string | null, setLabel: string): string {
   // Talk often introduces the next song, so the next song names it first.

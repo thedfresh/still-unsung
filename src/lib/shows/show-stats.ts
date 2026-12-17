@@ -36,3 +36,21 @@ export function buildShowStats(sets: readonly SetlistSet[], facts: ReadonlyMap<n
 export function hasShowStats(stats: ShowStatLines): boolean {
   return stats.length > 0;
 }
+
+/** The kinds of Firsts and lasts, one line each, in this order (direction C, HSA-572). `number` is a play of a rarely played song. */
+export type StatKind = "only" | "first" | "last" | "number" | "return";
+const KIND_ORDER: readonly StatKind[] = ["only", "first", "last", "number", "return"];
+
+/** One line of Firsts and lasts: one kind, and each song with that count, in setlist order. */
+export interface StatGroup {
+  kind: StatKind;
+  songs: { song: StatSong; count: PlayCount }[];
+}
+
+/** The songs of `stats` grouped by the kind of each count, in `KIND_ORDER`. A song with two counts is in two lines. */
+export function groupShowStats(stats: ShowStatLines): StatGroup[] {
+  return KIND_ORDER.flatMap((kind) => {
+    const songs = stats.flatMap((song) => song.counts.filter((count) => count.kind === kind).map((count) => ({ song, count })));
+    return songs.length > 0 ? [{ kind, songs }] : [];
+  });
+}
