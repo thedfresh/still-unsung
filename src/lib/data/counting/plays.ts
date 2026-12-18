@@ -284,15 +284,6 @@ export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "count
 }
 
 /**
- * The public works with a performed segment at a show whose type does not count (a studio
- * session; item 189). The song list names them, so a search finds them. They count in nothing.
- */
-export async function worksAtUncountedShows(db: PrismaClient): Promise<Set<number>> {
-  const rows = await db.segment.groupBy({ by: ["workId"], where: allOf(atUncountedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }) });
-  return new Set(rows.flatMap((row) => (row.workId === null ? [] : [row.workId])));
-}
-
-/**
  * For every work, public or not, of any kind: times played, the debut and the last play, by the
  * rule of the work's own page (`workPlaysAndSummary` with `anyKind`). A public work reads the same
  * number as its public page. One whole-archive pass, for the admin song list (HSA-531).
@@ -334,8 +325,11 @@ function showSpanOf(index: Awaited<ReturnType<typeof showIndex>>, shows: Set<num
 /** A public work's heard instances, for a song with no counted play (HSA-581). */
 export interface WorkHeardSummary {
   workId: number;
-  /** How it was heard, in the order of `HEARD_ORDER`, each once. */
-  kinds: HeardWord[];
+  /**
+   * How it was heard, each once: the heard words in the order of `HEARD_ORDER`, then the type of a
+   * show that does not count, in lower case ("studio session"; item 189).
+   */
+  kinds: string[];
   first: number;
   last: number;
   firstPosition: number;
@@ -347,22 +341,27 @@ export interface WorkHeardSummary {
 const HEARD_ORDER: readonly HeardWord[] = ["fragment", "quote", "aborted", "soundcheck"];
 
 /**
- * For every public work heard at a counted show (`heardWhere`, `quotedWhere`): how it was heard,
- * and the first and last show. The song list shows them for a song with no counted play, which
- * counts in nothing (HSA-581). Two queries and the show index.
+ * For every public work heard at a counted show (`heardWhere`, `quotedWhere`) or performed at a
+ * show whose type does not count (a studio session, `atUncountedShowWhere`; item 189): how, and the
+ * first and last such show. The song list shows them for a song with no counted play, which counts
+ * in nothing (HSA-581). Three queries and the show index.
  */
 export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, WorkHeardSummary>> {
-  const [index, heard, quotes] = await Promise.all([
+  const [index, heard, quotes, elsewhere] = await Promise.all([
     showIndex(db),
     db.segment.findMany({ where: allOf(heardWhere(), { workId: { not: null }, work: visibleWhere("work") }), select: { ...HEARD_SELECT, workId: true } }),
     db.reference.findMany({
       where: allOf(quotedWhere(null), { to: { work: { is: visibleWhere("work") } } }),
       select: { toId: true, from: { select: { segment: { select: { set: { select: { showId: true } } } } } } },
     }),
+    db.segment.findMany({
+      where: allOf(atUncountedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }),
+      select: { workId: true, set: { select: { showId: true, show: { select: { showType: { select: { name: true } } } } } } },
+    }),
   ]);
-  const found = new Map<number, { kinds: Set<HeardWord>; shows: Set<number> }>();
-  const add = (workId: number, showId: number, kind: HeardWord) => {
-    const one = found.get(workId) ?? { kinds: new Set<HeardWord>(), shows: new Set<number>() };
+  const found = new Map<number, { kinds: Set<string>; shows: Set<number> }>();
+  const add = (workId: number, showId: number, kind: string) => {
+    const one = found.get(workId) ?? { kinds: new Set<string>(), shows: new Set<number>() };
     one.kinds.add(kind);
     one.shows.add(showId);
     found.set(workId, one);
@@ -372,9 +371,11 @@ export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, W
     const showId = row.from.segment?.set.showId;
     if (showId !== undefined) add(row.toId, showId, "quote");
   }
+  for (const row of elsewhere) if (row.workId !== null) add(row.workId, row.set.showId, (row.set.show.showType?.name ?? "show").toLowerCase());
   const out = new Map<number, WorkHeardSummary>();
   for (const [workId, { kinds, shows }] of found) {
-    out.set(workId, { workId, kinds: HEARD_ORDER.filter((kind) => kinds.has(kind)), ...showSpanOf(index, shows) });
+    const heardKinds: string[] = HEARD_ORDER.filter((kind) => kinds.has(kind));
+    out.set(workId, { workId, kinds: [...heardKinds, ...[...kinds].filter((kind) => !heardKinds.includes(kind)).sort()], ...showSpanOf(index, shows) });
   }
   return out;
 }
