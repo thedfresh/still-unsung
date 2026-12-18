@@ -37,6 +37,7 @@ export function CompleteView({
   stats: ShowStatLines;
   more: MorePublicShows | null;
 }) {
+  const listed = hasSetlist(show.sets);
   const column = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10";
   return (
     <div data-complete-view className="flex flex-col gap-10 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-x-14">
@@ -47,9 +48,15 @@ export function CompleteView({
             <h2 id="setlist" className="sr-only">
               {SHOW_SECTION_TITLES.setlist}
             </h2>
-            {hasSetlist(show.sets) ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} />}
+            {listed ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} />}
           </section>
         </Slot>
+        {/* With no setlist, what is known of the show is its notes: they take the main column (HSA-577). */}
+        {!listed && (
+          <Slot order="order-2">
+            <AboutShow show={show} sets={setlist.sets} />
+          </Slot>
+        )}
         <Slot order="order-5">
           <StageTalk entries={setlist.talk} />
         </Slot>
@@ -59,9 +66,11 @@ export function CompleteView({
         </Slot>
       </div>
       <div data-show-column="side" className={column}>
-        <Slot order="order-6">
-          <AboutShow show={show} sets={setlist.sets} />
-        </Slot>
+        {listed && (
+          <Slot order="order-6">
+            <AboutShow show={show} sets={setlist.sets} />
+          </Slot>
+        )}
         <Slot order="order-4">
           <Recordings recordings={show.recordings} brief />
         </Slot>

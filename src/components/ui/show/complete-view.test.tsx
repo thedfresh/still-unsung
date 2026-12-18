@@ -37,6 +37,13 @@ describe("CompleteView with no setlist", () => {
     expect(page.textContent).toContain("Invented Song");
   });
 
+  it("puts About this show in the main column, not the side, when there is no setlist (HSA-577)", () => {
+    const page = draw({ billedAs: "Invented Billing" });
+    const main = page.querySelector('[data-show-column="main"]');
+    expect(main?.querySelector('section[aria-labelledby="about-show"]')?.textContent).toContain("Billed as: Invented Billing");
+    expect(page.querySelectorAll('section[aria-labelledby="about-show"]')).toHaveLength(1);
+  });
+
   it("says nothing in the setlist's place for a show that did not take place: the header says its status", () => {
     const page = draw({ statusWords: "Canceled" });
     expect(page.querySelector("[data-no-setlist]")).toBeNull();
@@ -54,6 +61,12 @@ describe("CompleteView sections", () => {
     const section = page.querySelector('section[aria-labelledby="stage-talk"]');
     expect([...(section?.querySelectorAll("li > p") ?? [])].map((p) => p.firstChild?.textContent)).toEqual(["Before Alpha", "After Alpha"]);
     expect(section?.querySelector("button")).toBeNull();
+  });
+
+  it("says why a setlist is incomplete once, under the set, not again in About this show (HSA-577)", () => {
+    const page = draw({ billedAs: "Invented Billing", sets: [set([song(1, "Alpha")], { incompleteReason: "Inferred from tape" })] });
+    expect(page.textContent?.match(/Setlist incomplete/g)).toHaveLength(1);
+    expect(page.querySelector('[data-show-column="side"] section[aria-labelledby="about-show"]')?.textContent).not.toContain("incomplete");
   });
 
   it("names the bill in On stage, not in About this show", () => {
