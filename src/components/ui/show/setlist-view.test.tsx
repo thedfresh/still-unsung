@@ -42,6 +42,16 @@ describe("SetlistView", () => {
     expect(gamma?.className).not.toMatch(/(^| )underline( |$)/);
   });
 
+  // A set's own note sits under it too (`data-set-note`); its Markdown is an async server component, which this renderer cannot draw.
+  it("shows an empty set's reason under it, once (HSA-582)", () => {
+    const setlist = buildShowSetlist([set([song(1, "Alpha")], { label: "Set 1" }), set([], { label: "Set 2", incompleteReason: "Reported" })]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    const second = container.querySelectorAll("section")[1];
+    expect(second.textContent).toContain("No songs are known for this set.");
+    expect(second.querySelector("[data-set-facts]")?.textContent).toBe("Setlist incomplete: reported");
+    expect(container.textContent?.match(/Setlist incomplete/g)).toHaveLength(1);
+  });
+
   it("shows a tape cut where songs may be missing, the set's band above it (HSA-575), and its facts on one quiet line under its titles (HSA-569)", () => {
     const setlist = buildShowSetlist([
       set([song(1, "Alpha", { cutAtEnd: true }), song(2, "Beta", { hasGaps: true, tuneFrom: { title: "Old Tune", certainty: "CONFIRMED" } })], {

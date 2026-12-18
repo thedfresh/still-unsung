@@ -37,12 +37,13 @@ export interface DataRow {
 }
 
 /** The cell styles of a "scroll" table, once on the table instead of on every cell. */
-const SCROLL_CELLS = "[&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-body [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0";
+const SCROLL_CELLS =
+  "[&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-body [&_tr[data-muted]_td]:text-muted [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0";
 
 /** A row of a "scroll" table: native table markup with no extra attributes, so a long list stays small. */
 function LeanRow({ row, columns }: { row: DataRow; columns: readonly DataColumn[] }) {
   return (
-    <tr id={row.id} hidden={row.hidden}>
+    <tr id={row.id} hidden={row.hidden} data-muted={row.muted || undefined}>
       {columns.map((column) => {
         const className = [column.align === "end" ? "text-right" : "", column.className ?? ""].join(" ").trim();
         return (
@@ -80,7 +81,8 @@ export function DataTable({
    * and headings at every width and scrolls sideways in its box (an instant list, HSA-443). The box
    * takes focus, so a keyboard can scroll it. It is `relative`, so an `sr-only` text in a cell
    * stays inside it and never widens the page. Its rows are lean, for a long list: the cell styles
-   * sit once on the table, and a row has no band, no detail and no muted grey.
+   * sit once on the table, and a row has no band and no detail. A muted row (a song only heard,
+   * HSA-581) marks itself, and the table's styles turn its cells grey.
    */
   layout?: "stack" | "scroll";
 }) {

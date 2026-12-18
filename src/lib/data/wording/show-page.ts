@@ -168,11 +168,6 @@ export const ONLY_LABEL = "Only documented performance";
 /** The label of the songs that have their last counted play at this show, after earlier plays. */
 export const FINAL_LABEL = "Last documented performance";
 
-/** The mark of a note's set, when the show has more than one set: "Set 2:", "Encore:". A plain set is "Main set:" (HSA-554). */
-export function setNoteLead(setLabel: string): string {
-  return `${setLabel || "Main set"}:`;
-}
-
 /** The note after a talk's lead when it comes from an interview. */
 export function interviewNote(title: string): string {
   return `from the interview ${title}`;

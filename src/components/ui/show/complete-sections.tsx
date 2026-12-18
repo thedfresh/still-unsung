@@ -13,10 +13,9 @@ import {
   showFacts,
 } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
-import type { SetlistSet } from "@/lib/shows/setlist";
 import { AlsoAt, LinkOrText, hasOtherEventShows } from "./also-at";
 import { ShowPart } from "./show-sections";
-import { NoteTexts, hasNoteTexts } from "./show-view-sections";
+import { NoteTexts } from "./show-view-sections";
 
 /**
  * The show's facts that are not its identity, one line each: the billing name, the bill, Hunter's
@@ -48,16 +47,17 @@ export function AboutFacts({ show, withBill = true, withIncomplete = true }: { s
 
 /**
  * About this show (Complete view, HSA-567, HSA-568): the show's facts (not the bill: On stage
- * names it; not why a setlist is incomplete: the set's own line says it, HSA-577), its page text, then its notes and its sets' notes. Nothing when the show has none of them.
+ * names it; not why a setlist is incomplete: the set's own line says it, HSA-577), its page text, then its notes.
+ * A set's notes sit under the set (HSA-582). Nothing when the show has none of them.
  */
-export function AboutShow({ show, sets }: { show: PublicShow; sets: SetlistSet[] }) {
-  if (aboutFacts(show, false, false).length === 0 && !show.pageText && !hasNoteTexts(show.notes, sets)) return null;
+export function AboutShow({ show }: { show: PublicShow }) {
+  if (aboutFacts(show, false, false).length === 0 && !show.pageText && show.notes.length === 0) return null;
   return (
     <ShowPart id="about-show" title={SHOW_SECTION_TITLES.about} card={false}>
       <div className="flex flex-col gap-3">
         <AboutFacts show={show} withBill={false} withIncomplete={false} />
         {show.pageText ? <PublicText source={show.pageText} /> : null}
-        <NoteTexts notes={show.notes} sets={sets} />
+        <NoteTexts notes={show.notes} />
       </div>
     </ShowPart>
   );
