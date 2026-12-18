@@ -25,7 +25,7 @@ describe("SetlistView", () => {
 
   it("numbers the line's notes under the sets; talk and fragments leave the line; another singer is named for screen readers", () => {
     const setlist = buildShowSetlist([
-      set([song(1, "Alpha", { extent: "PARTIAL", cutAtStart: true }), talk("Said hello"), song(2, "Beta", { counting: "fragment" }), song(3, "Gamma", { workSlug: "gamma", vocals: [vocal("Jane Doe")] })]),
+      set([song(1, "Alpha", { extent: "PARTIAL", cutAtStart: true }), talk("Said hello"), song(2, "Beta", { counting: "fragment", workSlug: "beta" }), song(3, "Gamma", { workSlug: "gamma", vocals: [vocal("Jane Doe")] })]),
       set([song(4, "Delta", { extent: "PARTIAL" })]),
     ]);
     const { container } = render(<SetlistView setlist={setlist} />);
@@ -33,6 +33,7 @@ describe("SetlistView", () => {
     expect(marks).toEqual(["1 (note 1)", "2 (note 2)", "1 (note 1)"]);
     const notes = [...container.querySelectorAll("[data-setlist-notes] li")].map((item) => item.textContent);
     expect(notes).toEqual(["1Partial.", "2Preceded by a fragment of Beta."]);
+    expect(container.querySelector('[data-setlist-notes] a[href="/songs/beta"]')?.textContent).toBe("Beta");
     expect(container.querySelector('a[href^="#talk-"]')).toBeNull();
     expect(container.textContent).not.toContain("fragment of Beta,");
     const gamma = container.querySelector('a[href="/songs/gamma"]');

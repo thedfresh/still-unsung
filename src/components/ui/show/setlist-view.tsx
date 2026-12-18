@@ -1,7 +1,9 @@
 import { runs } from "@/lib/data/setlist";
 import { HUNTER_SAT_OUT_NOTE, SONG_NOTES_TITLE, TAPE_CUT_MARK, TAPE_CUT_MEANING, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
 import { lineupText, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
-import type { LineEntry, LineNote, LineTitle } from "@/lib/shows/setlist-line";
+import Link from "next/link";
+import { noteParts, type LineEntry, type LineNote, type LineTitle } from "@/lib/shows/setlist-line";
+import { TITLE_LINK } from "@/components/ui/styles";
 import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SongTitle } from "./song-title";
@@ -147,7 +149,18 @@ function LineNotes({ notes }: { notes: LineNote[] }) {
               <PublicText source={note.text} />
             </div>
           ) : (
-            <span>{note.text}.</span>
+            <span>
+              {noteParts(note).map((part, at) =>
+                typeof part === "string" ? (
+                  part
+                ) : (
+                  <Link key={at} href={part.href} className={TITLE_LINK}>
+                    {part.title}
+                  </Link>
+                ),
+              )}
+              .
+            </span>
           )}
         </li>
       ))}
