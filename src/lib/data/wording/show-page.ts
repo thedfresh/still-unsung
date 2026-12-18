@@ -327,6 +327,11 @@ export function fragmentNote(place: FragmentPlace, titles: readonly string[], de
   return `${FRAGMENT_LEADS[place]} ${fragmentNoun(delivery, titles.length > 1)} of ${joinWords(names)}`;
 }
 
+/** A Complete setlist note for the works a song quotes (HSA-579): "Quotes X", "Quotes X and Y (possible)". Each name carries its own doubt. */
+export function quoteNote(names: readonly string[]): string {
+  return `Quotes ${joinWords([...names])}`;
+}
+
 /** The note of a fragment in a set with no other piece, where it keeps its place: "A fragment", "A tease". */
 export function loneFragmentNote(delivery: string | null): string {
   const noun = fragmentNoun(delivery, false);
