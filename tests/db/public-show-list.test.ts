@@ -176,7 +176,8 @@ describe("the show list", () => {
     const found = all.rows.find((song) => song.title === title);
     expect(found?.plays).toBe(0);
     expect(all.total).toBe(all.rows.filter((song) => song.plays > 0).length);
-    expect(all.total).toBe(all.rows.length - 1);
+    // The total leaves out the studio song and the songs only heard (HSA-581), and nothing else.
+    expect(all.rows.filter((song) => song.plays === 0).every((song) => song.title === title || song.heardOnly.length > 0)).toBe(true);
   });
 
   it("lists a studio session and an interview, marked by type, and counts neither (item 189)", async () => {
