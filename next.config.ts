@@ -35,6 +35,9 @@ const nextConfig: NextConfig = {
   },
   /* config options here */
   cacheComponents: true,
+  // Metadata in the <head> for every browser, not streamed into the <body> (HSA-583): iOS WebKit
+  // (Safari, Brave on the iPad) kept the old tab title after a link to the next show.
+  htmlLimitedBots: /.*/,
   // `src/proxy.ts` sees the request at the server's own address. Without this, a server bound to
   // 127.0.0.1 behind an https proxy (staging) hands the proxy `https://localhost`, so its rewrites
   // (the year pages, real 404s) look external and fail with a 500.
