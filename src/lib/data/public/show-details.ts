@@ -5,6 +5,7 @@ import { mainPlaceNameOf, showDateLine, showLabelOf } from "@/lib/data/labels";
 import {
   loadPublicWords,
   loadSegmentDetails,
+  loadSegmentQuotes,
   loadSegmentReferences,
   loadShownWording,
   loadTalkWords,
@@ -13,7 +14,7 @@ import {
   type SegmentReferenceRow,
   type ShownWordingRow,
 } from "./show-details-queries";
-import type { PublicPassage, PublicReference, PublicSegmentDetails, PublicSet } from "./show-types";
+import type { PublicCertainty, PublicPassage, PublicReference, PublicSegmentDetails, PublicSet } from "./show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { isShown, publicName, type Shown } from "@/lib/data/visibility";
 
@@ -194,5 +195,25 @@ export async function getPublicTalkWords(sets: PublicSet[], db: PrismaClient = g
   const rows = await loadTalkWords(db, ids);
   const out = new Map<number, string>();
   for (const row of rows) if (row.wordsAsHeard?.trim()) out.set(row.id, row.wordsAsHeard);
+  return out;
+}
+
+/** A work a segment quotes, for the Complete view's footnotes (HSA-579). */
+export interface SegmentQuote {
+  title: string;
+  slug: string | null;
+  certainty: PublicCertainty;
+}
+
+/** The works each public segment of a show quotes, by segment ID, in the order they were added: one query. */
+export async function getPublicSegmentQuotes(sets: PublicSet[], db: PrismaClient = getPrisma()): Promise<Map<number, SegmentQuote[]>> {
+  const ids = segmentIdsOf(sets);
+  if (ids.length === 0) return new Map();
+  const out = new Map<number, SegmentQuote[]>();
+  for (const row of await loadSegmentQuotes(db, ids)) {
+    const work = row.to.work;
+    if (!work) continue;
+    out.set(row.fromId, [...(out.get(row.fromId) ?? []), { title: work.title, slug: work.slug, certainty: row.certainty }]);
+  }
   return out;
 }

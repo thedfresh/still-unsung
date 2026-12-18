@@ -12,7 +12,7 @@ import { AboutFacts, EventShows } from "@/components/ui/show/complete-sections";
 import { VerboseView } from "@/components/ui/show/verbose-view";
 import { SourcesView } from "@/components/ui/show/sources-view";
 import { getAdjacentPublicShows, getMorePublicShows, getPublicShow } from "@/lib/data/public/show";
-import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
+import { getPublicSegmentDetails, getPublicSegmentQuotes, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { breadcrumbJsonLd, jsonLdText, setlistJsonLd, showJsonLd } from "@/lib/json-ld";
@@ -82,7 +82,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
   const asked = showViewOf((await searchParams).view);
   const view: ShowView = asked === "sources" && !(await mayViewSources()) ? DEFAULT_SHOW_VIEW : asked;
   const complete = view === "complete";
-  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, talkWords] = await Promise.all([
+  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, talkWords, quotes] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // Only the Complete view has More shows' date, place and band links (HSA-568).
     complete ? getMorePublicShows(show.id) : null,
@@ -98,8 +98,10 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
     view === "sources" ? getPublicShowSources(show) : null,
     // Only the Complete view has a Stage talk section; it shows the public words of each talk.
     complete ? getPublicTalkWords(show.sets) : undefined,
+    // Only the Complete view's footnotes name the works a song quotes (HSA-579).
+    complete ? getPublicSegmentQuotes(show.sets) : undefined,
   ]);
-  const setlist = buildShowSetlist(show.sets, talkWords);
+  const setlist = buildShowSetlist(show.sets, talkWords, quotes);
   const sources = evidence ? buildShowSources(show, evidence) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);

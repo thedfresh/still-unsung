@@ -62,6 +62,15 @@ describe("SetlistView", () => {
     expect(container.querySelector("[data-setlist-notes]")?.textContent).toBe("1To the tune of Old Tune.");
   });
 
+  it("names the works a song quotes in its footnote, each linked, like a fragment (HSA-579)", () => {
+    const alpha = song(1, "Alpha", { id: 901 });
+    const quotes = new Map([[901, [{ title: "Old Suite", slug: "old-suite", certainty: "CONFIRMED" as const }, { title: "Other Tune", slug: null, certainty: "POSSIBLE" as const }]]]);
+    const { container } = render(<SetlistView setlist={buildShowSetlist([set([alpha])], new Map(), quotes)} />);
+    const note = container.querySelector("[data-setlist-notes] li");
+    expect(note?.textContent).toMatch(/^1Quotes Old Suite and Other Tune \(possible\)\.$/);
+    expect(note?.querySelector('a[href="/songs/old-suite"]')?.textContent).toBe("Old Suite");
+  });
+
   it("keeps an aborted song in its place, with a note that it stopped", () => {
     const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
     const { container } = render(<SetlistView setlist={setlist} />);

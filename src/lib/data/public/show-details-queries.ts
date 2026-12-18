@@ -118,6 +118,16 @@ export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
   });
 }
 
+/** The works the public segments quote (public "quotes" references to public works, HSA-579): the Complete view's footnotes. */
+export function loadSegmentQuotes(db: PrismaClient, ids: number[]) {
+  return db.reference.findMany({
+    ...JOIN,
+    where: { fromId: { in: ids }, ...visibleWhere("reference"), referenceKind: { ruleKey: "quotes" }, to: { ...visibleEntityWhere(), work: { isNot: null } } },
+    orderBy: { id: "asc" },
+    select: { fromId: true, certainty: true, to: { select: { work: { select: { title: true, slug: true } } } } },
+  });
+}
+
 export type SegmentDetailRow = Awaited<ReturnType<typeof loadSegmentDetails>>[number];
 export type PublicWordsRow = Awaited<ReturnType<typeof loadPublicWords>>[number];
 export type ShownWordingRow = Awaited<ReturnType<typeof loadShownWording>>[number];

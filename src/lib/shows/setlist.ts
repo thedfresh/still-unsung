@@ -21,9 +21,10 @@
  *   out greys all its rows, with no footnote per row: the set's lineup line says so.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
+import type { SegmentQuote } from "@/lib/data/public/show-details";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, joinWords, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
 import { numberNotes, setLine, type LineEntry, type LineNote, type LineTitle } from "./setlist-line";
@@ -182,10 +183,22 @@ function songLineupNote(segment: PublicSegment): string | null {
  * A song's notes that join the Complete line's numbered notes: the tune and a doubt that it was
  * played, its lineup in one note (every guest on the song, HSA-569), then its own public notes.
  */
-function songLineNotes(segment: PublicSegment): LineNote[] {
+function songLineNotes(segment: PublicSegment, quotes: readonly SegmentQuote[]): LineNote[] {
   const lineup = songLineupNote(segment);
   const plain = [...playNotes(segment), ...(lineup ? [lineup] : [])].map((text) => ({ text, markdown: false }));
-  return [...plain, ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
+  const quoted = quoteLineNote(quotes);
+  return [...plain, ...(quoted ? [quoted] : []), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
+}
+
+/** The works a song quotes as one note, like its fragments (HSA-579): "Quotes X and Y", each title a link to its page. */
+function quoteLineNote(quotes: readonly SegmentQuote[]): LineNote | null {
+  if (quotes.length === 0) return null;
+  const text = quoteNote(quotes.map((quote) => `${quote.title}${publicCertaintyNote(quote.certainty)}`));
+  const links = quotes.flatMap((quote) => {
+    const href = publicHref("Work", quote.slug);
+    return href ? [{ title: quote.title, href }] : [];
+  });
+  return { text, markdown: false, links };
 }
 
 /**
@@ -286,7 +299,7 @@ export function hasSetlist(sets: PublicSet[]): boolean {
 }
 
 /** The setlist of the Complete view and its stage talk, in show order. */
-export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map()): ShowSetlist {
+export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map(), quotes: ReadonlyMap<number, readonly SegmentQuote[]> = new Map()): ShowSetlist {
   const talk: StageTalkEntry[] = [];
   const out = sets.map((set): SetlistSet => {
     addTalk(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) });
@@ -299,7 +312,7 @@ export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, strin
       incomplete: incompleteNote(set.incompleteReason),
       satOut: set.hunterSatOut,
       absenceSaid: setAbsenceSaid(set),
-      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut), songLineNotes),
+      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut), (segment) => songLineNotes(segment, quotes.get(segment.id) ?? [])),
     };
   });
   const notes = numberNotes(out.map((set) => set.line));
