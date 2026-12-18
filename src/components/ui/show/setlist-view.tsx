@@ -92,12 +92,13 @@ function Run({ run, lastRun, setSaid }: { run: LineEntry[]; lastRun: boolean; se
 /** The set's facts, for its one quiet line (HSA-569): its band, its own lineup, and why its setlist is incomplete. */
 function setFacts(set: SetlistSet): string[] {
   const lineup = set.lineup.length > 0 ? `Lineup for this set: ${set.lineup.map(lineupText).join("; ")}` : null;
-  return [set.band, lineup, set.incomplete].filter((fact): fact is string => Boolean(fact));
+  return [lineup, set.incomplete].filter((fact): fact is string => Boolean(fact));
 }
 
 /**
- * One set (HSA-569): its one run-on line of titles, led by the set's name in bold (direction C,
- * HSA-570), then one quiet line of the set's facts.
+ * One set (HSA-569): the band that played it, above, when it is not the show's (HSA-575); its one
+ * run-on line of titles, led by the set's name in bold (direction C, HSA-570); then one quiet line
+ * of the set's facts.
  */
 function SetRow({ set }: { set: SetlistSet }) {
   // A plain set, and the only set of a show, show no label on screen: the "Setlist" heading says it
@@ -106,6 +107,12 @@ function SetRow({ set }: { set: SetlistSet }) {
   const facts = setFacts(set);
   return (
     <section aria-labelledby={`set-${set.id}`} className="flex flex-col gap-0.5 pb-4 last:pb-0">
+      {/* Who played this set, above it, when it is not the show's band (a Hunter set and a Comfort set). */}
+      {set.band && (
+        <p data-set-band className="font-semibold text-ink">
+          {set.band}
+        </p>
+      )}
       <div className="text-setlist-phone text-ink sm:text-setlist">
         {/* A label, not a heading element: the "Setlist" heading is the one heading level here (HSA-413). */}
         <span id={`set-${set.id}`} className={plain ? "sr-only" : "me-1.5 font-semibold"}>
