@@ -224,6 +224,8 @@ ticket that builds the module. Before you write a decision about the data, find 
   (test: `tests/db/agreement.test.ts`)
 - **Partial dates** (`src/lib/partial-date.ts`). Never fill a missing month or day in a stored or
   shown date. (test: `src/lib/partial-date.test.ts`; review: R7)
+- **Dates in a grid or list** read `yyyy-mm-dd` as far as known (`listDateText`), never the date
+  as written; words only when the year is not known. (test: `src/lib/data/wording/shows.test.ts`)
 - **Show order.** One order for every show, in `src/lib/data/order/`. No ordinal is stored, and a
   show's place in the index is never shown. (build; test: `tests/db/show-order.test.ts`)
 - **Name sort.** Every list of names sorts with the order module. Prisma never sorts by a name.

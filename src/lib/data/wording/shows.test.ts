@@ -73,8 +73,9 @@ describe("publicDate", () => {
 });
 
 describe("listDateText", () => {
-  it("gives the date as written in a show list, else the quotable form", () => {
-    expect(listDateText(date({ dateAsWritten: "October–December 1980" }))).toBe("October–December 1980");
+  it("gives the quotable form in a grid or list, never the date as written, with a range end (user, 2026-12-17)", () => {
+    expect(listDateText(date({ dateAsWritten: "October–December 1980" }))).toBe("1980-11-14");
+    expect(listDateText(date({ dateMonth: 10, dateDay: null, dateEndYear: 1980, dateEndMonth: 12 }))).toBe("1980-10 to 1980-12");
     expect(listDateText(date({ dateAsWritten: null }))).toBe("1980-11-14");
   });
 });

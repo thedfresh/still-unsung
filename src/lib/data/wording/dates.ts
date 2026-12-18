@@ -151,9 +151,16 @@ export function writtenDate(date: Pick<DateParts, "dateYear" | "dateAsWritten">)
   return date.dateYear !== null && written ? written : null;
 }
 
-/** A show's date in a list: the date as written, else the quotable `YYYY-MM-DD` form, else null. */
-export function listDateText(date: Parts & Pick<DateParts, "dateAsWritten">): string | null {
-  return writtenDate(date) ?? isoOf(date.dateYear, date.dateMonth, date.dateDay);
+/**
+ * A show's date in a grid or list (user, 2026-12-17): always the quotable `YYYY-MM-DD` form, as far
+ * as it is known ("1978-07-22", "1974-10"), and a range's end after "to". Never the date as
+ * written: that text is for the show page. Null with no year.
+ */
+export function listDateText(date: Parts & Pick<DateParts, "dateEndYear" | "dateEndMonth" | "dateEndDay">): string | null {
+  const start = isoOf(date.dateYear, date.dateMonth, date.dateDay);
+  if (start === null) return null;
+  const end = isoOf(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
+  return end ? `${start} to ${end}` : start;
 }
 
 /** The date in the quotable `YYYY-MM-DD` form, as far as it is known. */
