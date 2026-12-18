@@ -65,11 +65,11 @@ export function CompleteView({
         <Slot order="order-4">
           <Recordings recordings={show.recordings} brief />
         </Slot>
-        <Slot order="order-7">
-          <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
-        </Slot>
         <Slot order="order-3">
           <FirstsAndLasts stats={stats} />
+        </Slot>
+        <Slot order="order-7">
+          <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
         </Slot>
         <Slot order="order-9">
           <MoreShows show={show} more={more} />
