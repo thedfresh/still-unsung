@@ -1,6 +1,6 @@
 import type { PublicSongList } from "@/lib/data/public/work-types";
 import { publicHref } from "@/lib/record-links";
-import { SETLIST_COUNT_NOTE, SONG_LIST_FORM_WORDS, SONG_LIST_WORDS, WROTE_TABS } from "@/lib/data/wording";
+import { HEARD_ONLY_COUNT, SETLIST_COUNT_NOTE, SONG_LIST_FORM_WORDS, SONG_LIST_WORDS, WROTE_TABS, heardOnlyPill } from "@/lib/data/wording";
 import { NAME_KEY, nameRanks, type InstantColumn, type InstantRow } from "@/lib/lists/instant";
 import { compareNames } from "@/lib/order/names";
 import { SONGS_LIST } from "@/lib/works/song-list";
@@ -19,14 +19,17 @@ function songRows(list: PublicSongList): InstantRow[] {
   const ranks = nameRanks(list.rows, (row) => row.title, compareNames);
   return list.rows.map((row) => {
     const rank = ranks.get(row) ?? 0;
+    // A song only heard (a fragment, a quote) is listed muted, with how it was heard (HSA-581).
+    const pill = heardOnlyPill(row.heardOnly) ?? undefined;
     return {
       key: String(row.id),
       names: [row.title, ...row.otherNames],
       tab: row.wrote,
       uncounted: row.plays === 0,
+      muted: pill !== undefined,
       cells: {
-        title: [{ text: row.title, href: publicHref("Work", row.slug) ?? undefined }],
-        plays: row.plays,
+        title: [{ text: row.title, href: publicHref("Work", row.slug) ?? undefined, pill }],
+        plays: pill ? HEARD_ONLY_COUNT : row.plays,
         first: showCell(row.first),
         last: showCell(row.last),
       },
@@ -37,7 +40,7 @@ function songRows(list: PublicSongList): InstantRow[] {
 
 /**
  * The song list (A3.1, HSA-443): one table of every song, with the documented setlists and the
- * first and last documented show (HSA-489 dropped the gap: Hunter's career is over). The search, the tabs and the sort
+ * first and last documented show. A song only heard is muted, with a pill of how (HSA-581) (HSA-489 dropped the gap: Hunter's career is over). The search, the tabs and the sort
  * run in the browser. "Who sang it" and "Performed by or with" look a name up on the server.
  */
 export function SongListView({ list }: { list: PublicSongList }) {

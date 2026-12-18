@@ -333,6 +333,65 @@ async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): P
   return out;
 }
 
+/** A public work's heard instances, for a song with no counted play (HSA-581). */
+export interface WorkHeardSummary {
+  workId: number;
+  /** How it was heard, in the order of `HEARD_ORDER`, each once. */
+  kinds: HeardWord[];
+  first: number;
+  last: number;
+  firstPosition: number;
+  lastPosition: number;
+  /** The shows it was heard at, in the show order. */
+  showIds: number[];
+}
+
+const HEARD_ORDER: readonly HeardWord[] = ["fragment", "quote", "aborted", "soundcheck"];
+
+/**
+ * For every public work heard at a counted show (`heardWhere`, `quotedWhere`): how it was heard,
+ * and the first and last show. The song list shows them for a song with no counted play, which
+ * counts in nothing (HSA-581). Two queries and the show index.
+ */
+export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, WorkHeardSummary>> {
+  const [index, heard, quotes] = await Promise.all([
+    showIndex(db),
+    db.segment.findMany({ where: allOf(heardWhere(), { workId: { not: null }, work: visibleWhere("work") }), select: { ...HEARD_SELECT, workId: true } }),
+    db.reference.findMany({
+      where: allOf(quotedWhere(null), { to: { work: { is: visibleWhere("work") } } }),
+      select: { toId: true, from: { select: { segment: { select: { set: { select: { showId: true } } } } } } },
+    }),
+  ]);
+  const found = new Map<number, { kinds: Set<HeardWord>; shows: Set<number> }>();
+  const add = (workId: number, showId: number, kind: HeardWord) => {
+    const one = found.get(workId) ?? { kinds: new Set<HeardWord>(), shows: new Set<number>() };
+    one.kinds.add(kind);
+    one.shows.add(showId);
+    found.set(workId, one);
+  };
+  for (const row of heard) if (row.workId !== null) add(row.workId, row.set.showId, heardWord(row));
+  for (const row of quotes) {
+    const showId = row.from.segment?.set.showId;
+    if (showId !== undefined) add(row.toId, showId, "quote");
+  }
+  const out = new Map<number, WorkHeardSummary>();
+  for (const [workId, { kinds, shows }] of found) {
+    const showIds = index.sort([...shows], (id) => id);
+    const first = showIds[0];
+    const last = showIds[showIds.length - 1];
+    out.set(workId, {
+      workId,
+      kinds: HEARD_ORDER.filter((kind) => kinds.has(kind)),
+      first,
+      last,
+      firstPosition: index.positionOf(first) ?? 0,
+      lastPosition: index.positionOf(last) ?? 0,
+      showIds,
+    });
+  }
+  return out;
+}
+
 /** Why the song's "Played at N shows" leaves a row of its performance list out (HSA-535). */
 export type PerformanceTag = "private" | "fragment" | "not counted";
 

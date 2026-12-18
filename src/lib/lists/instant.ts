@@ -13,6 +13,8 @@ export interface InstantCellPart {
   sr?: string;
   /** The doubt of the fact in words ("possible"): the cell shows a "?" mark after the piece. */
   doubt?: string;
+  /** A small pill after the piece, such as how a song was heard ("fragment"; HSA-581). */
+  pill?: string;
 }
 
 /** A cell: plain text or a number, or pieces joined by ", " (a town and its region). */
@@ -32,6 +34,8 @@ export interface InstantRow {
   group?: string | null;
   /** The row is listed but not counted: a search finds it, the count beside the box leaves it out. */
   uncounted?: boolean;
+  /** Draw the row in the muted grey, links too: a song only heard, never played (HSA-581). */
+  muted?: boolean;
 }
 
 /** The count beside an instant list's box: the rows that count, and those of them that show. */

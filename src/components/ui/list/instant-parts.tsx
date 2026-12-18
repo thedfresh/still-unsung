@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams, type ReadonlyURLSearchParams } from "next/navigation";
 import { Fragment } from "react";
-import { BUTTON, CONTROL, FIELD, SMALL_LINK } from "@/components/ui/styles";
+import { BUTTON, CONTROL, FIELD, MUTED_SMALL_LINK, PILL, SMALL_LINK } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { INSTANT_SORT_WORDS } from "@/lib/data/wording/lists";
 import { stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
@@ -27,7 +27,7 @@ export interface TabSet {
  * does not prefetch: a whole list in view would fetch hundreds of pages, and a filter would fetch
  * more as rows come back into view.
  */
-export function Cell({ cell }: { cell: InstantCell }) {
+export function Cell({ cell, muted = false }: { cell: InstantCell; muted?: boolean }) {
   if (typeof cell !== "object") return <>{cell}</>;
   return (
     <>
@@ -35,7 +35,7 @@ export function Cell({ cell }: { cell: InstantCell }) {
         <Fragment key={i}>
           {i > 0 && ", "}
           {part.href ? (
-            <Link href={part.href} prefetch={false} className={SMALL_LINK}>
+            <Link href={part.href} prefetch={false} className={muted ? MUTED_SMALL_LINK : SMALL_LINK}>
               {part.text}
               {part.sr && <span className="sr-only">{part.sr}</span>}
             </Link>
@@ -43,6 +43,7 @@ export function Cell({ cell }: { cell: InstantCell }) {
             part.text
           )}
           <UncertainMark doubt={part.doubt} />
+          {part.pill && <span className={`ml-1.5 ${PILL}`}>{part.pill}</span>}
         </Fragment>
       ))}
     </>

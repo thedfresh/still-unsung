@@ -13,6 +13,10 @@ export const CARD_HEADING = `mb-3 ${SMALL_HEADING}`;
 export const LINK = "text-gold-darker underline";
 /** A link in a short line of facts: at least 24 pixels high, so it is a large enough tap target. */
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
+/** `SMALL_LINK` in a muted row (a song only heard, HSA-581): grey, with the underline kept. */
+export const MUTED_SMALL_LINK = "inline-flex min-h-6 items-center text-muted underline hover:text-ink";
+/** A small pill beside a fact, such as "fragment" or "Incomplete". */
+export const PILL = "inline-flex items-center rounded-pill border border-line bg-paper px-2 text-label font-medium text-muted";
 
 /**
  * A link in the text's own colour with a faint tan underline that darkens on hover (the show

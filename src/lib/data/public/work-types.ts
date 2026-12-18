@@ -1,3 +1,4 @@
+import type { HeardWord } from "@/lib/data/counting";
 /**
  * The shape of a public work (a song page) and of the song list, as the public read layer returns
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
@@ -175,6 +176,11 @@ export interface PublicSongRow {
   wrote: WriterKind | null;
   /** The other names switched on to show: the search matches them too. */
   otherNames: string[];
+  /**
+   * How a song with no counted play was heard ("fragment", "quote"…), its first and last then the
+   * shows where it was heard (HSA-581). Empty for a song with a counted play.
+   */
+  heardOnly: HeardWord[];
 }
 
 /** The whole song list, in title order: no paging (HSA-443). */

@@ -171,6 +171,14 @@ export function playMarkText(mark: PlayMark): string | null {
   return null;
 }
 
+/** The pill of a song in the song list that was only heard (HSA-581): "fragment", "quote, aborted start". */
+export function heardOnlyPill(kinds: readonly string[]): string | null {
+  return kinds.length === 0 ? null : kinds.map((kind) => (kind === "aborted" ? "aborted start" : kind)).join(", ");
+}
+
+/** The count cell of a song only heard: it has no plays, so no number (HSA-581). */
+export const HEARD_ONLY_COUNT = "—";
+
 /** The word for a row that is not a plain play: heard only ("fragment", "aborted start"). A probable play is a plain play (HSA-411). */
 export function performanceKindText(row: { kind: string }): string | null {
   if (row.kind !== "played") return row.kind === "aborted" ? "aborted start" : row.kind;
