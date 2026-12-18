@@ -29,6 +29,7 @@ import type { PublicSegment } from "@/lib/data/public/show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { runs } from "@/lib/data/setlist/runs";
 import { medleyOf } from "@/lib/data/setlist/standard-medleys";
+import { publicHref } from "@/lib/record-links";
 import { fragmentNote, loneFragmentNote, partialNote, stoppedNote, type FragmentPlace } from "@/lib/data/wording";
 import type { ItemSingers } from "@/lib/shows/singers";
 
@@ -47,6 +48,35 @@ export interface LineTitle {
 export interface LineNote {
   text: string;
   markdown: boolean;
+  /** The works a plain note names, in the order of the text, each with its page (HSA-574). */
+  links?: NoteLink[];
+}
+
+/** A work named in a plain note, and its public page. */
+export interface NoteLink {
+  title: string;
+  href: string;
+}
+
+/** One piece of a plain note: words, or a work's title with its page. */
+export type NotePart = string | NoteLink;
+
+/**
+ * A plain note split at the works it names, in order, so each title can be a link (HSA-574). A
+ * title that is not found after the one before it stays words.
+ */
+export function noteParts(note: LineNote): NotePart[] {
+  const parts: NotePart[] = [];
+  let at = 0;
+  for (const link of note.links ?? []) {
+    const found = note.text.indexOf(link.title, at);
+    if (found < 0) continue;
+    if (found > at) parts.push(note.text.slice(at, found));
+    parts.push(link);
+    at = found + link.title.length;
+  }
+  if (at < note.text.length) parts.push(note.text.slice(at));
+  return parts;
 }
 
 /** One piece of the Complete line. */
@@ -141,8 +171,15 @@ function sharedDelivery(fragments: readonly PublicSegment[]): string | null {
   return kinds.size === 1 ? ([...kinds][0] ?? null) : null;
 }
 
-function fragmentText(place: FragmentPlace, fragments: readonly PublicSegment[]): string {
-  return fragmentNote(place, fragments.map((fragment) => fragment.workTitle ?? "an unknown song"), sharedDelivery(fragments));
+/** A fragment note, with a link to each named work that has a public page. */
+function fragmentText(place: FragmentPlace, fragments: readonly PublicSegment[]): LineNote {
+  const text = fragmentNote(place, fragments.map((fragment) => fragment.workTitle ?? "an unknown song"), sharedDelivery(fragments));
+  const links = new Map<string, NoteLink>();
+  for (const fragment of fragments) {
+    const href = publicHref("Work", fragment.workSlug);
+    if (fragment.workTitle && href && !links.has(fragment.workTitle)) links.set(fragment.workTitle, { title: fragment.workTitle, href });
+  }
+  return links.size > 0 ? { text, markdown: false, links: [...links.values()] } : plain(text);
 }
 
 /** How often each public work is in the set outside fragments: a work in the set once can be partial. */
@@ -237,9 +274,9 @@ function notesOf(pieces: readonly Piece[], counts: Map<number, number>, extraNot
   const all = (key: "inside" | "before" | "after") => pieces.flatMap((piece) => piece[key]);
   const notes: LineNote[] = [];
   const [inside, before, after] = [all("inside"), all("before"), all("after")];
-  if (inside.length > 0) notes.push(plain(fragmentText("inside", inside)));
-  if (before.length > 0) notes.push(plain(fragmentText("before", before)));
-  if (after.length > 0) notes.push(plain(fragmentText("after", after)));
+  if (inside.length > 0) notes.push(fragmentText("inside", inside));
+  if (before.length > 0) notes.push(fragmentText("before", before));
+  if (after.length > 0) notes.push(fragmentText("after", after));
   for (const segment of pieces.flatMap((piece) => piece.segments)) {
     if (segment.counting === "aborted") notes.push(plain(stoppedNote(segment.portionNote)));
     else {
