@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockText, dateWords, timeLetter, timeText } from "@/lib/data/wording";
+import { clockText, dateWithTime, dateWords, timeLetter, timeText } from "@/lib/data/wording";
 
 /** A time as Prisma reads a `time` column: on 1970-01-01, and 24:00 as the start of the next day. */
 const at = (hours: number, minutes = 0) => new Date(Date.UTC(1970, 0, 1, hours, minutes));
@@ -27,5 +27,15 @@ describe("timeText (item 95, amended)", () => {
 describe("timeLetter (HSA-535)", () => {
   it("marks an early and a late show with E and L, and no other label", () => {
     expect([" early ", "Late", "Midnight", null].map(timeLetter)).toEqual(["E", "L", null, null]);
+  });
+});
+
+describe("dateWithTime (HSA-579)", () => {
+  it("adds the time once, and not again when the date as written ends with it", () => {
+    expect(dateWithTime("1978-07-22", "midnight")).toBe("1978-07-22 (midnight)");
+    expect(dateWithTime("1978-07-22 (Midnight)", "midnight")).toBe("1978-07-22 (Midnight)");
+    expect(dateWithTime("1978-07-22 (10pm)", "10 PM")).toBe("1978-07-22 (10pm)");
+    expect(dateWithTime("1978-07-22 (Early)", "8 PM")).toBe("1978-07-22 (Early) (8 PM)");
+    expect(dateWithTime("1978-07-22", null)).toBe("1978-07-22");
   });
 });

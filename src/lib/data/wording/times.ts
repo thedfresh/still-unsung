@@ -35,9 +35,18 @@ export function storedTimeText(value: unknown): string | null {
   return time === null || Number.isNaN(time.getTime()) ? null : clockText(time);
 }
 
-/** A date text with the show's time qualifier after it: "June 15, 1976 (Early)". The bare date when there is no qualifier. */
+/** A time's words without case, spaces or dots: "10 PM" and "10pm" are the same time. */
+const sameTimeWords = (text: string): string => text.toLowerCase().replace(/[\s.]/g, "");
+
+/**
+ * A date text with the show's time qualifier after it: "June 15, 1976 (Early)". The bare date when
+ * there is no qualifier, or when the date as written already ends with it: an imported
+ * "1978-07-22 (Midnight)" never reads "(Midnight) (midnight)" (HSA-579).
+ */
 export function dateWithTime(date: string, time: string | null | undefined): string {
-  return time ? `${date} (${time})` : date;
+  if (!time) return date;
+  const written = /\(([^()]*)\)\s*$/.exec(date)?.[1];
+  return written !== undefined && sameTimeWords(written) === sameTimeWords(time) ? date : `${date} (${time})`;
 }
 
 /** The letter of an early or late show (HSA-535): "E", "L"; null for any other label or none. Case and edge spaces do not count. */
