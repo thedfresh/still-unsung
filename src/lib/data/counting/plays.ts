@@ -317,20 +317,18 @@ async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): P
   }
   const out = new Map<number, WorkPlaysSummary>();
   for (const [workId, shows] of showsOf) {
-    const showIds = index.sort([...shows], (id) => id);
-    const first = showIds[0];
-    const last = showIds[showIds.length - 1];
-    out.set(workId, {
-      workId,
-      timesPlayed: showIds.length,
-      first,
-      last,
-      firstPosition: index.positionOf(first) ?? 0,
-      lastPosition: index.positionOf(last) ?? 0,
-      showIds,
-    });
+    const span = showSpanOf(index, shows);
+    out.set(workId, { workId, timesPlayed: span.showIds.length, ...span });
   }
   return out;
+}
+
+/** A work's shows in the show order, with the first and the last and their places in the index (for a sort). */
+function showSpanOf(index: Awaited<ReturnType<typeof showIndex>>, shows: Set<number>) {
+  const showIds = index.sort([...shows], (id) => id);
+  const first = showIds[0];
+  const last = showIds[showIds.length - 1];
+  return { first, last, firstPosition: index.positionOf(first) ?? 0, lastPosition: index.positionOf(last) ?? 0, showIds };
 }
 
 /** A public work's heard instances, for a song with no counted play (HSA-581). */
@@ -376,18 +374,7 @@ export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, W
   }
   const out = new Map<number, WorkHeardSummary>();
   for (const [workId, { kinds, shows }] of found) {
-    const showIds = index.sort([...shows], (id) => id);
-    const first = showIds[0];
-    const last = showIds[showIds.length - 1];
-    out.set(workId, {
-      workId,
-      kinds: HEARD_ORDER.filter((kind) => kinds.has(kind)),
-      first,
-      last,
-      firstPosition: index.positionOf(first) ?? 0,
-      lastPosition: index.positionOf(last) ?? 0,
-      showIds,
-    });
+    out.set(workId, { workId, kinds: HEARD_ORDER.filter((kind) => kinds.has(kind)), ...showSpanOf(index, shows) });
   }
   return out;
 }
