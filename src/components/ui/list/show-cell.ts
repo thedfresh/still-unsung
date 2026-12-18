@@ -1,6 +1,6 @@
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import { showDateLine } from "@/lib/data/labels";
-import { dateWithTime, publicDate, publicDateMark } from "@/lib/data/wording";
+import { dateWithTime, listDateText, publicDate, publicDateMark } from "@/lib/data/wording";
 import type { InstantCellPart } from "@/lib/lists/instant";
 import { publicHref } from "@/lib/record-links";
 
@@ -8,7 +8,8 @@ import { publicHref } from "@/lib/record-links";
 export function showCell(show: PublicShowLabel | null): InstantCellPart[] {
   if (!show) return [];
   const date = publicDateMark(show.date);
-  const text = dateWithTime(date.text, show.timeText);
+  // A grid date is always yyyy-mm-dd (user, 2026-12-17); words only when the year is not known.
+  const text = dateWithTime(listDateText(show.date) ?? date.text, show.timeText);
   const full = showDateLine(show);
   // The "?" mark says the doubt, so the screen-reader line is not needed for a date's doubt alone.
   const same = full === text || full === dateWithTime(publicDate(show.date).text, show.timeText);
