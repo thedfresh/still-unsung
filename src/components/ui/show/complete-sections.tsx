@@ -23,19 +23,19 @@ import { NoteTexts, hasNoteTexts } from "./show-view-sections";
  * part or absence, and why a setlist is incomplete. They left the header (HSA-567). The Complete
  * view leaves the bill out (`withBill`): On stage names it (HSA-568).
  */
-function aboutFacts(show: PublicShow, withBill = true): string[] {
+function aboutFacts(show: PublicShow, withBill = true, withIncomplete = true): string[] {
   return [
     show.billedAs ? `Billed as: ${show.billedAs}` : null,
     withBill ? showBillWords(show) : null,
     hunterAbsentNote(show.hunterAbsent),
     hunterPartNote(show.hunterCertainty),
-    ...showFacts(show),
+    ...(withIncomplete ? showFacts(show) : []),
   ].filter((fact): fact is string => fact !== null);
 }
 
 /** The show's facts as a list, one per line (`aboutFacts`); nothing when it has none. The Verbose and Sources views show it above their table. */
-export function AboutFacts({ show, withBill = true }: { show: PublicShow; withBill?: boolean }) {
-  const facts = aboutFacts(show, withBill);
+export function AboutFacts({ show, withBill = true, withIncomplete = true }: { show: PublicShow; withBill?: boolean; withIncomplete?: boolean }) {
+  const facts = aboutFacts(show, withBill, withIncomplete);
   if (facts.length === 0) return null;
   return (
     <ul role="list" data-show-facts className="flex flex-col gap-1 text-body">
@@ -48,14 +48,14 @@ export function AboutFacts({ show, withBill = true }: { show: PublicShow; withBi
 
 /**
  * About this show (Complete view, HSA-567, HSA-568): the show's facts (not the bill: On stage
- * names it), its page text, then its notes and its sets' notes. Nothing when the show has none of them.
+ * names it; not why a setlist is incomplete: the set's own line says it, HSA-577), its page text, then its notes and its sets' notes. Nothing when the show has none of them.
  */
 export function AboutShow({ show, sets }: { show: PublicShow; sets: SetlistSet[] }) {
-  if (aboutFacts(show, false).length === 0 && !show.pageText && !hasNoteTexts(show.notes, sets)) return null;
+  if (aboutFacts(show, false, false).length === 0 && !show.pageText && !hasNoteTexts(show.notes, sets)) return null;
   return (
     <ShowPart id="about-show" title={SHOW_SECTION_TITLES.about} card={false}>
       <div className="flex flex-col gap-3">
-        <AboutFacts show={show} withBill={false} />
+        <AboutFacts show={show} withBill={false} withIncomplete={false} />
         {show.pageText ? <PublicText source={show.pageText} /> : null}
         <NoteTexts notes={show.notes} sets={sets} />
       </div>

@@ -20,10 +20,12 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
 }
 
 /**
- * The Complete view (HSA-567 to HSA-568, direction C). On a desktop, two columns under the header:
- * left, the setlist with its song notes, stage talk and the journal; right, about this show,
- * recordings, on stage, firsts and lasts and more shows. On a phone, one column: setlist and song
- * notes, firsts and lasts, recordings, stage talk, about this show, on stage, journal, more shows.
+ * The Complete view (HSA-567 to HSA-568, direction C). From 1024 px wide (a desktop, a tablet held
+ * sideways), two columns under the header: left, the setlist with its song notes, stage talk and
+ * the journal; right, about this show, firsts and lasts, recordings, on stage and more shows
+ * (HSA-576, HSA-577). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
+ * stage talk, about this show, on stage, journal, more shows. With no setlist, about this show
+ * follows the "No setlist" line in the left column.
  * Written about and the sources are in the Verbose and Sources views (HSA-570). A section shows only when it has content.
  */
 export function CompleteView({
@@ -37,6 +39,7 @@ export function CompleteView({
   stats: ShowStatLines;
   more: MorePublicShows | null;
 }) {
+  const listed = hasSetlist(show.sets);
   const column = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10";
   return (
     <div data-complete-view className="flex flex-col gap-10 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-x-14">
@@ -47,9 +50,15 @@ export function CompleteView({
             <h2 id="setlist" className="sr-only">
               {SHOW_SECTION_TITLES.setlist}
             </h2>
-            {hasSetlist(show.sets) ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} />}
+            {listed ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} />}
           </section>
         </Slot>
+        {/* With no setlist, what is known of the show is its notes: they take the main column (HSA-577). */}
+        {!listed && (
+          <Slot order="order-2">
+            <AboutShow show={show} sets={setlist.sets} />
+          </Slot>
+        )}
         <Slot order="order-5">
           <StageTalk entries={setlist.talk} />
         </Slot>
@@ -59,14 +68,16 @@ export function CompleteView({
         </Slot>
       </div>
       <div data-show-column="side" className={column}>
-        <Slot order="order-6">
-          <AboutShow show={show} sets={setlist.sets} />
+        {listed && (
+          <Slot order="order-6">
+            <AboutShow show={show} sets={setlist.sets} />
+          </Slot>
+        )}
+        <Slot order="order-3">
+          <FirstsAndLasts stats={stats} />
         </Slot>
         <Slot order="order-4">
           <Recordings recordings={show.recordings} brief />
-        </Slot>
-        <Slot order="order-3">
-          <FirstsAndLasts stats={stats} />
         </Slot>
         <Slot order="order-7">
           <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
