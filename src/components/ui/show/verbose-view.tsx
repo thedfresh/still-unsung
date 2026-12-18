@@ -192,7 +192,7 @@ export function BelowTable({
 }) {
   return (
     <div className="flex flex-col gap-8 pb-10">
-      <ShowNotes notes={show.notes} sets={[]} />
+      <ShowNotes notes={show.notes} />
       {((lineup && show.lineup.length > 0) || show.recordings.length > 0) && (
         <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
           {lineup && <Lineup lineup={whoPlayed(show.lineup, show.sets)} card />}

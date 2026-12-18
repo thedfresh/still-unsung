@@ -56,7 +56,7 @@ export function CompleteView({
         {/* With no setlist, what is known of the show is its notes: they take the main column (HSA-577). */}
         {!listed && (
           <Slot order="order-2">
-            <AboutShow show={show} sets={setlist.sets} />
+            <AboutShow show={show} />
           </Slot>
         )}
         <Slot order="order-5">
@@ -70,7 +70,7 @@ export function CompleteView({
       <div data-show-column="side" className={column}>
         {listed && (
           <Slot order="order-6">
-            <AboutShow show={show} sets={setlist.sets} />
+            <AboutShow show={show} />
           </Slot>
         )}
         <Slot order="order-3">

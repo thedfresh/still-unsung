@@ -100,7 +100,7 @@ function setFacts(set: SetlistSet): string[] {
 /**
  * One set (HSA-569): the band that played it, above, when it is not the show's (HSA-575); its one
  * run-on line of titles, led by the set's name in bold (direction C, HSA-570); then one quiet line
- * of the set's facts.
+ * of the set's facts, and the set's own notes (HSA-582).
  */
 function SetRow({ set }: { set: SetlistSet }) {
   // A plain set, and the only set of a show, show no label on screen: the "Setlist" heading says it
@@ -135,6 +135,12 @@ function SetRow({ set }: { set: SetlistSet }) {
           {facts.join(" · ")}
         </p>
       )}
+      {/* The set's own notes, under it ("Set 2 does not circulate"), not in About this show (HSA-582). */}
+      {set.notes.map((note) => (
+        <div key={note.id} data-set-note className="text-small text-body">
+          <PublicText source={note.body} />
+        </div>
+      ))}
     </section>
   );
 }

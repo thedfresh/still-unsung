@@ -3,49 +3,36 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TITLE_LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, setNoteLead, statCountAside, statKindLabel } from "@/lib/data/wording";
-import type { SetlistSet } from "@/lib/shows/setlist";
+import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, statCountAside, statKindLabel } from "@/lib/data/wording";
 import { groupShowStats, hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
 import { ShowPart } from "./show-sections";
 
 /**
- * Show notes (Verbose view): the show's notes, then the notes of each set. One section, one plain
- * heading. The Complete view shows the same notes in "About this show" (`NoteTexts`). A song's own
- * notes are in the Verbose view, on its row (HSA-382).
+ * Show notes (Verbose view): the show's own notes, under one plain heading. The Complete view shows
+ * them in "About this show" (`NoteTexts`). A set's notes sit under the set, a song's on its row.
  */
-export function ShowNotes({ notes, sets }: { notes: PublicNote[]; sets: SetlistSet[] }) {
-  if (!hasNoteTexts(notes, sets)) return null;
+export function ShowNotes({ notes }: { notes: PublicNote[] }) {
+  if (notes.length === 0) return null;
   return (
     <section aria-labelledby="show-notes" className="flex flex-col gap-3">
       <SectionHeading id="show-notes" look="band">
         {SHOW_SECTION_TITLES.notes}
       </SectionHeading>
-      <NoteTexts notes={notes} sets={sets} />
+      <NoteTexts notes={notes} />
     </section>
   );
 }
 
-/** True when the show or one of its sets has a public note. */
-export function hasNoteTexts(notes: PublicNote[], sets: SetlistSet[]): boolean {
-  return notes.length > 0 || sets.some((set) => set.notes.length > 0);
-}
-
-/** The show's notes, then each set's notes with its set named when the show has more than one set. No heading. */
-export function NoteTexts({ notes, sets }: { notes: PublicNote[]; sets: SetlistSet[] }) {
-  const setNotes = sets.filter((set) => set.notes.length > 0);
+/**
+ * The show's own notes, no heading. A set's notes sit under that set in the setlist (HSA-582), so
+ * they are not repeated here.
+ */
+export function NoteTexts({ notes }: { notes: PublicNote[] }) {
   return (
     <>
       {notes.map((note) => (
         <PublicText key={note.id} source={note.body} />
       ))}
-      {setNotes.map((set) =>
-        set.notes.map((note) => (
-          <div key={note.id}>
-            {sets.length > 1 && <span className="text-small font-semibold text-ink">{setNoteLead(set.label)}</span>}
-            <PublicText source={note.body} />
-          </div>
-        )),
-      )}
     </>
   );
 }
