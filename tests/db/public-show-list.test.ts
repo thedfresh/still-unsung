@@ -174,9 +174,10 @@ describe("the show list", () => {
     await addSetlist(showId, studioSet, [{ workId: id }]);
     const all = await listPublicSongs(parseQuery(songListParamsSchema, {}), db);
     const found = all.rows.find((song) => song.title === title);
-    expect(found?.plays).toBe(0);
+    expect(found).toMatchObject({ plays: 0, heardOnly: ["studio session"], first: { slug: "1977-studio-only-test" }, last: { slug: "1977-studio-only-test" } });
     expect(all.total).toBe(all.rows.filter((song) => song.plays > 0).length);
-    expect(all.total).toBe(all.rows.length - 1);
+    // The total leaves out the studio song and the songs only heard (HSA-581), and nothing else.
+    expect(all.rows.filter((song) => song.plays === 0).every((song) => song.heardOnly.length > 0)).toBe(true);
   });
 
   it("lists a studio session and an interview, marked by type, and counts neither (item 189)", async () => {

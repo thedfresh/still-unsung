@@ -122,7 +122,8 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   const dataRows: DataRow[] = sorted.map((row) => ({
     key: row.key,
     hidden: !shown.has(row.key),
-    cells: Object.fromEntries(columns.map((column) => [column.key, <Cell key={column.key} cell={row.cells[column.key] ?? ""} />])),
+    muted: row.muted,
+    cells: Object.fromEntries(columns.map((column) => [column.key, <Cell key={column.key} cell={row.cells[column.key] ?? ""} muted={row.muted} />])),
   }));
   const id = `${path.slice(1)}-search`;
   const formId = `${id}-form`;

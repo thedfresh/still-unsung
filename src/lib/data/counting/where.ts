@@ -216,11 +216,12 @@ export function playedOrHeardWhere(set: Prisma.SetWhereInput = {}): Prisma.Segme
 
 /**
  * A quote of the work that is heard: a public "quotes" reference from a segment at a counted show,
- * in a set whose type counts (item 80). A quote in a soundcheck is not heard.
+ * in a set whose type counts (item 80). A quote in a soundcheck is not heard. `workId` null: of any work.
  */
-export function quotedWhere(workId: number | number[]): Prisma.ReferenceWhereInput {
+export function quotedWhere(workId: number | number[] | null): Prisma.ReferenceWhereInput {
   return allOf(visibleWhere("reference"), {
-    toId: Array.isArray(workId) ? { in: workId } : workId,
+    // Null: a quote of any work (the song list's heard-only songs, HSA-581).
+    ...(workId === null ? {} : { toId: Array.isArray(workId) ? { in: workId } : workId }),
     referenceKind: { ruleKey: "quotes" },
     from: { segment: { is: fromSegment(segmentOwn(), setLevel(COUNTED_SET_TYPE)) } },
   });

@@ -175,6 +175,11 @@ export interface PublicSongRow {
   wrote: WriterKind | null;
   /** The other names switched on to show: the search matches them too. */
   otherNames: string[];
+  /**
+   * How a song with no counted play was heard ("fragment", "quote", "studio session"…), its first
+   * and last then those shows (HSA-581). Empty for a song with a counted play.
+   */
+  heardOnly: string[];
 }
 
 /** The whole song list, in title order: no paging (HSA-443). */
