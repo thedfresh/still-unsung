@@ -14,6 +14,39 @@ import { listHref } from "@/lib/lists/address";
 import { PLAIN_SHOW_LIST, SHOWS_LIST, showListChips, yearRange, yearsWords, type ShowListChip } from "./show-list";
 import { KIND_KEYS, KIND_NAMES, isOfKind, kindPasses, tidyKinds, type KindKey, type ShowKinds } from "./show-kinds";
 
+/**
+ * Show facts packed for the browser (HSA-600): one short word per show, not a labelled record, so
+ * a page that filters 792 shows sends about 10 KB, not 75 KB. Each word is the id in base 36, a
+ * dot, the year (empty when not known), a dot, the band group's index in `BAND_GROUPS`, the kind
+ * (`s`, `i` or `o`), and 1 or 0 for spoken word, a recording and a setlist.
+ */
+export type PackedFlags = string;
+
+const KIND_CODES: Record<ShowTypeKind, string> = { studio: "s", interview: "i", other: "o" };
+const KIND_OF_CODE: Record<string, ShowTypeKind> = { s: "studio", i: "interview", o: "other" };
+
+export function packFlags(shows: readonly ShowFlags[]): PackedFlags {
+  return shows
+    .map((show) => `${show.id.toString(36)}.${show.year ?? ""}.${BAND_GROUPS.indexOf(show.group)}${KIND_CODES[show.kind]}${Number(show.spoken)}${Number(show.rec)}${Number(show.setlist)}`)
+    .join(" ");
+}
+
+export function unpackFlags(packed: PackedFlags): ShowFlags[] {
+  if (packed === "") return [];
+  return packed.split(" ").map((word) => {
+    const [id, year, facts] = word.split(".");
+    return {
+      id: parseInt(id, 36),
+      year: year === "" ? null : Number(year),
+      group: BAND_GROUPS[Number(facts[0])],
+      kind: KIND_OF_CODE[facts[1]],
+      spoken: facts[2] === "1",
+      rec: facts[3] === "1",
+      setlist: facts[4] === "1",
+    };
+  });
+}
+
 /** What the browser knows of one show: enough to filter it, nothing to show. */
 export interface ShowFlags {
   id: number;

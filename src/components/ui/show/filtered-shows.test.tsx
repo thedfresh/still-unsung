@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
-import type { ShowFlags } from "@/lib/shows/show-filters";
+import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { FilteredShows } from "./filtered-shows";
@@ -32,7 +32,7 @@ let rerenderList = () => {};
 /** The list on an address: the server's query and the browser's address agree, as on a real load. */
 function list(query: Partial<ShowListQuery> = {}, search = "") {
   address = new URLSearchParams(search);
-  const base = () => ({ query: { ...PLAIN_SHOW_LIST, ...query }, rows: ROWS, flags: FLAGS, span: { first: 1978, last: 1984 } });
+  const base = () => ({ query: { ...PLAIN_SHOW_LIST, ...query }, rows: ROWS, flags: packFlags(FLAGS), span: { first: 1978, last: 1984 } });
   const view = render(<FilteredShows base={base()} />);
   rerenderList = () => view.rerender(<FilteredShows base={base()} />);
   return screen.getByRole("search", { name: "Find shows" });

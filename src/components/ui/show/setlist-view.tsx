@@ -33,10 +33,10 @@ function Separator({ joins, last, look }: { joins: boolean; last: boolean; look:
 }
 
 /** The note numbers of a piece, raised after its title; a screen reader hears "(note 1)". */
-function Marks({ marks }: { marks: number[] }) {
+function Marks({ marks, look }: { marks: number[]; look: SetlistLook }) {
   if (marks.length === 0) return null;
   return (
-    <sup className="ms-0.5 text-small font-bold text-gold-darker">
+    <sup className={look === "card" ? undefined : "ms-0.5 text-small font-bold text-gold-darker"}>
       {marks.map((mark, i) => (
         <span key={mark}>
           <span aria-hidden="true">{i > 0 ? `,${mark}` : mark}</span>
@@ -55,7 +55,7 @@ function Title({ title, look }: { title: LineTitle; look: SetlistLook }) {
 /** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569); gold on a card (HSA-585). A screen reader hears what it means. */
 function TapeCut({ at, look }: { at: "before" | "after"; look: SetlistLook }) {
   return (
-    <span data-tape-cut className={`whitespace-nowrap font-semibold ${look === "card" ? "text-gold-darker" : "text-muted"}`} title={TAPE_CUT_MEANING}>
+    <span data-tape-cut className={look === "card" ? undefined : "whitespace-nowrap font-semibold text-muted"} title={TAPE_CUT_MEANING}>
       {at === "after" && " "}
       <span aria-hidden="true">{TAPE_CUT_MARK}</span>
       <span className="sr-only">({TAPE_CUT_MEANING})</span>
@@ -80,7 +80,7 @@ function Entry({ entry, last, setSaid, look }: { entry: LineEntry; last: boolean
           <Title title={title} look={look} />
         </Fragment>
       ))}
-      <Marks marks={entry.marks} />
+      <Marks marks={entry.marks} look={look} />
       {entry.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
       {entry.cutAfter && <TapeCut at="after" look={look} />}
       <Separator joins={entry.joinsNext} last={last} look={look} />
@@ -122,8 +122,22 @@ export function SetLine({ set, look = "page" }: { set: SetlistSet; look?: Setlis
   const card = look === "card";
   const name = card && set.band ? `${set.label ? `${setLabelOf(set.label)} ` : ""}(${set.band})` : setLabelOf(set.label);
   const shown = card && set.band ? true : !plain;
+  if (card) {
+    // A card's set is one paragraph that styles its own links, marks and segues (`card-set`,
+    // HSA-600): each title is a plain link and its words, so a list of hundreds stays light.
+    return (
+      <p className="card-set" data-set-line="">
+        {shown ? <b>{name}:</b> : <span className="sr-only">{name}</span>}{" "}
+        {set.line.length > 0 ? (
+          set.line.map((entry, i) => <Entry key={entry.id} entry={entry} last={i === set.line.length - 1} setSaid={set.absenceSaid} look={look} />)
+        ) : (
+          <i>No songs are known for this set.</i>
+        )}
+      </p>
+    );
+  }
   return (
-    <div className={card ? "text-show text-ink" : "text-setlist-phone text-ink sm:text-setlist"} data-set-line={card ? "" : undefined}>
+    <div className="text-setlist-phone text-ink sm:text-setlist">
       {/* A label, not a heading element: the "Setlist" heading is the one heading level here (HSA-413). */}
       <span id={card ? undefined : `set-${set.id}`} className={shown ? "me-1.5 font-semibold" : "sr-only"}>
         {name}

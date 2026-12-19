@@ -326,7 +326,32 @@ ticket that builds the module. Before you write a decision about the data, find 
   `tests/e2e/search-boxes.spec.ts`, `tests/e2e/admin-search-boxes.spec.ts`,
   `tests/e2e/instant-lists.spec.ts`)
 
-## 8. Performance budgets
+## 8. Lean pages and performance
+
+A page is lean by how it is built, not by a size test: content grows, so a size limit fails for
+the wrong reason. Three rules (plan log, 2026-12-19; HSA-600):
+
+- **Style the container, not each item.** A repeated item (a song in a setlist, a row, a card's
+  link) carries no class of its own when its container can style it: the setlist has one class,
+  and each song is a plain link and its title. A variant is a data attribute the container's CSS
+  reads (`data-sung-by-other`), not a second class chain. Why: in the App Router the server sends
+  every element twice, as HTML and as React's payload, so per-item markup costs double.
+  (review: R9)
+- **The browser gets facts, not content.** A client component gets the smallest facts it needs,
+  in the shortest form: show facts packed as one short word per show (`packFlags`), not a
+  labelled record each. Content that does not change in the browser (a setlist, its notes) is
+  drawn by the server and never passed to browser code as data. Next.js still sends what the
+  server draws twice (HTML and React's payload) and refuses `react-dom/server` in a server
+  component, so lean markup (rule 1) is the only lever on that copy. (review: R3, R9)
+- **A page reads only what it shows.** A year page queries that year's shows; nothing reads the
+  whole archive on every visit to draw part of it. A query limited to some shows puts that limit
+  once, at the top of its `where`, never only inside each branch of an `OR`: Postgres then cannot
+  start from those shows and reads every row (HSA-600: the card marks read all 8,340 segments
+  for 109 shows). (review: R9)
+
+A page design's pull request reports, for one real page, the markup bytes per byte of visible
+text and the server time, before and after. That ratio does not move when content is added, only
+when clutter is.
 
 - Core Web Vitals "good" at the 75th percentile on a phone: LCP ≤ 2.5 s, INP ≤ 200 ms,
   CLS ≤ 0.1. (unchecked)
