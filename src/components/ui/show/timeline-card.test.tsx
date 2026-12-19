@@ -88,6 +88,14 @@ describe("TimelineCard header", () => {
 });
 
 describe("TimelineCard setlist", () => {
+  it("stays light for a long list: one short class per title link, and no layout while off screen (HSA-590)", () => {
+    const page = draw(card([set([song(1, "Alpha", { joinsNext: true, workSlug: "alpha" }), song(2, "Beta", { workSlug: "beta" })], { label: "Set 1" })]));
+    const links = [...page.querySelectorAll("[data-set-line] a")];
+    expect(links.map((link) => link.getAttribute("class"))).toEqual(["card-link text-ink", "card-link text-ink"]);
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/songs/alpha", "/songs/beta"]);
+    expect(page.querySelector("li")?.className).toContain("card-lazy");
+  });
+
   it("puts each set on its own line, with the bold set name, a gold segue and a gold tape cut", () => {
     const page = draw(
       card([
@@ -100,7 +108,7 @@ describe("TimelineCard setlist", () => {
     expect(lines[0].querySelector(".font-semibold")?.textContent).toBe("Set 1:");
     expect(lines[1].querySelector(".font-semibold")?.textContent).toBe("Encore:");
     expect(lines[0].querySelector('a[href="/songs/alpha"]')?.className).not.toContain("font-medium");
-    const segue = [...lines[0].querySelectorAll(".text-gold-darker")].find((mark) => mark.textContent === ">");
+    const segue = [...lines[0].querySelectorAll(".card-segue")].find((mark) => mark.textContent === ">");
     expect(segue).toBeTruthy();
     expect(lines[0].querySelector("[data-tape-cut]")?.className).toContain("text-gold-darker");
   });

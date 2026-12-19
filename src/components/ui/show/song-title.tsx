@@ -12,7 +12,9 @@ import type { ItemSingers } from "@/lib/shows/singers";
  * grey of its line. A song Hunter sat out (`satOut`, item 153) is in the muted grey, over any
  * other colour. A work with no page is plain text. On the Complete view's run-on line (`plain`) a
  * title is at the normal weight (direction C, HSA-571): the whole line is titles, so no weight is
- * needed to set a title apart from the text around it.
+ * needed to set a title apart from the text around it. In a show card (`card`) the link is a plain
+ * `<a>` with one short class (HSA-590): a list holds thousands of titles, and a `Link` each would
+ * start up and preload in the browser.
  */
 export function SongTitle({
   title,
@@ -21,6 +23,7 @@ export function SongTitle({
   fragment = false,
   satOut = false,
   plain = false,
+  card = false,
 }: {
   title: string;
   href: string | null;
@@ -28,6 +31,7 @@ export function SongTitle({
   fragment?: boolean;
   satOut?: boolean;
   plain?: boolean;
+  card?: boolean;
 }) {
   const byOther = singers?.byOther === true;
   const sungBy = byOther ? <span className="sr-only"> ({sungByText(singers!.people.map((person) => person.name))})</span> : null;
@@ -40,6 +44,14 @@ export function SongTitle({
         {title}
         {sungBy}
       </span>
+    );
+  }
+  if (card) {
+    return (
+      <a href={href} className={`card-link ${colour ?? "text-ink"}`} {...marked}>
+        {title}
+        {sungBy}
+      </a>
     );
   }
   return (

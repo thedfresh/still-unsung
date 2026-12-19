@@ -46,7 +46,7 @@ function CardHeader({ card }: { card: PublicShowCard }) {
       <div className="flex min-w-0 flex-col">
         <h3 className="font-display text-lead font-semibold text-ink tabular-nums">
           {href ? (
-            <Link href={href} className={TITLE_LINK}>
+            <Link href={href} prefetch={false} className={TITLE_LINK}>
               {date}
               {card.timeText && <span className="font-sans text-small font-normal text-body">{` · ${card.timeText} show`}</span>}
               {place && <span className="sr-only">, {place}</span>}
@@ -60,7 +60,7 @@ function CardHeader({ card }: { card: PublicShowCard }) {
         {card.placeLine.length > 0 && (
           <p className="text-small text-ink">
             {/* Quiet links, as in the show page header: gold text is under 4.5:1 on a band's tint. */}
-            <VenueLine line={card.placeLine} certainty={card.placeCertainty} quietDoubt quietLinks />
+            <VenueLine line={card.placeLine} certainty={card.placeCertainty} quietDoubt quietLinks plainLinks />
           </p>
         )}
       </div>
@@ -108,11 +108,13 @@ function CardSetlist({ card }: { card: PublicShowCard }) {
 /**
  * One show in a list of shows (HSA-385, HSA-585): a slim version of the show page's header and
  * its Complete view setlist. No first note, no bill line, no set facts, no chips. Every value
- * comes worded from the data layer and the wording module; the card counts nothing.
+ * comes worded from the data layer and the wording module; the card counts nothing. A list draws
+ * hundreds of these, so the card stays light (HSA-590): plain links, one short class per link,
+ * no preloading, and no layout or paint while it is off screen.
  */
 export function TimelineCard({ card }: { card: PublicShowCard }) {
   return (
-    <Card as="li" flush className={bandThemeClass(card.band)}>
+    <Card as="li" flush className={`card-lazy ${bandThemeClass(card.band)}`}>
       <CardHeader card={card} />
       <div className="flex flex-col px-4 py-3 sm:px-5">
         <CardSetlist card={card} />
