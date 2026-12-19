@@ -53,4 +53,4 @@ export interface PublicShowCard {
  * One show as a line of a record's table (HSA-557), such as a place's shows: the card's date, place,
  * band and type, with no setlist, so a table of every show stays quick (`getShowLines`).
  */
-export type PublicShowLine = Pick<PublicShowCard, "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeSlug" | "placeCertainty" | "band" | "kind">;
+export type PublicShowLine = Pick<PublicShowCard, "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeSlug" | "placeCertainty" | "band" | "kind" | "statusWords">;

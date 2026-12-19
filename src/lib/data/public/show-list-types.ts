@@ -1,3 +1,4 @@
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { PublicShowCard } from "./card-types";
 
 /** A record that a text filter matched, named and linked on the list. */
@@ -46,5 +47,38 @@ export interface PublicShowList {
   allBands: number;
   matches: ShowListMatch[];
   /** The text filters that matched no record, by name of the filter ("song", "place", "who"). */
+  unmatched: ("song" | "place" | "who")[];
+}
+
+/**
+ * One show as a slim row of the shows page (HSA-592): enough to draw the row, nothing more. Its
+ * words are worked out on the server; the recording mark and the setlist come from its flags.
+ */
+export interface ShowRow {
+  id: number;
+  /** The show's page, or null for a show with no page. */
+  href: string | null;
+  /** The date, yyyy-mm-dd as in every grid; null when not known. */
+  date: string | null;
+  /** A second show's time: "early", "late". */
+  time: string | null;
+  place: string;
+  /** An unusual show type, in plain words: "Studio session". */
+  kind: string | null;
+  /** A show that did not take place as listed, in plain words: "Canceled". */
+  status: string | null;
+  /** The date's doubt, for "(not certain)"; null when the date is certain. */
+  dateDoubt: string | null;
+  band: string | null;
+  /** The band's theme class, for its colour dot. */
+  theme: string;
+}
+
+/** The shows page's list (HSA-591, HSA-592): every show the server filters allow, as slim rows, with what the browser filters compare. */
+export interface BrowserShowList {
+  rows: ShowRow[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
+  matches: ShowListMatch[];
   unmatched: ("song" | "place" | "who")[];
 }

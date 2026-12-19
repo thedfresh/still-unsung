@@ -11,7 +11,7 @@ const UNMATCHED_WORDS: Record<PublicShowList["unmatched"][number], string> = {
 };
 
 /** The records that a link's text filters found (song, band or person, place), each a link to its page. */
-export function ShowListMatches({ list }: { list: PublicShowList }) {
+export function ShowListMatches({ list }: { list: Pick<PublicShowList, "matches" | "unmatched"> }) {
   const kinds = (Object.keys(KIND_WORDS) as ShowListMatch["kind"][]).filter((kind) => list.matches.some((m) => m.kind === kind));
   if (kinds.length === 0 && list.unmatched.length === 0) return null;
   return (
