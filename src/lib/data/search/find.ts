@@ -46,12 +46,17 @@ export interface Found {
 const NO_LISTING: ShowListing = { rows: [], flags: [], span: null };
 const NOTHING: Found = { date: null, groups: [], events: [], shows: [], listing: NO_LISTING };
 
-/** The part of a listing that holds these shows. */
+/**
+ * The part of a listing that holds these shows. A show that does not count keeps its notice
+ * (canceled, spurious, or Hunter did not perform: `ShowResult.notice`) as its row's status, as
+ * the search results showed it before the slim rows.
+ */
 function listingOf(all: ShowListing, shows: readonly ShowResult[]): ShowListing {
-  const ids = new Set(shows.map((show) => show.id));
-  const flags = all.flags.filter((one) => ids.has(one.id));
+  const notices = new Map(shows.map((show) => [show.id, show.notice]));
+  const flags = all.flags.filter((one) => notices.has(one.id));
   const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
-  return { rows: all.rows.filter((row) => ids.has(row.id)), flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
+  const rows = all.rows.filter((row) => notices.has(row.id)).map((row) => ({ ...row, status: notices.get(row.id) ?? row.status }));
+  return { rows, flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
 }
 
 /**
@@ -65,7 +70,7 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   const date = parseDate(text);
   if (date) {
     const shows = await showResults(db, { date });
-    return { ...NOTHING, date: dateTarget(text), shows, listing: await browserListOfShows(shows.map((show) => show.id), db) };
+    return { ...NOTHING, date: dateTarget(text), shows, listing: listingOf(await browserListOfShows(shows.map((show) => show.id), db), shows) };
   }
   // The limit applies to each kind, so a short text cannot fill the list with one kind.
   const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT })));

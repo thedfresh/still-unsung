@@ -1,24 +1,21 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
-import { BandChips } from "@/components/ui/show/band-chips";
-import { ShowTimeline } from "@/components/ui/show/show-timeline";
-import { YearStrip } from "@/components/ui/show/year-strip";
-import { SMALL_LINK } from "@/components/ui/styles";
+import { FilteredPeriod } from "@/components/ui/show/filtered-period";
+import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
 import { bandThemeClass } from "@/lib/band-theme";
-import { listPublicShows } from "@/lib/data/public/show-list";
+import { listPeriodShows } from "@/lib/data/public/show-list";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
-import { isSingle, parsePeriod, periodPath, periodText, periodWords, stepPeriod, yearPeriod, type Period } from "@/lib/shows/period";
-import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { isPlainList } from "@/lib/lists/address";
+import { isSingle, parsePeriod, periodPath, periodSteps, periodWords, type Period } from "@/lib/shows/period";
+import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { SHOWS_LEFT_OUT } from "@/components/ui/list/list-view";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
-import { listHref, type ListAddress } from "@/lib/lists/address";
-import { parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
+import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /**
  * A year, month or day list (HSA-306), at `/shows/1978`, `/shows/1978-07` or `/shows/1978-07-15`.
@@ -26,8 +23,10 @@ import { parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-li
  * slug. It sends the old `/1978` and `/years/1978` to the new address, and gives a path that is
  * not a real period a 404 before the page renders.
  *
- * A year page is indexed and is in the sitemap. A month or day list is `noindex, follow` and stays
- * out of the sitemap: it repeats the year page. A view with a band group chosen is not indexed.
+ * Under the heading, the pill row (HSA-594): its Years pill reads the period, with ‹ › to the pages
+ * before and after; the other pills filter the full cards in the browser. A year page is indexed
+ * and is in the sitemap. A month or day list is `noindex, follow` and stays out of the sitemap: it
+ * repeats the year page. An address with a filter is not indexed; its canonical link is the plain page.
  */
 async function periodOf(params: PageProps<"/years/[period]">["params"]): Promise<Period | null> {
   const period = parsePeriod((await params).period);
@@ -43,43 +42,20 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/yea
     title: `Shows in ${periodWords(period)} – ${SITE_NAME}`,
     description: `Every show the archive records in ${periodWords(period)}, in date order, with its setlist.`,
     path: periodPath(period),
-    index: isYear && query.band.length === 0,
+    index: isYear && isPlainList(SHOWS_LIST, query),
   });
 }
 
-function Steps({ period, query }: { period: Period; query: ShowListQuery }) {
-  const before = stepPeriod(period, -1);
-  const after = stepPeriod(period, 1);
-  if (!before && !after) return null;
-  const href = (step: Period) => listHref(addressOf(step), { band: query.band });
-  return (
-    <nav aria-label="Next and previous period" className="flex flex-wrap gap-4 text-small">
-      {before && (
-        <Link href={href(before)} rel="prev" className={SMALL_LINK}>
-          ‹ {periodWords(before)}
-        </Link>
-      )}
-      {after && (
-        <Link href={href(after)} rel="next" className={SMALL_LINK}>
-          {periodWords(after)} ›
-        </Link>
-      )}
-    </nav>
-  );
+/** A page before or after, as the pill row's ‹ › name it. */
+function linkOf(period: Period | null) {
+  return period ? { path: periodPath(period), words: periodWords(period) } : null;
 }
 
-/** The address of a period's list: the path and the chosen band groups. */
-function addressOf(period: Period): ListAddress<{ band: readonly string[] }> {
-  return { path: periodPath(period), defaults: { band: [] }, filters: ["band"] };
-}
-
-async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[period]">, "params" | "searchParams">) {
-  const [period, requestHeaders, rawQuery] = await Promise.all([periodOf(params), headers(), searchParams]);
+async function PeriodPage({ params }: Pick<PageProps<"/years/[period]">, "params">) {
+  const [period, requestHeaders] = await Promise.all([periodOf(params), headers()]);
   if (!period) notFound();
-  const chosen = parseShowListQuery(rawQuery);
   // An old `?page=` address shows the whole list: the list has no pages (HSA-557).
-  const query = { ...PLAIN_SHOW_LIST, date: periodText(period), band: chosen.band };
-  const list = await listPublicShows(query);
+  const list = await listPeriodShows(period);
   const words = periodWords(period);
   const origin = siteOriginFromHeaders(requestHeaders);
   const path = periodPath(period);
@@ -87,33 +63,32 @@ async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[peri
     { name: "Shows", url: `${origin}/shows` },
     { name: words, url: `${origin}${path}` },
   ]);
-  const count = list.total === 1 ? "one show" : `${list.total} shows`;
+  const total = list.cards.length;
+  const count = total === 1 ? "one show" : `${total} shows`;
+  const steps = periodSteps(period, list.years);
+  const groups = timelineGroups(list.cards).map((group) => ({ key: group.key, ids: group.cards.map((card) => card.id) }));
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
       <Breadcrumbs steps={[{ name: "Shows", path: "/shows" }]} current={words} />
       <h1 className="font-display text-title font-semibold text-ink">Shows in {words}</h1>
       <p className="text-body">
-        {list.total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} {SHOWS_LEFT_OUT}
+        {total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} {SHOWS_LEFT_OUT}
       </p>
-      <YearStrip
-        years={list.years}
-        current={period.from.year}
-        currentIsPage={period.from.month === null}
-        href={(year) => listHref(addressOf(yearPeriod(year)), { band: query.band })}
-      />
-      <Steps period={period} query={query} />
-      <BandChips chips={list.chips} allCount={list.allBands} path={path} onlyWithShows />
-      <ShowTimeline cards={list.cards} />
+      <FilteredPeriod
+        base={{ path, words, year: period.from.year, before: linkOf(steps.before), after: linkOf(steps.after), flags: list.flags, every: list.every, span: list.span, groups }}
+      >
+        <ShowTimeline cards={list.cards} />
+      </FilteredPeriod>
     </>
   );
 }
 
-export default function PeriodRoute({ params, searchParams }: PageProps<"/years/[period]">) {
+export default function PeriodRoute({ params }: PageProps<"/years/[period]">) {
   return (
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`}>
       <Suspense fallback={<p>Loading…</p>}>
-        <PeriodPage params={params} searchParams={searchParams} />
+        <PeriodPage params={params} />
       </Suspense>
     </article>
   );

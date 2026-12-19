@@ -100,6 +100,13 @@ describe("shows found by an event name", () => {
     expect(listing.rows[0].status).toBe("Canceled");
   });
 
+  it("keeps the notice of a show Hunter did not perform at on its slim row", async () => {
+    const found = await find("1980-03-01", db);
+    const notice = found.shows.find((show) => show.id === ids.absent)?.notice;
+    expect(notice).toBeTruthy();
+    expect(found.listing.rows.find((row) => row.id === ids.absent)?.status).toBe(notice);
+  });
+
   it("never finds an event name that only private shows hold", async () => {
     expect((await find("hidden jamboree", db)).events).toEqual([]);
     expect(await labels("jamboree")).toEqual([]);

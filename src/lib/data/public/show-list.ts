@@ -2,8 +2,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
-import { parsePeriod } from "@/lib/shows/period";
-import { parseMonthDay } from "@/lib/shows/show-list";
+import { parsePeriod, type Period } from "@/lib/shows/period";
+import { PLAIN_SHOW_LIST, parseMonthDay } from "@/lib/shows/show-list";
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
@@ -13,7 +13,7 @@ import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow } from "
 import { allCards, getShowCards, getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
-import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, ShowRow } from "./show-list-types";
+import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, PeriodShowList, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
@@ -120,6 +120,18 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
   };
 }
 
+/**
+ * A year, month or day page (HSA-594): the period's shows as full cards, in the show order, with
+ * the facts the pill row compares (`flagsOfShows`). The Years panel counts every listed show, so
+ * their facts come too (`every`), with every year that has shows, for the year pill's ‹ ›.
+ */
+export async function listPeriodShows(period: Period, db: PrismaClient = getPrisma()): Promise<PeriodShowList> {
+  const { shows, listed, years, span, bands } = await filterShows(db, { all: false, date: { from: period.from, to: period.to }, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
+  const [every, cards] = await Promise.all([flagsOfShows(db, listed, bands), allCards(shows.map((row) => row.id), db)]);
+  const inPeriod = new Set(shows.map((row) => row.id));
+  return { cards, flags: every.filter((one) => inPeriod.has(one.id)), every, span, years: years.map((one) => one.year) };
+}
+
 /** A show's slim row (HSA-592), from its line. */
 function rowOf(line: PublicShowLine): ShowRow {
   return {
@@ -148,6 +160,16 @@ export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient
   const { shows, span, bands } = await filterShows(db, filter);
   const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((row) => ({ showId: row.id })), db)]);
   return { rows: lines.map(rowOf), flags, span, matches, unmatched };
+}
+
+/**
+ * The facts of every public show, for the home page's pill row (HSA-595): the flags and year span
+ * the shows page filters by, with no rows and no cards.
+ */
+export async function listShowFlags(db: PrismaClient = getPrisma()): Promise<{ flags: ShowFlags[]; span: { first: number; last: number } | null }> {
+  const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);
+  const { shows, span, bands } = await filterShows(db, filter);
+  return { flags: await flagsOfShows(db, shows, bands), span };
 }
 
 /**

@@ -19,14 +19,17 @@ test.describe("public show lists", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     await expect(page.getByText(`The archive records 5 shows in ${year}.`)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: `May ${year}` }).getByRole("link")).toHaveAttribute("href", `/shows/${year}-05`);
-    await expect(page.getByRole("link", { name: `‹ ${year - 1}` })).toHaveAttribute("href", `/shows/${year - 1}`);
+    // The pill row's Years pill reads the year (HSA-594); ‹ goes to an earlier year page.
+    await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^${year}`));
+    const before = filterBar(page).getByRole("link", { name: /^Before: \d{4}$/ });
+    if ((await before.count()) > 0) expect(Number((await before.getAttribute("href"))?.slice("/shows/".length))).toBeLessThan(year);
     // The breadcrumb leads back to the shows index.
     await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Shows" })).toHaveAttribute("href", "/shows");
     await checkPage(page, `/shows/${year}`);
 
-    // The band filter is the six groups; a chosen view is not indexed.
+    // A band in the address filters the cards in the browser; the view is not indexed.
     await page.goto(`/shows/${year}?band=guest-appearances`);
-    await expect(page.getByText(`The archive records one show in ${year}.`)).toBeVisible();
+    await expect(filterBar(page).getByRole("status")).toHaveText("1 of 5 shows");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
 
     // A month list and a day list are noindex, follow.

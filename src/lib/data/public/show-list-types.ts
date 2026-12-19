@@ -74,6 +74,19 @@ export interface ShowRow {
   theme: string;
 }
 
+/** A year, month or day page (HSA-594): its shows as cards, with what the pill row compares. */
+export interface PeriodShowList {
+  /** The period's shows, in show order. */
+  cards: PublicShowCard[];
+  /** The facts of the period's shows, for the pill row's filters and count. */
+  flags: ShowFlags[];
+  /** The facts of every listed show: the Years panel's bars. */
+  every: ShowFlags[];
+  span: { first: number; last: number } | null;
+  /** Every year with listed shows, earliest first: the year pill's ‹ ›. */
+  years: number[];
+}
+
 /** The shows page's list (HSA-591, HSA-592): every show the server filters allow, as slim rows, with what the browser filters compare. */
 export interface BrowserShowList {
   rows: ShowRow[];
