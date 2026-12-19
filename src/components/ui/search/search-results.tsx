@@ -1,27 +1,8 @@
 import Link from "next/link";
 import type { Found } from "@/lib/data/search";
 import { KIND_WORDS } from "@/lib/data/search";
-import type { ShowResult } from "@/lib/data/search";
+import { FoundShows } from "@/components/ui/show/found-shows";
 import { LINK } from "@/components/ui/styles";
-
-/** One show: its date line as a link, the band, and the mark when it does not count. */
-function ShowItem({ show }: { show: ShowResult }) {
-  return (
-    <li className="flex flex-col gap-1 border-b border-line py-2">
-      <span>
-        {show.href ? (
-          <Link href={show.href} className={LINK}>
-            {show.label}
-          </Link>
-        ) : (
-          show.label
-        )}
-        {show.band && <span className="text-body"> · {show.band}</span>}
-      </span>
-      {show.notice && <span className="text-small font-semibold text-ink">{show.notice}</span>}
-    </li>
-  );
-}
 
 /** The results of a search: the date page, the records by kind and the shows of each event. Every list is plain links. */
 export function SearchResults({ text, found }: { text: string; found: Found }) {
@@ -48,11 +29,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           {found.shows.length === 0 ? (
             <p className="text-body">The archive lists no show for {found.date.words}.</p>
           ) : (
-            <ul>
-              {found.shows.map((show) => (
-                <ShowItem key={show.id} show={show} />
-              ))}
-            </ul>
+            <FoundShows {...found.listing} />
           )}
         </section>
       )}
@@ -77,11 +54,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           <h2 id={`results-event-${event.id}`} className="text-lead font-semibold text-ink">
             Event: {event.label}
           </h2>
-          <ul>
-            {event.shows.map((show) => (
-              <ShowItem key={show.id} show={show} />
-            ))}
-          </ul>
+          <FoundShows {...event.listing} />
         </section>
       ))}
     </div>

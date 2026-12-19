@@ -2,6 +2,9 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { parseDate } from "./dates";
 import { matchNames, type NameKind } from "./names";
+import { browserListOfShows } from "@/lib/data/public/show-list";
+import type { ShowRow } from "@/lib/data/public/show-list-types";
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import { showResults, type ShowResult } from "./shows";
 import { dateTarget, PUBLIC_KINDS, suggestionOf, type Suggestion } from "./suggest";
 
@@ -13,10 +16,18 @@ export interface FoundGroup {
   items: Suggestion[];
 }
 
+/** Shows found, as slim rows and the facts the pill row filters (HSA-597). */
+export interface ShowListing {
+  rows: ShowRow[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
+}
+
 export interface FoundEvent {
   id: number;
   label: string;
   shows: ShowResult[];
+  listing: ShowListing;
 }
 
 export interface Found {
@@ -28,9 +39,25 @@ export interface Found {
   events: FoundEvent[];
   /** The public shows of a typed date, whether they count or not. */
   shows: ShowResult[];
+  /** The shows of a typed date, as slim rows. */
+  listing: ShowListing;
 }
 
-const NOTHING: Found = { date: null, groups: [], events: [], shows: [] };
+const NO_LISTING: ShowListing = { rows: [], flags: [], span: null };
+const NOTHING: Found = { date: null, groups: [], events: [], shows: [], listing: NO_LISTING };
+
+/**
+ * The part of a listing that holds these shows. A show that does not count keeps its notice
+ * (canceled, spurious, or Hunter did not perform: `ShowResult.notice`) as its row's status, as
+ * the search results showed it before the slim rows.
+ */
+function listingOf(all: ShowListing, shows: readonly ShowResult[]): ShowListing {
+  const notices = new Map(shows.map((show) => [show.id, show.notice]));
+  const flags = all.flags.filter((one) => notices.has(one.id));
+  const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
+  const rows = all.rows.filter((row) => notices.has(row.id)).map((row) => ({ ...row, status: notices.get(row.id) ?? row.status }));
+  return { rows, flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
+}
 
 /**
  * The results page (`find`). A typed date finds the public shows of that date.
@@ -41,12 +68,16 @@ const NOTHING: Found = { date: null, groups: [], events: [], shows: [] };
 export async function find(text: string, db: PrismaClient = getPrisma()): Promise<Found> {
   if (text.trim() === "") return NOTHING;
   const date = parseDate(text);
-  if (date) return { ...NOTHING, date: dateTarget(text), shows: await showResults(db, { date }) };
+  if (date) {
+    const shows = await showResults(db, { date });
+    return { ...NOTHING, date: dateTarget(text), shows, listing: listingOf(await browserListOfShows(shows.map((show) => show.id), db), shows) };
+  }
   // The limit applies to each kind, so a short text cannot fill the list with one kind.
   const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT })));
   const hits = perKind.flat();
   const events = hits.filter((hit) => hit.kind === "event").slice(0, FIND_LIMIT);
   const shows = await showResults(db, { eventNames: events.map((event) => event.label) });
+  const all = await browserListOfShows(shows.map((show) => show.id), db);
   const groups = PUBLIC_KINDS.filter((kind) => kind !== "event").flatMap((kind) => {
     const items = hits.filter((hit) => hit.kind === kind).slice(0, FIND_LIMIT).map(suggestionOf);
     return items.length > 0 ? [{ kind, items }] : [];
@@ -54,7 +85,11 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   return {
     date: null,
     groups,
-    events: events.map((event) => ({ id: event.id, label: event.label, shows: shows.filter((show) => show.eventName === event.label) })),
+    events: events.map((event) => {
+      const own = shows.filter((show) => show.eventName === event.label);
+      return { id: event.id, label: event.label, shows: own, listing: listingOf(all, own) };
+    }),
     shows: [],
+    listing: NO_LISTING,
   };
 }
