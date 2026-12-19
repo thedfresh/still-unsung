@@ -19,9 +19,10 @@ const db = getPrisma();
  * The queries of one band page with every show card (HSA-316, HSA-557): 13 before the cards (HSA-425),
  * 19 with them (one is the sets and segments Hunter sat out, HSA-400), 22 since the cards draw the
  * show page's notes (HSA-585: the segments' notes, the lineup and the quotes). A band of 100 shows
- * or more takes the batched segment read: two more.
+ * or more takes the batched segment read: two more. 23 since the notes and quotes start from the
+ * segments' IDs alone, one small query, so they need not wait for the full segment rows (HSA-600).
  */
-const BAND_PAGE_QUERIES = 22;
+const BAND_PAGE_QUERIES = 23;
 
 let fixture: PublicBandFixture;
 

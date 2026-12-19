@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST } from "./show-list";
-import { browserFilterOf, kindCounts, linkChips, NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, pillWords, sameFilter, shownIds, showsWithYearsHref, withBrowserFilter, yearBars, type ShowFlags } from "./show-filters";
+import { browserFilterOf, kindCounts, linkChips, NO_BROWSER_FILTER, packFlags, periodFilterHref, periodFilterOf, pillWords, sameFilter, shownIds, showsWithYearsHref, unpackFlags, withBrowserFilter, yearBars, type ShowFlags } from "./show-filters";
 import { monthPeriod, periodSteps, yearPeriod } from "./period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
@@ -87,5 +87,17 @@ describe("a period page's pill row (HSA-594)", () => {
     expect(periodSteps(yearPeriod(1983), years).after).toBeNull();
     const may = periodSteps(monthPeriod(1978, 5), years);
     expect([may.before?.from.month, may.after?.from.month]).toEqual([4, 6]);
+  });
+});
+
+describe("show facts packed for the browser (HSA-600)", () => {
+  it("unpacks to the same facts, a show with no known year and a large id included", () => {
+    const shows: ShowFlags[] = [...FLAGS, { id: 98765, year: null, group: "guest-appearances", kind: "studio", spoken: true, rec: true, setlist: false }];
+    expect(unpackFlags(packFlags(shows))).toEqual(shows);
+    expect(unpackFlags(packFlags([]))).toEqual([]);
+  });
+
+  it("sends a short word per show, not a labelled record", () => {
+    expect(packFlags(FLAGS.slice(0, 1))).toBe("1.1978.0o011");
   });
 });

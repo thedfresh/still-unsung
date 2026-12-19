@@ -1,8 +1,5 @@
-import Link from "next/link";
-import { Card } from "@/components/ui/card";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { TITLE_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
@@ -14,7 +11,8 @@ import { RecordingMark } from "./recording-mark";
  * The header strip, a slim show page header (HSA-585): the band's tint with its bar on top; the
  * date in the serif as the link to the show, with a second show's time, the headphones mark and
  * "(not certain)"; the place; and at the right the band in its dark colour, with an unusual show
- * type or a status after it in plain words.
+ * type or a status after it in plain words. The strip's class styles all of it (`card-head`): no
+ * part carries a class of its own (HSA-600).
  */
 function CardHeader({ card }: { card: PublicShowCard }) {
   const href = publicHref("Show", card.slug);
@@ -22,15 +20,15 @@ function CardHeader({ card }: { card: PublicShowCard }) {
   const place = placeLineText(card.placeLine, card.placeCertainty);
   const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
   return (
-    <div data-card-header="" className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-t-4 border-band-bar bg-band-bg px-4 py-2.5 shadow-[inset_0_2px_0_var(--band-bar2)] sm:px-5">
-      <div className="flex min-w-0 flex-col">
-        <h3 className="font-display text-lead font-semibold text-ink tabular-nums">
+    <div data-card-header="" className="card-head">
+      <div>
+        <h3>
           {href ? (
-            <Link href={href} prefetch={false} className={TITLE_LINK}>
+            <a href={href}>
               {date}
-              {card.timeText && <span className="font-sans text-small font-normal text-body">{` · ${card.timeText} show`}</span>}
+              {card.timeText && <small>{` · ${card.timeText} show`}</small>}
               {place && <span className="sr-only">, {place}</span>}
-            </Link>
+            </a>
           ) : (
             date
           )}
@@ -38,20 +36,20 @@ function CardHeader({ card }: { card: PublicShowCard }) {
           <UncertainMark doubt={dateDoubt(card.date)} quiet />
         </h3>
         {card.placeLine.length > 0 && (
-          <p className="text-small text-ink">
+          <p>
             {/* Quiet links, as in the show page header: gold text is under 4.5:1 on a band's tint. */}
-            <VenueLine line={card.placeLine} certainty={card.placeCertainty} quietDoubt quietLinks plainLinks />
+            <VenueLine line={card.placeLine} certainty={card.placeCertainty} quietDoubt plainLinks />
           </p>
         )}
       </div>
       {card.band && (
-        <p data-card-band="" className="pt-1 text-small">
-          <span className="font-bold text-band-ink">{card.band.name}</span>
-          {after.length > 0 && <span className="text-body">{after.map((words) => ` · ${words}`).join("")}</span>}
+        <p data-card-band="">
+          <b>{card.band.name}</b>
+          {after.length > 0 && <span>{after.map((words) => ` · ${words}`).join("")}</span>}
           <UncertainMark doubt={card.statusWords ? card.statusDoubt : null} quiet />
         </p>
       )}
-      {!card.band && after.length > 0 && <p className="pt-1 text-small text-body">{after.join(" · ")}</p>}
+      {!card.band && after.length > 0 && <p data-card-band="">{after.join(" · ")}</p>}
     </div>
   );
 }
@@ -62,22 +60,18 @@ function CardHeader({ card }: { card: PublicShowCard }) {
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
  */
 function CardSetlist({ card }: { card: PublicShowCard }) {
-  if (!card.listed) return card.statusWords ? null : <p className="text-show-small text-body">{NO_SETLIST_LINE}</p>;
+  if (!card.listed) return card.statusWords ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
     <>
-      <div className="flex flex-col gap-0.5">
-        {card.lines.sets.map((set) => (
-          <SetLine key={set.id} set={set} look="card" />
-        ))}
-      </div>
+      {card.lines.sets.map((set) => (
+        <SetLine key={set.id} set={set} look="card" />
+      ))}
       {(card.lines.notes.length > 0 || incomplete.length > 0) && (
-        <div data-card-notes="" className="mt-2 flex flex-col gap-0.5 border-t border-line pt-2">
+        <div data-card-notes="" className="card-notes">
           <NoteList notes={card.lines.notes} look="card" />
           {incomplete.map((line) => (
-            <p key={line} className="text-show-small text-body">
-              {line}
-            </p>
+            <p key={line}>{line}</p>
           ))}
         </div>
       )}
@@ -89,16 +83,18 @@ function CardSetlist({ card }: { card: PublicShowCard }) {
  * One show in a list of shows (HSA-385, HSA-585): a slim version of the show page's header and
  * its Complete view setlist. No first note, no bill line, no set facts, no chips. Every value
  * comes worded from the data layer and the wording module; the card counts nothing. A list draws
- * hundreds of these, so the card stays light (HSA-590): plain links, one short class per link,
- * no preloading, and no layout or paint while it is off screen.
+ * hundreds of these, so the card stays light (HSA-590, HSA-600): plain links, no preloading, no
+ * layout or paint while it is off screen, and the classes on the containers only (`show-card`,
+ * `card-head`, `card-body`, `card-set`, `card-notes` in `globals.css`), so no title, link or mark
+ * carries one.
  */
 export function TimelineCard({ card }: { card: PublicShowCard }) {
   return (
-    <Card as="li" flush data-show-card={card.id} className={`card-lazy ${bandThemeClass(card.band)}`}>
+    <li data-show-card={card.id} className={`show-card card-lazy ${bandThemeClass(card.band)}`.trim()}>
       <CardHeader card={card} />
-      <div className="flex flex-col px-4 py-3 sm:px-5">
+      <div className="card-body">
         <CardSetlist card={card} />
       </div>
-    </Card>
+    </li>
   );
 }

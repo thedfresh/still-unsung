@@ -13,7 +13,7 @@ import type { ItemSingers } from "@/lib/shows/singers";
  * other colour. A work with no page is plain text. On the Complete view's run-on line (`plain`) a
  * title is at the normal weight (direction C, HSA-571): the whole line is titles, so no weight is
  * needed to set a title apart from the text around it. In a show card (`card`) the link is a plain
- * `<a>` with one short class (HSA-590): a list holds thousands of titles, and a `Link` each would
+ * `<a>` with no class: the card's set line (`card-set`) styles it (HSA-590, HSA-600): a list holds thousands of titles, and a `Link` each would
  * start up and preload in the browser.
  */
 export function SongTitle({
@@ -48,7 +48,7 @@ export function SongTitle({
   }
   if (card) {
     return (
-      <a href={href} className={`card-link ${colour ?? "text-ink"}`} {...marked}>
+      <a href={href} {...marked}>
         {title}
         {sungBy}
       </a>

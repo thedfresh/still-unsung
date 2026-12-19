@@ -1,3 +1,4 @@
+import { packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense, cache } from "react";
@@ -33,7 +34,7 @@ const readHome = cache(async () => {
 /** The pill row under the search box, with the shows' facts from the same read. */
 async function Pills() {
   const { home } = await readHome();
-  return <HomePills scope={home.pills} />;
+  return <HomePills packed={packFlags(home.pills.flags)} span={home.pills.span} />;
 }
 
 /** The hero's "For example:" searches, from the shows the homepage already reads (the same `readHome`, so no new query). */

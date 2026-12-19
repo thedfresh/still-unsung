@@ -30,7 +30,7 @@ export function VenueLine({
   quietDoubt?: boolean;
   /** Links in the text colour with a faint underline, not gold (the show page's header, HSA-572). */
   quietLinks?: boolean;
-  /** Plain `<a>` links, not `Link`: a show card in a list of hundreds (HSA-590). */
+  /** Plain `<a>` links with no class, not `Link`: a show card in a list of hundreds styles them from its strip (HSA-590, HSA-600). */
   plainLinks?: boolean;
 }) {
   if (line.length === 0) return null;
@@ -44,9 +44,7 @@ export function VenueLine({
             {index > 0 && ", "}
             {card.href && part.slug !== currentSlug ? (
               plainLinks ? (
-                <a href={card.href} className={quietLinks ? QUIET_LINK : SMALL_LINK}>
-                  {card.label}
-                </a>
+                <a href={card.href}>{card.label}</a>
               ) : (
                 <Link href={card.href} className={quietLinks ? QUIET_LINK : SMALL_LINK}>
                   {card.label}

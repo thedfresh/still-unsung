@@ -51,16 +51,18 @@ describe("TimelineCard header", () => {
   it("draws the band's tint and bar, the date as the serif link, the place, and the band at the right", () => {
     const page = draw(card([set([song(1, "Alpha")])]));
     const header = page.querySelector("[data-card-header]")!;
-    for (const name of ["bg-band-bg", "border-t-4", "border-band-bar"]) expect(header.classList).toContain(name);
+    // The strip's class draws the tint, the bar and the serif date (HSA-600): no part inside carries a class.
+    expect(header.className).toBe("card-head");
     expect(page.querySelector("li")!.className).toMatch(/\bband-/);
     const heading = within(header as HTMLElement).getByRole("heading", { level: 3 });
-    expect(heading.className).toContain("font-display");
+    expect(heading.className).toBe("");
+    expect(header.querySelectorAll("a[class], p[class], b[class]")).toHaveLength(0);
     expect(within(heading).getByRole("link").getAttribute("href")).toBe("/shows/invented-show");
     expect(within(heading).getByRole("link").textContent).toBe("1980-11-14, Invented Hall, Testville");
     expect(header.textContent).toContain("Invented Hall, Testville");
     const band = page.querySelector("[data-card-band]")!;
     expect(band.textContent).toBe("Invented Band");
-    expect(band.querySelector(".text-band-ink")?.textContent).toBe("Invented Band");
+    expect(band.querySelector("b")?.textContent).toBe("Invented Band");
   });
 
   it("names a studio session or an interview after the band, and a second show's time after the date", () => {
@@ -81,17 +83,21 @@ describe("TimelineCard header", () => {
   it("has the headphones mark, named for a screen reader, only when the show has a public recording", () => {
     const page = draw(card([set([song(1, "Alpha")])], { hasRecording: true }));
     const mark = within(page).getByRole("img", { name: "Has a recording" });
-    expect(mark.getAttribute("class")).toContain("text-band-ink");
+    expect(mark.getAttribute("class")).toBe("rec-mark");
     cleanup();
     expect(within(draw(card([set([song(1, "Alpha")])]))).queryByRole("img", { name: "Has a recording" })).toBeNull();
   });
 });
 
 describe("TimelineCard setlist", () => {
-  it("stays light for a long list: one short class per title link, and no layout while off screen (HSA-590)", () => {
+  it("stays light for a long list: a set is one paragraph of plain title links, and no layout while off screen (HSA-590, HSA-600)", () => {
     const page = draw(card([set([song(1, "Alpha", { joinsNext: true, workSlug: "alpha" }), song(2, "Beta", { workSlug: "beta" })], { label: "Set 1" })]));
+    const line = page.querySelector("[data-set-line]");
+    expect(line?.tagName).toBe("P");
+    expect(line?.className).toBe("card-set");
+    expect(line?.querySelector("ol, li")).toBeNull();
     const links = [...page.querySelectorAll("[data-set-line] a")];
-    expect(links.map((link) => link.getAttribute("class"))).toEqual(["card-link text-ink", "card-link text-ink"]);
+    expect(links.map((link) => link.getAttribute("class"))).toEqual([null, null]);
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["/songs/alpha", "/songs/beta"]);
     expect(page.querySelector("li")?.className).toContain("card-lazy");
   });
@@ -105,12 +111,13 @@ describe("TimelineCard setlist", () => {
     );
     const lines = [...page.querySelectorAll("[data-set-line]")];
     expect(lines).toHaveLength(2);
-    expect(lines[0].querySelector(".font-semibold")?.textContent).toBe("Set 1:");
-    expect(lines[1].querySelector(".font-semibold")?.textContent).toBe("Encore:");
+    expect(lines[0].querySelector("b")?.textContent).toBe("Set 1:");
+    expect(lines[1].querySelector("b")?.textContent).toBe("Encore:");
     expect(lines[0].querySelector('a[href="/songs/alpha"]')?.className).not.toContain("font-medium");
     const segue = [...lines[0].querySelectorAll(".card-segue")].find((mark) => mark.textContent === ">");
     expect(segue).toBeTruthy();
-    expect(lines[0].querySelector("[data-tape-cut]")?.className).toContain("text-gold-darker");
+    // The card's line draws the tape cut gold (`.card-set [data-tape-cut]` in globals.css).
+    expect(lines[0].querySelector("[data-tape-cut]")?.textContent).toContain("//");
   });
 
   it("numbers the notes as the show page's Complete view does, then the incomplete reason with no number", () => {
@@ -120,7 +127,8 @@ describe("TimelineCard setlist", () => {
     ];
     const page = draw(card(sets));
     const notes = page.querySelector("[data-card-notes]")!;
-    expect(notes.className).toContain("border-t");
+    expect(notes.className).toBe("card-notes");
+    expect(notes.querySelectorAll("ol[class], li[class], a[class]")).toHaveLength(0);
     const cardNotes = [...notes.querySelectorAll("li")].map((item) => item.textContent);
     // The show page's own notes, drawn by the Complete view from the same sets.
     const complete = render(<SetlistView setlist={buildShowSetlist(sets)} />).container;

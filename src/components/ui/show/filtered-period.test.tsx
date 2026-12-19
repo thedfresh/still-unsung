@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ShowFlags } from "@/lib/shows/show-filters";
+import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import { FilteredPeriod, type FilteredPeriodBase } from "./filtered-period";
 
 let address = new URLSearchParams();
@@ -32,8 +32,8 @@ const BASE: FilteredPeriodBase = {
   year: 1978,
   before: { path: "/shows/1975", words: "1975" },
   after: { path: "/shows/1980", words: "1980" },
-  flags: EVERY.slice(0, 3),
-  every: EVERY,
+  flags: packFlags(EVERY.slice(0, 3)),
+  every: packFlags(EVERY),
   span: { first: 1975, last: 1980 },
   groups: [
     { key: "1978-5", ids: [1, 2] },

@@ -120,7 +120,7 @@ const VOCAL_SELECT = {
 const PUBLIC_VOCALS = { where: visibleWithin("vocalEntry", "segment"), orderBy: { id: "asc" } } as const;
 
 /** Which segments both reads take, and their order: the public segments of the sets (the segment's flag, its set's and its show's). */
-const publicSegmentsOf = (setIds: number[]) => ({ where: { setId: { in: setIds }, ...visibleWhere("segment") }, orderBy: { id: "asc" } }) as const;
+export const publicSegmentsOf = (setIds: number[]) => ({ where: { setId: { in: setIds }, ...visibleWhere("segment") }, orderBy: { id: "asc" } }) as const;
 
 /** The public segments of these sets, with their relations. One query, for a single show. */
 export function loadPublicSegments(db: PrismaClient, setIds: number[]) {

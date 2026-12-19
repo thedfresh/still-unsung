@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { ReactNode } from "react";
-import { NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, shownIds, showsWithYearsHref, type ShowFlags } from "@/lib/shows/show-filters";
+import { useMemo, type ReactNode } from "react";
+import { NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, shownIds, showsWithYearsHref, unpackFlags, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
 import { PillBar } from "./pill-bar";
@@ -23,10 +23,10 @@ export interface FilteredPeriodBase {
   year: number;
   before: PeriodLink | null;
   after: PeriodLink | null;
-  /** The facts of the page's shows. */
-  flags: ShowFlags[];
-  /** The facts of every listed show, for the Years panel's bars. */
-  every: ShowFlags[];
+  /** The facts of the page's shows, packed (`packFlags`). */
+  flags: PackedFlags;
+  /** The facts of every listed show, for the Years panel's bars, packed. */
+  every: PackedFlags;
   span: YearSpan | null;
   /** The cards' sections (the timeline's months) and the shows in each, so a section with no card shown hides too. */
   groups: { key: string; ids: number[] }[];
@@ -45,10 +45,12 @@ export function FilteredPeriod({ base, children }: { base: FilteredPeriodBase; c
     (params) => periodFilterOf(parseShowListQuery(params)),
     (next) => periodFilterHref(base.path, next),
   );
-  const shown = shownIds(base.flags, filter);
+  const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
+  const every = useMemo(() => unpackFlags(base.every), [base.every]);
+  const shown = shownIds(flags, filter);
   const step = (link: PeriodLink | null): PeriodStep | null => (link ? { href: periodFilterHref(link.path, filter), words: link.words } : null);
   const hidden = [
-    ...base.flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
+    ...flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
     ...base.groups.filter((group) => group.ids.every((id) => !shown.has(id))).map((group) => `[data-card-group="${group.key}"]`),
   ];
 
@@ -56,9 +58,9 @@ export function FilteredPeriod({ base, children }: { base: FilteredPeriodBase; c
     <>
       <PillBar
         scope={{
-          flags: base.flags,
+          flags,
           span: base.span,
-          period: { words: base.words, year: base.year, before: step(base.before), after: step(base.after), every: base.every, onYears: (years) => router.push(showsWithYearsHref(filter, years)) },
+          period: { words: base.words, year: base.year, before: step(base.before), after: step(base.after), every, onYears: (years) => router.push(showsWithYearsHref(filter, years)) },
         }}
         filter={filter}
         onFilter={setFilter}

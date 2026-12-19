@@ -356,7 +356,9 @@ export async function countedIn(db: PrismaClient, showIds: number[]): Promise<Ma
 export async function cardMarks(db: PrismaClient, showIds: number[]): Promise<{ marks: Map<number, CountingMark>; notCounted: Set<number> }> {
   const inShows = { set: { showId: { in: showIds } } };
   const rows = await db.segment.findMany({
-    where: { OR: [playedOrHeardWhere({ showId: { in: showIds } }), allOf(atUncountedShowWhere(), inShows)] },
+    // The shows' filter stands once, outside the OR, so the database starts from their sets: inside
+    // both branches it read every segment of the archive and filtered at the end (HSA-600).
+    where: allOf(inShows, { OR: [playedOrHeardWhere(), atUncountedShowWhere()] }),
     select: { id: true, extent: true, set: { select: { showId: true, setType: { select: { includeInStats: true } }, show: { select: { showType: { select: { includeInStats: true } } } } } } },
   });
   const notCounted = new Set<number>();

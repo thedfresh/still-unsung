@@ -3,7 +3,8 @@
 import { listHref } from "@/lib/lists/address";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
-import { browserFilterOf, linkChips, shownIds, withBrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
+import { useMemo } from "react";
+import { browserFilterOf, linkChips, shownIds, unpackFlags, withBrowserFilter, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type ShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
 import { PillBar } from "./pill-bar";
@@ -13,7 +14,8 @@ import { ShowRows } from "./show-rows";
 export interface FilteredShowsBase {
   query: ShowListQuery;
   rows: ShowRow[];
-  flags: ShowFlags[];
+  /** Their facts, packed (`packFlags`). */
+  flags: PackedFlags;
   span: YearSpan | null;
 }
 
@@ -28,12 +30,13 @@ export function FilteredShows({ base }: { base: FilteredShowsBase }) {
     (next) => listHref(SHOWS_LIST, withBrowserFilter(base.query, next)),
   );
   const query = withBrowserFilter(base.query, filter);
-  const shown = shownIds(base.flags, filter);
+  const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
+  const shown = shownIds(flags, filter);
 
   return (
     <div className="flex flex-col gap-4">
-      <PillBar scope={{ flags: base.flags, span: base.span }} filter={filter} onFilter={setFilter} chips={linkChips(query)} clearHref={SHOWS_LIST.path} />
-      {shown.size > 0 && <ShowRows rows={base.rows} flags={base.flags} shown={shown} />}
+      <PillBar scope={{ flags, span: base.span }} filter={filter} onFilter={setFilter} chips={linkChips(query)} clearHref={SHOWS_LIST.path} />
+      {shown.size > 0 && <ShowRows rows={base.rows} flags={flags} shown={shown} />}
     </div>
   );
 }

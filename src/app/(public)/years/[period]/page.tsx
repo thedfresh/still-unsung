@@ -1,3 +1,4 @@
+import { packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -76,7 +77,7 @@ async function PeriodPage({ params }: Pick<PageProps<"/years/[period]">, "params
         {total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} {SHOWS_LEFT_OUT}
       </p>
       <FilteredPeriod
-        base={{ path, words, year: period.from.year, before: linkOf(steps.before), after: linkOf(steps.after), flags: list.flags, every: list.every, span: list.span, groups }}
+        base={{ path, words, year: period.from.year, before: linkOf(steps.before), after: linkOf(steps.after), flags: packFlags(list.flags), every: packFlags(list.every), span: list.span, groups }}
       >
         <ShowTimeline cards={list.cards} />
       </FilteredPeriod>

@@ -315,6 +315,119 @@ body {
   }
 }
 
+/*
+ * A show card (HSA-585, HSA-600): the card, its header strip, its body and its notes block carry
+ * the classes; nothing inside them does. Each rule applies the utilities its part carried before,
+ * so the card looks the same. A year page draws a hundred cards, and the server sends each element
+ * twice (HTML and React's payload), so a class on every link cost more than the text itself.
+ */
+.show-card {
+  @apply overflow-hidden rounded-card border border-line bg-paper shadow-card;
+}
+.card-head {
+  @apply flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-t-4 border-band-bar bg-band-bg px-4 py-2.5 shadow-[inset_0_2px_0_var(--band-bar2)] sm:px-5;
+}
+.card-head > div {
+  @apply flex min-w-0 flex-col;
+}
+.card-head h3 {
+  @apply font-display text-lead font-semibold text-ink tabular-nums;
+}
+.card-head h3 > a {
+  @apply font-medium text-ink underline-offset-3 hover:underline focus-visible:underline;
+}
+.card-head h3 small {
+  @apply font-sans text-small font-normal text-body;
+}
+.card-head > div > p {
+  @apply text-small text-ink;
+}
+.card-head > div > p a {
+  @apply underline decoration-tan underline-offset-3 hover:decoration-current;
+}
+.card-head [data-card-band] {
+  @apply pt-1 text-small text-body;
+}
+.card-head [data-card-band] > b {
+  @apply font-bold text-band-ink;
+}
+.card-body {
+  @apply flex flex-col gap-0.5 px-4 py-3 sm:px-5;
+}
+.card-none {
+  @apply text-show-small text-body;
+}
+/* 0.375rem plus the body's 0.125rem gap: the 0.5rem the notes block had under the sets. */
+.card-notes {
+  @apply mt-1.5 flex flex-col gap-0.5 border-t border-line pt-2;
+}
+.card-notes ol {
+  @apply flex flex-col gap-0.5 text-show-small text-body;
+}
+.card-notes li {
+  @apply grid grid-cols-[1.25rem_1fr];
+}
+.card-notes li > span:first-child {
+  @apply pt-px font-bold text-gold-darker;
+}
+.card-notes a {
+  @apply font-medium text-ink underline-offset-3 hover:underline focus-visible:underline;
+}
+.card-notes > p {
+  @apply text-show-small text-body;
+}
+
+/* The headphones mark (`RecordingMark`): one drawing for every card, as a mask in the band's ink. */
+.rec-mark {
+  @apply ml-2 inline-block size-4 shrink-0 align-baseline bg-band-ink;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/*
+ * A show card's set line (HSA-600): one paragraph whose titles are plain links. The line styles
+ * them, so no title carries a class: a year page draws about 1,600 of them, and the server sends
+ * each element twice (HTML and React's payload). A title someone else sang is in the band's
+ * singer colour; a song Hunter sat out is muted over any colour.
+ */
+.card-set {
+  font-size: var(--text-show);
+  line-height: var(--text-show--line-height);
+  color: var(--color-ink);
+}
+.card-set > b {
+  margin-inline-end: 0.375rem;
+  font-weight: 600;
+}
+.card-set a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+.card-set a:hover,
+.card-set a:focus-visible {
+  text-decoration-line: underline;
+}
+.card-set [data-sung-by-other] {
+  color: var(--band-sing);
+}
+.card-set [data-sat-out],
+.card-set [data-sat-out] [data-sung-by-other] {
+  color: var(--color-muted);
+}
+.card-set sup {
+  margin-inline-start: 0.125rem;
+  font-size: var(--text-small);
+  font-weight: 700;
+  color: var(--color-gold-darker);
+}
+.card-set [data-tape-cut] {
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--color-gold-darker);
+}
+.card-set i {
+  color: var(--color-body);
+}
+
 @utility card-segue {
   padding-inline: 0.125rem;
   font-weight: 600;

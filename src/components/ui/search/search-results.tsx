@@ -1,3 +1,4 @@
+import { packFlags } from "@/lib/shows/show-filters";
 import Link from "next/link";
 import type { Found } from "@/lib/data/search";
 import { KIND_WORDS } from "@/lib/data/search";
@@ -29,7 +30,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           {found.shows.length === 0 ? (
             <p className="text-body">The archive lists no show for {found.date.words}.</p>
           ) : (
-            <FoundShows {...found.listing} />
+            <FoundShows rows={found.listing.rows} packed={packFlags(found.listing.flags)} span={found.listing.span} />
           )}
         </section>
       )}
@@ -54,7 +55,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           <h2 id={`results-event-${event.id}`} className="text-lead font-semibold text-ink">
             Event: {event.label}
           </h2>
-          <FoundShows {...event.listing} />
+          <FoundShows rows={event.listing.rows} packed={packFlags(event.listing.flags)} span={event.listing.span} />
         </section>
       ))}
     </div>

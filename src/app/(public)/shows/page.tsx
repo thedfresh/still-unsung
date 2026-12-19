@@ -1,3 +1,4 @@
+import { packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilteredShows } from "@/components/ui/show/filtered-shows";
@@ -47,7 +48,7 @@ async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchPara
   return (
     <>
       <ShowListMatches list={list} />
-      <FilteredShows base={{ query, rows: list.rows, flags: list.flags, span: list.span }} />
+      <FilteredShows base={{ query, rows: list.rows, flags: packFlags(list.flags), span: list.span }} />
     </>
   );
 }

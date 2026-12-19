@@ -26,7 +26,7 @@ test.describe("the year list's timeline", () => {
 
     // A card is a slim show page (HSA-585): the header strip with the band, then the Complete view's setlist and notes.
     const two = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-03-01`) }) });
-    await expect(two.locator("[data-card-header]")).toHaveClass(/bg-band-bg/);
+    await expect(two.locator("[data-card-header]")).toHaveClass(/card-head/);
     await expect(two.locator("[data-card-band]")).toHaveText(fixture.names.bandA);
     await expect(two.locator("[data-set-line]")).toHaveCount(1);
     await expect(two.locator("[data-set-line] .card-segue", { hasText: ">" })).toHaveCount(1);
