@@ -11,7 +11,7 @@ import { serverQueryOf } from "@/lib/shows/show-filters";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { allCards, getShowCards, getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
-import { cardKindWords, listDateText, placeLineText } from "@/lib/data/wording";
+import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
 import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 
@@ -128,6 +128,8 @@ function rowOf(line: PublicShowLine): ShowRow {
     time: line.timeText,
     place: placeLineText(line.placeLine, line.placeCertainty),
     kind: line.kind ? cardKindWords(line.kind) : null,
+    status: line.statusWords,
+    dateDoubt: dateDoubt(line.date),
     band: line.band?.name ?? null,
     theme: bandThemeClass(line.band),
   };

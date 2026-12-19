@@ -214,14 +214,20 @@ export function ShowFinder({ base }: { base: ShowFinderBase }) {
   // The filter starts from the address, which a page restored from a cache may hold apart from what the server drew.
   const search = useSearchParams();
   const [filter, setFilter] = useState<BrowserFilter>(() => browserFilterOf(parseShowListQuery(paramsOf(search.entries()), base.span ?? undefined)));
-  // A link into the list while on it (Start over, the site's Shows link) draws the page again with a new query:
-  // the finder then takes that query's filter. The finder's own address changes (`replaceState`) draw nothing on the
-  // server, so they never reset it, however fast the changes come.
-  const serverKey = listHref(SHOWS_LIST, base.query);
-  const [drawnFor, setDrawnFor] = useState(serverKey);
-  if (serverKey !== drawnFor) {
-    setDrawnFor(serverKey);
-    setFilter(browserFilterOf(base.query));
+  // The finder writes its own address (`replaceState`), and the router reports each write back through
+  // `useSearchParams`, perhaps late. An address the finder wrote never resets it. Any other address (Start over, the
+  // site's Shows link, Back) is a navigation: the finder takes that address's filter.
+  const here = new URLSearchParams(search.toString()).toString();
+  const [seen, setSeen] = useState(here);
+  const [written, setWritten] = useState<string[]>([]);
+  if (here !== seen) {
+    setSeen(here);
+    const at = written.indexOf(here);
+    if (at >= 0) setWritten(written.slice(at + 1));
+    else {
+      setWritten([]);
+      setFilter(browserFilterOf(parseShowListQuery(paramsOf(search.entries()), base.span ?? undefined)));
+    }
   }
   const query = withBrowserFilter(base.query, filter);
   const shown = shownIds(base.flags, filter);
@@ -229,7 +235,9 @@ export function ShowFinder({ base }: { base: ShowFinderBase }) {
 
   function change(next: BrowserFilter) {
     setFilter(next);
-    window.history.replaceState(window.history.state, "", listHref(SHOWS_LIST, withBrowserFilter(base.query, next)));
+    const href = listHref(SHOWS_LIST, withBrowserFilter(base.query, next));
+    setWritten((was) => [...was.slice(-9), new URLSearchParams(href.split("?")[1] ?? "").toString()]);
+    window.history.replaceState(window.history.state, "", href);
   }
 
   return (

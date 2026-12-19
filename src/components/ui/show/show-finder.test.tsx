@@ -22,14 +22,16 @@ const FLAGS: ShowFlags[] = [
   { id: 3, year: 1980, group: "robert-hunter", kind: "interview", spoken: false, rec: false, setlist: false },
   { id: 4, year: 1984, group: "robert-hunter", kind: "other", spoken: true, rec: false, setlist: true },
 ];
-const ROWS: ShowRow[] = FLAGS.map((one) => ({ id: one.id, href: `/shows/show-${one.id}`, date: `${one.year}-05-0${one.id}`, time: null, place: `Hall ${one.id}`, kind: null, band: "A band", theme: "theme-robert-hunter" }));
+const ROWS: ShowRow[] = FLAGS.map((one) => ({ id: one.id, href: `/shows/show-${one.id}`, date: `${one.year}-05-0${one.id}`, time: null, place: `Hall ${one.id}`, kind: null, status: null, dateDoubt: null, band: "A band", theme: "theme-robert-hunter" }));
 
 /** The finder on an address: the server's query and the browser's address agree, as on a real load. */
 function finder(query: Partial<ShowListQuery> = {}, search = "") {
   address = new URLSearchParams(search);
-  render(<ShowFinder base={{ query: { ...PLAIN_SHOW_LIST, ...query }, rows: ROWS, flags: FLAGS, span: { first: 1978, last: 1984 } }} />);
+  const view = render(<ShowFinder base={{ query: { ...PLAIN_SHOW_LIST, ...query }, rows: ROWS, flags: FLAGS, span: { first: 1978, last: 1984 } }} />);
+  rerenderFinder = () => view.rerender(<ShowFinder base={{ query: { ...PLAIN_SHOW_LIST, ...query }, rows: ROWS, flags: FLAGS, span: { first: 1978, last: 1984 } }} />);
   return screen.getByRole("search", { name: "Find shows" });
 }
+let rerenderFinder = () => {};
 const listed = () => [...document.querySelectorAll("[data-show-row]")].map((row) => Number(row.getAttribute("data-show-row")));
 
 describe("ShowFinder (HSA-592)", () => {
@@ -69,6 +71,24 @@ describe("ShowFinder (HSA-592)", () => {
     fireEvent.click(within(chips).getByRole("button", { name: /^Remove With a recording/ }));
     expect(listed()).toEqual([1, 2, 3, 4]);
     fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(listed()).toEqual([]);
+  });
+
+  it("keeps its own address changes, however late the router reports them, and follows a link to another address", () => {
+    const form = finder();
+    fireEvent.change(within(form).getByLabelText("From"), { target: { value: "1980" } });
+    fireEvent.change(within(form).getByLabelText("To"), { target: { value: "1980" } });
+    expect(listed()).toEqual([3]);
+    // The router reports the first write ("1980--1984") late: the finder keeps its newer filter.
+    address = new URLSearchParams("date=1980--1984");
+    rerenderFinder();
+    expect(listed()).toEqual([3]);
+    address = new URLSearchParams("date=1980--1980");
+    rerenderFinder();
+    expect(listed()).toEqual([3]);
+    // The site's Shows link: an address the finder did not write clears it.
+    address = new URLSearchParams();
+    rerenderFinder();
     expect(listed()).toEqual([]);
   });
 

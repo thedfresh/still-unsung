@@ -65,6 +65,10 @@ export interface ShowRow {
   place: string;
   /** An unusual show type, in plain words: "Studio session". */
   kind: string | null;
+  /** A show that did not take place as listed, in plain words: "Canceled". */
+  status: string | null;
+  /** The date's doubt, for "(not certain)"; null when the date is certain. */
+  dateDoubt: string | null;
   band: string | null;
   /** The band's theme class, for its colour dot. */
   theme: string;

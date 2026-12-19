@@ -3,6 +3,7 @@ import { TITLE_LINK, SMALL_LINK } from "@/components/ui/styles";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import type { ShowFlags } from "@/lib/shows/show-filters";
 import { RecordingMark } from "./recording-mark";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 
 /** One slim row: the date as the link to the show, the place and an unusual kind, the band with its dot, the marks. */
 function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
@@ -18,10 +19,13 @@ function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
           date
         )}
         {row.time && <span className="font-normal text-small text-body">{` · ${row.time}`}</span>}
+        <UncertainMark doubt={row.dateDoubt} quiet />
       </span>
       <span className="col-span-2 min-w-0 text-ink sm:col-span-1">
         {row.place || "Place not known"}
-        {row.kind && <span className="text-body">{` · ${row.kind}`}</span>}
+        {[row.kind, row.status].filter(Boolean).map((words) => (
+          <span key={words} className="text-body">{` · ${words}`}</span>
+        ))}
       </span>
       <span className="flex min-w-0 items-center gap-2 text-small text-body">
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-band-bar" />

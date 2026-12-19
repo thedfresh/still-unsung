@@ -94,6 +94,7 @@ async function showLines(ids: number[], rows: CardShowRow[], db: PrismaClient) {
       placeCertainty: row.placeCertainty,
       band: theme && row.band ? { name: row.band.name, ...theme } : null,
       kind: row.showType ? showTypeNote(row.showType.name) : null,
+      statusWords: cardStatusWords(row.status, row.statusCertainty),
     };
     return [{ row, line }];
   });
