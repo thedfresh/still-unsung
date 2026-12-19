@@ -5,6 +5,7 @@ import { isPlainList, listHref } from "@/lib/lists/address";
 import {
   PLAIN_SHOW_LIST,
   periodRedirect,
+  sheetButtonWords,
   showListChips,
   shownOfWords,
   SHOWS_LIST,
@@ -100,6 +101,12 @@ describe("the pill row's addresses (HSA-593)", () => {
     expect(shownOfWords(792, 792)).toBe("792 shows");
     expect(shownOfWords(1, 1)).toBe("1 show");
     expect(shownOfWords(0, 1)).toBe("0 of 1 show");
+  });
+
+  it("names the phone sheet's button by the shows it leaves (HSA-598)", () => {
+    expect(sheetButtonWords(213)).toBe("Show 213 shows");
+    expect(sheetButtonWords(1)).toBe("Show 1 show");
+    expect(sheetButtonWords(0)).toBe("No show matches");
   });
 });
 

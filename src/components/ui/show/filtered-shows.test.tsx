@@ -155,3 +155,116 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(second.textContent).toContain("No setlist");
   });
 });
+
+/** The Years panel's track, 620 px wide: with the 10 px handle insets, 100 px a year from 1978 to 1984. */
+function yearsTrack(bar: HTMLElement) {
+  fireEvent.click(within(bar).getByRole("button", { name: /^Years/ }));
+  const panel = screen.getByRole("dialog", { name: "Years" });
+  const track = panel.querySelector("[data-year-track]") as HTMLElement;
+  track.getBoundingClientRect = () => ({ left: 0, top: 0, right: 620, bottom: 24, width: 620, height: 24, x: 0, y: 0, toJSON: () => ({}) });
+  const x = (year: number) => 10 + (year - 1978) * 100;
+  return {
+    panel,
+    down: (year: number) => fireEvent.pointerDown(track, { clientX: x(year), pointerId: 1 }),
+    drag: (year: number) => fireEvent.pointerMove(track, { clientX: x(year), pointerId: 1 }),
+    up: () => fireEvent.pointerUp(track, { pointerId: 1 }),
+  };
+}
+
+describe("the Years panel's bars and slider (HSA-598)", () => {
+  it("shows each year's count above its bar, with no click or hover", () => {
+    const bar = list();
+    const { panel } = yearsTrack(bar);
+    expect([...panel.querySelectorAll("[data-bar-count]")].map((one) => one.textContent)).toEqual(["2", "1", "1"]);
+  });
+
+  it("moves the handle nearer the pointer", () => {
+    const bar = list();
+    const track = yearsTrack(bar);
+    track.down(1983);
+    track.up();
+    expect(within(bar).getByRole("button", { name: /^1978–1983/ })).toBeTruthy();
+    track.down(1979);
+    track.drag(1980);
+    track.up();
+    expect(within(bar).getByRole("button", { name: /^1980–1983/ })).toBeTruthy();
+    expect(listed()).toEqual([3]);
+  });
+
+  it("does not stick where the handles meet: a drag left widens From, a drag right widens To", () => {
+    const bar = list();
+    const track = yearsTrack(bar);
+    fireEvent.change(within(track.panel).getByLabelText("To year"), { target: { value: "1980" } });
+    fireEvent.change(within(track.panel).getByLabelText("From year"), { target: { value: "1980" } });
+    expect(listed()).toEqual([3]);
+    // Both handles on 1980: the first move decides which one goes.
+    track.down(1980);
+    track.drag(1978);
+    track.up();
+    expect(within(bar).getByRole("button", { name: /^1978–1980/ })).toBeTruthy();
+    expect(listed()).toEqual([1, 2, 3]);
+    fireEvent.change(within(track.panel).getByLabelText("From year"), { target: { value: "1980" } });
+    track.down(1980);
+    track.drag(1984);
+    track.up();
+    expect(within(bar).getByRole("button", { name: /^1980–1984/ })).toBeTruthy();
+    expect(listed()).toEqual([3, 4]);
+  });
+});
+
+describe("the pill row on a phone (HSA-598)", () => {
+  beforeEach(() => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: true, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() }));
+  });
+  afterEach(() => {
+    // @ts-expect-error jsdom has no matchMedia: put it back as it was.
+    delete window.matchMedia;
+  });
+
+  it("opens a pill's panel as a bottom sheet over a dimmed page, with a grab bar and the filter's name", () => {
+    const bar = list();
+    fireEvent.click(within(bar).getByRole("button", { name: /^Band/ }));
+    const sheet = screen.getByRole("dialog", { name: "Band" });
+    expect(sheet.querySelector("[data-grab-bar]")).not.toBeNull();
+    expect(within(sheet).getByRole("heading", { name: "Band" })).toBeTruthy();
+    expect(document.querySelector("[data-sheet-shade]")).not.toBeNull();
+    expect(document.body.style.overflow).toBe("hidden");
+    expect(within(sheet).queryByRole("button", { name: "Done" })).toBeNull();
+  });
+
+  it("ends with a Show N shows button: the list has already changed, and the button closes the sheet", () => {
+    const bar = list();
+    const pill = within(bar).getByRole("button", { name: /^Band/ });
+    fireEvent.click(pill);
+    const sheet = screen.getByRole("dialog", { name: "Band" });
+    expect(within(sheet).getByRole("button", { name: "Show 4 shows" })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /^Comfort/ }));
+    expect(listed()).toEqual([2]);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Show 1 show" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(pill);
+    expect(document.body.style.overflow).toBe("");
+  });
+
+  it("closes on Escape and on the dimmed page, and gives the focus back to the pill", () => {
+    const bar = list();
+    const pill = within(bar).getByRole("button", { name: /^Kind of show/ });
+    fireEvent.click(pill);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(pill);
+    fireEvent.click(pill);
+    fireEvent.click(document.querySelector("[data-sheet-shade]") as HTMLElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(pill);
+  });
+
+  it("holds the bars and the slider in the Years sheet", () => {
+    const bar = list();
+    fireEvent.click(within(bar).getByRole("button", { name: /^Years/ }));
+    const sheet = screen.getByRole("dialog", { name: "Years" });
+    expect(within(sheet).getByRole("list", { name: "Shows per year" })).toBeTruthy();
+    expect(within(sheet).getByLabelText("From year")).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Show 4 shows" })).toBeTruthy();
+  });
+});

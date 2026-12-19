@@ -256,8 +256,9 @@ body {
 }
 
 /*
- * The Years panel's slider (HSA-593): two range inputs on one track. The inputs let clicks
- * through; only their handles take the pointer, so each handle moves on its own.
+ * The Years panel's slider (HSA-593): two range inputs on one track. The inputs and their handles
+ * let the pointer through to the track, which moves the nearer handle (HSA-598). The keyboard still
+ * moves each input.
  */
 .year-slider {
   appearance: none;
@@ -272,24 +273,22 @@ body {
 }
 .year-slider::-webkit-slider-thumb {
   appearance: none;
-  pointer-events: auto;
+  pointer-events: none;
   width: 1.25rem;
   height: 1.25rem;
   border: 2px solid var(--color-paper);
   border-radius: 9999px;
   background: var(--color-ink);
   box-shadow: 0 0 0 1px var(--color-ink);
-  cursor: pointer;
 }
 .year-slider::-moz-range-thumb {
-  pointer-events: auto;
+  pointer-events: none;
   width: 1.25rem;
   height: 1.25rem;
   border: 2px solid var(--color-paper);
   border-radius: 9999px;
   background: var(--color-ink);
   box-shadow: 0 0 0 1px var(--color-ink);
-  cursor: pointer;
 }
 .year-slider:focus-visible {
   outline: none;
