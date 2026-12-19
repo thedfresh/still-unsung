@@ -93,6 +93,13 @@ describe("shows found by an event name", () => {
     expect(shows.map((show) => show.notice)).toEqual(["Canceled", null]);
   });
 
+  it("gives the same shows as slim rows with the facts the pill row filters (HSA-597)", async () => {
+    const { listing } = (await find("invented festival", db)).events[0];
+    expect(listing.rows.map((row) => row.id)).toEqual([ids.canceled, ids.festival]);
+    expect(listing.flags.map((one) => one.id)).toEqual([ids.canceled, ids.festival]);
+    expect(listing.rows[0].status).toBe("Canceled");
+  });
+
   it("never finds an event name that only private shows hold", async () => {
     expect((await find("hidden jamboree", db)).events).toEqual([]);
     expect(await labels("jamboree")).toEqual([]);
