@@ -19,6 +19,7 @@ import {
   showFacts,
   showNotice,
   showSummary,
+  showTypeKind,
   showTypeNote,
 } from "@/lib/data/wording";
 
@@ -36,6 +37,14 @@ describe("the page's notes on a show", () => {
     expect(hunterPartNote("UNKNOWN")).toBe("Hunter's part: not known");
     expect(incompleteNote(null)).toBeNull();
     expect(incompleteNote("Inferred from the tape")).toBe("Setlist incomplete: inferred from the tape");
+  });
+
+  it("know a studio session and an interview by the show type's name, in any case", () => {
+    expect(showTypeKind("Studio Session")).toBe("studio");
+    expect(showTypeKind(" studio session ")).toBe("studio");
+    expect(showTypeKind("Interview")).toBe("interview");
+    expect(showTypeKind("Public Performance")).toBe("other");
+    expect(showTypeKind("Radio session")).toBe("other");
   });
 });
 

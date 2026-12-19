@@ -6,7 +6,8 @@ const text = searchParam;
 
 /**
  * The query string of the public show list (A2.1 to A2.7, HSA-251). A bad value falls back to the
- * default. `band` may be given more than once (several chips); it is read apart, by `parseShowListQuery`.
+ * default. `band` may be given more than once (several chips); it is read apart, by
+ * `parseShowListQuery`, with the switches and the year boxes (HSA-584).
  */
 export const showListParamsSchema = z.object({
   /** A year, month, date or range, as in the period addresses: "1978", "1978-05", "1978--1980". */
@@ -27,12 +28,80 @@ export const showListParamsSchema = z.object({
 export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
   /** The band groups chosen (`robert-hunter`, `roadhog`, `comfort`, `dinosaurs`, `ad-hoc`, `guest-appearances`). */
   band: BandGroup[];
+  /** List the studio sessions (on by default; `studio=0` leaves them out). */
+  studio: boolean;
+  /** List the interviews (on by default; `interviews=0` leaves them out). */
+  interviews: boolean;
+  /** Only the shows with a public recording (`rec=1`). */
+  rec: boolean;
+  /** Only the shows with a known setlist: a public segment (`setlist=1`). */
+  setlist: boolean;
 };
 
-/** Parse the show list's `searchParams`. A band value that is not one of the six groups drops out. */
-export function parseShowListQuery(params: SearchParams): ShowListQuery {
-  const raw = params.band;
-  const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
-  const band = [...new Set(values.map((value) => parseBandGroup(value.trim())).filter((group): group is BandGroup => group !== null))];
-  return { ...parseQuery(showListParamsSchema, params), band };
+/** The first and the last year of the listed shows: the ends of the Years panel. */
+export interface YearSpan {
+  first: number;
+  last: number;
+}
+
+/** Every value of a key, in the order given. */
+function valuesOf(params: SearchParams, key: string): string[] {
+  const raw = params[key];
+  return Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+}
+
+/**
+ * A switch: its last value decides. A form with no JavaScript sends a hidden "0" before the check
+ * box's "1", so a switch that is on by default can be turned off: "0" alone is off, "0" then "1" is on.
+ */
+function switchOf(params: SearchParams, key: string, fallback: boolean): boolean {
+  const last = valuesOf(params, key).at(-1)?.trim();
+  if (last === "1") return true;
+  if (last === "0") return false;
+  return fallback;
+}
+
+/** A year typed in a Years box, or null. */
+function yearOf(params: SearchParams, key: string): number | null {
+  const text = valuesOf(params, key).at(-1)?.trim() ?? "";
+  return /^\d{4}$/.test(text) ? Number(text) : null;
+}
+
+/**
+ * The Years panel's From and To boxes as a `date` range (HSA-584): "1976--1984". The range keeps
+ * its "--" when both ends are one year, so the list stays the list and does not go to the year page.
+ * An empty box takes the end of `span`; a range that covers the whole span is no filter. With no
+ * span known, an empty box takes the other box's year. Empty when neither box holds a year.
+ */
+export function yearsDate(from: number | null, to: number | null, span?: YearSpan): string {
+  if (from === null && to === null) return "";
+  let low = from ?? span?.first ?? to ?? 0;
+  let high = to ?? span?.last ?? from ?? 0;
+  if (low > high) [low, high] = [high, low];
+  if (span && low <= span.first && high >= span.last) return "";
+  return `${low}--${high}`;
+}
+
+/** True when the address holds a Years box: the boxes need the span of the years to read (`yearsDate`). */
+export function hasYearBoxes(params: SearchParams): boolean {
+  return yearOf(params, "from") !== null || yearOf(params, "to") !== null;
+}
+
+/**
+ * Parse the show list's `searchParams`. A band value that is not one of the six groups drops out.
+ * The Years boxes (`from`, `to`, sent by the form with no JavaScript) replace `date`.
+ */
+export function parseShowListQuery(params: SearchParams, span?: YearSpan): ShowListQuery {
+  const band = [...new Set(valuesOf(params, "band").map((value) => parseBandGroup(value.trim())).filter((group): group is BandGroup => group !== null))];
+  const query = parseQuery(showListParamsSchema, params);
+  const date = hasYearBoxes(params) ? yearsDate(yearOf(params, "from"), yearOf(params, "to"), span) : query.date;
+  return {
+    ...query,
+    date,
+    band,
+    studio: switchOf(params, "studio", true),
+    interviews: switchOf(params, "interviews", true),
+    rec: switchOf(params, "rec", false),
+    setlist: switchOf(params, "setlist", false),
+  };
 }
