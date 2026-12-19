@@ -7,7 +7,7 @@ import { listHref } from "@/lib/lists/address";
 import type { SearchParams } from "@/lib/lists/query";
 import { BUTTON, LINK, SMALL_LINK } from "@/components/ui/styles";
 import { groupThemeClass } from "@/lib/band-theme";
-import type { BandGroup } from "@/lib/band-group";
+import { BAND_GROUPS, type BandGroup } from "@/lib/band-group";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import { showCountWords, showListChips, SHOWS_LIST, yearRange, type ShowListChip } from "@/lib/shows/show-list";
 import { KIND_CHOICES, KIND_KEYS, KIND_NAMES, type KindChoice, type KindKey } from "@/lib/shows/show-kinds";
@@ -17,14 +17,13 @@ import {
   hasAnyFilter,
   hasLinkFilter,
   NO_BROWSER_FILTER,
-  sameFilter,
   shownIds,
   withBrowserFilter,
   yearOptions,
   type BrowserFilter,
   type ShowFlags,
 } from "@/lib/shows/show-filters";
-import { parseShowListQuery, yearsDate, type ShowListQuery, type YearSpan } from "@/lib/validation/show-list";
+import { parseShowListQuery, yearsChosen, type ShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { ShowRows } from "./show-rows";
 
 /** What the server sends the finder: the address's query, every loaded show as a row with its facts, and the ends of the years. */
@@ -61,13 +60,12 @@ function YearsLine({ filter, options, span, onYears }: { filter: BrowserFilter; 
   const to = filter.years?.to;
   function pick(end: "from" | "to", text: string) {
     const year = text ? Number(text) : null;
-    const date = yearsDate(end === "from" ? year : (from ?? null), end === "to" ? year : (to ?? null), span ?? undefined);
-    onYears(yearRange(date));
+    onYears(yearsChosen(end === "from" ? year : (from ?? null), end === "to" ? year : (to ?? null), span ?? undefined));
   }
   const select = (end: "from" | "to", value: number | undefined, empty: string) => (
     <label className={LABEL}>
       {end === "from" ? "From" : "To"}
-      <select name={end} value={value ?? ""} onChange={(event) => pick(end, event.target.value)} className={`${YEAR_SELECT} w-full sm:w-40`}>
+      <select name={end} aria-label={end === "from" ? "From" : "To"} value={value ?? ""} onChange={(event) => pick(end, event.target.value)} className={`${YEAR_SELECT} w-full sm:w-40`}>
         <option value="">{empty}</option>
         {options.map((one) => (
           <option key={one.year} value={one.year}>
@@ -136,7 +134,7 @@ function RefineLine({ filter, onFilter }: { filter: BrowserFilter; onFilter: (fi
         {KIND_KEYS.map((key) => (
           <label key={key} className={LABEL}>
             {KIND_NAMES[key].label}
-            <select name={key} value={filter.kinds[key]} onChange={(event) => setKind(key, event.target.value as KindChoice)} className={`${SMALL_SELECT} w-full sm:w-36`}>
+            <select name={key} aria-label={KIND_NAMES[key].label} value={filter.kinds[key]} onChange={(event) => setKind(key, event.target.value as KindChoice)} className={`${SMALL_SELECT} w-full sm:w-36`}>
               {KIND_CHOICES.map((choice) => (
                 <option key={choice.value} value={choice.value}>
                   {choice.label}
@@ -215,15 +213,15 @@ function ActiveFilters({ query, filter, total, onFilter }: { query: ShowListQuer
 export function ShowFinder({ base }: { base: ShowFinderBase }) {
   // The filter starts from the address, which a page restored from a cache may hold apart from what the server drew.
   const search = useSearchParams();
-  const addressFilter = () => browserFilterOf(parseShowListQuery(paramsOf(search.entries()), base.span ?? undefined));
-  const [filter, setFilter] = useState<BrowserFilter>(addressFilter);
-  // A link into the list while on it (Start over, the site's Shows link) changes the address but keeps this finder:
-  // when the address holds another filter than the finder, the finder takes the address's.
-  const [seen, setSeen] = useState(search.toString());
-  if (search.toString() !== seen) {
-    setSeen(search.toString());
-    const own = addressFilter();
-    if (!sameFilter(own, filter)) setFilter(own);
+  const [filter, setFilter] = useState<BrowserFilter>(() => browserFilterOf(parseShowListQuery(paramsOf(search.entries()), base.span ?? undefined)));
+  // A link into the list while on it (Start over, the site's Shows link) draws the page again with a new query:
+  // the finder then takes that query's filter. The finder's own address changes (`replaceState`) draw nothing on the
+  // server, so they never reset it, however fast the changes come.
+  const serverKey = listHref(SHOWS_LIST, base.query);
+  const [drawnFor, setDrawnFor] = useState(serverKey);
+  if (serverKey !== drawnFor) {
+    setDrawnFor(serverKey);
+    setFilter(browserFilterOf(base.query));
   }
   const query = withBrowserFilter(base.query, filter);
   const shown = shownIds(base.flags, filter);
@@ -240,7 +238,7 @@ export function ShowFinder({ base }: { base: ShowFinderBase }) {
         <KeptFields query={base.query} />
         <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
           <YearsLine filter={filter} options={yearOptions(base.flags, filter)} span={base.span} onYears={(years) => change({ ...filter, years })} />
-          <BandChips filter={filter} flags={base.flags} onBands={(bands) => change({ ...filter, bands })} />
+          <BandChips filter={filter} flags={base.flags} onBands={(bands) => change({ ...filter, bands: BAND_GROUPS.filter((group) => bands.includes(group)) })} />
         </div>
         <RefineLine filter={filter} onFilter={change} />
         <noscript>

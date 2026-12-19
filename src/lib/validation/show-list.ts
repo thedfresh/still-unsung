@@ -77,12 +77,18 @@ function yearOf(params: SearchParams, key: string): number | null {
  * span known, an empty box takes the other box's year. Empty when neither box holds a year.
  */
 export function yearsDate(from: number | null, to: number | null, span?: YearSpan): string {
-  if (from === null && to === null) return "";
+  const range = yearsChosen(from, to, span);
+  return range ? `${range.from}--${range.to}` : "";
+}
+
+/** The years the From and To boxes choose, by the rules of `yearsDate`; null for no filter. */
+export function yearsChosen(from: number | null, to: number | null, span?: YearSpan): { from: number; to: number } | null {
+  if (from === null && to === null) return null;
   let low = from ?? span?.first ?? to ?? 0;
   let high = to ?? span?.last ?? from ?? 0;
   if (low > high) [low, high] = [high, low];
-  if (span && low <= span.first && high >= span.last) return "";
-  return `${low}--${high}`;
+  if (span && low <= span.first && high >= span.last) return null;
+  return { from: low, to: high };
 }
 
 /** True when the address holds a Years box: the boxes need the span of the years to read (`yearsDate`). */

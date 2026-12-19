@@ -64,7 +64,7 @@ test.describe("public show lists", () => {
     await page.goto("/shows");
     const form = filterForm(page);
     // The plain page: the form and no list.
-    await expect(form.getByLabel("From")).toBeVisible();
+    await expect(form.getByRole("combobox", { name: "From", exact: true })).toBeVisible();
     await expect(page.locator("[data-show-row]")).toHaveCount(0);
     await expect(page.getByText("Choose years, a band or a kind of show to list shows.")).toBeVisible();
     // The filters run in the browser: nothing loads from the server while they change.
@@ -73,8 +73,12 @@ test.describe("public show lists", () => {
       if (new URL(request.url()).pathname === "/shows") loads.push(request.url());
     });
     // Years: one year chosen lists it, and links to its page.
-    await form.getByLabel("From").selectOption(String(year));
-    await form.getByLabel("To").selectOption(String(year));
+    // The first choice can land before the page's script runs: choose again until the address follows.
+    await expect(async () => {
+      await form.getByRole("combobox", { name: "From", exact: true }).selectOption(String(year));
+      await expect(page).toHaveURL(new RegExp(`date=${year}--`), { timeout: 1000 });
+    }).toPass();
+    await form.getByRole("combobox", { name: "To", exact: true }).selectOption(String(year));
     await expect(page).toHaveURL(new RegExp(`date=${year}--${year}`));
     await expect(row(1)).toBeVisible();
     await expect(form.getByRole("link", { name: `Open the ${year} page →` })).toHaveAttribute("href", `/shows/${year}`);
@@ -85,10 +89,10 @@ test.describe("public show lists", () => {
     await expect(row(1)).toHaveCount(0);
     await expect(row(2)).toBeVisible();
     // A kind on Only: no concert passes.
-    await form.getByLabel("Interviews").selectOption("only");
+    await form.getByRole("combobox", { name: "Interviews", exact: true }).selectOption("only");
     await expect(page).toHaveURL(/interviews=only/);
     await expect(row(2)).toHaveCount(0);
-    await form.getByLabel("Interviews").selectOption("in");
+    await form.getByRole("combobox", { name: "Interviews", exact: true }).selectOption("in");
     // Bands: several at once.
     await chooseBand(page, "Guest Appearances");
     await chooseBand(page, "Ad Hoc");
