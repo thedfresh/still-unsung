@@ -2,10 +2,12 @@ import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { publicCertaintyWords, showStatusWords, timeText } from "@/lib/data/wording";
-import { bandOfSet, eventLabel, neighbourName, placeLine, placeNameUsed, setLabelOf, showLabelOf } from "@/lib/data/labels";
+import { eventLabel, neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
 import { placeChain } from "@/lib/data/labels/place-chain";
-import { buildCitationKinds, buildLineup, buildMentions, buildWrittenAbout, singersOfShow } from "./show-more";import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
+import { buildCitationKinds, buildMentions, buildWrittenAbout } from "./show-more";
+import { loadCitationKinds, loadLineup, loadMentions, loadPublicShowAddresses, loadWrittenAbout } from "./show-more-queries";
+import { buildShowSets, lineupBandIds } from "./show-sets";
 import {
   loadPublicNotes,
   loadPublicSegments,
@@ -17,8 +19,8 @@ import {
   type RecordingLinkRow,
 } from "./show-queries";
 import { FLAC_24_LABEL, recordingLinkLabels } from "@/lib/recordings/archive-links";
-import { flatRows, groupNotes, structureBySet } from "@/lib/data/setlist";
-import type { MorePublicShows, PublicDateParts, PublicRecording, PublicSet, PublicShow, PublicShowLink } from "./show-types";
+import { groupNotes } from "@/lib/data/setlist";
+import type { MorePublicShows, PublicDateParts, PublicRecording, PublicShow, PublicShowLink } from "./show-types";
 import { bandListedShows, countedIn, hunterSatOutIds, listedShowsAtPlaces, uncountedShowFacts, type ListedShowRow } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { moreShowIds } from "@/lib/data/shows/more-shows";
@@ -94,21 +96,12 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   const structure = await loadSegmentStructure(db, setIds);
   const details = await loadPublicSegments(db, setIds);
   const publicIds = details.map((row) => row.id);
-  const bandId = isShown(show.band) ? show.band.id : null;
-  const showBand = { bandId, isHunterBand: isShown(show.band) && show.band.isHunterBand };
-  // The band of each set: its own when it has a public one, else the show's. Membership follows it.
-  const setBands = new Map(
-    sets.map((set) => {
-      const band = bandOfSet(set.band, show.band);
-      return [set.id, band ? { bandId: band.id, isHunterBand: band.isHunterBand } : showBand];
-    }),
-  );
-  const bandIds = [...new Set([bandId, ...[...setBands.values()].map((band) => band.bandId)].filter((id): id is number => id !== null))];
   const recordingIds = show.recordings.map((rec) => rec.id);
   const [noteRows, linkRows, lineupRows, aboutRows, mentionRows, counted, chain, uncounted, satOut] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
-    loadLineup(db, { bandIds, showId: show.id, setIds, segmentIds: publicIds }),
+    // The band's members, the show's, its sets' and its segments' entries. A set with its own band takes that band's members.
+    loadLineup(db, { bandIds: lineupBandIds(show, sets), showIds: [show.id], setIds, segmentIds: publicIds }),
     loadWrittenAbout(db, show.id),
     loadMentions(db, show.id),
     countedIn(db, [show.id]),
@@ -129,24 +122,11 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   const notes = groupNotes(noteRows);
   const date = dateOf(show);
   const placeName = placeNameUsed(show);
-  const lineup = buildLineup(lineupRows, date, showBand, setBands);
   const detailById = new Map(details.map((row) => [row.id, row]));
-  const structureOf = structureBySet(structure);
-  const singers = singersOfShow(details, lineupRows, { place: { showId: show.id, date }, setBands });
-
-  const publicSets = sets.map((set): PublicSet => {
-    const bandName = publicName(set.band);
-    return {
-      id: set.id,
-      label: setLabelOf(set.setType),
-      band: bandName && bandName !== show.band?.name ? bandName : null,
-      lineup: lineup.bySet.get(set.id) ?? [],
-      hunterSatOut: satOut.sets.has(set.id),
-      notes: notes.get(set.id) ?? [],
-      incompleteReason: set.incompleteReason?.name ?? null,
-      segments: flatRows(structureOf.get(set.id) ?? [], { details: detailById, notes, lineup: lineup.bySegment, singers, counted, satOut: satOut.segments }),
-    };
-  });
+  const { sets: publicSets, lineup } = buildShowSets(
+    { id: show.id, date, band: show.band },
+    { sets, structure, segments: details, details: detailById, notes, lineupRows, counted, satOut },
+  );
 
   return {
     id: show.id,

@@ -8,6 +8,13 @@ import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SongTitle } from "./song-title";
 
+/**
+ * Where the setlist is drawn: the show page's Complete view, or a show card of a list (HSA-585).
+ * A card draws the same line and notes, smaller, with its "//" in gold, and with no page anchors:
+ * a list holds many shows.
+ */
+export type SetlistLook = "page" | "card";
+
 /** What follows an item: a segue mark, or a comma, or nothing after the last item. */
 function Separator({ joins, last }: { joins: boolean; last: boolean }) {
   if (last) return null;
@@ -44,10 +51,10 @@ function Title({ title }: { title: LineTitle }) {
   return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain />;
 }
 
-/** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569). A screen reader hears what it means. */
-function TapeCut({ at }: { at: "before" | "after" }) {
+/** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569); gold on a card (HSA-585). A screen reader hears what it means. */
+function TapeCut({ at, look }: { at: "before" | "after"; look: SetlistLook }) {
   return (
-    <span data-tape-cut className="whitespace-nowrap font-semibold text-muted" title={TAPE_CUT_MEANING}>
+    <span data-tape-cut className={`whitespace-nowrap font-semibold ${look === "card" ? "text-gold-darker" : "text-muted"}`} title={TAPE_CUT_MEANING}>
       {at === "after" && " "}
       <span aria-hidden="true">{TAPE_CUT_MARK}</span>
       <span className="sr-only">({TAPE_CUT_MEANING})</span>
@@ -62,10 +69,10 @@ function TapeCut({ at }: { at: "before" | "after" }) {
  * Hunter sat out (item 153) is muted grey, and a screen reader hears the footnote after it;
  * inside a set he sat out, the set's lineup line says so once.
  */
-function Entry({ entry, last, setSaid }: { entry: LineEntry; last: boolean; setSaid: boolean }) {
+function Entry({ entry, last, setSaid, look }: { entry: LineEntry; last: boolean; setSaid: boolean; look: SetlistLook }) {
   return (
-    <span id={`segment-${entry.id}`} className={entry.satOut ? "text-muted" : undefined} data-sat-out={entry.satOut || undefined}>
-      {entry.cutBefore && <TapeCut at="before" />}
+    <span id={look === "page" ? `segment-${entry.id}` : undefined} className={entry.satOut ? "text-muted" : undefined} data-sat-out={entry.satOut || undefined}>
+      {entry.cutBefore && <TapeCut at="before" look={look} />}
       {entry.titles.map((title, i) => (
         <span key={title.id}>
           {i > 0 && " / "}
@@ -74,18 +81,18 @@ function Entry({ entry, last, setSaid }: { entry: LineEntry; last: boolean; setS
       ))}
       <Marks marks={entry.marks} />
       {entry.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
-      {entry.cutAfter && <TapeCut at="after" />}
+      {entry.cutAfter && <TapeCut at="after" look={look} />}
       <Separator joins={entry.joinsNext} last={last} />
     </span>
   );
 }
 
 /** One run of joined pieces, drawn as one piece (the setlist module's `runs`). A comma follows the run. */
-function Run({ run, lastRun, setSaid }: { run: LineEntry[]; lastRun: boolean; setSaid: boolean }) {
+function Run({ run, lastRun, setSaid, look }: { run: LineEntry[]; lastRun: boolean; setSaid: boolean; look: SetlistLook }) {
   return (
     <li className="inline" data-run={run.length > 1 ? "joined" : undefined}>
       {run.map((entry, i) => (
-        <Entry key={entry.id} entry={entry} last={i === run.length - 1 && lastRun} setSaid={setSaid} />
+        <Entry key={entry.id} entry={entry} last={i === run.length - 1 && lastRun} setSaid={setSaid} look={look} />
       ))}
     </li>
   );
@@ -98,14 +105,41 @@ function setFacts(set: SetlistSet): string[] {
 }
 
 /**
+ * The run-on line of one set, led by the set's name in bold (direction C, HSA-570). A plain set,
+ * and the only set of a show, show no label on screen; a screen reader still hears "Set" (HSA-554).
+ * On a card the name ends with a colon and names a set's own band: "Set 2 (Comfort):" (HSA-585).
+ */
+export function SetLine({ set, look = "page" }: { set: SetlistSet; look?: SetlistLook }) {
+  const plain = !set.label;
+  const card = look === "card";
+  const name = card && set.band ? `${set.label ? `${setLabelOf(set.label)} ` : ""}(${set.band})` : setLabelOf(set.label);
+  const shown = card && set.band ? true : !plain;
+  return (
+    <div className={card ? "text-show text-ink" : "text-setlist-phone text-ink sm:text-setlist"} data-set-line={card ? "" : undefined}>
+      {/* A label, not a heading element: the "Setlist" heading is the one heading level here (HSA-413). */}
+      <span id={card ? undefined : `set-${set.id}`} className={shown ? "me-1.5 font-semibold" : "sr-only"}>
+        {name}
+        {card && shown ? ":" : ""}
+      </span>{" "}
+      {set.line.length > 0 ? (
+        <ol role="list" className="inline">
+          {runs(set.line).map((run, i, all) => (
+            <Run key={run[0].id} run={run} lastRun={i === all.length - 1} setSaid={set.absenceSaid} look={look} />
+          ))}
+        </ol>
+      ) : (
+        <span className="italic text-body">No songs are known for this set.</span>
+      )}
+    </div>
+  );
+}
+
+/**
  * One set (HSA-569): the band that played it, above, when it is not the show's (HSA-575); its one
- * run-on line of titles, led by the set's name in bold (direction C, HSA-570); then one quiet line
- * of the set's facts, and the set's own notes (HSA-582).
+ * run-on line of titles (`SetLine`); then one quiet line of the set's facts, and the set's own
+ * notes (HSA-582).
  */
 function SetRow({ set }: { set: SetlistSet }) {
-  // A plain set, and the only set of a show, show no label on screen: the "Setlist" heading says it
-  // (HSA-413). A screen reader still hears "Set" (HSA-554).
-  const plain = !set.label;
   const facts = setFacts(set);
   return (
     <section aria-labelledby={`set-${set.id}`} className="flex flex-col gap-0.5 pb-4 last:pb-0">
@@ -115,21 +149,7 @@ function SetRow({ set }: { set: SetlistSet }) {
           {set.band}
         </p>
       )}
-      <div className="text-setlist-phone text-ink sm:text-setlist">
-        {/* A label, not a heading element: the "Setlist" heading is the one heading level here (HSA-413). */}
-        <span id={`set-${set.id}`} className={plain ? "sr-only" : "me-1.5 font-semibold"}>
-          {setLabelOf(set.label)}
-        </span>{" "}
-        {set.line.length > 0 ? (
-          <ol role="list" className="inline">
-            {runs(set.line).map((run, i, all) => (
-              <Run key={run[0].id} run={run} lastRun={i === all.length - 1} setSaid={set.absenceSaid} />
-            ))}
-          </ol>
-        ) : (
-          <span className="italic text-body">No songs are known for this set.</span>
-        )}
-      </div>
+      <SetLine set={set} />
       {facts.length > 0 && (
         <p data-set-facts className="text-small text-body">
           {facts.join(" · ")}
@@ -145,39 +165,59 @@ function SetRow({ set }: { set: SetlistSet }) {
   );
 }
 
-/** The numbered notes of the line, under the sets: one note, one number, in the whole show (HSA-491). A song's own note is Markdown. */
+/** One numbered note: a song's own note is Markdown; a plain note links the works it names (HSA-574). */
+function NoteText({ note }: { note: LineNote }) {
+  if (note.markdown) {
+    return (
+      <div className="min-w-0">
+        <PublicText source={note.text} />
+      </div>
+    );
+  }
+  return (
+    <span>
+      {noteParts(note).map((part, at) =>
+        typeof part === "string" ? (
+          part
+        ) : (
+          <Link key={at} href={part.href} className={TITLE_LINK}>
+            {part.title}
+          </Link>
+        ),
+      )}
+      .
+    </span>
+  );
+}
+
+/**
+ * The numbered notes of the line: one note, one number, in the whole show (HSA-491). The show
+ * page gives each an anchor; a card, one of many shows on its page, gives none (HSA-585).
+ */
+export function NoteList({ notes, look = "page" }: { notes: LineNote[]; look?: SetlistLook }) {
+  if (notes.length === 0) return null;
+  const card = look === "card";
+  return (
+    <ol role="list" className={card ? "flex flex-col gap-0.5 text-show-small text-body" : "flex flex-col gap-1.5 text-body"} data-setlist-notes>
+      {notes.map((note, i) => (
+        <li key={i} id={card ? undefined : `setlist-note-${i + 1}`} className={card ? "grid grid-cols-[1.25rem_1fr]" : "grid grid-cols-[1.5rem_1fr]"}>
+          <span className={`pt-px font-bold text-gold-darker ${card ? "" : "text-small"}`.trim()}>{i + 1}</span>
+          <NoteText note={note} />
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The numbered notes under the sets, with their heading. */
 function LineNotes({ notes }: { notes: LineNote[] }) {
   if (notes.length === 0) return null;
   return (
     <section aria-labelledby="song-notes" className="mt-7">
-    <SectionHeading id="song-notes" look="band">
-      {SONG_NOTES_TITLE}
-    </SectionHeading>
-    <ol role="list" className="flex flex-col gap-1.5 text-body" data-setlist-notes>
-      {notes.map((note, i) => (
-        <li key={i} id={`setlist-note-${i + 1}`} className="grid grid-cols-[1.5rem_1fr]">
-          <span className="pt-px text-small font-bold text-gold-darker">{i + 1}</span>
-          {note.markdown ? (
-            <div className="min-w-0">
-              <PublicText source={note.text} />
-            </div>
-          ) : (
-            <span>
-              {noteParts(note).map((part, at) =>
-                typeof part === "string" ? (
-                  part
-                ) : (
-                  <Link key={at} href={part.href} className={TITLE_LINK}>
-                    {part.title}
-                  </Link>
-                ),
-              )}
-              .
-            </span>
-          )}
-        </li>
-      ))}
-    </ol>
+      <SectionHeading id="song-notes" look="band">
+        {SONG_NOTES_TITLE}
+      </SectionHeading>
+      <NoteList notes={notes} />
     </section>
   );
 }

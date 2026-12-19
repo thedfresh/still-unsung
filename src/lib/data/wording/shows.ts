@@ -35,6 +35,15 @@ export function showTypeNote(typeName: string): string | null {
   return isUsualShowType(typeName) ? null : typeName;
 }
 
+/** The show type after the band on a show card, in sentence case (HSA-585): "Studio session", "Interview". */
+export function cardKindWords(typeName: string): string {
+  const lower = typeName.trim().toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+/** The name of a show card's headphones mark: the show has a public recording (HSA-585). */
+export const HAS_RECORDING = "Has a recording";
+
 /** True for the usual show type, a public performance: a new show from the admin show list takes it (HSA-347). */
 export function isUsualShowType(typeName: string): boolean {
   return typeName.trim().toLowerCase() === "public performance";
