@@ -5,15 +5,17 @@ import type { PublicDateParts, PublicSet } from "./show-types";
 import { segmentQuotes, type SegmentQuote } from "./show-details";
 import { loadLineup, type LineupRow } from "./show-more-queries";
 import { loadCardSets, type CardSetRow, type CardShowRow } from "./show-card-queries";
-import { loadPublicNotes, loadPublicSegments, loadPublicSegmentsBatched, loadSegmentStructure, type PublicSegmentRow, type SegmentStructureRow } from "./show-queries";
+import { loadPublicNotes, loadPublicSegments, loadPublicSegmentsBatched, loadSegmentStructure, publicSegmentsOf, type PublicSegmentRow, type SegmentStructureRow } from "./show-queries";
 import { buildShowSets, lineupBandIds } from "./show-sets";
 
 /**
  * The sets of the show cards (HSA-585), built by the show page's own rules (`buildShowSets`), so a
  * card's setlist and its numbered notes are the Complete view's. A fixed number of queries, whatever
  * the number of shows: the sets, the counting marks, the sets and segments Hunter sat out, the
- * structure, the segments (one query, or four batched), then the segments' notes, the lineup and
- * the quotes.
+ * structure, the segments (one query, or four batched), the segments' notes, the lineup and the
+ * quotes. Each query starts as soon as the IDs it needs are known, not in rounds (HSA-600): the
+ * notes and the quotes wait only for the segment IDs (one small query), not for the segments'
+ * full rows, so the slowest query, not the sum of the rounds, sets the time.
  */
 export interface CardSets {
   sets: Map<number, PublicSet[]>;
@@ -52,18 +54,29 @@ export async function cardSets(
   rows: Promise<readonly (CardShowRow & { date: PublicDateParts })[]>,
   batched: boolean,
 ): Promise<CardSets> {
-  // The shows' own row is read beside the sets: only the lineup waits for it (the bands).
-  const [sets, { marks: counted, notCounted }, satOut] = await Promise.all([loadCardSets(db, showIds), cardMarks(db, showIds), hunterSatOutIds(db, showIds)]);
-  const setIds = sets.map((set) => set.id);
-  const [structure, details, shows] = await Promise.all([loadSegmentStructure(db, setIds), batched ? loadPublicSegmentsBatched(db, setIds) : loadPublicSegments(db, setIds), rows]);
-  const segmentIds = details.map((row) => row.id);
-  const setsOf = byKey<CardSetRow>(sets, (set) => set.showId);
-  const bandIdsOf = new Map(shows.map((show) => [show.id, lineupBandIds(show, setsOf.get(show.id) ?? [])]));
-  const [noteRows, lineupRows, quotes] = await Promise.all([
-    loadPublicNotes(db, segmentIds),
-    loadLineup(db, { bandIds: [...new Set([...bandIdsOf.values()].flat())], showIds, setIds, segmentIds }),
-    segmentQuotes(segmentIds, db),
+  const setsRead = loadCardSets(db, showIds);
+  const setIdsRead = setsRead.then((sets) => sets.map((set) => set.id));
+  // The IDs alone, in the segments' own order and by their own filter, so the notes and quotes need not wait for the full rows.
+  const segmentIdsRead = setIdsRead.then(async (setIds) => (await db.segment.findMany({ ...publicSegmentsOf(setIds), select: { id: true } })).map((row) => row.id));
+  const bandIdsRead = Promise.all([rows, setsRead]).then(([shows, sets]) => {
+    const setsOf = byKey<CardSetRow>(sets, (set) => set.showId);
+    return new Map(shows.map((show) => [show.id, lineupBandIds(show, setsOf.get(show.id) ?? [])]));
+  });
+  const [sets, { marks: counted, notCounted }, satOut, structure, details, shows, noteRows, lineupRows, quotes, bandIdsOf] = await Promise.all([
+    setsRead,
+    cardMarks(db, showIds),
+    hunterSatOutIds(db, showIds),
+    setIdsRead.then((setIds) => loadSegmentStructure(db, setIds)),
+    setIdsRead.then((setIds) => (batched ? loadPublicSegmentsBatched(db, setIds) : loadPublicSegments(db, setIds))),
+    rows,
+    segmentIdsRead.then((segmentIds) => loadPublicNotes(db, segmentIds)),
+    Promise.all([bandIdsRead, setIdsRead, segmentIdsRead]).then(([bandIdsOf, setIds, segmentIds]) =>
+      loadLineup(db, { bandIds: [...new Set([...bandIdsOf.values()].flat())], showIds, setIds, segmentIds }),
+    ),
+    segmentIdsRead.then((segmentIds) => segmentQuotes(segmentIds, db)),
+    bandIdsRead,
   ]);
+  const setsOf = byKey<CardSetRow>(sets, (set) => set.showId);
   const showOfSet = new Map(sets.map((set) => [set.id, set.showId]));
   const showOfSegment = new Map(details.map((row) => [row.id, showOfSet.get(row.setId)!]));
   const lineupOf = lineupByShow(lineupRows, showOfSet, showOfSegment);
