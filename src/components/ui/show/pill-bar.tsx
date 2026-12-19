@@ -47,7 +47,7 @@ function toggled<V>(values: readonly V[], value: V): V[] {
  * when its pill is clicked again. The row scrolls sideways on a narrow screen; the panel opens
  * under it, inside the screen.
  */
-export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string }) {
+export function PillBar({ scope, filter, onFilter, chips = [], clearHref, onDone }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string; onDone?: () => void }) {
   const [open, setOpen] = useState<PanelKey | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -62,6 +62,11 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
     const pill = open ? pills.current[open] : null;
     setOpen(null);
     if (refocus) pill?.focus();
+  }
+
+  function done() {
+    close(true);
+    onDone?.();
   }
 
   // The open panel: under its pill where it fits, else moved left to stay inside the row; its first control takes the focus.
@@ -146,17 +151,17 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
       {open && (
         <div ref={panelRef} className="absolute top-full z-30 mt-1 w-full rounded-card border border-line bg-paper p-3 shadow-soft sm:w-96">
           {open === "years" && scope.span && (
-            <PillPanel id={panelId} label="Years" onDone={() => close(true)}>
+            <PillPanel id={panelId} label="Years" onDone={done}>
               <YearsChooser bars={yearBars(scope.flags, filter, scope.span)} span={scope.span} from={from} to={to} onYears={(low, high) => onFilter({ ...filter, years: yearsChosen(low, high, scope.span ?? undefined) })} />
             </PillPanel>
           )}
           {open === "bands" && (
-            <PillPanel id={panelId} label="Band" onDone={() => close(true)}>
+            <PillPanel id={panelId} label="Band" onDone={done}>
               <CheckList<BandGroup> legend="Bands" dots choices={bandCounts(scope.flags, filter).map((one) => ({ ...one, value: one.value as BandGroup }))} onToggle={(group) => onFilter({ ...filter, bands: toggled(filter.bands, group) })} />
             </PillPanel>
           )}
           {open === "kinds" && (
-            <PillPanel id={panelId} label="Kind of show" onDone={() => close(true)}>
+            <PillPanel id={panelId} label="Kind of show" onDone={done}>
               <CheckList<KindKey> legend="Kinds of show" choices={kindCounts(scope.flags, filter)} onToggle={(kind) => onFilter({ ...filter, kinds: toggled(filter.kinds, kind) })} />
             </PillPanel>
           )}

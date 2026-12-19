@@ -3,11 +3,11 @@ import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
 import { parsePeriod } from "@/lib/shows/period";
-import { parseMonthDay } from "@/lib/shows/show-list";
+import { PLAIN_SHOW_LIST, parseMonthDay } from "@/lib/shows/show-list";
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
-import { serverQueryOf } from "@/lib/shows/show-filters";
+import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { allCards, getShowCards, getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -147,4 +147,14 @@ export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient
   const { shows, span, bands } = await filterShows(db, filter);
   const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((row) => ({ showId: row.id })), db)]);
   return { rows: lines.map(rowOf), flags, span, matches, unmatched };
+}
+
+/**
+ * The facts of every public show, for the home page's pill row (HSA-595): the flags and year span
+ * the shows page filters by, with no rows and no cards.
+ */
+export async function listShowFlags(db: PrismaClient = getPrisma()): Promise<{ flags: ShowFlags[]; span: { first: number; last: number } | null }> {
+  const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);
+  const { shows, span, bands } = await filterShows(db, filter);
+  return { flags: await flagsOfShows(db, shows, bands), span };
 }
