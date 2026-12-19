@@ -35,7 +35,13 @@ function base(query: Partial<ShowListQuery> = {}): ShowListBase {
 function draw(query: Partial<ShowListQuery> = {}) {
   // The page's address is the one the server drew the list for.
   window.history.replaceState(null, "", listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, ...query }));
-  const view = render(
+  const view = render(page(query));
+  return view;
+}
+
+/** The bar and the cards, as the page draws them. */
+function page(query: Partial<ShowListQuery> = {}) {
+  return (
     <>
       <ShowFilterBar base={base(query)} />
       {[1961, 1978, 2014].map((year) => (
@@ -47,9 +53,8 @@ function draw(query: Partial<ShowListQuery> = {}) {
           </ol>
         </section>
       ))}
-    </>,
+    </>
   );
-  return view;
 }
 
 /** The IDs of the cards in view. */
@@ -162,4 +167,17 @@ describe("ShowFilterBar", () => {
     expect(inView().sort()).toEqual([100, 102, 104, 106, 108, 201]);
     expect(window.location.search).toBe("?rec=1");
   });
+
+  it("takes the address's filter when a link leads into the list while on it", () => {
+    const view = draw();
+    fireEvent.click(within(wideForm()).getByRole("switch", { name: "Studio sessions" }));
+    expect(inView()).toHaveLength(11);
+    // A link to the plain list (the site's Shows link): the address changes, the page draws again, the bar stays.
+    window.history.pushState(null, "", "/shows");
+    view.rerender(page());
+    expect(inView()).toHaveLength(12);
+    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
+    expect((within(wideForm()).getByRole("switch", { name: "Studio sessions" }) as HTMLInputElement).checked).toBe(true);
+  });
 });
+

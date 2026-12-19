@@ -51,7 +51,7 @@ async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchPara
     <>
       <ShowFilterBar base={{ query, flags: list.flags, span: list.span }} />
       <ShowListMatches list={list} />
-      <ShowTimeline cards={list.cards} by="year" shown={shown} />
+      <ShowTimeline cards={list.cards} by="year" band={query.band} shown={shown} />
     </>
   );
 }

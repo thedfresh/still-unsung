@@ -9,7 +9,7 @@ import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { listPublicShowIndex, listPublicShowYears, listPublicShows } from "@/lib/data/public/show-list";
+import { listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
@@ -117,13 +117,13 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Play index (counted shows with a counted play, in order)", kind: "pass", load: () => playIndex(db) },
     { name: "Song summaries (every work's times played)", kind: "pass", load: () => allWorkSummaries(db) },
     { name: `A work's plays, most played (${works[0][1]} segments; play index read before)`, kind: "record", load: busiestPlays },
-    { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
+    { name: "Show list", kind: "pass", load: async () => [await listShowsForBrowser(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
     { name: "Shows index (years and the six groups)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db) },
     // The shows page reads the plain list through the filter bar's read (HSA-584).
-    { name: "Shows index, full list (every show as a card; HSA-424)", kind: "pass", load: () => listPublicShows(PLAIN_SHOW_LIST, db) },
+    { name: "Shows index, full list (every show as a card, with what the browser filters compare; HSA-424, HSA-591)", kind: "pass", load: () => listShowsForBrowser(PLAIN_SHOW_LIST, db) },
     { name: "Show list, with a recording and a known setlist, no studio sessions", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, rec: true, setlist: true, studio: false }, db) },
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
-    { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
+    { name: "Show list, filtered by a person", kind: "pass", load: () => listShowsForBrowser({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     {
       name: "Year page (1980; the timeline's cards and the year strip)",
       kind: "pass",

@@ -57,6 +57,12 @@ export function serverQueryOf(query: ShowListQuery): ShowListQuery {
   return withBrowserFilter(query, NO_BROWSER_FILTER);
 }
 
+/** True when the two filters are the same. */
+export function sameFilter(a: BrowserFilter, b: BrowserFilter): boolean {
+  const years = (f: BrowserFilter) => (f.years ? `${f.years.from}--${f.years.to}` : "");
+  return years(a) === years(b) && [...a.bands].sort().join() === [...b.bands].sort().join() && a.studio === b.studio && a.interviews === b.interviews && a.rec === b.rec && a.setlist === b.setlist;
+}
+
 /**
  * True when the show passes the filter. `skip` leaves one filter out: the year chart counts under
  * every filter but the years, and each band's count under every filter but the band choice.

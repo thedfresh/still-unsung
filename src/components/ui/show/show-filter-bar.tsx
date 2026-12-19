@@ -11,6 +11,7 @@ import {
   bandCounts,
   browserFilterOf,
   NO_BROWSER_FILTER,
+  sameFilter,
   shownIds,
   withBrowserFilter,
   yearCounts,
@@ -325,9 +326,21 @@ export function FilterChips({ query, filter, onFilter, onClearAll }: { query: Sh
 export function ShowFilterBar({ base }: { base: ShowListBase }) {
   // The filter starts from the address, which a page restored from a cache may hold apart from what the server drew.
   const search = useSearchParams();
-  const [filter, setFilter] = useState<BrowserFilter>(() => browserFilterOf(parseShowListQuery(paramsOf(search.entries()), base.span ?? undefined)));
+  const addressFilter = () => browserFilterOf(parseShowListQuery(paramsOf(search.entries()), base.span ?? undefined));
+  const [filter, setFilter] = useState<BrowserFilter>(addressFilter);
   // Each form keeps its own fields while it is used; when the other form or a chip changes the filter, it is drawn again from the filter.
   const [keys, setKeys] = useState({ wide: 0, phone: 0 });
+  // A link into the list while on it (Clear all, the site's Shows link) changes the address but keeps this bar:
+  // when the address holds another filter than the bar, the bar takes the address's.
+  const [seen, setSeen] = useState(search.toString());
+  if (search.toString() !== seen) {
+    setSeen(search.toString());
+    const own = addressFilter();
+    if (!sameFilter(own, filter)) {
+      setFilter(own);
+      setKeys((old) => ({ wide: old.wide + 1, phone: old.phone + 1 }));
+    }
+  }
   const query = withBrowserFilter(base.query, filter);
   const shown = shownIds(base.flags, filter);
   const data: ShowFilterData = { query, total: shown.size, years: yearCounts(base.flags, filter), span: base.span, bands: bandCounts(base.flags, filter) };
