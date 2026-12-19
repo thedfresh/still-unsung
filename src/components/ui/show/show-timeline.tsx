@@ -1,8 +1,13 @@
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { TITLE_LINK } from "@/components/ui/styles";
-import { cardGroups } from "./card-groups";
+import { cardGroups, type CardGroup } from "./card-groups";
 import { CardSections } from "./card-sections";
 import { TimelineCard } from "./timeline-card";
+
+/** The timeline's sections: by month (a period's list), the year-only shows first under "Month not known"; or by year (a band page). */
+export function timelineGroups(cards: readonly PublicShowCard[], by: "month" | "year" = "month", band: readonly string[] = []): CardGroup[] {
+  return by === "month" ? cardGroups(cards, "month", "Month not known") : cardGroups(cards, "year", undefined, band);
+}
 
 /**
  * Shows as a timeline (HSA-385): a heading for each month (a period's list) or each year (a band
@@ -16,7 +21,7 @@ export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readon
   return (
     <div className={`flex flex-col ${byMonth ? "gap-8" : "gap-6"}`}>
       <CardSections
-        groups={byMonth ? cardGroups(cards, "month", "Month not known") : cardGroups(cards, "year", undefined, band)}
+        groups={timelineGroups(cards, by, band)}
         sectionClass={`grid gap-3 lg:gap-6 ${byMonth ? "lg:grid-cols-[12rem_minmax(0,1fr)]" : "lg:grid-cols-[8rem_minmax(0,1fr)]"}`}
         headingClass="font-display text-section font-semibold text-ink lg:sticky lg:top-4 lg:self-start"
         linkClass={TITLE_LINK}

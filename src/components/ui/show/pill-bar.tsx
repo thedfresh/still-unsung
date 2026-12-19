@@ -9,11 +9,16 @@ import { bandCounts, kindCounts, NO_BROWSER_FILTER, pillWords, sameFilter, shown
 import { yearsChosen, type YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
 import { CheckList, PillPanel, YearsChooser } from "./pill-panels";
+import { PeriodPill, PeriodYears, type PagePeriod } from "./period-pill";
 
-/** The shows a pill row filters: each show's facts, and the first and last year of them. */
+/**
+ * The shows a pill row filters: each show's facts, and the first and last year of them. On a year,
+ * month or day page, `period` makes the Years pill the page's own (HSA-594).
+ */
 export interface PillScope {
   flags: readonly ShowFlags[];
   span: YearSpan | null;
+  period?: PagePeriod;
 }
 
 type PanelKey = "years" | "bands" | "kinds";
@@ -38,6 +43,36 @@ function toggled<V>(values: readonly V[], value: V): V[] {
   return values.includes(value) ? values.filter((one) => one !== value) : [...values, value];
 }
 
+/** The open panel's body: Years (the shows page's, or a period page's), Band or Kind of show. */
+function OpenPanel({ open, id, scope, filter, onFilter, onDone }: { open: PanelKey; id: string; scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; onDone: () => void }) {
+  const { span, period } = scope;
+  if (open === "years" && span && period) return <PeriodYears id={id} period={period} span={span} filter={filter} onDone={onDone} />;
+  if (open === "years" && span) {
+    const from = filter.years?.from ?? span.first;
+    const to = filter.years?.to ?? span.last;
+    return (
+      <PillPanel id={id} label="Years" onDone={onDone}>
+        <YearsChooser bars={yearBars(scope.flags, filter, span)} span={span} from={from} to={to} onYears={(low, high) => onFilter({ ...filter, years: yearsChosen(low, high, span) })} />
+      </PillPanel>
+    );
+  }
+  if (open === "bands") {
+    return (
+      <PillPanel id={id} label="Band" onDone={onDone}>
+        <CheckList<BandGroup> legend="Bands" dots choices={bandCounts(scope.flags, filter).map((one) => ({ ...one, value: one.value as BandGroup }))} onToggle={(group) => onFilter({ ...filter, bands: toggled(filter.bands, group) })} />
+      </PillPanel>
+    );
+  }
+  if (open === "kinds") {
+    return (
+      <PillPanel id={id} label="Kind of show" onDone={onDone}>
+        <CheckList<KindKey> legend="Kinds of show" choices={kindCounts(scope.flags, filter)} onToggle={(kind) => onFilter({ ...filter, kinds: toggled(filter.kinds, kind) })} />
+      </PillPanel>
+    );
+  }
+  return null;
+}
+
 /**
  * The pill row (HSA-593): one slim row that finds shows, shared by every page that lists them.
  * Years, Band and Kind of show open a panel; Has a recording and Has a setlist turn on and off.
@@ -45,7 +80,8 @@ function toggled<V>(values: readonly V[], value: V): V[] {
  * page passes the shows it filters (`scope`) and the filter, and gets each change at once: no
  * apply button. One panel is open at a time; it closes on Done, on Escape, on a click outside, or
  * when its pill is clicked again. The row scrolls sideways on a narrow screen; the panel opens
- * under it, inside the screen.
+ * under it, inside the screen. On a year, month or day page the Years pill is the page's own
+ * (`scope.period`, HSA-594): it reads the period, between ‹ and ›.
  */
 export function PillBar({ scope, filter, onFilter, chips = [], clearHref, onDone }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string; onDone?: () => void }) {
   const [open, setOpen] = useState<PanelKey | null>(null);
@@ -108,13 +144,10 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref, onDone
     </Pill>
   );
 
-  const from = filter.years?.from ?? scope.span?.first ?? 0;
-  const to = filter.years?.to ?? scope.span?.last ?? 0;
-
   return (
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
       <div className="flex items-center gap-2 overflow-x-auto py-1">
-        {scope.span && opener("years", filter.years !== null, words.years)}
+        {scope.period ? <PeriodPill period={scope.period}>{opener("years", true, scope.period.words)}</PeriodPill> : scope.span && opener("years", filter.years !== null, words.years)}
         {opener("bands", filter.bands.length > 0, words.bands)}
         {opener("kinds", tidyKinds(filter.kinds).length > 0, words.kinds)}
         <Pill on={filter.rec} aria-pressed={filter.rec} onClick={() => onFilter({ ...filter, rec: !filter.rec })}>
@@ -150,21 +183,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref, onDone
       </div>
       {open && (
         <div ref={panelRef} className="absolute top-full z-30 mt-1 w-full rounded-card border border-line bg-paper p-3 shadow-soft sm:w-96">
-          {open === "years" && scope.span && (
-            <PillPanel id={panelId} label="Years" onDone={done}>
-              <YearsChooser bars={yearBars(scope.flags, filter, scope.span)} span={scope.span} from={from} to={to} onYears={(low, high) => onFilter({ ...filter, years: yearsChosen(low, high, scope.span ?? undefined) })} />
-            </PillPanel>
-          )}
-          {open === "bands" && (
-            <PillPanel id={panelId} label="Band" onDone={done}>
-              <CheckList<BandGroup> legend="Bands" dots choices={bandCounts(scope.flags, filter).map((one) => ({ ...one, value: one.value as BandGroup }))} onToggle={(group) => onFilter({ ...filter, bands: toggled(filter.bands, group) })} />
-            </PillPanel>
-          )}
-          {open === "kinds" && (
-            <PillPanel id={panelId} label="Kind of show" onDone={done}>
-              <CheckList<KindKey> legend="Kinds of show" choices={kindCounts(scope.flags, filter)} onToggle={(kind) => onFilter({ ...filter, kinds: toggled(filter.kinds, kind) })} />
-            </PillPanel>
-          )}
+          <OpenPanel open={open} id={panelId} scope={scope} filter={filter} onFilter={onFilter} onDone={done} />
         </div>
       )}
     </div>

@@ -23,6 +23,8 @@ export function Card({
   children: ReactNode;
   "aria-labelledby"?: string;
   "aria-label"?: string;
+  /** A show card's show, for the pill row that hides cards in the browser (HSA-594). */
+  "data-show-card"?: number;
 }) {
   const edge = stripe ? "border-l-5 border-l-band-bar" : "";
   const inside = flush ? "overflow-hidden" : "p-4 sm:px-5";

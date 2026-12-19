@@ -94,7 +94,7 @@ function CardSetlist({ card }: { card: PublicShowCard }) {
  */
 export function TimelineCard({ card }: { card: PublicShowCard }) {
   return (
-    <Card as="li" flush className={`card-lazy ${bandThemeClass(card.band)}`}>
+    <Card as="li" flush data-show-card={card.id} className={`card-lazy ${bandThemeClass(card.band)}`}>
       <CardHeader card={card} />
       <div className="flex flex-col px-4 py-3 sm:px-5">
         <CardSetlist card={card} />

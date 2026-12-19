@@ -112,6 +112,19 @@ export function stepPeriod(period: Period, step: 1 | -1): Period | null {
   return bound.year < FIRST_YEAR || bound.year > LAST_YEAR ? null : { from: bound, to: bound };
 }
 
+/**
+ * The periods before and after a year, month or day page, for the ‹ › of its Years pill (HSA-594).
+ * A year steps to the nearest year with shows (`years`, earliest first); a month or a day steps
+ * one month or one day (`stepPeriod`).
+ */
+export function periodSteps(period: Period, years: readonly number[]): { before: Period | null; after: Period | null } {
+  if (period.from.month !== null || !isSingle(period)) return { before: stepPeriod(period, -1), after: stepPeriod(period, 1) };
+  const year = period.from.year;
+  const before = years.filter((one) => one < year).at(-1);
+  const after = years.find((one) => one > year);
+  return { before: before === undefined ? null : yearPeriod(before), after: after === undefined ? null : yearPeriod(after) };
+}
+
 /** The period of a whole year. */
 export function yearPeriod(year: number): Period {
   const bound = { year, month: null, day: null };
