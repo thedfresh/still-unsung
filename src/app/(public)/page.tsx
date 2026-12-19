@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense, cache } from "react";
 import { HomeExamples, HomeHero } from "@/components/ui/home/home-hero";
-import { BandTiles, HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
+import { HomePills } from "@/components/ui/home/home-pills";
+import { HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
 import { YearBars } from "@/components/ui/home/year-bars";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -28,6 +29,12 @@ const readHome = cache(async () => {
   const on = todayMonthDay();
   return { on, home: await getPublicHome(on) };
 });
+
+/** The pill row under the search box, with the shows' facts from the same read. */
+async function Pills() {
+  const { home } = await readHome();
+  return <HomePills scope={home.pills} />;
+}
 
 /** The hero's "For example:" searches, from the shows the homepage already reads (the same `readHome`, so no new query). */
 async function Examples() {
@@ -55,9 +62,6 @@ async function HomeBody() {
           <HomeCards cards={recent} />
         </HomeSection>
       )}
-      <HomeSection id="browse-band" title="Browse by band" sub="Each band keeps its colour across the archive.">
-        <BandTiles chips={index.chips} />
-      </HomeSection>
       {index.years.length > 0 && (
         <HomeSection id="browse-year" title="Browse by year">
           <YearBars years={index.years} datedTotal={index.datedTotal} />
@@ -74,6 +78,11 @@ export default function Home() {
         examples={
           <Suspense fallback={null}>
             <Examples />
+          </Suspense>
+        }
+        pills={
+          <Suspense fallback={null}>
+            <Pills />
           </Suspense>
         }
       />

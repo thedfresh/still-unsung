@@ -3,13 +3,7 @@ import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TimelineCard } from "@/components/ui/show/timeline-card";
 import { SMALL_LINK } from "@/components/ui/styles";
-import { parseBandGroup } from "@/lib/band-group";
-import { groupThemeClass } from "@/lib/band-theme";
-import { showsText } from "@/lib/data/wording";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
-import type { BandChip } from "@/lib/data/public/show-list-types";
-import { listHref } from "@/lib/lists/address";
-import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
 
 /** One section of the homepage: a serif heading, an optional line under it, then its content. */
 export function HomeSection({ id, title, sub, children }: { id: string; title: ReactNode; sub?: ReactNode; children: ReactNode }) {
@@ -32,32 +26,6 @@ export function HomeCards({ cards }: { cards: readonly PublicShowCard[] }) {
         <TimelineCard key={card.id} card={card} />
       ))}
     </ol>
-  );
-}
-
-/**
- * "Browse by band": a tile for each of the six band groups, in the group's colours, with its
- * count of shows from the shows index. Each tile opens the show list for that group.
- */
-export function BandTiles({ chips }: { chips: readonly BandChip[] }) {
-  return (
-    <ul role="list" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-      {chips.map((chip) => {
-        const group = parseBandGroup(chip.value);
-        if (!group) return null;
-        return (
-          <li key={group} className={groupThemeClass(group)}>
-            <Link
-              href={listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, band: [group] })}
-              className="flex h-full min-h-24 flex-col justify-between gap-2 rounded-card border border-line border-t-6 border-t-band-bar bg-band-bg px-4 py-3 shadow-card hover:shadow-raised"
-            >
-              <span className="font-display text-lead font-semibold text-band-ink">{chip.label}</span>
-              <span className="text-small text-ink">{showsText(chip.count)}</span>
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 

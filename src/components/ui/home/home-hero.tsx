@@ -16,7 +16,7 @@ export const HOME_PHOTO_ALT = "Robert Hunter on stage with an acoustic guitar, s
  * as the text column: the photo fills what the caption leaves and is cut around the face, so it
  * never makes the row taller. On a phone the photo goes under the text, at a fixed height.
  */
-export function HomeHero({ examples }: { examples: ReactNode }) {
+export function HomeHero({ examples, pills }: { examples: ReactNode; pills: ReactNode }) {
   return (
     <section aria-label="Welcome" className="border-b border-tan bg-cream">
       <div className="mx-auto w-full max-w-site px-4 pt-6 sm:px-6 lg:pt-10">
@@ -42,6 +42,7 @@ export function HomeHero({ examples }: { examples: ReactNode }) {
           <div className="mt-6 max-w-150">
             <SearchBox name="Search the archive" large />
             {examples}
+            <div className="mt-3">{pills}</div>
           </div>
         </div>
         <figure className="flex min-w-0 flex-col gap-2 md:w-full md:max-w-85 md:justify-self-end">

@@ -24,9 +24,12 @@ test.describe("the homepage", () => {
 
     await expect(page.getByRole("region", { name: "Recently added" }).locator(`a[href="/shows/${fixture.shows[3]}"]`)).toHaveCount(0);
 
-    const bands = page.getByRole("region", { name: "Browse by band" });
-    await expect(bands.getByRole("link")).toHaveCount(6);
-    await expect(bands.getByRole("link", { name: /^Dinosaurs/ })).toHaveAttribute("href", "/shows?band=dinosaurs");
+    await expect(page.getByRole("region", { name: "Browse by band" })).toHaveCount(0);
+    const pills = page.getByRole("search", { name: "Find shows" });
+    await expect(pills.getByRole("button", { name: /^Band/ })).toBeVisible();
+    await pills.getByRole("button", { name: "Has a recording" }).click();
+    await expect(page).toHaveURL(/\/shows\?rec=/);
+    await page.goBack();
     const years = page.getByRole("region", { name: "Browse by year" }).getByRole("navigation", { name: "Years with shows" });
     await expect(years.getByRole("link", { name: new RegExp(`^${fixture.year}\\b`) })).toHaveAttribute("href", `/shows/${fixture.year}`);
     await expect(years.locator("[aria-current]")).toHaveCount(0);
