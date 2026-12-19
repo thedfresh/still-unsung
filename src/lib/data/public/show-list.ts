@@ -8,7 +8,8 @@ import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
-import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
+import { showIndex } from "@/lib/data/order";
+import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { allCards, getShowCards, getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
@@ -169,4 +170,20 @@ export async function listShowFlags(db: PrismaClient = getPrisma()): Promise<{ f
   const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);
   const { shows, span, bands } = await filterShows(db, filter);
   return { flags: await flagsOfShows(db, shows, bands), span };
+}
+
+/**
+ * The slim rows and browser facts of shows a page chose itself, such as the search results
+ * (HSA-597). Every visible show of the IDs lists, whether it counts or not, in the order of the
+ * IDs. The pill row then filters them in the browser.
+ */
+export async function browserListOfShows(ids: readonly number[], db: PrismaClient = getPrisma()): Promise<{ rows: ShowRow[]; flags: ShowFlags[]; span: { first: number; last: number } | null }> {
+  if (ids.length === 0) return { rows: [], flags: [], span: null };
+  const wanted = new Set(ids);
+  const [index, bandList] = await Promise.all([showIndex(db), publicBands(db)]);
+  const found = new Map(index.shows.filter((show) => wanted.has(show.id)).map((show) => [show.id, show]));
+  const shows = ids.flatMap((id) => found.get(id) ?? []);
+  const [flags, lines] = await Promise.all([flagsOfShows(db, shows, new Map(bandList.map((band) => [band.id, band]))), getShowLines(shows.map((show) => ({ showId: show.id })), db)]);
+  const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
+  return { rows: lines.map(rowOf), flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
 }
