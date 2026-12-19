@@ -9,7 +9,7 @@ import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-
 import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicBands, type PublicBand } from "./public-list-find";
 import type { ShowFlags } from "@/lib/shows/show-filters";
-import { allKindsIn, isSpokenWord, kindPasses, type KindChoices } from "@/lib/shows/show-kinds";
+import { isSpokenWord, kindPasses, type KindKey } from "@/lib/shows/show-kinds";
 
 /**
  * The public show list (HSA-293; design 2.12): a filter on the show index, in the one show order.
@@ -38,8 +38,8 @@ export interface ShowListFilter {
   who: { bandIds: number[]; personIds: number[] } | null;
   /** Shows of any band in these groups (a show with no public band is Ad Hoc). */
   bands: BandGroup[] | null;
-  /** Each kind of show's choice: include, leave out or only (`src/lib/shows/show-kinds.ts`; HSA-592). Unset: every kind in. */
-  kinds?: KindChoices;
+  /** The kinds of show ticked (`src/lib/shows/show-kinds.ts`; HSA-593). Unset or empty: every kind. */
+  kinds?: KindKey[];
   /** Only the shows with at least one public recording. */
   withRecording?: boolean;
   /** Only the shows with a known setlist: a public segment in a public set (`hasSetlist`). */
@@ -154,7 +154,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const bands = new Map(bandList.map((band) => [band.id, band]));
   const base = index.shows.filter((show) => show.hasPage && (listed === null || listed.has(show.id)));
   const bandsOfShow = bandsOfShows(base, sets, bands);
-  const kinds = filter.kinds && !allKindsIn(filter.kinds) ? filter.kinds : null;
+  const kinds = filter.kinds && filter.kinds.length > 0 ? filter.kinds : null;
   const [inPlaces, played, ofPeople, kindSets, recorded, withSetlist] = await Promise.all([
     filter.placeIds ? tree(db).then((places) => publicPlacesInside(places, filter.placeIds ?? [])) : null,
     filter.workIds ? listedShowsWithWorks(db, filter.workIds).then((ids) => new Set(ids)) : null,

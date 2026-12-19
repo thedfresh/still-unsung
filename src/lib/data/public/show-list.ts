@@ -53,7 +53,7 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
       workIds: works ? works.map((row) => row.id) : null,
       who: matchedBands && people ? { bandIds: matchedBands.map((row) => row.id), personIds: people.map((row) => row.id) } : null,
       bands: query.band.length > 0 ? query.band : null,
-      kinds: { studio: query.studio, interviews: query.interviews, spoken: query.spoken },
+      kinds: query.kind,
       withRecording: query.rec,
       withSetlist: query.setlist,
     },

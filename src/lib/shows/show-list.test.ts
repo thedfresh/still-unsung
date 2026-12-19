@@ -6,6 +6,7 @@ import {
   PLAIN_SHOW_LIST,
   periodRedirect,
   showListChips,
+  shownOfWords,
   SHOWS_LIST,
   todayMonthDay,
 } from "@/lib/shows/show-list";
@@ -44,25 +45,39 @@ describe("the addresses of the show lists", () => {
   });
 });
 
-describe("the filter bar's addresses (HSA-584)", () => {
-  it("reads the kinds and the switches: every kind in by default, recording and setlist off (HSA-592)", () => {
+describe("the pill row's addresses (HSA-593)", () => {
+  it("reads the kinds and the switches: no kind ticked by default, recording and setlist off", () => {
     const plain = parseShowListQuery({});
-    expect([plain.studio, plain.interviews, plain.spoken, plain.rec, plain.setlist]).toEqual(["in", "in", "in", false, false]);
+    expect([plain.kind, plain.rec, plain.setlist]).toEqual([[], false, false]);
     expect(isPlainList(SHOWS_LIST, plain)).toBe(true);
-    const turned = parseShowListQuery({ studio: "0", interviews: "out", spoken: "only", rec: "1", setlist: "1" });
-    expect([turned.studio, turned.interviews, turned.spoken, turned.rec, turned.setlist]).toEqual(["out", "out", "only", true, true]);
+    const turned = parseShowListQuery({ kind: ["spoken", "concerts", "spoken"], rec: "1", setlist: "1" });
+    expect([turned.kind, turned.rec, turned.setlist]).toEqual([["concerts", "spoken"], true, true]);
     expect(isPlainList(SHOWS_LIST, turned)).toBe(false);
   });
 
-  it("takes a kind's last value, and reads an unknown value as in", () => {
-    expect(parseShowListQuery({ studio: ["0", "only"] }).studio).toBe("only");
-    expect(parseShowListQuery({ studio: "maybe" }).studio).toBe("in");
+  it("drops an unknown kind, and reads all four kinds ticked as no filter", () => {
+    expect(parseShowListQuery({ kind: ["maybe", "interviews"] }).kind).toEqual(["interviews"]);
+    expect(parseShowListQuery({ kind: ["concerts", "studio", "interviews", "spoken"] }).kind).toEqual([]);
   });
 
-  it("writes a switch turned from its default, and nothing for the plain list", () => {
+  it("reads the old kind addresses of HSA-592: Only ticks that kind, Leave out ticks the others", () => {
+    const kindOf = (params: Record<string, string | string[]>) => parseShowListQuery(params).kind;
+    expect(kindOf({ studio: "only" })).toEqual(["studio"]);
+    expect(kindOf({ interviews: "only", spoken: "only" })).toEqual(["interviews", "spoken"]);
+    expect(kindOf({ studio: "out" })).toEqual(["concerts", "interviews", "spoken"]);
+    // The older switch's "0" is Leave out; each key's last value decides.
+    expect(kindOf({ studio: "0", interviews: "out", spoken: "out" })).toEqual(["concerts"]);
+    expect(kindOf({ studio: ["0", "only"] })).toEqual(["studio"]);
+    expect(kindOf({ spoken: "only", interviews: "out" })).toEqual(["spoken"]);
+    expect(kindOf({ studio: "in", interviews: "maybe" })).toEqual([]);
+    // A `kind` value wins over the old keys.
+    expect(kindOf({ kind: "concerts", studio: "only" })).toEqual(["concerts"]);
+  });
+
+  it("writes each kind ticked and each switch on, and nothing for the plain list", () => {
     expect(listHref(SHOWS_LIST, PLAIN_SHOW_LIST)).toBe("/shows");
-    expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, studio: "out", rec: true })).toBe("/shows?studio=out&rec=1");
-    expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, interviews: "only", spoken: "out", setlist: true })).toBe("/shows?interviews=only&spoken=out&setlist=1");
+    expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, kind: ["concerts", "interviews"], rec: true })).toBe("/shows?kind=concerts&kind=interviews&rec=1");
+    expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, kind: ["spoken"], setlist: true })).toBe("/shows?kind=spoken&setlist=1");
   });
 
   it("turns the Years boxes into a date range, and the whole span into no filter", () => {
@@ -79,6 +94,13 @@ describe("the filter bar's addresses (HSA-584)", () => {
     expect(parseShowListQuery({ from: "", to: "", date: "1978-05" }, span).date).toBe("1978-05");
     expect(parseShowListQuery({ from: "19", to: "" }, span).date).toBe("");
   });
+
+  it("counts the shows that pass of the shows loaded", () => {
+    expect(shownOfWords(213, 792)).toBe("213 of 792 shows");
+    expect(shownOfWords(792, 792)).toBe("792 shows");
+    expect(shownOfWords(1, 1)).toBe("1 show");
+    expect(shownOfWords(0, 1)).toBe("0 of 1 show");
+  });
 });
 
 describe("the chips of the active filters (HSA-584)", () => {
@@ -86,22 +108,22 @@ describe("the chips of the active filters (HSA-584)", () => {
     expect(showListChips(PLAIN_SHOW_LIST)).toEqual([]);
   });
 
-  it("has one chip per filter, each band its own, each address without only that filter", () => {
-    const query = { ...PLAIN_SHOW_LIST, date: "1976--1984", band: ["comfort", "roadhog"] as BandGroup[], studio: "out" as const, rec: true, page: 3 };
+  it("has one chip per filter, each band and kind its own, each address without only that filter", () => {
+    const query = { ...PLAIN_SHOW_LIST, date: "1976--1984", band: ["comfort", "roadhog"] as BandGroup[], kind: ["studio" as const], rec: true, page: 3 };
     expect(showListChips(query)).toEqual([
-      { key: "date", label: "Years 1976–1984", href: "/shows?band=comfort&band=roadhog&studio=out&rec=1" },
-      { key: "comfort", label: "Comfort", href: "/shows?band=roadhog&date=1976--1984&studio=out&rec=1" },
-      { key: "roadhog", label: "Roadhog", href: "/shows?band=comfort&date=1976--1984&studio=out&rec=1" },
-      { key: "studio", label: "No studio sessions", href: "/shows?band=comfort&band=roadhog&date=1976--1984&rec=1" },
-      { key: "rec", label: "With a recording", href: "/shows?band=comfort&band=roadhog&date=1976--1984&studio=out" },
+      { key: "date", label: "Years 1976–1984", href: "/shows?band=comfort&band=roadhog&kind=studio&rec=1" },
+      { key: "comfort", label: "Comfort", href: "/shows?band=roadhog&date=1976--1984&kind=studio&rec=1" },
+      { key: "roadhog", label: "Roadhog", href: "/shows?band=comfort&date=1976--1984&kind=studio&rec=1" },
+      { key: "studio", label: "Studio sessions", href: "/shows?band=comfort&band=roadhog&date=1976--1984&rec=1" },
+      { key: "rec", label: "With a recording", href: "/shows?band=comfort&band=roadhog&date=1976--1984&kind=studio" },
     ]);
   });
 
   it("shows a filter that only a link sets: a song, a person, a place, a day", () => {
-    const chips = showListChips({ ...PLAIN_SHOW_LIST, song: "Tiger Rose", who: "Jane Doe", place: "Testville", on: "05-13", date: "1978-05", interviews: "out", setlist: true, all: true });
+    const chips = showListChips({ ...PLAIN_SHOW_LIST, song: "Tiger Rose", who: "Jane Doe", place: "Testville", on: "05-13", date: "1978-05", kind: ["interviews"], setlist: true, all: true });
     expect(chips.map((chip) => chip.label)).toEqual([
       "Date: May 1978",
-      "No interviews",
+      "Interviews",
       "With a known setlist",
       "Song: Tiger Rose",
       "Band or person: Jane Doe",
@@ -109,6 +131,6 @@ describe("the chips of the active filters (HSA-584)", () => {
       "On May 13",
       "With the shows that weren't",
     ]);
-    expect(chips.find((chip) => chip.key === "song")?.href).toBe("/shows?date=1978-05&on=05-13&place=Testville&who=Jane+Doe&all=1&interviews=out&setlist=1");
+    expect(chips.find((chip) => chip.key === "song")?.href).toBe("/shows?date=1978-05&on=05-13&place=Testville&who=Jane+Doe&all=1&kind=interviews&setlist=1");
   });
 });

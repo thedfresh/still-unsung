@@ -6,7 +6,7 @@ import { BAND_GROUP_LABELS } from "@/lib/band-group";
 import { isPlainList, listHref, type ListAddress } from "@/lib/lists/address";
 import { isSingle, parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
 import type { ShowListQuery } from "@/lib/validation/show-list";
-import { KIND_KEYS, kindChipWords } from "@/lib/shows/show-kinds";
+import { KIND_NAMES } from "@/lib/shows/show-kinds";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -48,7 +48,7 @@ export function todayMonthDay(now: Date = new Date()): MonthDay {
   return { month: part("month"), day: part("day") };
 }
 
-/** The empty query: the whole list, page 1. Studio sessions and interviews are in it (HSA-584). */
+/** The empty query: the whole list, page 1. Every kind of show is in it (HSA-584, HSA-593). */
 export const PLAIN_SHOW_LIST: ShowListQuery = {
   band: [],
   date: "",
@@ -57,9 +57,7 @@ export const PLAIN_SHOW_LIST: ShowListQuery = {
   who: "",
   song: "",
   all: false,
-  studio: "in",
-  interviews: "in",
-  spoken: "in",
+  kind: [],
   rec: false,
   setlist: false,
   page: 1,
@@ -69,7 +67,7 @@ export const PLAIN_SHOW_LIST: ShowListQuery = {
 export const SHOWS_LIST: ListAddress<ShowListQuery> = {
   path: "/shows",
   defaults: PLAIN_SHOW_LIST,
-  filters: ["band", "date", "on", "place", "who", "song", "all", "studio", "interviews", "spoken", "rec", "setlist"],
+  filters: ["band", "date", "on", "place", "who", "song", "all", "kind", "rec", "setlist"],
 };
 
 /**
@@ -91,8 +89,8 @@ export function yearRange(date: string): { from: number; to: number } | null {
   return { from: period.from.year, to: period.to.year };
 }
 
-/** A range of years in words: "1976–1984", or "1978" for one year. */
-function yearsWords(range: { from: number; to: number }): string {
+/** A range of years in words: "1976–1984", or "1978" for one year. The chips and the Years pill use it. */
+export function yearsWords(range: { from: number; to: number }): string {
   return range.from === range.to ? String(range.from) : `${range.from}–${range.to}`;
 }
 
@@ -122,7 +120,7 @@ export function showListChips(query: ShowListQuery): ShowListChip[] {
   for (const group of query.band) {
     out.push({ key: group, label: BAND_GROUP_LABELS[group], href: without({ band: query.band.filter((one) => one !== group) }) });
   }
-  for (const key of KIND_KEYS) if (query[key] !== "in") out.push({ key, label: kindChipWords(key, query[key]), href: without({ [key]: "in" }) });
+  for (const key of query.kind) out.push({ key, label: KIND_NAMES[key], href: without({ kind: query.kind.filter((one) => one !== key) }) });
   if (query.rec) out.push({ key: "rec", label: "With a recording", href: without({ rec: false }) });
   if (query.setlist) out.push({ key: "setlist", label: "With a known setlist", href: without({ setlist: false }) });
   if (query.song) out.push({ key: "song", label: `Song: ${query.song}`, href: without({ song: "" }) });
@@ -139,4 +137,9 @@ export function showListChips(query: ShowListQuery): ShowListChip[] {
 /** A number of shows in words: "1 show", "120 shows". */
 export function showCountWords(total: number): string {
   return `${total} ${total === 1 ? "show" : "shows"}`;
+}
+
+/** The pill row's count (HSA-593): "213 of 792 shows", or "792 shows" when every show passes. */
+export function shownOfWords(shown: number, total: number): string {
+  return shown === total ? showCountWords(total) : `${shown} of ${showCountWords(total)}`;
 }
