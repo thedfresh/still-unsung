@@ -51,16 +51,18 @@ describe("TimelineCard header", () => {
   it("draws the band's tint and bar, the date as the serif link, the place, and the band at the right", () => {
     const page = draw(card([set([song(1, "Alpha")])]));
     const header = page.querySelector("[data-card-header]")!;
-    for (const name of ["bg-band-bg", "border-t-4", "border-band-bar"]) expect(header.classList).toContain(name);
+    // The strip's class draws the tint, the bar and the serif date (HSA-600): no part inside carries a class.
+    expect(header.className).toBe("card-head");
     expect(page.querySelector("li")!.className).toMatch(/\bband-/);
     const heading = within(header as HTMLElement).getByRole("heading", { level: 3 });
-    expect(heading.className).toContain("font-display");
+    expect(heading.className).toBe("");
+    expect(header.querySelectorAll("a[class], p[class], b[class]")).toHaveLength(0);
     expect(within(heading).getByRole("link").getAttribute("href")).toBe("/shows/invented-show");
     expect(within(heading).getByRole("link").textContent).toBe("1980-11-14, Invented Hall, Testville");
     expect(header.textContent).toContain("Invented Hall, Testville");
     const band = page.querySelector("[data-card-band]")!;
     expect(band.textContent).toBe("Invented Band");
-    expect(band.querySelector(".text-band-ink")?.textContent).toBe("Invented Band");
+    expect(band.querySelector("b")?.textContent).toBe("Invented Band");
   });
 
   it("names a studio session or an interview after the band, and a second show's time after the date", () => {
@@ -81,7 +83,7 @@ describe("TimelineCard header", () => {
   it("has the headphones mark, named for a screen reader, only when the show has a public recording", () => {
     const page = draw(card([set([song(1, "Alpha")])], { hasRecording: true }));
     const mark = within(page).getByRole("img", { name: "Has a recording" });
-    expect(mark.getAttribute("class")).toContain("text-band-ink");
+    expect(mark.getAttribute("class")).toBe("rec-mark");
     cleanup();
     expect(within(draw(card([set([song(1, "Alpha")])]))).queryByRole("img", { name: "Has a recording" })).toBeNull();
   });
@@ -125,7 +127,8 @@ describe("TimelineCard setlist", () => {
     ];
     const page = draw(card(sets));
     const notes = page.querySelector("[data-card-notes]")!;
-    expect(notes.className).toContain("border-t");
+    expect(notes.className).toBe("card-notes");
+    expect(notes.querySelectorAll("ol[class], li[class], a[class]")).toHaveLength(0);
     const cardNotes = [...notes.querySelectorAll("li")].map((item) => item.textContent);
     // The show page's own notes, drawn by the Complete view from the same sets.
     const complete = render(<SetlistView setlist={buildShowSetlist(sets)} />).container;
