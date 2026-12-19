@@ -143,3 +143,8 @@ export function showCountWords(total: number): string {
 export function shownOfWords(shown: number, total: number): string {
   return shown === total ? showCountWords(total) : `${shown} of ${showCountWords(total)}`;
 }
+
+/** The button at the foot of a phone's filter sheet (HSA-598): "Show 213 shows", or "No show matches". */
+export function sheetButtonWords(shown: number): string {
+  return shown === 0 ? "No show matches" : `Show ${showCountWords(shown)}`;
+}

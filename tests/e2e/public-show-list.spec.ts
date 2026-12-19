@@ -1,7 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { seedShowList } from "../support/public-show-list-seed";
-import { chooseBand, filterBar, openPill } from "../support/show-filters";
+import { chooseBand, closePanel, filterBar, openPill } from "../support/show-filters";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 // Other tests write shows too, so each test filters to its own invented place, names or year.
@@ -96,7 +96,7 @@ test.describe("public show lists", () => {
     await expect(page).toHaveURL(/kind=interviews/);
     await expect(row(2)).toHaveCount(0);
     await kinds.getByRole("checkbox", { name: /^Interviews/ }).uncheck();
-    await kinds.getByRole("button", { name: "Done" }).click();
+    await closePanel(kinds);
     // Bands: several at once.
     await chooseBand(page, "Guest Appearances");
     await chooseBand(page, "Ad Hoc");

@@ -56,14 +56,16 @@ export function PeriodPill({ period, children }: { period: PagePeriod; children:
  * The Years panel of a period page (HSA-594): the same bars and slider as the shows page, starting
  * at the page's year. The page lists only its period, so a span or another year is not a filter
  * here: the panel's button goes to the shows page with those years and the other pills' filters.
- * With the page's own year chosen, the button reads Done and only closes the panel.
+ * With the page's own year chosen, the button reads Done and only closes the panel. On a phone
+ * (`sheet`), it then reads the sheet's words; with other years, it goes to the shows page there too.
  */
-export function PeriodYears({ id, period, span, filter, onDone }: { id: string; period: PagePeriod; span: YearSpan; filter: BrowserFilter; onDone: () => void }) {
+export function PeriodYears({ id, period, span, filter, sheet, onDone }: { id: string; period: PagePeriod; span: YearSpan; filter: BrowserFilter; sheet: string | null; onDone: () => void }) {
   const [years, setYears] = useState({ from: period.year, to: period.year });
   const moved = years.from !== period.year || years.to !== period.year;
   const go = () => period.onYears(yearsChosen(years.from, years.to, span));
+  const goWords = `Show ${yearsWords(years)}`;
   return (
-    <PillPanel id={id} label="Years" onDone={moved ? go : onDone} doneLabel={moved ? `Show ${yearsWords(years)}` : "Done"}>
+    <PillPanel id={id} label="Years" onDone={moved ? go : onDone} doneLabel={moved ? goWords : "Done"} sheet={sheet !== null && moved ? goWords : sheet}>
       <YearsChooser bars={yearBars(period.every, { ...filter, years: null }, span)} span={span} from={years.from} to={years.to} onYears={(from, to) => setYears({ from, to })} />
     </PillPanel>
   );

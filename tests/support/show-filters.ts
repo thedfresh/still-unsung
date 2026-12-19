@@ -26,11 +26,19 @@ export async function openPill(page: Page, name: "Years" | "Band" | "Kind of sho
   return panel;
 }
 
+/**
+ * Close a pill's panel with its button: Done on a tablet or desktop, the sheet's "Show N shows" (or
+ * "No show matches") on a phone (HSA-598).
+ */
+export async function closePanel(panel: Locator): Promise<void> {
+  await panel.getByRole("button", { name: /^(Done|Show \d[\d,]* shows?|No show matches)$/ }).click();
+}
+
 /** Tick or untick a band in the Band panel, then close the panel. */
 export async function chooseBand(page: Page, label: string, on = true): Promise<void> {
   const panel = await openPill(page, "Band");
   const box = panel.getByRole("checkbox", { name: new RegExp(`^${label}`) });
   if (on) await box.check();
   else await box.uncheck();
-  await panel.getByRole("button", { name: "Done" }).click();
+  await closePanel(panel);
 }

@@ -113,4 +113,20 @@ describe("a year page's pill row (HSA-594)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(push).not.toHaveBeenCalled();
   });
+
+  it("on a phone, names the Years sheet's button by the shows, or by the years it goes to (HSA-598)", () => {
+    window.matchMedia = vi.fn((query: string) => ({ matches: true, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() }));
+    try {
+      const bar = page();
+      fireEvent.click(within(bar).getByRole("button", { name: /^1978/ }));
+      const sheet = screen.getByRole("dialog", { name: "Years" });
+      expect(within(sheet).getByRole("button", { name: "Show 3 shows" })).toBeTruthy();
+      fireEvent.change(within(sheet).getByLabelText("To year"), { target: { value: "1980" } });
+      fireEvent.click(within(sheet).getByRole("button", { name: "Show 1978–1980" }));
+      expect(push).toHaveBeenCalledWith("/shows?date=1978--1980");
+    } finally {
+      // @ts-expect-error jsdom has no matchMedia: put it back as it was.
+      delete window.matchMedia;
+    }
+  });
 });
