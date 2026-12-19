@@ -12,16 +12,17 @@ const PERSON_LINE = { select: { name: true, slug: true, ...ENTITY_FLAG } } as co
 /** The person of a lineup row: the line, the key, and the default instruments a member shows when no entry names any. */
 const LINEUP_PERSON = { select: { ...PERSON_LINE.select, key: true, defaultInstruments: INSTRUMENT_NAMES } } as const;
 
-/** Where the lineup entries of a show can sit: the band (its members), the show, its sets and segments. */
+/** Where the lineup entries of shows can sit: the band (its members), the show, its sets and segments. */
 export interface LineupScope {
-  /** The show's band and the bands of its sets. */
+  /** The shows' bands and the bands of their sets. */
   bandIds: number[];
-  showId: number;
+  /** One show for the show page; many for the show cards (HSA-585). */
+  showIds: number[];
   setIds: number[];
   segmentIds: number[];
 }
 
-/** The public lineup entries of the band, the show, its sets and its public segments, with public people only. */
+/** The public lineup entries of the bands, the shows, their sets and their public segments, with public people only. */
 export function loadLineup(db: PrismaClient, scope: LineupScope) {
   return db.lineupEntry.findMany({
     ...JOIN,
@@ -30,7 +31,7 @@ export function loadLineup(db: PrismaClient, scope: LineupScope) {
       person: visibleWhere("person"),
       OR: [
         ...(scope.bandIds.length === 0 ? [] : [{ bandId: { in: scope.bandIds } }]),
-        { showId: scope.showId },
+        { showId: { in: scope.showIds } },
         { setId: { in: scope.setIds } },
         { segmentId: { in: scope.segmentIds } },
       ],

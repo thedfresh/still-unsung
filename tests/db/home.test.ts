@@ -95,8 +95,9 @@ describe("Recently added", () => {
       await getPublicHome(today, counter.client);
       // Logged for the pull request: the queries of one homepage read, with no request cache.
       console.info(`homepage read: ${counter.count()} queries`);
-      // 21 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
-      expect(counter.count()).toBeLessThanOrEqual(24);
+      // 29 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
+      // Each card read has three reads for the show page's notes (HSA-585): the segments' notes, the lineup and the quotes.
+      expect(counter.count()).toBeLessThanOrEqual(32);
     } finally {
       await counter.client.$disconnect();
     }

@@ -206,9 +206,16 @@ export interface SegmentQuote {
 }
 
 /** The works each public segment of a show quotes, by segment ID, in the order they were added: one query. */
-export async function getPublicSegmentQuotes(sets: PublicSet[], db: PrismaClient = getPrisma()): Promise<Map<number, SegmentQuote[]>> {
+export function getPublicSegmentQuotes(sets: PublicSet[], db: PrismaClient = getPrisma()): Promise<Map<number, SegmentQuote[]>> {
   const ids = segmentIdsOf(sets);
-  if (ids.length === 0) return new Map();
+  return ids.length === 0 ? Promise.resolve(new Map()) : segmentQuotes(ids, db);
+}
+
+/**
+ * The works each of these public segments quotes, by segment ID: one query, for one show or the
+ * show cards (HSA-585). It queries for no IDs too, so a list of cards keeps one query count.
+ */
+export async function segmentQuotes(ids: number[], db: PrismaClient): Promise<Map<number, SegmentQuote[]>> {
   const out = new Map<number, SegmentQuote[]>();
   for (const row of await loadSegmentQuotes(db, ids)) {
     const work = row.to.work;

@@ -1,0 +1,140 @@
+import { cleanup, render, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicSet } from "@/lib/data/public/show-types";
+import { compactSetlist } from "@/lib/data/setlist";
+import { countSongs } from "@/lib/data/setlist/numbers";
+import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
+import { set, show, song } from "@/lib/shows/test-objects";
+import { SetlistView } from "./setlist-view";
+import { TimelineCard } from "./timeline-card";
+
+afterEach(cleanup);
+
+/** An invented card built as the card read builds it: the show page's own setlist and notes. */
+function card(sets: PublicSet[], over: Partial<PublicShowCard> = {}): PublicShowCard {
+  const base = show();
+  return {
+    id: 7,
+    slug: "invented-show",
+    date: base.date,
+    timeText: null,
+    placeName: "Invented Hall",
+    placeLine: [
+      { name: "Invented Hall", slug: null },
+      { name: "Testville", slug: null },
+    ],
+    placeSlug: null,
+    placeCertainty: "CONFIRMED",
+    billedAs: "Invented Billing",
+    band: { name: "Invented Band", slug: "invented-band", isHunterBand: true },
+    statusWords: null,
+    statusDoubt: null,
+    kind: null,
+    counted: true,
+    setlist: compactSetlist(sets),
+    lines: buildShowSetlist(sets),
+    listed: hasSetlist(sets),
+    hasRecording: false,
+    count: countSongs(sets),
+    noteLead: "Invented first note",
+    incompleteReasons: [],
+    bill: { openedFor: ["Invented Headliner"], with: [] },
+    ...over,
+  };
+}
+
+const draw = (one: PublicShowCard) => render(<ol>{<TimelineCard card={one} />}</ol>).container;
+
+// HSA-585: a card in a list of shows is a slim show page header and the Complete view's setlist.
+describe("TimelineCard header", () => {
+  it("draws the band's tint and bar, the date as the serif link, the place, and the band at the right", () => {
+    const page = draw(card([set([song(1, "Alpha")])]));
+    const header = page.querySelector("[data-card-header]")!;
+    for (const name of ["bg-band-bg", "border-t-4", "border-band-bar"]) expect(header.classList).toContain(name);
+    expect(page.querySelector("li")!.className).toMatch(/\bband-/);
+    const heading = within(header as HTMLElement).getByRole("heading", { level: 3 });
+    expect(heading.className).toContain("font-display");
+    expect(within(heading).getByRole("link").getAttribute("href")).toBe("/shows/invented-show");
+    expect(within(heading).getByRole("link").textContent).toBe("1980-11-14, Invented Hall, Testville");
+    expect(header.textContent).toContain("Invented Hall, Testville");
+    const band = page.querySelector("[data-card-band]")!;
+    expect(band.textContent).toBe("Invented Band");
+    expect(band.querySelector(".text-band-ink")?.textContent).toBe("Invented Band");
+  });
+
+  it("names a studio session or an interview after the band, and a second show's time after the date", () => {
+    expect(draw(card([], { kind: "Studio Session" })).querySelector("[data-card-band]")?.textContent).toBe("Invented Band · Studio session");
+    cleanup();
+    expect(draw(card([], { kind: "Interview" })).querySelector("[data-card-band]")?.textContent).toBe("Invented Band · Interview");
+    cleanup();
+    expect(draw(card([], { timeText: "Late" })).querySelector("h3 a")?.textContent).toContain("1980-11-14 · Late show");
+  });
+
+  it("says (not certain) after a doubtful date", () => {
+    const doubtful = card([], { date: { ...show().date, dateCertainty: "POSSIBLE" } });
+    expect(draw(doubtful).querySelector("h3")?.textContent).toContain("(not certain)");
+    cleanup();
+    expect(draw(card([])).querySelector("h3")?.textContent).not.toContain("(not certain)");
+  });
+
+  it("has the headphones mark, named for a screen reader, only when the show has a public recording", () => {
+    const page = draw(card([set([song(1, "Alpha")])], { hasRecording: true }));
+    const mark = within(page).getByRole("img", { name: "Has a recording" });
+    expect(mark.getAttribute("class")).toContain("text-band-ink");
+    cleanup();
+    expect(within(draw(card([set([song(1, "Alpha")])]))).queryByRole("img", { name: "Has a recording" })).toBeNull();
+  });
+});
+
+describe("TimelineCard setlist", () => {
+  it("puts each set on its own line, with the bold set name, a gold segue and a gold tape cut", () => {
+    const page = draw(
+      card([
+        set([song(1, "Alpha", { joinsNext: true, workSlug: "alpha" }), song(2, "Beta", { cutAtEnd: true })], { label: "Set 1" }),
+        set([song(3, "Gamma")], { label: "Encore" }),
+      ]),
+    );
+    const lines = [...page.querySelectorAll("[data-set-line]")];
+    expect(lines).toHaveLength(2);
+    expect(lines[0].querySelector(".font-semibold")?.textContent).toBe("Set 1:");
+    expect(lines[1].querySelector(".font-semibold")?.textContent).toBe("Encore:");
+    expect(lines[0].querySelector('a[href="/songs/alpha"]')?.className).not.toContain("font-medium");
+    const segue = [...lines[0].querySelectorAll(".text-gold-darker")].find((mark) => mark.textContent === ">");
+    expect(segue).toBeTruthy();
+    expect(lines[0].querySelector("[data-tape-cut]")?.className).toContain("text-gold-darker");
+  });
+
+  it("numbers the notes as the show page's Complete view does, then the incomplete reason with no number", () => {
+    const sets = [
+      set([song(1, "Alpha", { extent: "PARTIAL" }), song(2, "Beta", { counting: "fragment" }), song(3, "Gamma")], { label: "Set 1", incompleteReason: "Inferred from the tape" }),
+      set([song(4, "Delta", { extent: "PARTIAL" })], { label: "Set 2" }),
+    ];
+    const page = draw(card(sets));
+    const notes = page.querySelector("[data-card-notes]")!;
+    expect(notes.className).toContain("border-t");
+    const cardNotes = [...notes.querySelectorAll("li")].map((item) => item.textContent);
+    // The show page's own notes, drawn by the Complete view from the same sets.
+    const complete = render(<SetlistView setlist={buildShowSetlist(sets)} />).container;
+    const pageNotes = [...complete.querySelectorAll("[data-setlist-notes] li")].map((item) => item.textContent);
+    expect(cardNotes).toEqual(pageNotes);
+    expect(cardNotes.length).toBeGreaterThan(1);
+    const marks = (root: Element) => [...root.querySelectorAll("sup")].map((sup) => sup.textContent);
+    expect(marks(page)).toEqual(marks(complete));
+    expect(notes.lastElementChild?.tagName).toBe("P");
+    expect(notes.lastElementChild?.textContent).toBe("Setlist incomplete: inferred from the tape");
+    expect(page.querySelectorAll("[id^=setlist-note-], [id^=segment-], #song-notes")).toHaveLength(0);
+  });
+
+  it("says one grey line for a show with no setlist", () => {
+    const page = draw(card([]));
+    expect(page.textContent).toContain("No setlist is known for this show.");
+    expect(page.querySelector("[data-set-line]")).toBeNull();
+  });
+
+  it("has no first note, no bill line, no billing name and no chips", () => {
+    const page = draw(card([set([song(1, "Alpha")], { incompleteReason: "Reported" })]));
+    for (const gone of ["Invented first note", "Invented Headliner", "Invented Billing", "Incomplete"]) expect(page.textContent).not.toContain(gone);
+    expect(page.querySelector(".rounded-pill")).toBeNull();
+  });
+});

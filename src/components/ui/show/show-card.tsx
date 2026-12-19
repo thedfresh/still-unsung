@@ -7,6 +7,7 @@ import { NO_SETLIST, countWords, placeLineText, publicDateMark } from "@/lib/dat
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { cardGroups } from "./card-groups";
 import { CardSections } from "./card-sections";
+import { TimelineCard } from "./timeline-card";
 import { LINK, SMALL_LINK } from "@/components/ui/styles";
 import { VenueLine } from "@/components/ui/list/venue-line";
 
@@ -109,7 +110,10 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
   );
 }
 
-/** Cards under a heading for each year, or each month. The heading links to that period's page. */
+/**
+ * Cards under a heading for each year, or each month: the filtered show list. The heading links to
+ * that period's page. Each show is the list's card (`TimelineCard`, HSA-585), as on the shows index.
+ */
 export function ShowCards({ cards, groupBy }: { cards: PublicShowCard[]; groupBy: "year" | "month" }) {
   return (
     <div className="flex flex-col gap-4">
@@ -118,7 +122,8 @@ export function ShowCards({ cards, groupBy }: { cards: PublicShowCard[]; groupBy
         headingClass="border-b-2 border-band-border pb-1 text-section font-semibold text-band-ink"
         linkClass={LINK}
         linkNote="open the page of this period"
-        card={(card) => <ShowCard key={card.id} card={card} />}
+        listClass="mt-3 flex flex-col gap-3"
+        card={(card) => <TimelineCard key={card.id} card={card} />}
       />
     </div>
   );

@@ -12,7 +12,8 @@ import { SET_LINE } from "./show-queries";
 
 /**
  * What a show card needs from a show, in one query (HSA-385): the show line, the band, the public
- * bill and the show's first public note. Public fields only; never `legacyData`.
+ * bill, the show's first public note and whether it has a public recording. Public fields only;
+ * never `legacyData`.
  */
 export function loadCardShows(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
@@ -27,8 +28,10 @@ export function loadCardShows(db: PrismaClient, ids: number[]) {
       status: true,
       statusCertainty: true,
       showType: { select: { name: true } },
-      band: { select: { name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
+      band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       bill: SHOW_BILL_SELECT,
+      // One public recording, if any: the card's headphones mark (HSA-585).
+      recordings: { where: visibleWhere("recording"), take: 1, select: { id: true } },
       // The first public note of the show itself, in the order the notes were attached.
       entity: { select: { notes: { where: { note: PUBLIC_NOTE }, orderBy: { id: "asc" }, take: 1, select: { note: { select: { body: true } } } } } },
     },

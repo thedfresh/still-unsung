@@ -2,6 +2,7 @@ import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { ShowBill } from "@/lib/bills/lines";
 import type { CompactSetlist } from "@/lib/data/setlist/compact";
 import type { SongCount } from "@/lib/data/setlist/numbers";
+import type { ShowSetlist } from "@/lib/shows/setlist";
 import type { PublicCertainty, PublicDateParts, PublicShow } from "./show-types";
 
 /**
@@ -32,6 +33,12 @@ export interface PublicShowCard {
   /** False at a show whose type does not count (item 189): its setlist line is marked as not counted, and `count` is empty. */
   counted: boolean;
   setlist: CompactSetlist;
+  /** The show page's Complete view setlist with its numbered notes (`buildShowSetlist`, HSA-585): the card draws the show page's own lines. */
+  lines: ShowSetlist;
+  /** The show has a setlist (`hasSetlist`): else the card says "No setlist is known for this show." */
+  listed: boolean;
+  /** The show has a public recording: the card's headphones mark (HSA-585). */
+  hasRecording: boolean;
   /** The show's count of songs and fragments, by the counting rules (`countSongs`). */
   count: SongCount;
   /** The first line of the show's first public note, as plain words, cut short (`noteLead`). Null with no public note. */
