@@ -21,6 +21,8 @@ const db = getPrisma();
  * show page's notes (HSA-585: the segments' notes, the lineup and the quotes). A band of 100 shows
  * or more takes the batched segment read: two more. 23 since the notes and quotes start from the
  * segments' IDs alone, one small query, so they need not wait for the full segment rows (HSA-600).
+ * Still 23 with the timeline cards (HSA-601): eleven plain queries with the place tree, for any
+ * number of shows, with no batched read.
  */
 const BAND_PAGE_QUERIES = 23;
 

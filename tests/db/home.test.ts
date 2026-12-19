@@ -95,10 +95,9 @@ describe("Recently added", () => {
       await getPublicHome(today, counter.client);
       // Logged for the pull request: the queries of one homepage read, with no request cache.
       console.info(`homepage read: ${counter.count()} queries`);
-      // 29 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
-      // Each card read has three reads for the show page's notes (HSA-585): the segments' notes, the lineup and the quotes.
+      // 40 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
+      // Each card read is the timeline cards' eleven queries, with the place tree (HSA-601); with no recently added show, 30.
       // The pill row's show facts (HSA-595) add a fixed set: the show index, bands and flags, which a request shares through its cache.
-      // Each card read has one query for its segments' IDs, so the notes and quotes start early (HSA-600): two card reads, two more.
       expect(counter.count()).toBeLessThanOrEqual(40);
     } finally {
       await counter.client.$disconnect();

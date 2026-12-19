@@ -298,11 +298,21 @@ export function hasSetlist(sets: PublicSet[]): boolean {
   return sets.some((set) => set.segments.length > 0);
 }
 
+/** What `buildShowSetlist` may leave out. A show card draws no stage talk (`stageTalk: false`, HSA-601). */
+export interface SetlistOptions {
+  stageTalk?: boolean;
+}
+
 /** The setlist of the Complete view and its stage talk, in show order. */
-export function buildShowSetlist(sets: PublicSet[], talkWords: Map<number, string> = new Map(), quotes: ReadonlyMap<number, readonly SegmentQuote[]> = new Map()): ShowSetlist {
+export function buildShowSetlist(
+  sets: PublicSet[],
+  talkWords: Map<number, string> = new Map(),
+  quotes: ReadonlyMap<number, readonly SegmentQuote[]> = new Map(),
+  options: SetlistOptions = {},
+): ShowSetlist {
   const talk: StageTalkEntry[] = [];
   const out = sets.map((set): SetlistSet => {
-    addTalk(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) });
+    if (options.stageTalk !== false) addTalk(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) });
     return {
       id: set.id,
       label: set.label,

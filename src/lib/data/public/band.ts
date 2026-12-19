@@ -27,7 +27,8 @@ import { loadWorkLinks } from "./work-queries";
 import { isShown } from "@/lib/data/visibility";
 import { allBandBillLines, billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
-import { allCards, endShowIds } from "./cards";
+import { getTimelineCards } from "@/lib/data/cards";
+import { endShowIds } from "./cards";
 
 /**
  * The band list (A5.1): every public band with a counted show, with its members, in two groups.
@@ -85,7 +86,7 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
   // The page lists every listed show (item 189); its total, first and last count only the counted ones.
   const order = listed.filter((row) => row.counted);
   const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
-  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), allCards(listed.map((row) => row.showId), db)]);
+  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(listed.map((row) => row.showId), db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   return {

@@ -1,5 +1,5 @@
 import { isoDateText } from "@/lib/data/wording";
-import type { PublicShowCard } from "./card-types";
+import type { PublicTimelineCard } from "./card-types";
 
 /**
  * The "For example:" searches under the homepage's search box, from shows the page already
@@ -7,8 +7,8 @@ import type { PublicShowCard } from "./card-types";
  * that order. Pass the shows in the order to prefer. Nothing is invented: with no shows it
  * returns nothing, and a repeated text shows once.
  */
-export function homeSearchExamples(cards: readonly PublicShowCard[]): string[] {
-  const first = (pick: (card: PublicShowCard) => string | null | undefined) => {
+export function homeSearchExamples(cards: readonly PublicTimelineCard[]): string[] {
+  const first = (pick: (card: PublicTimelineCard) => string | null | undefined) => {
     for (const card of cards) {
       const text = pick(card)?.trim();
       if (text) return text;
@@ -17,7 +17,8 @@ export function homeSearchExamples(cards: readonly PublicShowCard[]): string[] {
   };
   const found = [
     first((card) => isoDateText(card.date)),
-    first((card) => card.setlist.sets.flatMap((set) => set.songs).at(0)?.title),
+    // A song with a page: never "Title not public" or a talk.
+    first((card) => card.lines.sets.flatMap((set) => set.line.flatMap((entry) => entry.titles)).find((title) => title.href !== null)?.title),
     first((card) => card.placeName),
     first((card) => card.band?.name),
   ];

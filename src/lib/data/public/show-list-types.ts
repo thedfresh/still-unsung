@@ -1,5 +1,5 @@
 import type { ShowFlags } from "@/lib/shows/show-filters";
-import type { PublicShowCard } from "./card-types";
+import type { PublicTimelineCard } from "./card-types";
 
 /** A record that a text filter matched, named and linked on the list. */
 export interface ShowListMatch {
@@ -27,7 +27,7 @@ export interface PublicShowIndex {
   /** The counted shows with a year: what the bars in `years` add up to. `total` also counts undated shows. */
   datedTotal: number;
   /** Every counted show under the chosen groups, in date order: no paging. */
-  cards: PublicShowCard[];
+  cards: PublicTimelineCard[];
   chips: BandChip[];
   /** All counted shows, under every group. */
   allBands: number;
@@ -36,8 +36,8 @@ export interface PublicShowIndex {
 export interface PublicShowList {
   /** The shows that pass every filter. */
   total: number;
-  /** Every show that passes, as a card, in show order. */
-  cards: PublicShowCard[];
+  /** The shows that pass, as cards, in show order: every one, or the first `cards` of the options. */
+  cards: PublicTimelineCard[];
   /** Every year with its count of shows under the band choice, whatever the date filter: the year strip. */
   years: { year: number; count: number }[];
   /** The first and last year of every listed show, before any filter: the ends of the Years panel. */
@@ -77,7 +77,7 @@ export interface ShowRow {
 /** A year, month or day page (HSA-594): its shows as cards, with what the pill row compares. */
 export interface PeriodShowList {
   /** The period's shows, in show order. */
-  cards: PublicShowCard[];
+  cards: PublicTimelineCard[];
   /** The facts of the period's shows, for the pill row's filters and count. */
   flags: ShowFlags[];
   /** The facts of every listed show: the Years panel's bars. */

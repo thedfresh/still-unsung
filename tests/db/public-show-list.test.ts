@@ -5,6 +5,7 @@ import { bandCounts, NO_BROWSER_FILTER, shownIds, withBrowserFilter, yearCounts,
 import { filterShows } from "@/lib/data/shows/public-list";
 import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
+import { getShowCards } from "@/lib/data/public/cards";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countedShowIds } from "@/lib/data/counting";
@@ -28,6 +29,8 @@ beforeEach(async () => {
 
 const list = (query: Partial<ShowListQuery> = {}) => listPublicShows({ ...PLAIN_SHOW_LIST, ...query }, db);
 const slugsOf = async (query: Partial<ShowListQuery> = {}) => (await list(query)).cards.map((card) => card.slug);
+/** The list's shows as full cards (`getShowCards`): the compact setlist and the count are not on a timeline card. */
+const fullCards = (cards: readonly { id: number }[]) => getShowCards(cards.map((card) => card.id), db);
 const shows = (...numbers: (1 | 2 | 3 | 4 | 5 | 6 | 7)[]) => numbers.map((n) => fixture.shows[n]);
 
 /**
@@ -56,7 +59,7 @@ describe("the show list", () => {
   });
 
   it("gives each show its compact setlist: once per run, fragments apart, private titles hidden", async () => {
-    const card = (await list()).cards.find((one) => one.slug === fixture.shows[2]);
+    const card = (await fullCards((await list()).cards)).find((one) => one.slug === fixture.shows[2]);
     expect(card?.placeName).toBe(fixture.names.hall);
     expect(card?.placeSlug).toBe(fixture.slugs.hall);
     expect(card?.band).toEqual({ name: fixture.names.bandA, slug: fixture.slugs.bandA, isHunterBand: true });
@@ -219,7 +222,8 @@ describe("the show list", () => {
     expect(kindOf("1977-interview-test")).toBe("Interview");
     expect(kindOf(fixture.shows[2])).toBeNull();
     // The card of a show that does not count lists its song, with no count (HSA-522).
-    const cardOf = (slug: string) => result.cards.find((card) => card.slug === slug)!;
+    const full = await fullCards(result.cards);
+    const cardOf = (slug: string) => full.find((card) => card.slug === slug)!;
     for (const slug of ["1977-studio-session-test", "1977-interview-test"]) {
       expect(cardOf(slug).counted).toBe(false);
       expect(cardOf(slug).setlist.sets.flatMap((set) => set.songs.map((song) => song.title))).toEqual([fixture.names.alpha]);

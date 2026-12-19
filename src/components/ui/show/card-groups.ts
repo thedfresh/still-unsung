@@ -1,4 +1,4 @@
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { monthPeriod, periodPath, yearPeriod } from "@/lib/shows/period";
 import { dateWords } from "@/lib/data/wording";
 
@@ -8,7 +8,7 @@ export interface CardGroup {
   title: string;
   /** The page of that period; null when it has none. */
   href: string | null;
-  cards: PublicShowCard[];
+  cards: PublicTimelineCard[];
 }
 
 /**
@@ -17,7 +17,7 @@ export interface CardGroup {
  * `groupBy` "month", the year-only shows of a year form a group of their own, `yearOnlyTitle`.
  * The `band` groups chosen go into each heading's link as `?band=`, so the page of the period keeps the view (HSA-424).
  */
-export function cardGroups(cards: readonly PublicShowCard[], groupBy: "year" | "month", yearOnlyTitle?: string, band: readonly string[] = []): CardGroup[] {
+export function cardGroups(cards: readonly PublicTimelineCard[], groupBy: "year" | "month", yearOnlyTitle?: string, band: readonly string[] = []): CardGroup[] {
   const search = band.map((group) => `band=${encodeURIComponent(group)}`).join("&");
   const groups: CardGroup[] = [];
   for (const card of cards) {

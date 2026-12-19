@@ -10,7 +10,8 @@ import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type S
 import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
 import { showIndex } from "@/lib/data/order";
 import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow } from "@/lib/data/shows/public-list-find";
-import { allCards, getShowCards, getShowLines } from "./cards";
+import { getTimelineCards } from "@/lib/data/cards";
+import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
 import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, PeriodShowList, ShowRow } from "./show-list-types";
@@ -93,7 +94,7 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
     years,
     total: shows.length,
     datedTotal: years.reduce((sum, one) => sum + one.count, 0),
-    cards: options.cards ? await getShowCards(shows.map((show) => show.id), db, { batched: true }) : [],
+    cards: options.cards ? await getTimelineCards(shows.map((show) => show.id), db) : [],
     chips: bandChips(countByGroup(beforeBands, bands), query.band),
     allBands: beforeBands.length,
   };
@@ -103,14 +104,15 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
  * The show list (A2.1 to A2.6): the shows that pass every filter, in date order, every one as a
  * card with no pages (HSA-557), and the band chips with their counts. The filter runs in memory on the show index
  * (`src/lib/data/shows/public-list.ts`); a fixed number of queries, whatever the number of shows.
+ * The cards are timeline cards (`getTimelineCards`). With `options.cards`, only that many load.
  */
-export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
+export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma(), options: { cards?: number } = {}): Promise<PublicShowList> {
   const { filter, matches, unmatched } = await resolve(query, db);
   const { shows, beforeBands, years, span, bands } = await filterShows(db, filter);
   const chipList = bandChips(countByGroup(beforeBands, bands), query.band);
   return {
     total: shows.length,
-    cards: await allCards(shows.map((row) => row.id), db),
+    cards: await getTimelineCards(shows.slice(0, options.cards ?? shows.length).map((row) => row.id), db),
     years,
     span,
     chips: chipList,
@@ -121,13 +123,13 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
 }
 
 /**
- * A year, month or day page (HSA-594): the period's shows as full cards, in the show order, with
+ * A year, month or day page (HSA-594): the period's shows as timeline cards, in the show order, with
  * the facts the pill row compares (`flagsOfShows`). The Years panel counts every listed show, so
  * their facts come too (`every`), with every year that has shows, for the year pill's ‹ ›.
  */
 export async function listPeriodShows(period: Period, db: PrismaClient = getPrisma()): Promise<PeriodShowList> {
   const { shows, listed, years, span, bands } = await filterShows(db, { all: false, date: { from: period.from, to: period.to }, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
-  const [every, cards] = await Promise.all([flagsOfShows(db, listed, bands), allCards(shows.map((row) => row.id), db)]);
+  const [every, cards] = await Promise.all([flagsOfShows(db, listed, bands), getTimelineCards(shows.map((row) => row.id), db)]);
   const inPeriod = new Set(shows.map((row) => row.id));
   return { cards, flags: every.filter((one) => inPeriod.has(one.id)), every, span, years: years.map((one) => one.year) };
 }

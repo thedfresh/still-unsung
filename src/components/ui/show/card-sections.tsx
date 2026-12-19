@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import type { CardGroup } from "./card-groups";
 
 /**
@@ -22,7 +22,7 @@ export function CardSections({
   linkClass: string;
   linkNote: string;
   listClass?: string;
-  card: (card: PublicShowCard) => ReactNode;
+  card: (card: PublicTimelineCard) => ReactNode;
 }) {
   return groups.map((group) => (
     <section key={group.key} data-card-group={group.key} aria-labelledby={`shows-${group.key}`} className={sectionClass}>

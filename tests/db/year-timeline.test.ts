@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getTimelineCards } from "@/lib/data/cards";
 import { getShowCards } from "@/lib/data/public/cards";
 import { listPublicShows } from "@/lib/data/public/show-list";
 import { getPrisma } from "@/lib/db";
@@ -20,6 +21,8 @@ let facts: TimelineFacts;
 const SHOWS = [1, 2, 3, 4, 5] as const;
 
 const yearCards = async () => (await listPublicShows({ ...PLAIN_SHOW_LIST, date: "1981" }, db)).cards;
+/** The same shows as full cards (`getShowCards`): the bill, the note lead and the count are not on a timeline card. */
+const fullCards = async () => getShowCards((await yearCards()).map((card) => card.id), db);
 
 beforeAll(async () => {
   await resetDatabase(db);
@@ -45,7 +48,7 @@ describe("the year list's cards", () => {
   });
 
   it("gives a shared bill: the act Hunter opened for, then the others; never a private act", async () => {
-    const cards = await yearCards();
+    const cards = await fullCards();
     const three = cards.find((card) => card.slug === fixture.shows[3]);
     expect(three?.bill).toEqual({ openedFor: [facts.headliner], with: [facts.partner] });
     expect(cards.filter((card) => card !== three).every((card) => card.bill === null)).toBe(true);
@@ -53,7 +56,8 @@ describe("the year list's cards", () => {
   });
 
   it("gives the incomplete reason, the first line of the public note, cut short, and the count", async () => {
-    const cards = await yearCards();
+    const cards = await fullCards();
+    expect(JSON.stringify(await yearCards())).not.toContain(facts.secretNote);
     const two = cards.find((card) => card.slug === fixture.shows[2]);
     expect(two?.incompleteReasons).toEqual([facts.reason]);
     expect(two?.noteLead?.startsWith("First line of the show note with a song in it, and more words")).toBe(true);
@@ -79,6 +83,13 @@ describe("the year list's cards", () => {
       expect(counter.count()).toBe(one);
       // The shows, with their bill and first note, are one query.
       expect(counter.queries().filter((sql) => sql.includes('FROM "public"."shows"') && sql.includes("bill_entries"))).toHaveLength(1);
+      // The timeline cards (HSA-601): eleven queries, with the place tree, for one show or five.
+      counter.reset();
+      await getTimelineCards(ids.slice(1, 2), counter.client);
+      expect(counter.count()).toBe(11);
+      counter.reset();
+      await getTimelineCards(ids, counter.client);
+      expect(counter.count()).toBe(11);
     } finally {
       await counter.client.$disconnect();
     }
