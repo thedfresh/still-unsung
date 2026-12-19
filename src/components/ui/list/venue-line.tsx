@@ -18,6 +18,7 @@ export function VenueLine({
   currentSlug,
   quietDoubt = false,
   quietLinks = false,
+  plainLinks = false,
 }: {
   line: readonly PlaceLinePart[];
   certainty?: string | null;
@@ -29,6 +30,8 @@ export function VenueLine({
   quietDoubt?: boolean;
   /** Links in the text colour with a faint underline, not gold (the show page's header, HSA-572). */
   quietLinks?: boolean;
+  /** Plain `<a>` links, not `Link`: a show card in a list of hundreds (HSA-590). */
+  plainLinks?: boolean;
 }) {
   if (line.length === 0) return null;
   const note = <UncertainMark doubt={publicCertaintyWords(certainty)} quiet={quietDoubt} />;
@@ -40,9 +43,15 @@ export function VenueLine({
           <Fragment key={`${index}-${part.name}`}>
             {index > 0 && ", "}
             {card.href && part.slug !== currentSlug ? (
-              <Link href={card.href} className={quietLinks ? QUIET_LINK : SMALL_LINK}>
-                {card.label}
-              </Link>
+              plainLinks ? (
+                <a href={card.href} className={quietLinks ? QUIET_LINK : SMALL_LINK}>
+                  {card.label}
+                </a>
+              ) : (
+                <Link href={card.href} className={quietLinks ? QUIET_LINK : SMALL_LINK}>
+                  {card.label}
+                </Link>
+              )
             ) : (
               card.label
             )}

@@ -254,3 +254,28 @@ body {
   outline: 2px solid var(--color-gold-darker);
   outline-offset: 2px;
 }
+
+/*
+ * A show card's links and marks (HSA-590): one short class each, not a chain of utilities. A list
+ * of shows draws hundreds of cards and thousands of links, and every class is sent twice (in the
+ * page and in React's copy of it).
+ */
+@utility card-link {
+  text-underline-offset: 3px;
+  &:hover,
+  &:focus-visible {
+    text-decoration-line: underline;
+  }
+}
+
+@utility card-segue {
+  padding-inline: 0.125rem;
+  font-weight: 600;
+  color: var(--color-gold-darker);
+}
+
+/* A card off screen skips layout and paint until it nears the view; its text is still found by find-in-page. */
+@utility card-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 9rem;
+}

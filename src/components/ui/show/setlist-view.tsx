@@ -2,6 +2,7 @@ import { runs } from "@/lib/data/setlist";
 import { HUNTER_SAT_OUT_NOTE, SONG_NOTES_TITLE, TAPE_CUT_MARK, TAPE_CUT_MEANING, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
 import { lineupText, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
 import Link from "next/link";
+import { Fragment } from "react";
 import { noteParts, type LineEntry, type LineNote, type LineTitle } from "@/lib/shows/setlist-line";
 import { TITLE_LINK } from "@/components/ui/styles";
 import { PublicText } from "@/components/ui/public-text";
@@ -16,12 +17,12 @@ import { SongTitle } from "./song-title";
 export type SetlistLook = "page" | "card";
 
 /** What follows an item: a segue mark, or a comma, or nothing after the last item. */
-function Separator({ joins, last }: { joins: boolean; last: boolean }) {
+function Separator({ joins, last, look }: { joins: boolean; last: boolean; look: SetlistLook }) {
   if (last) return null;
   return joins ? (
     <>
       {" "}
-      <span aria-hidden="true" className="px-0.5 font-semibold text-gold-darker">
+      <span aria-hidden="true" className={look === "card" ? "card-segue" : "px-0.5 font-semibold text-gold-darker"}>
         &gt;
       </span>
       <span className="sr-only"> runs into </span>{" "}
@@ -47,8 +48,8 @@ function Marks({ marks }: { marks: number[] }) {
 }
 
 /** One title of a piece. The line holds titles only: the tune and a doubt are numbered notes (HSA-569). */
-function Title({ title }: { title: LineTitle }) {
-  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain />;
+function Title({ title, look }: { title: LineTitle; look: SetlistLook }) {
+  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain card={look === "card"} />;
 }
 
 /** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569); gold on a card (HSA-585). A screen reader hears what it means. */
@@ -70,19 +71,26 @@ function TapeCut({ at, look }: { at: "before" | "after"; look: SetlistLook }) {
  * inside a set he sat out, the set's lineup line says so once.
  */
 function Entry({ entry, last, setSaid, look }: { entry: LineEntry; last: boolean; setSaid: boolean; look: SetlistLook }) {
-  return (
-    <span id={look === "page" ? `segment-${entry.id}` : undefined} className={entry.satOut ? "text-muted" : undefined} data-sat-out={entry.satOut || undefined}>
+  const body = (
+    <>
       {entry.cutBefore && <TapeCut at="before" look={look} />}
       {entry.titles.map((title, i) => (
-        <span key={title.id}>
+        <Fragment key={title.id}>
           {i > 0 && " / "}
-          <Title title={title} />
-        </span>
+          <Title title={title} look={look} />
+        </Fragment>
       ))}
       <Marks marks={entry.marks} />
       {entry.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
       {entry.cutAfter && <TapeCut at="after" look={look} />}
-      <Separator joins={entry.joinsNext} last={last} />
+      <Separator joins={entry.joinsNext} last={last} look={look} />
+    </>
+  );
+  // A card's piece needs no wrapper of its own unless Hunter sat it out (HSA-590): it has no anchor.
+  if (look === "card" && !entry.satOut) return body;
+  return (
+    <span id={look === "page" ? `segment-${entry.id}` : undefined} className={entry.satOut ? "text-muted" : undefined} data-sat-out={entry.satOut || undefined}>
+      {body}
     </span>
   );
 }
@@ -166,7 +174,7 @@ function SetRow({ set }: { set: SetlistSet }) {
 }
 
 /** One numbered note: a song's own note is Markdown; a plain note links the works it names (HSA-574). */
-function NoteText({ note }: { note: LineNote }) {
+function NoteText({ note, look = "page" }: { note: LineNote; look?: SetlistLook }) {
   if (note.markdown) {
     return (
       <div className="min-w-0">
@@ -179,6 +187,11 @@ function NoteText({ note }: { note: LineNote }) {
       {noteParts(note).map((part, at) =>
         typeof part === "string" ? (
           part
+        ) : look === "card" ? (
+          // A card's note link is a plain `<a>`, as its titles are (HSA-590).
+          <a key={at} href={part.href} className="card-link font-medium text-ink">
+            {part.title}
+          </a>
         ) : (
           <Link key={at} href={part.href} className={TITLE_LINK}>
             {part.title}
@@ -202,7 +215,7 @@ export function NoteList({ notes, look = "page" }: { notes: LineNote[]; look?: S
       {notes.map((note, i) => (
         <li key={i} id={card ? undefined : `setlist-note-${i + 1}`} className={card ? "grid grid-cols-[1.25rem_1fr]" : "grid grid-cols-[1.5rem_1fr]"}>
           <span className={`pt-px font-bold text-gold-darker ${card ? "" : "text-small"}`.trim()}>{i + 1}</span>
-          <NoteText note={note} />
+          <NoteText note={note} look={look} />
         </li>
       ))}
     </ol>
