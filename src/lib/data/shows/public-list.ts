@@ -3,6 +3,8 @@ import { groupsOfBands, type BandGroup } from "@/lib/band-group";
 import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { publicPlacesInside, tree } from "@/lib/data/places";
+import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
+import { showTypeKind, type ShowTypeKind } from "@/lib/data/wording/shows";
 import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-range";
 import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicBands, type PublicBand } from "./public-list-find";
@@ -34,6 +36,40 @@ export interface ShowListFilter {
   who: { bandIds: number[]; personIds: number[] } | null;
   /** Shows of any band in these groups (a show with no public band is Ad Hoc). */
   bands: BandGroup[] | null;
+  /** Leave out the shows whose type is a studio session or an interview (`showTypeKind`; HSA-584). Unset: keep them. */
+  leaveOut?: { studio: boolean; interviews: boolean };
+  /** Only the shows with at least one public recording. */
+  withRecording?: boolean;
+  /** Only the shows with a known setlist: a public segment in a public set (`hasSetlist`). */
+  withSetlist?: boolean;
+}
+
+/** The IDs of the visible shows whose type is one of these kinds (`showTypeKind`). Two queries. */
+async function showsOfTypeKinds(db: PrismaClient, kinds: readonly ShowTypeKind[]): Promise<Set<number>> {
+  if (kinds.length === 0) return new Set();
+  const types = (await db.showType.findMany({ select: { id: true, name: true } })).filter((type) => kinds.includes(showTypeKind(type.name)));
+  if (types.length === 0) return new Set();
+  const rows = await db.show.findMany({ where: allOf(visibleWhere("show"), { showTypeId: { in: types.map((type) => type.id) } }), select: { id: true } });
+  return new Set(rows.map((row) => row.id));
+}
+
+/** The IDs of the shows with at least one public recording. One query. */
+async function showsWithRecording(db: PrismaClient): Promise<Set<number>> {
+  const rows = await db.recording.findMany({ where: visibleWhere("recording"), distinct: ["showId"], select: { showId: true } });
+  return new Set(rows.map((row) => row.showId));
+}
+
+/**
+ * The IDs of the shows with a known setlist: a public set holds a public segment. It is the rule
+ * of `hasSetlist` (`src/lib/shows/setlist.ts`), as one query. One query.
+ */
+async function showsWithSetlist(db: PrismaClient): Promise<Set<number>> {
+  const rows = await db.set.findMany({
+    where: allOf(visibleWhere("set"), { segments: { some: visibleWithin("segment", "set") } }),
+    distinct: ["showId"],
+    select: { showId: true },
+  });
+  return new Set(rows.map((row) => row.showId));
 }
 
 export interface ShowListResult {
@@ -47,6 +83,15 @@ export interface ShowListResult {
   bandsOfShow: Map<number, Set<number>>;
   /** The public bands by ID. */
   bands: Map<number, PublicBand>;
+  /** The first and last year of every show the list may hold, before any filter: the Years panel's ends. Null with no dated show. */
+  span: { first: number; last: number } | null;
+}
+
+/** The first and last year among the shows (`countByYear` puts the years in order), or null when none has a year. */
+function yearSpanOf(shows: readonly IndexedShow[]): { first: number; last: number } | null {
+  const years = countByYear(shows);
+  const [first, last] = [years[0], years.at(-1)];
+  return first && last ? { first: first.year, last: last.year } : null;
 }
 
 /** The IDs of the shows of these people, by the lineup rules of their pages (`appearancesOf`). */
@@ -93,14 +138,21 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const bands = new Map(bandList.map((band) => [band.id, band]));
   const base = index.shows.filter((show) => show.hasPage && (listed === null || listed.has(show.id)));
   const bandsOfShow = bandsOfShows(base, sets, bands);
-  const [inPlaces, played, ofPeople] = await Promise.all([
+  const leftKinds: ShowTypeKind[] = [...(filter.leaveOut?.studio ? (["studio"] as const) : []), ...(filter.leaveOut?.interviews ? (["interview"] as const) : [])];
+  const [inPlaces, played, ofPeople, leftOut, recorded, withSetlist] = await Promise.all([
     filter.placeIds ? tree(db).then((places) => publicPlacesInside(places, filter.placeIds ?? [])) : null,
     filter.workIds ? listedShowsWithWorks(db, filter.workIds).then((ids) => new Set(ids)) : null,
     filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
+    leftKinds.length > 0 ? showsOfTypeKinds(db, leftKinds) : null,
+    filter.withRecording ? showsWithRecording(db) : null,
+    filter.withSetlist ? showsWithSetlist(db) : null,
   ]);
   const { date, onDay, who } = filter;
   // Every filter but the date and the band choice.
   const undated = base.filter((show) => {
+    if (leftOut?.has(show.id)) return false;
+    if (recorded && !recorded.has(show.id)) return false;
+    if (withSetlist && !withSetlist.has(show.id)) return false;
     if (inPlaces && !(show.placeId !== null && inPlaces.has(show.placeId))) return false;
     if (played && !played.has(show.id)) return false;
     if (who && !(ofPeople?.has(show.id) || [...(bandsOfShow.get(show.id) ?? [])].some((id) => who.bandIds.includes(id)))) return false;
@@ -114,7 +166,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const choice = filter.bands;
   const inChoice = (show: IndexedShow) => !choice || choice.includes(groupOfShow(show, bands));
   const shows = beforeBands.filter(inChoice);
-  return { shows, beforeBands, years: countByYear(undated.filter(inChoice)), bandsOfShow, bands };
+  return { shows, beforeBands, years: countByYear(undated.filter(inChoice)), span: yearSpanOf(base), bandsOfShow, bands };
 }
 
 /** How many of the shows each band group has. A show counts once, under its own band's group, so the groups add up to the shows. */

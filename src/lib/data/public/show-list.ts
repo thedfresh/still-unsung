@@ -49,6 +49,9 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
       workIds: works ? works.map((row) => row.id) : null,
       who: matchedBands && people ? { bandIds: matchedBands.map((row) => row.id), personIds: people.map((row) => row.id) } : null,
       bands: query.band.length > 0 ? query.band : null,
+      leaveOut: { studio: !query.studio, interviews: !query.interviews },
+      withRecording: query.rec,
+      withSetlist: query.setlist,
     },
     matches: [
       ...(works ?? []).map(match("song", "Work")),
@@ -98,12 +101,13 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<PublicShowList> {
   const { filter, matches, unmatched } = await resolve(query, db);
-  const { shows, beforeBands, years, bands } = await filterShows(db, filter);
+  const { shows, beforeBands, years, span, bands } = await filterShows(db, filter);
   const chipList = bandChips(countByGroup(beforeBands, bands), query.band);
   return {
     total: shows.length,
     cards: await allCards(shows.map((row) => row.id), db),
     years,
+    span,
     chips: chipList,
     allBands: beforeBands.length,
     matches,

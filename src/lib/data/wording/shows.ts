@@ -40,6 +40,20 @@ export function isUsualShowType(typeName: string): boolean {
   return typeName.trim().toLowerCase() === "public performance";
 }
 
+/** A show type the show list's Include switches read (HSA-584): a studio session, an interview, or any other type. */
+export type ShowTypeKind = "studio" | "interview" | "other";
+
+/**
+ * Which Include switch of the show list a show type answers to. The name is compared without
+ * regard to case, as in `isUsualShowType`: the list holds "Studio session", the import stored
+ * "Studio Session".
+ */
+export function showTypeKind(typeName: string): ShowTypeKind {
+  const name = typeName.trim().toLowerCase();
+  if (name === "studio session") return "studio";
+  return name === "interview" ? "interview" : "other";
+}
+
 /** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: possible". */
 export function hunterPartNote(certainty: PublicCertainty): string | null {
   const words = publicCertaintyWords(certainty);

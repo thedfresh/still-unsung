@@ -119,7 +119,9 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: `A work's plays, most played (${works[0][1]} segments; play index read before)`, kind: "record", load: busiestPlays },
     { name: "Show list", kind: "pass", load: async () => [await listPublicShows(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
     { name: "Shows index (years and the six groups)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db) },
-    { name: "Shows index, full list (every show as a card; HSA-424)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db, { cards: true }) },
+    // The shows page reads the plain list through the filter bar's read (HSA-584).
+    { name: "Shows index, full list (every show as a card; HSA-424)", kind: "pass", load: () => listPublicShows(PLAIN_SHOW_LIST, db) },
+    { name: "Show list, with a recording and a known setlist, no studio sessions", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, rec: true, setlist: true, studio: false }, db) },
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     {
