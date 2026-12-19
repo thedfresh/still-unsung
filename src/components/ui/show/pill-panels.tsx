@@ -6,14 +6,17 @@ import type { BandGroup } from "@/lib/band-group";
 import { showCountWords } from "@/lib/shows/show-list";
 import type { YearSpan } from "@/lib/validation/show-list";
 
-/** A pill's panel (HSA-593): a small box under the pill row, closed by Done. Not modal: the list stays live behind it. */
-export function PillPanel({ id, label, onDone, children }: { id: string; label: string; onDone: () => void; children: ReactNode }) {
+/**
+ * A pill's panel (HSA-593): a small box under the pill row, closed by Done. Not modal: the list
+ * stays live behind it. A period page's Years panel names its button by what it does (`doneLabel`).
+ */
+export function PillPanel({ id, label, onDone, doneLabel = "Done", children }: { id: string; label: string; onDone: () => void; doneLabel?: string; children: ReactNode }) {
   return (
     <div id={id} role="dialog" aria-label={label} className="flex flex-col gap-3">
       {children}
       <div className="flex justify-end">
         <button type="button" onClick={onDone} className="min-h-9 cursor-pointer rounded-control bg-ink px-4 text-small font-semibold text-paper hover:bg-gold-darker">
-          Done
+          {doneLabel}
         </button>
       </div>
     </div>

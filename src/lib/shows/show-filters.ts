@@ -10,7 +10,8 @@ import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group
 import type { ShowListQuery, YearSpan } from "@/lib/validation/show-list";
 import type { BandChip } from "@/lib/data/public/show-list-types";
 import type { ShowTypeKind } from "@/lib/data/wording/shows";
-import { showListChips, yearRange, yearsWords, type ShowListChip } from "./show-list";
+import { listHref } from "@/lib/lists/address";
+import { PLAIN_SHOW_LIST, SHOWS_LIST, showListChips, yearRange, yearsWords, type ShowListChip } from "./show-list";
 import { KIND_KEYS, KIND_NAMES, isOfKind, kindPasses, tidyKinds, type KindKey, type ShowKinds } from "./show-kinds";
 
 /** What the browser knows of one show: enough to filter it, nothing to show. */
@@ -46,6 +47,21 @@ export const NO_BROWSER_FILTER: BrowserFilter = { years: null, bands: [], kinds:
 /** The browser filters of an address. A date that is not a range of years is a server filter, not one of these. */
 export function browserFilterOf(query: ShowListQuery): BrowserFilter {
   return { years: yearRange(query.date), bands: [...query.band], kinds: [...query.kind], rec: query.rec, setlist: query.setlist };
+}
+
+/** The browser filters of a year, month or day page's address (HSA-594): the page's period is its years, so the address's own date is left out. */
+export function periodFilterOf(query: ShowListQuery): BrowserFilter {
+  return { ...browserFilterOf(query), years: null };
+}
+
+/** The address of a year, month or day page with the pills' filters: `/shows/1978?band=comfort`. */
+export function periodFilterHref(path: string, filter: BrowserFilter): string {
+  return listHref({ ...SHOWS_LIST, path }, withBrowserFilter(PLAIN_SHOW_LIST, { ...filter, years: null }));
+}
+
+/** The shows page with the pills' filters and these years: where a period page's Years panel goes (HSA-594). */
+export function showsWithYearsHref(filter: BrowserFilter, years: BrowserFilter["years"]): string {
+  return listHref(SHOWS_LIST, withBrowserFilter(PLAIN_SHOW_LIST, { ...filter, years }));
 }
 
 /** The address's query with these browser filters in place of its own. A date that is not a range of years stays. */

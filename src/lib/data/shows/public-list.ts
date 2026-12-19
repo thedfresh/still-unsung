@@ -91,6 +91,8 @@ async function showsWithSetlist(db: PrismaClient): Promise<Set<number>> {
 export interface ShowListResult {
   /** The shows that pass every filter, in the show order. */
   shows: IndexedShow[];
+  /** Every show the list may hold, before any filter, in the show order: a period page's Years panel counts them (HSA-594). */
+  listed: IndexedShow[];
   /** The shows that pass every filter but the band choice: what each band chip counts from. */
   beforeBands: IndexedShow[];
   /** Each year's count of shows after the band choice, before the date filter: the year strip. */
@@ -182,7 +184,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const choice = filter.bands;
   const inChoice = (show: IndexedShow) => !choice || choice.includes(groupOfShow(show, bands));
   const shows = beforeBands.filter(inChoice);
-  return { shows, beforeBands, years: countByYear(undated.filter(inChoice)), span: yearSpanOf(base), bandsOfShow, bands };
+  return { shows, listed: base, beforeBands, years: countByYear(undated.filter(inChoice)), span: yearSpanOf(base), bandsOfShow, bands };
 }
 
 /** How many of the shows each band group has. A show counts once, under its own band's group, so the groups add up to the shows. */

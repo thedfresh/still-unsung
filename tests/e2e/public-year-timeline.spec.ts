@@ -1,12 +1,13 @@
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { addTimelineFacts, seedShowList } from "../support/public-show-list-seed";
+import { chooseBand, filterBar } from "../support/show-filters";
 
 // The year list as a timeline (HSA-385). Each test runs at phone, tablet and desktop widths (the
 // projects in playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write
 // shows too, so the test reads only its own invented year and names.
 test.describe("the year list's timeline", () => {
-  test("the year strip marks the year; month headings, and cards with the header strip, the setlist, its notes and the incomplete reason", async ({ page, request }) => {
+  test("the pill row reads the year; month headings, and cards with the header strip, the setlist, its notes and the incomplete reason", async ({ page, request }) => {
     const fixture = await seedShowList();
     const facts = await addTimelineFacts(fixture);
     const year = fixture.year;
@@ -14,9 +15,9 @@ test.describe("the year list's timeline", () => {
     for (const secret of [...fixture.secret, facts.secretAct, facts.secretNote]) expect(html, secret).not.toContain(secret);
 
     await page.goto(`/shows/${year}`);
-    const strip = page.getByRole("navigation", { name: "Years with shows" });
-    await expect(strip.locator('[aria-current="page"]')).toHaveCount(1);
-    await expect(strip.getByRole("link", { name: new RegExp(`^${year}\\b.*5 shows$`) })).toHaveAttribute("aria-current", "page");
+    // The pill row (HSA-594): the Years pill reads the year, and the count is the year's shows.
+    await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^${year}`));
+    await expect(filterBar(page).getByRole("status")).toHaveText("5 shows");
 
     // The year-only show comes first, under its own heading; then the months in order.
     const headings = page.locator("main h2, article h2").filter({ hasText: /Month not known| \d{4}$/ });
@@ -28,7 +29,7 @@ test.describe("the year list's timeline", () => {
     await expect(two.locator("[data-card-header]")).toHaveClass(/bg-band-bg/);
     await expect(two.locator("[data-card-band]")).toHaveText(fixture.names.bandA);
     await expect(two.locator("[data-set-line]")).toHaveCount(1);
-    await expect(two.locator("[data-set-line] .text-gold-darker", { hasText: ">" })).toHaveCount(1);
+    await expect(two.locator("[data-set-line] .card-segue", { hasText: ">" })).toHaveCount(1);
     // The fragment leaves the line for a numbered note; the incomplete reason follows the notes, with no number.
     const notes = two.locator("[data-card-notes]");
     await expect(notes.locator("li")).toHaveCount(1);
@@ -53,22 +54,29 @@ test.describe("the year list's timeline", () => {
     // A partial date says "(not certain)"; its words are the hover text.
     await expect(page.locator('[data-uncertain][title="Date not known exactly"]')).toHaveCount(2);
 
-    // On a month list the year stays marked, but not as the page on view.
+    // A month list has the same row: its Years pill reads the month, with ‹ › to the months either side.
     await page.goto(`/shows/${year}-05`);
-    await expect(page.getByRole("navigation", { name: "Years with shows" }).locator('[aria-current="true"]')).toHaveText(new RegExp(`^${year}`));
+    await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^May ${year}`));
+    await expect(filterBar(page).getByRole("link", { name: `After: June ${year}` })).toHaveAttribute("href", `/shows/${year}-06`);
   });
 
-  test("the band chips list only the groups with a show that year, and All bands", async ({ page }) => {
+  test("the pills filter the year's cards in the browser, and the address follows", async ({ page }) => {
     const fixture = await seedShowList();
-    await page.goto(`/shows/${fixture.year}`);
-    const chips = page.getByRole("navigation", { name: "Band groups" }).getByRole("link");
+    const path = `/shows/${fixture.year}`;
+    await page.goto(path);
+    const cards = page.locator("[data-show-card]:visible");
+    await expect(cards).toHaveCount(5);
     // The invented bands fall in two groups: Hunter's other bands (Ad Hoc) and a band he sat in with.
-    await expect(chips).toHaveText([/^All bands \(\d+\)$/, /^Ad Hoc \(\d+\)$/, /^Guest Appearances \(\d+\)$/]);
-    await expect(chips.filter({ hasText: "(0)" })).toHaveCount(0);
-    await checkPage(page, `/shows/${fixture.year}`);
+    await chooseBand(page, "Guest Appearances");
+    await expect(page).toHaveURL(new RegExp(`${path}\\?band=guest-appearances$`));
+    await expect(filterBar(page).getByRole("status")).toHaveText("1 of 5 shows");
+    await expect(cards).toHaveCount(1);
+    await filterBar(page).getByRole("button", { name: "Clear" }).click();
+    await expect(cards).toHaveCount(5);
+    await checkPage(page, path);
   });
 
-  test("at 390 px nothing scrolls sideways but the year strip; axe passes at both widths", async ({ page }) => {
+  test("at 390 px nothing scrolls sideways but the pill row; axe passes at both widths", async ({ page }) => {
     const fixture = await seedShowList();
     await addTimelineFacts(fixture);
     const path = `/shows/${fixture.year}`;
@@ -79,12 +87,11 @@ test.describe("the year list's timeline", () => {
     const scrollers = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("body *")]
         .filter((el) => el.scrollWidth > el.clientWidth + 1 && ["auto", "scroll"].includes(getComputedStyle(el).overflowX))
-        .map((el) => (el.hasAttribute("data-year-strip") ? "year strip" : `${el.tagName} ${el.className}`)),
+        .map((el) => (el.closest('[role="search"]') ? "pill row" : `${el.tagName} ${el.className}`)),
     );
-    expect(scrollers.filter((one) => one !== "year strip")).toEqual([]);
-    // The strip opens scrolled so the year on view is in the window.
-    const here = page.getByRole("navigation", { name: "Years with shows" }).locator('[aria-current="page"]');
-    await expect(here).toBeInViewport({ ratio: 1 });
+    expect(scrollers.filter((one) => one !== "pill row")).toEqual([]);
+    // The Years pill, first in the row, is in the window.
+    await expect(filterBar(page).locator('[data-pill="years"]')).toBeInViewport({ ratio: 1 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

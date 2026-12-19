@@ -9,7 +9,8 @@ import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { listPeriodShows, listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { yearPeriod } from "@/lib/shows/period";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
@@ -125,9 +126,9 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listShowsForBrowser({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     {
-      name: "Year page (1980; the timeline's cards and the year strip)",
+      name: "Year page (1980; the timeline's cards and the pill row's facts, HSA-594)",
       kind: "pass",
-      load: () => listPublicShows({ ...PLAIN_SHOW_LIST, date: "1980" }, db),
+      load: () => listPeriodShows(yearPeriod(1980), db),
     },
     { name: `Show page, Compact view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "compact") },
     { name: "Show page, Compact view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "compact") },

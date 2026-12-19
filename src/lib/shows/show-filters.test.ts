@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST } from "./show-list";
-import { browserFilterOf, kindCounts, linkChips, NO_BROWSER_FILTER, pillWords, sameFilter, shownIds, withBrowserFilter, yearBars, type ShowFlags } from "./show-filters";
+import { browserFilterOf, kindCounts, linkChips, NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, pillWords, sameFilter, shownIds, showsWithYearsHref, withBrowserFilter, yearBars, type ShowFlags } from "./show-filters";
+import { monthPeriod, periodSteps, yearPeriod } from "./period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /** Five invented shows: two concerts, an interview, a reading, a studio session of readings. */
@@ -62,5 +63,29 @@ describe("the pill row's filters (HSA-593)", () => {
     const chips = linkChips({ ...PLAIN_SHOW_LIST, date: "1978-05", song: "Tiger Rose", band: ["comfort"], kind: ["concerts"] });
     expect(chips.map((chip) => chip.label)).toEqual(["Date: May 1978", "Song: Tiger Rose"]);
     expect(chips[1].href).toBe("/shows?band=comfort&date=1978-05&kind=concerts");
+  });
+});
+
+describe("a period page's pill row (HSA-594)", () => {
+  it("reads the address's filters but never its date: the page is the period", () => {
+    const query = parseShowListQuery({ band: ["comfort"], date: "1980", setlist: "1" });
+    expect(periodFilterOf(query)).toEqual({ ...NO_BROWSER_FILTER, bands: ["comfort"], setlist: true });
+  });
+
+  it("keeps the filters on the page's address and on a step, and carries them to the shows page with the years", () => {
+    const filter = { ...NO_BROWSER_FILTER, years: { from: 1970, to: 1971 }, bands: ["comfort" as const], rec: true };
+    expect(periodFilterHref("/shows/1978", NO_BROWSER_FILTER)).toBe("/shows/1978");
+    expect(periodFilterHref("/shows/1978", filter)).toBe("/shows/1978?band=comfort&rec=1");
+    expect(showsWithYearsHref(filter, { from: 1976, to: 1979 })).toBe("/shows?band=comfort&date=1976--1979&rec=1");
+    expect(showsWithYearsHref(NO_BROWSER_FILTER, null)).toBe("/shows");
+  });
+
+  it("steps a year page to the nearest years with shows, and a month or day page by one", () => {
+    const years = [1975, 1978, 1983];
+    expect(periodSteps(yearPeriod(1978), years)).toEqual({ before: yearPeriod(1975), after: yearPeriod(1983) });
+    expect(periodSteps(yearPeriod(1975), years)).toEqual({ before: null, after: yearPeriod(1978) });
+    expect(periodSteps(yearPeriod(1983), years).after).toBeNull();
+    const may = periodSteps(monthPeriod(1978, 5), years);
+    expect([may.before?.from.month, may.after?.from.month]).toEqual([4, 6]);
   });
 });
