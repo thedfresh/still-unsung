@@ -1,58 +1,6 @@
 import Link from "next/link";
 import type { PublicShowList, ShowListMatch } from "@/lib/data/public/show-list-types";
-import { listHref } from "@/lib/lists/address";
-import { ALL_SHOWS_WORDS, filterWords, SHOWS_LIST } from "@/lib/shows/show-list";
-import type { ShowListQuery } from "@/lib/validation/show-list";
-import { SearchField } from "@/components/ui/list/list-form";
-import { LiveForm } from "@/components/ui/list/live-form";
 import { SMALL_LINK } from "@/components/ui/styles";
-import { ShowCards } from "./show-card";
-
-/**
- * The filters: the list filters as you type (HSA-406). The form is a plain GET form, so every filter
- * is part of the address and works with no JavaScript. The band chips are check boxes: a plain click or tap adds a band (A2.2).
- */
-export function ShowListForm({ query, list }: { query: ShowListQuery; list: PublicShowList }) {
-  return (
-    <LiveForm action="/shows" label="Shows" submit="Find shows" className="flex flex-col gap-4">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-small font-semibold text-ink">Bands</legend>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={listHref(SHOWS_LIST, { ...query, band: [], page: 1 })}
-            aria-current={query.band.length === 0 ? "true" : undefined}
-            className={`inline-flex min-h-11 items-center rounded-control border px-3 ${query.band.length === 0 ? "border-ink bg-band-bg font-semibold text-ink" : "border-line text-gold-darker underline"}`}
-          >
-            All bands ({list.allBands})
-          </Link>
-          {list.chips.map((chip) => (
-            <label
-              key={chip.value}
-              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border border-line px-3 text-ink has-[:checked]:border-ink has-[:checked]:bg-band-bg has-[:checked]:font-semibold"
-            >
-              <input type="checkbox" name="band" value={chip.value} defaultChecked={chip.chosen} className="size-5" />
-              {chip.label} ({chip.count})
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SearchField wide id="show-date" name="date" label="Date" hint="A year, month or date: 1978, 1978-05, 1978-05-13, or 1978--1980." value={query.date} />
-        <SearchField wide id="show-place" name="place" label="Place" hint="A venue, town, state or country." value={query.place} />
-        <SearchField wide id="show-who" name="who" label="Band or person" hint="A member or a guest." value={query.who} />
-        <SearchField wide id="show-song" name="song" label="Song" hint="A title or another name of the song." value={query.song} />
-      </div>
-      {query.on && <input type="hidden" name="on" value={query.on} />}
-      <label className="flex items-center gap-2 text-ink">
-        <input type="checkbox" name="all" value="1" defaultChecked={query.all} className="size-5" />
-        {ALL_SHOWS_WORDS}
-      </label>
-      <Link href="/shows" className={`${SMALL_LINK} self-start`}>
-        Clear every filter
-      </Link>
-    </LiveForm>
-  );
-}
 
 const KIND_WORDS: Record<ShowListMatch["kind"], string> = { song: "Songs", place: "Places", band: "Bands", person: "People" };
 
@@ -62,8 +10,8 @@ const UNMATCHED_WORDS: Record<PublicShowList["unmatched"][number], string> = {
   who: "No band or person in the archive has that name.",
 };
 
-/** The records that the text filters found, each a link to its page. */
-function Matches({ list }: { list: PublicShowList }) {
+/** The records that a link's text filters found (song, band or person, place), each a link to its page. */
+export function ShowListMatches({ list }: { list: PublicShowList }) {
   const kinds = (Object.keys(KIND_WORDS) as ShowListMatch["kind"][]).filter((kind) => list.matches.some((m) => m.kind === kind));
   if (kinds.length === 0 && list.unmatched.length === 0) return null;
   return (
@@ -92,22 +40,6 @@ function Matches({ list }: { list: PublicShowList }) {
           {UNMATCHED_WORDS[kind]}
         </p>
       ))}
-    </div>
-  );
-}
-
-/** The count line, the matches, and every card by year: no pages (HSA-557). */
-export function ShowListView({ query, list }: { query: ShowListQuery; list: PublicShowList }) {
-  const words = filterWords(query);
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-body" role="status">
-        {list.total === 0 ? "No show matches." : `${list.total} ${list.total === 1 ? "show" : "shows"}`}
-        {list.total > 0 && words.length > 0 && `: ${words.join(" · ")}`}
-        {list.total > 0 && "."} The counts are provisional: some counting rules are still open.
-      </p>
-      <Matches list={list} />
-      <ShowCards cards={list.cards} groupBy="year" />
     </div>
   );
 }

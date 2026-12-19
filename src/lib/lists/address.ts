@@ -32,7 +32,8 @@ export function listHref<Q extends ListQuery>(list: ListAddress<Q>, query: Parti
     const value = query[key];
     if (isDefault(value, list.defaults[key])) continue;
     if (Array.isArray(value)) for (const one of value) params.append(key, one);
-    else params.set(key, value === true ? "1" : String(value));
+    // A switch that is on by default and turned off reads "0" (the show list's Include switches).
+    else params.set(key, value === true ? "1" : value === false ? "0" : String(value));
   }
   const text = params.toString();
   return text ? `${list.path}?${text}` : list.path;

@@ -220,4 +220,30 @@ describe("the show list", () => {
     // A canceled show is still left out of the default list.
     expect(result.cards.some((card) => card.slug === fixture.shows[6])).toBe(false);
   });
+
+  it("filters by the More filters switches: studio sessions, interviews, a recording, a known setlist (HSA-584)", async () => {
+    const recordingType = await listValue("recording_types", "name", "SBD");
+    for (const [name, month] of [["Studio Session", 10], ["Interview", 11]] as const) {
+      const id = await addShow({ slug: `1977-${name.toLowerCase().replace(" ", "-")}-switch`, year: 1977, month, day: 2 });
+      await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [await listValue("show_types", "name", name, { includeInStats: false }), id]);
+    }
+    // Show 3 has a public recording; show 2 has a private one only.
+    const showId = async (n: 2 | 3) => (await db.show.findFirstOrThrow({ where: { slug: fixture.shows[n] } })).id;
+    await row("recordings", ["id", "showId", "recordingTypeId"], [await entity("RECORDING"), await showId(3), recordingType]);
+    await row("recordings", ["id", "showId", "recordingTypeId"], [await entity("RECORDING", false), await showId(2), recordingType]);
+
+    const every = [...shows(1, 2, 3, 4, 5), "1977-studio-session-switch", "1977-interview-switch"];
+    expect(await slugsOf()).toEqual(every);
+    expect(await slugsOf({ studio: false })).toEqual(every.filter((slug) => slug !== "1977-studio-session-switch"));
+    expect(await slugsOf({ interviews: false })).toEqual(every.filter((slug) => slug !== "1977-interview-switch"));
+    expect(await slugsOf({ studio: false, interviews: false })).toEqual(shows(1, 2, 3, 4, 5));
+    expect(await slugsOf({ rec: true })).toEqual(shows(3));
+    // A known setlist is a public segment: show 1 has none, nor do the two new shows; a fragment counts (show 5).
+    expect(await slugsOf({ setlist: true })).toEqual(shows(2, 3, 4, 5));
+    expect(await slugsOf({ setlist: true, rec: true, band: [] })).toEqual(shows(3));
+    // The year bars follow the switches but not the date; the span holds every listed show.
+    const ranged = await list({ date: "1977--1977", rec: true });
+    expect(ranged.years).toEqual([{ year: 1977, count: 1 }]);
+    expect(ranged.span).toEqual({ first: 1977, last: 1977 });
+  });
 });

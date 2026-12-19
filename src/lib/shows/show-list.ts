@@ -2,7 +2,8 @@
  * Addresses and words of the public show list (HSA-251). Pure: no database, no React. Every
  * filter lives in the address, so a filtered list is a link and works with no JavaScript.
  */
-import { isPlainList, type ListAddress } from "@/lib/lists/address";
+import { BAND_GROUP_LABELS } from "@/lib/band-group";
+import { isPlainList, listHref, type ListAddress } from "@/lib/lists/address";
 import { isSingle, parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 
@@ -46,47 +47,119 @@ export function todayMonthDay(now: Date = new Date()): MonthDay {
   return { month: part("month"), day: part("day") };
 }
 
-/** The label of the check box that adds the shows that do not count (data-model item 149). */
-export const ALL_SHOWS_WORDS =
-  "Also list the shows that weren't: canceled, spurious, and shows Hunter did not perform.";
-
-/** The empty query: the whole list, page 1. */
-export const PLAIN_SHOW_LIST: ShowListQuery = { band: [], date: "", on: "", place: "", who: "", song: "", all: false, page: 1 };
+/** The empty query: the whole list, page 1. Studio sessions and interviews are in it (HSA-584). */
+export const PLAIN_SHOW_LIST: ShowListQuery = {
+  band: [],
+  date: "",
+  on: "",
+  place: "",
+  who: "",
+  song: "",
+  all: false,
+  studio: true,
+  interviews: true,
+  rec: false,
+  setlist: false,
+  page: 1,
+};
 
 /** The show list: `/shows`. Every key but the page is a filter; a filtered view is not indexed. */
 export const SHOWS_LIST: ListAddress<ShowListQuery> = {
   path: "/shows",
   defaults: PLAIN_SHOW_LIST,
-  filters: ["band", "date", "on", "place", "who", "song", "all"],
+  filters: ["band", "date", "on", "place", "who", "song", "all", "studio", "interviews", "rec", "setlist"],
 };
 
 /**
  * A typed year, month or date with no other filter goes straight to its page (A2.3, D1):
  * `/shows?date=1978` answers with the address `/shows/1978`. Null when the query is anything else,
- * a range included: it stays on the filtered list.
+ * a range included, even a range of one year (`1978--1978`, from the Years panel): it stays on the list.
  */
 export function periodRedirect(query: ShowListQuery): string | null {
-  if (!query.date || query.page > 1) return null;
+  if (!query.date || query.date.includes("--") || query.page > 1) return null;
   if (!isPlainList(SHOWS_LIST, { ...query, date: "" })) return null;
   const period = parsePeriod(query.date);
   return period && isSingle(period) ? periodPath(period) : null;
 }
 
-/** Does the query hold a filter besides the band groups? Then `/shows` is the filtered list, not the index. */
-export function hasListFilter(query: ShowListQuery): boolean {
-  return !isPlainList(SHOWS_LIST, { ...query, band: [], page: 1 });
+/** The years of a `date` that is a range of whole years ("1976--1984", "1978"), else null. */
+export function yearRange(date: string): { from: number; to: number } | null {
+  const period = date ? parsePeriod(date) : null;
+  if (!period || period.from.month !== null || period.to.month !== null) return null;
+  return { from: period.from.year, to: period.to.year };
 }
 
-/** The filters in words, for the heading line: "in 1978 · place “Fillmore”". Empty for none. */
-export function filterWords(query: ShowListQuery): string[] {
-  const out: string[] = [];
-  const period = query.date ? parsePeriod(query.date) : null;
-  if (period) out.push(`in ${periodWords(period)}`);
-  else if (query.date) out.push(`date “${query.date}” (not a date the list can read)`);
-  const on = query.on ? parseMonthDay(query.on) : null;
-  if (on) out.push(`on ${monthDayWords(on)} of any year`);
-  if (query.place) out.push(`place “${query.place}”`);
-  if (query.who) out.push(`band or person “${query.who}”`);
-  if (query.song) out.push(`song “${query.song}”`);
+/** A range of years in words: "1976–1984", or "1978" for one year. */
+function yearsWords(range: { from: number; to: number }): string {
+  return range.from === range.to ? String(range.from) : `${range.from}–${range.to}`;
+}
+
+/** One active filter as a removable chip: its words and the address without it. */
+export interface ShowListChip {
+  /** The key in the address; for a band chip, the band group. */
+  key: string;
+  label: string;
+  /** The list without this filter. */
+  href: string;
+}
+
+/**
+ * The chips of the active filters (HSA-584), in the bar's order: the years, each band, each
+ * switch turned from its default, then the filters that only a link sets (song, band or person,
+ * place, day of the year, the shows that weren't). Each chip's address drops only its own filter.
+ */
+export function showListChips(query: ShowListQuery): ShowListChip[] {
+  const without = (change: Partial<ShowListQuery>) => listHref(SHOWS_LIST, { ...query, page: 1, ...change });
+  const out: ShowListChip[] = [];
+  if (query.date) {
+    const years = yearRange(query.date);
+    const period = parsePeriod(query.date);
+    const label = years ? `Years ${yearsWords(years)}` : period ? `Date: ${periodWords(period)}` : `Date: “${query.date}”`;
+    out.push({ key: "date", label, href: without({ date: "" }) });
+  }
+  for (const group of query.band) {
+    out.push({ key: group, label: BAND_GROUP_LABELS[group], href: without({ band: query.band.filter((one) => one !== group) }) });
+  }
+  if (!query.studio) out.push({ key: "studio", label: "No studio sessions", href: without({ studio: true }) });
+  if (!query.interviews) out.push({ key: "interviews", label: "No interviews", href: without({ interviews: true }) });
+  if (query.rec) out.push({ key: "rec", label: "With a recording", href: without({ rec: false }) });
+  if (query.setlist) out.push({ key: "setlist", label: "With a known setlist", href: without({ setlist: false }) });
+  if (query.song) out.push({ key: "song", label: `Song: ${query.song}`, href: without({ song: "" }) });
+  if (query.who) out.push({ key: "who", label: `Band or person: ${query.who}`, href: without({ who: "" }) });
+  if (query.place) out.push({ key: "place", label: `Place: ${query.place}`, href: without({ place: "" }) });
+  if (query.on) {
+    const on = parseMonthDay(query.on);
+    out.push({ key: "on", label: on ? `On ${monthDayWords(on)}` : `On “${query.on}”`, href: without({ on: "" }) });
+  }
+  if (query.all) out.push({ key: "all", label: "With the shows that weren't", href: without({ all: false }) });
   return out;
+}
+
+/** The Years button: "Years", or "Years 1976–1984" with a range of years chosen. */
+export function yearsButtonWords(query: ShowListQuery): string {
+  const years = yearRange(query.date);
+  return years ? `Years ${yearsWords(years)}` : "Years";
+}
+
+/** The Band button: "Band", "Band: Comfort", or "Band: Comfort + 1" with several groups chosen. */
+export function bandButtonWords(query: ShowListQuery): string {
+  const [first, ...rest] = query.band;
+  if (!first) return "Band";
+  return `Band: ${BAND_GROUP_LABELS[first]}${rest.length > 0 ? ` + ${rest.length}` : ""}`;
+}
+
+/** How many switches of More filters are turned from their default. */
+export function changedSwitches(query: ShowListQuery): number {
+  return [!query.studio, !query.interviews, query.rec, query.setlist].filter(Boolean).length;
+}
+
+/** The More filters button: "More filters", or "More filters (1)". */
+export function moreButtonWords(query: ShowListQuery): string {
+  const changed = changedSwitches(query);
+  return changed > 0 ? `More filters (${changed})` : "More filters";
+}
+
+/** A number of shows in words: "1 show", "120 shows". */
+export function showCountWords(total: number): string {
+  return `${total} ${total === 1 ? "show" : "shows"}`;
 }
