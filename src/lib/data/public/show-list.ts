@@ -6,10 +6,11 @@ import { parsePeriod } from "@/lib/shows/period";
 import { parseMonthDay } from "@/lib/shows/show-list";
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
 import type { ShowListQuery } from "@/lib/validation/show-list";
-import { countByGroup, countByYear, filterShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
+import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
+import { serverQueryOf } from "@/lib/shows/show-filters";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { allCards, getShowCards } from "./cards";
-import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip } from "./show-list-types";
+import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList } from "./show-list-types";
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
   kind,
@@ -113,4 +114,17 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
     matches,
     unmatched,
   };
+}
+
+/**
+ * The shows page's list (HSA-591): every show the address's server filters allow (a song, a band
+ * or person, a place, a day of the year, a date that is not a range of years, the shows that
+ * weren't), each as a card, with the facts the browser filters compare (`flagsOfShows`). The
+ * page's Years, Band and switches then filter in the browser (`src/lib/shows/show-filters.ts`).
+ */
+export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<BrowserShowList> {
+  const { filter, matches, unmatched } = await resolve(serverQueryOf(query), db);
+  const { shows, span, bands } = await filterShows(db, filter);
+  const [flags, cards] = await Promise.all([flagsOfShows(db, shows, bands), allCards(shows.map((row) => row.id), db)]);
+  return { cards, flags, span, matches, unmatched };
 }

@@ -57,6 +57,8 @@ test.describe("public show lists", () => {
   });
 
   test("the filter bar: years, band and more filters as panels, each filter a chip, all in the address (HSA-584)", async ({ page }) => {
+    // A long walk through every control, on a list that holds every show of the test database.
+    test.slow();
     const fixture = await seedShowList();
     const year = fixture.year;
     const link = (n: 1 | 2 | 3 | 4 | 5) => page.locator(`a[href="/shows/${fixture.shows[n]}"]`);
@@ -79,10 +81,24 @@ test.describe("public show lists", () => {
     // Years: the boxes filter through the date range; one year stays on the list.
     const years = await openPanel(page, "Years");
     await expect(years.getByTestId("year-chart").locator("button").first()).toBeAttached();
+    // The filters run in the browser (HSA-591): nothing loads from the server while they change.
+    const loads: string[] = [];
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/shows") loads.push(request.url());
+    });
     await years.getByLabel("From").fill(String(year));
     await years.getByLabel("To").fill(String(year));
+    await years.getByLabel("To").press("Enter");
     await expect(page).toHaveURL(new RegExp(`date=${year}--${year}`));
     await expect(link(1).first()).toBeVisible();
+    // Two taps on the chart choose a range: the bars in it show as chosen.
+    if (!(await isPhoneBar(page))) {
+      const chart = (await openPanel(page, "Years")).getByTestId("year-chart");
+      await chart.locator(`[data-year="${year}"]`).click();
+      await chart.locator(`[data-year="${year}"]`).click();
+      await expect(chart.locator(`[data-year="${year}"] span`)).toHaveClass(/bg-band-ink/);
+      await expect(page).toHaveURL(new RegExp(`date=${year}--${year}`));
+    }
 
     // More filters: a known setlist leaves out show 1, which has none.
     const more = await openPanel(page, "More filters");
@@ -91,7 +107,7 @@ test.describe("public show lists", () => {
     await expect(more.getByRole("switch", { name: /spoken word/i })).toHaveCount(0);
     await more.getByRole("switch", { name: "A known setlist" }).check();
     await expect(page).toHaveURL(/setlist=1/);
-    await expect(link(1)).toHaveCount(0);
+    await expect(link(1).first()).toBeHidden();
     await expect(link(2).first()).toBeVisible();
 
     // Band: several groups at once; the button names the first and counts the rest.
@@ -104,13 +120,14 @@ test.describe("public show lists", () => {
 
     // The chips: one per filter, each removes its own; Clear all goes back to the plain list.
     const chips = page.getByRole("list", { name: "Active filters" });
-    await expect(chips.getByRole("link")).toHaveText([`Years ${year} ×`, "Ad Hoc ×", "Guest Appearances ×", "With a known setlist ×", "Clear all"]);
-    await chips.getByRole("link", { name: "Remove With a known setlist" }).click();
+    await expect(chips.locator("a, button")).toHaveText([`Years ${year} ×`, "Ad Hoc ×", "Guest Appearances ×", "With a known setlist ×", "Clear all"]);
+    await chips.getByRole("button", { name: "Remove With a known setlist" }).click();
     await expect(page).not.toHaveURL(/setlist=/);
     await expect(page).toHaveURL(/band=guest-appearances/);
-    await chips.getByRole("link", { name: "Clear all" }).click();
+    await chips.getByRole("button", { name: "Clear all" }).click();
     await expect(page).toHaveURL(/\/shows$/);
     await expect(chips).toHaveCount(0);
+    expect(loads).toEqual([]);
 
     // A filter that only a link sets shows as a chip, and the view is not indexed.
     await page.goto(`/shows?place=${encodeURIComponent(fixture.names.testville)}`);
@@ -133,8 +150,13 @@ test.describe("public show lists", () => {
     const page = await (await request.get(sent)).text();
     for (const chip of [`Remove Years ${fixture.year}`, "Remove No studio sessions", "Remove With a known setlist"]) expect(page, chip).toContain(`aria-label="${chip}"`);
     expect(page).not.toContain('aria-label="Remove No interviews"');
-    expect(page).not.toContain(`href="/shows/${fixture.shows[1]}"`);
-    expect(page).toContain(`href="/shows/${fixture.shows[2]}"`);
+    // Every show is on the page; those the filters leave out are drawn hidden (HSA-591).
+    const cardOf = (n: 1 | 2) => {
+      const at = page.indexOf(`href="/shows/${fixture.shows[n]}"`);
+      return page.slice(page.lastIndexOf("<li", at), at);
+    };
+    expect(cardOf(1)).toContain('hidden=""');
+    expect(cardOf(2)).not.toContain('hidden=""');
   });
 
   // Flaky on main too; HSA-523 tracks the fix.

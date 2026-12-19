@@ -8,6 +8,7 @@ import { showTypeKind, type ShowTypeKind } from "@/lib/data/wording/shows";
 import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-range";
 import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicBands, type PublicBand } from "./public-list-find";
+import type { ShowFlags } from "@/lib/shows/show-filters";
 
 /**
  * The public show list (HSA-293; design 2.12): a filter on the show index, in the one show order.
@@ -190,4 +191,22 @@ export function countByYear(shows: readonly IndexedShow[]): { year: number; coun
 export async function showYears(db: PrismaClient): Promise<number[]> {
   const { shows } = await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
   return countByYear(shows).map((one) => one.year);
+}
+
+/**
+ * What the shows page's browser filters compare (HSA-591), for each of these shows: its year, its
+ * band group, its kind of show, a public recording, a known setlist. The same rules as the server
+ * filters above (`groupOfShow`, `showsOfTypeKinds`, `showsWithRecording`, `showsWithSetlist`), so a
+ * filter in the browser lists the same shows as the server would. Four queries.
+ */
+export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow[], bands: Map<number, PublicBand>): Promise<ShowFlags[]> {
+  const [studio, interviews, recorded, withSetlist] = await Promise.all([showsOfTypeKinds(db, ["studio"]), showsOfTypeKinds(db, ["interview"]), showsWithRecording(db), showsWithSetlist(db)]);
+  return shows.map((show) => ({
+    id: show.id,
+    year: show.dateYear,
+    group: groupOfShow(show, bands),
+    kind: studio.has(show.id) ? "studio" : interviews.has(show.id) ? "interview" : "other",
+    rec: recorded.has(show.id),
+    setlist: withSetlist.has(show.id),
+  }));
 }

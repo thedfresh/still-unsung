@@ -11,7 +11,9 @@ import { TimelineCard } from "./timeline-card";
  * known"; a month-only show comes first in its month (the show order). A heading links to the
  * list of that month or year.
  */
-export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readonly PublicShowCard[]; by?: "month" | "year"; band?: readonly string[] }) {
+export function ShowTimeline({ cards, by = "month", band = [], shown }: { cards: readonly PublicShowCard[]; by?: "month" | "year"; band?: readonly string[]; shown?: ReadonlySet<number> }) {
+  // With `shown` (the shows list, HSA-591), the cards it leaves out are drawn hidden, so the browser filters can show them.
+  const isHidden = (card: PublicShowCard) => shown !== undefined && !shown.has(card.id);
   const byMonth = by === "month";
   return (
     <div className={`flex flex-col ${byMonth ? "gap-8" : "gap-6"}`}>
@@ -22,7 +24,8 @@ export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readon
         linkClass={TITLE_LINK}
         linkNote={`open the page of this ${by}`}
         listClass="flex min-w-0 flex-col gap-3"
-        card={(card) => <TimelineCard key={card.id} card={card} />}
+        card={(card) => <TimelineCard key={card.id} card={card} hidden={isHidden(card)} />}
+        hiddenGroup={shown ? (group) => group.cards.every(isHidden) : undefined}
       />
     </div>
   );

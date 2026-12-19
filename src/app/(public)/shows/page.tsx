@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ShowFilterBar } from "@/components/ui/show/show-filter-bar";
 import { ShowListMatches } from "@/components/ui/show/show-list-view";
+import { browserFilterOf, shownIds } from "@/lib/shows/show-filters";
 import { ShowTimeline } from "@/components/ui/show/show-timeline";
 import { bandThemeClass } from "@/lib/band-theme";
-import { listPublicShows, listPublicShowYears } from "@/lib/data/public/show-list";
+import { listShowsForBrowser, listPublicShowYears } from "@/lib/data/public/show-list";
 import { isPlainList } from "@/lib/lists/address";
 import type { SearchParams } from "@/lib/lists/query";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -43,12 +44,14 @@ async function readQuery(params: SearchParams): Promise<ShowListQuery> {
 /** The bar, the chips and the list. It reads at request time: it reads the query string, and the build has no database. */
 async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchParams">) {
   const query = await readQuery(await searchParams);
-  const list = await listPublicShows(query);
+  const list = await listShowsForBrowser(query);
+  // Every show the link filters allow is on the page; those the browser filters leave out are drawn hidden (HSA-591).
+  const shown = shownIds(list.flags, browserFilterOf(query));
   return (
     <>
-      <ShowFilterBar data={{ query, total: list.total, years: list.years, span: list.span, bands: list.chips }} />
+      <ShowFilterBar base={{ query, flags: list.flags, span: list.span }} />
       <ShowListMatches list={list} />
-      <ShowTimeline cards={list.cards} by="year" band={query.band} />
+      <ShowTimeline cards={list.cards} by="year" shown={shown} />
     </>
   );
 }

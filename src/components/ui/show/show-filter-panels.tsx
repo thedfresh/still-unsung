@@ -59,18 +59,22 @@ function YearChart({ data, range, onPick }: { data: ShowFilterData; range: { fro
   );
 }
 
-/** The Years panel: From and To boxes, and the bar chart that fills them. */
-export function YearsPanel({ data, id, onPick }: { data: ShowFilterData; id: string; onPick: (from: number, to: number) => void }) {
+/**
+ * The Years panel: From and To boxes, and the bar chart that fills them. The first tap on a bar
+ * only marks the first year and fills both boxes; the second tap applies the range (HSA-591), so
+ * nothing loads between the two taps.
+ */
+export function YearsPanel({ data, id, onPick }: { data: ShowFilterData; id: string; onPick: (from: number, to: number, done: boolean) => void }) {
   const current = yearRange(data.query.date);
   const [start, setStart] = useState<number | null>(null);
   const shown = start !== null ? { from: start, to: start } : current;
   function pick(year: number) {
     if (start === null) {
       setStart(year);
-      onPick(year, year);
+      onPick(year, year, false);
     } else {
       setStart(null);
-      onPick(Math.min(start, year), Math.max(start, year));
+      onPick(Math.min(start, year), Math.max(start, year), true);
     }
   }
   const box = (name: "from" | "to", label: string, value: number | undefined, placeholder: number | undefined) => (
@@ -103,7 +107,7 @@ export function YearsPanel({ data, id, onPick }: { data: ShowFilterData; id: str
 }
 
 /** The Band panel: a check box for each of the six groups, each in its band's colour. "All bands" clears them. */
-export function BandPanel({ data, id }: { data: ShowFilterData; id: string }) {
+export function BandPanel({ data, id, onAllBands }: { data: ShowFilterData; id: string; onAllBands?: () => void }) {
   return (
     <fieldset className="flex flex-col gap-1">
       <legend className="sr-only">Band</legend>
@@ -116,9 +120,15 @@ export function BandPanel({ data, id }: { data: ShowFilterData; id: string }) {
           </span>
         </label>
       ))}
-      <Link href={listHref(SHOWS_LIST, { ...data.query, band: [], page: 1 })} scroll={false} className={`${LINK} inline-flex min-h-11 items-center self-start text-small`}>
-        All bands
-      </Link>
+      {onAllBands ? (
+        <button type="button" onClick={onAllBands} className={`${LINK} inline-flex min-h-11 cursor-pointer items-center self-start text-small`}>
+          All bands
+        </button>
+      ) : (
+        <Link href={listHref(SHOWS_LIST, { ...data.query, band: [], page: 1 })} scroll={false} className={`${LINK} inline-flex min-h-11 items-center self-start text-small`}>
+          All bands
+        </Link>
+      )}
     </fieldset>
   );
 }

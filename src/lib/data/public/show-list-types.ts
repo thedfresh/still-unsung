@@ -1,3 +1,4 @@
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { PublicShowCard } from "./card-types";
 
 /** A record that a text filter matched, named and linked on the list. */
@@ -46,5 +47,14 @@ export interface PublicShowList {
   allBands: number;
   matches: ShowListMatch[];
   /** The text filters that matched no record, by name of the filter ("song", "place", "who"). */
+  unmatched: ("song" | "place" | "who")[];
+}
+
+/** The shows page's list (HSA-591): every show the server filters allow, as cards, with what the browser filters compare. */
+export interface BrowserShowList {
+  cards: PublicShowCard[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
+  matches: ShowListMatch[];
   unmatched: ("song" | "place" | "who")[];
 }

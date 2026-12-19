@@ -112,9 +112,9 @@ function CardSetlist({ card }: { card: PublicShowCard }) {
  * hundreds of these, so the card stays light (HSA-590): plain links, one short class per link,
  * no preloading, and no layout or paint while it is off screen.
  */
-export function TimelineCard({ card }: { card: PublicShowCard }) {
+export function TimelineCard({ card, hidden = false }: { card: PublicShowCard; hidden?: boolean }) {
   return (
-    <Card as="li" flush className={`card-lazy ${bandThemeClass(card.band)}`}>
+    <Card as="li" flush className={`card-lazy ${bandThemeClass(card.band)}`} data-show={card.id} hidden={hidden || undefined}>
       <CardHeader card={card} />
       <div className="flex flex-col px-4 py-3 sm:px-5">
         <CardSetlist card={card} />

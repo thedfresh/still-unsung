@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listPublicShowIndex, listPublicShows } from "@/lib/data/public/show-list";
+import { listPublicShowIndex, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { bandCounts, shownIds, withBrowserFilter, yearCounts, type BrowserFilter } from "@/lib/shows/show-filters";
 import { filterShows } from "@/lib/data/shows/public-list";
 import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
@@ -27,6 +28,21 @@ beforeEach(async () => {
 const list = (query: Partial<ShowListQuery> = {}) => listPublicShows({ ...PLAIN_SHOW_LIST, ...query }, db);
 const slugsOf = async (query: Partial<ShowListQuery> = {}) => (await list(query)).cards.map((card) => card.slug);
 const shows = (...numbers: (1 | 2 | 3 | 4 | 5 | 6 | 7)[]) => numbers.map((n) => fixture.shows[n]);
+
+/**
+ * A studio session and an interview in 1977 (slugs end in `suffix`), a public recording on show 3
+ * and a private one only on show 2: the facts the More filters switches read.
+ */
+async function addSwitchShows(suffix: string) {
+  const recordingType = await listValue("recording_types", "name", "SBD");
+  for (const [name, month] of [["Studio Session", 10], ["Interview", 11]] as const) {
+    const id = await addShow({ slug: `1977-${name.toLowerCase().replace(" ", "-")}-${suffix}`, year: 1977, month, day: 2 });
+    await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [await listValue("show_types", "name", name, { includeInStats: false }), id]);
+  }
+  const showId = async (n: 2 | 3) => (await db.show.findFirstOrThrow({ where: { slug: fixture.shows[n] } })).id;
+  await row("recordings", ["id", "showId", "recordingTypeId"], [await entity("RECORDING"), await showId(3), recordingType]);
+  await row("recordings", ["id", "showId", "recordingTypeId"], [await entity("RECORDING", false), await showId(2), recordingType]);
+}
 
 describe("the show list", () => {
   it("lists the counted public shows in date order, a year-only date first", async () => {
@@ -222,15 +238,7 @@ describe("the show list", () => {
   });
 
   it("filters by the More filters switches: studio sessions, interviews, a recording, a known setlist (HSA-584)", async () => {
-    const recordingType = await listValue("recording_types", "name", "SBD");
-    for (const [name, month] of [["Studio Session", 10], ["Interview", 11]] as const) {
-      const id = await addShow({ slug: `1977-${name.toLowerCase().replace(" ", "-")}-switch`, year: 1977, month, day: 2 });
-      await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [await listValue("show_types", "name", name, { includeInStats: false }), id]);
-    }
-    // Show 3 has a public recording; show 2 has a private one only.
-    const showId = async (n: 2 | 3) => (await db.show.findFirstOrThrow({ where: { slug: fixture.shows[n] } })).id;
-    await row("recordings", ["id", "showId", "recordingTypeId"], [await entity("RECORDING"), await showId(3), recordingType]);
-    await row("recordings", ["id", "showId", "recordingTypeId"], [await entity("RECORDING", false), await showId(2), recordingType]);
+    await addSwitchShows("switch");
 
     const every = [...shows(1, 2, 3, 4, 5), "1977-studio-session-switch", "1977-interview-switch"];
     expect(await slugsOf()).toEqual(every);
@@ -246,4 +254,32 @@ describe("the show list", () => {
     expect(ranged.years).toEqual([{ year: 1977, count: 1 }]);
     expect(ranged.span).toEqual({ first: 1977, last: 1977 });
   });
+
+  it("filters in the browser exactly as the server does: the same shows, year counts and band counts (HSA-591)", async () => {
+    await addSwitchShows("browser");
+
+    const browser = await listShowsForBrowser(PLAIN_SHOW_LIST, db);
+    const none: BrowserFilter = { years: null, bands: [], studio: true, interviews: true, rec: false, setlist: false };
+    const mixes: BrowserFilter[] = [
+      none,
+      { ...none, studio: false },
+      { ...none, interviews: false },
+      { ...none, rec: true },
+      { ...none, setlist: true },
+      { ...none, setlist: true, studio: false, interviews: false },
+      { ...none, years: { from: 1977, to: 1977 } },
+      { ...none, years: { from: 1980, to: 1990 } },
+      { ...none, bands: ["robert-hunter"] },
+      { ...none, bands: ["robert-hunter", "ad-hoc"], rec: true },
+      { ...none, bands: ["ad-hoc"], setlist: true, years: { from: 1977, to: 1977 } },
+    ];
+    for (const filter of mixes) {
+      const server = await listPublicShows(withBrowserFilter(PLAIN_SHOW_LIST, filter), db);
+      const shown = shownIds(browser.flags, filter);
+      expect(browser.cards.filter((card) => shown.has(card.id)).map((card) => card.slug), JSON.stringify(filter)).toEqual(server.cards.map((card) => card.slug));
+      expect(yearCounts(browser.flags, filter), JSON.stringify(filter)).toEqual(server.years);
+      expect(bandCounts(browser.flags, filter), JSON.stringify(filter)).toEqual(server.chips);
+    }
+  });
 });
+
