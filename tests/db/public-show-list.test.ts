@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listPublicShowIndex, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { listPeriodShows, listPublicShowIndex, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { yearPeriod } from "@/lib/shows/period";
 import { bandCounts, NO_BROWSER_FILTER, shownIds, withBrowserFilter, yearCounts, type BrowserFilter } from "@/lib/shows/show-filters";
 import { filterShows } from "@/lib/data/shows/public-list";
 import type { BandGroup } from "@/lib/band-group";
@@ -288,6 +289,25 @@ describe("the show list", () => {
       expect(browser.rows.filter((row) => shown.has(row.id)).map((row) => row.id), JSON.stringify(filter)).toEqual(server.cards.map((card) => card.id));
       expect(yearCounts(browser.flags, filter), JSON.stringify(filter)).toEqual(server.years);
       expect(bandCounts(browser.flags, filter), JSON.stringify(filter)).toEqual(server.chips);
+    }
+  });
+
+  it("gives a year page its cards and facts; its pills filter the cards as the server does (HSA-594)", async () => {
+    await addSwitchShows("year");
+    const page = await listPeriodShows(yearPeriod(1977), db);
+    const year = await list({ date: "1977" });
+    expect(page.cards.map((card) => card.id)).toEqual(year.cards.map((card) => card.id));
+    expect(page.flags.map((one) => one.id)).toEqual(year.cards.map((card) => card.id));
+    // The Years panel counts every listed show; the year pill steps through the years with shows.
+    const all = await list();
+    expect(page.every.map((one) => one.id)).toEqual(all.cards.map((card) => card.id));
+    expect(page.years).toEqual(all.years.map((one) => one.year));
+    expect(page.years).toContain(1977);
+    const none: BrowserFilter = NO_BROWSER_FILTER;
+    for (const filter of [{ ...none, kinds: ["interviews", "studio"] }, { ...none, rec: true }, { ...none, bands: ["ad-hoc"], setlist: true }] as BrowserFilter[]) {
+      const server = await list({ ...withBrowserFilter(PLAIN_SHOW_LIST, filter), date: "1977" });
+      const shown = shownIds(page.flags, filter);
+      expect(page.cards.filter((card) => shown.has(card.id)).map((card) => card.id), JSON.stringify(filter)).toEqual(server.cards.map((card) => card.id));
     }
   });
 });

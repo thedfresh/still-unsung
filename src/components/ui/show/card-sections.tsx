@@ -25,7 +25,7 @@ export function CardSections({
   card: (card: PublicShowCard) => ReactNode;
 }) {
   return groups.map((group) => (
-    <section key={group.key} aria-labelledby={`shows-${group.key}`} className={sectionClass}>
+    <section key={group.key} data-card-group={group.key} aria-labelledby={`shows-${group.key}`} className={sectionClass}>
       <h2 id={`shows-${group.key}`} className={headingClass}>
         {group.href ? (
           <Link href={group.href} className={linkClass}>
