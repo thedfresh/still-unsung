@@ -98,7 +98,8 @@ describe("Recently added", () => {
       // 29 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
       // Each card read has three reads for the show page's notes (HSA-585): the segments' notes, the lineup and the quotes.
       // The pill row's show facts (HSA-595) add a fixed set: the show index, bands and flags, which a request shares through its cache.
-      expect(counter.count()).toBeLessThanOrEqual(38);
+      // Each card read has one query for its segments' IDs, so the notes and quotes start early (HSA-600): two card reads, two more.
+      expect(counter.count()).toBeLessThanOrEqual(40);
     } finally {
       await counter.client.$disconnect();
     }
