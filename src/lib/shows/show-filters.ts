@@ -1,17 +1,17 @@
 /**
- * The shows list's browser filters (HSA-591): Years, Band and the switches of More filters. The
- * server works out a few facts about each show once (`ShowFlags`, by the rules of
- * `src/lib/data/shows/public-list.ts`); the page then hides and shows cards by comparing those
- * facts, with no request to the server. The filters a link sets (a song, a band or person, a
- * place, a day of the year, a date that is not a range of years, the shows that weren't) stay on
- * the server: they choose which shows load. Pure: no database, no React.
+ * The shows list's browser filters (HSA-591, HSA-593): the pills of the pill row (Years, Band,
+ * Kind of show, Has a recording, Has a setlist). The server works out a few facts about each show
+ * once (`ShowFlags`, by the rules of `src/lib/data/shows/public-list.ts`); the page then hides and
+ * shows rows by comparing those facts, with no request to the server. The filters a link sets (a
+ * song, a band or person, a place, a day of the year, a date that is not a range of years, the
+ * shows that weren't) stay on the server: they choose which shows load. Pure: no database, no React.
  */
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
-import type { ShowListQuery } from "@/lib/validation/show-list";
+import type { ShowListQuery, YearSpan } from "@/lib/validation/show-list";
 import type { BandChip } from "@/lib/data/public/show-list-types";
 import type { ShowTypeKind } from "@/lib/data/wording/shows";
-import { yearRange } from "./show-list";
-import { ALL_KINDS, KIND_KEYS, kindPasses, type KindChoices, type ShowKinds } from "./show-kinds";
+import { showListChips, yearRange, yearsWords, type ShowListChip } from "./show-list";
+import { KIND_KEYS, KIND_NAMES, isOfKind, kindPasses, tidyKinds, type KindKey, type ShowKinds } from "./show-kinds";
 
 /** What the browser knows of one show: enough to filter it, nothing to show. */
 export interface ShowFlags {
@@ -34,24 +34,25 @@ export interface ShowFlags {
 export interface BrowserFilter {
   years: { from: number; to: number } | null;
   bands: BandGroup[];
-  kinds: KindChoices;
+  /** The kinds ticked; none means every kind. */
+  kinds: KindKey[];
   rec: boolean;
   setlist: boolean;
 }
 
 /** No browser filter: every loaded show shows. */
-export const NO_BROWSER_FILTER: BrowserFilter = { years: null, bands: [], kinds: ALL_KINDS, rec: false, setlist: false };
+export const NO_BROWSER_FILTER: BrowserFilter = { years: null, bands: [], kinds: [], rec: false, setlist: false };
 
 /** The browser filters of an address. A date that is not a range of years is a server filter, not one of these. */
 export function browserFilterOf(query: ShowListQuery): BrowserFilter {
-  return { years: yearRange(query.date), bands: [...query.band], kinds: { studio: query.studio, interviews: query.interviews, spoken: query.spoken }, rec: query.rec, setlist: query.setlist };
+  return { years: yearRange(query.date), bands: [...query.band], kinds: [...query.kind], rec: query.rec, setlist: query.setlist };
 }
 
 /** The address's query with these browser filters in place of its own. A date that is not a range of years stays. */
 export function withBrowserFilter(query: ShowListQuery, filter: BrowserFilter): ShowListQuery {
   const ownDate = query.date && !yearRange(query.date) ? query.date : "";
   const date = filter.years ? `${filter.years.from}--${filter.years.to}` : ownDate;
-  return { ...query, date, band: [...filter.bands], ...filter.kinds, rec: filter.rec, setlist: filter.setlist, page: 1 };
+  return { ...query, date, band: BAND_GROUPS.filter((group) => filter.bands.includes(group)), kind: tidyKinds(filter.kinds), rec: filter.rec, setlist: filter.setlist, page: 1 };
 }
 
 /** The query the server loads by: the address's query with no browser filter. */
@@ -62,7 +63,8 @@ export function serverQueryOf(query: ShowListQuery): ShowListQuery {
 /** True when the two filters are the same. */
 export function sameFilter(a: BrowserFilter, b: BrowserFilter): boolean {
   const years = (f: BrowserFilter) => (f.years ? `${f.years.from}--${f.years.to}` : "");
-  return years(a) === years(b) && [...a.bands].sort().join() === [...b.bands].sort().join() && KIND_KEYS.every((key) => a.kinds[key] === b.kinds[key]) && a.rec === b.rec && a.setlist === b.setlist;
+  const set = (values: readonly string[]) => [...values].sort().join();
+  return years(a) === years(b) && set(a.bands) === set(b.bands) && set(tidyKinds(a.kinds)) === set(tidyKinds(b.kinds)) && a.rec === b.rec && a.setlist === b.setlist;
 }
 
 /** The kinds a show is of, for the kind rule (`src/lib/shows/show-kinds.ts`). */
@@ -70,12 +72,12 @@ export function kindsOf(show: Pick<ShowFlags, "kind" | "spoken">): ShowKinds {
   return { studio: show.kind === "studio", interviews: show.kind === "interview", spoken: show.spoken };
 }
 
-/**
- * True when the show passes the filter. `skip` leaves one filter out: the year chart counts under
- * every filter but the years, and each band's count under every filter but the band choice.
- */
-export function passes(show: ShowFlags, filter: BrowserFilter, skip?: "years" | "bands"): boolean {
-  if (!kindPasses(kindsOf(show), filter.kinds)) return false;
+/** One filter a count leaves out: each pill counts under every filter but its own. */
+type Skip = "years" | "bands" | "kinds";
+
+/** True when the show passes the filter. `skip` leaves one filter out, for that pill's own counts. */
+export function passes(show: ShowFlags, filter: BrowserFilter, skip?: Skip): boolean {
+  if (skip !== "kinds" && !kindPasses(kindsOf(show), filter.kinds)) return false;
   if (filter.rec && !show.rec) return false;
   if (filter.setlist && !show.setlist) return false;
   if (skip !== "years" && filter.years && (show.year === null || show.year < filter.years.from || show.year > filter.years.to)) return false;
@@ -88,11 +90,21 @@ export function shownIds(shows: readonly ShowFlags[], filter: BrowserFilter): Se
   return new Set(shows.flatMap((show) => (passes(show, filter) ? [show.id] : [])));
 }
 
-/** Each year's count of shows under every filter but the years, in year order: the year chart. */
+/** Each year's count of shows under every filter but the years, in year order. Years with no show that passes are left out. */
 export function yearCounts(shows: readonly ShowFlags[], filter: BrowserFilter): { year: number; count: number }[] {
   const counts = new Map<number, number>();
   for (const show of shows) if (show.year !== null && passes(show, filter, "years")) counts.set(show.year, (counts.get(show.year) ?? 0) + 1);
   return [...counts].sort(([a], [b]) => a - b).map(([year, count]) => ({ year, count }));
+}
+
+/**
+ * The Years panel's bars (HSA-593): every year of the span, earliest first, each with its count
+ * under every filter but the years. A year with no show that passes keeps its place at 0, so the
+ * bars stay put under the slider while the other filters change.
+ */
+export function yearBars(shows: readonly ShowFlags[], filter: BrowserFilter, span: YearSpan): { year: number; count: number }[] {
+  const counts = new Map(yearCounts(shows, filter).map((one) => [one.year, one.count]));
+  return Array.from({ length: span.last - span.first + 1 }, (_, i) => span.first + i).map((year) => ({ year, count: counts.get(year) ?? 0 }));
 }
 
 /** The six band groups, each with its count under every filter but the band choice. */
@@ -102,23 +114,33 @@ export function bandCounts(shows: readonly ShowFlags[], filter: BrowserFilter): 
   return BAND_GROUPS.map((group) => ({ value: group, label: BAND_GROUP_LABELS[group], count: counts.get(group) ?? 0, chosen: filter.bands.includes(group) }));
 }
 
-/** True when the query holds a filter only the server applies (a link's song, band or person, place, day, a date that is not a range of years, the shows that weren't). */
-export function hasLinkFilter(query: ShowListQuery): boolean {
-  return Boolean((query.date && !yearRange(query.date)) || query.song || query.who || query.place || query.on || query.all);
-}
-
-/** True when any filter is set (HSA-592): the shows page lists shows only then. */
-export function hasAnyFilter(query: ShowListQuery, filter: BrowserFilter): boolean {
-  return hasLinkFilter(query) || !sameFilter(filter, NO_BROWSER_FILTER);
+/** The four kinds, each with its count under every filter but the kinds. A show of two kinds counts under both. */
+export function kindCounts(shows: readonly ShowFlags[], filter: BrowserFilter): { value: KindKey; label: string; count: number; chosen: boolean }[] {
+  const passing = shows.filter((show) => passes(show, filter, "kinds")).map(kindsOf);
+  return KIND_KEYS.map((key) => ({ value: key, label: KIND_NAMES[key], count: passing.filter((show) => isOfKind(show, key)).length, chosen: filter.kinds.includes(key) }));
 }
 
 /**
- * The Years dropdowns' choices (HSA-592): every year of the loaded shows, earliest first, each with
- * its count under every filter but the years. A year stays a choice when another filter takes its
- * count to 0, so a chosen year never drops out of its dropdown.
+ * The words of the pills that open a panel (HSA-593): a pill in use names its value ("1976–1978",
+ * "Comfort", "2 bands", "Studio sessions", "2 kinds"); a pill not in use names its filter.
  */
-export function yearOptions(shows: readonly ShowFlags[], filter: BrowserFilter): { year: number; count: number }[] {
-  const counts = new Map(yearCounts(shows, filter).map((one) => [one.year, one.count]));
-  const years = [...new Set(shows.flatMap((show) => (show.year === null ? [] : [show.year])))].sort((a, b) => a - b);
-  return years.map((year) => ({ year, count: counts.get(year) ?? 0 }));
+export function pillWords(filter: BrowserFilter): { years: string; bands: string; kinds: string } {
+  const kinds = tidyKinds(filter.kinds);
+  return {
+    years: filter.years ? yearsWords(filter.years) : "Years",
+    bands: filter.bands.length === 0 ? "Band" : filter.bands.length === 1 ? BAND_GROUP_LABELS[filter.bands[0]] : `${filter.bands.length} bands`,
+    kinds: kinds.length === 0 ? "Kind of show" : kinds.length === 1 ? KIND_NAMES[kinds[0]] : `${kinds.length} kinds`,
+  };
+}
+
+/** The keys of the chips that only a link sets: no pill has them. */
+const LINK_CHIP_KEYS = ["song", "who", "place", "on", "all"];
+
+/**
+ * The chips of the filters that only a link sets (HSA-593), for beside Clear: a song, a band or
+ * person, a place, a day of the year, a date that is not a range of years, the shows that weren't.
+ * Each chip's address drops its own filter and keeps the pills' filters.
+ */
+export function linkChips(query: ShowListQuery): ShowListChip[] {
+  return showListChips(query).filter((chip) => LINK_CHIP_KEYS.includes(chip.key) || (chip.key === "date" && !yearRange(query.date)));
 }

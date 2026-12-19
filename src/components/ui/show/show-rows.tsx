@@ -1,18 +1,36 @@
 import Link from "next/link";
-import { TITLE_LINK, SMALL_LINK } from "@/components/ui/styles";
+import { SMALL_LINK } from "@/components/ui/styles";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
+import { HAS_RECORDING } from "@/lib/data/wording/shows";
 import type { ShowFlags } from "@/lib/shows/show-filters";
-import { RecordingMark } from "./recording-mark";
+import { RECORDING_PATH } from "./recording-mark";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 
-/** One slim row: the date as the link to the show, the place and an unusual kind, the band with its dot, the marks. */
+/** The id of the headphones drawing, drawn once above the rows and used by each recording mark. */
+const REC_SYMBOL = "show-rows-rec";
+
+/** The headphones drawing of `RecordingMark`, once for the whole list: each row's mark points to it, so 800 rows do not repeat it. */
+function RecordingSymbol() {
+  return (
+    <svg aria-hidden="true" className="hidden">
+      <symbol id={REC_SYMBOL} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <path d={RECORDING_PATH} />
+      </symbol>
+    </svg>
+  );
+}
+
+/**
+ * One slim row: the date as the link to the show, the place and an unusual kind, the band with
+ * its dot, the marks. Short classes (`show-row` and its parts, globals.css): /shows draws every show.
+ */
 function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
   const date = row.date ?? "Date not known";
   return (
-    <li data-show-row={row.id} className={`${row.theme} grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-b border-line px-3 py-2 last:border-b-0 sm:grid-cols-[7.5rem_minmax(0,1fr)_11rem_7rem] sm:items-center`}>
+    <li data-show-row={row.id} className={`${row.theme} show-row`}>
       <span className="font-semibold tabular-nums">
         {row.href ? (
-          <Link href={row.href} prefetch={false} className={TITLE_LINK}>
+          <Link href={row.href} prefetch={false} className="card-link">
             {date}
           </Link>
         ) : (
@@ -21,18 +39,19 @@ function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
         {row.time && <span className="font-normal text-small text-body">{` · ${row.time}`}</span>}
         <UncertainMark doubt={row.dateDoubt} quiet />
       </span>
-      <span className="col-span-2 min-w-0 text-ink sm:col-span-1">
+      <span className="row-place">
         {row.place || "Place not known"}
         {[row.kind, row.status].filter(Boolean).map((words) => (
           <span key={words} className="text-body">{` · ${words}`}</span>
         ))}
       </span>
-      <span className="flex min-w-0 items-center gap-2 text-small text-body">
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-band-bar" />
-        {row.band ?? "Band not known"}
-      </span>
-      <span className="flex items-center justify-end gap-2 text-small text-muted">
-        {flags?.rec && <RecordingMark className="" />}
+      <span className="row-band">{row.band ?? "Band not known"}</span>
+      <span className="row-marks">
+        {flags?.rec && (
+          <svg role="img" aria-label={HAS_RECORDING} data-has-recording="" className="row-rec">
+            <use href={`#${REC_SYMBOL}`} />
+          </svg>
+        )}
         {flags && !flags.setlist && "No setlist"}
       </span>
     </li>
@@ -54,6 +73,7 @@ export function ShowRows({ rows, flags, shown }: { rows: readonly ShowRow[]; fla
   const years = [...groups.keys()].sort((a, b) => (a === null ? 1 : b === null ? -1 : a - b));
   return (
     <div className="flex flex-col gap-5">
+      <RecordingSymbol />
       {years.map((year) => (
         <section key={year ?? "unknown"} className="flex flex-col gap-2" aria-label={year === null ? "Year not known" : String(year)}>
           <div className="flex flex-wrap items-baseline gap-x-4">

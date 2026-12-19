@@ -41,9 +41,9 @@ test.describe("Back from a show keeps the place in a list", () => {
     await openAndGoBack(page, href, before, rowHeight);
   });
 
-  test("the shows finder with a year range", async ({ page }) => {
+  test("the shows list with a year range", async ({ page }) => {
     const fixture = await seedShowList();
-    // With no filter the finder lists nothing (HSA-592); a year range lists the year.
+    // A year range lists only the year (HSA-593).
     await page.goto(`/shows?date=${fixture.year}--${fixture.year}`);
     const href = `/shows/${fixture.shows[5]}`;
     const { before, rowHeight } = await scrollToRow(page, href);
@@ -54,7 +54,7 @@ test.describe("Back from a show keeps the place in a list", () => {
   test("the shows index with a band chosen keeps the band and the place", async ({ page }) => {
     const fixture = await seedShowList();
     await page.goto("/shows");
-    // The finder's band chips (HSA-592); the form writes the address with a replace.
+    // The Band pill's panel (HSA-593); the list writes the address with a replace.
     await chooseBand(page, "Guest Appearances");
     await expect(page).toHaveURL(/band=guest-appearances/);
     const url = page.url();

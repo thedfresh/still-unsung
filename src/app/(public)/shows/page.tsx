@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ShowFinder } from "@/components/ui/show/show-finder";
+import { FilteredShows } from "@/components/ui/show/filtered-shows";
 import { ShowListMatches } from "@/components/ui/show/show-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listShowsForBrowser, listPublicShowYears } from "@/lib/data/public/show-list";
@@ -12,10 +12,10 @@ import { SITE_NAME } from "@/lib/site-config";
 import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
 
 /**
- * The shows page (HSA-306, HSA-592): a finder, not a list. A compact form (Years, the band chips,
- * a Refine line) and no list until a filter is set; then the shows that pass as slim rows by
- * year, each year linking to its year page, where the full setlists are. Search engines should
- * land on the show pages; this page and the year pages are indexed hubs.
+ * The shows page (HSA-306, HSA-593): the pill row over every public show as slim rows by year,
+ * each year linking to its year page, where the full setlists are. The pills filter the rows in
+ * the browser. Search engines should land on the show pages; this page and the year pages are
+ * indexed hubs, and this page links to every show and every year page.
  * Only the plain page is indexed; its canonical link is `/shows`. A filtered view is not indexed
  * (SEO rules, "List and browse pages"). A typed year, month or date with no other filter goes to
  * its own page; `src/proxy.ts` sends that redirect.
@@ -31,7 +31,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/shows">): P
 }
 
 /**
- * The query of the address. The Years boxes of a form sent with no JavaScript (`from`, `to`) need
+ * The query of the address. The Years boxes of an old form's address (`from`, `to`) need
  * the first and last year of the list, so only then are the years read first.
  */
 async function readQuery(params: SearchParams): Promise<ShowListQuery> {
@@ -40,14 +40,14 @@ async function readQuery(params: SearchParams): Promise<ShowListQuery> {
   return parseShowListQuery(params, years.length > 0 ? { first: years[0], last: years[years.length - 1] } : undefined);
 }
 
-/** The finder and its list. It reads at request time: it reads the query string, and the build has no database. */
+/** The pill row and its list. It reads at request time: it reads the query string, and the build has no database. */
 async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchParams">) {
   const query = await readQuery(await searchParams);
   const list = await listShowsForBrowser(query);
   return (
     <>
       <ShowListMatches list={list} />
-      <ShowFinder base={{ query, rows: list.rows, flags: list.flags, span: list.span }} />
+      <FilteredShows base={{ query, rows: list.rows, flags: list.flags, span: list.span }} />
     </>
   );
 }

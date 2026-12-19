@@ -240,17 +240,17 @@ describe("the show list", () => {
     expect(result.cards.some((card) => card.slug === fixture.shows[6])).toBe(false);
   });
 
-  it("filters by the More filters switches: studio sessions, interviews, a recording, a known setlist (HSA-584)", async () => {
+  it("filters by kind of show, a recording and a known setlist (HSA-584, HSA-593)", async () => {
     await addSwitchShows("switch");
 
     const every = [...shows(1, 2, 3, 4, 5), "1977-studio-session-switch", "1977-interview-switch", "1977-reading-switch"];
     expect(await slugsOf()).toEqual(every);
-    expect(await slugsOf({ studio: "out" })).toEqual(every.filter((slug) => slug !== "1977-studio-session-switch"));
-    expect(await slugsOf({ interviews: "out" })).toEqual(every.filter((slug) => slug !== "1977-interview-switch"));
-    expect(await slugsOf({ studio: "out", interviews: "out", spoken: "out" })).toEqual(shows(1, 2, 3, 4, 5));
-    // Only (HSA-592): one kind alone; two kinds on Only list both.
-    expect(await slugsOf({ spoken: "only" })).toEqual(["1977-reading-switch"]);
-    expect(await slugsOf({ interviews: "only", spoken: "only" })).toEqual(["1977-interview-switch", "1977-reading-switch"]);
+    // Kind of show (HSA-593): a show lists when it is of a ticked kind; a concert is of no other kind.
+    expect(await slugsOf({ kind: ["concerts", "interviews", "spoken"] })).toEqual(every.filter((slug) => slug !== "1977-studio-session-switch"));
+    expect(await slugsOf({ kind: ["concerts", "studio", "spoken"] })).toEqual(every.filter((slug) => slug !== "1977-interview-switch"));
+    expect(await slugsOf({ kind: ["concerts"] })).toEqual(shows(1, 2, 3, 4, 5));
+    expect(await slugsOf({ kind: ["spoken"] })).toEqual(["1977-reading-switch"]);
+    expect(await slugsOf({ kind: ["interviews", "spoken"] })).toEqual(["1977-interview-switch", "1977-reading-switch"]);
     expect(await slugsOf({ rec: true })).toEqual(shows(3));
     // A known setlist is a public segment: show 1 has none, nor do the two new shows; a fragment counts (show 5).
     expect(await slugsOf({ setlist: true })).toEqual(shows(2, 3, 4, 5));
@@ -266,17 +266,16 @@ describe("the show list", () => {
 
     const browser = await listShowsForBrowser(PLAIN_SHOW_LIST, db);
     const none: BrowserFilter = NO_BROWSER_FILTER;
-    const kinds = (change: Partial<BrowserFilter["kinds"]>) => ({ ...none.kinds, ...change });
     const mixes: BrowserFilter[] = [
       none,
-      { ...none, kinds: kinds({ studio: "out" }) },
-      { ...none, kinds: kinds({ interviews: "out" }) },
-      { ...none, kinds: kinds({ spoken: "only" }) },
-      { ...none, kinds: kinds({ studio: "only", interviews: "only" }) },
-      { ...none, kinds: kinds({ spoken: "out", interviews: "only" }) },
+      { ...none, kinds: ["concerts", "interviews", "spoken"] },
+      { ...none, kinds: ["concerts"] },
+      { ...none, kinds: ["spoken"] },
+      { ...none, kinds: ["studio", "interviews"] },
+      { ...none, kinds: ["concerts", "studio", "interviews", "spoken"] },
       { ...none, rec: true },
       { ...none, setlist: true },
-      { ...none, setlist: true, kinds: kinds({ studio: "out", interviews: "out" }) },
+      { ...none, setlist: true, kinds: ["concerts", "spoken"] },
       { ...none, years: { from: 1977, to: 1977 } },
       { ...none, years: { from: 1980, to: 1990 } },
       { ...none, bands: ["robert-hunter"] },

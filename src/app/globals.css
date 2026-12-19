@@ -256,6 +256,54 @@ body {
 }
 
 /*
+ * The Years panel's slider (HSA-593): two range inputs on one track. The inputs let clicks
+ * through; only their handles take the pointer, so each handle moves on its own.
+ */
+.year-slider {
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.year-slider::-webkit-slider-runnable-track {
+  background: transparent;
+}
+.year-slider::-moz-range-track {
+  background: transparent;
+}
+.year-slider::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--color-paper);
+  border-radius: 9999px;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-ink);
+  cursor: pointer;
+}
+.year-slider::-moz-range-thumb {
+  pointer-events: auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--color-paper);
+  border-radius: 9999px;
+  background: var(--color-ink);
+  box-shadow: 0 0 0 1px var(--color-ink);
+  cursor: pointer;
+}
+.year-slider:focus-visible {
+  outline: none;
+}
+.year-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--color-gold-darker);
+  outline-offset: 2px;
+}
+.year-slider:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--color-gold-darker);
+  outline-offset: 2px;
+}
+
+/*
  * A show card's links and marks (HSA-590): one short class each, not a chain of utilities. A list
  * of shows draws hundreds of cards and thousands of links, and every class is sent twice (in the
  * page and in React's copy of it).
@@ -272,6 +320,70 @@ body {
   padding-inline: 0.125rem;
   font-weight: 600;
   color: var(--color-gold-darker);
+}
+
+/*
+ * The shows page's slim rows (HSA-593): one short class per part, for the same reason as the
+ * cards above. /shows draws every show, about 800 rows.
+ */
+@utility show-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
+  border-bottom: 1px solid var(--color-line);
+  padding: 0.5rem 0.75rem;
+  &:last-child {
+    border-bottom-width: 0;
+  }
+  @variant sm {
+    grid-template-columns: 7.5rem minmax(0, 1fr) 11rem 7rem;
+    align-items: center;
+  }
+}
+
+@utility row-place {
+  grid-column: span 2 / span 2;
+  min-width: 0;
+  @variant sm {
+    grid-column: span 1 / span 1;
+  }
+}
+
+@utility row-band {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--color-body);
+  &::before {
+    content: "";
+    flex-shrink: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: var(--band-bar);
+  }
+}
+
+@utility row-marks {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  color: var(--color-muted);
+}
+
+@utility row-rec {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  color: var(--band-ink);
 }
 
 /* A card off screen skips layout and paint until it nears the view; its text is still found by find-in-page. */

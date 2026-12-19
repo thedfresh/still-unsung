@@ -1,42 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { ALL_KINDS, allKindsIn, isSpokenWord, kindChipWords, kindPasses, parseKindChoice, type ShowKinds } from "./show-kinds";
+import { isOfKind, isSpokenWord, kindPasses, kindsOfOldAddress, parseKinds, tidyKinds, type ShowKinds } from "./show-kinds";
 
 const concert: ShowKinds = { studio: false, interviews: false, spoken: false };
 const studio: ShowKinds = { ...concert, studio: true };
 const interview: ShowKinds = { ...concert, interviews: true };
 const reading: ShowKinds = { ...concert, spoken: true };
 const studioReading: ShowKinds = { ...concert, studio: true, spoken: true };
+const every = [concert, studio, interview, reading, studioReading];
 
-describe("kind choices (HSA-592)", () => {
-  it("reads the address, and the old switch's 0 as leave out", () => {
-    expect(["out", "0", "only", "in", "1", undefined, "maybe"].map((text) => parseKindChoice(text))).toEqual(["out", "out", "only", "in", "in", "in", "in"]);
+describe("kinds of show (HSA-593)", () => {
+  it("calls a show a concert only when it is of no other kind", () => {
+    expect(every.map((show) => isOfKind(show, "concerts"))).toEqual([true, false, false, false, false]);
   });
 
-  it("lists every show with every kind included", () => {
-    expect([concert, studio, interview, reading].every((show) => kindPasses(show, ALL_KINDS))).toBe(true);
-    expect(allKindsIn(ALL_KINDS)).toBe(true);
+  it("lists every show with no kind ticked", () => {
+    expect(every.every((show) => kindPasses(show, []))).toBe(true);
   });
 
-  it("leaves a kind out and keeps the rest", () => {
-    const choices = { ...ALL_KINDS, studio: "out" as const };
-    expect([concert, studio, interview, reading].map((show) => kindPasses(show, choices))).toEqual([true, false, true, true]);
+  it("lists a show of at least one ticked kind", () => {
+    expect(every.map((show) => kindPasses(show, ["concerts"]))).toEqual([true, false, false, false, false]);
+    expect(every.map((show) => kindPasses(show, ["spoken"]))).toEqual([false, false, false, true, true]);
+    expect(every.map((show) => kindPasses(show, ["concerts", "interviews"]))).toEqual([true, false, true, false, false]);
+    // A show of two kinds lists under either.
+    expect(every.map((show) => kindPasses(show, ["studio"]))).toEqual([false, true, false, false, true]);
   });
 
-  it("lists only one kind, and two kinds on Only list both", () => {
-    expect([concert, studio, interview, reading].map((show) => kindPasses(show, { ...ALL_KINDS, interviews: "only" }))).toEqual([false, false, true, false]);
-    expect([concert, studio, interview, reading].map((show) => kindPasses(show, { ...ALL_KINDS, interviews: "only", spoken: "only" }))).toEqual([false, false, true, true]);
+  it("lists every show with all four ticked, and tidies that to no filter", () => {
+    expect(every.every((show) => kindPasses(show, ["concerts", "studio", "interviews", "spoken"]))).toBe(true);
+    expect(tidyKinds(["spoken", "concerts", "studio", "interviews"])).toEqual([]);
+    expect(tidyKinds(["spoken", "concerts", "spoken"])).toEqual(["concerts", "spoken"]);
   });
 
-  it("lets Leave out win over Only for a show of both kinds", () => {
-    const choices = { ...ALL_KINDS, studio: "out" as const, spoken: "only" as const };
-    expect([reading, studioReading].map((show) => kindPasses(show, choices))).toEqual([true, false]);
+  it("reads the address's kind values and drops unknown ones", () => {
+    expect(parseKinds([" studio", "nope", "concerts"])).toEqual(["concerts", "studio"]);
+  });
+
+  it("reads the old Include, Leave out and Only address (HSA-592)", () => {
+    expect(kindsOfOldAddress({})).toEqual([]);
+    expect(kindsOfOldAddress({ interviews: "only" })).toEqual(["interviews"]);
+    expect(kindsOfOldAddress({ studio: "out" })).toEqual(["concerts", "interviews", "spoken"]);
+    expect(kindsOfOldAddress({ studio: "0", interviews: "out", spoken: "out" })).toEqual(["concerts"]);
+    expect(kindsOfOldAddress({ studio: "out", spoken: "only" })).toEqual(["spoken"]);
   });
 
   it("calls a show spoken word only when every public set is a Reading set (item 195)", () => {
     expect([isSpokenWord(["Reading"]), isSpokenWord(["Reading", "Reading"]), isSpokenWord(["Reading", "Set 1"]), isSpokenWord([])]).toEqual([true, true, false, false]);
-  });
-
-  it("words each chip", () => {
-    expect([kindChipWords("interviews", "only"), kindChipWords("studio", "out"), kindChipWords("spoken", "in")]).toEqual(["Only interviews", "No studio sessions", ""]);
   });
 });

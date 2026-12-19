@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseBandGroup, type BandGroup } from "@/lib/band-group";
 import { pageParam, parseQuery, searchParam, type SearchParams } from "@/lib/lists/query";
-import { parseKindChoice, type KindChoice } from "@/lib/shows/show-kinds";
+import { kindsOfOldAddress, parseKinds, type KindKey } from "@/lib/shows/show-kinds";
 
 const text = searchParam;
 
@@ -29,12 +29,11 @@ export const showListParamsSchema = z.object({
 export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
   /** The band groups chosen (`robert-hunter`, `roadhog`, `comfort`, `dinosaurs`, `ad-hoc`, `guest-appearances`). */
   band: BandGroup[];
-  /** Studio sessions: in (the default), left out (`studio=out`; the old `studio=0` too) or only (`studio=only`). HSA-592. */
-  studio: KindChoice;
-  /** Interviews, the same way (`interviews=out`, `interviews=only`). */
-  interviews: KindChoice;
-  /** Spoken word shows (data-model item 195), the same way (`spoken=out`, `spoken=only`). */
-  spoken: KindChoice;
+  /**
+   * The kinds of show ticked (`kind=concerts&kind=studio`, HSA-593); none means every kind. An
+   * address with no `kind` reads the old keys (`studio`, `interviews`, `spoken`: "out" or "only").
+   */
+  kind: KindKey[];
   /** Only the shows with a public recording (`rec=1`). */
   rec: boolean;
   /** Only the shows with a known setlist: a public segment (`setlist=1`). */
@@ -96,6 +95,13 @@ export function hasYearBoxes(params: SearchParams): boolean {
   return yearOf(params, "from") !== null || yearOf(params, "to") !== null;
 }
 
+/** The ticked kinds: the `kind` values, else the old keys of HSA-592. */
+function kindOf(params: SearchParams): KindKey[] {
+  const values = valuesOf(params, "kind");
+  if (values.length > 0) return parseKinds(values);
+  return kindsOfOldAddress({ studio: valuesOf(params, "studio").at(-1), interviews: valuesOf(params, "interviews").at(-1), spoken: valuesOf(params, "spoken").at(-1) });
+}
+
 /**
  * Parse the show list's `searchParams`. A band value that is not one of the six groups drops out.
  * The Years boxes (`from`, `to`, sent by the form with no JavaScript) replace `date`.
@@ -108,9 +114,7 @@ export function parseShowListQuery(params: SearchParams, span?: YearSpan): ShowL
     ...query,
     date,
     band,
-    studio: parseKindChoice(valuesOf(params, "studio").at(-1)),
-    interviews: parseKindChoice(valuesOf(params, "interviews").at(-1)),
-    spoken: parseKindChoice(valuesOf(params, "spoken").at(-1)),
+    kind: kindOf(params),
     rec: switchOf(params, "rec", false),
     setlist: switchOf(params, "setlist", false),
   };
