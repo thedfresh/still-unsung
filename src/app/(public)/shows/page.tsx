@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ShowFilterBar } from "@/components/ui/show/show-filter-bar";
+import { ShowFinder } from "@/components/ui/show/show-finder";
 import { ShowListMatches } from "@/components/ui/show/show-list-view";
-import { browserFilterOf, shownIds } from "@/lib/shows/show-filters";
-import { ShowTimeline } from "@/components/ui/show/show-timeline";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listShowsForBrowser, listPublicShowYears } from "@/lib/data/public/show-list";
 import { isPlainList } from "@/lib/lists/address";
@@ -14,10 +12,11 @@ import { SITE_NAME } from "@/lib/site-config";
 import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
 
 /**
- * The shows index (HSA-306, HSA-414, HSA-584): every listed show in one list in date order, with
- * no paging, under one filter bar (Years, Band, More filters) on every view. Each year keeps its
- * heading in the list; the year pages stay, for links and the sitemap.
- * Only the plain list is indexed; its canonical link is `/shows`. A filtered view is not indexed
+ * The shows page (HSA-306, HSA-592): a finder, not a list. A compact form (Years, the band chips,
+ * a Refine line) and no list until a filter is set; then the shows that pass as slim rows by
+ * year, each year linking to its year page, where the full setlists are. Search engines should
+ * land on the show pages; this page and the year pages are indexed hubs.
+ * Only the plain page is indexed; its canonical link is `/shows`. A filtered view is not indexed
  * (SEO rules, "List and browse pages"). A typed year, month or date with no other filter goes to
  * its own page; `src/proxy.ts` sends that redirect.
  */
@@ -25,7 +24,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/shows">): P
   const query = parseShowListQuery(await searchParams);
   return pageMetadata({
     title: `Shows – ${SITE_NAME}`,
-    description: "Every show in the archive in date order, with its setlist. Filter by years, band, recording or setlist.",
+    description: "Find any show in the archive by years, band, kind of show, recording or setlist. Each show's page has its setlist, notes and recordings.",
     path: "/shows",
     index: isPlainList(SHOWS_LIST, query) && query.page === 1,
   });
@@ -41,17 +40,14 @@ async function readQuery(params: SearchParams): Promise<ShowListQuery> {
   return parseShowListQuery(params, years.length > 0 ? { first: years[0], last: years[years.length - 1] } : undefined);
 }
 
-/** The bar, the chips and the list. It reads at request time: it reads the query string, and the build has no database. */
+/** The finder and its list. It reads at request time: it reads the query string, and the build has no database. */
 async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchParams">) {
   const query = await readQuery(await searchParams);
   const list = await listShowsForBrowser(query);
-  // Every show the link filters allow is on the page; those the browser filters leave out are drawn hidden (HSA-591).
-  const shown = shownIds(list.flags, browserFilterOf(query));
   return (
     <>
-      <ShowFilterBar base={{ query, flags: list.flags, span: list.span }} />
       <ShowListMatches list={list} />
-      <ShowTimeline cards={list.cards} by="year" band={query.band} shown={shown} />
+      <ShowFinder base={{ query, rows: list.rows, flags: list.flags, span: list.span }} />
     </>
   );
 }
@@ -59,7 +55,10 @@ async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchPara
 export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
   return (
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`}>
-      <h1 className="text-section font-semibold text-ink">Shows</h1>
+      <header className="flex flex-col gap-1">
+        <h1 className="text-section font-semibold text-ink">Shows</h1>
+        <p className="text-body">Every show Robert Hunter is known to have played. Each show&apos;s page has its setlist, notes and recordings.</p>
+      </header>
       <Suspense fallback={<p>Loading…</p>}>
         <ShowsBody searchParams={searchParams} />
       </Suspense>

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseBandGroup, type BandGroup } from "@/lib/band-group";
 import { pageParam, parseQuery, searchParam, type SearchParams } from "@/lib/lists/query";
+import { parseKindChoice, type KindChoice } from "@/lib/shows/show-kinds";
 
 const text = searchParam;
 
@@ -28,10 +29,12 @@ export const showListParamsSchema = z.object({
 export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
   /** The band groups chosen (`robert-hunter`, `roadhog`, `comfort`, `dinosaurs`, `ad-hoc`, `guest-appearances`). */
   band: BandGroup[];
-  /** List the studio sessions (on by default; `studio=0` leaves them out). */
-  studio: boolean;
-  /** List the interviews (on by default; `interviews=0` leaves them out). */
-  interviews: boolean;
+  /** Studio sessions: in (the default), left out (`studio=out`; the old `studio=0` too) or only (`studio=only`). HSA-592. */
+  studio: KindChoice;
+  /** Interviews, the same way (`interviews=out`, `interviews=only`). */
+  interviews: KindChoice;
+  /** Spoken word shows (data-model item 195), the same way (`spoken=out`, `spoken=only`). */
+  spoken: KindChoice;
   /** Only the shows with a public recording (`rec=1`). */
   rec: boolean;
   /** Only the shows with a known setlist: a public segment (`setlist=1`). */
@@ -99,8 +102,9 @@ export function parseShowListQuery(params: SearchParams, span?: YearSpan): ShowL
     ...query,
     date,
     band,
-    studio: switchOf(params, "studio", true),
-    interviews: switchOf(params, "interviews", true),
+    studio: parseKindChoice(valuesOf(params, "studio").at(-1)),
+    interviews: parseKindChoice(valuesOf(params, "interviews").at(-1)),
+    spoken: parseKindChoice(valuesOf(params, "spoken").at(-1)),
     rec: switchOf(params, "rec", false),
     setlist: switchOf(params, "setlist", false),
   };

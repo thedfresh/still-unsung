@@ -23,9 +23,6 @@ export function Card({
   children: ReactNode;
   "aria-labelledby"?: string;
   "aria-label"?: string;
-  /** The shows list's browser filters find a show card by it and hide it (HSA-591). */
-  "data-show"?: number;
-  hidden?: boolean;
 }) {
   const edge = stripe ? "border-l-5 border-l-band-bar" : "";
   const inside = flush ? "overflow-hidden" : "p-4 sm:px-5";

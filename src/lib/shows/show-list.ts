@@ -6,6 +6,7 @@ import { BAND_GROUP_LABELS } from "@/lib/band-group";
 import { isPlainList, listHref, type ListAddress } from "@/lib/lists/address";
 import { isSingle, parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
 import type { ShowListQuery } from "@/lib/validation/show-list";
+import { KIND_KEYS, kindChipWords } from "@/lib/shows/show-kinds";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -56,8 +57,9 @@ export const PLAIN_SHOW_LIST: ShowListQuery = {
   who: "",
   song: "",
   all: false,
-  studio: true,
-  interviews: true,
+  studio: "in",
+  interviews: "in",
+  spoken: "in",
   rec: false,
   setlist: false,
   page: 1,
@@ -67,7 +69,7 @@ export const PLAIN_SHOW_LIST: ShowListQuery = {
 export const SHOWS_LIST: ListAddress<ShowListQuery> = {
   path: "/shows",
   defaults: PLAIN_SHOW_LIST,
-  filters: ["band", "date", "on", "place", "who", "song", "all", "studio", "interviews", "rec", "setlist"],
+  filters: ["band", "date", "on", "place", "who", "song", "all", "studio", "interviews", "spoken", "rec", "setlist"],
 };
 
 /**
@@ -120,8 +122,7 @@ export function showListChips(query: ShowListQuery): ShowListChip[] {
   for (const group of query.band) {
     out.push({ key: group, label: BAND_GROUP_LABELS[group], href: without({ band: query.band.filter((one) => one !== group) }) });
   }
-  if (!query.studio) out.push({ key: "studio", label: "No studio sessions", href: without({ studio: true }) });
-  if (!query.interviews) out.push({ key: "interviews", label: "No interviews", href: without({ interviews: true }) });
+  for (const key of KIND_KEYS) if (query[key] !== "in") out.push({ key, label: kindChipWords(key, query[key]), href: without({ [key]: "in" }) });
   if (query.rec) out.push({ key: "rec", label: "With a recording", href: without({ rec: false }) });
   if (query.setlist) out.push({ key: "setlist", label: "With a known setlist", href: without({ setlist: false }) });
   if (query.song) out.push({ key: "song", label: `Song: ${query.song}`, href: without({ song: "" }) });
@@ -133,30 +134,6 @@ export function showListChips(query: ShowListQuery): ShowListChip[] {
   }
   if (query.all) out.push({ key: "all", label: "With the shows that weren't", href: without({ all: false }) });
   return out;
-}
-
-/** The Years button: "Years", or "Years 1976–1984" with a range of years chosen. */
-export function yearsButtonWords(query: ShowListQuery): string {
-  const years = yearRange(query.date);
-  return years ? `Years ${yearsWords(years)}` : "Years";
-}
-
-/** The Band button: "Band", "Band: Comfort", or "Band: Comfort + 1" with several groups chosen. */
-export function bandButtonWords(query: ShowListQuery): string {
-  const [first, ...rest] = query.band;
-  if (!first) return "Band";
-  return `Band: ${BAND_GROUP_LABELS[first]}${rest.length > 0 ? ` + ${rest.length}` : ""}`;
-}
-
-/** How many switches of More filters are turned from their default. */
-export function changedSwitches(query: ShowListQuery): number {
-  return [!query.studio, !query.interviews, query.rec, query.setlist].filter(Boolean).length;
-}
-
-/** The More filters button: "More filters", or "More filters (1)". */
-export function moreButtonWords(query: ShowListQuery): string {
-  const changed = changedSwitches(query);
-  return changed > 0 ? `More filters (${changed})` : "More filters";
 }
 
 /** A number of shows in words: "1 show", "120 shows". */

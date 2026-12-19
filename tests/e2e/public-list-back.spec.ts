@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "../support/e2e";
 import { seedShowList } from "../support/public-show-list-seed";
-import { chooseBand, closePanel } from "../support/show-filters";
+import { chooseBand } from "../support/show-filters";
 
 // HSA-423: Back from a record returns to the same place in a long list. Each test runs at phone,
 // tablet and desktop widths. The viewport is short, so even the five invented shows scroll.
@@ -41,9 +41,10 @@ test.describe("Back from a show keeps the place in a list", () => {
     await openAndGoBack(page, href, before, rowHeight);
   });
 
-  test("the shows index", async ({ page }) => {
+  test("the shows finder with a year range", async ({ page }) => {
     const fixture = await seedShowList();
-    await page.goto("/shows");
+    // With no filter the finder lists nothing (HSA-592); a year range lists the year.
+    await page.goto(`/shows?date=${fixture.year}--${fixture.year}`);
     const href = `/shows/${fixture.shows[5]}`;
     const { before, rowHeight } = await scrollToRow(page, href);
     expect(before).toBeGreaterThan(0);
@@ -53,10 +54,9 @@ test.describe("Back from a show keeps the place in a list", () => {
   test("the shows index with a band chosen keeps the band and the place", async ({ page }) => {
     const fixture = await seedShowList();
     await page.goto("/shows");
-    // The filter bar's Band panel (HSA-584); the form writes the address with a replace.
+    // The finder's band chips (HSA-592); the form writes the address with a replace.
     await chooseBand(page, "Guest Appearances");
     await expect(page).toHaveURL(/band=guest-appearances/);
-    await closePanel(page);
     const url = page.url();
     const href = `/shows/${fixture.shows[4]}`;
     const { before, rowHeight } = await scrollToRow(page, href);

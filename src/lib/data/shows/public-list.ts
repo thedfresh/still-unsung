@@ -9,6 +9,7 @@ import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-
 import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicBands, type PublicBand } from "./public-list-find";
 import type { ShowFlags } from "@/lib/shows/show-filters";
+import { allKindsIn, isSpokenWord, kindPasses, type KindChoices } from "@/lib/shows/show-kinds";
 
 /**
  * The public show list (HSA-293; design 2.12): a filter on the show index, in the one show order.
@@ -37,8 +38,8 @@ export interface ShowListFilter {
   who: { bandIds: number[]; personIds: number[] } | null;
   /** Shows of any band in these groups (a show with no public band is Ad Hoc). */
   bands: BandGroup[] | null;
-  /** Leave out the shows whose type is a studio session or an interview (`showTypeKind`; HSA-584). Unset: keep them. */
-  leaveOut?: { studio: boolean; interviews: boolean };
+  /** Each kind of show's choice: include, leave out or only (`src/lib/shows/show-kinds.ts`; HSA-592). Unset: every kind in. */
+  kinds?: KindChoices;
   /** Only the shows with at least one public recording. */
   withRecording?: boolean;
   /** Only the shows with a known setlist: a public segment in a public set (`hasSetlist`). */
@@ -52,6 +53,20 @@ async function showsOfTypeKinds(db: PrismaClient, kinds: readonly ShowTypeKind[]
   if (types.length === 0) return new Set();
   const rows = await db.show.findMany({ where: allOf(visibleWhere("show"), { showTypeId: { in: types.map((type) => type.id) } }), select: { id: true } });
   return new Set(rows.map((row) => row.id));
+}
+
+/** The IDs of the spoken word shows: every public set a Reading set (item 195, `isSpokenWord`). One query. */
+async function spokenWordShows(db: PrismaClient): Promise<Set<number>> {
+  const rows = await db.set.findMany({ where: visibleWhere("set"), select: { showId: true, setType: { select: { name: true } } } });
+  const types = new Map<number, string[]>();
+  for (const row of rows) types.set(row.showId, [...(types.get(row.showId) ?? []), row.setType.name]);
+  return new Set([...types].flatMap(([showId, names]) => (isSpokenWord(names) ? [showId] : [])));
+}
+
+/** The kinds of every show: studio sessions, interviews and spoken word. Three queries. */
+async function showKindSets(db: PrismaClient): Promise<{ studio: Set<number>; interviews: Set<number>; spoken: Set<number> }> {
+  const [studio, interviews, spoken] = await Promise.all([showsOfTypeKinds(db, ["studio"]), showsOfTypeKinds(db, ["interview"]), spokenWordShows(db)]);
+  return { studio, interviews, spoken };
 }
 
 /** The IDs of the shows with at least one public recording. One query. */
@@ -139,19 +154,19 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const bands = new Map(bandList.map((band) => [band.id, band]));
   const base = index.shows.filter((show) => show.hasPage && (listed === null || listed.has(show.id)));
   const bandsOfShow = bandsOfShows(base, sets, bands);
-  const leftKinds: ShowTypeKind[] = [...(filter.leaveOut?.studio ? (["studio"] as const) : []), ...(filter.leaveOut?.interviews ? (["interview"] as const) : [])];
-  const [inPlaces, played, ofPeople, leftOut, recorded, withSetlist] = await Promise.all([
+  const kinds = filter.kinds && !allKindsIn(filter.kinds) ? filter.kinds : null;
+  const [inPlaces, played, ofPeople, kindSets, recorded, withSetlist] = await Promise.all([
     filter.placeIds ? tree(db).then((places) => publicPlacesInside(places, filter.placeIds ?? [])) : null,
     filter.workIds ? listedShowsWithWorks(db, filter.workIds).then((ids) => new Set(ids)) : null,
     filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
-    leftKinds.length > 0 ? showsOfTypeKinds(db, leftKinds) : null,
+    kinds ? showKindSets(db) : null,
     filter.withRecording ? showsWithRecording(db) : null,
     filter.withSetlist ? showsWithSetlist(db) : null,
   ]);
   const { date, onDay, who } = filter;
   // Every filter but the date and the band choice.
   const undated = base.filter((show) => {
-    if (leftOut?.has(show.id)) return false;
+    if (kinds && kindSets && !kindPasses({ studio: kindSets.studio.has(show.id), interviews: kindSets.interviews.has(show.id), spoken: kindSets.spoken.has(show.id) }, kinds)) return false;
     if (recorded && !recorded.has(show.id)) return false;
     if (withSetlist && !withSetlist.has(show.id)) return false;
     if (inPlaces && !(show.placeId !== null && inPlaces.has(show.placeId))) return false;
@@ -197,15 +212,16 @@ export async function showYears(db: PrismaClient): Promise<number[]> {
  * What the shows page's browser filters compare (HSA-591), for each of these shows: its year, its
  * band group, its kind of show, a public recording, a known setlist. The same rules as the server
  * filters above (`groupOfShow`, `showsOfTypeKinds`, `showsWithRecording`, `showsWithSetlist`), so a
- * filter in the browser lists the same shows as the server would. Four queries.
+ * filter in the browser lists the same shows as the server would. Five queries.
  */
 export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow[], bands: Map<number, PublicBand>): Promise<ShowFlags[]> {
-  const [studio, interviews, recorded, withSetlist] = await Promise.all([showsOfTypeKinds(db, ["studio"]), showsOfTypeKinds(db, ["interview"]), showsWithRecording(db), showsWithSetlist(db)]);
+  const [{ studio, interviews, spoken }, recorded, withSetlist] = await Promise.all([showKindSets(db), showsWithRecording(db), showsWithSetlist(db)]);
   return shows.map((show) => ({
     id: show.id,
     year: show.dateYear,
     group: groupOfShow(show, bands),
     kind: studio.has(show.id) ? "studio" : interviews.has(show.id) ? "interview" : "other",
+    spoken: spoken.has(show.id),
     rec: recorded.has(show.id),
     setlist: withSetlist.has(show.id),
   }));

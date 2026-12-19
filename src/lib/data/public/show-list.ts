@@ -9,8 +9,11 @@ import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { serverQueryOf } from "@/lib/shows/show-filters";
 import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
-import { allCards, getShowCards } from "./cards";
-import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList } from "./show-list-types";
+import { allCards, getShowCards, getShowLines } from "./cards";
+import { bandThemeClass } from "@/lib/band-theme";
+import { cardKindWords, listDateText, placeLineText } from "@/lib/data/wording";
+import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, ShowRow } from "./show-list-types";
+import type { PublicShowLine } from "./card-types";
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
   kind,
@@ -50,7 +53,7 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved
       workIds: works ? works.map((row) => row.id) : null,
       who: matchedBands && people ? { bandIds: matchedBands.map((row) => row.id), personIds: people.map((row) => row.id) } : null,
       bands: query.band.length > 0 ? query.band : null,
-      leaveOut: { studio: !query.studio, interviews: !query.interviews },
+      kinds: { studio: query.studio, interviews: query.interviews, spoken: query.spoken },
       withRecording: query.rec,
       withSetlist: query.setlist,
     },
@@ -116,15 +119,30 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
   };
 }
 
+/** A show's slim row (HSA-592), from its line. */
+function rowOf(line: PublicShowLine): ShowRow {
+  return {
+    id: line.id,
+    href: publicHref("Show", line.slug),
+    date: listDateText(line.date),
+    time: line.timeText,
+    place: placeLineText(line.placeLine, line.placeCertainty),
+    kind: line.kind ? cardKindWords(line.kind) : null,
+    band: line.band?.name ?? null,
+    theme: bandThemeClass(line.band),
+  };
+}
+
 /**
- * The shows page's list (HSA-591): every show the address's server filters allow (a song, a band
- * or person, a place, a day of the year, a date that is not a range of years, the shows that
- * weren't), each as a card, with the facts the browser filters compare (`flagsOfShows`). The
- * page's Years, Band and switches then filter in the browser (`src/lib/shows/show-filters.ts`).
+ * The shows page's list (HSA-591, HSA-592): every show the address's server filters allow (a
+ * song, a band or person, a place, a day of the year, a date that is not a range of years, the
+ * shows that weren't), each as a slim row, with the facts the browser filters compare
+ * (`flagsOfShows`). The page's form then filters in the browser (`src/lib/shows/show-filters.ts`).
+ * No setlist loads: a show's setlist is on its page and on its year's page.
  */
 export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<BrowserShowList> {
   const { filter, matches, unmatched } = await resolve(serverQueryOf(query), db);
   const { shows, span, bands } = await filterShows(db, filter);
-  const [flags, cards] = await Promise.all([flagsOfShows(db, shows, bands), allCards(shows.map((row) => row.id), db)]);
-  return { cards, flags, span, matches, unmatched };
+  const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((row) => ({ showId: row.id })), db)]);
+  return { rows: lines.map(rowOf), flags, span, matches, unmatched };
 }

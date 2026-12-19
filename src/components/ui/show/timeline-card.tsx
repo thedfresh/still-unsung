@@ -6,29 +6,9 @@ import { TITLE_LINK } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
-import { HAS_RECORDING, NO_SETLIST_LINE, cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
+import { NO_SETLIST_LINE, cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
 import { NoteList, SetLine } from "./setlist-view";
-
-/** The small headphones mark of a show with a public recording (HSA-585): a stroke drawing in the band's ink. */
-function RecordingMark() {
-  return (
-    <svg
-      role="img"
-      aria-label={HAS_RECORDING}
-      data-has-recording=""
-      viewBox="0 0 24 24"
-      className="ml-2 inline-block size-4 align-baseline text-band-ink"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <title>{HAS_RECORDING}</title>
-      <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
-    </svg>
-  );
-}
+import { RecordingMark } from "./recording-mark";
 
 /**
  * The header strip, a slim show page header (HSA-585): the band's tint with its bar on top; the
@@ -112,9 +92,9 @@ function CardSetlist({ card }: { card: PublicShowCard }) {
  * hundreds of these, so the card stays light (HSA-590): plain links, one short class per link,
  * no preloading, and no layout or paint while it is off screen.
  */
-export function TimelineCard({ card, hidden = false }: { card: PublicShowCard; hidden?: boolean }) {
+export function TimelineCard({ card }: { card: PublicShowCard }) {
   return (
-    <Card as="li" flush className={`card-lazy ${bandThemeClass(card.band)}`} data-show={card.id} hidden={hidden || undefined}>
+    <Card as="li" flush className={`card-lazy ${bandThemeClass(card.band)}`}>
       <CardHeader card={card} />
       <div className="flex flex-col px-4 py-3 sm:px-5">
         <CardSetlist card={card} />
