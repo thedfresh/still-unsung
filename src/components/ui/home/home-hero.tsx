@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { SearchBox } from "@/components/ui/search-box";
+import { island } from "@/components/ui/island";
+import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { searchPath } from "@/lib/data/search/suggest";
 import { HOME_INVITATION, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 
 /** The photo's alt text: what it shows, for a reader who cannot see it. */
 export const HOME_PHOTO_ALT = "Robert Hunter on stage with an acoustic guitar, singing with his eyes closed, early 1980s";
+
+/** The large search box: the header box's island on the plain public server (HSA-613). */
+const HeroSearchBox = island<SearchBoxProps>("search-box", SearchBox);
 
 /**
  * The top of the homepage (round 3, HSA-387 and HSA-390). `examples` is the "For example:" line (`HomeExamples`), which the page streams in: the red wordmark across the cream band,
@@ -40,7 +44,7 @@ export function HomeHero({ examples, pills }: { examples: ReactNode; pills: Reac
             {HOME_INVITATION.after}
           </p>
           <div className="mt-6 max-w-150">
-            <SearchBox name="Search the archive" large />
+            <HeroSearchBox name="Search the archive" large />
             {examples}
             <div className="mt-3">{pills}</div>
           </div>

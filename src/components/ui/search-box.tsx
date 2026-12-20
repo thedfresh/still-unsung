@@ -26,7 +26,14 @@ async function fetchSuggestions(text: string, signal: AbortSignal): Promise<Sugg
   return [(await response.json()) as Suggestions];
 }
 
-const keyOf = (row: Row) => `${row.kindWord}-${row.href}-${row.label}`;
+/** The search box's props: the landmark's name, the homepage's large look, and the text it starts with. */
+export interface SearchBoxProps {
+  name?: string;
+  large?: boolean;
+  initial?: string;
+}
+
+const keyOf = (row: Row) =>`${row.kindWord}-${row.href}-${row.label}`;
 
 /**
  * The header search box: a wide pill with a search icon (round 3). It is a plain GET form to
@@ -39,7 +46,7 @@ const keyOf = (row: Row) => `${row.kindWord}-${row.href}-${row.label}`;
  * screens (HSA-390); the search is the same. `initial` is the text the box starts with: the
  * results page shows the searched text (HSA-421).
  */
-export function SearchBox({ name = "Site", large = false, initial = "" }: { name?: string; large?: boolean; initial?: string } = {}) {
+export function SearchBox({ name = "Site", large = false, initial = "" }: SearchBoxProps = {}) {
   const id = useId();
   const goTo = useGoTo();
   const [text, setText] = useState(initial);

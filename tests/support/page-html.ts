@@ -62,7 +62,8 @@ function removeComments(root: Node): void {
 /**
  * The HTML inside `<main>`, without React's markers and any script that is not JSON-LD (Next.js's
  * own, and an island's props and bundle): what the reader gets, to compare two servers' pages. The
- * plain server's island element (`data-island`, which draws no box) gives way to its content.
+ * plain server's island element (`data-island`, which draws no box) gives way to its content, and
+ * an image of Next.js's resizing service reads as the file itself (`withoutImageService`).
  */
 export function mainHtml(document: Document): string {
   const main = document.querySelector("main");
@@ -71,7 +72,36 @@ export function mainHtml(document: Document): string {
   removeComments(copy);
   for (const script of copy.querySelectorAll('script:not([type="application/ld+json"]), template')) script.remove();
   for (const island of copy.querySelectorAll("[data-island]")) island.replaceWith(...island.childNodes);
+  withoutImageService(copy);
   return copy.innerHTML;
+}
+
+/**
+ * Give each image of Next.js's resizing service (`/_next/image?url=…`) the file itself, as the plain
+ * server writes it: `src` is the file, with no `srcset` and no `sizes`.
+ */
+function withoutImageService(root: HTMLElement): void {
+  for (const image of root.querySelectorAll('img[src^="/_next/image?"]')) {
+    const file = new URL(image.getAttribute("src")!, "http://localhost").searchParams.get("url");
+    if (!file) continue;
+    image.removeAttribute("srcset");
+    image.removeAttribute("sizes");
+    // Move `src` to the end, where Next.js writes it.
+    image.removeAttribute("src");
+    image.setAttribute("src", file);
+  }
+}
+
+/**
+ * The HTML with each id `useId` makes (`_R_…_`) numbered by first use. React counts an id from
+ * the root: an island is a root of its own on the plain server, so its ids differ from Next.js's.
+ */
+export function withoutReactIds(html: string): string {
+  const seen = new Map<string, string>();
+  return html.replace(/_R_[0-9a-zA-Z]+_/g, (id) => {
+    if (!seen.has(id)) seen.set(id, `react-id-${seen.size + 1}`);
+    return seen.get(id)!;
+  });
 }
 
 /** What the head says to a search engine and a shared link: the title and each `<meta>` and canonical line, and the page's JSON-LD blocks. */

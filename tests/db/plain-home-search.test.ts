@@ -1,0 +1,106 @@
+// First: it mocks the Next-only imports with the plain server's stand-ins.
+import { startPlainServers, type PlainServers } from "../support/plain-servers";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getPrisma } from "@/lib/db";
+import { todayMonthDay } from "@/lib/shows/show-list";
+import { headFacts, mainHtml, pageDocument, withoutReactIds } from "../support/page-html";
+import { expectRouterRequestsForwarded, expectSameHead, islandScripts } from "../support/plain-record-pages";
+import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
+import { resetDatabase } from "../support/reset-database";
+
+// The plain public server's home page and search page (HSA-613), against Next.js's, on invented
+// shows: one on today's month and day, so "On this day" shows. The same HTML inside <main> and the
+// same head; with no script every link and the search form are in the HTML; only the needed
+// islands load; and the requests it leaves to Next.js. Next.js is the production build
+// (`npm run build` first).
+
+const YEAR = 1981;
+const db = getPrisma();
+let fixture: ShowListFixture;
+let servers: PlainServers;
+const plainPage = async (path: string) => pageDocument(await servers.html(servers.plainOrigin, path));
+
+beforeAll(async () => {
+  await resetDatabase(db);
+  fixture = await seedShowList({ year: YEAR, on: todayMonthDay() });
+  servers = await startPlainServers();
+}, 120_000);
+
+afterAll(async () => {
+  await servers?.stop();
+  await resetDatabase(db);
+});
+
+/** The pages under test: the home page, the empty search, a name, a date and a search with no result. */
+const paths = () => ["/", "/search", `/search?q=${encodeURIComponent(fixture.names.alpha)}`, `/search?q=${YEAR}-03-01`, `/search?q=${YEAR}`, "/search?q=nothing-matches-this"];
+
+describe("the plain server draws the home and search pages as Next.js does", () => {
+  it("the same HTML inside <main>, apart from React's own ids", async () => {
+    for (const path of paths()) {
+      const [fromNext, fromPlain] = await Promise.all([servers.html(servers.next.origin, path), servers.html(servers.plainOrigin, path)]);
+      expect(fromPlain, path).not.toContain("/_next/");
+      const nextMain = withoutReactIds(mainHtml(pageDocument(fromNext)));
+      expect(nextMain.length, path).toBeGreaterThan(500);
+      expect(withoutReactIds(mainHtml(pageDocument(fromPlain))), path).toBe(nextMain);
+    }
+  }, 120_000);
+
+  it("the same title, description, canonical, robots, og: lines and JSON-LD", async () => {
+    await expectSameHead(servers, paths());
+    const robots = (lines: string[]) => lines.find((line) => line.startsWith("robots=")) ?? "";
+    expect(robots(headFacts(await plainPage("/")).lines)).not.toContain("noindex");
+    expect(robots(headFacts(await plainPage("/search?q=x")).lines)).toContain("noindex");
+  }, 120_000);
+});
+
+describe("the home and search pages need no JavaScript", () => {
+  it("the home page holds its shows, links and search form, and loads only the search box and pill row islands", async () => {
+    const page = await plainPage("/");
+    const main = page.querySelector("main")!;
+    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    // Show 3 is on today's month and day: On this day links it, and the year bars link its year.
+    expect(hrefs).toContain(`/shows/${fixture.shows[3]}`);
+    expect(hrefs).toContain(`/shows/${YEAR}`);
+    expect(main.querySelector("#on-this-day")).not.toBeNull();
+    const form = main.querySelector('form[role="search"]')!;
+    expect(form.getAttribute("action")).toBe("/search");
+    expect(form.getAttribute("method")).toBe("get");
+    expect(form.querySelector('input[name="q"]')).not.toBeNull();
+    // The newsletter form posts to its own service with no script.
+    expect(main.querySelector('form[method="post"] input[name="email"]')).not.toBeNull();
+    expect(new Set(islandKinds(page))).toEqual(new Set(["search-box", "home-pills"]));
+    expect(page.documentElement.outerHTML).not.toContain("/_next/");
+  }, 60_000);
+
+  it("the search page holds its results and the found shows, and loads only the search box and found-shows islands", async () => {
+    const byName = (await plainPage(`/search?q=${encodeURIComponent(fixture.names.alpha)}`)).querySelector("main")!;
+    expect(byName.querySelector<HTMLInputElement>('form[role="search"] input[name="q"]')?.value).toBe(fixture.names.alpha);
+    expect([...byName.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain(`/songs/${fixture.slugs.alpha}`);
+    const byDate = await plainPage(`/search?q=${YEAR}-03-01`);
+    expect([...byDate.querySelectorAll("main a[href]")].map((a) => a.getAttribute("href"))).toContain(`/shows/${fixture.shows[2]}`);
+    expect(new Set(islandKinds(byDate))).toEqual(new Set(["search-box", "found-shows"]));
+    expect(new Set(islandKinds(await plainPage("/search")))).toEqual(new Set(["search-box"]));
+    for (const secret of fixture.secret) expect(byDate.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+});
+
+describe("the requests the plain server leaves to Next.js", () => {
+  it("draws / with any query and /search with q only; another key on /search goes to Next.js", async () => {
+    expect(await servers.answeredByPlain("/")).toBe(true);
+    expect(await servers.answeredByPlain("/?utm_source=x")).toBe(true);
+    expect(await servers.answeredByPlain("/search?q=alpha")).toBe(true);
+    expect(await servers.answeredByPlain("/search?q=alpha&utm_source=x")).toBe(false);
+    expect(await servers.answeredByPlain("/search?page=2")).toBe(false);
+  }, 60_000);
+
+  it("an RSC, _rsc or Next-Router request goes to Next.js; a session cookie changes nothing", async () => {
+    await expectRouterRequestsForwarded(servers, ["/", "/search"]);
+  }, 60_000);
+});
+
+/** The island kinds a page loads, from their bundles' addresses. */
+function islandKinds(page: Document): string[] {
+  return islandScripts(page)
+    .filter((one) => one.startsWith("/_public/islands/"))
+    .map((one) => one.replace(/^\/_public\/islands\/(.+)\.test\.js$/, "$1"));
+}
