@@ -1,15 +1,11 @@
-import { Fragment } from "react";
-import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
-import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
+import { island } from "@/components/ui/island";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { PerformerRole } from "@/components/ui/performer-role";
-import { ShowDateKind, ShowDateLink } from "@/components/ui/list/show-date";
-import { VenueLine } from "@/components/ui/list/venue-line";
-import type { PublicPersonPage, PublicPersonShow } from "@/lib/data/public/band-types";
+import { ShowDateLink } from "@/components/ui/list/show-date";
+import type { PublicPersonPage } from "@/lib/data/public/band-types";
 import {
   PERSON_FACT_LABELS,
   PERSON_SHOW_COLUMNS,
@@ -25,6 +21,10 @@ import {
   setlistsText,
   showsText,
 } from "@/lib/data/wording";
+import { PersonShowTable } from "./person-show-table";
+
+/** The shows table: an island on the plain public server (HSA-611), so it sorts in the page. */
+const ShowTable = island("person-show-table", PersonShowTable);
 
 /**
  * The key facts of the person page (round 3, HSA-388): shows played, the first and the last
@@ -70,57 +70,11 @@ export function PersonBands({ person }: { person: PublicPersonPage }) {
   );
 }
 
-/** The columns: every one sorts (HSA-557). */
-const SHOW_COLUMNS: SortColumn[] = [
-  { key: "date", label: PERSON_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-  { key: "band", label: PERSON_SHOW_COLUMNS.band, firstDir: "asc" },
-  { key: "venue", label: PERSON_SHOW_COLUMNS.venue, firstDir: "asc" },
-  { key: "role", label: PERSON_SHOW_COLUMNS.role, firstDir: "asc" },
-  { key: "instruments", label: PERSON_SHOW_COLUMNS.instruments, firstDir: "asc" },
-  { key: "sang", label: PERSON_SHOW_COLUMNS.sang, firstDir: "asc" },
-];
-
-/** The table's own order: the show order, oldest first. */
-const SHOW_DEFAULTS = { sort: "date", dir: "asc" } as const;
-
-/** The songs sung at one show, each a link to its song page, joined by commas. Empty when none. */
-function SangCell({ row }: { row: PublicPersonShow }) {
-  return row.sang.map((song, i) => (
-    <Fragment key={song.workId}>
-      {i > 0 && ", "}
-      <RecordName kind="Work" name={song.title} slug={song.slug} small />
-    </Fragment>
-  ));
-}
-
-/** One appearance as the cells of a table row. */
-function showCells(row: PublicPersonShow) {
-  return {
-    date: <ShowDateKind show={row.show} kind={row.kind} />,
-    band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "",
-    venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
-    role: <PerformerRole role={row.role} certainty={row.certainty} capital />,
-    instruments: instrumentsText(row.instruments),
-    sang: row.sang.length > 0 ? <SangCell row={row} /> : "",
-  };
-}
-
-/** The rows of the shows table, in the show order, with what each column sorts by (`sortValues`). */
-export function personShowRows(rows: readonly PublicPersonShow[]): SortRow[] {
-  const columns: SortColumns<PublicPersonShow> = {
-    ...showColumns((row) => row.band?.name ?? null, (row) => row.show.placeLine),
-    role: (row) => row.role,
-    instruments: (row) => instrumentsText(row.instruments),
-    sang: (row) => row.sang.map((song) => song.title).join(", "),
-  };
-  return sortTableRows(rows, columns, (row) => ({ key: String(row.show.id), cells: showCells(row), band: row.showBand }));
-}
-
 /**
  * Every listed show the person played at (item 189) (round 3, HSA-388), in date order, in a full-width
  * table: the date, the band, the venue line with its town, member or guest, the instruments and
  * the songs sung there. Under 640 px each row is a block (`DataTable`). All rows come from the
- * page's one read: no query per row. Every column sorts in the browser (`SortTable`, HSA-557).
+ * page's one read: no query per row. Every column sorts in the browser (`PersonShowTable`, HSA-557).
  */
 export function PersonShows({ person }: { person: PublicPersonPage }) {
   return (
@@ -130,7 +84,7 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
       total={person.listedShows}
       empty="The archive records no show with this person yet."
       intro={personShowsIntro(UNCOUNTED_SHOWS)}
-      table={<SortTable caption={PERSON_SHOWS_TITLE} columns={SHOW_COLUMNS} defaults={SHOW_DEFAULTS} anchor="shows-section" rows={personShowRows(person.shows.rows)} />}
+      table={<ShowTable rows={person.shows.rows} caption={PERSON_SHOWS_TITLE} anchor="shows-section" />}
     />
   );
 }

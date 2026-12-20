@@ -5,6 +5,8 @@ import { SHOW_ROUTE } from "@/public-server/show-route";
 import { SHOWS_ROUTE } from "@/public-server/shows-route";
 import { PLACE_ROUTE, PLACES_ROUTE } from "@/public-server/place-routes";
 import { SONG_ROUTE, SONGS_ROUTE } from "@/public-server/song-routes";
+import { PEOPLE_ROUTE, PERSON_ROUTE } from "@/public-server/person-routes";
+import { BAND_ROUTE, BANDS_ROUTE } from "@/public-server/band-routes";
 
 /** A page the plain server draws: its metadata (as `pageMetadata` gives it) and its body. */
 export interface PlainPage {
@@ -27,4 +29,4 @@ export interface PageRoute {
  * The pages of the plain server, tried in order: a route that gives null passes the address to the
  * next one that matches. Every other request goes to Next.js.
  */
-export const PAGES: readonly PageRoute[] = [SHOW_ROUTE, PERIOD_ROUTE, SHOWS_ROUTE, SONGS_ROUTE, SONG_ROUTE, PLACES_ROUTE, PLACE_ROUTE];
+export const PAGES: readonly PageRoute[] = [SHOW_ROUTE, PERIOD_ROUTE, SHOWS_ROUTE, SONGS_ROUTE, SONG_ROUTE, PLACES_ROUTE, PLACE_ROUTE, PEOPLE_ROUTE, PERSON_ROUTE, BANDS_ROUTE, BAND_ROUTE];

@@ -4,7 +4,7 @@ import type { PublicPersonShow } from "@/lib/data/public/band-types";
 import type { PublicPerformance, PublicShowLabel } from "@/lib/data/public/work-types";
 import type { DetailsRow } from "@/lib/shows/details";
 import { sortRows, type SortDir } from "@/lib/lists/instant";
-import { personShowRows } from "@/components/ui/person/person-sections";
+import { personShowRows } from "@/components/ui/person/person-show-table";
 import { placeShowRows } from "@/components/ui/place/place-show-table";
 import { setRows } from "@/components/ui/show/verbose-view";
 import { performanceRows } from "@/components/ui/song/performance-table";

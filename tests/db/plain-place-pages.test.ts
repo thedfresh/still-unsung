@@ -3,8 +3,8 @@ import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
-import { headFacts, pageDocument } from "../support/page-html";
-import { addOldAndGoneAddresses, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
+import { pageDocument } from "../support/page-html";
+import { addOldAndGoneAddresses, expectListAndRecordHead, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
 import { resetDatabase } from "../support/reset-database";
 import { entity, listValue } from "../support/show-builder";
@@ -59,14 +59,7 @@ describe("the plain server draws the place list and the place pages as Next.js d
 
   it("the same title, description, canonical, robots, og: lines and JSON-LD", async () => {
     await expectSameHead(servers, PATHS());
-    const robots = (lines: string[]) => lines.find((line) => line.startsWith("robots=")) ?? "";
-    const list = headFacts(await plainPage("/places"));
-    expect(list.lines).toContain(`canonical=${servers.next.origin}/places`);
-    expect(robots(list.lines)).not.toContain("noindex");
-    expect(robots(headFacts(await plainPage("/places?q=grand")).lines)).toContain("noindex");
-    const hall = headFacts(await plainPage(`${placePath(fixture.slugs.hall)}?sort=band`));
-    expect(hall.lines).toContain(`canonical=${servers.next.origin}${placePath(fixture.slugs.hall)}`);
-    expect(hall.jsonLd.length).toBeGreaterThan(0);
+    await expectListAndRecordHead(servers, { list: "/places", search: "/places?q=grand", recordPath: placePath(fixture.slugs.hall) });
   }, 120_000);
 });
 

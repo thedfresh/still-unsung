@@ -3,29 +3,8 @@ import { matchCountText } from "@/lib/data/wording";
 import { PEOPLE_LIST } from "@/lib/people/person-list";
 import type { PersonListQuery } from "@/lib/validation/people-list";
 import { ShowsCount } from "@/components/ui/list/count-link";
-import { BY_NAME_OR_SHOWS, ListForm, SearchField, SelectField, SortField } from "@/components/ui/list/list-form";
 import { ListRow, ListView } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-
-/** The search, the sort and the group of the people list. */
-export function PersonListForm({ query }: { query: PersonListQuery }) {
-  return (
-    <ListForm action={PEOPLE_LIST.path} label="People" submit="Show people">
-      <SearchField id="person-search" label="Search names, instruments and bands" value={query.q} />
-      <SelectField
-        id="person-who"
-        name="who"
-        label="Show"
-        value={query.who}
-        options={[
-          ["musicians", "Musicians"],
-          ["all", "Everyone"],
-        ]}
-      />
-      <SortField id="person-sort" value={query.sort} options={BY_NAME_OR_SHOWS} />
-    </ListForm>
-  );
-}
 
 /** One person: the count of shows, the instruments and the bands. */
 function Row({ row }: { row: PublicPersonRow }) {

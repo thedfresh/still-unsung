@@ -46,6 +46,23 @@ export async function expectSameHead(servers: PlainServers, paths: readonly stri
   }
 }
 
+/**
+ * The plain server's head of a list and one of its records: the list is indexed, with a canonical
+ * link to itself; a search of the list is not indexed; the record page, at `recordPath` with a sort
+ * in the address, has a canonical link to its plain address and JSON-LD.
+ */
+export async function expectListAndRecordHead(servers: PlainServers, at: { list: string; search: string; recordPath: string }): Promise<void> {
+  const head = async (path: string) => headFacts(pageDocument(await servers.html(servers.plainOrigin, path)));
+  const robots = (lines: string[]) => lines.find((line) => line.startsWith("robots=")) ?? "";
+  const list = await head(at.list);
+  expect(list.lines).toContain(`canonical=${servers.next.origin}${at.list}`);
+  expect(robots(list.lines)).not.toContain("noindex");
+  expect(robots((await head(at.search)).lines)).toContain("noindex");
+  const record = await head(`${at.recordPath}?sort=band`);
+  expect(record.lines).toContain(`canonical=${servers.next.origin}${at.recordPath}`);
+  expect(record.jsonLd.length).toBeGreaterThan(0);
+}
+
 /** The scripts of a page that are not JSON-LD: an island's props and bundle, in order. */
 export function islandScripts(page: Document): string[] {
   return [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')].map((one) => one.getAttribute("src") ?? one.getAttribute("data-island-props") ?? one.tagName);

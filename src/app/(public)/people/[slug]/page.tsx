@@ -1,13 +1,7 @@
 import { notFound } from "next/navigation";
-import { PersonBands, PersonCredits, PersonInstruments, PersonSang, PersonShows, PersonTiles } from "@/components/ui/person/person-sections";
-import { RecordNotes } from "@/components/ui/record-notes";
-import { BillSection } from "@/components/ui/record/bill-section";
-import { RecordPage, SideBySide, recordMetadata, recordRoute } from "@/components/ui/record/record-page";
-import { bandThemeClass } from "@/lib/band-theme";
+import { PersonArticle, personPageMetadata } from "@/components/ui/person/person-page";
+import { recordRoute } from "@/components/ui/record/record-page";
 import { getPublicPersonPage } from "@/lib/data/public/person";
-import type { PublicPersonPage } from "@/lib/data/public/band-types";
-import { personSummary, publicDate } from "@/lib/data/wording";
-import { personJsonLd } from "@/lib/json-ld";
 
 type Props = PageProps<"/people/[slug]">;
 
@@ -16,57 +10,20 @@ async function readPerson({ params }: Props) {
   return getPublicPersonPage((await params).slug);
 }
 
-/** The page's summary: under the header, and the description of its metadata. */
-function summaryOf(person: PublicPersonPage): string {
-  return personSummary({
-    name: person.name,
-    instruments: person.instruments,
-    asMember: person.asMember,
-    asGuest: person.asGuest,
-    totalShows: person.totalShows,
-    notCounted: person.listedShows - person.totalShows,
-    first: person.first ? publicDate(person.first.date).text : null,
-    last: person.last ? publicDate(person.last.date).text : null,
-  });
-}
-
+/** The metadata (`personPageMetadata`): every sort of the table carries a canonical link to the plain address. */
 export async function generateMetadata(props: Props) {
-  const person = await readPerson(props);
-  return recordMetadata("Person", person && { name: person.name, slug: person.slug, summary: summaryOf(person) });
+  return personPageMetadata(await readPerson(props));
 }
 
 /**
  * The person page (A5.4, HSA-254). `src/proxy.ts` gives an unknown or private slug a real 404
- * before the page renders. A person has no band theme of their own, so the page uses Robert
- * Hunter's. The page text (item 144) shows at the top. The email is never read. Round 3 (HSA-388):
- * the instruments under the name, the fact tiles, then the appearances table and the public notes.
+ * before the page renders. The page itself is `PersonArticle`, which the plain public server draws
+ * too (HSA-611).
  */
 async function PersonPage(props: Props) {
   const person = await readPerson(props);
   if (!person) notFound();
-  const summary = summaryOf(person);
-  return (
-    <RecordPage
-      kind="Person"
-      record={person}
-      name={person.name}
-      summary={summary}
-      jsonLd={(url) => personJsonLd(person, url)}
-      theme={bandThemeClass({ slug: "robert-hunter" })}
-      about="the person"
-      header={<PersonInstruments person={person} />}
-      facts={<PersonTiles person={person} />}
-    >
-      <PersonShows person={person} />
-      <RecordNotes notes={person.notes} id="person-notes" />
-      <SideBySide>
-        <PersonBands person={person} />
-        <PersonSang person={person} />
-      </SideBySide>
-      <PersonCredits person={person} />
-      <BillSection bill={person.bill} id="person-bill" />
-    </RecordPage>
-  );
+  return <PersonArticle person={person} />;
 }
 
 export default recordRoute(PersonPage);

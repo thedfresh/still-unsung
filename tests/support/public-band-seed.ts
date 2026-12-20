@@ -84,8 +84,11 @@ async function lineup(personId: number, columns: Record<string, unknown>, instru
   if (instrumentId !== null) await query(`INSERT INTO lineup_instruments ("lineupEntryId", "instrumentId") VALUES ($1, $2)`, [id, instrumentId]);
 }
 
-/** With `venues`, Jane's two shows get a venue each (HSA-557): the place tree is then read, one query more. */
-export async function seedPublicBands(options: { venues?: boolean } = {}): Promise<PublicBandFixture> {
+/**
+ * With `venues`, Jane's two shows get a venue each (HSA-557): the place tree is then read, one query more.
+ * With `twoBands`, Jane is a member of band B too (HSA-611).
+ */
+export async function seedPublicBands(options: { venues?: boolean; twoBands?: boolean } = {}): Promise<PublicBandFixture> {
   const tag = randomBytes(4).toString("hex");
   const names = {
     bandA: `Test Roadband ${tag}`,
@@ -139,6 +142,8 @@ export async function seedPublicBands(options: { venues?: boolean } = {}): Promi
   // Jane: a member of band A from 1977 to 1978, on guitar, singing. A private person is a member too.
   await lineup(jane, { bandId: bandA, dateYear: 1977, dateEndYear: 1978, sings: true }, guitar);
   await lineup(hidden, { bandId: bandA, dateYear: 1977 });
+  // With `twoBands`, Jane is a member of band B too, from 1980: after its one show, so no count changes.
+  if (options.twoBands) await lineup(jane, { bandId: bandB, dateYear: 1980 });
 
   const first = await show(showSlugs.first, 1977, 3, bandA);
   const guest = await show(showSlugs.guest, 1978, 5, bandA);
