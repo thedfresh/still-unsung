@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useGoTo } from "@/components/ui/page-address";
-import { NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, shownIds, showsWithYearsHref, unpackFlags, type PackedFlags } from "@/lib/shows/show-filters";
+import { hiddenCardsStyle, NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, shownIds, showsWithYearsHref, unpackFlags, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
 import { PillBar } from "./pill-bar";
@@ -29,7 +29,7 @@ export interface FilteredPeriodBase {
   every: PackedFlags;
   span: YearSpan | null;
   /** The cards' sections (the timeline's months) and the shows in each, so a section with no card shown hides too. */
-  groups: { key: string; ids: number[] }[];
+  groups: CardSection[];
 }
 
 /**
@@ -50,10 +50,7 @@ export function FilteredPeriod({ base }: { base: FilteredPeriodBase }) {
   const every = useMemo(() => unpackFlags(base.every), [base.every]);
   const shown = shownIds(flags, filter);
   const step = (link: PeriodLink | null): PeriodStep | null => (link ? { href: periodFilterHref(link.path, filter), words: link.words } : null);
-  const hidden = [
-    ...flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
-    ...base.groups.filter((group) => group.ids.every((id) => !shown.has(id))).map((group) => `[data-card-group="${group.key}"]`),
-  ];
+  const hidden = hiddenCardsStyle(flags, shown, base.groups);
 
   return (
     <>
@@ -67,7 +64,7 @@ export function FilteredPeriod({ base }: { base: FilteredPeriodBase }) {
         onFilter={setFilter}
         clearHref={periodFilterHref(base.path, NO_BROWSER_FILTER)}
       />
-      {hidden.length > 0 && <style>{`${hidden.join(",")}{display:none}`}</style>}
+      {hidden && <style>{hidden}</style>}
     </>
   );
 }

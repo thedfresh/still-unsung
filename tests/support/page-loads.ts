@@ -9,7 +9,7 @@ import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { listPeriodShows, listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { listEveryShowCard, listPeriodShows, listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
 import { yearPeriod } from "@/lib/shows/period";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { publicBands } from "@/lib/data/shows/public-list-find";
@@ -122,6 +122,8 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Shows index (years and the six groups)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db) },
     // The shows page reads every show as a slim row, with what the browser filters compare (HSA-592).
     { name: "Shows page, every show as a slim row (HSA-424, HSA-591, HSA-593)", kind: "pass", load: () => listShowsForBrowser(PLAIN_SHOW_LIST, db) },
+    // The plain public server's shows page reads every listed show's full card in one pass (HSA-608).
+    { name: "Shows page on the plain server, every show as a full card (HSA-608)", kind: "pass", load: () => listEveryShowCard(db) },
     { name: "Show list, with a recording and a known setlist, no studio sessions", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, rec: true, setlist: true, kind: ["concerts", "interviews", "spoken"] }, db) },
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listShowsForBrowser({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },

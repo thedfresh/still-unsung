@@ -14,7 +14,7 @@ import { getTimelineCards } from "@/lib/data/cards";
 import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
-import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, PeriodShowList, ShowRow } from "./show-list-types";
+import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, PeriodShowList, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
@@ -169,9 +169,25 @@ export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient
  * the shows page filters by, with no rows and no cards.
  */
 export async function listShowFlags(db: PrismaClient = getPrisma()): Promise<{ flags: ShowFlags[]; span: { first: number; last: number } | null }> {
-  const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);
-  const { shows, span, bands } = await filterShows(db, filter);
+  const { shows, span, bands } = await listedShows(db);
   return { flags: await flagsOfShows(db, shows, bands), span };
+}
+
+/** Every listed show (item 189), with no server filter: the shows of the plain `/shows`. */
+async function listedShows(db: PrismaClient) {
+  const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);
+  return filterShows(db, filter);
+}
+
+/**
+ * The plain public server's shows page (HSA-608): every listed show as a timeline card, in the
+ * show order, with the facts the pill row compares. The cards come in one pass
+ * (`getTimelineCards`), a fixed number of queries for any number of shows.
+ */
+export async function listEveryShowCard(db: PrismaClient = getPrisma()): Promise<EveryShowCard> {
+  const { shows, span, bands } = await listedShows(db);
+  const [flags, cards] = await Promise.all([flagsOfShows(db, shows, bands), getTimelineCards(shows.map((row) => row.id), db)]);
+  return { cards, flags, span };
 }
 
 /**

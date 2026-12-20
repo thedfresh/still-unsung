@@ -5,7 +5,10 @@ import { expect, vi } from "vitest";
 import { assetTable } from "@/public-server/assets";
 import { PAGES } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
+import { getPrisma } from "@/lib/db";
 import { startPageServer, type PageServer } from "./page-server";
+import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFacts } from "./public-show-list-seed";
+import { resetDatabase } from "./reset-database";
 
 // The bundle resolves these to the stand-ins (scripts/public-server/build.ts); so does a test that
 // imports this module. Vitest lifts these calls above the imports.
@@ -61,6 +64,31 @@ function plainServer(nextUrl: string): http.Server {
     health: async () => ({ report: {}, httpStatus: 200 }),
     log: () => {},
   });
+}
+
+/** Two invented years of shows (`seedShowList`, with the timeline's facts on the first) and the servers over them. */
+export interface TwoYears {
+  fixture: ShowListFixture;
+  later: ShowListFixture;
+  facts: TimelineFacts;
+  servers: PlainServers;
+}
+
+/**
+ * Empty the database, seed two years of shows and start the servers: the year, month and day
+ * pages (HSA-603) and the shows page (HSA-608) test on the same data. `stopTwoYears` undoes it.
+ */
+export async function startOnTwoYears(year: number, laterYear: number): Promise<TwoYears> {
+  await resetDatabase(getPrisma());
+  const fixture = await seedShowList({ year });
+  const facts = await addTimelineFacts(fixture);
+  const later = await seedShowList({ year: laterYear });
+  return { fixture, later, facts, servers: await startPlainServers() };
+}
+
+export async function stopTwoYears(data: TwoYears | undefined): Promise<void> {
+  await data?.servers.stop();
+  await resetDatabase(getPrisma());
 }
 
 /** Start the servers, after the test has seeded its data. */

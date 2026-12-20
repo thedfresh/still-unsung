@@ -139,6 +139,25 @@ export function shownIds(shows: readonly ShowFlags[], filter: BrowserFilter): Se
   return new Set(shows.flatMap((show) => (passes(show, filter) ? [show.id] : [])));
 }
 
+/** A section of server-drawn cards (a month of a period page, a year of the shows page) and the shows in it. */
+export interface CardSection {
+  key: string;
+  ids: number[];
+}
+
+/**
+ * The style that hides server-drawn cards in place (HSA-594, HSA-608): each card whose show is not
+ * shown (`data-show-card`), and each section left with no card (`data-card-group`). Null when
+ * nothing hides. The server draws it too, so a filtered address works with no script.
+ */
+export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[]): string | null {
+  const hidden = [
+    ...flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
+    ...sections.filter((section) => section.ids.every((id) => !shown.has(id))).map((section) => `[data-card-group="${section.key}"]`),
+  ];
+  return hidden.length > 0 ? `${hidden.join(",")}{display:none}` : null;
+}
+
 /** Each year's count of shows under every filter but the years, in year order. Years with no show that passes are left out. */
 export function yearCounts(shows: readonly ShowFlags[], filter: BrowserFilter): { year: number; count: number }[] {
   const counts = new Map<number, number>();
