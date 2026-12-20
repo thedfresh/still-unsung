@@ -100,7 +100,6 @@ export const PERSON_SHOW_COLUMNS = {
   venue: "Venue",
   role: "Member or guest",
   instruments: "Instruments",
-  sang: "Sang",
 } as const;
 
 /** A person's part on one row of the appearances table: "Member", "Guest", "Guest, possible". */

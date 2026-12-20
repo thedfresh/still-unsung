@@ -11,6 +11,7 @@ import type { PageRoute } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
 import { HEALTH_PATH } from "@/public-server/static-files";
 import { notFound } from "@/public-server/stubs/next-navigation";
+import { withoutTracking } from "@/lib/lists/tracking";
 
 // The bundle resolves these to the stand-ins (scripts/public-server/build.ts); so does this test.
 vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
@@ -68,7 +69,26 @@ let assetDir = "";
 const logged: string[] = [];
 
 /** Pages for the test: one that draws, one that gives null, one that calls `notFound()`, one that fails. */
+/** The stored route's state: each drawing counts, and the test sets when the data last changed. */
+const stored = { draws: 0, changedAt: null as Date | null, gate: null as Promise<void> | null };
+
+/** The stored route's address: the path and the query without tracking keys; `other` is not stored. */
+function storedAddress(url: URL): URL | null {
+  if (url.searchParams.has("other")) return null;
+  const query = withoutTracking(url.searchParams).toString();
+  return new URL(query ? `/stored?${query}` : "/stored", url);
+}
+
 const PAGES: PageRoute[] = [
+  {
+    pattern: /^\/stored$/,
+    load: async (_match, url) => {
+      stored.draws += 1;
+      if (stored.gate) await stored.gate;
+      return { metadata: { title: "Stored – StillUnsung" }, body: createElement("h1", null, `Drawing ${stored.draws} of ${url.search || "the plain page"}`) };
+    },
+    stored: { address: storedAddress, changedAt: async () => stored.changedAt },
+  },
   { pattern: /^\/sample$/, load: async () => ({ metadata: { title: "Sample – StillUnsung", description: "A sample page." }, body: createElement("h1", null, "A sample page") }) },
   { pattern: /^\/shows\/(\d{4})$/, load: async () => null },
   // Two routes on one address: the first passes it on, the second draws it.
@@ -115,6 +135,7 @@ beforeAll(async () => {
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: { status: "ok" }, httpStatus: 200 }),
     log: (line) => logged.push(line),
+    storePages: true,
   });
   await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${portOf(plain)}`;
@@ -236,6 +257,76 @@ describe("the plain public server hands Next.js every request it does not serve"
     expect(hasSecurityHeaders(response)).toBe(true);
     expect(await response.text()).toContain("Something went wrong");
     expect(logged.at(-1)).toMatch(/^502 GET \/shows: Next\.js at http:\/\/127\.0\.0\.1:9 did not answer/);
+  });
+});
+
+describe("the plain public server's stored pages (HSA-614)", () => {
+  const html = async (pathname: string, init?: RequestInit) => {
+    const response = await ask(pathname, init);
+    expect(response.status, pathname).toBe(200);
+    expect(response.headers.get("cache-control"), pathname).toBe("private, no-cache, no-store, max-age=0, must-revalidate");
+    return response.text();
+  };
+  const signedIn = { headers: { Cookie: "theme=dark; authjs.session-token=abc" } };
+
+  it("draws a stored page once, sends it again with no new read, and draws it again after a change", async () => {
+    stored.changedAt = new Date(Date.now() - 3_600_000);
+    const before = stored.draws;
+    const first = await html("/stored");
+    expect(first).toContain(`Drawing ${before + 1} of the plain page`);
+    expect(await html("/stored")).toBe(first);
+    expect(stored.draws).toBe(before + 1);
+    stored.changedAt = new Date(Date.now() - 3_000_000);
+    expect(await html("/stored")).toContain(`Drawing ${before + 2} of the plain page`);
+    expect(stored.draws).toBe(before + 2);
+  });
+
+  it("sends the same stored page with tracking keys, drawn for the address without them", async () => {
+    const plain = await html("/stored");
+    const draws = stored.draws;
+    expect(await html("/stored?utm_source=news&utm_medium=mail")).toBe(plain);
+    expect(await html("/stored?fbclid=abc123")).toBe(plain);
+    expect(stored.draws).toBe(draws);
+    const filtered = await html("/stored?rec=1&fbclid=abc123");
+    expect(filtered).toContain("of ?rec=1<");
+    expect(await html("/stored?rec=1")).toBe(filtered);
+    expect(stored.draws).toBe(draws + 1);
+  });
+
+  it("never sends a stored page to a signed-in visitor, and never stores the page drawn for one", async () => {
+    stored.changedAt = new Date(Date.now() - 2_000_000);
+    const draws = stored.draws;
+    // Signed in first: drawn for the visitor and not stored.
+    expect(await html("/stored", signedIn)).toContain(`Drawing ${draws + 1} `);
+    expect(await html("/stored", { headers: { Authorization: "Bearer suat_invented" } })).toContain(`Drawing ${draws + 2} `);
+    const anonymous = await html("/stored");
+    expect(anonymous).toContain(`Drawing ${draws + 3} `);
+    // The stored page exists now; a signed-in visitor still gets a page drawn for them.
+    expect(await html("/stored", signedIn)).toContain(`Drawing ${draws + 4} `);
+    expect(await html("/stored")).toBe(anonymous);
+    expect(stored.draws).toBe(draws + 4);
+  });
+
+  it("draws the page once for requests that come at the same moment", async () => {
+    stored.changedAt = new Date(Date.now() - 1_000_000);
+    let open = () => {};
+    stored.gate = new Promise<void>((resolve) => (open = resolve));
+    const draws = stored.draws;
+    const pages = Promise.all([html("/stored"), html("/stored?utm_campaign=x"), html("/stored")]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    open();
+    const [a, b, c] = await pages;
+    stored.gate = null;
+    expect(b).toBe(a);
+    expect(c).toBe(a);
+    expect(stored.draws).toBe(draws + 1);
+  });
+
+  it("draws an address the route does not store each time", async () => {
+    const draws = stored.draws;
+    await html("/stored?other=1");
+    await html("/stored?other=1");
+    expect(stored.draws).toBe(draws + 2);
   });
 });
 

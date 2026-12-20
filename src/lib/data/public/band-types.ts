@@ -134,8 +134,6 @@ export interface PublicPersonShow {
   certainty: PublicCertainty;
   /** The show type when the show does not count ("Studio Session", "Interview"), else null (item 189). */
   kind: string | null;
-  /** The songs the person sang at this show (the membership module's "sang at"), by title. */
-  sang: { workId: number; title: string; slug: string | null }[];
 }
 
 /** A work the person sang, with the number of shows and the parts sung. */

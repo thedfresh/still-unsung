@@ -25,6 +25,19 @@ export interface PlainPage {
 export interface PageRoute {
   pattern: RegExp;
   load: (match: RegExpExecArray, url: URL) => Promise<PlainPage | null>;
+  /** Set only on a page the server may store and send again (HSA-614, `stored-pages.ts`). */
+  stored?: StoredRoute;
+}
+
+/** How the server stores a route's page. */
+export interface StoredRoute {
+  /**
+   * The one address the page is stored under and drawn for, or null when this address is not
+   * stored. Two addresses that draw the same HTML give the same address.
+   */
+  address: (url: URL) => URL | null;
+  /** When the data the page shows last changed (`lastAppliedChange`). */
+  changedAt: () => Promise<Date | null>;
 }
 
 /**
