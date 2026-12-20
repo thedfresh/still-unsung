@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { useAddressPath, useAddressQuery } from "@/components/ui/page-address";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { INSTANT_SORT_WORDS } from "@/lib/data/wording/lists";
@@ -54,8 +54,8 @@ function useSort({ columns, defaults }: SortSetup): SortControl {
  * the address's other parameters and comes back to the section.
  */
 function SortControls({ setup, control }: { setup: SortSetup; control: SortControl }) {
-  const path = usePathname();
-  const params = useSearchParams();
+  const path = useAddressPath();
+  const params = useAddressQuery();
   const { state, sortBy } = control;
   const id = `${setup.anchor}-sort`;
   return (

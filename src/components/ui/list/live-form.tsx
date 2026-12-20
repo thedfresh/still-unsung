@@ -4,9 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { BUTTON, LINK } from "@/components/ui/styles";
-
-/** How long a list's search box waits after the last key before it filters. */
-export const LIVE_WAIT_MS = 300;
+import { LIVE_WAIT_MS } from "./live-wait";
 
 /** The query part of an address, without the "?". */
 function queryOf(href: string): string {

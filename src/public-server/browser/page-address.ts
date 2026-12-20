@@ -8,6 +8,7 @@ import type { AddressQuery } from "@/components/ui/page-address";
 /** The browser's page loads, in one object so a test can watch them. */
 export const pageLoads = {
   assign: (href: string) => window.location.assign(href),
+  replace: (href: string) => window.location.replace(href),
   reload: () => window.location.reload(),
 };
 
@@ -33,7 +34,17 @@ export function useAddressQuery(): AddressQuery {
   return useMemo(() => new URLSearchParams(text), [text]);
 }
 
+/** The path of the page's address. Another path is another page load, so it never changes. */
+export function useAddressPath(): string {
+  return window.location.pathname;
+}
+
 /** Go to another page: the browser loads it. */
 export function useGoTo(): (href: string) => void {
   return pageLoads.assign;
+}
+
+/** Read this page again at another query: the browser loads it in place of the current step of the history. */
+export function useReloadAt(): (href: string) => void {
+  return pageLoads.replace;
 }

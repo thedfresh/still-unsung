@@ -1,13 +1,13 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useAddressQuery, useReloadAt } from "@/components/ui/page-address";
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { CONTROL, FIELD, LINK } from "@/components/ui/styles";
 import { shownCountText } from "@/lib/data/wording/lists";
 import { countedShown, holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
 import { Cell, Groups, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
-import { LIVE_WAIT_MS } from "./live-form";
+import { LIVE_WAIT_MS } from "./live-wait";
 
 /** The words of the link that clears a list's search, tab, sort and filters. */
 export const RESET_FILTERS = "Reset all filters";
@@ -45,8 +45,8 @@ export interface InstantTableProps {
  * box (a name the server looks up) reloads the list from the server after a pause.
  */
 export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, tabs, serverFields = [], noun, note, groups, tableHeading }: InstantTableProps) {
-  const router = useRouter();
-  const params = useSearchParams();
+  const reloadAt = useReloadAt();
+  const params = useAddressQuery();
   const tabParam = tabs?.param ?? "tab";
   const [state, setState] = useState(useAddressState(columns, defaults, tabParam, tabs?.options.map((tab) => tab.value) ?? [""]));
   // The state now, for a reload that runs after a pause: the search may change while it waits.
@@ -80,7 +80,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
       else search.delete(field.name);
     }
     const href = instantHref(path, `?${search.toString()}`, latest.current, defaults, tabParam);
-    startTransition(() => router.replace(href, { scroll: false }));
+    startTransition(() => reloadAt(href));
   }
 
   // A reload writes the address it started with when it ends. Typing during it changed the state
@@ -110,7 +110,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     const plain = { q: "", tab: "", sort: defaults.sort, dir: defaults.dir };
     latest.current = { ...latest.current, ...plain };
     setState(latest.current);
-    if (serverFields.some((field) => (params.get(field.name) ?? "") !== "")) startTransition(() => router.replace(path, { scroll: false }));
+    if (serverFields.some((field) => (params.get(field.name) ?? "") !== "")) startTransition(() => reloadAt(path));
     else window.history.replaceState(null, "", path);
   }
 

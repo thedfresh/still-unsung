@@ -1,0 +1,85 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+import type { PublicPerformance } from "@/lib/data/public/work-types";
+import { PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, gapCellText, performanceNotes } from "@/lib/data/wording";
+import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
+import { RecordName } from "@/components/ui/list/record-name";
+import { ShowDateLink } from "@/components/ui/list/show-date";
+import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
+import { VenueLine } from "@/components/ui/list/venue-line";
+import { TITLE_LINK } from "@/components/ui/styles";
+
+/** The song next to a performance: a link to its page when it has one, else its title, else a dash. */
+function Side({ side }: { side: PublicPerformance["before"] }) {
+  if (!side) return "—";
+  return side.href ? (
+    <Link href={side.href} className={TITLE_LINK}>
+      {side.title}
+    </Link>
+  ) : (
+    side.title
+  );
+}
+
+/**
+ * The columns: every one sorts (HSA-557). The keys "date", "band" and "gap" are the sorts of the
+ * old server sort, so an old `?sort=gap&dir=desc` address keeps its sort. A number sorts high first.
+ */
+const COLUMNS: SortColumn[] = [
+  { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
+  { key: "band", label: PERFORMANCE_COLUMNS.band, firstDir: "asc" },
+  { key: "venue", label: PERFORMANCE_COLUMNS.venue, firstDir: "asc" },
+  { key: "set", label: PERFORMANCE_COLUMNS.set, firstDir: "asc" },
+  { key: "before", label: PERFORMANCE_COLUMNS.before, firstDir: "asc" },
+  { key: "after", label: PERFORMANCE_COLUMNS.after, firstDir: "asc" },
+  { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", firstDir: "desc" },
+  { key: "notes", label: PERFORMANCE_COLUMNS.notes, firstDir: "asc" },
+];
+
+/** The table's own order: the show order, oldest first. */
+const DEFAULTS = { sort: "date", dir: "asc" } as const;
+
+/** One performance as the cells of a table row. */
+function cellsOf(row: PublicPerformance) {
+  return {
+    date: <ShowDateLink show={row.show} />,
+    band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "—",
+    venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
+    set: row.set || "—",
+    before: <Side side={row.before} />,
+    after: <Side side={row.after} />,
+    gap: gapCellText(row.gap),
+    notes: performanceNotes(row).join("; "),
+  };
+}
+
+/**
+ * The rows of the table, in the show order, with what each column sorts by: the date by the show
+ * order, a number as it is, a text in the name order. A row with nothing in a column sorts last.
+ */
+export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
+  const columns: SortColumns<PublicPerformance> = {
+    ...showColumns((row) => row.band?.name ?? null, (row) => row.show.placeLine),
+    set: (row) => row.set,
+    before: (row) => row.before?.title ?? null,
+    after: (row) => row.after?.title ?? null,
+    gap: (row) => row.gap,
+    notes: (row) => performanceNotes(row).join("; "),
+  };
+  return sortTableRows(rows, columns, (row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }));
+}
+
+/**
+ * The song page's performances table (HSA-557), from the performances themselves: its props are
+ * plain data, so the plain public server sends it as an island (HSA-609) and the browser draws
+ * the cells again when it sorts. Every column sorts in the page (`SortTable`). `anchor` is the id
+ * of the section the no-script sort form comes back to: the server gives it, because a value that a
+ * client module exports reaches a server module of Next.js as a client reference, not as the value.
+ */
+export function PerformanceTable({ rows, anchor }: { rows: readonly PublicPerformance[]; anchor: string }) {
+  // Built once: a sort draws the same rows in another order.
+  const tableRows = useMemo(() => performanceRows(rows), [rows]);
+  return <SortTable caption={PERFORMANCES_TITLE} columns={COLUMNS} defaults={DEFAULTS} anchor={anchor} rows={tableRows} />;
+}

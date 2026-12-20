@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams, type ReadonlyURLSearchParams } from "next/navigation";
+import { useAddressQuery, type AddressQuery } from "@/components/ui/page-address";
 import { Fragment } from "react";
 import { BUTTON, CONTROL, FIELD, MUTED_SMALL_LINK, PILL, SMALL_LINK } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
@@ -52,14 +52,14 @@ export function Cell({ cell, muted = false }: { cell: InstantCell; muted?: boole
 
 /** The state the address holds now: what the table shows when it mounts (a link, a reload, Back). */
 export function useAddressState(columns: readonly InstantColumn[], defaults: { sort: string; dir: SortDir }, tabParam: string, tabs: readonly string[]): InstantState {
-  const params = useSearchParams();
+  const params = useAddressQuery();
   const dir = params.get("dir");
   const sort = params.get("sort");
   return stateOf({ q: params.get("q") ?? "", sort: sort ?? defaults.sort, dir: dir === "asc" || dir === "desc" ? dir : sort ? "" : defaults.dir, tab: params.get(tabParam) ?? "" }, columns, defaults.sort, tabs);
 }
 
 /** The text boxes the server filters on. Typing reloads the list after a pause (`onType`). */
-export function ServerFields({ id, fields, values, onType }: { id: string; fields: readonly ServerField[]; values: ReadonlyURLSearchParams; onType: (form: HTMLFormElement | null) => void }) {
+export function ServerFields({ id, fields, values, onType }: { id: string; fields: readonly ServerField[]; values: AddressQuery; onType: (form: HTMLFormElement | null) => void }) {
   return (
     <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
       {fields.map((field) => (
