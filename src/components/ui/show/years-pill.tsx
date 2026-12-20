@@ -10,12 +10,12 @@ import { showCountWords } from "@/lib/shows/show-list";
 
 const OUTLINE = "inline-flex min-h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-pill border bg-cream pr-0.5 pl-2 text-small font-medium text-ink";
 // 16 px on a touch screen: a smaller picker makes iOS zoom the page when it opens.
-const PICKER = "min-h-8 cursor-pointer appearance-none rounded-control bg-transparent py-1 pr-4 pl-1 tabular-nums text-ink hover:bg-sand focus-visible:outline-2 focus-visible:outline-gold-darker pointer-coarse:text-base";
+const PICKER = "min-h-8 cursor-pointer appearance-none rounded-control bg-transparent py-1 pr-1 pl-1 tabular-nums text-ink hover:bg-sand focus-visible:outline-2 focus-visible:outline-gold-darker pointer-coarse:text-base";
 
-/** One native year picker, styled as part of the pill, with its ▾. */
+/** One native year picker, styled as part of the pill. */
 function YearPicker({ label, value, choices, onPick }: { label: string; value: number; choices: readonly YearCount[]; onPick: (year: number) => void }) {
   return (
-    <span className="relative inline-flex items-center">
+    <span className="inline-flex items-center">
       <select aria-label={label} value={value} onChange={(event) => onPick(Number(event.target.value))} className={PICKER}>
         {choices.map((choice) => (
           <option key={choice.year} value={choice.year}>
@@ -23,9 +23,6 @@ function YearPicker({ label, value, choices, onPick }: { label: string; value: n
           </option>
         ))}
       </select>
-      <span aria-hidden="true" className="pointer-events-none absolute right-1 text-label text-gold-darker">
-        ▾
-      </span>
     </span>
   );
 }
