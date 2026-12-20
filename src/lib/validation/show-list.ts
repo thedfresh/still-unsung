@@ -40,6 +40,12 @@ export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
   setlist: boolean;
 };
 
+/**
+ * Every key `parseShowListQuery` reads: the schema's, the band groups, the kinds and their old
+ * keys (HSA-592), the switches and the Years boxes. A key not in this list is not the list's.
+ */
+export const SHOW_LIST_KEYS: readonly string[] = [...Object.keys(showListParamsSchema.shape), "band", "kind", "studio", "interviews", "spoken", "rec", "setlist", "from", "to"];
+
 /** The first and the last year of the listed shows: the ends of the Years panel. */
 export interface YearSpan {
   first: number;

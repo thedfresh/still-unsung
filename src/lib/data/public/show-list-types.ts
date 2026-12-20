@@ -87,6 +87,15 @@ export interface PeriodShowList {
   years: number[];
 }
 
+/** The plain shows page (HSA-608): every listed show's card and facts, and the ends of the years. */
+export interface EveryShowCard {
+  /** Every listed show, in show order. */
+  cards: PublicTimelineCard[];
+  /** Their facts, for the pill row's filters, its counts and the Years panel's bars. */
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
+}
+
 /** The shows page's list (HSA-591, HSA-592): every show the server filters allow, as slim rows, with what the browser filters compare. */
 export interface BrowserShowList {
   rows: ShowRow[];

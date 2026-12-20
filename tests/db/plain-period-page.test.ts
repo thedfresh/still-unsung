@@ -1,19 +1,17 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
+import { PLAIN_ISLANDS, startOnTwoYears, stopTwoYears, type PlainServers, type TwoYears } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { getPrisma } from "@/lib/db";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
-import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFacts } from "../support/public-show-list-seed";
-import { resetDatabase } from "../support/reset-database";
+import type { ShowListFixture, TimelineFacts } from "../support/public-show-list-seed";
 
 // The plain public server's year, month and day pages (HSA-603) against Next.js's, on two invented
 // years of shows: the same HTML inside <main>, the same head, one island (the pill row, HSA-606)
 // and no other script, and the requests it leaves to Next.js. Next.js is the production build (`npm run build` first), as in plain-show-page.
 
-const db = getPrisma();
 /** The year of the main fixture, and a later year of shows, for the › step. */
 const YEAR = 1981;
 const LATER = 1983;
+let data: TwoYears;
 let fixture: ShowListFixture;
 let later: ShowListFixture;
 let facts: TimelineFacts;
@@ -21,17 +19,11 @@ let servers: PlainServers;
 const html = (origin: string, path: string) => servers.html(origin, path);
 
 beforeAll(async () => {
-  await resetDatabase(db);
-  fixture = await seedShowList({ year: YEAR });
-  facts = await addTimelineFacts(fixture);
-  later = await seedShowList({ year: LATER });
-  servers = await startPlainServers();
+  data = await startOnTwoYears(YEAR, LATER);
+  ({ fixture, later, facts, servers } = data);
 }, 120_000);
 
-afterAll(async () => {
-  await servers?.stop();
-  await resetDatabase(db);
-});
+afterAll(() => stopTwoYears(data));
 
 /** The pages to compare: a year, a month and a day, plain and with filters in the address. */
 const PAGES = [
