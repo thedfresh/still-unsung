@@ -4,9 +4,10 @@ import { Suspense, type ReactNode } from "react";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { CiteLine } from "@/components/ui/cite-line";
 import { EditLink } from "@/components/ui/edit-link";
+import { island } from "@/components/ui/island";
 import { PublicText } from "@/components/ui/public-text";
 import { SMALL_LABEL } from "@/components/ui/styles";
-import { WrittenAbout } from "@/components/ui/show/show-foot";
+import { WrittenAbout } from "./written-about";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
@@ -15,6 +16,9 @@ import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { OutsideLinks, type OutsideLink } from "./outside-links";
 import { RECORD_KINDS, type RecordKind } from "./record-kinds";
+
+/** The curator's Edit link: an island on the plain public server (HSA-607), as on the show page. */
+const RecordEditLink = island("edit-link", EditLink);
 
 /** What the frame reads from every record: its address and its foot sections. */
 export interface FramedRecord {
@@ -94,7 +98,7 @@ export async function RecordPage({
       <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           {label ? <p className={`${SMALL_LABEL} text-band-ink`}>{label}</p> : <span />}
-          <EditLink type={kind} id={record.id} />
+          <RecordEditLink type={kind} id={record.id} />
         </div>
         <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>
         {header}

@@ -7,7 +7,7 @@ import { sortRows, type SortDir } from "@/lib/lists/instant";
 import { personShowRows } from "@/components/ui/person/person-sections";
 import { placeShowRows } from "@/components/ui/place/place-sections";
 import { setRows } from "@/components/ui/show/verbose-view";
-import { performanceRows } from "@/components/ui/song/performances";
+import { performanceRows } from "@/components/ui/song/performance-table";
 import type { SortRow } from "./sort-table";
 
 // HSA-557: every column of every public table sorts. Each test sorts one table by each of its

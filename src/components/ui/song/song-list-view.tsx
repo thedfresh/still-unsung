@@ -4,8 +4,12 @@ import { HEARD_ONLY_COUNT, SETLIST_COUNT_NOTE, SONG_LIST_FORM_WORDS, SONG_LIST_W
 import { NAME_KEY, nameRanks, type InstantColumn, type InstantRow } from "@/lib/lists/instant";
 import { compareNames } from "@/lib/order/names";
 import { SONGS_LIST } from "@/lib/works/song-list";
+import { island } from "@/components/ui/island";
 import { InstantTable } from "@/components/ui/list/instant-table";
 import { showCell } from "@/components/ui/list/show-cell";
+
+/** The list: an island on the plain public server (HSA-609), so it filters and sorts in the page. */
+const SongTable = island("instant-table", InstantTable);
 
 const COLUMNS: InstantColumn[] = [
   { key: "title", label: SONG_LIST_FORM_WORDS.colSong, firstDir: "asc", className: "min-w-36 sm:min-w-48" },
@@ -45,7 +49,7 @@ function songRows(list: PublicSongList): InstantRow[] {
  */
 export function SongListView({ list }: { list: PublicSongList }) {
   return (
-    <InstantTable
+    <SongTable
       path={SONGS_LIST.path}
       caption={SONG_LIST_FORM_WORDS.caption}
       searchLabel={SONG_LIST_FORM_WORDS.search}

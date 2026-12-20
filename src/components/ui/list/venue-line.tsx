@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { QUIET_LINK, SMALL_LINK } from "@/components/ui/styles";
-import { recordCard, type PlaceLinePart } from "@/lib/data/labels";
+// The card module itself, not the labels index: the index reads the database, and this line is
+// drawn in the browser too (the song page's performances table, HSA-609).
+import { recordCard } from "@/lib/data/labels/card";
+import type { PlaceLinePart } from "@/lib/data/labels";
 import { publicCertaintyWords } from "@/lib/data/wording";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 
