@@ -71,6 +71,9 @@ const logged: string[] = [];
 const PAGES: PageRoute[] = [
   { pattern: /^\/sample$/, load: async () => ({ metadata: { title: "Sample – StillUnsung", description: "A sample page." }, body: createElement("h1", null, "A sample page") }) },
   { pattern: /^\/shows\/(\d{4})$/, load: async () => null },
+  // Two routes on one address: the first passes it on, the second draws it.
+  { pattern: /^\/second$/, load: async () => null },
+  { pattern: /^\/sec.*$/, load: async () => ({ metadata: { title: "Second – StillUnsung" }, body: createElement("h1", null, "The second route") }) },
   { pattern: /^\/shows\/(.+)$/, load: async () => notFound() },
   {
     pattern: /^\/broken$/,
@@ -260,6 +263,14 @@ describe("the plain public server's own answers", () => {
     expect(html).toMatch(/<a class="[^"]*" href="\/shows">Shows<\/a>/);
     expect(html).toContain("<h1>A sample page</h1>");
     expect(html).not.toContain("<script");
+  });
+
+  it("tries the next route that matches when a route gives null", async () => {
+    const before = seen.length;
+    const response = await ask("/second");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<h1>The second route</h1>");
+    expect(seen.length).toBe(before);
   });
 
   it("answers 500 with its plain error page when a page fails, and logs the error", async () => {

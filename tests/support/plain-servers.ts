@@ -1,0 +1,101 @@
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { expect, vi } from "vitest";
+import { assetTable } from "@/public-server/assets";
+import { PAGES } from "@/public-server/pages";
+import { createPublicServer } from "@/public-server/server";
+import { startPageServer, type PageServer } from "./page-server";
+
+// The bundle resolves these to the stand-ins (scripts/public-server/build.ts); so does a test that
+// imports this module. Vitest lifts these calls above the imports.
+vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
+vi.mock("next/image", () => import("@/public-server/stubs/next-image"));
+vi.mock("next/navigation", () => import("@/public-server/stubs/next-navigation"));
+vi.mock("next/headers", () => import("@/public-server/stubs/next-headers"));
+vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
+
+/**
+ * The servers of a plain public server test (HSA-605, HSA-603): Next.js (the production build), the
+ * plain server in front of it, and the plain server in front of a stand-in Next.js that records
+ * what reaches it. Import this module before any app module.
+ */
+export interface PlainServers {
+  next: PageServer;
+  /** The plain server in front of the real Next.js. */
+  plainOrigin: string;
+  /** The HTML of a path from one server; it must answer 200. */
+  html(origin: string, path: string): Promise<string>;
+  /**
+   * True when the plain server answered the path itself; false when the request reached the
+   * stand-in Next.js, unchanged.
+   */
+  answeredByPlain(path: string, headers?: Record<string, string>): Promise<boolean>;
+  /** The last request that reached the stand-in. */
+  lastForwarded(): { url: string; cookie: string | undefined } | undefined;
+  stop(): Promise<void>;
+}
+
+const listen = async (server: http.Server) => {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+};
+const close = (server: http.Server) => new Promise((resolve) => server.close(resolve));
+
+function plainServer(nextUrl: string): http.Server {
+  return createPublicServer({
+    next: new URL(nextUrl),
+    assets: assetTable({ stylesheet: "/_public/styles.test.css", files: [] }, "/nowhere", "/nowhere", []),
+    pages: PAGES,
+    navItems: async () => [{ href: "/shows", label: "Shows" }],
+    health: async () => ({ report: {}, httpStatus: 200 }),
+    log: () => {},
+  });
+}
+
+/** Start the servers, after the test has seeded its data. */
+export async function startPlainServers(): Promise<PlainServers> {
+  const savedAuthUrl = process.env.AUTH_URL;
+  const forwarded: { url: string; cookie: string | undefined }[] = [];
+  const next = await startPageServer();
+  // Both servers build absolute addresses from the one configured origin (`siteOrigin`).
+  process.env.AUTH_URL = next.origin;
+  const plain = plainServer(next.origin);
+  const plainOrigin = await listen(plain);
+  const standIn = http.createServer((req, res) => {
+    forwarded.push({ url: req.url ?? "", cookie: req.headers.cookie });
+    res.writeHead(299, { "Content-Type": "text/plain" });
+    res.end("from Next.js");
+  });
+  const plainToStandIn = plainServer(await listen(standIn));
+  const standInPlainOrigin = await listen(plainToStandIn);
+
+  return {
+    next,
+    plainOrigin,
+    async html(origin, path) {
+      const response = await fetch(`${origin}${path}`, { redirect: "manual" });
+      expect(response.status, `${origin}${path}`).toBe(200);
+      return response.text();
+    },
+    async answeredByPlain(path, headers = {}) {
+      const before = forwarded.length;
+      const response = await fetch(`${standInPlainOrigin}${path}`, { redirect: "manual", headers });
+      await response.text();
+      if (response.status === 299) {
+        expect(forwarded.at(-1)?.url).toBe(path);
+        return false;
+      }
+      expect(response.status, path).toBe(200);
+      expect(forwarded.length).toBe(before);
+      return true;
+    },
+    lastForwarded: () => forwarded.at(-1),
+    async stop() {
+      process.env.AUTH_URL = savedAuthUrl;
+      await close(plain);
+      await close(plainToStandIn);
+      await close(standIn);
+      await next.stop();
+    },
+  };
+}

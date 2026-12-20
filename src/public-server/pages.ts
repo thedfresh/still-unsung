@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { PERIOD_ROUTE } from "@/public-server/period-route";
 import { SHOW_ROUTE } from "@/public-server/show-route";
 
 /** A page the plain server draws: its metadata (as `pageMetadata` gives it) and its body. */
@@ -11,13 +12,16 @@ export interface PlainPage {
 /**
  * A kind of page the plain server serves: the addresses it answers (`pattern`, on the decoded
  * path), and its read. The read gives null, or calls `notFound()`, for an address it does not
- * serve (an unknown slug, a view it does not draw): the request then goes to Next.js, so
- * `src/proxy.ts` still gives its 404, 301 and 410.
+ * serve (an unknown slug, a view it does not draw): the request then goes to the next route that
+ * matches, and last to Next.js, so `src/proxy.ts` still gives its 404, 301 and 410.
  */
 export interface PageRoute {
   pattern: RegExp;
   load: (match: RegExpExecArray, url: URL) => Promise<PlainPage | null>;
 }
 
-/** The pages of the plain server; every other request goes to Next.js. */
-export const PAGES: readonly PageRoute[] = [SHOW_ROUTE];
+/**
+ * The pages of the plain server, tried in order: a route that gives null passes the address to the
+ * next one that matches. Every other request goes to Next.js.
+ */
+export const PAGES: readonly PageRoute[] = [SHOW_ROUTE, PERIOD_ROUTE];

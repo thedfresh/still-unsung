@@ -6,12 +6,14 @@
 //
 // Both read `.env`. Ctrl-C stops both.
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const NEXT_PORT = "3000";
 const PLAIN_PORT = "3100";
+/** The two servers' process ids, while they run. */
+const PIDS_FILE = path.join(root, "build/public-server/compare-pids.json");
 
 for (const [file, command] of [
   [".next/BUILD_ID", "npm run build"],
@@ -33,9 +35,12 @@ const children: ChildProcess[] = [
   }),
 ];
 console.log(`Next.js: http://localhost:${NEXT_PORT}   plain server: http://localhost:${PLAIN_PORT}   (Ctrl-C stops both)`);
+// `npm run measure:public` reads each server's processor time through its process id (HSA-603).
+writeFileSync(PIDS_FILE, JSON.stringify({ next: children[0].pid, plain: children[1].pid }));
 
 /** Stop both servers; when one stops by itself, stop the other too. */
 function stopAll(code: number): void {
+  rmSync(PIDS_FILE, { force: true });
   for (const child of children) if (child.exitCode === null) child.kill("SIGTERM");
   process.exitCode = code;
 }

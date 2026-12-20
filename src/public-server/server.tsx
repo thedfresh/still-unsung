@@ -102,9 +102,11 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
     if (await sendAsset(options.assets, path, req, res, OWN_HEADERS)) return true;
     // A signed-in curator gets Next.js's page, with the edit link and the Sources view (HSA-605).
     if (hasSessionCookie(req.headers.cookie)) return false;
+    // The routes in order: when one does not serve the address, the next that matches may (HSA-603:
+    // `/shows/<slug>` is a show, else a period).
     for (const route of options.pages) {
       const match = route.pattern.exec(path);
-      if (match) return answerPage(route, match, url, req, res);
+      if (match && (await answerPage(route, match, url, req, res))) return true;
     }
     return false;
   }

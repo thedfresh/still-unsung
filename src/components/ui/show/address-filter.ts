@@ -2,15 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { SearchParams } from "@/lib/lists/query";
+import { paramsOf, type SearchParams } from "@/lib/lists/query";
 import type { BrowserFilter } from "@/lib/shows/show-filters";
-
-/** The fields of an address, as the address parser reads them. */
-function paramsOf(entries: Iterable<[string, string]>): SearchParams {
-  const params: Record<string, string[]> = {};
-  for (const [name, value] of entries) (params[name] ??= []).push(value);
-  return params;
-}
 
 /** How long the address waits for the filter to settle: a slider drag writes it once, not at every year. */
 const ADDRESS_DELAY_MS = 150;

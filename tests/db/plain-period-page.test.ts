@@ -1,0 +1,129 @@
+// First: it mocks the Next-only imports with the plain server's stand-ins.
+import { startPlainServers, type PlainServers } from "../support/plain-servers";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { getPrisma } from "@/lib/db";
+import { headFacts, mainHtml, pageDocument } from "../support/page-html";
+import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFacts } from "../support/public-show-list-seed";
+import { resetDatabase } from "../support/reset-database";
+
+// The plain public server's year, month and day pages (HSA-603) against Next.js's, on two invented
+// years of shows: the same HTML inside <main>, the same head, no script, and the requests it leaves
+// to Next.js. Next.js is the production build (`npm run build` first), as in plain-show-page.
+
+const db = getPrisma();
+/** The year of the main fixture, and a later year of shows, for the › step. */
+const YEAR = 1981;
+const LATER = 1983;
+let fixture: ShowListFixture;
+let later: ShowListFixture;
+let facts: TimelineFacts;
+let servers: PlainServers;
+const html = (origin: string, path: string) => servers.html(origin, path);
+
+beforeAll(async () => {
+  await resetDatabase(db);
+  fixture = await seedShowList({ year: YEAR });
+  facts = await addTimelineFacts(fixture);
+  later = await seedShowList({ year: LATER });
+  servers = await startPlainServers();
+}, 120_000);
+
+afterAll(async () => {
+  await servers?.stop();
+  await resetDatabase(db);
+});
+
+/** The pages to compare: a year, a month and a day, plain and with filters in the address. */
+const PAGES = [
+  `/shows/${YEAR}`,
+  `/shows/${YEAR}?band=ad-hoc`,
+  `/shows/${YEAR}?setlist=1&recording=1`,
+  `/shows/${YEAR}-05`,
+  `/shows/${YEAR}-05-13`,
+  // A year with no show.
+  `/shows/${YEAR + 1}`,
+];
+
+describe("the plain server draws the year, month and day pages as Next.js does", () => {
+  it.each(PAGES)("%s: the same HTML inside <main>, and the same head", async (path) => {
+    const [fromNext, fromPlain] = await Promise.all([html(servers.next.origin, path), html(servers.plainOrigin, path)]);
+    // The plain page is its own, not Next.js's passed through.
+    expect(fromPlain).not.toContain("/_next/");
+    const nextPage = pageDocument(fromNext);
+    const plainPage = pageDocument(fromPlain);
+    const nextMain = mainHtml(nextPage);
+    expect(nextMain).toContain("Shows in ");
+    expect(mainHtml(plainPage)).toBe(nextMain);
+    const nextHead = headFacts(nextPage);
+    expect(nextHead.title).toContain("StillUnsung");
+    expect(nextHead.jsonLd.length).toBeGreaterThanOrEqual(1);
+    expect(headFacts(plainPage)).toEqual(nextHead);
+  }, 60_000);
+
+  it("indexes the year page; a month and a day are noindex", async () => {
+    const robots = async (path: string) => pageDocument(await html(servers.plainOrigin, path)).querySelector('meta[name="robots"]')?.getAttribute("content") ?? "";
+    expect(await robots(`/shows/${YEAR}`)).not.toContain("noindex");
+    for (const path of [`/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`]) expect(await robots(path), path).toContain("noindex");
+  }, 60_000);
+});
+
+describe("the plain period page needs no JavaScript", () => {
+  it("sends no script but JSON-LD, and holds every card, its setlist and its notes", async () => {
+    const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}`));
+    expect(page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')).toHaveLength(0);
+    const main = page.querySelector("main")!;
+    // Shows 1 to 5 are listed; 6 is canceled and 7 is private.
+    expect(main.querySelectorAll("[data-show-card]")).toHaveLength(5);
+    const text = main.textContent ?? "";
+    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, fixture.names.hall, "Partial.", "A fragment."]) expect(text, words).toContain(words);
+    // A card's note marks, with the notes under its setlist.
+    expect(text).toContain("1 (note 1)");
+    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    for (const n of [2, 3, 4, 5] as const) expect(hrefs, fixture.shows[n]).toContain(`/shows/${fixture.shows[n]}`);
+    for (const secret of [...fixture.secret, facts.secretAct, facts.secretNote]) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+
+  it("‹ › are plain links to the pages before and after, and keep the filters", async () => {
+    const year = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}?band=ad-hoc`));
+    expect(year.querySelector('main a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${LATER}?band=ad-hoc`);
+    const laterYear = pageDocument(await html(servers.plainOrigin, `/shows/${LATER}`));
+    expect(laterYear.querySelector('main a[rel="prev"]')?.getAttribute("href")).toBe(`/shows/${YEAR}`);
+    expect(laterYear.querySelector("main")?.textContent).toContain(later.names.bandA);
+    const month = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}-05`));
+    expect(month.querySelector('main a[rel="prev"]')?.getAttribute("href")).toBe(`/shows/${YEAR}-04`);
+    expect(month.querySelector('main a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${YEAR}-06`);
+    // Each step answers on the plain server.
+    for (const path of [`/shows/${LATER}?band=ad-hoc`, `/shows/${YEAR}-04`, `/shows/${YEAR}-06`]) await html(servers.plainOrigin, path);
+  }, 60_000);
+});
+
+describe("the plain server leaves these requests to Next.js", () => {
+  it("draws a year, a month and a day itself, with any query", async () => {
+    for (const path of [`/shows/${YEAR}`, `/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`, `/shows/${YEAR}?band=x&page=2`]) {
+      expect(await servers.answeredByPlain(path), path).toBe(true);
+    }
+  }, 60_000);
+
+  it("forwards what Next.js answers with a redirect or a 404", async () => {
+    for (const path of [
+      // The old period addresses: a 301 to /shows/<period>.
+      `/${YEAR}`,
+      `/${YEAR}-05`,
+      `/years/${YEAR}`,
+      // Not one period's own text, a range, or not a date: a 404.
+      `/shows/${YEAR}-5`,
+      `/shows/${YEAR}--${LATER}`,
+      `/shows/${YEAR}-13`,
+      `/shows/${YEAR}-02-30`,
+      "/shows/0042",
+    ]) {
+      expect(await servers.answeredByPlain(path), path).toBe(false);
+    }
+  }, 60_000);
+
+  it("forwards a signed-in request, with its cookie", async () => {
+    const cookie = "authjs.session-token=invented-token";
+    expect(await servers.answeredByPlain(`/shows/${YEAR}`, { Cookie: cookie })).toBe(false);
+    expect(servers.lastForwarded()?.cookie).toBe(cookie);
+  });
+});
