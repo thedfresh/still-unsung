@@ -122,15 +122,18 @@ export interface PublicPersonBand {
   date: PublicDateParts;
 }
 
-/** One show the person played at. */
+/**
+ * One show the person played at: a row of the shows table, which is an island (HSA-611). It holds
+ * only what the table draws and sorts by (HSA-620), because the page sends it as JSON too.
+ */
 export interface PublicPersonShow {
-  show: PublicShowLabel;
+  show: Omit<PublicShowLabel, "placeName">;
   role: "member" | "guest";
-  band: PublicBandLink | null;
+  /** The band the person played in, as its link. */
+  band: Pick<PublicBandLink, "name" | "slug"> | null;
   /** The show's own band, for the row's colour (not the band the person played in). */
   showBand: { slug: string | null; isHunterBand: boolean } | null;
   instruments: string[];
-  sings: boolean;
   certainty: PublicCertainty;
   /** The show type when the show does not count ("Studio Session", "Interview"), else null (item 189). */
   kind: string | null;

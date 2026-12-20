@@ -26,14 +26,14 @@ export interface SangAtRow {
  * page that has them passes in; else one read) and one read of the segments: a work's other
  * default singers do not change whether this person is one. Hunter is the singer of every counted
  * sung play that has no vocal entry and no default singer in the lineup, so his list also reads
- * every default singer and every lineup entry.
+ * every default singer and their lineup entries.
  */
 export async function sangAt(db: PrismaClient, person: { id: number; key: string }, lineup?: LineupFact[] | Promise<LineupFact[]>): Promise<SangAtRow[]> {
   const isHunter = isHunterKey(person.key);
-  const [defaults, entries] = await Promise.all([
-    isHunter ? defaultSingersOf(db, null) : null,
-    isHunter ? loadLineupFacts(db, null) : (lineup ?? loadLineupFacts(db, person.id)),
-  ]);
+  const defaults = isHunter ? await defaultSingersOf(db, null) : null;
+  // The rule reads only the entries of Hunter and of the default singers (HSA-620), not every
+  // guest's. The walk awaits the read beside its own reads.
+  const entries = defaults ? loadLineupFacts(db, [person.id, ...new Set([...defaults.values()].flat())]) : (lineup ?? loadLineupFacts(db, person.id));
   const mine = { OR: [{ vocals: { some: { personId: person.id, ...visibleWithin("vocalEntry", "segment") } } }, { work: { defaultSingers: { some: { personId: person.id, ...visibleWhere("workSinger") } } } }] };
   const hits = await singersOfCountedSegments(db, {
     where: isHunter ? {} : mine,

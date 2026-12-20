@@ -117,9 +117,10 @@ describe("DataTable", () => {
     expect(within(table).getAllByRole("columnheader").map((th) => th.textContent)).toEqual(["Date", "Gap"]);
     const cells = within(table).getAllByRole("cell");
     expect(cells.map((td) => td.getAttribute("data-label"))).toEqual(["Date", "Gap", "Date", "Gap"]);
-    // Under 640 px the rows and cells become blocks and the header row leaves the screen only.
-    expect(cells[0].className).toContain("max-sm:block");
-    expect(cells[0].className).toContain("max-sm:before:content-[attr(data-label)_':_'_/_'']");
+    // Under 640 px the rows and cells become blocks and the header row leaves the screen only. The
+    // table styles its rows and cells (`.stack-table`, HSA-620): a cell carries only its column's classes.
+    expect(table.classList).toContain("stack-table");
+    expect(cells[0].getAttribute("class")).toBeNull();
     // Explicit roles keep the table semantics when the parts are display:block.
     expect(table.getAttribute("role")).toBe("table");
     expect(within(table).getAllByRole("rowgroup")).toHaveLength(2);
@@ -146,7 +147,12 @@ describe("DataTable", () => {
     const detail = within(rows[2]).getByRole("cell");
     expect(detail.getAttribute("colspan")).toBe("2");
     expect(detail.textContent).toBe("Invented reading");
-    expect(within(rows[1]).getAllByRole("cell")[1].className).toContain("max-sm:empty:hidden");
+    // The table's styles read the marks: the row's line goes under its detail, and the detail cell
+    // has no label. An empty labelled cell is hidden on a phone (`.stack-table` in globals.css).
+    expect(rows[1].hasAttribute("data-joined")).toBe(true);
+    expect(rows[2].hasAttribute("data-detail")).toBe(true);
+    expect(detail.hasAttribute("data-label")).toBe(false);
+    expect(within(rows[1]).getAllByRole("cell")[1].getAttribute("data-label")).toBe("Gap");
   });
 });
 

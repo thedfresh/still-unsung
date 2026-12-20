@@ -65,7 +65,7 @@ function buildCredits(rows: PersonCreditRow[]): PublicPersonCredit[] {
 /**
  * Everything a person page needs, by slug. Null when no public person has the slug. The shows come
  * from the lineup rules (`appearancesOf`): a member of a band on the show's date, or a guest; all
- * of them, in date order. A fixed number of queries (13 on a person who is not Hunter), whatever the number of
+ * of them, in date order. A fixed number of queries (17 on a person who is not Hunter), whatever the number of
  * shows. The email is never selected.
  */
 async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<PublicPersonPage | null> {
@@ -104,11 +104,13 @@ async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<Pub
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const labels = await showLabelsFor(db, labelRows);
+  // A row holds only what the table draws and sorts by: the page sends the rows as the island's JSON too (HSA-620).
   const rowFor = (row: Appearance): PublicPersonShow[] => {
-    const show = labels.get(row.showId);
-    if (!show) return [];
+    const label = labels.get(row.showId);
+    if (!label) return [];
+    const show = { id: label.id, slug: label.slug, date: label.date, placeLine: label.placeLine, placeCertainty: label.placeCertainty, timeText: label.timeText };
     const band = bandLink(bands.get(bandIdOf(row) ?? -1));
-    return [{ show, role: row.role, band, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null }];
+    return [{ show, role: row.role, band: band && { name: band.name, slug: band.slug }, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null }];
   };
   const memberOf: PublicPersonBand[] = entries.flatMap((entry) => {
     const band = bandLink(bands.get(entry.bandId ?? -1));

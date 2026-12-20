@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { bandStripeClass, type ThemedBand } from "@/lib/band-theme";
 
 /** A column of a `DataTable`: its key in each row, its heading, and how its cells line up. */
@@ -56,6 +56,36 @@ function LeanRow({ row, columns }: { row: DataRow; columns: readonly DataColumn[
   );
 }
 
+/**
+ * A row of a "stack" table (HSA-620): the table styles its rows and cells (`.stack-table` in
+ * `globals.css`), so a row carries only its band stripe, and a cell only its column's own classes.
+ * A row with a detail is marked `data-joined`: its line is under the detail row (`data-detail`).
+ */
+function StackRow({ row, columns }: { row: DataRow; columns: readonly DataColumn[] }) {
+  const stripe = row.band === undefined ? undefined : bandStripeClass(row.band);
+  return (
+    <>
+      <tr id={row.id} role="row" hidden={row.hidden} data-muted={row.muted || undefined} data-joined={row.detail ? "" : undefined} className={stripe}>
+        {columns.map((column) => {
+          const className = [column.align === "end" ? "sm:text-right" : "", column.className ?? ""].join(" ").trim();
+          return (
+            <td key={column.key} role="cell" data-label={column.label} className={className || undefined}>
+              {row.cells[column.key]}
+            </td>
+          );
+        })}
+      </tr>
+      {row.detail && (
+        <tr role="row" hidden={row.hidden} data-muted={row.muted || undefined} data-detail="" className={stripe}>
+          <td role="cell" colSpan={columns.length}>
+            {row.detail}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 function SortMark({ sorted }: { sorted: "ascending" | "descending" | null }) {
   return <span aria-hidden="true">{sorted === "ascending" ? "▲" : sorted === "descending" ? "▼" : ""}</span>;
 }
@@ -89,7 +119,7 @@ export function DataTable({
   const stack = layout === "stack";
   const sm = (classes: string) => (stack ? classes : "");
   const table = (
-    <table role="table" className={`w-full border-collapse text-small ${stack ? "max-sm:block" : SCROLL_CELLS}`}>
+    <table role="table" className={`w-full border-collapse text-small ${stack ? "stack-table max-sm:block" : SCROLL_CELLS}`}>
       <caption className="sr-only">{caption}</caption>
       <thead role="rowgroup" className={`bg-surface ${sm("max-sm:sr-only")}`}>
         <tr role="row">
@@ -120,35 +150,7 @@ export function DataTable({
       </thead>
       <tbody role="rowgroup" className={sm("max-sm:block")}>
         {!stack && rows.map((row) => <LeanRow key={row.key} row={row} columns={columns} />)}
-        {stack && rows.map((row) => (
-          <Fragment key={row.key}>
-            <tr
-              id={row.id}
-              role="row"
-              hidden={row.hidden}
-              data-muted={row.muted || undefined}
-              className={`${row.band === undefined ? "" : bandStripeClass(row.band)} ${row.detail ? "" : "border-b border-line last:border-b-0"} ${sm("max-sm:block max-sm:px-3.5 max-sm:py-2.5")}`}
-            >
-              {columns.map((column) => (
-                <td
-                  key={column.key}
-                  role="cell"
-                  data-label={column.label}
-                  className={`px-3 py-1.5 align-top ${row.muted ? "text-muted" : "text-body"} ${sm("max-sm:block max-sm:p-0 max-sm:empty:hidden max-sm:before:mr-1 max-sm:before:text-muted max-sm:before:content-[attr(data-label)_':_'_/_'']")} ${column.align === "end" ? (stack ? "sm:text-right" : "text-right") : ""} ${column.className ?? ""}`}
-                >
-                  {row.cells[column.key]}
-                </td>
-              ))}
-            </tr>
-            {row.detail && (
-              <tr role="row" hidden={row.hidden} className={`${row.band === undefined ? "" : bandStripeClass(row.band)} border-b border-line last:border-b-0 ${sm("max-sm:block max-sm:px-3.5 max-sm:pb-2.5")}`}>
-                <td role="cell" colSpan={columns.length} className={`px-3 pb-3 align-top ${row.muted ? "text-muted" : "text-body"} ${sm("max-sm:block max-sm:p-0")}`}>
-                  {row.detail}
-                </td>
-              </tr>
-            )}
-          </Fragment>
-        ))}
+        {stack && rows.map((row) => <StackRow key={row.key} row={row} columns={columns} />)}
       </tbody>
     </table>
   );
