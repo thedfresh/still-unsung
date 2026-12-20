@@ -17,7 +17,7 @@
 #   6. clear the source-of-truth marker (HSA-429), delete prod's sign-ins and agent keys,
 #      and bring back staging's own sign-ins, matched by email;
 #   7. stop the app, swap the databases (the old one stays as still_unsung_staging_prev),
-#      switch to the new copy of the app and start it again.
+#      switch to the new copy of the app and start it again, then the plain public server.
 # A failure before the renames in step 7 leaves staging as it was. Staging edits are lost at each refresh.
 #
 # Secrets come only from the env files: /srv/staging/env (the staging database) and
@@ -233,6 +233,9 @@ echo "sign-ins: $(q 'select count(*) from authenticators') passkeys, $(q 'select
 # 7. The swap: a few seconds with the app stopped. Both renames are one transaction: either
 #    both happen or neither does.
 pm2 stop staging >> "$LOG" 2>&1 9>&-
+# The plain public server (HSA-604) reads the same database. Before its first start it does not
+# exist in PM2 yet, so a failed stop is fine.
+pm2 stop staging-public >> "$LOG" 2>&1 9>&- || true
 if sudo -u postgres psql -q -v ON_ERROR_STOP=1 >> "$LOG" 2>&1 <<SQL; then SWAPPED=1; else SWAPPED=0; fi
 ALTER DATABASE $DB_NAME WITH ALLOW_CONNECTIONS false;
 ALTER DATABASE $NEXT_NAME WITH ALLOW_CONNECTIONS false;
@@ -257,5 +260,14 @@ for _ in $(seq 1 15); do
   sleep 2
 done
 [ "${UP:-0}" = 1 ] || fail "staging does not answer after the swap. Roll back: see docs/runbooks/new-droplet.md"
+# The plain public server (HSA-604): nginx sends it the show pages; it hands the rest to Next.js
+# on 127.0.0.1:3001. It runs from the same app copy (`npm run build` builds it), so it starts
+# after the link moves. `startOrRestart` also creates it on the first deploy.
+pm2 startOrRestart "$STAGING/ecosystem.config.cjs" --only staging-public >> "$LOG" 2>&1 9>&-
+for _ in $(seq 1 15); do
+  if curl -fs -o /dev/null http://127.0.0.1:3011/_public/health; then PUBLIC_UP=1; break; fi
+  sleep 2
+done
+[ "${PUBLIC_UP:-0}" = 1 ] || fail "the plain public server does not answer (Next.js staging is up). See docs/runbooks/new-droplet.md"
 log "OK: $WANT, $TABLES tables, $ROWS rows, $(basename "$APP")"
 echo "staging is up ($(basename "$APP"), $(git -C "$APP" log --oneline -1 | cut -c1-80)), data from $WANT"
