@@ -1,7 +1,6 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { NavItem } from "@/components/ui/site-nav-parts";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
-import { hasSessionCookie } from "@/lib/session-cookie";
 import { sendAsset, type AssetTable } from "@/public-server/assets";
 import { forwardToNext } from "@/public-server/forward";
 import type { PageRoute } from "@/public-server/pages";
@@ -44,6 +43,19 @@ export function requestUrl(raw: string | undefined): URL | null {
   } catch {
     return null;
   }
+}
+
+/** The headers that only Next.js's client router sends. */
+const ROUTER_HEADERS = ["rsc", "next-router-state-tree", "next-router-prefetch", "next-router-segment-prefetch"];
+
+/**
+ * True when Next.js's client router sent the request: it has one of the router's headers or the
+ * `_rsc` query. Next.js answers it with page data, never HTML (HSA-607).
+ */
+export function isNextRouterRequest(req: IncomingMessage): boolean {
+  if (ROUTER_HEADERS.some((name) => req.headers[name] !== undefined)) return true;
+  const query = (req.url ?? "").split("#")[0].split("?").slice(1).join("?");
+  return new URLSearchParams(query).has("_rsc");
 }
 
 /** The path with its escapes decoded, or null when an escape is malformed (Next.js answers that). */
@@ -90,6 +102,8 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
   /** Answer with what this server has; false sends the request on to Next.js. */
   async function answerOwn(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     if (req.method !== "GET" && req.method !== "HEAD") return false;
+    // Next.js's client router asks for page data, not HTML (HSA-607).
+    if (isNextRouterRequest(req)) return false;
     const url = requestUrl(req.url);
     const path = url && decodedPath(url);
     if (!url || path === null) return false;
@@ -100,8 +114,6 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
       return true;
     }
     if (await sendAsset(options.assets, path, req, res, OWN_HEADERS)) return true;
-    // A signed-in curator gets Next.js's page, with the edit link and the Sources view (HSA-605).
-    if (hasSessionCookie(req.headers.cookie)) return false;
     // The routes in order: when one does not serve the address, the next that matches may (HSA-603:
     // `/shows/<slug>` is a show, else a period).
     for (const route of options.pages) {

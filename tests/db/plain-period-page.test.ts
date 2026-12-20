@@ -71,8 +71,10 @@ describe("the plain period page's one island (HSA-606)", () => {
   it("sends the pill row as an island: its HTML, its props as JSON, and one module script; the cards stay outside it", async () => {
     const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}?setlist=1`));
     const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')];
-    expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module"]);
-    expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-period"]);
+    // The header search box (HSA-607) comes first; then the pill row.
+    expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
+    expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
+    expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-period"]);
     const island = page.querySelector('main [data-island="filtered-period"]')!;
     expect(island.querySelector('[role="search"]')).not.toBeNull();
     // The server drew the row with the address's filter, as the browser starts it.
@@ -137,9 +139,18 @@ describe("the plain server leaves these requests to Next.js", () => {
     }
   }, 60_000);
 
-  it("forwards a signed-in request, with its cookie", async () => {
+  it("draws a signed-in request itself: the curator's parts are islands", async () => {
     const cookie = "authjs.session-token=invented-token";
-    expect(await servers.answeredByPlain(`/shows/${YEAR}`, { Cookie: cookie })).toBe(false);
-    expect(servers.lastForwarded()?.cookie).toBe(cookie);
+    expect(await servers.answeredByPlain(`/shows/${YEAR}`, { Cookie: cookie })).toBe(true);
   });
+
+  it("forwards a request from Next.js's client router unchanged (HSA-607)", async () => {
+    for (const path of [`/shows/${YEAR}`, `/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`]) {
+      expect(await servers.answeredByPlain(`${path}?_rsc=abc12`), path).toBe(false);
+      for (const [name, value] of [["rsc", "1"], ["next-router-state-tree", "%5B%5D"], ["next-router-prefetch", "1"], ["next-router-segment-prefetch", "/_tree"]]) {
+        expect(await servers.answeredByPlain(path, { [name]: value }), `${path} ${name}`).toBe(false);
+        expect(servers.lastForwarded()?.headers[name]).toBe(value);
+      }
+    }
+  }, 60_000);
 });

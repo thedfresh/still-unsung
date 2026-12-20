@@ -7,7 +7,7 @@ import type { ComponentType } from "react";
 // island sends no React.
 
 /** The kinds of island. Each has its browser entry, `src/public-server/browser/islands/<kind>.tsx`. */
-export const ISLAND_KINDS = ["filtered-period"] as const;
+export const ISLAND_KINDS = ["filtered-period", "search-box", "edit-link", "sources-view-link", "curator-view-tab", "curator-view-hint"] as const;
 
 export type IslandKind = (typeof ISLAND_KINDS)[number];
 

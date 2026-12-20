@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useSuggestions, type ComboOption } from "@/components/ui/combobox";
+import { useGoTo } from "@/components/ui/page-address";
 import { SearchField } from "@/components/ui/search-field";
 
 interface Suggestions {
@@ -41,7 +41,7 @@ const keyOf = (row: Row) => `${row.kindWord}-${row.href}-${row.label}`;
  */
 export function SearchBox({ name = "Site", large = false, initial = "" }: { name?: string; large?: boolean; initial?: string } = {}) {
   const id = useId();
-  const router = useRouter();
+  const goTo = useGoTo();
   const [text, setText] = useState(initial);
   // A box that starts with text asks for nothing until it has the focus (HSA-421).
   const [touched, setTouched] = useState(initial === "");
@@ -60,7 +60,7 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: { name
         listLabel="Suggestions"
         onSelect={(option) => {
           const row = rows?.find((r) => keyOf(r) === option.key);
-          if (row) router.push(row.href);
+          if (row) goTo(row.href);
         }}
         placeholder={SEARCH_PLACEHOLDER}
         inputClassName={`w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper text-ink placeholder:text-muted [&::-webkit-search-cancel-button]:hidden ${

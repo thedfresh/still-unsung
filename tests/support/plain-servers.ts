@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, vi } from "vitest";
@@ -16,7 +17,13 @@ vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
 vi.mock("@/components/ui/island", () => import("@/public-server/stubs/island"));
 
 /** The island bundles' addresses in the test servers (no file is behind them). */
-export const PLAIN_ISLANDS: Record<string, string> = { "filtered-period": "/_public/islands/filtered-period.test.js" };
+export const PLAIN_ISLANDS: Record<string, string> = Object.fromEntries(
+  // One entry file per kind: `ISLAND_KINDS` is not importable here, as the island module is mocked.
+  readdirSync("src/public-server/browser/islands").map((file) => {
+    const kind = file.replace(/\.tsx$/, "");
+    return [kind, `/_public/islands/${kind}.test.js`];
+  }),
+);
 
 /**
  * The servers of a plain public server test (HSA-605, HSA-603): Next.js (the production build), the
@@ -35,7 +42,7 @@ export interface PlainServers {
    */
   answeredByPlain(path: string, headers?: Record<string, string>): Promise<boolean>;
   /** The last request that reached the stand-in. */
-  lastForwarded(): { url: string; cookie: string | undefined } | undefined;
+  lastForwarded(): { url: string; headers: http.IncomingHttpHeaders } | undefined;
   stop(): Promise<void>;
 }
 
@@ -59,14 +66,14 @@ function plainServer(nextUrl: string): http.Server {
 /** Start the servers, after the test has seeded its data. */
 export async function startPlainServers(): Promise<PlainServers> {
   const savedAuthUrl = process.env.AUTH_URL;
-  const forwarded: { url: string; cookie: string | undefined }[] = [];
+  const forwarded: { url: string; headers: http.IncomingHttpHeaders }[] = [];
   const next = await startPageServer();
   // Both servers build absolute addresses from the one configured origin (`siteOrigin`).
   process.env.AUTH_URL = next.origin;
   const plain = plainServer(next.origin);
   const plainOrigin = await listen(plain);
   const standIn = http.createServer((req, res) => {
-    forwarded.push({ url: req.url ?? "", cookie: req.headers.cookie });
+    forwarded.push({ url: req.url ?? "", headers: req.headers });
     res.writeHead(299, { "Content-Type": "text/plain" });
     res.end("from Next.js");
   });
