@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTapeWanted, TAPES_LISTS, type TapeWantChoice, type TapeWantFacts } from "./tapes-wanted";
+import { isTapeWanted, TAPES_LISTS, tapesListHref, tapesListOf, type TapeWantChoice, type TapeWantFacts } from "./tapes-wanted";
 
 // HSA-626: every choice × setlist yes/no × recording yes/no × year yes/no, for both lists.
 // Invented shows only.
@@ -51,5 +51,21 @@ describe("the tapes-wanted rule (HSA-626)", () => {
 
   it("puts every show of the setlist list in the dated list", () => {
     for (const facts of CASES) if (isTapeWanted("setlist", facts)) expect(isTapeWanted("dated", facts)).toBe(true);
+  });
+});
+
+describe("the tapes page's address (HSA-627)", () => {
+  it("reads the dated list only from list=dated", () => {
+    expect(tapesListOf(new URLSearchParams("list=dated"))).toBe("dated");
+    expect(tapesListOf({ list: ["dated", "setlist"] })).toBe("dated");
+    expect(tapesListOf(new URLSearchParams(""))).toBe("setlist");
+    expect(tapesListOf({ list: "nonsense" })).toBe("setlist");
+    expect(tapesListOf({})).toBe("setlist");
+  });
+
+  it("gives each list one address, read back as the same list", () => {
+    expect(tapesListHref("setlist")).toBe("/tapes-wanted");
+    expect(tapesListHref("dated")).toBe("/tapes-wanted?list=dated");
+    for (const list of TAPES_LISTS) expect(tapesListOf(new URL(tapesListHref(list), "https://example.org").searchParams)).toBe(list);
   });
 });

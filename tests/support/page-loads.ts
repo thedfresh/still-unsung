@@ -12,6 +12,7 @@ import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "
 import { listEveryShowCard, listPeriodShows, listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
 import { yearPeriod } from "@/lib/shows/period";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
+import { readTapesWanted } from "@/lib/data/public/tapes-wanted";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -146,6 +147,8 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, db) },
     { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, db) },
     { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
+    { name: "Tapes we're looking for, the setlist list (HSA-627)", kind: "pass", load: () => readTapesWanted("setlist", db) },
+    { name: "Tapes we're looking for, the dated list (HSA-627)", kind: "pass", load: () => readTapesWanted("dated", db) },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
     { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, db) },
     { name: "People list", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, {}), db) },

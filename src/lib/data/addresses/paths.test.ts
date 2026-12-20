@@ -11,6 +11,7 @@ describe("pathFor", () => {
     expect(pathFor("GuidePage", "getting-started")).toBe("/guides/getting-started");
     expect(pathFor("GuidePage", "about")).toBe("/about");
     expect(pathFor("GuidePage", "credits")).toBe("/credits");
+    expect(pathFor("GuidePage", "tapes-wanted")).toBe("/tapes-wanted");
   });
 
   it("gives no link for a type whose page is not built, or a record with no slug", () => {

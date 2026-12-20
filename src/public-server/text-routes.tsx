@@ -4,7 +4,9 @@ import { CreditsArticle, creditsPageMetadata } from "@/components/ui/text-pages/
 import { GONE_METADATA, GoneBody } from "@/components/ui/text-pages/gone-page";
 import { GuideArticle, guidePageMetadata } from "@/components/ui/text-pages/guide-route";
 import { ShowsThatWerentArticle, showsThatWerentMetadata } from "@/components/ui/text-pages/shows-that-werent-page";
+import { TapesWantedArticle, tapesWantedMetadata } from "@/components/ui/text-pages/tapes-wanted-page";
 import { resolve } from "@/lib/data/addresses";
+import { tapesListOf } from "@/lib/shows/tapes-wanted";
 import type { PageRoute } from "@/public-server/pages";
 
 /**
@@ -20,6 +22,19 @@ export const TEXT_ROUTES: readonly PageRoute[] = [
   { pattern: /^\/shows-that-werent$/, load: async () => ({ metadata: await showsThatWerentMetadata(), body: <ShowsThatWerentArticle /> }) },
   { pattern: /^\/gone$/, load: async () => ({ metadata: GONE_METADATA, body: <GoneBody /> }) },
 ];
+
+/**
+ * "Tapes we're looking for" on the plain server (HSA-627): `/tapes-wanted`, drawn by the component
+ * the Next.js route draws, for the list the address asks for (`tapesListOf`). It reads no other
+ * key, so any other key is allowed, as on the text pages.
+ */
+export const TAPES_WANTED_ROUTE: PageRoute = {
+  pattern: /^\/tapes-wanted$/,
+  async load(_match, url) {
+    const list = tapesListOf(url.searchParams);
+    return { metadata: await tapesWantedMetadata(list), body: <TapesWantedArticle list={list} /> };
+  },
+};
 
 /**
  * The guide page on the plain server (HSA-612): `/guides/<slug>` of a public guide page. The page

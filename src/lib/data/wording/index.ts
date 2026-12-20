@@ -13,6 +13,7 @@ export * from "./places";
 export * from "./people";
 export * from "./lists";
 export * from "./show-page";
+export * from "./tapes-wanted";
 export * from "./evidence";
 export * from "./promote";
 export * from "./joined";
