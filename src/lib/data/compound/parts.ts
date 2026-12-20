@@ -9,7 +9,7 @@ import { delegateOf, type Tx } from "@/lib/data/changes/rows";
  * One owner type has several fields; a field names the column that holds the owner's ID.
  */
 export const PARTS: Readonly<Record<string, ReadonlyArray<readonly [model: string, field: string]>>> = {
-  Show: [["Set", "showId"], ["BillEntry", "showId"], ["LineupEntry", "showId"], ["Recording", "showId"]],
+  Show: [["Set", "showId"], ["BillEntry", "showId"], ["LineupEntry", "showId"], ["Recording", "showId"], ["ShowTapeWant", "showId"]],
   Set: [["Segment", "setId"], ["LineupEntry", "setId"]],
   Segment: [
     ["PortionEntry", "segmentId"],

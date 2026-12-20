@@ -134,8 +134,8 @@ export async function listPeriodShows(period: Period, db: PrismaClient = getPris
   return { cards, flags: every.filter((one) => inPeriod.has(one.id)), every, span, years: years.map((one) => one.year) };
 }
 
-/** A show's slim row (HSA-592), from its line. */
-function rowOf(line: PublicShowLine): ShowRow {
+/** A show's slim row (HSA-592), from its line. The tapes page's rows too (HSA-626). */
+export function showRowOf(line: PublicShowLine): ShowRow {
   return {
     id: line.id,
     href: publicHref("Show", line.slug),
@@ -161,7 +161,7 @@ export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient
   const { filter, matches, unmatched } = await resolve(serverQueryOf(query), db);
   const { shows, span, bands } = await filterShows(db, filter);
   const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((row) => ({ showId: row.id })), db)]);
-  return { rows: lines.map(rowOf), flags, span, matches, unmatched };
+  return { rows: lines.map(showRowOf), flags, span, matches, unmatched };
 }
 
 /**
@@ -203,5 +203,5 @@ export async function browserListOfShows(ids: readonly number[], db: PrismaClien
   const shows = ids.flatMap((id) => found.get(id) ?? []);
   const [flags, lines] = await Promise.all([flagsOfShows(db, shows, new Map(bandList.map((band) => [band.id, band]))), getShowLines(shows.map((show) => ({ showId: show.id })), db)]);
   const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
-  return { rows: lines.map(rowOf), flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
+  return { rows: lines.map(showRowOf), flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
 }

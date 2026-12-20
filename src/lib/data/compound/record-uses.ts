@@ -45,6 +45,7 @@ const PLACE_OF: Readonly<Record<string, readonly string[]>> = {
   Appearance: ["segmentId"],
   BillEntry: ["showId"],
   Recording: ["showId"],
+  ShowTapeWant: ["showId"],
   WorkSinger: ["workId"],
   Credit: ["workId", "versionId", "passageId"],
   SuitePart: ["suiteWorkId", "partWorkId"],
