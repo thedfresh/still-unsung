@@ -12,9 +12,7 @@ import { isSingle, parsePeriod, periodPath, periodText } from "@/lib/shows/perio
 import { periodRedirect } from "@/lib/shows/show-list";
 import { renamedView, viewAddress, viewParam } from "@/lib/shows/show-views";
 import { parseShowListQuery } from "@/lib/validation/show-list";
-
-/** The Auth.js session cookie: the secure name is used over HTTPS. */
-const SESSION_COOKIES = ["__Secure-authjs.session-token", "authjs.session-token"];
+import { SESSION_COOKIES } from "@/lib/session-cookie";
 
 /** The user ID of a valid, unexpired database session in the request, or null. */
 async function sessionUserId(request: NextRequest): Promise<string | null> {

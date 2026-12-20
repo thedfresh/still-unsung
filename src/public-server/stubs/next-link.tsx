@@ -21,5 +21,6 @@ type Props = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
 
 export default function Link({ href, prefetch, replace, scroll, shallow, passHref, legacyBehavior, locale, onNavigate, transitionTypes, ...rest }: Props) {
   void [prefetch, replace, scroll, shallow, passHref, legacyBehavior, locale, onNavigate, transitionTypes];
-  return <a href={typeof href === "string" ? href : format(href)} {...rest} />;
+  // `href` after the other props, as Next.js's link writes it: the two servers' HTML is the same.
+  return <a {...rest} href={typeof href === "string" ? href : format(href)} />;
 }

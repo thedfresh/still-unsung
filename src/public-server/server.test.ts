@@ -179,6 +179,26 @@ describe("the plain public server hands Next.js every request it does not serve"
     expect(seen.at(-1)?.url).toBe("/shows/no-such-show");
   });
 
+  it("forwards a path that starts with // : it reaches no static file and no page", async () => {
+    for (const pathname of ["//x/icon.svg", "//icon.svg", "//sample", "//_public/styles.abc123.css"]) {
+      const response = await ask(pathname);
+      expect(response.status, pathname).toBe(404);
+      expect(await response.text(), pathname).toBe("<h1>Page not found</h1>");
+      expect(seen.at(-1)?.url, pathname).toBe(pathname);
+    }
+  });
+
+  it("forwards a page request with a session cookie, so a curator gets Next.js's page; a file is still its own", async () => {
+    const page = await ask("/sample", { headers: { Cookie: "theme=dark; authjs.session-token=abc" } });
+    expect(page.status).toBe(404);
+    expect(seen.at(-1)?.url).toBe("/sample");
+    expect(seen.at(-1)?.headers.cookie).toBe("theme=dark; authjs.session-token=abc");
+    const file = await ask("/icon.svg", { headers: { Cookie: "__Secure-authjs.session-token=abc" } });
+    expect(await file.text()).toBe("<svg/>");
+    // Another cookie does not count.
+    expect((await ask("/sample", { headers: { Cookie: "theme=dark" } })).status).toBe(200);
+  });
+
   it("answers 502 with its error page when Next.js does not answer, and logs why", async () => {
     const down = createPublicServer({
       next: new URL("http://127.0.0.1:9"),
@@ -237,7 +257,7 @@ describe("the plain public server's own answers", () => {
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(html).toContain("<title>Sample – StillUnsung</title>");
     expect(html).toContain('<link rel="stylesheet" href="/_public/styles.abc123.css"/>');
-    expect(html).toContain('<a href="/shows" class=');
+    expect(html).toMatch(/<a class="[^"]*" href="\/shows">Shows<\/a>/);
     expect(html).toContain("<h1>A sample page</h1>");
     expect(html).not.toContain("<script");
   });

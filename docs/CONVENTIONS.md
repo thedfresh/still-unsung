@@ -131,6 +131,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | Show cards of a list: one card for the shows index, the filtered list, a year page, a band page and the home page (HSA-585): a header strip in the band's tint, then the show page's own Complete view lines and numbered notes (`SetLine`, `NoteList` with `look="card"`), built from the show page's sets (`buildShowSets`, shared with the show page) | `src/lib/data/public/cards.ts`, `src/lib/data/public/card-sets.ts`, `src/lib/data/public/show-sets.ts`; UI `src/components/ui/show/timeline-card.tsx` | `tests/db/home.test.ts`; `tests/db/show-cards.test.ts`; `src/components/ui/show/timeline-card.test.tsx`; `tests/e2e/public-year-timeline.spec.ts` |
 | Timeline cards (HSA-601): a page that draws `TimelineCard` alone reads only what the card draws (`PublicTimelineCard`), in eleven plain SQL queries with flat rows, for any number of shows. Every row passes the visibility module's SQL filters (`visibleSql`, `visibleWithinSql`, `publicNoteSql`); the rows then go through the show page's builders (`buildShowSets` with `showLines: false`, `buildShowSetlist` with `stageTalk: false`) and the counting module's marks (`cardMarkOf`). No rule is decided in the folder. A page that draws more (the shows that weren't) keeps the full card read (`getShowCards`) | `src/lib/data/cards/` (`getTimelineCards`; the queries in `queries.ts`, the row shapes in `rows.ts`) | `tests/db/timeline-cards.test.ts`; `tests/db/year-timeline.test.ts` |
 | Record page frame | `src/components/ui/record/record-page.tsx` | `tests/e2e/public-bands.spec.ts` |
+| The show page (HSA-605): its metadata, the reads each view needs, its JSON-LD and its HTML, drawn the same by Next.js and the plain public server. Each server reads the show and picks the view; the plain server draws the Complete and the Verbose view and leaves the rest to Next.js (`plainShowView`) | `src/components/ui/show/show-page.tsx` (`ShowArticle`, `showPageMetadata`); `src/public-server/show-route.tsx` | `tests/db/plain-show-page.test.ts` (the same HTML inside `<main>` and the same head as Next.js) |
 | Pages with real content: the menu and the sitemap | `src/lib/data/menu/index.ts` | `tests/db/menu.test.ts` |
 | Page metadata and structured data | `src/lib/seo/page-metadata.ts`, `src/lib/json-ld.ts` | `src/lib/seo/page-metadata.test.ts`; `src/lib/json-ld.test.ts` |
 | Public records: one read per kind, once per request | `src/lib/data/public/` | `tests/db/membership.test.ts` |
@@ -291,7 +292,11 @@ ticket that builds the module. Before you write a decision about the data, find 
   may need JavaScript. A script never takes over moving between pages: links are plain
   `<a href>`. (test: `tests/e2e/seo.spec.ts` reads a show, a song and a year page with JavaScript
   off; `src/public-server/plain-document.test.tsx` opens the plain server's menu with no script;
+  `tests/db/plain-show-page.test.ts` reads the plain show page's content and follows its links;
   review: R9)
+- The plain public server hands Next.js every request with a session cookie, so a curator keeps
+  the edit link and the Sources view. It reads a request's path as a path: one that starts with
+  `//` reaches no page and no file. (test: `src/public-server/server.test.ts`)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels, errors in text, contrast,
   targets of at least 24 by 24 px, nothing by colour alone. (test: axe in the e2e tests; review:
   R9)
