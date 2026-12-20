@@ -7,7 +7,7 @@ import { noteParts, type LineEntry, type LineNote, type LineTitle } from "@/lib/
 import { TITLE_LINK } from "@/components/ui/styles";
 import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { SongTitle } from "./song-title";
+import { SongTitle, cardSongTitle } from "./song-title";
 
 /**
  * Where the setlist is drawn: the show page's Complete view, or a show card of a list (HSA-585).
@@ -32,11 +32,15 @@ function Separator({ joins, last, look }: { joins: boolean; last: boolean; look:
   );
 }
 
-/** The note numbers of a piece, raised after its title; a screen reader hears "(note 1)". */
-function Marks({ marks, look }: { marks: number[]; look: SetlistLook }) {
+/**
+ * The note numbers of a piece, raised after its title; a screen reader hears "(note 1)". A plain
+ * function, not a component, as are the tape cut and a card's titles: a list of cards draws
+ * thousands, and each component costs the server's render time (HSA-622).
+ */
+function marksOf(marks: number[], look: SetlistLook, key?: string): ReactNode {
   if (marks.length === 0) return null;
   return (
-    <sup className={look === "card" ? undefined : "ms-0.5 text-small font-bold text-gold-darker"}>
+    <sup key={key} className={look === "card" ? undefined : "ms-0.5 text-small font-bold text-gold-darker"}>
       {marks.map((mark, i) => (
         <span key={mark}>
           <span aria-hidden="true">{i > 0 ? `,${mark}` : mark}</span>
@@ -48,14 +52,14 @@ function Marks({ marks, look }: { marks: number[]; look: SetlistLook }) {
 }
 
 /** One title of a piece. The line holds titles only: the tune and a doubt are numbered notes (HSA-569). */
-function Title({ title, look }: { title: LineTitle; look: SetlistLook }) {
-  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain card={look === "card"} />;
+function Title({ title }: { title: LineTitle }) {
+  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain />;
 }
 
 /** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569); gold on a card (HSA-585). A screen reader hears what it means. */
-function TapeCut({ at, look }: { at: "before" | "after"; look: SetlistLook }) {
+function tapeCutOf(at: "before" | "after", look: SetlistLook, key?: string): ReactNode {
   return (
-    <span data-tape-cut className={look === "card" ? undefined : "whitespace-nowrap font-semibold text-muted"} title={TAPE_CUT_MEANING}>
+    <span key={key} data-tape-cut className={look === "card" ? undefined : "whitespace-nowrap font-semibold text-muted"} title={TAPE_CUT_MEANING}>
       {at === "after" && " "}
       <span aria-hidden="true">{TAPE_CUT_MARK}</span>
       <span className="sr-only">({TAPE_CUT_MEANING})</span>
@@ -73,16 +77,16 @@ function TapeCut({ at, look }: { at: "before" | "after"; look: SetlistLook }) {
 function Entry({ entry, last, setSaid, look }: { entry: LineEntry; last: boolean; setSaid: boolean; look: SetlistLook }) {
   const body = (
     <>
-      {entry.cutBefore && <TapeCut at="before" look={look} />}
+      {entry.cutBefore && tapeCutOf("before", look)}
       {entry.titles.map((title, i) => (
         <Fragment key={title.id}>
           {i > 0 && " / "}
-          <Title title={title} look={look} />
+          <Title title={title} />
         </Fragment>
       ))}
-      <Marks marks={entry.marks} look={look} />
+      {marksOf(entry.marks, look)}
       {entry.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
-      {entry.cutAfter && <TapeCut at="after" look={look} />}
+      {entry.cutAfter && tapeCutOf("after", look)}
       <Separator joins={entry.joinsNext} last={last} look={look} />
     </>
   );
@@ -101,14 +105,14 @@ function Entry({ entry, last, setSaid, look }: { entry: LineEntry; last: boolean
  */
 function cardEntry(entry: LineEntry, last: boolean, setSaid: boolean): ReactNode[] {
   const nodes: ReactNode[] = [];
-  if (entry.cutBefore) nodes.push(<TapeCut key={`c${entry.id}`} at="before" look="card" />);
+  if (entry.cutBefore) nodes.push(tapeCutOf("before", "card", `c${entry.id}`));
   entry.titles.forEach((title, i) => {
     if (i > 0) nodes.push(" / ");
-    nodes.push(<Title key={`t${title.id}`} title={title} look="card" />);
+    nodes.push(cardSongTitle(title, `t${title.id}`));
   });
-  if (entry.marks.length > 0) nodes.push(<Marks key={`m${entry.id}`} marks={entry.marks} look="card" />);
+  if (entry.marks.length > 0) nodes.push(marksOf(entry.marks, "card", `m${entry.id}`));
   if (entry.satOut && !setSaid) nodes.push(<span key={`o${entry.id}`} className="sr-only">{` (${HUNTER_SAT_OUT_NOTE})`}</span>);
-  if (entry.cutAfter) nodes.push(<TapeCut key={`a${entry.id}`} at="after" look="card" />);
+  if (entry.cutAfter) nodes.push(tapeCutOf("after", "card", `a${entry.id}`));
   if (!last) {
     if (entry.joinsNext) {
       nodes.push(
@@ -151,40 +155,37 @@ function setFacts(set: SetlistSet): string[] {
 }
 
 /**
+ * A card's set line (HSA-585): one paragraph that styles its own links, marks and segues
+ * (`card-set`, HSA-600), each title a plain link and its words. The set's name ends with a colon
+ * and names a set's own band: "Set 2 (Comfort):". A plain function, not a component (HSA-622): a
+ * list draws one per set, and each component costs the server's render time.
+ */
+export function cardSetLine(set: SetlistSet): ReactNode {
+  const name = set.band ? `${set.label ? `${setLabelOf(set.label)} ` : ""}(${set.band})` : setLabelOf(set.label);
+  return (
+    <p key={set.id} className="card-set" data-set-line="">
+      {set.band || set.label ? <b>{name}:</b> : <span className="sr-only">{name}</span>}{" "}
+      {set.line.length > 0 ? set.line.flatMap((entry, i) => cardEntry(entry, i === set.line.length - 1, set.absenceSaid)) : <i>No songs are known for this set.</i>}
+    </p>
+  );
+}
+
+/**
  * The run-on line of one set, led by the set's name in bold (direction C, HSA-570). A plain set,
  * and the only set of a show, show no label on screen; a screen reader still hears "Set" (HSA-554).
- * On a card the name ends with a colon and names a set's own band: "Set 2 (Comfort):" (HSA-585).
+ * A card draws its set with `cardSetLine`.
  */
-export function SetLine({ set, look = "page" }: { set: SetlistSet; look?: SetlistLook }) {
-  const plain = !set.label;
-  const card = look === "card";
-  const name = card && set.band ? `${set.label ? `${setLabelOf(set.label)} ` : ""}(${set.band})` : setLabelOf(set.label);
-  const shown = card && set.band ? true : !plain;
-  if (card) {
-    // A card's set is one paragraph that styles its own links, marks and segues (`card-set`,
-    // HSA-600): each title is a plain link and its words, so a list of hundreds stays light.
-    return (
-      <p className="card-set" data-set-line="">
-        {shown ? <b>{name}:</b> : <span className="sr-only">{name}</span>}{" "}
-        {set.line.length > 0 ? (
-          set.line.flatMap((entry, i) => cardEntry(entry, i === set.line.length - 1, set.absenceSaid))
-        ) : (
-          <i>No songs are known for this set.</i>
-        )}
-      </p>
-    );
-  }
+function SetLine({ set }: { set: SetlistSet }) {
   return (
     <div className="text-setlist-phone text-ink sm:text-setlist">
       {/* A label, not a heading element: the "Setlist" heading is the one heading level here (HSA-413). */}
-      <span id={card ? undefined : `set-${set.id}`} className={shown ? "me-1.5 font-semibold" : "sr-only"}>
-        {name}
-        {card && shown ? ":" : ""}
+      <span id={`set-${set.id}`} className={set.label ? "me-1.5 font-semibold" : "sr-only"}>
+        {setLabelOf(set.label)}
       </span>{" "}
       {set.line.length > 0 ? (
         <ol role="list" className="inline">
           {runs(set.line).map((run, i, all) => (
-            <Run key={run[0].id} run={run} lastRun={i === all.length - 1} setSaid={set.absenceSaid} look={look} />
+            <Run key={run[0].id} run={run} lastRun={i === all.length - 1} setSaid={set.absenceSaid} look="page" />
           ))}
         </ol>
       ) : (

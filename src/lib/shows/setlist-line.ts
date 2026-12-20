@@ -153,8 +153,8 @@ function joinMedleys(pieces: readonly Piece[]): Piece[][] {
     const medley = medleyOf(pieces[at].segments[0].workSlug);
     let end = at;
     if (medley) while (end + 1 < pieces.length && medley.slugs.includes(pieces[end + 1].segments[0].workSlug ?? "")) end += 1;
-    const slugs = new Set(pieces.slice(at, end + 1).map((piece) => piece.segments[0].workSlug));
-    if (medley && end > at && medley.slugs.every((slug) => slugs.has(slug))) {
+    const slugs = end > at ? new Set(pieces.slice(at, end + 1).map((piece) => piece.segments[0].workSlug)) : null;
+    if (medley && slugs && medley.slugs.every((slug) => slugs.has(slug))) {
       groups.push(pieces.slice(at, end + 1));
       at = end + 1;
     } else {
@@ -234,14 +234,15 @@ function cutPlaces(segments: readonly PublicSegment[]): number[] {
  * its end; one between two entries marks the second. A cut inside one entry gets no mark.
  */
 function markCuts(entries: LineEntry[], spans: readonly (readonly PublicSegment[])[], segments: readonly PublicSegment[]): LineEntry[] {
-  if (entries.length === 0) return entries;
+  const places = cutPlaces(segments);
+  if (entries.length === 0 || places.length === 0) return entries;
   const index = new Map(segments.map((segment, at) => [segment.id, at]));
   const bounds = spans.map((span) => {
     const at = span.map((segment) => index.get(segment.id) ?? 0);
     return { start: Math.min(...at), end: Math.max(...at) };
   });
   const last = entries.length - 1;
-  for (const place of cutPlaces(segments)) {
+  for (const place of places) {
     if (place > bounds[last].end) {
       entries[last].cutAfter = true;
       continue;

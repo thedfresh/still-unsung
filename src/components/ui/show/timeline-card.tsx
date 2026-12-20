@@ -4,7 +4,7 @@ import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import { NO_SETLIST_LINE, cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
-import { NoteList, SetLine } from "./setlist-view";
+import { NoteList, cardSetLine } from "./setlist-view";
 import { RecordingMark } from "./recording-mark";
 
 /**
@@ -14,7 +14,7 @@ import { RecordingMark } from "./recording-mark";
  * type or a status after it in plain words. The strip's class styles all of it (`card-head`): no
  * part carries a class of its own (HSA-600).
  */
-function CardHeader({ card }: { card: PublicTimelineCard }) {
+function cardHeader(card: PublicTimelineCard) {
   const href = publicHref("Show", card.slug);
   const date = listDateText(card.date) ?? "Date not known";
   const place = placeLineText(card.placeLine, card.placeCertainty);
@@ -59,14 +59,12 @@ function CardHeader({ card }: { card: PublicTimelineCard }) {
  * a faint rule the numbered notes and why a set's setlist is incomplete, with no number. A show
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
  */
-function CardSetlist({ card }: { card: PublicTimelineCard }) {
+function cardSetlist(card: PublicTimelineCard) {
   if (!card.listed) return card.statusWords ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
     <>
-      {card.lines.sets.map((set) => (
-        <SetLine key={set.id} set={set} look="card" />
-      ))}
+      {card.lines.sets.map(cardSetLine)}
       {(card.lines.notes.length > 0 || incomplete.length > 0) && (
         <div data-card-notes="" className="card-notes">
           <NoteList notes={card.lines.notes} look="card" />
@@ -86,15 +84,14 @@ function CardSetlist({ card }: { card: PublicTimelineCard }) {
  * hundreds of these, so the card stays light (HSA-590, HSA-600): plain links, no preloading, no
  * layout or paint while it is off screen, and the classes on the containers only (`show-card`,
  * `card-head`, `card-body`, `card-set`, `card-notes` in `globals.css`), so no title, link or mark
- * carries one.
+ * carries one. Its header, its setlist and their parts are plain functions, not components: each
+ * component costs the server's render time, hundreds of times over (HSA-622).
  */
 export function TimelineCard({ card }: { card: PublicTimelineCard }) {
   return (
     <li data-show-card={card.id} className={`show-card card-lazy ${bandThemeClass(card.band)}`.trim()}>
-      <CardHeader card={card} />
-      <div className="card-body">
-        <CardSetlist card={card} />
-      </div>
+      {cardHeader(card)}
+      <div className="card-body">{cardSetlist(card)}</div>
     </li>
   );
 }

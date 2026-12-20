@@ -6,7 +6,7 @@ import type { LineupRow } from "@/lib/data/public/show-more-queries";
 import type { PublicNoteRow, PublicSegmentRow, SegmentStructureRow } from "@/lib/data/public/show-queries";
 import { byKey, type SetsShow } from "@/lib/data/public/show-sets";
 import type { PublicCertainty, PublicDateParts } from "@/lib/data/public/show-types";
-import type { CardLineupSql, CardNoteSql, CardQuoteSql, CardSegmentSql, CardSetSql, CardShowSql, CardSingerSql, CardVocalSql } from "./queries";
+import type { CardLineupSql, CardNoteSql, CardQuoteSql, CardSegmentSql, CardSetSql, CardShowSql, CardVocalSql, CardWorkSql } from "./queries";
 
 /**
  * The flat rows of the card queries in the shapes the show page's builders read (`buildShowSets`,
@@ -76,25 +76,37 @@ function vocalOf(row: CardVocalSql): Vocal {
  */
 const NOT_ON_A_CARD = { summary: null, hasGaps: false, deliveredBy: null, deliveredByCertainty: "CONFIRMED" } as const;
 
-/** The public segments, in the shape of `loadPublicSegments`, with their work's default singers and their vocal entries. */
-export function segmentRowsOf(rows: readonly CardSegmentSql[], singers: readonly CardSingerSql[], vocals: readonly CardVocalSql[]): PublicSegmentRow[] {
-  const singersOf = byKey(singers, (singer) => singer.workId);
+type SegmentWork = NonNullable<PublicSegmentRow["work"]>;
+
+/**
+ * Each work the segments name, in the shape a segment row holds, by ID: built once per work, not
+ * once per segment (HSA-622). A private work has no default singers (`cardWorksSql`).
+ */
+export function segmentWorksOf(works: readonly CardWorkSql[]): Map<number, SegmentWork> {
+  return new Map(
+    works.map((row) => [
+      row.id,
+      {
+        id: row.id,
+        title: row.title ?? "",
+        slug: row.slug,
+        defaultDelivery: row.defaultDelivery as SegmentWork["defaultDelivery"],
+        defaultSingers: row.singers.map((personId) => ({ personId })),
+        workKind: { tickedByDefault: row.counts ?? false },
+        ...flag(row.shown),
+      },
+    ]),
+  );
+}
+
+/** The public segments, in the shape of `loadPublicSegments`, with their works (`segmentWorksOf`) and their vocal entries. */
+export function segmentRowsOf(rows: readonly CardSegmentSql[], works: ReadonlyMap<number, SegmentWork>, vocals: readonly CardVocalSql[]): PublicSegmentRow[] {
   const vocalsOf = byKey(vocals, (vocal) => vocal.segmentId);
   return rows
     .filter((row) => row.shown)
     .map((row): PublicSegmentRow => {
-      const work =
-        row.workId === null
-          ? null
-          : {
-              id: row.workId,
-              title: row.workTitle ?? "",
-              slug: row.workSlug,
-              defaultDelivery: row.workDefaultDelivery as NonNullable<PublicSegmentRow["work"]>["defaultDelivery"],
-              defaultSingers: (singersOf.get(row.workId) ?? []).map((singer) => ({ personId: singer.personId })),
-              workKind: { tickedByDefault: row.workCounts ?? false },
-              ...flag(row.workShown),
-            };
+      const work = row.workId === null ? null : (works.get(row.workId) ?? null);
+      const tune = row.tuneId === null ? null : (works.get(row.tuneId) ?? null);
       return {
         id: row.id,
         setId: row.setId,
@@ -108,7 +120,7 @@ export function segmentRowsOf(rows: readonly CardSegmentSql[], singers: readonly
         tuneFromCertainty: row.tuneFromCertainty as PublicSegmentRow["tuneFromCertainty"],
         ...NOT_ON_A_CARD,
         work,
-        tuneFromWork: row.hasTune ? { title: row.tuneTitle ?? "", ...flag(row.tuneShown) } : null,
+        tuneFromWork: tune ? { title: tune.title, entity: tune.entity } : null,
         vocals: (vocalsOf.get(row.id) ?? []).map(vocalOf),
       };
     });

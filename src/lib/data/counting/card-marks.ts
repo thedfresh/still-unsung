@@ -10,7 +10,7 @@ export interface MarkPlace {
 }
 
 /**
- * The mark of one segment that `cardMarkRows` passed (item 189): at a show whose type counts, its
+ * The mark of one segment that `cardMarkedIds` passed (item 189): at a show whose type counts, its
  * counting mark (`playedOrHeardMark`); at a show whose type does not count, how it would read if
  * the show counted. A card lists those songs, marked as not counted; nothing counts them.
  */
@@ -29,12 +29,13 @@ function cardMarkWhere(showIds: number[]) {
 }
 
 /**
- * The segments of these shows that a card marks, as flat rows (HSA-601): the ID, the extent and
- * the set. The caller knows each set's type and its show's type, and words each with
- * `cardMarkOf`. One query, with no nested read.
+ * The IDs of the segments of these shows that a card marks (HSA-601). The caller has each
+ * segment's extent, its set's type and its show's type, and words each with `cardMarkOf`. One
+ * query, with no nested read; only the ID, as a list reads thousands (HSA-622).
  */
-export function cardMarkRows(db: PrismaClient, showIds: number[]): Promise<{ id: number; extent: string; setId: number }[]> {
-  return db.segment.findMany({ where: cardMarkWhere(showIds), select: { id: true, extent: true, setId: true } });
+export async function cardMarkedIds(db: PrismaClient, showIds: number[]): Promise<number[]> {
+  const rows = await db.segment.findMany({ where: cardMarkWhere(showIds), select: { id: true } });
+  return rows.map((row) => row.id);
 }
 
 /**

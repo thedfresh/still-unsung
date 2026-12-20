@@ -28,6 +28,7 @@ const names = {
   singer: `Jane Invented ${tag}`,
   noteWords: `He said "not tonight" and played on ${tag}`,
   secretNote: `PRIVATE-NOTE-${tag}`,
+  secretSinger: `PRIVATE-SINGER-${tag}`,
   secretWork: `PRIVATE-WORK-${tag}`,
   secretSet: `PRIVATE-SET-SONG-${tag}`,
   secretShow: `private-show-${tag}`,
@@ -62,8 +63,9 @@ async function satOut(column: "setId" | "segmentId", id: number, hunter: number)
 
 /**
  * Show 1 has every hard case. Set 1: a cut at the start, a segue across a private segment, a song
- * sung by someone else, a standard medley, a note with a quote and a quoted work, a song Hunter
- * sat out, a cut at the end, and an incomplete setlist. Set 2 has its own band, and Hunter sat it
+ * sung by someone else, a standard medley, a note with a quote and a quoted work, a song its
+ * work's default singer sang to another work's tune, a song Hunter sat out, a cut at the end, and
+ * an incomplete setlist. Set 2 has its own band, and Hunter sat it
  * out. Set 3 is private. Show 2 is of a type that does not count; show 3 is private; show 4 was
  * canceled and has no setlist.
  */
@@ -104,6 +106,15 @@ async function seed(): Promise<void> {
   await query(`UPDATE segments SET "cutAtStart" = true WHERE id = $1`, [opener]);
   await query(`UPDATE segments SET "cutAtEnd" = true WHERE id = $1`, [sitOut]);
   await row("vocal_entries", ["id", "segmentId", "personId", "role"], [await entity("VOCAL_ENTRY"), sung, singer, "LEAD"]);
+  // A work's default singer (item 33), in the show's lineup, names who sang a song with no vocal
+  // entry; a private default singer names no one. The song is sung to another work's tune.
+  const epsilon = await work(`Epsilon ${tag}`, `epsilon-${tag}`);
+  const secretSinger = await person(names.secretSinger, `secret-singer-${tag}`);
+  await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), epsilon, singer]);
+  await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER", false), epsilon, secretSinger]);
+  for (const id of [singer, secretSinger]) await row("lineup_entries", ["id", "personId", "showId"], [await entity("LINEUP_ENTRY"), id, one]);
+  const byDefault = await seg("ha", epsilon);
+  await query(`UPDATE segments SET "tuneFromWorkId" = $2 WHERE id = $1`, [byDefault, beta]);
   await addNote(names.noteWords, true, quoting);
   await addNote(names.secretNote, false, quoting);
   const quotes = (await query<{ id: number }>(`INSERT INTO reference_kinds (name, "ruleKey") VALUES ($1, 'quotes') ON CONFLICT ("ruleKey") DO UPDATE SET name = reference_kinds.name RETURNING id`, [`quotes ${tag}`]))[0].id;
@@ -170,7 +181,10 @@ describe("the timeline cards", () => {
     expect(notes).toContain(names.noteWords);
     expect(drawn).toContain(names.singer);
     expect(drawn).toContain(`Alpha ${tag}`);
-    for (const secret of [names.secretNote, names.secretWork, names.secretSet, names.secretShow]) expect(JSON.stringify(cards)).not.toContain(secret);
+    const byDefault = line.flatMap((entry) => entry.titles).find((title) => title.title === `Epsilon ${tag}`);
+    expect(byDefault?.singers).toMatchObject({ byOther: true, people: [{ name: names.singer }] });
+    expect(notes.some((note) => note.includes(`Beta ${tag}`))).toBe(true);
+    for (const secret of [names.secretNote, names.secretWork, names.secretSet, names.secretShow, names.secretSinger]) expect(JSON.stringify(cards)).not.toContain(secret);
   });
 
   it("marks the segments by the counting rules: a card's marks are the union of the two rules", async () => {
