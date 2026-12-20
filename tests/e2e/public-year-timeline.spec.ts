@@ -16,7 +16,7 @@ test.describe("the year list's timeline", () => {
 
     await page.goto(`/shows/${year}`);
     // The pill row (HSA-594): the Years pill reads the year, and the count is the year's shows.
-    await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^${year}`));
+    await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
     await expect(filterBar(page).getByRole("status")).toHaveText("5 shows");
 
     // The year-only show comes first, under its own heading; then the months in order.
@@ -71,7 +71,7 @@ test.describe("the year list's timeline", () => {
     await expect(page).toHaveURL(new RegExp(`${path}\\?band=guest-appearances$`));
     await expect(filterBar(page).getByRole("status")).toHaveText("1 of 5 shows");
     await expect(cards).toHaveCount(1);
-    await filterBar(page).getByRole("button", { name: "Clear" }).click();
+    await filterBar(page).getByRole("link", { name: "Clear filters" }).click();
     await expect(cards).toHaveCount(5);
     await checkPage(page, path);
   });

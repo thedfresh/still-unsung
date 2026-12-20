@@ -37,6 +37,14 @@ describe("the home page's pill row island", () => {
     expect(pageLoads.assign).toHaveBeenCalledWith(listHref(SHOWS_LIST, withBrowserFilter(PLAIN_SHOW_LIST, { ...NO_BROWSER_FILTER, rec: true })));
     expect(vi.mocked(pageLoads.assign).mock.calls[0][0]).toMatch(/^\/shows\?/);
   });
+
+  it("opens /shows with the span at once when a year picker changes, with no Done (HSA-618)", async () => {
+    const Island = island("home-pills", HomePills);
+    await serverPage(() => prerender(<Island packed={packFlags(FLAGS)} span={SPAN} />), "home-pills", "/");
+    await startIsland("home-pills", HomePills);
+    fireEvent.change(screen.getByLabelText("To year"), { target: { value: "1980" } });
+    expect(pageLoads.assign).toHaveBeenCalledWith("/shows?date=1980--1980");
+  });
 });
 
 function row(id: number): ShowRow {
@@ -59,7 +67,7 @@ describe("the search page's found shows island", () => {
     fireEvent.click(screen.getByRole("button", { name: "Has a setlist" }));
     expect(shownLinks()).toEqual(["/shows/invented-1", "/shows/invented-2"]);
     expect(screen.getByRole("status").textContent).toBe("2 of 3 shows");
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
     expect(shownLinks()).toHaveLength(3);
     expect(pageLoads.assign).not.toHaveBeenCalled();
     expect(pageLoads.replace).not.toHaveBeenCalled();

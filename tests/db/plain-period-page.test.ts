@@ -1,7 +1,8 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, startOnTwoYears, stopTwoYears, type PlainServers, type TwoYears } from "../support/plain-servers";
+import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startOnTwoYears, stopTwoYears, type PlainServers, type TwoYears } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
+import { headScripts } from "../support/plain-record-pages";
 import type { ShowListFixture, TimelineFacts } from "../support/public-show-list-seed";
 
 // The plain public server's year, month and day pages (HSA-603) against Next.js's, on two invented
@@ -62,11 +63,13 @@ describe("the plain server draws the year, month and day pages as Next.js does",
 describe("the plain period page's one island (HSA-606)", () => {
   it("sends the pill row as an island: its HTML, its props as JSON, and one module script; the cards stay outside it", async () => {
     const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}?setlist=1`));
-    const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')];
+    const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
     // The header search box (HSA-607) comes first; then the pill row.
     expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
     expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
     expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-period"]);
+    // The head preloads every file of both bundles, the shared one once, and loads the loading bar (HSA-619).
+    expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-period"]], scripts: [PLAIN_LOADING_BAR] });
     const island = page.querySelector('main [data-island="filtered-period"]')!;
     expect(island.querySelector('[role="search"]')).not.toBeNull();
     // The server drew the row with the address's filter, as the browser starts it.

@@ -1,5 +1,5 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS } from "../support/plain-servers";
+import { PLAIN_MANIFEST } from "../support/plain-servers";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -39,7 +39,7 @@ const forwarded: string[] = [];
 async function plainServer(storePages = true): Promise<{ origin: string; stop: () => Promise<void> }> {
   const server = createPublicServer({
     next: new URL(base),
-    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, images: {}, files: [] }, "/nowhere", "/nowhere", []),
+    assets: assetTable(PLAIN_MANIFEST, "/nowhere", "/nowhere", []),
     pages: PAGES,
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: {}, httpStatus: 200 }),

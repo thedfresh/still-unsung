@@ -3,6 +3,7 @@
 // script of its kind's browser bundle, which hydrates that element (`src/public-server/browser/`).
 // The rest of the page stays plain HTML, and a page with no island loads no script.
 import type { ComponentType, ReactNode } from "react";
+import { preloadModule } from "react-dom";
 import { prerenderToNodeStream } from "react-dom/static";
 import type { IslandKind } from "@/components/ui/island";
 import { jsonLdText } from "@/lib/json-ld";
@@ -30,8 +31,13 @@ async function rootHtml(element: ReactNode): Promise<string> {
  */
 export function island<P extends object>(kind: IslandKind, Component: ComponentType<P>): ComponentType<P> {
   async function Island(props: P) {
-    const script = currentRequest()?.islands[kind];
+    const files = currentRequest()?.islands[kind] ?? [];
+    const script = files[0];
     if (!script) throw new Error(`The plain public server has no browser bundle for the island "${kind}". Run npm run build:public.`);
+    // Every file of the bundle, its shared chunks too, as `<link rel="modulepreload">` in the head
+    // (HSA-619): the browser fetches them at once, not one after another as it finds each import.
+    // React writes each address once a page, however many islands share it. Call before the first await.
+    for (const file of files) preloadModule(file);
     const html = await rootHtml(<Component {...props} />);
     // `contents`: the marked element draws no box, so the page's layout is as on Next.js. It is a
     // `span`, not a `div`: an island may sit in a paragraph, and a `div` would close the paragraph.

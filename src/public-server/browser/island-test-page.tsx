@@ -28,7 +28,7 @@ export function watchPageLoads(): void {
 /** Put the HTML the plain server sends for one island at `address` in the document. */
 export async function serverPage(html: () => Promise<string>, kind: string, address: string): Promise<void> {
   window.history.replaceState(null, "", address);
-  const text = await inRequest(new URL(`http://localhost${address}`), new Headers(), html, { [kind]: `/_public/islands/${kind}.abc.js` });
+  const text = await inRequest(new URL(`http://localhost${address}`), new Headers(), html, { [kind]: [`/_public/islands/${kind}.abc.js`] });
   document.body.innerHTML = `<main>${text}</main>`;
 }
 

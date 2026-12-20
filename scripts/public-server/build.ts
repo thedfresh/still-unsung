@@ -9,8 +9,9 @@
 //   The stylesheet and the font have a content hash in their names.
 //   Sized WebP copies of each image in `RESIZED_IMAGES` (HSA-616), with hashed names; the
 //   `next/image` stand-in lists them in `srcset`.
-//   `assets/islands/`: one browser bundle per island kind (HSA-606), with React; only a page
-//   with an island loads one.
+//   `assets/islands/`: one browser bundle per island kind (HSA-606), with React, and the chunks
+//   they share; only a page with an island loads them. Every page also loads the loading bar's
+//   small script (HSA-619), from the same folder.
 // - `assets.json`: the addresses of those files (`AssetManifest`).
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -20,6 +21,7 @@ import { Scanner } from "@tailwindcss/oxide";
 import sharp from "sharp";
 import { build, type LogLevel, type RollupLog } from "rolldown";
 import { ISLAND_KINDS } from "../../src/components/ui/island.ts";
+import { islandFiles } from "../../src/public-server/island-files.ts";
 import { APP_ICONS, DISPLAY_FONT, OWN_PREFIX, RESIZED_IMAGES, copyWidths, displayFontCss, type AssetManifest, type ImageCopy, type StaticFile } from "../../src/public-server/static-files.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -41,6 +43,8 @@ const STUBS: Record<string, string> = {
 const browserDir = path.join(root, "src/public-server/browser");
 /** The islands' browser bundles: their own folder in `assets/`, at this address. */
 const ISLAND_FOLDER = "islands";
+/** The entry name of the loading bar's script (`src/public-server/browser/loading-bar-start.ts`). */
+const LOADING_BAR = "loading-bar";
 /**
  * The stand-ins of the browser bundles: the plain-browser router parts and link. Import the
  * router parts by this name (`@/components/ui/page-address`), so the build finds them.
@@ -58,15 +62,15 @@ function quietLog(level: LogLevel, log: RollupLog, handler: (level: LogLevel, lo
 }
 
 /**
- * The islands' browser bundles (HSA-606): one entry per kind
- * (`src/public-server/browser/islands/<kind>.tsx`), minified, with React. Code that two kinds
- * share goes in a chunk of its own. Every file has a content hash in its name, so it is sent with
- * a long cache. Returns each kind's address and the files.
+ * The islands' browser bundles (HSA-606) and the loading bar's script (HSA-619): one entry per
+ * island kind (`src/public-server/browser/islands/<kind>.tsx`), minified, with React. Code that two
+ * kinds share goes in a chunk of its own. Every file has a content hash in its name, so it is sent
+ * with a long cache. Returns each kind's files (`islandFiles`), the loading bar's address and the files.
  */
-async function bundleIslands(): Promise<{ islands: Record<string, string>; files: StaticFile[] }> {
+async function bundleBrowser(): Promise<{ islands: Record<string, string[]>; loadingBar: string; files: StaticFile[] }> {
   const input = Object.fromEntries(ISLAND_KINDS.map((kind) => [kind, path.join(browserDir, "islands", `${kind}.tsx`)]));
   const result = await build({
-    input,
+    input: { ...input, [LOADING_BAR]: path.join(browserDir, "loading-bar-start.ts") },
     platform: "browser",
     tsconfig: path.join(root, "tsconfig.json"),
     transform: { define: { "process.env.NODE_ENV": JSON.stringify("production") } },
@@ -85,14 +89,11 @@ async function bundleIslands(): Promise<{ islands: Record<string, string>; files
     onLog: quietLog,
     output: { dir: path.join(assetDir, ISLAND_FOLDER), format: "esm", minify: true, entryFileNames: "[name].[hash].js", chunkFileNames: "[name].[hash].js" },
   });
-  const islands: Record<string, string> = {};
-  const files: StaticFile[] = [];
-  for (const chunk of result.output) {
-    const file = `${ISLAND_FOLDER}/${chunk.fileName}`;
-    files.push({ path: `${OWN_PREFIX}${file}`, file, hashed: true });
-    if (chunk.type === "chunk" && chunk.isEntry) islands[chunk.name] = `${OWN_PREFIX}${file}`;
-  }
-  return { islands, files };
+  const files: StaticFile[] = result.output.map((item) => ({ path: `${OWN_PREFIX}${ISLAND_FOLDER}/${item.fileName}`, file: `${ISLAND_FOLDER}/${item.fileName}`, hashed: true }));
+  const chunks = result.output.filter((item) => item.type === "chunk");
+  const { [LOADING_BAR]: bar, ...islands } = islandFiles(chunks, `${OWN_PREFIX}${ISLAND_FOLDER}/`);
+  if (bar?.length !== 1) throw new Error(`The loading bar's script must be one file with no imports; it is ${bar?.length ?? 0} files.`);
+  return { islands, loadingBar: bar[0], files };
 }
 
 /** `name.ext` as `name.<hash>.ext`, the hash of the content. */
@@ -177,9 +178,9 @@ for (const icon of APP_ICONS) {
   await copyFile(path.join(root, "src/app", icon.file), path.join(assetDir, icon.file));
   icons.push({ path: `/${icon.file}`, file: icon.file, hashed: false });
 }
-const scripts = await bundleIslands();
+const scripts = await bundleBrowser();
 const copies = await writeImageCopies();
-const manifest: AssetManifest = { stylesheet: stylesheet.path, islands: scripts.islands, files: [stylesheet, font, ...icons, ...scripts.files, ...copies.files], images: copies.images };
+const manifest: AssetManifest = { stylesheet: stylesheet.path, islands: scripts.islands, loadingBar: scripts.loadingBar, files: [stylesheet, font, ...icons, ...scripts.files, ...copies.files], images: copies.images };
 await writeFile(path.join(out, "assets.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await bundle();
-console.log(`Built build/public-server/: server.mjs, ${manifest.files.length} static files, ${Object.keys(scripts.islands).length} island bundles.`);
+console.log(`Built build/public-server/: server.mjs, ${manifest.files.length} static files, ${Object.keys(scripts.islands).length} island bundles and the loading bar.`);

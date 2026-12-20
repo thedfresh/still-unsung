@@ -20,7 +20,7 @@ test.describe("public show lists", () => {
     await expect(page.getByText(`The archive records 5 shows in ${year}.`)).toBeVisible();
     await expect(page.getByRole("heading", { level: 2, name: `May ${year}` }).getByRole("link")).toHaveAttribute("href", `/shows/${year}-05`);
     // The pill row's Years pill reads the year (HSA-594); ‹ goes to an earlier year page.
-    await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^${year}`));
+    await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
     const before = filterBar(page).getByRole("link", { name: /^Before: \d{4}$/ });
     if ((await before.count()) > 0) expect(Number((await before.getAttribute("href"))?.slice("/shows/".length))).toBeLessThan(year);
     // The breadcrumb leads back to the shows index.
@@ -70,21 +70,24 @@ test.describe("public show lists", () => {
     await expect(row(1)).toBeVisible();
     await expect(page.getByRole("link", { name: `Full setlists on the ${year} page →` })).toHaveAttribute("href", `/shows/${year}`);
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: "Clear" })).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
     // The filters run in the browser: nothing loads from the server while they change.
     const loads: string[] = [];
     page.on("request", (request) => {
       if (new URL(request.url()).pathname === "/shows") loads.push(request.url());
     });
-    // Years: the slider's two handles choose one year; the pill names it.
-    const years = await openPill(page, "Years");
-    await years.getByRole("slider", { name: "From year" }).fill(String(year));
-    await years.getByRole("slider", { name: "To year" }).fill(String(year));
-    await expect(page).toHaveURL(new RegExp(`date=${year}--${year}`));
-    await expect(bar.locator('[data-pill="years"]')).toHaveText(new RegExp(`^${year}`));
-    await page.keyboard.press("Escape");
-    await expect(years).toHaveCount(0);
+    // Years (HSA-618): the two pickers in the row choose one year, at once. The first choice can land
+    // before the page's script runs: choose again until the address follows.
+    await expect(async () => {
+      await bar.getByLabel("From year").selectOption(String(year));
+      await bar.getByLabel("To year").selectOption(String(year));
+      await expect(page).toHaveURL(new RegExp(`date=${year}--${year}`), { timeout: 1000 });
+    }).toPass();
+    await expect(bar.getByLabel("From year")).toHaveValue(String(year));
     await expect(row(1)).toBeVisible();
+    // The chart button opens the year chart; a bar links to its year page.
+    await bar.getByRole("button", { name: "Chart of shows per year" }).click();
+    await expect(page.getByRole("list", { name: "Shows per year" }).getByRole("link", { name: new RegExp(`^${year}: \\d+ shows?$`) })).toHaveAttribute("href", `/shows/${year}`);
     // Has a setlist leaves out show 1, which has none.
     await bar.getByRole("button", { name: "Has a setlist" }).click();
     await expect(page).toHaveURL(/setlist=1/);
@@ -103,7 +106,7 @@ test.describe("public show lists", () => {
     await expect(page).toHaveURL(/band=ad-hoc&band=guest-appearances/);
     await expect(bar.locator('[data-pill="bands"]')).toHaveText(/^2 bands/);
     // Clear goes back to the plain page.
-    await bar.getByRole("button", { name: "Clear" }).click();
+    await bar.getByRole("link", { name: "Clear filters" }).click();
     await expect(page).toHaveURL(/\/shows$/);
     await expect(row(1)).toBeVisible();
     expect(loads).toEqual([]);
@@ -111,7 +114,7 @@ test.describe("public show lists", () => {
     // A filter that only a link sets lists at once, shows as a chip beside Clear, and the view is not indexed.
     await page.goto(`/shows?place=${encodeURIComponent(fixture.names.testville)}`);
     await expect(bar.getByRole("link", { name: `Remove Place: ${fixture.names.testville}` })).toHaveAttribute("href", "/shows");
-    await expect(bar.getByRole("link", { name: "Clear" })).toHaveAttribute("href", "/shows");
+    await expect(bar.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/shows");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(row(3)).toHaveCount(0);
     await checkPage(page, "/shows?band=comfort&setlist=1");

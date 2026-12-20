@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST } from "./show-list";
-import { browserFilterOf, kindCounts, linkChips, NO_BROWSER_FILTER, packFlags, periodFilterHref, periodFilterOf, pillWords, sameFilter, shownIds, showsWithYearsHref, unpackFlags, withBrowserFilter, yearBars, type ShowFlags } from "./show-filters";
+import { browserFilterOf, kindCounts, linkChips, NO_BROWSER_FILTER, packFlags, periodFilterHref, periodFilterOf, pillWords, sameFilter, shownIds, showsWithYearsHref, unpackFlags, withBrowserFilter, yearBars, yearChoiceWords, yearChoices, type ShowFlags } from "./show-filters";
 import { monthPeriod, periodSteps, yearPeriod } from "./period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
@@ -31,14 +31,27 @@ describe("the pill row's filters (HSA-593)", () => {
     ]);
   });
 
-  it("draws a bar for every year of the span, counted under every filter but the years", () => {
+  it("draws a bar for every year of the span, counted under every filter but the years; a year with no show is a gap", () => {
     expect(yearBars(FLAGS, { ...NO_BROWSER_FILTER, years: { from: 1980, to: 1980 }, setlist: true }, { first: 1978, last: 1982 })).toEqual([
+      { year: 1978, count: 1, hasShows: true },
+      { year: 1979, count: 0, hasShows: false },
+      { year: 1980, count: 0, hasShows: true },
+      { year: 1981, count: 0, hasShows: false },
+      { year: 1982, count: 1, hasShows: true },
+    ]);
+  });
+
+  it("lists only the years with shows in the year pickers, each with its count under every filter but the years (HSA-618)", () => {
+    const choices = yearChoices(FLAGS, { ...NO_BROWSER_FILTER, years: { from: 1980, to: 1980 }, setlist: true });
+    expect(choices).toEqual([
       { year: 1978, count: 1 },
-      { year: 1979, count: 0 },
       { year: 1980, count: 0 },
-      { year: 1981, count: 0 },
       { year: 1982, count: 1 },
     ]);
+    expect(choices.map(yearChoiceWords)).toEqual(["1978 (1)", "1980 (0)", "1982 (1)"]);
+    expect(yearChoices(FLAGS, NO_BROWSER_FILTER).map(yearChoiceWords)).toEqual(["1978 (2)", "1980 (1)", "1982 (1)"]);
+    // An old address's span may end in a year with no show: the pickers keep it, at 0.
+    expect(yearChoices(FLAGS, NO_BROWSER_FILTER, [1975, 1980]).map((one) => one.year)).toEqual([1975, 1978, 1980, 1982]);
   });
 
   it("names a pill's value when it is in use", () => {

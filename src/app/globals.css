@@ -256,53 +256,6 @@ body {
 }
 
 /*
- * The Years panel's slider (HSA-593): two range inputs on one track. The inputs and their handles
- * let the pointer through to the track, which moves the nearer handle (HSA-598). The keyboard still
- * moves each input.
- */
-.year-slider {
-  appearance: none;
-  background: transparent;
-  pointer-events: none;
-}
-.year-slider::-webkit-slider-runnable-track {
-  background: transparent;
-}
-.year-slider::-moz-range-track {
-  background: transparent;
-}
-.year-slider::-webkit-slider-thumb {
-  appearance: none;
-  pointer-events: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid var(--color-paper);
-  border-radius: 9999px;
-  background: var(--color-ink);
-  box-shadow: 0 0 0 1px var(--color-ink);
-}
-.year-slider::-moz-range-thumb {
-  pointer-events: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid var(--color-paper);
-  border-radius: 9999px;
-  background: var(--color-ink);
-  box-shadow: 0 0 0 1px var(--color-ink);
-}
-.year-slider:focus-visible {
-  outline: none;
-}
-.year-slider:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--color-gold-darker);
-  outline-offset: 2px;
-}
-.year-slider:focus-visible::-moz-range-thumb {
-  outline: 2px solid var(--color-gold-darker);
-  outline-offset: 2px;
-}
-
-/*
  * A show card's links and marks (HSA-590): one short class each, not a chain of utilities. A list
  * of shows draws hundreds of cards and thousands of links, and every class is sent twice (in the
  * page and in React's copy of it).

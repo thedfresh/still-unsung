@@ -85,13 +85,16 @@ export interface ImageCopy {
 }
 
 /**
- * What the build writes beside the bundle (`assets.json`): the stylesheet's address, the address
- * of each island kind's browser bundle (HSA-606), the files in `assets/`, and the sized copies of
- * each resized image (by the image's address, narrowest first).
+ * What the build writes beside the bundle (`assets.json`): the stylesheet's address, the files of
+ * each island kind's browser bundle (HSA-606; its own file first, then the shared files it imports,
+ * HSA-619), the loading bar's script, the files in `assets/`, and the sized copies of each resized
+ * image (by the image's address, narrowest first).
  */
 export interface AssetManifest {
   stylesheet: string;
-  islands: Record<string, string>;
+  islands: Record<string, string[]>;
+  /** The address of the loading bar's script, on every page (HSA-619). Absent in tests that need no script. */
+  loadingBar?: string;
   files: StaticFile[];
   images: Record<string, ImageCopy[]>;
 }

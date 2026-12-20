@@ -1,8 +1,9 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, startOnTwoYears, stopTwoYears, type TwoYears } from "../support/plain-servers";
+import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startOnTwoYears, stopTwoYears, type TwoYears } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drawsInPlace } from "@/public-server/shows-route";
 import { headFacts, pageDocument } from "../support/page-html";
+import { headScripts } from "../support/plain-record-pages";
 
 // The plain public server's shows page (HSA-608) on two invented years of shows: every listed
 // show's full card, the same HTML per card as its year page, grouped by year; Next.js's head; one
@@ -75,10 +76,12 @@ describe("the plain shows page draws every listed show's full card", () => {
     const html = await servers.html(servers.plainOrigin, "/shows?rec=1");
     expect(html).not.toContain("/_next/");
     const page = pageDocument(html);
-    const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')];
+    const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
     expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
     expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
     expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-cards"]);
+    // The head lists every file of both bundles at once, the shared one once (HSA-619), and the loading bar.
+    expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-cards"]], scripts: [PLAIN_LOADING_BAR] });
     const island = page.querySelector('main [data-island="filtered-cards"]')!;
     expect(island.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Has a recording");
     expect(island.querySelector("[data-show-card]")).toBeNull();

@@ -19,7 +19,7 @@ export function timelineGroups(cards: readonly PublicTimelineCard[], by: "month"
 export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readonly PublicTimelineCard[]; by?: "month" | "year"; band?: readonly string[] }) {
   const byMonth = by === "month";
   return (
-    <div className={`flex flex-col ${byMonth ? "gap-8" : "gap-6"}`}>
+    <div data-card-list className={`flex flex-col ${byMonth ? "gap-8" : "gap-6"}`}>
       <CardSections
         groups={timelineGroups(cards, by, band)}
         sectionClass={`grid gap-3 lg:gap-6 ${byMonth ? "lg:grid-cols-[12rem_minmax(0,1fr)]" : "lg:grid-cols-[8rem_minmax(0,1fr)]"}`}

@@ -58,14 +58,20 @@ function page(search = "") {
   );
   return screen.getByRole("search", { name: "Find shows" });
 }
-/** The cards and months the page's style hides. */
-const hiddenRules = () => document.querySelector("style")?.textContent ?? "";
+/** The cards and months the page's style hides, once the browser has drawn the last change (HSA-618). */
+const hiddenRules = () => {
+  act(() => vi.runAllTimers());
+  return document.querySelector("style:not([data-fading])")?.textContent ?? "";
+};
 const count = () => screen.getByRole("status").textContent;
 
 describe("a year page's pill row (HSA-594)", () => {
   it("shows the year pill with ‹ › to the years with shows, then the other pills, and every card", () => {
     const bar = page();
-    expect(within(bar).getAllByRole("button").map((one) => one.textContent)).toEqual(["1978▾", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
+    // Both pickers read the year; the year is not said a second time.
+    expect([(within(bar).getByLabelText("From year") as HTMLSelectElement).value, (within(bar).getByLabelText("To year") as HTMLSelectElement).value]).toEqual(["1978", "1978"]);
+    expect(within(bar).getByRole("group", { name: "Years" }).textContent).toBe("1978 (3)1980 (1)▾–1978 (3)1980 (1)▾");
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
     expect(within(bar).getByRole("link", { name: "Before: 1975" }).getAttribute("href")).toBe("/shows/1975");
     expect(within(bar).getByRole("link", { name: "After: 1980" }).getAttribute("href")).toBe("/shows/1980");
     expect(count()).toBe("3 shows");
@@ -85,7 +91,7 @@ describe("a year page's pill row (HSA-594)", () => {
     act(() => vi.runAllTimers());
     expect(window.location.pathname + window.location.search).toBe("/shows/1978?band=comfort&setlist=1");
     expect(within(bar).getByRole("link", { name: "After: 1980" }).getAttribute("href")).toBe("/shows/1980?band=comfort&setlist=1");
-    fireEvent.click(within(bar).getByRole("button", { name: "Clear" }));
+    fireEvent.click(within(bar).getByRole("link", { name: "Clear filters" }));
     expect(count()).toBe("3 shows");
   });
 
@@ -95,39 +101,24 @@ describe("a year page's pill row (HSA-594)", () => {
     expect(hiddenRules()).toContain('[data-card-group="1978-6"]');
   });
 
-  it("opens the Years panel at the year; another year goes to the shows page with the filters", () => {
+  it("starts both year pickers at the page's year, listing every listed show's years; a new span goes to the shows page with the filters (HSA-618)", () => {
     const bar = page("rec=1");
-    fireEvent.click(within(bar).getByRole("button", { name: /^1978/ }));
-    const panel = screen.getByRole("dialog", { name: "Years" });
-    // The bars count every listed show, under the other filters.
-    expect(within(panel).getByText("1980: 1 show")).toBeTruthy();
-    expect(within(panel).getByRole("button", { name: "Done" })).toBeTruthy();
-    fireEvent.change(within(panel).getByLabelText("To year"), { target: { value: "1980" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Show 1978–1980" }));
+    const from = within(bar).getByLabelText("From year") as HTMLSelectElement;
+    const to = within(bar).getByLabelText("To year") as HTMLSelectElement;
+    expect([from.value, to.value]).toEqual(["1978", "1978"]);
+    // The counts are under the other filters.
+    expect([...to.options].map((one) => one.textContent)).toEqual(["1978 (1)", "1980 (1)"]);
+    fireEvent.change(to, { target: { value: "1980" } });
     expect(push).toHaveBeenCalledWith("/shows?date=1978--1980&rec=1");
   });
 
-  it("closes the Years panel with Done while the page's year is chosen", () => {
+  it("opens the year chart over every listed show; the page's year is the chosen span", () => {
     const bar = page();
-    fireEvent.click(within(bar).getByRole("button", { name: /^1978/ }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Years" })).getByRole("button", { name: "Done" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("on a phone, names the Years sheet's button by the shows, or by the years it goes to (HSA-598)", () => {
-    window.matchMedia = vi.fn((query: string) => ({ matches: true, media: query, onchange: null, addEventListener: vi.fn(), removeEventListener: vi.fn(), addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn() }));
-    try {
-      const bar = page();
-      fireEvent.click(within(bar).getByRole("button", { name: /^1978/ }));
-      const sheet = screen.getByRole("dialog", { name: "Years" });
-      expect(within(sheet).getByRole("button", { name: "Show 3 shows" })).toBeTruthy();
-      fireEvent.change(within(sheet).getByLabelText("To year"), { target: { value: "1980" } });
-      fireEvent.click(within(sheet).getByRole("button", { name: "Show 1978–1980" }));
-      expect(push).toHaveBeenCalledWith("/shows?date=1978--1980");
-    } finally {
-      // @ts-expect-error jsdom has no matchMedia: put it back as it was.
-      delete window.matchMedia;
-    }
+    fireEvent.click(within(bar).getByRole("button", { name: "Chart of shows per year" }));
+    const links = within(screen.getByRole("list", { name: "Shows per year" })).getAllByRole("link");
+    expect(links.map((one) => [one.getAttribute("aria-label"), one.getAttribute("href"), one.firstElementChild?.className.includes("bg-gold-darker")])).toEqual([
+      ["1978: 3 shows", "/shows/1978", true],
+      ["1980: 1 show", "/shows/1980", false],
+    ]);
   });
 });

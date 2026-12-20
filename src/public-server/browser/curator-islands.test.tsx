@@ -21,7 +21,12 @@ vi.mock("next/link", () => import("@/public-server/browser/next-link"));
 let role: string | null = null;
 const suggestions = { date: null, items: [{ kindWord: "Song", label: "Invented Song", href: "/songs/invented-song" }] };
 
+/** Each test is a new page: the role is asked once a page (HSA-619). */
+let pageNumber = 0;
+
 beforeEach(() => {
+  pageNumber += 1;
+  window.history.replaceState(null, "", `/shows/page-${pageNumber}`);
   vi.spyOn(pageLoads, "assign").mockImplementation(() => {});
   vi.stubGlobal(
     "fetch",
@@ -43,7 +48,7 @@ async function serverPage(kind: IslandKind, Component: ComponentType<never>, pro
     let text = "";
     for await (const chunk of prelude) text += chunk;
     return text;
-  }, { [kind]: `/_public/islands/${kind}.abc.js` });
+  }, { [kind]: [`/_public/islands/${kind}.abc.js`] });
   document.body.innerHTML = html;
   return html;
 }
@@ -112,5 +117,37 @@ describe("the curator's parts as islands", () => {
     expect(screen.queryByRole("link")).toBeNull();
     expect(document.body.textContent).not.toContain("each claim");
     expect(fetch).toHaveBeenCalledWith("/api/viewer", expect.anything());
+  });
+
+  it("ask /api/viewer once for the whole page, however many parts need the answer (HSA-619)", async () => {
+    role = "ADMIN";
+    await draw();
+    // Two Edit links: five parts in all share the one answer.
+    document.body.innerHTML += document.body.innerHTML.slice(0, document.body.innerHTML.indexOf("</script>") + "</script>".length);
+    await start();
+    expect(document.querySelectorAll('[data-island="edit-link"]')).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Edit" })).toHaveLength(2);
+    const asks = vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/viewer"));
+    expect(asks).toHaveLength(1);
+  });
+
+  it("ask again on another page: a sign-out between pages is never missed", async () => {
+    role = "ADMIN";
+    await draw();
+    await start();
+    expect(screen.getByRole("link", { name: "Edit" })).toBeTruthy();
+    cleanup();
+    role = null;
+    window.history.replaceState(null, "", "/shows/another-page");
+    await draw();
+    await start();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.filter(([input]) => String(input).startsWith("/api/viewer"))).toHaveLength(2);
+  });
+
+  it("sends no request on a page with none of these parts", async () => {
+    await serverPage("search-box", SearchBox, {});
+    await act(async () => void hydrateIslands("search-box", SearchBox));
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
