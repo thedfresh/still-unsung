@@ -110,7 +110,7 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
       try {
         const page = await route.load(match, url);
         if (!page) return null;
-        const frame = { stylesheet: options.assets.stylesheet, nav: await options.navItems() };
+        const frame = { stylesheet: options.assets.stylesheet, loadingBar: options.assets.loadingBar, nav: await options.navItems() };
         return await renderPage(
           <PlainDocument metadata={page.metadata} frame={frame} pathname={url.pathname}>
             {page.body}

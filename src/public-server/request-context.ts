@@ -10,14 +10,14 @@ export interface RequestContext {
   url: URL;
   headers: Headers;
   memo: Map<unknown, Map<string, unknown>>;
-  /** The address of each island kind's browser bundle (`AssetManifest.islands`). */
-  islands: Readonly<Record<string, string>>;
+  /** The files of each island kind's browser bundle, its own file first (`AssetManifest.islands`). */
+  islands: Readonly<Record<string, readonly string[]>>;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
 /** Run `work` as one request: everything it awaits sees the same context. */
-export function inRequest<T>(url: URL, headers: Headers, work: () => T, islands: Readonly<Record<string, string>> = {}): T {
+export function inRequest<T>(url: URL, headers: Headers, work: () => T, islands: Readonly<Record<string, readonly string[]>> = {}): T {
   return storage.run({ url, headers, memo: new Map(), islands }, work);
 }
 
