@@ -275,6 +275,9 @@ ticket that builds the module. Before you write a decision about the data, find 
 - No database content in the build. A page that reads the database calls `await connection()`
   (or reads request data) first. (build: CI builds with a database address that fails)
 - The proxy caches only `/_next/static/`. (review: R11)
+- The plain server sends pages with `private, no-cache, max-age=0, must-revalidate`, never
+  `no-store`: the browser asks again on every visit, and Back and Forward restore the page from
+  the back-forward cache with the reader's place. (test: `src/public-server/server.test.ts`)
 - API routes set `Cache-Control: no-store` unless a route says otherwise. (review: R5)
 - An apply calls no refresh: no page is cached. (review: R1)
 

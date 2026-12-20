@@ -264,7 +264,7 @@ describe("the plain public server's stored pages (HSA-614)", () => {
   const html = async (pathname: string, init?: RequestInit) => {
     const response = await ask(pathname, init);
     expect(response.status, pathname).toBe(200);
-    expect(response.headers.get("cache-control"), pathname).toBe("private, no-cache, no-store, max-age=0, must-revalidate");
+    expect(response.headers.get("cache-control"), pathname).toBe("private, no-cache, max-age=0, must-revalidate");
     return response.text();
   };
   const signedIn = { headers: { Cookie: "theme=dark; authjs.session-token=abc" } };
@@ -364,7 +364,7 @@ describe("the plain public server's own answers", () => {
     const response = await ask("/sample");
     expect(response.status).toBe(200);
     expect(hasSecurityHeaders(response)).toBe(true);
-    expect(response.headers.get("cache-control")).toBe("private, no-cache, no-store, max-age=0, must-revalidate");
+    expect(response.headers.get("cache-control")).toBe("private, no-cache, max-age=0, must-revalidate");
     const html = await response.text();
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(html).toContain("<title>Sample – StillUnsung</title>");
