@@ -39,7 +39,7 @@ const forwarded: string[] = [];
 async function plainServer(storePages = true): Promise<{ origin: string; stop: () => Promise<void> }> {
   const server = createPublicServer({
     next: new URL(base),
-    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, files: [] }, "/nowhere", "/nowhere", []),
+    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, images: {}, files: [] }, "/nowhere", "/nowhere", []),
     pages: PAGES,
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: {}, httpStatus: 200 }),

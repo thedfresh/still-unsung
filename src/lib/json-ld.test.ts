@@ -10,6 +10,7 @@ import {
   placeJsonLd,
   setlistJsonLd,
   showJsonLd,
+  siteJsonLd,
   songListJsonLd,
   sourceJsonLd,
   workJsonLd,
@@ -122,6 +123,23 @@ describe("songListJsonLd and breadcrumbJsonLd", () => {
     expect(breadcrumbJsonLd([{ name: "Shows", url: "https://example.test/shows" }]).itemListElement).toEqual([
       { "@type": "ListItem", position: 1, name: "Shows", item: "https://example.test/shows" },
     ]);
+  });
+});
+
+describe("siteJsonLd", () => {
+  it("gives WebSite and Organization with the name, the address and the logo, and no SearchAction or sameAs", () => {
+    const blocks = siteJsonLd("https://example.test");
+    expect(blocks).toEqual([
+      { "@context": "https://schema.org", "@type": "WebSite", name: "StillUnsung", url: "https://example.test/" },
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: "StillUnsung",
+        url: "https://example.test/",
+        logo: "https://example.test/images/still-unsung-logo.png",
+      },
+    ]);
+    expect(JSON.stringify(blocks)).not.toMatch(/SearchAction|sameAs/);
   });
 });
 
