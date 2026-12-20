@@ -1,26 +1,19 @@
-import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { island } from "@/components/ui/island";
-import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
 import { SMALL_LINK } from "@/components/ui/styles";
-import { searchPath } from "@/lib/data/search/suggest";
 import { HOME_INVITATION, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 
 /** The photo's alt text: what it shows, for a reader who cannot see it. */
 export const HOME_PHOTO_ALT = "Robert Hunter on stage with an acoustic guitar, singing with his eyes closed, early 1980s";
 
-/** The large search box: the header box's island on the plain public server (HSA-613). */
-const HeroSearchBox = island<SearchBoxProps>("search-box", SearchBox);
-
 /**
- * The top of the homepage (round 3, HSA-387 and HSA-390). `examples` is the "For example:" line (`HomeExamples`), which the page streams in: the red wordmark across the cream band,
- * then two columns. The text column holds the welcome in the serif, the invitation to send
- * information, the large search box and its "For example:" searches. The photo column is as high
- * as the text column: the photo fills what the caption leaves and is cut around the face, so it
- * never makes the row taller. On a phone the photo goes under the text, at a fixed height.
+ * The top of the homepage (round 3, HSA-387 and HSA-390): the red wordmark across the cream band,
+ * then two columns. The text column holds the welcome in the serif and the invitation to send
+ * information. The photo column is as high as the text column: the photo fills what the caption
+ * leaves and is cut around the face, so it never makes the row taller. On a phone the photo goes
+ * under the text, at a fixed height.
  */
-export function HomeHero({ examples, pills }: { examples: ReactNode; pills: ReactNode }) {
+export function HomeHero() {
   return (
     <section aria-label="Welcome" className="border-b border-tan bg-cream">
       <div className="mx-auto w-full max-w-site px-4 pt-6 sm:px-6 lg:pt-10">
@@ -43,11 +36,6 @@ export function HomeHero({ examples, pills }: { examples: ReactNode; pills: Reac
             </Link>
             {HOME_INVITATION.after}
           </p>
-          <div className="mt-6 max-w-150">
-            <HeroSearchBox name="Search the archive" large />
-            {examples}
-            <div className="mt-3">{pills}</div>
-          </div>
         </div>
         <figure className="flex min-w-0 flex-col gap-2 md:w-full md:max-w-85 md:justify-self-end">
           {/* The file is 496 by 744 pixels. It is cut to the box around the face; the box takes the
@@ -64,23 +52,5 @@ export function HomeHero({ examples, pills }: { examples: ReactNode; pills: Reac
         </figure>
       </div>
     </section>
-  );
-}
-
-/** The "For example:" line under the search box: links to searches. Nothing shows when `examples` is empty. */
-export function HomeExamples({ examples }: { examples: readonly string[] }) {
-  if (examples.length === 0) return null;
-  return (
-    <p className="mt-2 px-5 text-small text-body">
-      For example:{" "}
-      {examples.map((text, at) => (
-        <span key={text}>
-          {at > 0 && ", "}
-          <Link href={searchPath(text)} className={SMALL_LINK}>
-            {text}
-          </Link>
-        </span>
-      ))}
-    </p>
   );
 }

@@ -54,7 +54,7 @@ describe("the plain server draws the home and search pages as Next.js does", () 
 });
 
 describe("the home and search pages need no JavaScript", () => {
-  it("the home page holds its shows, links and search form, and loads only the search box and pill row islands", async () => {
+  it("the home page holds its shows, links and search form, and loads only the search box island of the site frame", async () => {
     const page = await plainPage("/");
     const main = page.querySelector("main")!;
     const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
@@ -62,13 +62,12 @@ describe("the home and search pages need no JavaScript", () => {
     expect(hrefs).toContain(`/shows/${fixture.shows[3]}`);
     expect(hrefs).toContain(`/shows/${YEAR}`);
     expect(main.querySelector("#on-this-day")).not.toBeNull();
-    const form = main.querySelector('form[role="search"]')!;
-    expect(form.getAttribute("action")).toBe("/search");
-    expect(form.getAttribute("method")).toBe("get");
-    expect(form.querySelector('input[name="q"]')).not.toBeNull();
+    // The page has no search box, pill row or examples of its own: the header's box is the only one.
+    expect(main.querySelector('form[role="search"]')).toBeNull();
+    expect(main.textContent).not.toContain("For example:");
     // The newsletter form posts to its own service with no script.
     expect(main.querySelector('form[method="post"] input[name="email"]')).not.toBeNull();
-    expect(new Set(islandKinds(page))).toEqual(new Set(["search-box", "home-pills"]));
+    expect(new Set(islandKinds(page))).toEqual(new Set(["search-box"]));
     expect(page.documentElement.outerHTML).not.toContain("/_next/");
   }, 60_000);
 
