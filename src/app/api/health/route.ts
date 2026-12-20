@@ -1,7 +1,5 @@
 import { connection } from "next/server";
-import { pingDatabase, readBackupStampFile, readLiveReleaseFile } from "@/lib/data/health";
-import { buildHealthReport, parseBackupStamp, parseLiveRelease } from "@/lib/health";
-import packageJson from "@/package.json";
+import { checkHealth } from "@/lib/data/health";
 
 /**
  * Health check for the deploy (zero-downtime switch-over and smoke tests).
@@ -11,13 +9,7 @@ import packageJson from "@/package.json";
  */
 export async function GET() {
   await connection();
-
-  // pingDatabase reports a failure as false, without leaking error details.
-  const databaseOk = await pingDatabase();
-  const release = parseLiveRelease(await readLiveReleaseFile());
-  const lastBackup = parseBackupStamp(await readBackupStampFile());
-
-  const { report, httpStatus } = buildHealthReport(databaseOk, packageJson.version, release, lastBackup);
+  const { report, httpStatus } = await checkHealth();
   return Response.json(report, {
     status: httpStatus,
     headers: { "Cache-Control": "no-store" },

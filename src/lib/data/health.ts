@@ -1,6 +1,18 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { getPrisma } from "@/lib/db";
+import { buildHealthReport, parseBackupStamp, parseLiveRelease, type HealthReport } from "@/lib/health";
+import packageJson from "@/package.json";
+
+/**
+ * The health report of this server and its HTTP status: a real database round trip, the live
+ * release and the newest backup. `/api/health` and the plain public server's health path answer it.
+ */
+export async function checkHealth(): Promise<{ report: HealthReport; httpStatus: 200 | 503 }> {
+  // pingDatabase reports a failure as false, without leaking error details.
+  const [databaseOk, release, stamp] = await Promise.all([pingDatabase(), readLiveReleaseFile(), readBackupStampFile()]);
+  return buildHealthReport(databaseOk, packageJson.version, parseLiveRelease(release), parseBackupStamp(stamp));
+}
 
 /** True when the database answers a trivial query. Never throws and never exposes error details. */
 export async function pingDatabase(): Promise<boolean> {

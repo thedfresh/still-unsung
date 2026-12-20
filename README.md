@@ -57,7 +57,10 @@ npx playwright install chromium
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development server on http://localhost:3000 |
-| `npm run build` | Type check, lint, copy detector, then production build. Any type error, lint warning or new copied code fails it |
+| `npm run build` | Type check, lint, copy detector, production build, then the plain public server. Any type error, lint warning or new copied code fails it |
+| `npm run build:public` | Build the plain public server alone into `build/public-server/` (`src/public-server/`) |
+| `npm run start:public` | Run the plain public server (port 3100). It hands every request it does not serve to Next.js at `PUBLIC_SERVER_NEXT_URL` (default `http://127.0.0.1:3000`); it needs `DATABASE_URL`. Health: `/_public/health` |
+| `npm run compare:public` | Run `next start` (port 3000) and the plain public server (port 3100) side by side, both with `.env`, to compare them |
 | `npm run copies` | The copy detector alone (jscpd against its baseline; `docs/CONVENTIONS.md`, *Guardrails*) |
 | `npm run icons` | Build the favicon and app icons from the SVG sources in `design/icons/`. Never edit the generated files by hand |
 | `npm run start` | Serve the production build |

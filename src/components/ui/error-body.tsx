@@ -2,6 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LINK } from "@/components/ui/styles";
 
+/** The words of the error page (a 500): Next.js's error page and the plain public server's. */
+export const ERROR_PAGE_WORDS = {
+  title: "Something went wrong",
+  text: "The page could not be shown. Please try again in a moment.",
+} as const;
+
 /**
  * The body of every error page: the not-found page, the removed page (410) and
  * the error page. One heading, plain words and the ways on. It shows no record data and no error
