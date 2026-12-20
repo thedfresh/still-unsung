@@ -97,7 +97,6 @@ describe("Recently added", () => {
       console.info(`homepage read: ${counter.count()} queries`);
       // 40 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
       // Each card read is the timeline cards' eleven queries, with the place tree (HSA-601); with no recently added show, 30.
-      // The pill row's show facts (HSA-595) add a fixed set: the show index, bands and flags, which a request shares through its cache.
       expect(counter.count()).toBeLessThanOrEqual(40);
     } finally {
       await counter.client.$disconnect();

@@ -1,19 +1,15 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { HomePills } from "@/components/ui/home/home-pills";
 import { FoundShows } from "@/components/ui/show/found-shows";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
-import { listHref } from "@/lib/lists/address";
-import { NO_BROWSER_FILTER, packFlags, withBrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
-import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
+import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import { island } from "@/public-server/stubs/island";
 import { prerender, serverPage, startIsland, watchPageLoads } from "@/public-server/browser/island-test-page";
 import { pageLoads } from "@/public-server/browser/page-address";
 
-// The home page's pill row and the search page's found shows as islands of the plain server
-// (HSA-613): drawn whole with no script, then hydrated from their JSON props with no hydration
-// error. A home pill opens /shows with the filter as a page load; the found shows narrow in place,
-// with no page load. The island code reads the plain-browser router parts and link, as
+// The search page's found shows as an island of the plain server (HSA-613): drawn whole with no
+// script, then hydrated from its JSON props with no hydration error. The found shows narrow in
+// place, with no page load. The island code reads the plain-browser router parts and link, as
 // `npm run build:public` builds it. All names are invented.
 vi.mock("@/components/ui/page-address", () => import("@/public-server/browser/page-address"));
 vi.mock("next/link", () => import("@/public-server/browser/next-link"));
@@ -26,26 +22,6 @@ const FLAGS: ShowFlags[] = [
   { id: 3, year: 1981, group: "robert-hunter", kind: "other", spoken: false, rec: false, setlist: false },
 ];
 const SPAN = { first: 1980, last: 1981 };
-
-describe("the home page's pill row island", () => {
-  it("starts with no hydration error; Has a recording opens /shows with the filter as a page load", async () => {
-    const Island = island("home-pills", HomePills);
-    await serverPage(() => prerender(<Island packed={packFlags(FLAGS)} span={SPAN} />), "home-pills", "/");
-    expect(screen.getByRole("status").textContent).toBe("3 shows");
-    await startIsland("home-pills", HomePills);
-    fireEvent.click(screen.getByRole("button", { name: "Has a recording" }));
-    expect(pageLoads.assign).toHaveBeenCalledWith(listHref(SHOWS_LIST, withBrowserFilter(PLAIN_SHOW_LIST, { ...NO_BROWSER_FILTER, rec: true })));
-    expect(vi.mocked(pageLoads.assign).mock.calls[0][0]).toMatch(/^\/shows\?/);
-  });
-
-  it("opens /shows with the span at once when a year picker changes, with no Done (HSA-618)", async () => {
-    const Island = island("home-pills", HomePills);
-    await serverPage(() => prerender(<Island packed={packFlags(FLAGS)} span={SPAN} />), "home-pills", "/");
-    await startIsland("home-pills", HomePills);
-    fireEvent.change(screen.getByLabelText("To year"), { target: { value: "1980" } });
-    expect(pageLoads.assign).toHaveBeenCalledWith("/shows?date=1980--1980");
-  });
-});
 
 function row(id: number): ShowRow {
   return { id, href: `/shows/invented-${id}`, date: `198${id === 3 ? 1 : 0}-0${id}-01`, time: null, place: `Hall ${id}`, kind: null, status: null, dateDoubt: null, band: "Invented Band", theme: "band-robert-hunter" };
