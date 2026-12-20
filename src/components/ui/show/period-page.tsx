@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { island } from "@/components/ui/island";
 import { SHOWS_LEFT_OUT } from "@/components/ui/list/list-view";
 import { FilteredPeriod } from "@/components/ui/show/filtered-period";
 import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
@@ -39,6 +40,9 @@ export async function periodPageMetadata(period: Period, params: SearchParams): 
   });
 }
 
+/** The pill row, the page's one island: the cards stay server HTML after it (HSA-606). */
+const PillRow = island("filtered-period", FilteredPeriod);
+
 /** A page before or after, as the pill row's ‹ › name it. */
 function linkOf(period: Period | null) {
   return period ? { path: periodPath(period), words: periodWords(period) } : null;
@@ -71,11 +75,10 @@ export async function PeriodBody({ period }: { period: Period }) {
       <p className="text-body">
         {total === 0 ? `The archive records no show in ${words}.` : `The archive records ${count} in ${words}.`} {SHOWS_LEFT_OUT}
       </p>
-      <FilteredPeriod
+      <PillRow
         base={{ path, words, year: period.from.year, before: linkOf(steps.before), after: linkOf(steps.after), flags: packFlags(list.flags), every: packFlags(list.every), span: list.span, groups }}
-      >
-        <ShowTimeline cards={list.cards} />
-      </FilteredPeriod>
+      />
+      <ShowTimeline cards={list.cards} />
     </>
   );
 }

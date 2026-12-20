@@ -10,9 +10,10 @@ interface ServedFile {
   hashed: boolean;
 }
 
-/** The static files of the plain server, by address, and the stylesheet's address. */
+/** The static files of the plain server, by address, the stylesheet's address and the islands' bundles. */
 export interface AssetTable {
   stylesheet: string;
+  islands: Readonly<Record<string, string>>;
   byPath: ReadonlyMap<string, ServedFile>;
 }
 
@@ -37,7 +38,7 @@ export function assetTable(manifest: AssetManifest, assetDir: string, publicDir:
   const byPath = new Map<string, ServedFile>();
   for (const file of publicFiles) byPath.set(`/${file}`, { disk: path.join(publicDir, file), hashed: false });
   for (const file of manifest.files) byPath.set(file.path, { disk: path.join(assetDir, file.file), hashed: file.hashed });
-  return { stylesheet: manifest.stylesheet, byPath };
+  return { stylesheet: manifest.stylesheet, islands: manifest.islands, byPath };
 }
 
 /** A year: a file whose name holds its content hash never changes. */

@@ -61,7 +61,8 @@ function removeComments(root: Node): void {
 
 /**
  * The HTML inside `<main>`, without React's markers and any script that is not JSON-LD (Next.js's
- * own): what the reader gets, to compare two servers' pages.
+ * own, and an island's props and bundle): what the reader gets, to compare two servers' pages. The
+ * plain server's island element (`data-island`, which draws no box) gives way to its content.
  */
 export function mainHtml(document: Document): string {
   const main = document.querySelector("main");
@@ -69,6 +70,7 @@ export function mainHtml(document: Document): string {
   const copy = main.cloneNode(true) as HTMLElement;
   removeComments(copy);
   for (const script of copy.querySelectorAll('script:not([type="application/ld+json"]), template')) script.remove();
+  for (const island of copy.querySelectorAll("[data-island]")) island.replaceWith(...island.childNodes);
   return copy.innerHTML;
 }
 

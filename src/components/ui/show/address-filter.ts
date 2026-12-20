@@ -1,7 +1,7 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useAddressQuery } from "@/components/ui/page-address";
 import { paramsOf, type SearchParams } from "@/lib/lists/query";
 import type { BrowserFilter } from "@/lib/shows/show-filters";
 
@@ -12,12 +12,12 @@ const ADDRESS_DELAY_MS = 150;
  * The pill row's filter, kept in the address (HSA-593, HSA-594): the shows page and the year, month
  * and day pages. The filter starts from the address (`read`), which a page restored from a cache
  * may hold apart from what the server drew. The address follows each change a moment later with
- * `history.replaceState` (`hrefOf`). The router reports each write back through `useSearchParams`,
+ * `history.replaceState` (`hrefOf`). The router reports each write back through `useAddressQuery`,
  * perhaps late: an address the page wrote never resets the filter. Any other address (Clear, a
  * chip, the site's Shows link, Back) is a navigation: the page takes that address's filter.
  */
 export function useAddressFilter(read: (params: SearchParams) => BrowserFilter, hrefOf: (filter: BrowserFilter) => string): [BrowserFilter, (next: BrowserFilter) => void] {
-  const search = useSearchParams();
+  const search = useAddressQuery();
   const [filter, setFilter] = useState<BrowserFilter>(() => read(paramsOf(search.entries())));
   const here = new URLSearchParams(search.toString()).toString();
   const [seen, setSeen] = useState(here);

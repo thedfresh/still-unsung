@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
+import { useGoTo } from "@/components/ui/page-address";
 import { NO_BROWSER_FILTER, periodFilterHref, periodFilterOf, shownIds, showsWithYearsHref, unpackFlags, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
@@ -33,14 +33,15 @@ export interface FilteredPeriodBase {
 }
 
 /**
- * The pill row of a year, month or day page (HSA-594), over the page's full cards (`children`,
- * drawn on the server). Band, Kind of show, Has a recording and Has a setlist hide cards at once,
- * in the browser: a style hides each card and each month left with no card. The address follows
+ * The pill row of a year, month or day page (HSA-594), over the page's full cards. The cards are
+ * the server's HTML, after the row and outside it (an island holds only the row, HSA-606). Band,
+ * Kind of show, Has a recording and Has a setlist hide cards at once, in the browser: one style
+ * hides each card and each month left with no card, by its id. The address follows
  * (`useAddressFilter`). The Years pill reads the period, with ‹ › to the pages before and after,
  * which keep the filters. A span or another year in its panel goes to the shows page.
  */
-export function FilteredPeriod({ base, children }: { base: FilteredPeriodBase; children: ReactNode }) {
-  const router = useRouter();
+export function FilteredPeriod({ base }: { base: FilteredPeriodBase }) {
+  const goTo = useGoTo();
   const [filter, setFilter] = useAddressFilter(
     (params) => periodFilterOf(parseShowListQuery(params)),
     (next) => periodFilterHref(base.path, next),
@@ -60,14 +61,13 @@ export function FilteredPeriod({ base, children }: { base: FilteredPeriodBase; c
         scope={{
           flags,
           span: base.span,
-          period: { words: base.words, year: base.year, before: step(base.before), after: step(base.after), every, onYears: (years) => router.push(showsWithYearsHref(filter, years)) },
+          period: { words: base.words, year: base.year, before: step(base.before), after: step(base.after), every, onYears: (years) => goTo(showsWithYearsHref(filter, years)) },
         }}
         filter={filter}
         onFilter={setFilter}
         clearHref={periodFilterHref(base.path, NO_BROWSER_FILTER)}
       />
       {hidden.length > 0 && <style>{`${hidden.join(",")}{display:none}`}</style>}
-      {children}
     </>
   );
 }

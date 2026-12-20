@@ -7,13 +7,16 @@
 // - `assets/`: the stylesheet, compiled once from `src/app/globals.css` by Tailwind as the Next.js
 //   build compiles it, with the display font's `@font-face`; the font; the root layout's icons.
 //   The stylesheet and the font have a content hash in their names.
+//   `assets/islands/`: one browser bundle per island kind (HSA-606), with React; only a page
+//   with an island loads one.
 // - `assets.json`: the addresses of those files (`AssetManifest`).
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
-import { build } from "rolldown";
+import { build, type LogLevel, type RollupLog } from "rolldown";
+import { ISLAND_KINDS } from "../../src/components/ui/island.ts";
 import { APP_ICONS, DISPLAY_FONT, OWN_PREFIX, displayFontCss, type AssetManifest, type StaticFile } from "../../src/public-server/static-files.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
@@ -22,14 +25,72 @@ const assetDir = path.join(out, "assets");
 const stubDir = path.join(root, "src/public-server/stubs");
 const reactStub = path.join(stubDir, "react.ts");
 
-/** The stand-ins for the Next-only imports. Each file says why it stands in. */
+/** The stand-ins for the Next-only imports, and for the island marker. Each file says why it stands in. */
 const STUBS: Record<string, string> = {
   "next/link": "next-link.tsx",
   "next/image": "next-image.tsx",
   "next/navigation": "next-navigation.ts",
   "next/server": "next-server.ts",
   "next/headers": "next-headers.ts",
+  "@/components/ui/island": "island.tsx",
 };
+
+const browserDir = path.join(root, "src/public-server/browser");
+/** The islands' browser bundles: their own folder in `assets/`, at this address. */
+const ISLAND_FOLDER = "islands";
+/**
+ * The stand-ins of the browser bundles: the plain-browser router parts and link. Import the
+ * router parts by this name (`@/components/ui/page-address`), so the build finds them.
+ */
+const BROWSER_STUBS: Record<string, string> = {
+  "@/components/ui/page-address": "page-address.ts",
+  "next/link": "next-link.tsx",
+};
+
+/** Drop React's "use client" notes; fail on a module that is not found. */
+function quietLog(level: LogLevel, log: RollupLog, handler: (level: LogLevel, log: RollupLog) => void): void {
+  if (log.code === "MODULE_LEVEL_DIRECTIVE") return;
+  if (log.code === "UNRESOLVED_IMPORT") throw new Error(log.message);
+  handler(level, log);
+}
+
+/**
+ * The islands' browser bundles (HSA-606): one entry per kind
+ * (`src/public-server/browser/islands/<kind>.tsx`), minified, with React. Code that two kinds
+ * share goes in a chunk of its own. Every file has a content hash in its name, so it is sent with
+ * a long cache. Returns each kind's address and the files.
+ */
+async function bundleIslands(): Promise<{ islands: Record<string, string>; files: StaticFile[] }> {
+  const input = Object.fromEntries(ISLAND_KINDS.map((kind) => [kind, path.join(browserDir, "islands", `${kind}.tsx`)]));
+  const result = await build({
+    input,
+    platform: "browser",
+    tsconfig: path.join(root, "tsconfig.json"),
+    transform: { define: { "process.env.NODE_ENV": JSON.stringify("production") } },
+    plugins: [
+      {
+        name: "plain-public-islands",
+        resolveId(id, importer) {
+          if (id in BROWSER_STUBS) return path.join(browserDir, BROWSER_STUBS[id]);
+          if (id === "next" || id.startsWith("next/") || id.startsWith("node:")) {
+            throw new Error(`An island's browser bundle cannot load "${id}" (imported by ${importer}). Add a stand-in in src/public-server/browser/ and in BROWSER_STUBS here.`);
+          }
+          return null;
+        },
+      },
+    ],
+    onLog: quietLog,
+    output: { dir: path.join(assetDir, ISLAND_FOLDER), format: "esm", minify: true, entryFileNames: "[name].[hash].js", chunkFileNames: "[name].[hash].js" },
+  });
+  const islands: Record<string, string> = {};
+  const files: StaticFile[] = [];
+  for (const chunk of result.output) {
+    const file = `${ISLAND_FOLDER}/${chunk.fileName}`;
+    files.push({ path: `${OWN_PREFIX}${file}`, file, hashed: true });
+    if (chunk.type === "chunk" && chunk.isEntry) islands[chunk.name] = `${OWN_PREFIX}${file}`;
+  }
+  return { islands, files };
+}
 
 /** `name.ext` as `name.<hash>.ext`, the hash of the content. */
 function hashedName(name: string, content: string | Buffer): string {
@@ -79,11 +140,7 @@ async function bundle(): Promise<void> {
     ],
     // "use client" marks a component for Next.js; the plain server renders every component to HTML.
     // A module that is not found fails the build (run `npm run generate` for the Prisma client).
-    onLog(level, log, handler) {
-      if (log.code === "MODULE_LEVEL_DIRECTIVE") return;
-      if (log.code === "UNRESOLVED_IMPORT") throw new Error(log.message);
-      handler(level, log);
-    },
+    onLog: quietLog,
     output: { file: path.join(out, "server.mjs"), format: "esm" },
   });
 }
@@ -98,7 +155,8 @@ for (const icon of APP_ICONS) {
   await copyFile(path.join(root, "src/app", icon.file), path.join(assetDir, icon.file));
   icons.push({ path: `/${icon.file}`, file: icon.file, hashed: false });
 }
-const manifest: AssetManifest = { stylesheet: stylesheet.path, files: [stylesheet, font, ...icons] };
+const scripts = await bundleIslands();
+const manifest: AssetManifest = { stylesheet: stylesheet.path, islands: scripts.islands, files: [stylesheet, font, ...icons, ...scripts.files] };
 await writeFile(path.join(out, "assets.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await bundle();
-console.log(`Built build/public-server/: server.mjs, ${manifest.files.length} static files.`);
+console.log(`Built build/public-server/: server.mjs, ${manifest.files.length} static files, ${Object.keys(scripts.islands).length} island bundles.`);

@@ -13,6 +13,10 @@ vi.mock("next/image", () => import("@/public-server/stubs/next-image"));
 vi.mock("next/navigation", () => import("@/public-server/stubs/next-navigation"));
 vi.mock("next/headers", () => import("@/public-server/stubs/next-headers"));
 vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
+vi.mock("@/components/ui/island", () => import("@/public-server/stubs/island"));
+
+/** The island bundles' addresses in the test servers (no file is behind them). */
+export const PLAIN_ISLANDS: Record<string, string> = { "filtered-period": "/_public/islands/filtered-period.test.js" };
 
 /**
  * The servers of a plain public server test (HSA-605, HSA-603): Next.js (the production build), the
@@ -44,7 +48,7 @@ const close = (server: http.Server) => new Promise((resolve) => server.close(res
 function plainServer(nextUrl: string): http.Server {
   return createPublicServer({
     next: new URL(nextUrl),
-    assets: assetTable({ stylesheet: "/_public/styles.test.css", files: [] }, "/nowhere", "/nowhere", []),
+    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, files: [] }, "/nowhere", "/nowhere", []),
     pages: PAGES,
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: {}, httpStatus: 200 }),
