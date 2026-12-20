@@ -1,25 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { periodFilterHref, yearChoiceWords, type BrowserFilter, type YearCount } from "@/lib/shows/show-filters";
+import { Chevron } from "./pill";
+import { periodFilterHref, type BrowserFilter, type YearCount } from "@/lib/shows/show-filters";
 import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { showCountWords } from "@/lib/shows/show-list";
 
 // The Years pill of the pill row and its year chart (HSA-618). The years are a span: a single
 // year has its own page, so the chart's bars link there.
 
-const OUTLINE = "inline-flex min-h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-pill border bg-cream pr-0.5 pl-2 text-small font-medium text-ink";
-// 16 px on a touch screen: a smaller picker makes iOS zoom the page when it opens.
-const PICKER = "min-h-8 cursor-pointer appearance-none rounded-control bg-transparent py-1 pr-1 pl-1 tabular-nums text-ink hover:bg-sand focus-visible:outline-2 focus-visible:outline-gold-darker pointer-coarse:text-base";
+const OUTLINE = "inline-flex min-h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-pill border bg-cream pr-0.5 pl-3 text-small font-medium text-ink";
+// The select lies over the visible year and chevron, with no paint: a tap anywhere on it opens the
+// native picker. 16 px on a touch screen: a smaller picker makes iOS zoom the page when it opens.
+const PICKER = "absolute inset-0 size-full cursor-pointer appearance-none opacity-0 pointer-coarse:text-base";
 
-/** One native year picker, styled as part of the pill. */
+/** One year picker (HSA-624): the year and a chevron set the width; the native select lies over them. */
 function YearPicker({ label, value, choices, onPick }: { label: string; value: number; choices: readonly YearCount[]; onPick: (year: number) => void }) {
   return (
-    <span className="inline-flex items-center">
+    <span className="relative inline-flex min-h-8 items-center rounded-control pl-1 tabular-nums hover:bg-sand focus-within:outline-2 focus-within:outline-gold-darker">
+      <span data-year-text>{value}</span>
+      <Chevron className="text-gold-darker" />
       <select aria-label={label} value={value} onChange={(event) => onPick(Number(event.target.value))} className={PICKER}>
         {choices.map((choice) => (
           <option key={choice.year} value={choice.year}>
-            {yearChoiceWords(choice)}
+            {choice.year}
           </option>
         ))}
       </select>
@@ -39,8 +43,8 @@ function ChartMark() {
 }
 
 /**
- * The Years pill (HSA-618), first in the row: two native pickers in one pill outline, "1977 (34) –
- * 1980 (67)", each listing only the years with shows and their counts (`yearChoices`). A change
+ * The Years pill (HSA-618), first in the row: two native pickers in one pill outline, "1977 – 1980"
+ * with a chevron after each year, each listing only the years with shows, with no counts (`yearChoices`). A change
  * goes at once (`onYears`), with no panel and no Done; From never passes To. The outline is dark
  * gold when a span is set. A month or day page puts its words first (`label`); on a year page the pickers read the year. The button at the end
  * switches the year chart (`chartId`) on and off.
