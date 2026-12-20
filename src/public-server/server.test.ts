@@ -134,6 +134,7 @@ beforeAll(async () => {
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: { status: "ok" }, httpStatus: 200 }),
     log: (line) => logged.push(line),
+    storePages: true,
   });
   await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${portOf(plain)}`;

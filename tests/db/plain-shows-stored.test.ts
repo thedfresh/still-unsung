@@ -35,8 +35,8 @@ let next: http.Server;
 let base = "";
 const forwarded: string[] = [];
 
-/** A new plain server, so each test starts with nothing stored. */
-async function plainServer(): Promise<{ origin: string; stop: () => Promise<void> }> {
+/** A new plain server, so each test starts with nothing stored. The store is on unless `storePages` is false. */
+async function plainServer(storePages = true): Promise<{ origin: string; stop: () => Promise<void> }> {
   const server = createPublicServer({
     next: new URL(base),
     assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, files: [] }, "/nowhere", "/nowhere", []),
@@ -44,6 +44,7 @@ async function plainServer(): Promise<{ origin: string; stop: () => Promise<void
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: {}, httpStatus: 200 }),
     log: (line, error) => console.error(line, error),
+    storePages,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, stop: () => new Promise((resolve) => server.close(() => resolve())) };
@@ -91,6 +92,18 @@ describe("the stored /shows page", () => {
     const after = await lastAppliedChange();
     expect(after).not.toBeNull();
     expect(after!.getTime()).toBeGreaterThan(before?.getTime() ?? 0);
+  });
+
+  it("is drawn for every request when the store is off (the default)", async () => {
+    const plain = await plainServer(false);
+    try {
+      const reads = cardReads();
+      await page(plain.origin, "/shows");
+      await page(plain.origin, "/shows");
+      expect(cardReads()).toBe(reads + 2);
+    } finally {
+      await plain.stop();
+    }
   });
 
   it("is drawn once and sent again with no read of the cards, until a save changes a show's song", async () => {
