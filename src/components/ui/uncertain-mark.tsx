@@ -13,7 +13,7 @@ export function UncertainMark({ doubt, quiet = false }: { doubt: string | null |
     return (
       <span title={words} data-uncertain="" className="ml-2 align-middle font-sans text-small font-normal tracking-normal text-body">
         <span aria-hidden="true">{NOT_CERTAIN_WORDS}</span>
-        <span className="sr-only">({words})</span>
+        <span className="sr-only">{`(${words})`}</span>
       </span>
     );
   }

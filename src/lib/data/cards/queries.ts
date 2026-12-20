@@ -83,6 +83,15 @@ export function cardShowsSql(db: PrismaClient, showIds: readonly number[]): Prom
 /** The IDs of the public sets of the shows, as a subquery: a list the segments' index can start from. */
 const publicSetIds = (showIds: readonly number[]) => Prisma.sql`SELECT t.id FROM sets t WHERE t."showId" = ANY(${ids(showIds)}) AND ${visibleSql("set", "t.id")}`;
 
+/**
+ * True when `column` names a public segment of a public set of the shows: the segments
+ * `cardSegmentsSql` gives with `shown`. A read of what hangs on the segments (vocal entries, notes,
+ * quotes, lineup entries) starts from its own rows and tests only those, so it takes the show IDs,
+ * not thousands of segment IDs (HSA-630), and need not wait for the segments.
+ */
+const publicSegment = (column: string, showIds: readonly number[]) =>
+  Prisma.sql`EXISTS (SELECT 1 FROM segments g WHERE g.id = ${Prisma.raw(column)} AND g."setId" = ANY(ARRAY(${publicSetIds(showIds)})) AND ${visibleWithinSql("segment", "set", "g.id")})`;
+
 /** One public set: its type, its own public band and why its setlist is incomplete. */
 export interface CardSetSql {
   id: number;
@@ -203,7 +212,8 @@ export interface CardVocalSql {
   personSlug: string | null;
 }
 
-export function cardVocalsSql(db: PrismaClient, segmentIds: readonly number[]): Promise<CardVocalSql[]> {
+/** The public vocal entries of the public segments of the shows (`publicSegment`). */
+export function cardVocalsSql(db: PrismaClient, showIds: readonly number[]): Promise<CardVocalSql[]> {
   return db.$queryRaw<CardVocalSql[]>`
     SELECT ve.id, ve."segmentId", ve.role::text AS role, ve."personId", ve."passageId", ve."scopeNote",
       p.key AS "personKey", COALESCE(pv.shown, FALSE) AS "personShown", CASE WHEN pv.shown THEN p.name END AS "personName", CASE WHEN pv.shown THEN p.slug END AS "personSlug"
@@ -211,16 +221,15 @@ export function cardVocalsSql(db: PrismaClient, segmentIds: readonly number[]): 
     LEFT JOIN people p ON p.id = ve."personId"
     LEFT JOIN LATERAL ${flag("person", "p.id")} pv ON p.id IS NOT NULL
     CROSS JOIN LATERAL ${flagWithin("vocalEntry", "segment", "ve.id")} vv
-    WHERE ve."segmentId" = ANY(${ids(segmentIds)}) AND vv.shown
+    WHERE ${publicSegment('ve."segmentId"', showIds)} AND vv.shown
     ORDER BY ve.id`;
 }
 
-/** Where the lineup entries of the cards can sit: the bands' members, the shows, the sets and the public segments. */
+/** Where the lineup entries of the cards can sit: the bands' members, the shows, the sets and the shows' public segments (`publicSegment`). */
 export interface CardLineupScope {
   bandIds: readonly number[];
   showIds: readonly number[];
   setIds: readonly number[];
-  segmentIds: readonly number[];
 }
 
 /** A public lineup entry of a public person, with the instruments it names in entry order. */
@@ -251,7 +260,7 @@ export function cardLineupSql(db: PrismaClient, scope: CardLineupScope): Promise
     JOIN people p ON p.id = le."personId"
     CROSS JOIN LATERAL ${flag("lineupEntry", "le.id")} lv
     CROSS JOIN LATERAL ${flag("person", "p.id")} pv
-    WHERE (le."bandId" = ANY(${ids(scope.bandIds)}) OR le."showId" = ANY(${ids(scope.showIds)}) OR le."setId" = ANY(${ids(scope.setIds)}) OR le."segmentId" = ANY(${ids(scope.segmentIds)}))
+    WHERE (le."bandId" = ANY(${ids(scope.bandIds)}) OR le."showId" = ANY(${ids(scope.showIds)}) OR le."setId" = ANY(${ids(scope.setIds)}) OR (le."segmentId" IS NOT NULL AND ${publicSegment('le."segmentId"', scope.showIds)}))
       AND lv.shown AND pv.shown
     ORDER BY le.id`;
 }
@@ -263,10 +272,11 @@ export interface CardNoteSql {
   body: string;
 }
 
-export function cardNotesSql(db: PrismaClient, segmentIds: readonly number[]): Promise<CardNoteSql[]> {
+/** The public notes of the public segments of the shows (`publicSegment`). */
+export function cardNotesSql(db: PrismaClient, showIds: readonly number[]): Promise<CardNoteSql[]> {
   return db.$queryRaw<CardNoteSql[]>`
     SELECT na."entityId", n.id, n.body FROM note_attachments na JOIN notes n ON n.id = na."noteId"
-    WHERE na."entityId" = ANY(${ids(segmentIds)}) AND ${publicNoteSql("n")}
+    WHERE ${publicNoteSql("n")} AND ${publicSegment('na."entityId"', showIds)}
     ORDER BY na.id`;
 }
 
@@ -278,12 +288,13 @@ export interface CardQuoteSql {
   slug: string | null;
 }
 
-export function cardQuotesSql(db: PrismaClient, segmentIds: readonly number[]): Promise<CardQuoteSql[]> {
+/** The public quotes of the public segments of the shows (`publicSegment`). */
+export function cardQuotesSql(db: PrismaClient, showIds: readonly number[]): Promise<CardQuoteSql[]> {
   return db.$queryRaw<CardQuoteSql[]>`
     SELECT r."fromId", r.certainty::text AS certainty, w.title, w.slug
     FROM "references" r
     JOIN reference_kinds rk ON rk.id = r."referenceKindId"
     JOIN works w ON w.id = r."toId"
-    WHERE r."fromId" = ANY(${ids(segmentIds)}) AND rk."ruleKey" = ${QUOTE_RULE_KEY} AND ${visibleSql("reference", "r.id")} AND ${visibleSql("work", "w.id")}
+    WHERE rk."ruleKey" = ${QUOTE_RULE_KEY} AND ${publicSegment('r."fromId"', showIds)} AND ${visibleSql("reference", "r.id")} AND ${visibleSql("work", "w.id")}
     ORDER BY r.id`;
 }

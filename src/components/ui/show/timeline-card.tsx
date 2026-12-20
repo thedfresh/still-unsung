@@ -1,5 +1,5 @@
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { VenueLine } from "@/components/ui/list/venue-line";
+import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
@@ -19,6 +19,9 @@ function cardHeader(card: PublicTimelineCard) {
   const date = listDateText(card.date) ?? "Date not known";
   const place = placeLineText(card.placeLine, card.placeCertainty);
   const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
+  // A mark is drawn only with a doubt: most cards have none, and each mark costs the render.
+  const dateDoubtWords = dateDoubt(card.date);
+  const statusDoubt = card.statusWords ? card.statusDoubt : null;
   return (
     <div data-card-header="" className="card-head">
       <div>
@@ -27,26 +30,22 @@ function cardHeader(card: PublicTimelineCard) {
             <a href={href}>
               {date}
               {card.timeText && <small>{` · ${card.timeText} show`}</small>}
-              {place && <span className="sr-only">, {place}</span>}
+              {place && <span className="sr-only">{`, ${place}`}</span>}
             </a>
           ) : (
             date
           )}
           {card.hasRecording && <RecordingMark />}
-          <UncertainMark doubt={dateDoubt(card.date)} quiet />
+          {dateDoubtWords ? <UncertainMark doubt={dateDoubtWords} quiet /> : null}
         </h3>
-        {card.placeLine.length > 0 && (
-          <p>
-            {/* Quiet links, as in the show page header: gold text is under 4.5:1 on a band's tint. */}
-            <VenueLine line={card.placeLine} certainty={card.placeCertainty} quietDoubt plainLinks />
-          </p>
-        )}
+        {/* Quiet links, as in the show page header: gold text is under 4.5:1 on a band's tint. */}
+        {card.placeLine.length > 0 && <p>{cardPlaceLine(card.placeLine, card.placeCertainty)}</p>}
       </div>
       {card.band && (
         <p data-card-band="">
           <b>{card.band.name}</b>
           {after.length > 0 && <span>{after.map((words) => ` · ${words}`).join("")}</span>}
-          <UncertainMark doubt={card.statusWords ? card.statusDoubt : null} quiet />
+          {statusDoubt ? <UncertainMark doubt={statusDoubt} quiet /> : null}
         </p>
       )}
       {!card.band && after.length > 0 && <p data-card-band="">{after.join(" · ")}</p>}

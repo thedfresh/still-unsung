@@ -59,7 +59,11 @@ async function showsOfTypeKinds(db: PrismaClient, kinds: readonly ShowTypeKind[]
 async function spokenWordShows(db: PrismaClient): Promise<Set<number>> {
   const rows = await db.set.findMany({ where: visibleWhere("set"), select: { showId: true, setType: { select: { name: true } } } });
   const types = new Map<number, string[]>();
-  for (const row of rows) types.set(row.showId, [...(types.get(row.showId) ?? []), row.setType.name]);
+  for (const row of rows) {
+    const list = types.get(row.showId);
+    if (list) list.push(row.setType.name);
+    else types.set(row.showId, [row.setType.name]);
+  }
   return new Set([...types].flatMap(([showId, names]) => (isSpokenWord(names) ? [showId] : [])));
 }
 
