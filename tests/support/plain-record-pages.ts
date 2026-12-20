@@ -1,0 +1,82 @@
+import { expect } from "vitest";
+import type { getPrisma } from "@/lib/db";
+import { headFacts, mainHtml, pageDocument } from "./page-html";
+import type { PlainServers } from "./plain-servers";
+
+// The checks that every record page of the plain public server shares (HSA-609, HSA-610): the
+// same HTML and head as Next.js, the islands a page loads, and the requests left to Next.js.
+// A test imports `plain-servers` first, for its mocks; this module only takes its servers.
+
+/**
+ * Add an old address of a record (a rename or a merge leaves one) and the address of a deleted
+ * record of the same kind. Returns both paths: Next.js answers them 301 and 410.
+ */
+export async function addOldAndGoneAddresses(
+  db: ReturnType<typeof getPrisma>,
+  at: { list: string; kind: "WORK" | "PLACE" | "PERSON" | "BAND"; entityId: number; old: string; gone: string },
+): Promise<{ old: string; gone: string }> {
+  const old = `${at.list}/${at.old}`;
+  const gone = `${at.list}/${at.gone}`;
+  await db.address.create({ data: { path: old, entityId: at.entityId } });
+  const deleted = await db.entity.create({ data: { kind: at.kind } });
+  await db.address.create({ data: { path: gone, entityId: deleted.id } });
+  await db.entity.delete({ where: { id: deleted.id } });
+  return { old, gone };
+}
+
+/** Each path has the same HTML inside `<main>` on both servers, and the plain page is its own. */
+export async function expectSameMain(servers: PlainServers, paths: readonly string[]): Promise<void> {
+  for (const path of paths) {
+    const [fromNext, fromPlain] = await Promise.all([servers.html(servers.next.origin, path), servers.html(servers.plainOrigin, path)]);
+    // The plain page is its own, not Next.js's passed through.
+    expect(fromPlain, path).not.toContain("/_next/");
+    const nextMain = mainHtml(pageDocument(fromNext));
+    expect(nextMain.length, path).toBeGreaterThan(500);
+    expect(mainHtml(pageDocument(fromPlain)), path).toBe(nextMain);
+  }
+}
+
+/** Each path has the same title, description, canonical, robots, og: lines and JSON-LD on both servers. */
+export async function expectSameHead(servers: PlainServers, paths: readonly string[]): Promise<void> {
+  for (const path of paths) {
+    const [fromNext, fromPlain] = await Promise.all([servers.html(servers.next.origin, path), servers.html(servers.plainOrigin, path)]);
+    const nextHead = headFacts(pageDocument(fromNext));
+    expect(nextHead.title, path).toContain("StillUnsung");
+    expect(headFacts(pageDocument(fromPlain)), path).toEqual(nextHead);
+  }
+}
+
+/** The scripts of a page that are not JSON-LD: an island's props and bundle, in order. */
+export function islandScripts(page: Document): string[] {
+  return [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')].map((one) => one.getAttribute("src") ?? one.getAttribute("data-island-props") ?? one.tagName);
+}
+
+/**
+ * Each path goes to Next.js, which answers with its status; a 301 goes to `redirectTo`. The
+ * plain server leaves an old, a deleted, a private and an unknown record to Next.js.
+ */
+export async function expectNextAnswers(servers: PlainServers, cases: readonly [string, number][], redirectTo: string): Promise<void> {
+  for (const [path, status] of cases) {
+    expect(await servers.answeredByPlain(path), path).toBe(false);
+    const response = await fetch(`${servers.plainOrigin}${path}`, { redirect: "manual" });
+    await response.text();
+    expect(response.status, path).toBe(status);
+    if (status === 301) expect(new URL(response.headers.get("location") ?? "", servers.plainOrigin).pathname).toBe(redirectTo);
+  }
+}
+
+/**
+ * A request from Next.js's client router (an `_rsc` query, an `RSC` or `Next-Router-*` header)
+ * reaches Next.js unchanged. A signed-in request the plain server draws itself: the curator's
+ * Edit link is an island (HSA-607), so a session cookie changes nothing.
+ */
+export async function expectRouterRequestsForwarded(servers: PlainServers, paths: readonly string[]): Promise<void> {
+  for (const path of paths) {
+    expect(await servers.answeredByPlain(`${path}?_rsc=abc12`), path).toBe(false);
+    for (const [name, value] of [["rsc", "1"], ["next-router-state-tree", "%5B%5D"], ["next-router-prefetch", "1"]]) {
+      expect(await servers.answeredByPlain(path, { [name]: value }), `${path} ${name}`).toBe(false);
+      expect(servers.lastForwarded()?.headers[name]).toBe(value);
+    }
+    expect(await servers.answeredByPlain(path, { Cookie: "authjs.session-token=invented-token" }), path).toBe(true);
+  }
+}

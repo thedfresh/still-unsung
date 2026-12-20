@@ -4,8 +4,12 @@ import { NAME_KEY, nameRanks, type InstantColumn, type InstantGroup, type Instan
 import { compareNames } from "@/lib/order/names";
 import { PLACES_LIST } from "@/lib/places/place-list";
 import { publicHref } from "@/lib/record-links";
+import { island } from "@/components/ui/island";
 import { InstantTable } from "@/components/ui/list/instant-table";
 import { showCell } from "@/components/ui/list/show-cell";
+
+/** The list: an island on the plain public server (HSA-610), so it filters and sorts in the page. */
+const PlaceTable = island("instant-table", InstantTable);
 
 const COLUMNS: InstantColumn[] = [
   { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: "min-w-36 sm:min-w-48" },
@@ -56,7 +60,7 @@ function placeGroups(list: PublicPlaceList): InstantGroup[] {
 /** The place list (A4.1, HSA-443, HSA-489): one table of every venue, with its town, region, count of shows and first and last show, under the countries. The search and the sort run in the browser. */
 export function PlaceListView({ list }: { list: PublicPlaceList }) {
   return (
-    <InstantTable
+    <PlaceTable
       path={PLACES_LIST.path}
       caption={PLACE_LIST_WORDS.caption}
       searchLabel={PLACE_LIST_WORDS.search}
