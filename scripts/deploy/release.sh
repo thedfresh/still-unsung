@@ -102,7 +102,8 @@ point_nginx() { # point_nginx <id> <port>: on a bad config, put the old file bac
 }
 
 switch_to() { # switch_to <id> <port> <old-id> <old-port>
-  point_nginx "$1" "$2"
+  # nginx refused: the new processes stop, and the old release stays live.
+  if ! point_nginx "$1" "$2"; then stop_port "$2"; exit 1; fi
   if [ -n "$3" ]; then echo "$3 $4" > "$STATE/previous"; fi
   echo "$1 $2" > "$STATE/live"
   if [ -n "$4" ]; then
