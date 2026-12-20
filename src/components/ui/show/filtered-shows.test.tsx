@@ -178,9 +178,9 @@ describe("the shows page's pill row (HSA-593)", () => {
   });
 });
 
-/** The year chart's switch, and the chart's bar links. */
+/** The year chart's switch, and the chart's bars (buttons). */
 const chartButton = (bar: HTMLElement) => within(bar).getByRole("button", { name: "Chart of shows per year" });
-const barLinks = () => within(screen.getByRole("list", { name: "Shows per year" })).getAllByRole("link");
+const barLinks = () => within(screen.getByRole("list", { name: "Shows per year" })).getAllByRole("button");
 
 describe("the year chart (HSA-618)", () => {
   it("is off when the page opens; the chart button switches it on and off", () => {
@@ -195,15 +195,13 @@ describe("the year chart (HSA-618)", () => {
     expect(screen.queryByRole("list", { name: "Shows per year" })).toBeNull();
   });
 
-  it("draws a bar per year of the span, a gap for a year with no show; each bar links to its year page", () => {
+  it("draws a bar per year of the span, a gap for a year with no show; a bar filters to its year in place, as the pickers do", () => {
     const bar = list();
     fireEvent.click(chartButton(bar));
     expect(screen.getByRole("list", { name: "Shows per year" }).querySelectorAll("li")).toHaveLength(7);
-    expect(barLinks().map((one) => [one.getAttribute("aria-label"), one.getAttribute("href")])).toEqual([
-      ["1978: 2 shows", "/shows/1978"],
-      ["1980: 1 show", "/shows/1980"],
-      ["1984: 1 show", "/shows/1984"],
-    ]);
+    expect(barLinks().map((one) => one.getAttribute("aria-label"))).toEqual(["1978: 2 shows", "1980: 1 show", "1984: 1 show"]);
+    fireEvent.click(barLinks()[1]);
+    expect([...bar.querySelectorAll("[data-year-text]")].map((one) => one.textContent)).toEqual(["1980", "1980"]);
     // No count drawn on the bars.
     expect(screen.getByRole("list", { name: "Shows per year" }).textContent).toBe("");
   });
@@ -219,11 +217,7 @@ describe("the year chart (HSA-618)", () => {
     const fills = () => barLinks().map((one) => (one.firstElementChild?.className.includes("bg-gold-darker") ? "gold" : "tan"));
     expect(fills()).toEqual(["tan", "gold", "gold"]);
     fireEvent.click(within(bar).getByRole("button", { name: "Has a recording" }));
-    expect(barLinks().map((one) => [one.getAttribute("aria-label"), one.getAttribute("href")])).toEqual([
-      ["1978: 1 show", "/shows/1978?rec=1"],
-      ["1980: 0 shows", "/shows/1980?rec=1"],
-      ["1984: 0 shows", "/shows/1984?rec=1"],
-    ]);
+    expect(barLinks().map((one) => one.getAttribute("aria-label"))).toEqual(["1978: 1 show", "1980: 0 shows", "1984: 0 shows"]);
   });
 });
 

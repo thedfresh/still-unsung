@@ -114,13 +114,15 @@ describe("a year page's pill row (HSA-594)", () => {
     expect(push).toHaveBeenCalledWith("/shows?date=1978--1980&rec=1");
   });
 
-  it("opens the year chart over every listed show; the page's year is the chosen span", () => {
+  it("opens the year chart over every listed show; the page's year is the chosen span; a bar chooses its year as the pickers do", () => {
     const bar = page();
     fireEvent.click(within(bar).getByRole("button", { name: "Chart of shows per year" }));
-    const links = within(screen.getByRole("list", { name: "Shows per year" })).getAllByRole("link");
-    expect(links.map((one) => [one.getAttribute("aria-label"), one.getAttribute("href"), one.firstElementChild?.className.includes("bg-gold-darker")])).toEqual([
-      ["1978: 3 shows", "/shows/1978", true],
-      ["1980: 1 show", "/shows/1980", false],
+    const bars = within(screen.getByRole("list", { name: "Shows per year" })).getAllByRole("button");
+    expect(bars.map((one) => [one.getAttribute("aria-label"), one.firstElementChild?.className.includes("bg-gold-darker")])).toEqual([
+      ["1978: 3 shows", true],
+      ["1980: 1 show", false],
     ]);
+    fireEvent.click(bars[1]);
+    expect(push).toHaveBeenLastCalledWith(expect.stringMatching(/^\/shows\?date=1980/));
   });
 });

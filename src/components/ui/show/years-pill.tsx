@@ -1,9 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { Chevron } from "./pill";
-import { periodFilterHref, type BrowserFilter, type YearCount } from "@/lib/shows/show-filters";
-import { periodPath, yearPeriod } from "@/lib/shows/period";
+import type { YearCount } from "@/lib/shows/show-filters";
 import { showCountWords } from "@/lib/shows/show-list";
 
 // The Years pill of the pill row and its year chart (HSA-618). The years are a span: a single
@@ -73,11 +71,6 @@ export function YearsPill({ choices, from, to, set, label, chart, chartId, onCha
   );
 }
 
-/** The address a bar opens: its year's page, with the row's other filters. */
-export function yearPageHref(year: number, filter: BrowserFilter): string {
-  return periodFilterHref(periodPath(yearPeriod(year)), filter);
-}
-
 /** The years between two labels under the chart: five for Hunter's 59 years, more for a longer span, so labels never overlap. */
 export function yearLabelStep(years: number): number {
   return [5, 10, 25, 50, 100].find((step) => years / step <= 12) ?? 100;
@@ -85,11 +78,12 @@ export function yearLabelStep(years: number): number {
 
 /**
  * The year chart (HSA-618), under the whole row at full width: one bar per year of the span, a gap
- * for a year with no show. Bars in the chosen span are dark gold, the rest tan. Each bar links to
- * its year's page ("1978: 109 shows"). Year labels sit under their bars (`yearLabelStep`); a phone
+ * for a year with no show. Bars in the chosen span are dark gold, the rest tan. A bar is a button
+ * ("1978: 109 shows") that chooses its year as the span, as the pickers do (`onYear`): every click
+ * in the row filters. Year labels sit under their bars (`yearLabelStep`); a phone
  * shows every other one.
  */
-export function YearChart({ id, bars, from, to, filter }: { id: string; bars: readonly (YearCount & { hasShows: boolean })[]; from: number; to: number; filter: BrowserFilter }) {
+export function YearChart({ id, bars, from, to, onYear }: { id: string; bars: readonly (YearCount & { hasShows: boolean })[]; from: number; to: number; onYear: (year: number) => void }) {
   const most = Math.max(1, ...bars.map((bar) => bar.count));
   const step = yearLabelStep(bars.length);
   // A long span (test data) has no room for a gap between its bars.
@@ -109,9 +103,9 @@ export function YearChart({ id, bars, from, to, filter }: { id: string; bars: re
           const words = `${bar.year}: ${showCountWords(bar.count)}`;
           return (
             <li key={bar.year} className="flex h-full min-w-0 flex-1">
-              <Link href={yearPageHref(bar.year, filter)} aria-label={words} title={words} className="flex h-full w-full items-end hover:opacity-75 focus-visible:outline-2 focus-visible:outline-gold-darker">
+              <button type="button" onClick={() => onYear(bar.year)} aria-label={words} title={words} className="flex h-full w-full cursor-pointer items-end hover:opacity-75 focus-visible:outline-2 focus-visible:outline-gold-darker">
                 {fill}
-              </Link>
+              </button>
             </li>
           );
         })}
