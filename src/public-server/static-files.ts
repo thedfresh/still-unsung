@@ -70,9 +70,25 @@ export interface StaticFile {
 }
 
 /**
+ * The images the build resizes: the ones the pages draw with `next/image` and a `sizes` value,
+ * by their address in `public/`. The logo has a fixed size and no `sizes`, so it stays as it is.
+ */
+export const RESIZED_IMAGES = ["/images/title-wide.png", "/images/hunter-1980s.png"] as const;
+
+/** The widths of the copies of an image, in pixels. The image's own width is the last copy. A copy never grows the image. */
+export const IMAGE_WIDTHS = [400, 800, 1200] as const;
+
+/** One sized copy of an image: its address and its width in pixels. */
+export interface ImageCopy {
+  path: string;
+  width: number;
+}
+
+/**
  * What the build writes beside the bundle (`assets.json`): the stylesheet's address, the files of
  * each island kind's browser bundle (HSA-606; its own file first, then the shared files it imports,
- * HSA-619), the loading bar's script, and the files in `assets/`.
+ * HSA-619), the loading bar's script, the files in `assets/`, and the sized copies of each resized
+ * image (by the image's address, narrowest first).
  */
 export interface AssetManifest {
   stylesheet: string;
@@ -80,4 +96,15 @@ export interface AssetManifest {
   /** The address of the loading bar's script, on every page (HSA-619). Absent in tests that need no script. */
   loadingBar?: string;
   files: StaticFile[];
+  images: Record<string, ImageCopy[]>;
+}
+
+/** The widths to write for an image `width` pixels wide: each width in `IMAGE_WIDTHS` below it, then its own. */
+export function copyWidths(width: number): number[] {
+  return [...IMAGE_WIDTHS.filter((w) => w < width), width];
+}
+
+/** The `srcset` value of an image's copies, as `address width` pairs. */
+export function srcSetText(copies: readonly ImageCopy[]): string {
+  return copies.map((copy) => `${copy.path} ${copy.width}w`).join(", ");
 }

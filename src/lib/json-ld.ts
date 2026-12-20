@@ -5,7 +5,7 @@ import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { creditedNames, publicDate } from "@/lib/data/wording";
 import { showTitle } from "@/lib/data/labels";
 import { publicHref } from "@/lib/record-links";
-import { LICENSE_URL } from "@/lib/site-config";
+import { LICENSE_URL, SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
 
 /**
  * JSON for a `<script type="application/ld+json">` tag. It escapes `<` as `<`, so a value
@@ -158,6 +158,19 @@ export function personJsonLd(person: PublicPersonPage, url: string): Record<stri
     license: LICENSE_URL,
     dateModified: person.updatedAt.toISOString().slice(0, 10),
   };
+}
+
+/**
+ * The home page's `WebSite` and `Organization` (SEO rules, "Structured data", row "Site"): the
+ * site's name and address, and the logo. `sameAs` is left out: the code holds no outside profile
+ * of the site. No `SearchAction`: the SEO rules skip it. `origin` has no trailing slash.
+ */
+export function siteJsonLd(origin: string): Record<string, unknown>[] {
+  const url = `${origin}/`;
+  return [
+    { "@context": "https://schema.org", "@type": "WebSite", name: SITE_NAME, url },
+    { "@context": "https://schema.org", "@type": "Organization", name: SITE_NAME, url, logo: `${origin}${SITE_LOGO_PATH}` },
+  ];
 }
 
 /** A `BreadcrumbList`: each step a name and an absolute address. */

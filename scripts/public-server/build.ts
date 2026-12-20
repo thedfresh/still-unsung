@@ -7,6 +7,8 @@
 // - `assets/`: the stylesheet, compiled once from `src/app/globals.css` by Tailwind as the Next.js
 //   build compiles it, with the display font's `@font-face`; the font; the root layout's icons.
 //   The stylesheet and the font have a content hash in their names.
+//   Sized WebP copies of each image in `RESIZED_IMAGES` (HSA-616), with hashed names; the
+//   `next/image` stand-in lists them in `srcset`.
 //   `assets/islands/`: one browser bundle per island kind (HSA-606), with React, and the chunks
 //   they share; only a page with an island loads them. Every page also loads the loading bar's
 //   small script (HSA-619), from the same folder.
@@ -16,10 +18,11 @@ import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
+import sharp from "sharp";
 import { build, type LogLevel, type RollupLog } from "rolldown";
 import { ISLAND_KINDS } from "../../src/components/ui/island.ts";
 import { islandFiles } from "../../src/public-server/island-files.ts";
-import { APP_ICONS, DISPLAY_FONT, OWN_PREFIX, displayFontCss, type AssetManifest, type StaticFile } from "../../src/public-server/static-files.ts";
+import { APP_ICONS, DISPLAY_FONT, OWN_PREFIX, RESIZED_IMAGES, copyWidths, displayFontCss, type AssetManifest, type ImageCopy, type StaticFile } from "../../src/public-server/static-files.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const out = path.join(root, "build/public-server");
@@ -107,6 +110,25 @@ async function writeHashed(name: string, content: string | Buffer): Promise<Stat
   return { path: `${OWN_PREFIX}${file}`, file, hashed: true };
 }
 
+/** Write the sized WebP copies of each resized image to `assets/`: their files, and their addresses by image. */
+async function writeImageCopies(): Promise<{ images: Record<string, ImageCopy[]>; files: StaticFile[] }> {
+  const images: Record<string, ImageCopy[]> = {};
+  const files: StaticFile[] = [];
+  for (const address of RESIZED_IMAGES) {
+    const source = await readFile(path.join(root, "public", address));
+    const { width } = await sharp(source).metadata();
+    if (!width) throw new Error(`Cannot read the width of ${address}.`);
+    images[address] = [];
+    for (const target of copyWidths(width)) {
+      const content = await sharp(source).resize({ width: target, withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+      const file = await writeHashed(`${path.basename(address, path.extname(address))}-${target}.webp`, content);
+      files.push(file);
+      images[address].push({ path: file.path, width: target });
+    }
+  }
+  return { images, files };
+}
+
 /** Tailwind on `src/app/globals.css`, as `@tailwindcss/turbopack` runs it in the Next.js build: the same entry, the same scan of the repository, minified. */
 async function compileStylesheet(fontHref: string): Promise<string> {
   const from = path.join(root, "src/app/globals.css");
@@ -157,7 +179,8 @@ for (const icon of APP_ICONS) {
   icons.push({ path: `/${icon.file}`, file: icon.file, hashed: false });
 }
 const scripts = await bundleBrowser();
-const manifest: AssetManifest = { stylesheet: stylesheet.path, islands: scripts.islands, loadingBar: scripts.loadingBar, files: [stylesheet, font, ...icons, ...scripts.files] };
+const copies = await writeImageCopies();
+const manifest: AssetManifest = { stylesheet: stylesheet.path, islands: scripts.islands, loadingBar: scripts.loadingBar, files: [stylesheet, font, ...icons, ...scripts.files, ...copies.files], images: copies.images };
 await writeFile(path.join(out, "assets.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 await bundle();
 console.log(`Built build/public-server/: server.mjs, ${manifest.files.length} static files, ${Object.keys(scripts.islands).length} island bundles and the loading bar.`);

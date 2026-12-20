@@ -39,6 +39,7 @@ export const PLAIN_MANIFEST = {
   stylesheet: "/_public/styles.test.css",
   islands: Object.fromEntries(Object.entries(PLAIN_ISLANDS).map(([kind, file]) => [kind, [file, PLAIN_SHARED_CHUNK]])),
   loadingBar: PLAIN_LOADING_BAR,
+  images: {},
   files: [],
 };
 

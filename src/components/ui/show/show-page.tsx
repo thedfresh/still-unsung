@@ -16,7 +16,8 @@ import type { PublicShow } from "@/lib/data/public/show-types";
 import { sameEvent } from "@/lib/data/shows/same-event";
 import { showTitle } from "@/lib/data/labels";
 import { headingDate, publicDate, showSummary } from "@/lib/data/wording";
-import { breadcrumbJsonLd, jsonLdText, setlistJsonLd, showJsonLd } from "@/lib/json-ld";
+import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
+import { breadcrumbJsonLd, setlistJsonLd, showJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
@@ -57,7 +58,7 @@ function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string
     ...setlistJsonLd(show.sets, origin),
     breadcrumbJsonLd([...steps, { name: headingDate(show.date), url }]),
   ];
-  return blocks.map((block, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(block) }} />);
+  return <JsonLdBlocks blocks={blocks} />;
 }
 
 /**
