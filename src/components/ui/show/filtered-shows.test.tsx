@@ -5,6 +5,7 @@ import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { FilteredShows } from "./filtered-shows";
+import { yearLabelStep } from "./years-pill";
 
 let address = new URLSearchParams();
 vi.mock("next/navigation", () => ({ useSearchParams: () => address }));
@@ -41,6 +42,12 @@ const listed = () => [...document.querySelectorAll("[data-show-row]")].map((row)
 const count = () => screen.getByRole("status").textContent;
 /** Let the address catch up with the pills. */
 const settle = () => act(() => vi.runAllTimers());
+/** A button's accessible name: its label, else its words. */
+const nameOf = (button: HTMLElement) => button.getAttribute("aria-label") ?? button.textContent;
+/** A year picker's choices and its chosen year. */
+const picker = (label: string) => screen.getByLabelText(label) as HTMLSelectElement;
+const choices = (label: string) => [...picker(label).options].map((one) => one.textContent);
+const picked = (label: string) => picker(label).value;
 
 describe("the shows page's pill row (HSA-593)", () => {
   it("lists every show with no filter, grouped by year, with no Clear", () => {
@@ -48,29 +55,35 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(listed()).toEqual([1, 2, 3, 4]);
     expect(count()).toBe("4 shows");
     expect(screen.getByRole("link", { name: "Full setlists on the 1978 page →" }).getAttribute("href")).toBe("/shows/1978");
-    expect(within(bar).getAllByRole("button").map((one) => one.textContent)).toEqual(["Years▾", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Chart of shows per year", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
   });
 
-  it("picks years with the slider; the bars count under the other filters", () => {
+  it("picks a span with the two year pickers, at once; they list only years with shows, with counts (HSA-618)", () => {
     const bar = list();
-    fireEvent.click(within(bar).getByRole("button", { name: /^Years/ }));
-    const panel = screen.getByRole("dialog", { name: "Years" });
-    expect(within(bar).getByRole("button", { name: /^Years/ }).getAttribute("aria-expanded")).toBe("true");
-    expect(within(panel).getAllByRole("listitem")).toHaveLength(7);
-    fireEvent.change(within(panel).getByLabelText("To year"), { target: { value: "1978" } });
+    const years = within(bar).getByRole("group", { name: "Years" });
+    expect(years.className).toContain("border-tan");
+    expect(choices("From year")).toEqual(["1978 (2)", "1980 (1)", "1984 (1)"]);
+    expect(picked("From year")).toBe("1978");
+    expect(picked("To year")).toBe("1984");
+    fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1978" } });
     expect(listed()).toEqual([1, 2]);
     expect(count()).toBe("2 of 4 shows");
-    expect(within(bar).getByRole("button", { name: /^1978/ })).toBeTruthy();
+    expect(years.className).toContain("border-gold-darker");
     settle();
     expect(window.location.search).toBe("?date=1978--1978");
-    // The handles do not cross: From stops at To.
-    fireEvent.change(within(panel).getByLabelText("From year"), { target: { value: "1982" } });
-    expect(listed()).toEqual([1, 2]);
-    // Has a recording narrows the list and the year's bar.
+    // From never passes To: a later From takes To with it.
+    fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1984" } });
+    expect([picked("From year"), picked("To year")]).toEqual(["1984", "1984"]);
+    expect(listed()).toEqual([4]);
+    // Has a recording narrows the list and the years' counts.
     fireEvent.click(within(bar).getByRole("button", { name: "Has a recording" }));
     expect(within(bar).getByRole("button", { name: "Has a recording" }).getAttribute("aria-pressed")).toBe("true");
+    expect(listed()).toEqual([]);
+    expect(choices("To year")).toEqual(["1978 (1)", "1980 (0)", "1984 (0)"]);
+    // The whole span is no filter.
+    fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1978" } });
+    expect(years.className).toContain("border-tan");
     expect(listed()).toEqual([1]);
-    expect(within(panel).getByText("1978: 1 show")).toBeTruthy();
   });
 
   it("ticks bands and kinds in their panels; none ticked means all", () => {
@@ -94,10 +107,12 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(within(bar).getByRole("button", { name: /^2 kinds/ })).toBeTruthy();
     settle();
     expect(window.location.search).toBe("?band=robert-hunter&band=comfort&kind=interviews&kind=spoken");
-    // Clear takes every filter off.
-    fireEvent.click(within(bar).getByRole("button", { name: "Clear" }));
+    // One link takes every filter off, in place.
+    const clear = within(bar).getByRole("link", { name: "Clear filters" });
+    expect(clear.getAttribute("href")).toBe("/shows");
+    fireEvent.click(clear);
     expect(listed()).toEqual([1, 2, 3, 4]);
-    expect(within(bar).queryByRole("button", { name: "Clear" })).toBeNull();
+    expect(within(bar).queryByRole("link", { name: "Clear filters" })).toBeNull();
   });
 
   it("closes a panel on Done, on Escape, on a click outside and on its pill, and gives the focus back to the pill", () => {
@@ -124,7 +139,7 @@ describe("the shows page's pill row (HSA-593)", () => {
     const bar = list({ place: "Testville", kind: ["spoken"] }, "place=Testville&spoken=only");
     expect(listed()).toEqual([4]);
     expect(within(bar).getByRole("link", { name: "Remove Place: Testville" }).getAttribute("href")).toBe("/shows?kind=spoken");
-    expect(within(bar).getByRole("link", { name: "Clear" }).getAttribute("href")).toBe("/shows");
+    expect(within(bar).getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("/shows");
   });
 
   it("keeps its own address changes, however late the router reports them, and follows a link to another address", () => {
@@ -156,59 +171,52 @@ describe("the shows page's pill row (HSA-593)", () => {
   });
 });
 
-/** The Years panel's track, 620 px wide: with the 10 px handle insets, 100 px a year from 1978 to 1984. */
-function yearsTrack(bar: HTMLElement) {
-  fireEvent.click(within(bar).getByRole("button", { name: /^Years/ }));
-  const panel = screen.getByRole("dialog", { name: "Years" });
-  const track = panel.querySelector("[data-year-track]") as HTMLElement;
-  track.getBoundingClientRect = () => ({ left: 0, top: 0, right: 620, bottom: 24, width: 620, height: 24, x: 0, y: 0, toJSON: () => ({}) });
-  const x = (year: number) => 10 + (year - 1978) * 100;
-  return {
-    panel,
-    down: (year: number) => fireEvent.pointerDown(track, { clientX: x(year), pointerId: 1 }),
-    drag: (year: number) => fireEvent.pointerMove(track, { clientX: x(year), pointerId: 1 }),
-    up: () => fireEvent.pointerUp(track, { pointerId: 1 }),
-  };
-}
+/** The year chart's switch, and the chart's bar links. */
+const chartButton = (bar: HTMLElement) => within(bar).getByRole("button", { name: "Chart of shows per year" });
+const barLinks = () => within(screen.getByRole("list", { name: "Shows per year" })).getAllByRole("link");
 
-describe("the Years panel's bars and slider (HSA-598)", () => {
-  it("shows each year's count above its bar, with no click or hover", () => {
+describe("the year chart (HSA-618)", () => {
+  it("is off when the page opens; the chart button switches it on and off", () => {
     const bar = list();
-    const { panel } = yearsTrack(bar);
-    expect([...panel.querySelectorAll("[data-bar-count]")].map((one) => one.textContent)).toEqual(["2", "1", "1"]);
+    expect(chartButton(bar).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("list", { name: "Shows per year" })).toBeNull();
+    fireEvent.click(chartButton(bar));
+    expect(chartButton(bar).getAttribute("aria-pressed")).toBe("true");
+    const chart = screen.getByRole("list", { name: "Shows per year" });
+    expect(chartButton(bar).getAttribute("aria-controls")).toBe(chart.parentElement?.id);
+    fireEvent.click(chartButton(bar));
+    expect(screen.queryByRole("list", { name: "Shows per year" })).toBeNull();
   });
 
-  it("moves the handle nearer the pointer", () => {
+  it("draws a bar per year of the span, a gap for a year with no show; each bar links to its year page", () => {
     const bar = list();
-    const track = yearsTrack(bar);
-    track.down(1983);
-    track.up();
-    expect(within(bar).getByRole("button", { name: /^1978–1983/ })).toBeTruthy();
-    track.down(1979);
-    track.drag(1980);
-    track.up();
-    expect(within(bar).getByRole("button", { name: /^1980–1983/ })).toBeTruthy();
-    expect(listed()).toEqual([3]);
+    fireEvent.click(chartButton(bar));
+    expect(screen.getByRole("list", { name: "Shows per year" }).querySelectorAll("li")).toHaveLength(7);
+    expect(barLinks().map((one) => [one.getAttribute("aria-label"), one.getAttribute("href")])).toEqual([
+      ["1978: 2 shows", "/shows/1978"],
+      ["1980: 1 show", "/shows/1980"],
+      ["1984: 1 show", "/shows/1984"],
+    ]);
+    // No count drawn on the bars.
+    expect(screen.getByRole("list", { name: "Shows per year" }).textContent).toBe("");
   });
 
-  it("does not stick where the handles meet: a drag left widens From, a drag right widens To", () => {
+  it("spaces the year labels so they never overlap: every five years for Hunter's span, more for a longer one", () => {
+    expect([yearLabelStep(7), yearLabelStep(59), yearLabelStep(61), yearLabelStep(330)]).toEqual([5, 5, 10, 50]);
+  });
+
+  it("colours the chosen span dark gold, the rest tan; the bars count and link under the other filters", () => {
     const bar = list();
-    const track = yearsTrack(bar);
-    fireEvent.change(within(track.panel).getByLabelText("To year"), { target: { value: "1980" } });
-    fireEvent.change(within(track.panel).getByLabelText("From year"), { target: { value: "1980" } });
-    expect(listed()).toEqual([3]);
-    // Both handles on 1980: the first move decides which one goes.
-    track.down(1980);
-    track.drag(1978);
-    track.up();
-    expect(within(bar).getByRole("button", { name: /^1978–1980/ })).toBeTruthy();
-    expect(listed()).toEqual([1, 2, 3]);
-    fireEvent.change(within(track.panel).getByLabelText("From year"), { target: { value: "1980" } });
-    track.down(1980);
-    track.drag(1984);
-    track.up();
-    expect(within(bar).getByRole("button", { name: /^1980–1984/ })).toBeTruthy();
-    expect(listed()).toEqual([3, 4]);
+    fireEvent.click(chartButton(bar));
+    fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1980" } });
+    const fills = () => barLinks().map((one) => (one.firstElementChild?.className.includes("bg-gold-darker") ? "gold" : "tan"));
+    expect(fills()).toEqual(["tan", "gold", "gold"]);
+    fireEvent.click(within(bar).getByRole("button", { name: "Has a recording" }));
+    expect(barLinks().map((one) => [one.getAttribute("aria-label"), one.getAttribute("href")])).toEqual([
+      ["1978: 1 show", "/shows/1978?rec=1"],
+      ["1980: 0 shows", "/shows/1980?rec=1"],
+      ["1984: 0 shows", "/shows/1984?rec=1"],
+    ]);
   });
 });
 
@@ -257,14 +265,5 @@ describe("the pill row on a phone (HSA-598)", () => {
     fireEvent.click(document.querySelector("[data-sheet-shade]") as HTMLElement);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(pill);
-  });
-
-  it("holds the bars and the slider in the Years sheet", () => {
-    const bar = list();
-    fireEvent.click(within(bar).getByRole("button", { name: /^Years/ }));
-    const sheet = screen.getByRole("dialog", { name: "Years" });
-    expect(within(sheet).getByRole("list", { name: "Shows per year" })).toBeTruthy();
-    expect(within(sheet).getByLabelText("From year")).toBeTruthy();
-    expect(within(sheet).getByRole("button", { name: "Show 4 shows" })).toBeTruthy();
   });
 });

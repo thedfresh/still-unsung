@@ -113,22 +113,21 @@ describe("the pill row island", () => {
     expect(screen.getByRole("status").textContent).toBe("2 of 3 shows");
     fireEvent.click(within(bar()).getByRole("button", { name: "Has a recording" }));
     expect(screen.getByRole("status").textContent).toBe("1 of 3 shows");
-    expect(hiddenRules()).toBe('[data-show-card="2"],[data-show-card="3"]{display:none}');
+    // The cards follow a frame later (HSA-618).
     act(() => vi.runAllTimers());
+    expect(hiddenRules()).toBe('[data-show-card="2"],[data-show-card="3"]{display:none}');
     expect(window.location.pathname + window.location.search).toBe("/shows/1978?rec=1&setlist=1");
     expect(within(bar()).getByRole("link", { name: "Before: 1975" }).getAttribute("href")).toBe("/shows/1975?rec=1&setlist=1");
-    fireEvent.click(within(bar()).getByRole("button", { name: "Clear" }));
+    fireEvent.click(within(bar()).getByRole("link", { name: "Clear filters" }));
     expect(screen.getByRole("status").textContent).toBe("3 shows");
+    act(() => vi.runAllTimers());
     expect(document.querySelector("style")).toBeNull();
   });
 
   it("goes to the shows page for a span of years", async () => {
     await serverPage("/shows/1978");
     await act(async () => void hydrateIslands("filtered-period", FilteredPeriod));
-    fireEvent.click(within(bar()).getByRole("button", { name: /^1978/ }));
-    const panel = screen.getByRole("dialog", { name: "Years" });
-    fireEvent.change(within(panel).getByLabelText("To year"), { target: { value: "1980" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Show 1978–1980" }));
+    fireEvent.change(within(bar()).getByLabelText("To year"), { target: { value: "1980" } });
     expect(pageLoads.assign).toHaveBeenCalledWith("/shows?date=1978--1980");
   });
 });

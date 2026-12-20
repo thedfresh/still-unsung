@@ -6,18 +6,18 @@ export function filterBar(page: Page): Locator {
   return page.getByRole("search", { name: "Find shows" });
 }
 
-/** A pill's panel: "Years", "Band" or "Kind of show". */
-export function pillPanel(page: Page, name: "Years" | "Band" | "Kind of show"): Locator {
+/** A pill's panel: "Band" or "Kind of show". The Years pill has none (HSA-618). */
+export function pillPanel(page: Page, name: "Band" | "Kind of show"): Locator {
   return page.getByRole("dialog", { name });
 }
 
-const PILL_KEYS = { Years: "years", Band: "bands", "Kind of show": "kinds" } as const;
+const PILL_KEYS = { Band: "bands", "Kind of show": "kinds" } as const;
 
 /**
  * Open a pill's panel. A pill's words change with its value, so the pill is found by its mark. The
  * first click can land before the page's script runs: click again until the panel opens.
  */
-export async function openPill(page: Page, name: "Years" | "Band" | "Kind of show"): Promise<Locator> {
+export async function openPill(page: Page, name: "Band" | "Kind of show"): Promise<Locator> {
   const panel = pillPanel(page, name);
   await expect(async () => {
     if (!(await panel.isVisible())) await filterBar(page).locator(`[data-pill="${PILL_KEYS[name]}"]`).click();

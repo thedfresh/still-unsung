@@ -165,14 +165,39 @@ export function yearCounts(shows: readonly ShowFlags[], filter: BrowserFilter): 
   return [...counts].sort(([a], [b]) => a - b).map(([year, count]) => ({ year, count }));
 }
 
+/** One year of the Years pill: its count of shows under every filter but the years. */
+export interface YearCount {
+  year: number;
+  count: number;
+}
+
 /**
- * The Years panel's bars (HSA-593): every year of the span, earliest first, each with its count
- * under every filter but the years. A year with no show that passes keeps its place at 0, so the
- * bars stay put under the slider while the other filters change.
+ * The year chart's bars (HSA-593, HSA-618): every year of the span, earliest first, each with its
+ * count under every filter but the years. A year with no show that passes keeps its place at 0, so
+ * the bars stay put while the other filters change. `hasShows` is false for a year with no show at
+ * all: the chart draws a gap there, with no link.
  */
-export function yearBars(shows: readonly ShowFlags[], filter: BrowserFilter, span: YearSpan): { year: number; count: number }[] {
+export function yearBars(shows: readonly ShowFlags[], filter: BrowserFilter, span: YearSpan): (YearCount & { hasShows: boolean })[] {
   const counts = new Map(yearCounts(shows, filter).map((one) => [one.year, one.count]));
-  return Array.from({ length: span.last - span.first + 1 }, (_, i) => span.first + i).map((year) => ({ year, count: counts.get(year) ?? 0 }));
+  const years = new Set(shows.map((show) => show.year));
+  return Array.from({ length: span.last - span.first + 1 }, (_, i) => span.first + i).map((year) => ({ year, count: counts.get(year) ?? 0, hasShows: years.has(year) }));
+}
+
+/**
+ * The choices of the Years pill's two pickers (HSA-618): only the years that have a show, earliest
+ * first, each with its count under every filter but the years. `keep` adds years the pickers must
+ * hold, such as the ends of a span an old address chose; they count 0 when no show is in them.
+ */
+export function yearChoices(shows: readonly ShowFlags[], filter: BrowserFilter, keep: readonly number[] = []): YearCount[] {
+  const counts = new Map(yearCounts(shows, filter).map((one) => [one.year, one.count]));
+  const years = new Set(keep);
+  for (const show of shows) if (show.year !== null) years.add(show.year);
+  return [...years].sort((a, b) => a - b).map((year) => ({ year, count: counts.get(year) ?? 0 }));
+}
+
+/** A picker's words for a year (HSA-618): "1977 (34)". */
+export function yearChoiceWords(choice: YearCount): string {
+  return `${choice.year} (${choice.count})`;
 }
 
 /** The six band groups, each with its count under every filter but the band choice. */

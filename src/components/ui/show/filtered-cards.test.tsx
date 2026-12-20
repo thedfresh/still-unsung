@@ -48,18 +48,19 @@ afterEach(() => {
 });
 
 /** The selectors the row's style hides. */
-const hidden = () => (document.querySelector("style")?.textContent ?? "").replace("{display:none}", "").split(",").filter(Boolean);
-/** The shows whose cards still show, in the page's order. */
-const showing = () => SHOWS.map((one) => one.id).filter((id) => !hidden().includes(`[data-show-card="${id}"]`));
+const hidden = () => (document.querySelector("style:not([data-fading])")?.textContent ?? "").replace("{display:none}", "").split(",").filter(Boolean);
+/** The shows whose cards still show, in the page's order, once the browser has drawn the last change (HSA-618). */
+const showing = () => (later(), drawnShows());
+const drawnShows = () => SHOWS.map((one) => one.id).filter((id) => !hidden().includes(`[data-show-card="${id}"]`));
 const hiddenYears = () => hidden().flatMap((rule) => /data-card-group="([^"]+)"/.exec(rule)?.[1] ?? []);
-const status = () => screen.getByRole("status").textContent;
 const later = () => act(() => vi.runAllTimers());
+const status = () => screen.getByRole("status").textContent;
 const address = () => window.location.pathname + window.location.search;
 
 describe("the plain shows page's pill row (HSA-608)", () => {
   it("shows every card with no filter, and draws no style", () => {
     const bar = open();
-    expect(within(bar).getAllByRole("button").map((one) => one.textContent)).toEqual(["Years▾", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
     expect(status()).toBe("5 shows");
     expect(document.querySelector("style")).toBeNull();
   });
@@ -75,9 +76,9 @@ describe("the plain shows page's pill row (HSA-608)", () => {
     expect(hiddenYears()).toEqual(["null", "1980"]);
     later();
     expect(address()).toBe("/shows?rec=1&setlist=1");
-    fireEvent.click(within(bar).getByRole("button", { name: "Clear" }));
-    expect(document.querySelector("style")).toBeNull();
+    fireEvent.click(within(bar).getByRole("link", { name: "Clear filters" }));
     later();
+    expect(document.querySelector("style")).toBeNull();
     expect(address()).toBe("/shows");
   });
 
@@ -97,14 +98,28 @@ describe("the plain shows page's pill row (HSA-608)", () => {
 
   it("filters a span of years in place, with no move to another page", () => {
     const bar = open();
-    fireEvent.click(within(bar).getByRole("button", { name: /^Years/ }));
-    fireEvent.change(within(screen.getByRole("dialog", { name: "Years" })).getByLabelText("To year"), { target: { value: "1980" } });
+    fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1980" } });
     // A show with no year is outside every span.
     expect(showing()).toEqual([1, 2, 3]);
     expect(hiddenYears()).toEqual(["null", "1984"]);
-    expect(within(bar).getByRole("button", { name: /^1978–1980/ })).toBeTruthy();
+    expect((within(bar).getByLabelText("To year") as HTMLSelectElement).value).toBe("1980");
     later();
     expect(address()).toBe("/shows?date=1978--1980");
+  });
+
+  it("updates the count at once; the cards follow a frame later, the list fading meanwhile (HSA-618)", () => {
+    const bar = open();
+    fireEvent.click(within(bar).getByRole("button", { name: "Has a setlist" }));
+    expect(status()).toBe("3 of 5 shows");
+    expect(drawnShows()).toEqual([5, 1, 2, 3, 4]);
+    const fading = document.querySelector("style[data-fading]")?.textContent ?? "";
+    expect(fading).toContain("[data-card-list]{opacity:.5");
+    // The fade waits 100 ms, so a fast redraw does not flicker.
+    expect(fading).toContain(".1s}");
+    act(() => vi.advanceTimersToNextFrame());
+    act(() => vi.advanceTimersByTime(1));
+    expect(drawnShows()).toEqual([5, 1, 4]);
+    expect(document.querySelector("style[data-fading]")).toBeNull();
   });
 
   it("starts from the address on a reload, as the server drew it", () => {
