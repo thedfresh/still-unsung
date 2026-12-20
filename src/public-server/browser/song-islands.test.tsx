@@ -6,7 +6,7 @@ import type { IslandKind } from "@/components/ui/island";
 import { InstantTable, type InstantTableProps } from "@/components/ui/list/instant-table";
 import { PerformanceTable } from "@/components/ui/song/performance-table";
 import type { PublicPerformance, PublicShowLabel } from "@/lib/data/public/work-types";
-import { hydrateIslands } from "@/public-server/browser/hydrate";
+import { startIsland as start } from "@/public-server/browser/island-test-page";
 import { pageLoads } from "@/public-server/browser/page-address";
 import { inRequest } from "@/public-server/request-context";
 import { island } from "@/public-server/stubs/island";
@@ -47,15 +47,6 @@ async function serverPage<P extends object>(kind: IslandKind, Component: Compone
     { [kind]: `/_public/islands/${kind}.abc.js` },
   );
   document.body.innerHTML = `<main>${html}</main>`;
-}
-
-/** Hydrate the islands of a kind, and fail on any hydration error. */
-async function start<P extends object>(kind: IslandKind, Component: ComponentType<P>): Promise<void> {
-  const errors = vi.spyOn(console, "error");
-  let started = 0;
-  await act(async () => void (started = hydrateIslands(kind, Component)));
-  expect(started).toBe(1);
-  expect(errors).not.toHaveBeenCalled();
 }
 
 /** The text of each shown body row's first cell, top to bottom. */

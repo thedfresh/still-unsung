@@ -2,8 +2,12 @@ import { packFlags } from "@/lib/shows/show-filters";
 import Link from "next/link";
 import type { Found } from "@/lib/data/search";
 import { KIND_WORDS } from "@/lib/data/search";
+import { island } from "@/components/ui/island";
 import { FoundShows } from "@/components/ui/show/found-shows";
 import { LINK } from "@/components/ui/styles";
+
+/** The found shows and their pill row: an island on the plain public server (HSA-613), so the pills filter the rows in place. */
+const ShowsFound = island("found-shows", FoundShows);
 
 /** The results of a search: the date page, the records by kind and the shows of each event. Every list is plain links. */
 export function SearchResults({ text, found }: { text: string; found: Found }) {
@@ -30,7 +34,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           {found.shows.length === 0 ? (
             <p className="text-body">The archive lists no show for {found.date.words}.</p>
           ) : (
-            <FoundShows rows={found.listing.rows} packed={packFlags(found.listing.flags)} span={found.listing.span} />
+            <ShowsFound rows={found.listing.rows} packed={packFlags(found.listing.flags)} span={found.listing.span} />
           )}
         </section>
       )}
@@ -55,7 +59,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           <h2 id={`results-event-${event.id}`} className="text-lead font-semibold text-ink">
             Event: {event.label}
           </h2>
-          <FoundShows rows={event.listing.rows} packed={packFlags(event.listing.flags)} span={event.listing.span} />
+          <ShowsFound rows={event.listing.rows} packed={packFlags(event.listing.flags)} span={event.listing.span} />
         </section>
       ))}
     </div>

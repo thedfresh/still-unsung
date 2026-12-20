@@ -1,7 +1,9 @@
-import { cleanup } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, cleanup } from "@testing-library/react";
+import type { ComponentType, ReactNode } from "react";
 import { prerenderToNodeStream } from "react-dom/static";
-import { afterEach, beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
+import type { IslandKind } from "@/components/ui/island";
+import { hydrateIslands } from "@/public-server/browser/hydrate";
 import { pageLoads } from "@/public-server/browser/page-address";
 import { inRequest } from "@/public-server/request-context";
 
@@ -36,6 +38,15 @@ export async function prerender(node: ReactNode): Promise<string> {
   let text = "";
   for await (const chunk of prelude) text += chunk;
   return text;
+}
+
+/** Hydrate the one island of a kind on the page, and fail on any hydration error. */
+export async function startIsland<P extends object>(kind: IslandKind, Component: ComponentType<P>): Promise<void> {
+  const errors = vi.spyOn(console, "error");
+  let started = 0;
+  await act(async () => void (started = hydrateIslands(kind, Component)));
+  expect(started).toBe(1);
+  expect(errors).not.toHaveBeenCalled();
 }
 
 /** An invented, confirmed show date in 1980, on the first of `month`. */
