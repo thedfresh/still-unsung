@@ -184,7 +184,7 @@ describe("the person pages: the lineup rules (item 84)", () => {
     expect(jane.shows.rows[0]?.band?.name).toBe(fixture.names.bandA);
   });
 
-  it("puts a guest's instruments and the one song the guest sang on that show's row, and a member's song on the member's row", async () => {
+  it("puts a guest's instruments on that show's row, and the songs sung in the page's own list, not on the rows", async () => {
     // Gus, a possible guest on flute at 1978-05, sang one of its three songs and played on the other two.
     const gus = await personPage(fixture.slugs.gus);
     expect(gus.shows.rows).toHaveLength(1);
@@ -194,12 +194,15 @@ describe("the person pages: the lineup rules (item 84)", () => {
       band: { name: fixture.names.bandA },
       certainty: "POSSIBLE",
       instruments: [`flute ${fixture.tag}`],
-      sang: [{ title: fixture.names.duet }],
     });
+    // No setlists on the person page (HSA-615): the rows carry no songs.
+    expect(gus.shows.rows.every((row) => !("sang" in row))).toBe(true);
+    expect(gus.sang.map((work) => [work.title, work.shows])).toEqual([[fixture.names.duet, 1]]);
     expect(gus).toMatchObject({ totalShows: 1, asGuest: 1, asMember: 0, bandCount: 1 });
-    // Jane sang at the first show only; her row at Gus's show lists no song of his.
+    // Jane sang at the first show only: one song, one show.
     const jane = await personPage(fixture.slugs.jane);
-    expect(jane.shows.rows.map((row) => row.sang.map((song) => song.title))).toEqual([[fixture.names.song], []]);
+    expect(jane.shows.rows).toHaveLength(2);
+    expect(jane.sang.map((work) => [work.title, work.shows])).toEqual([[fixture.names.song, 1]]);
     expect(jane.bandCount).toBe(1);
   });
 
