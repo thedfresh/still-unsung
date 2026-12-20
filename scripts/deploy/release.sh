@@ -19,6 +19,13 @@
 # UPSTREAM_FILE (an nginx file this script owns) and UPSTREAM_NAME (the upstream it defines).
 # Optional: KEEP (releases to keep, default 3) and LOCK_FILE (shared with other heavy jobs).
 #
+# The plain public server (HSA-621): a release that holds build/public-server/server.mjs also
+# starts it, on its Next.js port plus PUBLIC_OFFSET (default 10: 3012 beside 3002), pointing at
+# that Next.js. UPSTREAM_FILE then defines a second upstream, "<UPSTREAM_NAME>_public", which
+# nginx uses for the public pages. Both upstreams change in one reload, so a visitor never gets
+# one release's HTML with the other's scripts. For a release without the plain server (older
+# ones, after a rollback) the public upstream is that release's Next.js, which also serves them.
+#
 # How a switch works: the new release starts on the port that is not live. It must answer the
 # health check. Then nginx points at the new port (a graceful reload: open requests finish on the
 # old port), and the old release stops. A release that fails the health check never gets traffic.
@@ -32,6 +39,7 @@ ACTION="${2:?usage: release.sh <root> deploy <id> | rollback | status}"
 . "$ROOT/deploy.conf"
 : "${NAME:?}" "${PORT_A:?}" "${PORT_B:?}" "${UPSTREAM_FILE:?}" "${UPSTREAM_NAME:?}"
 KEEP="${KEEP:-3}"
+PUBLIC_OFFSET="${PUBLIC_OFFSET:-10}"
 LOCK_FILE="${LOCK_FILE:-$ROOT/state/lock}"
 RELEASES="$ROOT/releases"
 STATE="$ROOT/state"
@@ -43,21 +51,35 @@ read_state() { # read_state live|previous  ->  sets ID and PORT (empty when ther
 }
 other_port() { if [ "$1" = "$PORT_A" ]; then echo "$PORT_B"; else echo "$PORT_A"; fi; }
 valid_id() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]]; }
+public_port() { echo $(( $1 + PUBLIC_OFFSET )); }
+has_public() { [ -f "$RELEASES/$1/build/public-server/server.mjs" ]; } # has_public <id>
 
 # Every pm2 call closes the lock (9>&-): a PM2 daemon started here must not inherit it.
-stop_port() { pm2 delete "$NAME-$1" >/dev/null 2>&1 9>&- || true; }
+stop_port() { # stop_port <port>: the Next.js process and its plain public server
+  pm2 delete "$NAME-$1" >/dev/null 2>&1 9>&- || true
+  pm2 delete "$NAME-public-$1" >/dev/null 2>&1 9>&- || true
+}
 
 start_release() { # start_release <id> <port>
   stop_port "$2"
   NODE_ENV=production pm2 start node_modules/next/dist/bin/next --name "$NAME-$2" --cwd "$RELEASES/$1" \
     --max-memory-restart 700M -- start -H 127.0.0.1 -p "$2" >/dev/null 9>&-
+  if has_public "$1"; then
+    # Values set here win over the shared settings file (node --env-file never overrides them).
+    PORT="$(public_port "$2")" HOST=127.0.0.1 PUBLIC_SERVER_NEXT_URL="http://127.0.0.1:$2" NODE_ENV=production \
+      pm2 start build/public-server/server.mjs --name "$NAME-public-$2" --cwd "$RELEASES/$1" \
+      --node-args="--env-file=$ROOT/env" --max-memory-restart 500M >/dev/null 9>&-
+  fi
 }
 
-healthy() { # healthy <port>: the health check and the home page both answer within 60 seconds
-  local n
+healthy() { # healthy <id> <port>: the health checks and the home page answer within 60 seconds
+  local n public=""
+  if has_public "$1"; then public="$(public_port "$2")"; fi
   for n in $(seq 1 30); do
-    if curl -fs -m 5 "http://127.0.0.1:$1/api/health" | grep -q '"status":"ok"' \
-      && curl -fs -m 10 -o /dev/null "http://127.0.0.1:$1/"; then
+    if grep -q '"status":"ok"' <<< "$(curl -fs -m 5 "http://127.0.0.1:$2/api/health")" \
+      && curl -fs -m 10 -o /dev/null "http://127.0.0.1:$2/" \
+      && { [ -z "$public" ] || { grep -q '"status":"ok"' <<< "$(curl -fs -m 5 "http://127.0.0.1:$public/_public/health")" \
+        && curl -fs -m 10 -o /dev/null "http://127.0.0.1:$public/"; }; }; then
       return 0
     fi
     sleep 2
@@ -65,10 +87,12 @@ healthy() { # healthy <port>: the health check and the home page both answer wit
   return 1
 }
 
-point_nginx() { # point_nginx <port>: on a bad config, put the old file back and fail
-  local backup=""
+point_nginx() { # point_nginx <id> <port>: on a bad config, put the old file back and fail
+  local backup="" public="$2"
+  if has_public "$1"; then public="$(public_port "$2")"; fi
   if [ -f "$UPSTREAM_FILE" ]; then backup="$(sudo cat "$UPSTREAM_FILE")"; fi
-  echo "upstream $UPSTREAM_NAME { server 127.0.0.1:$1; }" | sudo tee "$UPSTREAM_FILE" >/dev/null
+  printf 'upstream %s { server 127.0.0.1:%s; }\nupstream %s_public { server 127.0.0.1:%s; }\n' \
+    "$UPSTREAM_NAME" "$2" "$UPSTREAM_NAME" "$public" | sudo tee "$UPSTREAM_FILE" >/dev/null
   if ! sudo nginx -t >/dev/null 2>&1; then
     if [ -n "$backup" ]; then echo "$backup" | sudo tee "$UPSTREAM_FILE" >/dev/null; fi
     echo "error: nginx refused the new config; nothing switched"
@@ -78,7 +102,8 @@ point_nginx() { # point_nginx <port>: on a bad config, put the old file back and
 }
 
 switch_to() { # switch_to <id> <port> <old-id> <old-port>
-  point_nginx "$2"
+  # nginx refused: the new processes stop, and the old release stays live.
+  if ! point_nginx "$1" "$2"; then stop_port "$2"; exit 1; fi
   if [ -n "$3" ]; then echo "$3 $4" > "$STATE/previous"; fi
   echo "$1 $2" > "$STATE/live"
   if [ -n "$4" ]; then
@@ -139,7 +164,7 @@ case "$ACTION" in
     NEW_PORT="$PORT_A"
     if [ -n "$OLD_PORT" ]; then NEW_PORT="$(other_port "$OLD_PORT")"; fi
     start_release "$NEW" "$NEW_PORT"
-    if ! healthy "$NEW_PORT"; then
+    if ! healthy "$NEW" "$NEW_PORT"; then
       stop_port "$NEW_PORT"
       cd "$ROOT" && rm -rf "${RELEASES:?}/${NEW:?}"
       echo "error: release $NEW failed its health check; ${OLD:-nothing} stays live"
@@ -160,7 +185,7 @@ case "$ACTION" in
     [ -n "$BACK" ] && [ -d "$RELEASES/$BACK" ] || { echo "error: no previous release to go back to"; exit 1; }
     BACK_PORT="$(other_port "$OLD_PORT")"
     start_release "$BACK" "$BACK_PORT"
-    if ! healthy "$BACK_PORT"; then
+    if ! healthy "$BACK" "$BACK_PORT"; then
       stop_port "$BACK_PORT"
       echo "error: release $BACK failed its health check; $OLD stays live"
       exit 1
