@@ -82,6 +82,14 @@ function yearsView(scope: PillScope, span: YearSpan, filter: BrowserFilter): { s
  * HSA-594) between its ‹ and ›. A period page lists only its period, so there a new span is not a
  * filter: it goes to `/shows` with that span and the other filters (`period.onYears`).
  */
+/**
+ * Choose a span of years, from the pickers or a bar of the chart (one behaviour for both): on the
+ * shows page a filter in place, on a period page a page load to `/shows` with that span.
+ */
+function chooseYears(scope: PillScope, span: YearSpan, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void) {
+  return (low: number, high: number) => (scope.period ? scope.period.onYears(yearsChosen(low, high, span)) : onFilter({ ...filter, years: yearsChosen(low, high, span) }));
+}
+
 function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter }: { scope: PillScope; span: YearSpan; filter: BrowserFilter; chart: boolean; chartId: string; onChart: () => void; onFilter: (next: BrowserFilter) => void }) {
   const { period } = scope;
   const { shows, from, to } = yearsView(scope, span, filter);
@@ -95,7 +103,7 @@ function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter }: { 
       chart={chart}
       chartId={chartId}
       onChart={onChart}
-      onYears={(low, high) => (period ? period.onYears(yearsChosen(low, high, span)) : onFilter({ ...filter, years: yearsChosen(low, high, span) }))}
+      onYears={chooseYears(scope, span, filter, onFilter)}
     />
   );
   return period ? <PeriodPill period={period}>{pill}</PeriodPill> : pill;
@@ -223,7 +231,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
           {shown === 0 ? "No show matches." : shownOfWords(shown, scope.flags.length)}
         </p>
       </div>
-      {chart && chartView && <YearChart id={chartId} bars={yearBars(chartView.shows, filter, chartView.span)} from={chartView.from} to={chartView.to} filter={filter} />}
+      {chart && chartView && <YearChart id={chartId} bars={yearBars(chartView.shows, filter, chartView.span)} from={chartView.from} to={chartView.to} onYear={(year) => chooseYears(scope, chartView.span, filter, onFilter)(year, year)} />}
       {open && phone &&<div aria-hidden="true" data-sheet-shade onClick={() => close(true)} className="fixed inset-0 z-40 bg-ink/30" />}
       {open && (
         <div ref={panelRef} className={phone ? SHEET : PANEL}>

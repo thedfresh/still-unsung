@@ -74,7 +74,7 @@ async function showKindSets(db: PrismaClient): Promise<{ studio: Set<number>; in
 }
 
 /** The IDs of the shows with at least one public recording. One query. */
-async function showsWithRecording(db: PrismaClient): Promise<Set<number>> {
+export async function showsWithRecording(db: PrismaClient): Promise<Set<number>> {
   const rows = await db.recording.findMany({ where: visibleWhere("recording"), distinct: ["showId"], select: { showId: true } });
   return new Set(rows.map((row) => row.showId));
 }
@@ -83,7 +83,7 @@ async function showsWithRecording(db: PrismaClient): Promise<Set<number>> {
  * The IDs of the shows with a known setlist: a public set holds a public segment. It is the rule
  * of `hasSetlist` (`src/lib/shows/setlist.ts`), as one query. One query.
  */
-async function showsWithSetlist(db: PrismaClient): Promise<Set<number>> {
+export async function showsWithSetlist(db: PrismaClient): Promise<Set<number>> {
   const rows = await db.set.findMany({
     where: allOf(visibleWhere("set"), { segments: { some: visibleWithin("segment", "set") } }),
     distinct: ["showId"],
@@ -144,7 +144,7 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
  * The one band group of a show: the group of the show's own band. One show is one performance, so
  * the bands of its sets add no group. A show with no public band is Ad Hoc.
  */
-function groupOfShow(show: IndexedShow, bands: Map<number, PublicBand>): BandGroup {
+export function groupOfShow(show: IndexedShow, bands: Map<number, PublicBand>): BandGroup {
   const own = show.bandId === null ? undefined : bands.get(show.bandId);
   return [...groupsOfBands(own ? [own] : [])][0];
 }

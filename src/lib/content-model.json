@@ -136,6 +136,11 @@
    "UPDATE",
    "DELETE"
   ],
+  "TapeWantChoice": [
+   "AUTOMATIC",
+   "ALWAYS",
+   "NEVER"
+  ],
   "EntityKind": [
    "SHOW",
    "SET",
@@ -1399,6 +1404,72 @@
     }
    },
    "entityKind": "RECORDING"
+  },
+  "ShowTapeWant": {
+   "delegate": "showTapeWant",
+   "table": "show_tape_wants",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "isId": true
+    },
+    "showId": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": false,
+     "fk": "Show"
+    },
+    "choice": {
+     "type": "TapeWantChoice",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "enum": [
+      "AUTOMATIC",
+      "ALWAYS",
+      "NEVER"
+     ],
+     "default": "AUTOMATIC"
+    },
+    "reason": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "private": true
+    },
+    "note": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "rev": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": 1
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": true
+    },
+    "updatedAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": false,
+     "isUpdatedAt": true
+    }
+   },
+   "entityKind": null
   },
   "Place": {
    "delegate": "place",

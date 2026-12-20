@@ -17,8 +17,11 @@
  */
 import type { PublicSegment } from "@/lib/data/public/show-types";
 
+/** What numbering reads of a segment: a page's full row, or a lean read of these fields alone (the tapes page's count, HSA-626). */
+export type SongRow = Pick<PublicSegment, "id" | "workId" | "workTitle" | "counting">;
+
 /** What numbering reads of a set: its flat rows, in stored order. */
-type SetOfRows = { segments: readonly PublicSegment[] };
+type SetOfRows = { segments: readonly SongRow[] };
 
 /**
  * Talk: a spoken segment with no work, or a spoken work whose kind is not counted by default (an
@@ -41,7 +44,7 @@ export interface SongNumber {
 }
 
 /** The key that makes two segments one song: the public work, or the segment itself when no work is public. */
-function songKey(segment: PublicSegment): string {
+function songKey(segment: SongRow): string {
   return segment.workId !== null ? `work-${segment.workId}` : `segment-${segment.id}`;
 }
 
@@ -84,7 +87,7 @@ export interface SongCount {
 }
 
 /** A fragment entry for a segment numbered as a fragment. */
-export function fragmentEntry(segment: PublicSegment): FragmentEntry {
+export function fragmentEntry(segment: SongRow): FragmentEntry {
   return { title: segment.workTitle, aborted: segment.counting === "aborted" };
 }
 

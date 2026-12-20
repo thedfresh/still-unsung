@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { addedShowIds } from "@/lib/data/changes/added";
 import { getTimelineCards } from "@/lib/data/cards";
 import { PLAIN_SHOW_LIST, monthDayText, type MonthDay } from "@/lib/shows/show-list";
-import { listPublicShowIndex, listPublicShows, listShowFlags } from "./show-list";
+import { listPublicShowIndex, listPublicShows } from "./show-list";
 import type { PublicTimelineCard } from "./card-types";
 import type { PublicShowIndex } from "./show-list-types";
 
@@ -19,22 +19,19 @@ export interface PublicHome {
   recent: PublicTimelineCard[];
   /** The years with their counts and the six band groups with theirs, as the shows index gives them. */
   index: PublicShowIndex;
-  /** The facts of every public show, for the pill row (HSA-595). */
-  pills: Awaited<ReturnType<typeof listShowFlags>>;
 }
 
 /**
- * Everything the homepage reads (HSA-387), in four parallel reads: the shows on this day, the
- * shows index, the recently added shows and the pill row's show facts. Each uses the show list's and the counting module's
+ * Everything the homepage reads (HSA-387), in three parallel reads: the shows on this day, the
+ * shows index and the recently added shows. Each uses the show list's and the counting module's
  * reads, which share the show index within a request; the page counts nothing itself. The cards
  * are timeline cards (`getTimelineCards`), and only the ones the page draws load.
  */
 export async function getPublicHome(on: MonthDay, db: PrismaClient = getPrisma()): Promise<PublicHome> {
-  const [today, index, recent, pills] = await Promise.all([
+  const [today, index, recent] = await Promise.all([
     listPublicShows({ ...PLAIN_SHOW_LIST, on: monthDayText(on) }, db, { cards: TODAY_LIMIT }),
     listPublicShowIndex({ band: [] }, db),
     addedShowIds(RECENT_LIMIT, db).then((ids) => getTimelineCards(ids, db)),
-    listShowFlags(db),
   ]);
-  return { today: { total: today.total, cards: today.cards }, recent, index, pills };
+  return { today: { total: today.total, cards: today.cards }, recent, index };
 }
