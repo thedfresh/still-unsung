@@ -65,8 +65,8 @@ const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|guides|event|song
 /**
  * Answer a public path through `resolve` before any HTML is sent: the page itself, one 301 from an
  * old address or an old index, a 410 for a deleted record (the removed page), a 302 for an empty
- * placeholder, a date range at
- * `/shows/<date>` (shown by the year page until the range pages arrive), or a real 404.
+ * placeholder, a period at `/shows/<date>` (a day, a month, a year or a range: the show list with
+ * that date filter, HSA-631), or a real 404.
  */
 async function addressResponse(request: NextRequest): Promise<NextResponse | null> {
   if (!ADDRESS_PATH.test(request.nextUrl.pathname)) return null;

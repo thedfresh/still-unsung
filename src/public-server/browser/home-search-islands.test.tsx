@@ -17,9 +17,9 @@ vi.mock("next/link", () => import("@/public-server/browser/next-link"));
 watchPageLoads();
 
 const FLAGS: ShowFlags[] = [
-  { id: 1, year: 1980, group: "robert-hunter", kind: "other", spoken: false, rec: true, setlist: true },
-  { id: 2, year: 1980, group: "comfort", kind: "other", spoken: false, rec: false, setlist: true },
-  { id: 3, year: 1981, group: "robert-hunter", kind: "other", spoken: false, rec: false, setlist: false },
+  { id: 1, year: 1980, month: null, day: null, group: "robert-hunter", kind: "other", spoken: false, rec: true, setlist: true },
+  { id: 2, year: 1980, month: null, day: null, group: "comfort", kind: "other", spoken: false, rec: false, setlist: true },
+  { id: 3, year: 1981, month: null, day: null, group: "robert-hunter", kind: "other", spoken: false, rec: false, setlist: false },
 ];
 const SPAN = { first: 1980, last: 1981 };
 

@@ -15,7 +15,10 @@ vi.mock("@/components/ui/island", () => import("@/public-server/stubs/island"));
 
 const ISLANDS = { "filtered-cards": ["/_public/islands/filtered-cards.js"] };
 
-/** The plain server's whole `/shows` page for this list, as React draws it (HSA-622, HSA-630). */
-export function plainShowsHtml(list: EveryShowCard): Promise<Buffer> {
-  return inRequest(new URL("http://localhost/shows"), new Headers(), () => renderPage(createElement(EveryShowCards, { list })), ISLANDS);
+/**
+ * The plain server's whole `/shows` page for this list, as React draws it (HSA-622, HSA-630); at a
+ * date address (`path`, HSA-631) the same list with that period's style.
+ */
+export function plainShowsHtml(list: EveryShowCard, path = "/shows"): Promise<Buffer> {
+  return inRequest(new URL(`http://localhost${path}`), new Headers(), () => renderPage(createElement(EveryShowCards, { list })), ISLANDS);
 }

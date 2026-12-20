@@ -1,36 +1,39 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PERIOD_ARTICLE_CLASS, PeriodBody, periodPageMetadata } from "@/components/ui/show/period-page";
-import { isSingle, parsePeriod, type Period } from "@/lib/shows/period";
+import { SHOWS_ARTICLE_CLASS, ShowsBody, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { listEveryShowCard } from "@/lib/data/public/show-list";
+import { parsePeriod, periodText, type Period } from "@/lib/shows/period";
+import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /**
- * A year, month or day list (HSA-306), at `/shows/1978`, `/shows/1978-07` or `/shows/1978-07-15`.
- * `src/proxy.ts` rewrites those addresses to this route, after `resolve` finds no show with that
- * slug. It sends the old `/1978` and `/years/1978` to the new address, and gives a path that is
- * not a real period a 404 before the page renders. The page itself is `PeriodBody`, which the plain
- * public server draws too (HSA-603).
+ * A date address (HSA-306, HSA-631): `/shows/1978`, `/shows/1978-07`, `/shows/1978-07-15`,
+ * `/shows/1977-1979`. `src/proxy.ts` rewrites those addresses to this route, after `resolve` finds
+ * no show with that slug. It sends the old `/1978` and `/years/1978` to the new address, and gives
+ * a path that is not a real period a 404 before the page renders. The page is the one show list
+ * with the period as its date filter (`ShowsBody`), as the plain public server draws it.
  */
 async function periodOf(params: PageProps<"/years/[period]">["params"]): Promise<Period | null> {
-  const period = parsePeriod((await params).period);
-  return period && isSingle(period) ? period : null;
+  const text = (await params).period;
+  const period = parsePeriod(text);
+  return period && periodText(period) === text ? period : null;
 }
 
 export async function generateMetadata({ params, searchParams }: PageProps<"/years/[period]">): Promise<Metadata> {
   const period = await periodOf(params);
   if (!period) return { title: "Not found" };
-  return periodPageMetadata(period, await searchParams);
+  return showsPageMetadata(parseShowListQuery(await searchParams), period);
 }
 
 async function PeriodPage({ params }: Pick<PageProps<"/years/[period]">, "params">) {
   const period = await periodOf(params);
   if (!period) notFound();
-  return <PeriodBody period={period} />;
+  return <ShowsBody list={await listEveryShowCard()} period={period} />;
 }
 
 export default function PeriodRoute({ params }: PageProps<"/years/[period]">) {
   return (
-    <article className={PERIOD_ARTICLE_CLASS}>
+    <article className={SHOWS_ARTICLE_CLASS}>
       <Suspense fallback={<p>Loading…</p>}>
         <PeriodPage params={params} />
       </Suspense>

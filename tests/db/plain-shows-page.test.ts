@@ -1,9 +1,9 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startOnTwoYears, stopTwoYears, type TwoYears } from "../support/plain-servers";
+import { startOnTwoYears, stopTwoYears, type TwoYears } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drawsInPlace } from "@/public-server/shows-route";
 import { headFacts, pageDocument } from "../support/page-html";
-import { headScripts } from "../support/plain-record-pages";
+import { expectShowListIsland } from "../support/plain-record-pages";
 
 // The plain public server's shows page (HSA-608) on two invented years of shows: every listed
 // show's full card, the same HTML per card as its year page, grouped by year; Next.js's head; one
@@ -26,13 +26,12 @@ beforeAll(async () => {
 afterAll(() => stopTwoYears(data));
 
 describe("the plain shows page draws every listed show's full card", () => {
-  it("draws each year's cards as the year page draws them, grouped by year, and no private or canceled show", async () => {
-    const [shows, first, second] = await Promise.all([plainPage("/shows"), plainPage(`/shows/${YEAR}`), plainPage(`/shows/${LATER}`)]);
+  it("draws every card as each date address draws it (the one list, HSA-631), grouped by year, and no private or canceled show", async () => {
+    const [shows, first, second] = await Promise.all([plainPage("/shows"), plainPage(`/shows/${YEAR}`), plainPage(`/shows/${LATER}-05`)]);
     // Shows 1 to 5 of each year are listed; 6 is canceled and 7 is private.
-    const yearIds = [...cardIds(first), ...cardIds(second)];
-    expect(yearIds).toHaveLength(10);
-    expect(cardIds(shows)).toEqual(yearIds);
+    expect(cardIds(shows)).toHaveLength(10);
     for (const page of [first, second]) {
+      expect(cardIds(page)).toEqual(cardIds(shows));
       for (const card of page.querySelectorAll("main [data-show-card]")) {
         const id = card.getAttribute("data-show-card");
         expect(shows.querySelector(`main [data-show-card="${id}"]`)?.outerHTML, `show ${id}`).toBe(card.outerHTML);
@@ -75,16 +74,8 @@ describe("the plain shows page draws every listed show's full card", () => {
   it("sends the pill row as its one island, after the header's search box, and no Next.js file", async () => {
     const html = await servers.html(servers.plainOrigin, "/shows?rec=1");
     expect(html).not.toContain("/_next/");
-    const page = pageDocument(html);
-    const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
-    expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
-    expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
-    expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-cards"]);
-    // The head lists every file of both bundles at once, the shared one once (HSA-619), and the loading bar.
-    expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-cards"]], scripts: [PLAIN_LOADING_BAR] });
-    const island = page.querySelector('main [data-island="filtered-cards"]')!;
+    const island = expectShowListIsland(pageDocument(html));
     expect(island.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Has a recording");
-    expect(island.querySelector("[data-show-card]")).toBeNull();
     // The browser gets facts, not content: the packed facts, the span and the sections' show ids.
     const props = JSON.parse(island.nextElementSibling?.textContent ?? "") as { base: { flags: string; span: unknown; groups: { key: string; ids: number[] }[] } };
     expect(Object.keys(props.base).sort()).toEqual(["flags", "groups", "span"]);
@@ -123,7 +114,7 @@ describe("the plain shows page leaves these requests to Next.js", () => {
   }, 60_000);
 
   it("forwards page, a filter that chooses the shows, and a key the list does not read", async () => {
-    for (const path of ["/shows?page=2", "/shows?page=1", "/shows?song=alpha", "/shows?who=jane", "/shows?place=testville", "/shows?on=05-13", "/shows?all=1", `/shows?date=${YEAR}-05--${YEAR}-07`, "/shows?band=comfort&q=x"]) {
+    for (const path of ["/shows?page=2", "/shows?page=1", "/shows?song=alpha", "/shows?who=jane", "/shows?place=testville", "/shows?on=05-13", "/shows?all=1", `/shows?date=${YEAR}-13`, "/shows?band=comfort&q=x"]) {
       expect(await servers.answeredByPlain(path), path).toBe(false);
     }
   }, 60_000);
@@ -141,6 +132,9 @@ describe("the plain shows page leaves these requests to Next.js", () => {
   it("reads only the list's own keys", () => {
     expect(drawsInPlace(new URLSearchParams("band=comfort&band=roadhog&kind=concerts&rec=0"))).toBe(true);
     expect(drawsInPlace(new URLSearchParams("date=1978--1980&setlist=1"))).toBe(true);
+    // Every readable date is the pill row's date span (HSA-631), a range of months too.
+    expect(drawsInPlace(new URLSearchParams("date=1978-05--1978-07"))).toBe(true);
+    expect(drawsInPlace(new URLSearchParams("date=1978-13&rec=1"))).toBe(false);
     expect(drawsInPlace(new URLSearchParams("date=1978"))).toBe(false);
     expect(drawsInPlace(new URLSearchParams("q=x"))).toBe(false);
     // Tracking keys are ignored (HSA-614): the page is drawn as without them.

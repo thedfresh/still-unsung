@@ -2,49 +2,52 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { BrowserFilter, ShowFlags } from "@/lib/shows/show-filters";
 
-/** A ‹ or › step of the Years pill: the page before or after, with the pills' filters. */
+/** A ‹ or › step of the Years pill: the period before or after, its address, and what a click does. */
 export interface PeriodStep {
+  /** The list's address at that period, with the other filters: the link with no script. */
   href: string;
   words: string;
+  /** Filter in place to that period (HSA-631). */
+  onStep: () => void;
 }
 
-/**
- * The period of a year, month or day page, for its Years pill (HSA-594): the pill reads the
- * period, and ‹ › go to the page before and after. The pickers and the year chart count every
- * listed show (`every`); a new span goes to the shows page (`onYears`, HSA-618).
- */
-export interface PagePeriod {
-  /** "1978", "May 1978". */
-  words: string;
-  /** The year both pickers start at. */
-  year: number;
+/** The steps either side of a single year, month or day (HSA-594): each null at the first or last. */
+export interface PeriodSteps {
   before: PeriodStep | null;
   after: PeriodStep | null;
-  every: readonly ShowFlags[];
-  onYears: (years: BrowserFilter["years"]) => void;
 }
 
 const STEP = "inline-flex min-h-9 min-w-8 shrink-0 items-center justify-center rounded-pill border border-tan bg-cream px-2 text-small font-medium text-ink hover:border-gold-darker";
 
-/** One ‹ or › step, or nothing at the first or last page. */
+/** One ‹ or › step, or nothing at the first or last period. A click filters in place; the link is for no script and a new tab. */
 function Step({ step, mark, rel, label }: { step: PeriodStep | null; mark: string; rel: "prev" | "next"; label: string }) {
   if (!step) return null;
   return (
-    <Link href={step.href} rel={rel} scroll={false} aria-label={`${label}: ${step.words}`} className={STEP}>
+    <Link
+      href={step.href}
+      rel={rel}
+      scroll={false}
+      aria-label={`${label}: ${step.words}`}
+      className={STEP}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        step.onStep();
+      }}
+    >
       <span aria-hidden="true">{mark}</span>
     </Link>
   );
 }
 
-/** The Years pill of a period page: ‹, the pill (`children`), ›. */
-export function PeriodPill({ period, children }: { period: PagePeriod; children: ReactNode }) {
+/** The Years pill of a single year, month or day: ‹, the pill (`children`), ›. */
+export function PeriodPill({ steps, children }: { steps: PeriodSteps; children: ReactNode }) {
   return (
     <span className="flex shrink-0 items-center gap-1">
-      <Step step={period.before} mark="‹" rel="prev" label="Before" />
+      <Step step={steps.before} mark="‹" rel="prev" label="Before" />
       {children}
-      <Step step={period.after} mark="›" rel="next" label="After" />
+      <Step step={steps.after} mark="›" rel="next" label="After" />
     </span>
   );
 }

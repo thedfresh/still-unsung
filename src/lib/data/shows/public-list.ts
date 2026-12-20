@@ -215,8 +215,8 @@ export async function showYears(db: PrismaClient): Promise<number[]> {
 }
 
 /**
- * What the shows page's browser filters compare (HSA-591), for each of these shows: its year, its
- * band group, its kind of show, a public recording, a known setlist. The same rules as the server
+ * What the shows page's browser filters compare (HSA-591), for each of these shows: its date's
+ * known parts (HSA-631: the date filter's partial-date rule, as `liesWithin` above), its band group, its kind of show, a public recording, a known setlist. The same rules as the server
  * filters above (`groupOfShow`, `showsOfTypeKinds`, `showsWithRecording`, `showsWithSetlist`), so a
  * filter in the browser lists the same shows as the server would. Five queries.
  */
@@ -225,6 +225,8 @@ export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow
   return shows.map((show) => ({
     id: show.id,
     year: show.dateYear,
+    month: show.dateYear === null ? null : show.dateMonth,
+    day: show.dateYear === null || show.dateMonth === null ? null : show.dateDay,
     group: groupOfShow(show, bands),
     kind: studio.has(show.id) ? "studio" : interviews.has(show.id) ? "interview" : "other",
     spoken: spoken.has(show.id),

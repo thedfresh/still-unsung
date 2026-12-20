@@ -1,5 +1,6 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
 import { plainShowsHtml } from "../support/plain-shows-html";
+import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
@@ -13,7 +14,8 @@ import { resetDatabase } from "../support/reset-database";
 // archive: each query of the page's read with its Postgres time and its rows, then the read with
 // the card data built (wall and processor time), and its parts one at a time:
 // the card rows (the queries and their unpacking) and the card building (HSA-630); then React's
-// HTML (wall and processor time) and its size. The staging droplet has one processor for Node and
+// HTML (wall and processor time) and its size, at `/shows` and at its busiest year's date
+// address (HSA-631), which sends the same list with that year's style. The staging droplet has one processor for Node and
 // Postgres, so processor time is what it multiplies. It prints the tables and checks nothing more.
 // Run it alone, with React's production build as the plain server runs it: `npm run measure:shows`.
 
@@ -67,7 +69,7 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
   afterAll(() => resetDatabase(db));
 
   it("prints the queries, the read and the HTML", async () => {
-    type Run = Record<"read" | "draw", Timing>;
+    type Run = Record<"read" | "draw" | "year", Timing>;
     type Parts = Record<"rows" | "build", Timing>;
     const runs: Run[] = [];
     const parts: Parts[] = [];
@@ -82,13 +84,22 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
     };
     // One run to warm up, then RUNS runs.
     let ids: number[] = [];
+    // A date address (HSA-631) is the same list with its year's style: the year with the most shows.
+    let busiest = 0;
+    let yearBytes = { raw: 0, gzip: 0 };
+    let gzipBytes = 0;
     for (let run = 0; run <= RUNS; run++) {
       const [list, read] = await timed(() => listEveryShowCard(db));
       const [html, draw] = await timed(() => plainShowsHtml(list));
+      const years = Map.groupBy(list.flags.filter((one) => one.year !== null), (one) => one.year!);
+      busiest = [...years].sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? 0;
+      const [yearHtml, year] = await timed(() => plainShowsHtml(list, `/shows/${busiest}`));
       bytes = html.length;
+      gzipBytes = gzipSync(html).length;
+      yearBytes = { raw: yearHtml.length, gzip: gzipSync(yearHtml).length };
       cards = list.cards.length;
       ids = list.cards.map((card) => card.id);
-      if (run > 0) runs.push({ read, draw });
+      if (run > 0) runs.push({ read, draw, year });
     }
     // Then the parts of the read, one at a time (HSA-630), after the request's own runs, so those
     // stay as they were measured before. (The filter facts' own reader went with the home page's pills,
@@ -107,7 +118,8 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
       "read and card data (Node)": { ...at(runs.map((r) => r.read)), note: `${cards} cards, with the filter facts; the parts below are the cards' own` },
       "  card rows (queries and unpack)": { ...at(parts.map((p) => p.rows)), note: "readCardRows" },
       "  card building": { ...at(parts.map((p) => p.build)), note: "buildTimelineCards" },
-      "HTML (React)": { ...at(runs.map((r) => r.draw)), note: `${Math.round(bytes / 1024)} kB, ${Math.round(bytes / cards)} bytes a card` },
+      "HTML (React)": { ...at(runs.map((r) => r.draw)), note: `${Math.round(bytes / 1024)} kB (${Math.round(gzipBytes / 1024)} kB gzip), ${Math.round(bytes / cards)} bytes a card` },
+      [`HTML at /shows/${busiest} (HSA-631)`]: { ...at(runs.map((r) => r.year)), note: `${Math.round(yearBytes.raw / 1024)} kB (${Math.round(yearBytes.gzip / 1024)} kB gzip): every card, the others hidden` },
     });
     expect(cards).toBeGreaterThan(0);
   }, 120_000);

@@ -26,7 +26,7 @@ export interface FilteredShowsBase {
  */
 export function FilteredShows({ base }: { base: FilteredShowsBase }) {
   const [filter, setFilter] = useAddressFilter(
-    (params) => browserFilterOf(parseShowListQuery(params, base.span ?? undefined)),
+    (_path, params) => browserFilterOf(parseShowListQuery(params, base.span ?? undefined)),
     (next) => listHref(SHOWS_LIST, withBrowserFilter(base.query, next)),
   );
   const query = withBrowserFilter(base.query, filter);

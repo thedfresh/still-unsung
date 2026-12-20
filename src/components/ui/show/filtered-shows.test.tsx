@@ -8,7 +8,7 @@ import { FilteredShows } from "./filtered-shows";
 import { yearLabelStep } from "./years-pill";
 
 let address = new URLSearchParams();
-vi.mock("next/navigation", () => ({ useSearchParams: () => address }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => address, usePathname: () => "/shows" }));
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -22,10 +22,10 @@ afterEach(() => {
 
 /** Four invented shows: two concerts, an interview, a reading. */
 const FLAGS: ShowFlags[] = [
-  { id: 1, year: 1978, group: "robert-hunter", kind: "other", spoken: false, rec: true, setlist: true },
-  { id: 2, year: 1978, group: "comfort", kind: "other", spoken: false, rec: false, setlist: false },
-  { id: 3, year: 1980, group: "robert-hunter", kind: "interview", spoken: false, rec: false, setlist: false },
-  { id: 4, year: 1984, group: "robert-hunter", kind: "other", spoken: true, rec: false, setlist: true },
+  { id: 1, year: 1978, month: 5, day: 1, group: "robert-hunter", kind: "other", spoken: false, rec: true, setlist: true },
+  { id: 2, year: 1978, month: 5, day: 2, group: "comfort", kind: "other", spoken: false, rec: false, setlist: false },
+  { id: 3, year: 1980, month: 5, day: 3, group: "robert-hunter", kind: "interview", spoken: false, rec: false, setlist: false },
+  { id: 4, year: 1984, month: 5, day: 4, group: "robert-hunter", kind: "other", spoken: true, rec: false, setlist: true },
 ];
 const ROWS: ShowRow[] = FLAGS.map((one) => ({ id: one.id, href: `/shows/show-${one.id}`, date: `${one.year}-05-0${one.id}`, time: null, place: `Hall ${one.id}`, kind: null, status: null, dateDoubt: null, band: "A band", theme: "theme-robert-hunter" }));
 
@@ -77,7 +77,7 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(count()).toBe("2 of 4 shows");
     expect(years.className).toContain("border-gold-darker");
     settle();
-    expect(window.location.search).toBe("?date=1978--1978");
+    expect(window.location.search).toBe("?date=1978");
     // From never passes To: a later From takes To with it.
     fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1984" } });
     expect([picked("From year"), picked("To year")]).toEqual(["1984", "1984"]);
