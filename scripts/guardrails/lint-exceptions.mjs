@@ -44,6 +44,8 @@ export const EXCEPTIONS = {
     // A record page reuses a part that sits in another type's files. Each goes when the part moves to a shared folder.
     "src/components/ui/person/person-list-view -> src/lib/data/public/band-types", // the person types sit in the band types file
     "src/components/ui/person/person-sections -> src/lib/data/public/band-types", // the person types sit in the band types file
+    "src/components/ui/person/person-page -> src/lib/data/public/band-types", // the person types sit in the band types file
+    "src/components/ui/person/person-show-table -> src/lib/data/public/band-types", // the person types sit in the band types file
     "src/lib/data/public/band -> src/lib/data/public/show-more", // the shared foot sections: mentions and "written about in"
     "src/lib/data/public/band -> src/lib/data/public/show-more-queries", // the shared foot sections: mentions and "written about in"
     "src/lib/data/public/band -> src/lib/data/public/show-queries", // the shared read of a record's public notes

@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { useAddressQuery, useReloadAt } from "@/components/ui/page-address";
 import { BUTTON, LINK } from "@/components/ui/styles";
 import { LIVE_WAIT_MS } from "./live-wait";
 
@@ -14,17 +14,18 @@ function queryOf(href: string): string {
 
 /**
  * A list's form that filters the list as you type (HSA-406). Every change goes to the address
- * (`router.replace`, so typing adds no step for the Back button), and the list is the page the
+ * (`useReloadAt`, so typing adds no step for the Back button), and the list is the page the
  * address names. `toHref` gives that address from the form's fields. A text box waits for a pause;
  * a select or a check box applies at once. Enter applies at once too. With no JavaScript the form
- * is a plain GET form, so every view is still an address.
+ * is a plain GET form, so every view is still an address. On the plain public server (an island,
+ * HSA-611) there is no client router: each change is a full page load.
  *
  * When the address changes by another way (a link, Back), `key` changes, and the form mounts again
  * with the fields of that address: a box never shows a search that the list does not hold.
  */
 export function useLiveForm(toHref: (data: FormData, form: HTMLFormElement) => string, onApplied?: (href: string) => void) {
-  const router = useRouter();
-  const query = useSearchParams().toString();
+  const reloadAt = useReloadAt();
+  const query = useAddressQuery().toString();
   const [pending, startTransition] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** The queries this form put in the address. */
@@ -45,7 +46,7 @@ export function useLiveForm(toHref: (data: FormData, form: HTMLFormElement) => s
     const href = toHref(new FormData(form), form);
     setSent((list) => [...list, queryOf(href)]);
     onApplied?.(href);
-    startTransition(() => router.replace(href, { scroll: false }));
+    startTransition(() => reloadAt(href));
   }
 
   function onChange(event: ChangeEvent<HTMLFormElement>) {
@@ -85,7 +86,7 @@ function plainHref(path: string, data: FormData, form: HTMLFormElement): string 
 export function LiveForm({ action, label, submit, className, children }: { action: string; label: string; submit: string; className?: string; children: ReactNode }) {
   const live = useLiveForm((data, form) => plainHref(action, data, form));
   // Any field in the address means a filter is on: "Reset all filters" goes to the plain list.
-  const filtered = useSearchParams().size > 0;
+  const filtered = useAddressQuery().toString() !== "";
   return (
     <form
       key={live.key}

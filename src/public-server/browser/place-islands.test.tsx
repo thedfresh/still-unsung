@@ -1,13 +1,12 @@
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { prerenderToNodeStream } from "react-dom/static";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { InstantTable, type InstantTableProps } from "@/components/ui/list/instant-table";
 import { PlaceShowTable, type PlaceShowTableProps } from "@/components/ui/place/place-show-table";
 import type { PublicShowLine } from "@/lib/data/public/card-types";
 import { hydrateIslands } from "@/public-server/browser/hydrate";
 import { pageLoads } from "@/public-server/browser/page-address";
-import { inRequest } from "@/public-server/request-context";
 import { island } from "@/public-server/stubs/island";
+import { inventedDate, prerender, serverPage, watchPageLoads } from "@/public-server/browser/island-test-page";
 
 // The place page's shows table and the place list's grouped instant table as islands of the
 // plain server (HSA-610): drawn whole with no script, then hydrated from their JSON props with no
@@ -16,37 +15,14 @@ import { island } from "@/public-server/stubs/island";
 vi.mock("@/components/ui/page-address", () => import("@/public-server/browser/page-address"));
 vi.mock("next/link", () => import("@/public-server/browser/next-link"));
 
-beforeEach(() => {
-  vi.spyOn(pageLoads, "assign").mockImplementation(() => {});
-  vi.spyOn(pageLoads, "replace").mockImplementation(() => {});
-});
-afterEach(() => {
-  cleanup();
-  document.body.innerHTML = "";
-  vi.restoreAllMocks();
-});
+watchPageLoads();
 
-/** Put the HTML the plain server sends for one island at `address` in the document. */
-async function serverPage(html: () => Promise<string>, kind: string, address: string): Promise<void> {
-  window.history.replaceState(null, "", address);
-  const text = await inRequest(new URL(`http://localhost${address}`), new Headers(), html, { [kind]: `/_public/islands/${kind}.abc.js` });
-  document.body.innerHTML = `<main>${text}</main>`;
-}
-
-async function prerender(node: React.ReactNode): Promise<string> {
-  const { prelude } = await prerenderToNodeStream(node);
-  let text = "";
-  for await (const chunk of prelude) text += chunk;
-  return text;
-}
-
-const date = { dateYear: 1980, dateMonth: 1, dateDay: 1, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null, dateCertainty: "CONFIRMED" as const };
 
 function line(id: number, venue: string, band: string | null): PublicShowLine {
   return {
     id,
     slug: `show-${id}`,
-    date: { ...date, dateMonth: id },
+    date: inventedDate(id),
     timeText: null,
     placeName: venue,
     placeLine: [{ name: venue, slug: `venue-${id}` }, { name: "Invented Town", slug: "invented-town" }],
