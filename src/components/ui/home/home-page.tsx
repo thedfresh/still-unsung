@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense, cache } from "react";
 import { HomeExamples, HomeHero } from "@/components/ui/home/home-hero";
@@ -6,12 +7,15 @@ import { HomePills } from "@/components/ui/home/home-pills";
 import { HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
 import { YearBars } from "@/components/ui/home/year-bars";
 import { island } from "@/components/ui/island";
+import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicHome } from "@/lib/data/public/home";
 import { homeSearchExamples } from "@/lib/data/public/home-examples";
 import { listHref } from "@/lib/lists/address";
+import { siteJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { siteOriginFromHeaders } from "@/lib/site-url";
 import { packFlags } from "@/lib/shows/show-filters";
 import { PLAIN_SHOW_LIST, SHOWS_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, todayMonthDay } from "@/lib/shows/show-list";
 import { HOME_DESCRIPTION, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
@@ -79,10 +83,19 @@ async function HomeBody() {
   );
 }
 
+/** The home page's `WebSite` and `Organization` data (SEO rules, "Structured data"), the same on both servers. */
+async function SiteJsonLd() {
+  const origin = siteOriginFromHeaders(await headers());
+  return <JsonLdBlocks blocks={siteJsonLd(origin)} />;
+}
+
 /** The home page's body, inside the site frame. */
 export function HomePage() {
   return (
     <div className={`${bandThemeClass({ slug: "robert-hunter" })} flex flex-1 flex-col`}>
+      <Suspense fallback={null}>
+        <SiteJsonLd />
+      </Suspense>
       <HomeHero
         examples={
           <Suspense fallback={null}>

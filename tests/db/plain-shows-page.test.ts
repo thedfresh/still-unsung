@@ -1,8 +1,9 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, startOnTwoYears, stopTwoYears, type TwoYears } from "../support/plain-servers";
+import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startOnTwoYears, stopTwoYears, type TwoYears } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drawsInPlace } from "@/public-server/shows-route";
 import { headFacts, pageDocument } from "../support/page-html";
+import { headScripts } from "../support/plain-record-pages";
 
 // The plain public server's shows page (HSA-608) on two invented years of shows: every listed
 // show's full card, the same HTML per card as its year page, grouped by year; Next.js's head; one
@@ -75,10 +76,12 @@ describe("the plain shows page draws every listed show's full card", () => {
     const html = await servers.html(servers.plainOrigin, "/shows?rec=1");
     expect(html).not.toContain("/_next/");
     const page = pageDocument(html);
-    const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')];
+    const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
     expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
     expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
     expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-cards"]);
+    // The head lists every file of both bundles at once, the shared one once (HSA-619), and the loading bar.
+    expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-cards"]], scripts: [PLAIN_LOADING_BAR] });
     const island = page.querySelector('main [data-island="filtered-cards"]')!;
     expect(island.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Has a recording");
     expect(island.querySelector("[data-show-card]")).toBeNull();
@@ -104,7 +107,7 @@ describe("the plain shows page's head is Next.js's", () => {
 
 describe("the plain shows page leaves these requests to Next.js", () => {
   it("draws the plain page and every filter the pills apply in place", async () => {
-    for (const path of ["/shows", "/shows?band=comfort", "/shows?kind=studio&kind=interviews", "/shows?rec=1&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&band=ad-hoc`, `/shows?from=${YEAR}`, "/shows?spoken=only"]) {
+    for (const path of ["/shows", "/shows?band=comfort", "/shows?kind=studio&kind=interviews", "/shows?rec=1&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&band=ad-hoc`, `/shows?from=${YEAR}`, "/shows?spoken=only", "/shows?utm_source=x", "/shows?fbclid=x&rec=1"]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);
@@ -120,7 +123,7 @@ describe("the plain shows page leaves these requests to Next.js", () => {
   }, 60_000);
 
   it("forwards page, a filter that chooses the shows, and a key the list does not read", async () => {
-    for (const path of ["/shows?page=2", "/shows?page=1", "/shows?song=alpha", "/shows?who=jane", "/shows?place=testville", "/shows?on=05-13", "/shows?all=1", `/shows?date=${YEAR}-05--${YEAR}-07`, "/shows?utm_source=x", "/shows?band=comfort&q=x"]) {
+    for (const path of ["/shows?page=2", "/shows?page=1", "/shows?song=alpha", "/shows?who=jane", "/shows?place=testville", "/shows?on=05-13", "/shows?all=1", `/shows?date=${YEAR}-05--${YEAR}-07`, "/shows?band=comfort&q=x"]) {
       expect(await servers.answeredByPlain(path), path).toBe(false);
     }
   }, 60_000);
@@ -139,6 +142,10 @@ describe("the plain shows page leaves these requests to Next.js", () => {
     expect(drawsInPlace(new URLSearchParams("band=comfort&band=roadhog&kind=concerts&rec=0"))).toBe(true);
     expect(drawsInPlace(new URLSearchParams("date=1978--1980&setlist=1"))).toBe(true);
     expect(drawsInPlace(new URLSearchParams("date=1978"))).toBe(false);
-    expect(drawsInPlace(new URLSearchParams("fbclid=x"))).toBe(false);
+    expect(drawsInPlace(new URLSearchParams("q=x"))).toBe(false);
+    // Tracking keys are ignored (HSA-614): the page is drawn as without them.
+    expect(drawsInPlace(new URLSearchParams("fbclid=x"))).toBe(true);
+    expect(drawsInPlace(new URLSearchParams("utm_source=x&band=comfort"))).toBe(true);
+    expect(drawsInPlace(new URLSearchParams("utm_source=x&page=2"))).toBe(false);
   });
 });

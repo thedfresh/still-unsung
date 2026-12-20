@@ -63,9 +63,23 @@ export async function expectListAndRecordHead(servers: PlainServers, at: { list:
   expect(record.jsonLd.length).toBeGreaterThan(0);
 }
 
-/** The scripts of a page that are not JSON-LD: an island's props and bundle, in order. */
+/**
+ * The scripts in a page's body that are not JSON-LD: an island's props and bundle, in order. The
+ * head's scripts (the loading bar, the module preloads, HSA-619) are `headScripts`.
+ */
 export function islandScripts(page: Document): string[] {
-  return [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')].map((one) => one.getAttribute("src") ?? one.getAttribute("data-island-props") ?? one.tagName);
+  return [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')].map((one) => one.getAttribute("src") ?? one.getAttribute("data-island-props") ?? one.tagName);
+}
+
+/**
+ * The script files of a page's head (HSA-619): each module preload's address, then each script's.
+ * A page with islands preloads every file of their bundles, once each; every page loads the loading bar.
+ */
+export function headScripts(page: Document): { preloads: string[]; scripts: string[] } {
+  return {
+    preloads: [...page.querySelectorAll('head link[rel="modulepreload"]')].map((link) => link.getAttribute("href") ?? ""),
+    scripts: [...page.querySelectorAll('head script:not([type="application/ld+json"])')].map((script) => script.getAttribute("src") ?? "inline"),
+  };
 }
 
 /**

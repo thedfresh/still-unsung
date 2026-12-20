@@ -4,7 +4,8 @@
 //
 // For each address and server it prints the HTML's bytes as sent with no compression, the same
 // bytes after gzip (level 6, as nginx sends them), the script files the page loads with their bytes
-// raw and after gzip (HSA-606; inline scripts are in the HTML), the server time (the median time to the last
+// raw and after gzip (HSA-606; every file, the ones they import too, HSA-619; inline scripts are in
+// the HTML), the server time (the median time to the last
 // byte of 10 requests, after one request to warm up), and the processor time of one request: the
 // server's Node processes and the Postgres processes on this machine, over the 10 requests, divided
 // by 10. Node time needs the process ids that `compare:public` writes; Postgres time needs Postgres
@@ -13,7 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { postgresMs, processTimes, treeMs } from "./cpu.ts";
-import { scriptAddresses } from "./page-scripts.ts";
+import { allScriptFiles } from "./page-scripts.ts";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const PIDS_FILE = path.join(root, "build/public-server/compare-pids.json");
@@ -44,17 +45,26 @@ function cpuNow(pid: number | undefined): { node: number | null; postgres: numbe
 /** Milliseconds per request between two readings, or "n/a". */
 const perRequest = (before: number | null, after: number | null) => (before === null || after === null ? "n/a" : `${((after - before) / RUNS).toFixed(1)} ms`);
 
-/** The bytes of a page's script files, as sent with no compression and after gzip (HSA-606). */
-async function scriptBytes(origin: string, html: string): Promise<{ files: number; raw: number; gzip: number }> {
+/**
+ * The bytes of every script file a page loads, as sent with no compression and after gzip
+ * (HSA-606): the page's own and each file they import (HSA-619), once each.
+ */
+async function scriptBytes(pageUrl: string, html: string): Promise<{ files: number; raw: number; gzip: number }> {
+  const bodies = new Map<string, Buffer>();
+  const read = async (url: string) => {
+    if (!bodies.has(url)) bodies.set(url, (await timed(url)).body);
+    return bodies.get(url)!.toString("utf8");
+  };
+  const urls = await allScriptFiles(html, pageUrl, read);
   let raw = 0;
   let gzip = 0;
-  const addresses = scriptAddresses(html);
-  for (const address of addresses) {
-    const { body } = await timed(new URL(address, origin).href);
+  for (const url of urls) {
+    await read(url);
+    const body = bodies.get(url)!;
     raw += body.length;
     gzip += gzipSync(body, { level: 6 }).length;
   }
-  return { files: addresses.length, raw, gzip };
+  return { files: urls.length, raw, gzip };
 }
 
 const paths = process.argv.slice(2);
@@ -76,7 +86,7 @@ for (const path of paths) {
     const last = runs.at(-1)!;
     const gzip = gzipSync(last.body, { level: 6 }).length;
     const time = median(runs.map((run) => run.ms)).toFixed(1);
-    const js = await scriptBytes(server.origin, last.body.toString("utf8"));
+    const js = await scriptBytes(url, last.body.toString("utf8"));
     console.log(`| ${path} | ${server.name} | ${last.status} | ${last.body.length} | ${gzip} | ${js.files} | ${js.raw} | ${js.gzip} | ${time} ms | ${perRequest(before.node, after.node)} | ${perRequest(before.postgres, after.postgres)} |`);
   }
 }

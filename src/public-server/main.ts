@@ -7,6 +7,7 @@ import { mainNavItems } from "@/lib/data/menu";
 import { loadAssets } from "@/public-server/assets";
 import { PAGES } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
+import { setImageCopies } from "@/public-server/stubs/next-image";
 import { readSettings, type PublicServerSettings } from "@/public-server/settings";
 
 /** The settings; a bad one stops the server with its message, and no stack. */
@@ -24,10 +25,11 @@ const settings = settingsOrExit();
 // The bundle is `build/public-server/server.mjs`; `public/` is at the repository's root.
 const buildDir = import.meta.dirname;
 const assets = await loadAssets(buildDir, path.resolve(buildDir, "../../public"));
-const server = createPublicServer({ next: settings.next, assets, pages: PAGES, navItems: mainNavItems, health: checkHealth });
+setImageCopies(assets.images);
+const server = createPublicServer({ next: settings.next, assets, pages: PAGES, navItems: mainNavItems, health: checkHealth, storePages: settings.storePages });
 
 server.listen(settings.port, settings.host, () => {
-  console.log(`[public-server] Listening on http://${settings.host}:${settings.port}; every other request goes to ${settings.next.origin}.`);
+  console.log(`[public-server] Listening on http://${settings.host}:${settings.port}; every other request goes to ${settings.next.origin}; stored pages ${settings.storePages ? "on" : "off"}.`);
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

@@ -44,7 +44,7 @@ async function serverPage<P extends object>(kind: IslandKind, Component: Compone
       for await (const chunk of prelude) text += chunk;
       return text;
     },
-    { [kind]: `/_public/islands/${kind}.abc.js` },
+    { [kind]: [`/_public/islands/${kind}.abc.js`] },
   );
   document.body.innerHTML = `<main>${html}</main>`;
 }

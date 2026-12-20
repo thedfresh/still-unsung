@@ -82,7 +82,7 @@ async function serverPage(address: string): Promise<void> {
       for await (const chunk of prelude) text += chunk;
       return text;
     },
-    { "filtered-period": BUNDLE },
+    { "filtered-period": [BUNDLE] },
   );
   const cards = BASE.groups[0].ids.map((id) => `<article data-show-card="${id}"></article>`).join("");
   document.body.innerHTML = `<main>${html}<section data-card-group="1978-5">${cards}</section></main>`;

@@ -1,8 +1,10 @@
 import { PERIOD_ARTICLE_CLASS } from "@/components/ui/show/period-page";
 import { EveryShowCards, ShowsHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { lastAppliedChange } from "@/lib/data/changes/last-change";
 import { listEveryShowCard } from "@/lib/data/public/show-list";
-import { isPlainList } from "@/lib/lists/address";
+import { isPlainList, listHref } from "@/lib/lists/address";
 import { paramsOf } from "@/lib/lists/query";
+import { withoutTracking } from "@/lib/lists/tracking";
 import { serverQueryOf } from "@/lib/shows/show-filters";
 import { periodRedirect, SHOWS_LIST } from "@/lib/shows/show-list";
 import { parseShowListQuery, SHOW_LIST_KEYS } from "@/lib/validation/show-list";
@@ -14,24 +16,39 @@ import type { PageRoute } from "@/public-server/pages";
  * answers the rest: a key the list's parser does not read, `page`, a filter that chooses which
  * shows load (a song, a band or person, a place, a day of the year, a date that is not a span of
  * years, the shows that weren't), and a typed year, month or date with no other filter, which
- * `src/proxy.ts` sends to its own page (`periodRedirect`).
+ * `src/proxy.ts` sends to its own page (`periodRedirect`). Tracking keys (`utm_source`, …) are
+ * ignored.
  */
 export function drawsInPlace(search: URLSearchParams): boolean {
-  if ([...search.keys()].some((key) => key === "page" || !SHOW_LIST_KEYS.includes(key))) return false;
-  const query = parseShowListQuery(paramsOf(search));
+  const own = withoutTracking(search);
+  if ([...own.keys()].some((key) => key === "page" || !SHOW_LIST_KEYS.includes(key))) return false;
+  const query = parseShowListQuery(paramsOf(own));
   return isPlainList(SHOWS_LIST, serverQueryOf(query)) && periodRedirect(query) === null;
+}
+
+/**
+ * The address the page is drawn and stored for (HSA-614): the list's own address of the query, so
+ * tracking keys, key order and default values all give the same stored page. Null when the plain
+ * page does not draw the query.
+ */
+export function storedShowsAddress(url: URL): URL | null {
+  if (!drawsInPlace(url.searchParams)) return null;
+  const query = parseShowListQuery(paramsOf(withoutTracking(url.searchParams)));
+  return new URL(listHref(SHOWS_LIST, query), url);
 }
 
 /**
  * The shows page on the plain server (HSA-608): `/shows`, every listed show as the year page's
  * full card under the Next.js page's header and head. Next.js keeps its own `/shows` (slim rows)
- * for every query this page does not draw (`drawsInPlace`).
+ * for every query this page does not draw (`drawsInPlace`). The server stores the finished page and
+ * sends it again until the archive changes (HSA-614).
  */
 export const SHOWS_ROUTE: PageRoute = {
   pattern: /^\/shows$/,
   async load(_match, url) {
     if (!drawsInPlace(url.searchParams)) return null;
-    const [metadata, list] = await Promise.all([showsPageMetadata(parseShowListQuery(paramsOf(url.searchParams))), listEveryShowCard()]);
+    const own = paramsOf(withoutTracking(url.searchParams));
+    const [metadata, list] = await Promise.all([showsPageMetadata(parseShowListQuery(own)), listEveryShowCard()]);
     return {
       metadata,
       body: (
@@ -42,4 +59,5 @@ export const SHOWS_ROUTE: PageRoute = {
       ),
     };
   },
+  stored: { address: storedShowsAddress, changedAt: () => lastAppliedChange() },
 };

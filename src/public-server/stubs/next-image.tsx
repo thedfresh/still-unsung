@@ -1,7 +1,16 @@
 // Stand-in for "next/image" in the plain public server: a plain `<img>` of the file itself. The
 // images are small files of our own (`public/images/`), so they need no resizing service. It writes
-// the attributes Next.js writes, in its order, except the resizing service's `srcset` and `sizes`.
+// the attributes Next.js writes, in its order. Its `srcset` lists the sized copies the build wrote
+// (HSA-616); an image with no copies, or with no `sizes`, has none.
 import type { CSSProperties, ImgHTMLAttributes } from "react";
+import { srcSetText, type ImageCopy } from "@/public-server/static-files";
+
+let copiesByImage: Readonly<Record<string, readonly ImageCopy[]>> = {};
+
+/** Give the stand-in the build's sized copies (`assets.json`). The server calls it once, at start. */
+export function setImageCopies(copies: Readonly<Record<string, readonly ImageCopy[]>>): void {
+  copiesByImage = copies;
+}
 
 type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src: string | { src: string };
@@ -25,7 +34,10 @@ const FILL_STYLE: CSSProperties = { position: "absolute", height: "100%", width:
 const PLAIN_STYLE: CSSProperties = { color: "transparent" };
 
 export default function Image({ src, alt, preload, priority, quality, placeholder, blurDataURL, fill, loader, unoptimized, overrideSrc, onLoadingComplete, sizes, width, height, decoding, className, style, ...rest }: Props) {
-  void [quality, placeholder, blurDataURL, loader, unoptimized, overrideSrc, onLoadingComplete, sizes];
+  void [quality, placeholder, blurDataURL, loader, unoptimized, overrideSrc, onLoadingComplete];
+  const address = typeof src === "string" ? src : src.src;
+  const copies = copiesByImage[address];
+  const sized = sizes !== undefined && copies !== undefined && copies.length > 1;
   // An image Next.js would preload shows at once; any other image loads when it nears the screen.
   const eager = preload === true || priority === true;
   return (
@@ -40,7 +52,9 @@ export default function Image({ src, alt, preload, priority, quality, placeholde
       className={className}
       style={{ ...(fill ? FILL_STYLE : PLAIN_STYLE), ...style }}
       {...rest}
-      src={typeof src === "string" ? src : src.src}
+      sizes={sized ? sizes : undefined}
+      srcSet={sized ? srcSetText(copies) : undefined}
+      src={address}
     />
   );
 }

@@ -76,8 +76,12 @@ rc() (
   # shellcheck disable=SC1091
   . /srv/prod/backup.env
   set +a
-  rclone -q "$@" 2>> "$LOG"
+  # Time limits: no connection in 30 s, or no data for 60 s, fails the call. The outer
+  # timeout (RC_LIMIT seconds, 120 by default) caps the whole call, retries included.
+  timeout "${RC_LIMIT:-120}" rclone -q --contimeout 30s --timeout 60s "$@" 2>> "$LOG"
 )
+# The download limit. The backup is a few hundred MB: 10 minutes allows well under 1 MB/s.
+DOWNLOAD_LIMIT=600
 URL="${DATABASE_URL%%\?*}"
 [ "${URL##*/}" = "$DB_NAME" ] || fail "DATABASE_URL in $STAGING/env must name $DB_NAME"
 NEXT_URL="${URL%/*}/$NEXT_NAME"
@@ -112,14 +116,20 @@ cleanup() {
 }
 trap cleanup EXIT
 if [ -z "$WANT" ]; then
-  WANT="$(for folder in hourly manual; do
-      rc lsf --files-only "$REMOTE$folder/" \
-        | grep -E '^prod-[0-9]{8}T[0-9]{6}Z\.dump$' | sed "s|^|$folder/|" || true
-    done | sort -t/ -k2 | tail -n 1)"
+  LISTED=""
+  for folder in hourly manual; do
+    # A listing that fails or times out stops the refresh. An empty folder is fine.
+    FILES="$(rc lsf --files-only "$REMOTE$folder/")" \
+      || fail "step 2: listing $folder/ in Dropbox failed or timed out (limit 120 s). Staging is unchanged: run it again"
+    LISTED+="$(grep -E '^prod-[0-9]{8}T[0-9]{6}Z\.dump$' <<< "$FILES" | sed "s|^|$folder/|" || true)"$'\n'
+  done
+  WANT="$(grep . <<< "$LISTED" | sort -t/ -k2 | tail -n 1 || true)"
 fi
 [ -n "$WANT" ] || fail "no prod backup found in hourly/ or manual/"
 echo "Downloading $WANT"
-rc copyto "$REMOTE$WANT" "$TMP/backup.dump"
+# A time-out fails here, before any database change: staging stays as it was.
+RC_LIMIT=$DOWNLOAD_LIMIT rc copyto "$REMOTE$WANT" "$TMP/backup.dump" \
+  || fail "step 2: the download of $WANT from Dropbox failed or timed out (limit $((DOWNLOAD_LIMIT / 60)) min). Staging is unchanged: run it again"
 
 # 3. Restore into a new database, as the staging role, so it owns everything.
 sudo -u postgres dropdb --if-exists "$NEXT_NAME" >> "$LOG" 2>&1
