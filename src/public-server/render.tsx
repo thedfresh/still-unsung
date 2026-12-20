@@ -7,10 +7,12 @@ import { SITE_NAME } from "@/lib/site-config";
 import { PlainDocument } from "@/public-server/plain-document";
 
 /**
- * A browser or a proxy never stores a page (CONVENTIONS section 5), as with Next.js. A page the
- * plain server stores itself (`stored-pages.ts`) goes out with the same header.
+ * A proxy never keeps a page, and a browser asks the server again on every visit (CONVENTIONS
+ * section 5). No `no-store`: it would bar the page from the browser's back-forward cache, so Back
+ * would load the page again and lose the reader's place. A page the plain server stores itself
+ * (`stored-pages.ts`) goes out with the same header.
  */
-export const PAGE_CACHE = "private, no-cache, no-store, max-age=0, must-revalidate";
+export const PAGE_CACHE = "private, no-cache, max-age=0, must-revalidate";
 
 const HTML = "text/html; charset=utf-8";
 
