@@ -1,29 +1,23 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
+// First: it mocks the Next-only imports with the plain server's stand-ins.
+import { plainShowsHtml } from "../support/plain-shows-html";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
-import { EveryShowCards } from "@/components/ui/show/shows-page";
+import { buildTimelineCards, readCardRows } from "@/lib/data/cards/read";
 import { listEveryShowCard } from "@/lib/data/public/show-list";
 import { getPrisma } from "@/lib/db";
-import { renderPage } from "@/public-server/render";
-import { inRequest } from "@/public-server/request-context";
 import { seedRealisticArchive } from "../support/realistic-seed";
 import { resetDatabase } from "../support/reset-database";
 
 // The split of one `/shows` request on the plain public server (HSA-622), on the generated
 // archive: each query of the page's read with its Postgres time and its rows, then the read with
-// the card data built (wall and processor time), then React's HTML (wall and processor time) and
-// its size. The staging droplet has one processor for Node and Postgres, so processor time is
-// what it multiplies. It prints the tables and checks nothing more. Run it alone, with React's
-// production build as the plain server runs it: `npm run measure:shows`.
-
-vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
-vi.mock("next/navigation", () => import("@/public-server/stubs/next-navigation"));
-vi.mock("next/headers", () => import("@/public-server/stubs/next-headers"));
-vi.mock("@/components/ui/island", () => import("@/public-server/stubs/island"));
+// the card data built (wall and processor time), and its parts one at a time:
+// the card rows (the queries and their unpacking) and the card building (HSA-630); then React's
+// HTML (wall and processor time) and its size. The staging droplet has one processor for Node and
+// Postgres, so processor time is what it multiplies. It prints the tables and checks nothing more.
+// Run it alone, with React's production build as the plain server runs it: `npm run measure:shows`.
 
 const RUNS = 5;
-const ISLANDS = { "filtered-cards": ["/_public/islands/filtered-cards.js"] };
 const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const ms = (value: number) => Math.round(value * 10) / 10;
 
@@ -73,31 +67,47 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
   afterAll(() => resetDatabase(db));
 
   it("prints the queries, the read and the HTML", async () => {
-    const runs: { read: Timing; draw: Timing }[] = [];
+    type Run = Record<"read" | "draw", Timing>;
+    type Parts = Record<"rows" | "build", Timing>;
+    const runs: Run[] = [];
+    const parts: Parts[] = [];
     let bytes = 0;
     let cards = 0;
-    // One run to warm up, then RUNS runs.
-    for (let run = 0; run <= RUNS; run++) {
+    /** The wall and processor time of one step. */
+    const timed = async <T,>(step: () => Promise<T> | T): Promise<[T, Timing]> => {
       const began = performance.now();
       const cpu = process.cpuUsage();
-      const list = await listEveryShowCard(db);
-      const read = { wall: performance.now() - began, cpu: cpuSince(cpu) };
-      const drawn = performance.now();
-      const drawCpu = process.cpuUsage();
-      const html = await inRequest(new URL("http://localhost/shows"), new Headers(), () => renderPage(createElement(EveryShowCards, { list })), ISLANDS);
-      const draw = { wall: performance.now() - drawn, cpu: cpuSince(drawCpu) };
+      const out = await step();
+      return [out, { wall: performance.now() - began, cpu: cpuSince(cpu) }];
+    };
+    // One run to warm up, then RUNS runs.
+    let ids: number[] = [];
+    for (let run = 0; run <= RUNS; run++) {
+      const [list, read] = await timed(() => listEveryShowCard(db));
+      const [html, draw] = await timed(() => plainShowsHtml(list));
       bytes = html.length;
       cards = list.cards.length;
+      ids = list.cards.map((card) => card.id);
       if (run > 0) runs.push({ read, draw });
+    }
+    // Then the parts of the read, one at a time (HSA-630), after the request's own runs, so those
+    // stay as they were measured before. (The filter facts' own reader went with the home page's pills,
+    // HSA-625; they stay inside the read above.)
+    for (let run = 0; run < RUNS; run++) {
+      const [rows, rowsTime] = await timed(() => readCardRows(ids, db));
+      const [, build] = await timed(() => buildTimelineCards(ids, rows));
+      parts.push({ rows: rowsTime, build });
     }
     const queries = await queryTable((client) => listEveryShowCard(client));
     console.table(queries);
     const sum = (key: "planMs" | "runMs") => ms(queries.reduce((total, one) => total + one[key], 0));
-    const at = (pick: (run: { read: Timing; draw: Timing }) => number) => ms(median(runs.map(pick)));
+    const at = (list: Timing[]) => ({ wallMs: ms(median(list.map((one) => one.wall))), cpuMs: ms(median(list.map((one) => one.cpu))) });
     console.table({
       "queries (Postgres)": { wallMs: null, cpuMs: ms(sum("planMs") + sum("runMs")), note: `${queries.length} queries; plan ${sum("planMs")} ms, run ${sum("runMs")} ms` },
-      "read and card data (Node)": { wallMs: at((r) => r.read.wall), cpuMs: at((r) => r.read.cpu), note: `${cards} cards` },
-      "HTML (React)": { wallMs: at((r) => r.draw.wall), cpuMs: at((r) => r.draw.cpu), note: `${Math.round(bytes / 1024)} kB, ${Math.round(bytes / cards)} bytes a card` },
+      "read and card data (Node)": { ...at(runs.map((r) => r.read)), note: `${cards} cards, with the filter facts; the parts below are the cards' own` },
+      "  card rows (queries and unpack)": { ...at(parts.map((p) => p.rows)), note: "readCardRows" },
+      "  card building": { ...at(parts.map((p) => p.build)), note: "buildTimelineCards" },
+      "HTML (React)": { ...at(runs.map((r) => r.draw)), note: `${Math.round(bytes / 1024)} kB, ${Math.round(bytes / cards)} bytes a card` },
     });
     expect(cards).toBeGreaterThan(0);
   }, 120_000);

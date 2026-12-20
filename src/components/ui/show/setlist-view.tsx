@@ -39,8 +39,20 @@ function Separator({ joins, last, look }: { joins: boolean; last: boolean; look:
  */
 function marksOf(marks: number[], look: SetlistLook, key?: string): ReactNode {
   if (marks.length === 0) return null;
+  // A card's marks are flat (HSA-630): the number and its words, with no element around the pair.
+  if (look === "card")
+    return (
+      <sup key={key}>
+        {marks.flatMap((mark, i) => [
+          <span key={`n${mark}`} aria-hidden="true">
+            {i > 0 ? `,${mark}` : `${mark}`}
+          </span>,
+          <span key={`w${mark}`} className="sr-only">{` (${noteMarkLabel(mark)})`}</span>,
+        ])}
+      </sup>
+    );
   return (
-    <sup key={key} className={look === "card" ? undefined : "ms-0.5 text-small font-bold text-gold-darker"}>
+    <sup key={key} className="ms-0.5 text-small font-bold text-gold-darker">
       {marks.map((mark, i) => (
         <span key={mark}>
           <span aria-hidden="true">{i > 0 ? `,${mark}` : mark}</span>
@@ -131,10 +143,25 @@ function cardEntry(entry: LineEntry, last: boolean, setSaid: boolean): ReactNode
   return entry.satOut
     ? [
         <span key={`e${entry.id}`} data-sat-out>
-          {nodes}
+          {joinedWords(nodes)}
         </span>,
       ]
     : nodes;
+}
+
+/**
+ * The nodes with each stretch of words next to words as one string (HSA-630): React writes a
+ * marker (`<!-- -->`) between two strings side by side, so a line of plain titles and commas
+ * would carry one per comma.
+ */
+function joinedWords(nodes: readonly ReactNode[]): ReactNode[] {
+  const out: ReactNode[] = [];
+  for (const node of nodes) {
+    const last = out.length - 1;
+    if (typeof node === "string" && typeof out[last] === "string") out[last] = `${out[last]}${node}`;
+    else out.push(node);
+  }
+  return out;
 }
 
 /** One run of joined pieces, drawn as one piece (the setlist module's `runs`). A comma follows the run. */
@@ -162,10 +189,12 @@ function setFacts(set: SetlistSet): string[] {
  */
 export function cardSetLine(set: SetlistSet): ReactNode {
   const name = set.band ? `${set.label ? `${setLabelOf(set.label)} ` : ""}(${set.band})` : setLabelOf(set.label);
+  const nodes: ReactNode[] = [set.band || set.label ? <b key="name">{`${name}:`}</b> : <span key="name" className="sr-only">{name}</span>, " "];
+  if (set.line.length === 0) nodes.push(<i key="none">No songs are known for this set.</i>);
+  else set.line.forEach((entry, i) => nodes.push(...cardEntry(entry, i === set.line.length - 1, set.absenceSaid)));
   return (
     <p key={set.id} className="card-set" data-set-line="">
-      {set.band || set.label ? <b>{name}:</b> : <span className="sr-only">{name}</span>}{" "}
-      {set.line.length > 0 ? set.line.flatMap((entry, i) => cardEntry(entry, i === set.line.length - 1, set.absenceSaid)) : <i>No songs are known for this set.</i>}
+      {joinedWords(nodes)}
     </p>
   );
 }
@@ -226,6 +255,27 @@ function SetRow({ set }: { set: SetlistSet }) {
   );
 }
 
+/**
+ * A card's plain note (HSA-630): its words and links, then its full stop, as one flat list. The
+ * full stop joins the words before it, so the HTML has no marker between two pieces of text. A
+ * card's note link is a plain `<a>`, as its titles are (HSA-590), styled by the notes block (HSA-600).
+ */
+function cardNoteParts(note: LineNote): ReactNode[] {
+  const parts: ReactNode[] = noteParts(note).map((part, at) =>
+    typeof part === "string" ? (
+      part
+    ) : (
+      <a key={at} href={part.href}>
+        {part.title}
+      </a>
+    ),
+  );
+  const last = parts.at(-1);
+  if (typeof last === "string") parts[parts.length - 1] = `${last}.`;
+  else parts.push(".");
+  return parts;
+}
+
 /** One numbered note: a song's own note is Markdown; a plain note links the works it names (HSA-574). */
 function NoteText({ note, look = "page" }: { note: LineNote; look?: SetlistLook }) {
   if (note.markdown) {
@@ -235,16 +285,12 @@ function NoteText({ note, look = "page" }: { note: LineNote; look?: SetlistLook 
       </div>
     );
   }
+  if (look === "card") return <span>{cardNoteParts(note)}</span>;
   return (
     <span>
       {noteParts(note).map((part, at) =>
         typeof part === "string" ? (
           part
-        ) : look === "card" ? (
-          // A card's note link is a plain `<a>`, as its titles are (HSA-590), styled by the notes block (HSA-600).
-          <a key={at} href={part.href}>
-            {part.title}
-          </a>
         ) : (
           <Link key={at} href={part.href} className={TITLE_LINK}>
             {part.title}
@@ -265,7 +311,8 @@ export function NoteList({ notes, look = "page" }: { notes: LineNote[]; look?: S
   const card = look === "card";
   return (
     // A card's notes take their style from the card's notes block (`card-notes`, HSA-600).
-    <ol role="list" className={card ? undefined : "flex flex-col gap-1.5 text-body"} data-setlist-notes>
+    // A card's list needs no mark: its notes block (`data-card-notes`) names it (HSA-630).
+    <ol role="list" className={card ? undefined : "flex flex-col gap-1.5 text-body"} data-setlist-notes={card ? undefined : true}>
       {notes.map((note, i) => (
         <li key={i} id={card ? undefined : `setlist-note-${i + 1}`} className={card ? undefined : "grid grid-cols-[1.5rem_1fr]"}>
           <span className={card ? undefined : "pt-px font-bold text-gold-darker text-small"}>{i + 1}</span>
