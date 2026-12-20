@@ -1,15 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useRef, useState } from "react";
+import { isCurrent, MENU_BUTTON_CLASS, MenuIcon, MenuList, NAV_CLASS, type NavItem } from "@/components/ui/site-nav-parts";
 
-type NavItem = { href: string; label: string };
-
-/** The menu item of the page you are on: its own address, or a page under it. */
-export function isCurrent(href: string, pathname: string): boolean {
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
+export { isCurrent };
 
 /**
  * The main navigation. From 1024 px up it is a row of links in the cream header; the link of the
@@ -28,7 +23,7 @@ export function SiteNav({ items }: { items: readonly NavItem[] }) {
   return (
     <nav
       aria-label="Main"
-      className="ml-auto lg:ml-0"
+      className={NAV_CLASS}
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           setOpen(false);
@@ -36,40 +31,10 @@ export function SiteNav({ items }: { items: readonly NavItem[] }) {
         }
       }}
     >
-      <button
-        ref={button}
-        type="button"
-        aria-expanded={open}
-        aria-controls="main-menu"
-        onClick={() => setOpen(!open)}
-        className="flex min-h-11 min-w-11 items-center justify-center rounded-control text-body hover:bg-sand lg:hidden"
-      >
-        <span className="sr-only">Menu</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor">
-          <path d="M3 6h18M3 12h18M3 18h18" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+      <button ref={button} type="button" aria-expanded={open} aria-controls="main-menu" onClick={() => setOpen(!open)} className={MENU_BUTTON_CLASS}>
+        <MenuIcon />
       </button>
-      <ul
-        id="main-menu"
-        className={`${open ? "flex" : "hidden"} absolute inset-x-0 top-full flex-col border-b border-tan bg-cream px-5 pb-3 pt-1 shadow-raised lg:static lg:flex lg:flex-row lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
-      >
-        {items.map((item) => {
-          const current = isCurrent(item.href, pathname);
-          return (
-            <li key={item.href} className="border-b border-sand last:border-b-0 lg:border-0">
-              <Link
-                href={item.href}
-                aria-current={current ? "page" : undefined}
-                className={`flex min-h-11 items-center text-lead font-medium hover:bg-sand lg:min-h-9 lg:rounded-control lg:px-2.5 lg:text-base ${
-                  current ? "text-gold-darker shadow-[inset_0_-2px_0_var(--color-gold)]" : "text-body"
-                }`}
-              >
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <MenuList items={items} pathname={pathname} shown={open ? "flex" : "hidden"} />
     </nav>
   );
 }

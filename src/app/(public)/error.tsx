@@ -1,6 +1,6 @@
 "use client";
 
-import { ErrorBody } from "@/components/ui/error-body";
+import { ERROR_PAGE_WORDS, ErrorBody } from "@/components/ui/error-body";
 
 /**
  * The error page of the public site: plain words in the site frame. It
@@ -8,8 +8,8 @@ import { ErrorBody } from "@/components/ui/error-body";
  */
 export default function PublicError({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <ErrorBody title="Something went wrong">
-      <p className="text-body">The page could not be shown. Please try again in a moment.</p>
+    <ErrorBody title={ERROR_PAGE_WORDS.title}>
+      <p className="text-body">{ERROR_PAGE_WORDS.text}</p>
       <p>
         <button type="button" onClick={() => retry()} className="min-h-11 rounded-control bg-gold-darker px-4 font-semibold text-paper hover:bg-ink">
           Try again

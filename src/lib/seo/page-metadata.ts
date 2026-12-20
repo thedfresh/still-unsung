@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { SITE_NAME } from "@/lib/site-config";
+import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
+
+/** The metadata of every page, which a page's own metadata overrides: the root layout's. */
+export const ROOT_METADATA: Metadata = {
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+};
 
 /** What a public page says about itself to search engines and to a shared link. */
 export interface PageFacts {

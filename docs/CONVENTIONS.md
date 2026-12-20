@@ -173,6 +173,7 @@ ticket that builds the module. Before you write a decision about the data, find 
 | `src/lib/` (other files) | Shared helpers and pure rules. |
 | `src/components/ui/` | Shared UI components, for public pages and admin. |
 | `src/components/admin/` | Admin-only components. |
+| `src/public-server/` | The plain public server (HSA-602): it draws public pages as complete HTML with the same components and reads, and hands every other request to Next.js. Its stand-ins for Next-only imports are in `stubs/`. Built by `npm run build:public`. |
 | `tests/e2e/`, `tests/db/`, `tests/support/` | Browser tests, database tests, shared test helpers. |
 
 - Unit tests sit next to their source as `*.test.ts`. Test layers and data: [TESTING.md](TESTING.md).
@@ -286,6 +287,11 @@ ticket that builds the module. Before you write a decision about the data, find 
   tablet in landscape (1080 px) and a desktop, never a phone or a portrait tablet. (test: the
   Playwright projects in `playwright.config.ts`)
 - Design every public page at phone width first. (review: R9)
+- Without JavaScript, every public page shows all its content and every link works. Interaction
+  may need JavaScript. A script never takes over moving between pages: links are plain
+  `<a href>`. (test: `tests/e2e/seo.spec.ts` reads a show, a song and a year page with JavaScript
+  off; `src/public-server/plain-document.test.tsx` opens the plain server's menu with no script;
+  review: R9)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels, errors in text, contrast,
   targets of at least 24 by 24 px, nothing by colour alone. (test: axe in the e2e tests; review:
   R9)
@@ -369,7 +375,7 @@ A page that misses a budget gives its reason in the pull request.
 ## 9. Checks before a pull request
 
 ```bash
-npm run build      # type check, lint (no warnings), copy detector, production build
+npm run build      # type check, lint (no warnings), copy detector, production build, plain public server
 npm test           # unit, component, then database tests (needs the test database)
 npm run test:e2e   # when pages change
 ```
@@ -394,8 +400,9 @@ until it passes ([TESTING.md](TESTING.md)).
 - An agent token is stored only as its hash, belongs only to an `AGENT` user, and never opens an
   admin page. (test: `tests/db/auth.test.ts`)
 - Sign-in requests and wrong token checks are rate limited (`src/lib/rate-limit.ts`). (test)
-- Security headers come from `next.config.ts` for every route. (test:
-  `tests/e2e/admin-auth.spec.ts`)
+- Security headers come from one list, `src/lib/security-headers.ts`: `next.config.ts` sends it
+  for every route, and the plain public server on every answer it makes. (test:
+  `tests/e2e/admin-auth.spec.ts`; `src/public-server/server.test.ts`)
 - No public page, frame or footer imports a module that reaches the session (`@/lib/current-user`,
   `@/auth`, `next-auth`). The one exception is the show page's Sources view check. (test:
   `src/app/(public)/no-session.test.ts`)
@@ -591,7 +598,8 @@ code reads a stored slug and never makes one.
 **R8. Migrations and data** (section 6). Prisma Migrate only. A migration on `main` is never
 edited. The cutover rules hold. No bulk real data in a migration, seed, test or document.
 
-**R9. Pages for every reader** (sections 5, 7 and 8). Phone width first. Keyboard use, focus,
+**R9. Pages for every reader** (sections 5, 7 and 8). Phone width first. Without JavaScript, all
+the content shows and every link is a plain `<a href>` that works. Keyboard use, focus,
 labels, errors in words and nothing by colour alone, beyond what axe finds. Icon buttons for
 remove, clear and delete. A fixed number of queries per page. Lists over 200 rows are paged, or are lean instant lists (section 8).
 

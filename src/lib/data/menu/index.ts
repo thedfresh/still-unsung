@@ -2,6 +2,7 @@ import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import { pathFor } from "@/lib/data/addresses/paths";
 import { visibleWhere } from "@/lib/data/visibility";
+import { MAIN_NAV } from "@/lib/site-config";
 
 /** The list pages, in the order of the reads in `pagesWithContent`: shows, songs, places, bands, people. */
 export const LIST_PATHS = ["/shows", "/songs", "/places", "/bands", "/people"] as const;
@@ -62,4 +63,9 @@ export function listPathsWithContent(present: PagesWithContent): string[] {
 /** The items of a navigation list whose page has real content, in the list's order. */
 export function linkedItems<T extends { href: string }>(items: readonly T[], present: PagesWithContent): T[] {
   return items.filter((item) => present.paths.has(item.href));
+}
+
+/** The main menu: `MAIN_NAV` (labels and order) cut to the pages that have real content. */
+export async function mainNavItems(): Promise<{ href: string; label: string }[]> {
+  return linkedItems(MAIN_NAV, await pagesWithContent());
 }

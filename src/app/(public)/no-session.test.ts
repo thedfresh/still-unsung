@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { sourceFiles } from "@/lib/test-source-files";
 
-/** The folders of the public pages and the frame around them: the routes, and the shared UI with the footer. */
-const FOLDERS = ["src/app/(public)", "src/components/ui"];
+/** The folders of the public pages and the frame around them: the routes, the shared UI with the footer, and the plain public server. */
+const FOLDERS = ["src/app/(public)", "src/components/ui", "src/public-server"];
 
 /** The modules that read the signed-in user or the session. */
 const SESSION_MODULES = /^(?:@\/lib\/current-user|@\/auth|next-auth(?:\/.*)?)$/;
