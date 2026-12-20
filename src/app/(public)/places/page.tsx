@@ -1,54 +1,27 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PlaceListView } from "@/components/ui/place/place-list-view";
-import { listPublicPlaces } from "@/lib/data/public/place-list";
-import { placeTotalsText } from "@/lib/data/wording";
-import { bandThemeClass } from "@/lib/band-theme";
-import { isPlainList } from "@/lib/lists/address";
+import { PLACES_ARTICLE_CLASS, PlaceList, PlacesHeader, placesPageMetadata } from "@/components/ui/place/places-page";
 import { parseQuery } from "@/lib/lists/query";
-import { PLACES_LIST } from "@/lib/places/place-list";
-import { pageMetadata } from "@/lib/seo/page-metadata";
-import { SITE_NAME } from "@/lib/site-config";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 
-/**
- * The place list (A4.1, HSA-253). Every view carries a canonical link to the plain `/places`. A
- * search is not indexed (SEO rules: "List and browse pages").
- */
+/** The place list's metadata (`placesPageMetadata`): a search is not indexed. */
 export async function generateMetadata({ searchParams }: PageProps<"/places">): Promise<Metadata> {
-  const query = parseQuery(placeListParamsSchema, await searchParams);
-  return pageMetadata({
-    title: `Places – ${SITE_NAME}`,
-    description: "Every venue in the archive, with its town, its region, the number of shows and the first and last show. Browse by country, region and town.",
-    path: "/places",
-    index: isPlainList(PLACES_LIST, query),
-  });
+  return placesPageMetadata(parseQuery(placeListParamsSchema, await searchParams));
 }
 
-/**
- * The list reads at request time: the build has no database. The browser applies the search and
- * the sort to the whole list (HSA-443), so the server reads it with no search.
- */
-async function PlaceList({ searchParams }: Pick<PageProps<"/places">, "searchParams">) {
-  await searchParams; // Read at request time, like every list page; the browser reads the search and the sort.
-  const list = await listPublicPlaces(parseQuery(placeListParamsSchema, {}));
-  return (
-    <>
-      <p className="text-body">{placeTotalsText(list.totals)}</p>
-      <PlaceListView list={list} />
-    </>
-  );
+/** The list reads at request time, like every list page; the browser reads the search and the sort. */
+async function PlaceListAtRequest({ searchParams }: Pick<PageProps<"/places">, "searchParams">) {
+  await searchParams;
+  return <PlaceList />;
 }
 
+/** The place list (A4.1, HSA-253). The page itself is in `places-page`, which the plain public server draws too (HSA-610). */
 export default function PlacesRoute({ searchParams }: PageProps<"/places">) {
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`}>
-      <h1 className="text-section font-semibold text-ink">Places</h1>
-      <p className="text-body">
-        Every venue in the archive, and the towns, regions and countries around them. A count of shows includes the places inside.
-      </p>
+    <article className={PLACES_ARTICLE_CLASS}>
+      <PlacesHeader />
       <Suspense fallback={<p>Loading…</p>}>
-        <PlaceList searchParams={searchParams} />
+        <PlaceListAtRequest searchParams={searchParams} />
       </Suspense>
     </article>
   );

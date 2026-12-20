@@ -2,7 +2,8 @@
 import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
-import { headFacts, mainHtml, pageDocument } from "../support/page-html";
+import { headFacts, pageDocument } from "../support/page-html";
+import { addOldAndGoneAddresses, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
 import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
 import { resetDatabase } from "../support/reset-database";
 
@@ -20,12 +21,9 @@ const plainPage = async (path: string) => pageDocument(await html(servers.plainO
 beforeAll(async () => {
   await resetDatabase(db);
   fixture = await seedPublicSongs();
-  // An old address of the main song (a rename or a merge leaves one), and one of a deleted song.
+  // An old address of the main song, and one of a deleted song.
   const main = await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.main } });
-  await db.address.create({ data: { path: `/songs/old-main-${fixture.tag}`, entityId: main.id } });
-  const gone = await db.entity.create({ data: { kind: "WORK" } });
-  await db.address.create({ data: { path: `/songs/gone-${fixture.tag}`, entityId: gone.id } });
-  await db.entity.delete({ where: { id: gone.id } });
+  await addOldAndGoneAddresses(db, { list: "/songs", kind: "WORK", entityId: main.id, old: `old-main-${fixture.tag}`, gone: `gone-${fixture.tag}` });
   servers = await startPlainServers();
 }, 120_000);
 
@@ -41,23 +39,11 @@ const PATHS = () => ["/songs", `/songs?q=main&wrote=words&sort=plays&dir=desc`, 
 
 describe("the plain server draws the song list and the song pages as Next.js does", () => {
   it("the same HTML inside <main>", async () => {
-    for (const path of PATHS()) {
-      const [fromNext, fromPlain] = await Promise.all([html(servers.next.origin, path), html(servers.plainOrigin, path)]);
-      // The plain page is its own, not Next.js's passed through.
-      expect(fromPlain, path).not.toContain("/_next/");
-      const nextMain = mainHtml(pageDocument(fromNext));
-      expect(nextMain.length, path).toBeGreaterThan(500);
-      expect(mainHtml(pageDocument(fromPlain)), path).toBe(nextMain);
-    }
+    await expectSameMain(servers, PATHS());
   }, 120_000);
 
   it("the same title, description, canonical, robots, og: lines and JSON-LD", async () => {
-    for (const path of PATHS()) {
-      const [fromNext, fromPlain] = await Promise.all([html(servers.next.origin, path), html(servers.plainOrigin, path)]);
-      const nextHead = headFacts(pageDocument(fromNext));
-      expect(nextHead.title, path).toContain("StillUnsung");
-      expect(headFacts(pageDocument(fromPlain)), path).toEqual(nextHead);
-    }
+    await expectSameHead(servers, PATHS());
     const list = headFacts(pageDocument(await html(servers.plainOrigin, "/songs")));
     expect(list.lines).toContain(`canonical=${servers.next.origin}/songs`);
     expect(list.lines.find((line) => line.startsWith("robots=")) ?? "").not.toContain("noindex");
@@ -106,11 +92,6 @@ describe("the plain song pages need no JavaScript", () => {
   }, 60_000);
 });
 
-/** The scripts of a page that are not JSON-LD: an island's props and bundle, in order. */
-function islandScripts(page: Document): string[] {
-  return [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')].map((one) => one.getAttribute("src") ?? one.getAttribute("data-island-props") ?? one.tagName);
-}
-
 describe("the plain song pages load only the needed islands", () => {
   it("the list: the header's search box and the list itself", async () => {
     const page = await plainPage("/songs");
@@ -152,24 +133,10 @@ describe("the plain song pages leave these requests to Next.js", () => {
       [`/songs/private-${fixture.tag}`, 404],
       [`/songs/no-such-song-${fixture.tag}`, 404],
     ];
-    for (const [path, status] of cases) {
-      expect(await servers.answeredByPlain(path), path).toBe(false);
-      const response = await fetch(`${servers.plainOrigin}${path}`, { redirect: "manual" });
-      await response.text();
-      expect(response.status, path).toBe(status);
-      if (status === 301) expect(new URL(response.headers.get("location") ?? "", servers.plainOrigin).pathname).toBe(songPath());
-    }
+    await expectNextAnswers(servers, cases, songPath());
   }, 60_000);
 
   it("forwards a request from Next.js's client router unchanged; a signed-in request it draws itself", async () => {
-    for (const path of ["/songs", songPath()]) {
-      expect(await servers.answeredByPlain(`${path}?_rsc=abc12`), path).toBe(false);
-      for (const [name, value] of [["rsc", "1"], ["next-router-state-tree", "%5B%5D"], ["next-router-prefetch", "1"]]) {
-        expect(await servers.answeredByPlain(path, { [name]: value }), `${path} ${name}`).toBe(false);
-        expect(servers.lastForwarded()?.headers[name]).toBe(value);
-      }
-      // The curator's Edit link is an island (HSA-607): a session cookie changes nothing here.
-      expect(await servers.answeredByPlain(path, { Cookie: "authjs.session-token=invented-token" }), path).toBe(true);
-    }
+    await expectRouterRequestsForwarded(servers, ["/songs", songPath()]);
   }, 60_000);
 });

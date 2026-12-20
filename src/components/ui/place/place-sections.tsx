@@ -3,16 +3,12 @@ import { ShowsCount } from "@/components/ui/list/count-link";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDateKind, ShowDate } from "@/components/ui/list/show-date";
-import { VenueLine } from "@/components/ui/list/venue-line";
-import { showColumns, sortTableRows } from "@/components/ui/list/sort-rows";
-import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
+import { ShowDate } from "@/components/ui/list/show-date";
+import { island } from "@/components/ui/island";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { HEADING } from "@/components/ui/styles";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
-import type { PublicShowLine } from "@/lib/data/public/card-types";
 import {
-  PLACE_SHOW_COLUMNS,
   RECORD_FACT_LABELS,
   kindText,
   listedShowsLead,
@@ -26,6 +22,10 @@ import {
   showsText,
   yearSpanText,
 } from "@/lib/data/wording";
+import { PlaceShowTable } from "./place-show-table";
+
+/** The shows table: an island on the plain public server (HSA-610), so it sorts in the page. */
+const ShowTable = island("place-show-table", PlaceShowTable);
 
 function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
   const first = name.first ? dateWithTime(publicDateMark(name.first.date).text, name.first.timeText) : null;
@@ -120,36 +120,13 @@ export function PlaceTiles({ place }: { place: PublicPlacePage }) {
   return <FactTiles tiles={tiles} />;
 }
 
-/** One show as the cells of the place's table: the date, the band, and the venue line. */
-function cellsOf(card: PublicShowLine, slug: string) {
-  return {
-    date: <ShowDateKind show={card} kind={card.kind} />,
-    band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
-    venue: <VenueLine line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
-  };
-}
-
-/** The table's own order: the show order, oldest first. */
-const SHOW_DEFAULTS = { sort: "date", dir: "asc" } as const;
-
-/** The rows of the shows table, in the show order, with what each column sorts by (`sortValues`). */
-export function placeShowRows(cards: readonly PublicShowLine[], slug: string): SortRow[] {
-  const columns = showColumns<PublicShowLine>((card) => card.band?.name ?? null, (card) => card.placeLine);
-  return sortTableRows(cards, columns, (card) => ({ key: String(card.id), cells: cellsOf(card, slug), band: card.band }));
-}
-
 /**
  * Every listed show at the place and inside it (item 189), in date order, in a full-width table. The
  * venue column shows only on a page above a venue (a town, a region), where the shows differ in it.
- * Every column sorts in the browser (`SortTable`, HSA-557).
+ * Every column sorts in the browser (`PlaceShowTable`, HSA-557).
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
   const inside = place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : "";
-  const columns: SortColumn[] = [
-    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc" },
-    ...(place.isVenue ? [] : [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc" as const }]),
-  ];
   return (
     <ListSection
       id="shows-section"
@@ -157,7 +134,7 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       total={place.listedShows}
       empty="The archive records no show here yet."
       intro={`${listedShowsLead(place.totalShows, place.listedShows, `at ${place.name}${inside}`)} ${UNCOUNTED_SHOWS}`}
-      table={<SortTable caption={placeShowsCaption(place.name)} columns={columns} defaults={SHOW_DEFAULTS} anchor="shows-section" rows={placeShowRows(place.shows.rows, place.slug)} />}
+      table={<ShowTable rows={place.shows.rows} slug={place.slug} caption={placeShowsCaption(place.name)} venueColumn={!place.isVenue} anchor="shows-section" />}
     />
   );
 }
