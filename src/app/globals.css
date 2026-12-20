@@ -330,6 +330,43 @@ body {
   @apply text-show-small text-body;
 }
 
+/*
+ * A stacked data table (`DataTable`, HSA-620): the table styles its rows and cells, so a row
+ * carries only its band stripe and a cell only its column's own classes. Each rule applies the
+ * utilities each row and cell carried before, so the table looks the same. A person's table draws
+ * hundreds of rows, and the server sends each element twice (HTML and React's payload). A cell
+ * has `data-label`, its column's name, which it shows before its content under 640 px; a row's
+ * detail cell (`data-detail`) has none. A row with a detail (`data-joined`) has its line under
+ * the detail. The line is a bottom border only, so the band stripe keeps its colour.
+ */
+.stack-table > tbody > tr {
+  @apply max-sm:block max-sm:px-3.5;
+}
+.stack-table > tbody > tr:not([data-detail]) {
+  @apply max-sm:py-2.5;
+}
+.stack-table > tbody > tr[data-detail] {
+  @apply max-sm:pb-2.5;
+}
+.stack-table > tbody > tr:not([data-joined]) {
+  border-bottom: 1px solid var(--color-line);
+}
+.stack-table > tbody > tr:not([data-joined]):last-child {
+  border-bottom-width: 0;
+}
+.stack-table > tbody > tr > td {
+  @apply px-3 align-top text-body max-sm:block max-sm:p-0;
+}
+.stack-table > tbody > tr > td[data-label] {
+  @apply py-1.5 max-sm:p-0 max-sm:empty:hidden max-sm:before:mr-1 max-sm:before:text-muted max-sm:before:content-[attr(data-label)_':_'_/_''];
+}
+.stack-table > tbody > tr[data-detail] > td {
+  @apply pb-3 max-sm:p-0;
+}
+.stack-table > tbody > tr[data-muted] > td {
+  @apply text-muted;
+}
+
 /* The headphones mark (`RecordingMark`): one drawing for every card, as a mask in the band's ink. */
 .rec-mark {
   @apply ml-2 inline-block size-4 shrink-0 align-baseline bg-band-ink;

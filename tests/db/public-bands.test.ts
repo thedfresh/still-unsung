@@ -180,7 +180,7 @@ describe("the person pages: the lineup rules (item 84)", () => {
     expect(jane.totalShows).toBe(2);
     expect(jane.asMember).toBe(2);
     expect(jane.asGuest).toBe(0);
-    expect(jane.shows.rows[0]).toMatchObject({ role: "member", sings: true, instruments: [`guitar ${fixture.tag}`] });
+    expect(jane.shows.rows[0]).toMatchObject({ role: "member", instruments: [`guitar ${fixture.tag}`] });
     expect(jane.shows.rows[0]?.band?.name).toBe(fixture.names.bandA);
   });
 
@@ -215,9 +215,10 @@ describe("the person pages: the lineup rules (item 84)", () => {
         expect(await getPublicPersonPage(slug, counter.client)).not.toBeNull();
         counts.push(counter.count());
       }
-      // One show and two shows: the same reads. The songs on each row add no query.
+      // One show and two shows: the same reads. The songs on each row add no query. The "Sang"
+      // list reads flat (HSA-620): five reads in place of one nested read.
       expect(counts[0]).toBe(counts[1]);
-      expect(counts[0]).toBeLessThanOrEqual(13);
+      expect(counts[0]).toBeLessThanOrEqual(17);
     } finally {
       await counter.client.$disconnect();
     }

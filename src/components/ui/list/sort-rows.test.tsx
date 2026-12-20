@@ -82,15 +82,14 @@ describe("a person page's table: every column sorts, the place too", () => {
     band: null,
     showBand: null,
     instruments: [],
-    sings: false,
     certainty: "CONFIRMED",
     kind: null,
     ...over,
   });
   const rows = personShowRows([
-    appearance(1, "Hall C", { band: { id: 1, slug: null, name: "Zed Band", isHunterBand: false }, instruments: ["guitar"] }),
+    appearance(1, "Hall C", { band: { slug: null, name: "Zed Band" }, instruments: ["guitar"] }),
     appearance(2, "Hall A", { role: "guest", instruments: ["bass"] }),
-    appearance(3, "Hall B", { band: { id: 2, slug: null, name: "Alpha Band", isHunterBand: false } }),
+    appearance(3, "Hall B", { band: { slug: null, name: "Alpha Band" } }),
   ]);
   const by = (sort: string, dir: SortDir) => order(rows, sort, dir, "date");
 

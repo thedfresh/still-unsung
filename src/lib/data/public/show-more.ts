@@ -133,6 +133,8 @@ export function singersOfShow(segments: PublicSegmentRow[], lineupRows: LineupRo
   const out = new Map<number, PublicSinger[]>();
   for (const segment of segments) {
     const work = isShown(segment.work) ? segment.work : null;
+    // Only a work's default singers give a "default" answer: a work with none needs no rule run (HSA-622: a list of cards has thousands of segments).
+    if (!work || work.defaultSingers.length === 0) continue;
     const found = singersForSegment(full, {
       id: segment.id,
       setId: segment.setId,
