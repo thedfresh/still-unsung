@@ -1,25 +1,27 @@
 "use client";
 
-import Link from "next/link";
-import { periodFilterHref, yearChoiceWords, type BrowserFilter, type YearCount } from "@/lib/shows/show-filters";
-import { periodPath, yearPeriod } from "@/lib/shows/period";
+import { Chevron } from "./pill";
+import type { YearCount } from "@/lib/shows/show-filters";
 import { showCountWords } from "@/lib/shows/show-list";
 
 // The Years pill of the pill row and its year chart (HSA-618). The years are a span: a single
 // year has its own page, so the chart's bars link there.
 
-const OUTLINE = "inline-flex min-h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-pill border bg-cream pr-0.5 pl-2 text-small font-medium text-ink";
-// 16 px on a touch screen: a smaller picker makes iOS zoom the page when it opens.
-const PICKER = "min-h-8 cursor-pointer appearance-none rounded-control bg-transparent py-1 pr-1 pl-1 tabular-nums text-ink hover:bg-sand focus-visible:outline-2 focus-visible:outline-gold-darker pointer-coarse:text-base";
+const OUTLINE = "inline-flex min-h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-pill border bg-cream pr-0.5 pl-3 text-small font-medium text-ink";
+// The select lies over the visible year and chevron, with no paint: a tap anywhere on it opens the
+// native picker. 16 px on a touch screen: a smaller picker makes iOS zoom the page when it opens.
+const PICKER = "absolute inset-0 size-full cursor-pointer appearance-none opacity-0 pointer-coarse:text-base";
 
-/** One native year picker, styled as part of the pill. */
+/** One year picker (HSA-624): the year and a chevron set the width; the native select lies over them. */
 function YearPicker({ label, value, choices, onPick }: { label: string; value: number; choices: readonly YearCount[]; onPick: (year: number) => void }) {
   return (
-    <span className="inline-flex items-center">
+    <span className="relative inline-flex min-h-8 items-center rounded-control pl-1 tabular-nums hover:bg-sand has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-gold-darker">
+      <span data-year-text>{value}</span>
+      <Chevron className="text-gold-darker" />
       <select aria-label={label} value={value} onChange={(event) => onPick(Number(event.target.value))} className={PICKER}>
         {choices.map((choice) => (
           <option key={choice.year} value={choice.year}>
-            {yearChoiceWords(choice)}
+            {choice.year}
           </option>
         ))}
       </select>
@@ -39,8 +41,8 @@ function ChartMark() {
 }
 
 /**
- * The Years pill (HSA-618), first in the row: two native pickers in one pill outline, "1977 (34) –
- * 1980 (67)", each listing only the years with shows and their counts (`yearChoices`). A change
+ * The Years pill (HSA-618), first in the row: two native pickers in one pill outline, "1977 – 1980"
+ * with a chevron after each year, each listing only the years with shows, with no counts (`yearChoices`). A change
  * goes at once (`onYears`), with no panel and no Done; From never passes To. The outline is dark
  * gold when a span is set. A month or day page puts its words first (`label`); on a year page the pickers read the year. The button at the end
  * switches the year chart (`chartId`) on and off.
@@ -69,11 +71,6 @@ export function YearsPill({ choices, from, to, set, label, chart, chartId, onCha
   );
 }
 
-/** The address a bar opens: its year's page, with the row's other filters. */
-export function yearPageHref(year: number, filter: BrowserFilter): string {
-  return periodFilterHref(periodPath(yearPeriod(year)), filter);
-}
-
 /** The years between two labels under the chart: five for Hunter's 59 years, more for a longer span, so labels never overlap. */
 export function yearLabelStep(years: number): number {
   return [5, 10, 25, 50, 100].find((step) => years / step <= 12) ?? 100;
@@ -81,11 +78,12 @@ export function yearLabelStep(years: number): number {
 
 /**
  * The year chart (HSA-618), under the whole row at full width: one bar per year of the span, a gap
- * for a year with no show. Bars in the chosen span are dark gold, the rest tan. Each bar links to
- * its year's page ("1978: 109 shows"). Year labels sit under their bars (`yearLabelStep`); a phone
+ * for a year with no show. Bars in the chosen span are dark gold, the rest tan. A bar is a button
+ * ("1978: 109 shows") that chooses its year as the span, as the pickers do (`onYear`): every click
+ * in the row filters. Year labels sit under their bars (`yearLabelStep`); a phone
  * shows every other one.
  */
-export function YearChart({ id, bars, from, to, filter }: { id: string; bars: readonly (YearCount & { hasShows: boolean })[]; from: number; to: number; filter: BrowserFilter }) {
+export function YearChart({ id, bars, from, to, onYear }: { id: string; bars: readonly (YearCount & { hasShows: boolean })[]; from: number; to: number; onYear: (year: number) => void }) {
   const most = Math.max(1, ...bars.map((bar) => bar.count));
   const step = yearLabelStep(bars.length);
   // A long span (test data) has no room for a gap between its bars.
@@ -105,9 +103,9 @@ export function YearChart({ id, bars, from, to, filter }: { id: string; bars: re
           const words = `${bar.year}: ${showCountWords(bar.count)}`;
           return (
             <li key={bar.year} className="flex h-full min-w-0 flex-1">
-              <Link href={yearPageHref(bar.year, filter)} aria-label={words} title={words} className="flex h-full w-full items-end hover:opacity-75 focus-visible:outline-2 focus-visible:outline-gold-darker">
+              <button type="button" onClick={() => onYear(bar.year)} aria-label={words} title={words} className="flex h-full w-full cursor-pointer items-end hover:opacity-75 focus-visible:outline-2 focus-visible:outline-gold-darker">
                 {fill}
-              </Link>
+              </button>
             </li>
           );
         })}
