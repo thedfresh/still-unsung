@@ -146,6 +146,11 @@ export function noteRowOf(row: CardNoteSql): PublicNoteRow {
 /** The works each segment quotes, by segment ID, in reference order. */
 export function quotesOf(rows: readonly CardQuoteSql[]): Map<number, SegmentQuote[]> {
   const out = new Map<number, SegmentQuote[]>();
-  for (const row of rows) out.set(row.fromId, [...(out.get(row.fromId) ?? []), { title: row.title, slug: row.slug, certainty: row.certainty as PublicCertainty }]);
+  for (const row of rows) {
+    const quote = { title: row.title, slug: row.slug, certainty: row.certainty as PublicCertainty };
+    const list = out.get(row.fromId);
+    if (list) list.push(quote);
+    else out.set(row.fromId, [quote]);
+  }
   return out;
 }

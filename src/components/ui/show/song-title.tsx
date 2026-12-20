@@ -67,8 +67,11 @@ export function SongTitle({ plain = false, ...facts }: SongTitleFacts & { plain?
 export function cardSongTitle(facts: SongTitleFacts, key: string): ReactNode {
   const { words, marked } = sungByOf(facts.singers);
   if (!facts.href) {
+    const colour = colourOf(facts);
+    // The set line is in the ink colour already: a plain title with no colour of its own is its words (HSA-630).
+    if (!colour && !words) return facts.title;
     return (
-      <span key={key} className={colourOf(facts) ?? "text-ink"} {...marked}>
+      <span key={key} className={colour ?? "text-ink"} {...marked}>
         {facts.title}
         {words}
       </span>

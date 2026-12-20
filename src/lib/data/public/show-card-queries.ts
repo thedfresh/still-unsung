@@ -15,20 +15,30 @@ import { SET_LINE } from "./show-queries";
  * bill, the show's first public note and whether it has a public recording. Public fields only;
  * never `legacyData`.
  */
+/** What a show's line reads (`getShowLines`): its date, place, time, status, type and band. */
+const LINE_SELECT = {
+  ...SHOW_LINE,
+  bandId: true,
+  timeLabel: true,
+  scheduledTime: true,
+  scheduledTimeCertainty: true,
+  status: true,
+  statusCertainty: true,
+  showType: { select: { name: true } },
+  band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
+} as const;
+
+/** The shows' lines alone, in one query: a list of slim rows reads no bill, note or recording (HSA-626). */
+export function loadLineShows(db: PrismaClient, ids: number[]) {
+  return db.show.findMany({ ...publicRead("show", ids), select: LINE_SELECT });
+}
+
 export function loadCardShows(db: PrismaClient, ids: number[]) {
   return db.show.findMany({
     ...publicRead("show", ids),
     select: {
-      ...SHOW_LINE,
-      bandId: true,
+      ...LINE_SELECT,
       billedAs: true,
-      timeLabel: true,
-      scheduledTime: true,
-      scheduledTimeCertainty: true,
-      status: true,
-      statusCertainty: true,
-      showType: { select: { name: true } },
-      band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       bill: SHOW_BILL_SELECT,
       // One public recording, if any: the card's headphones mark (HSA-585).
       recordings: { where: visibleWhere("recording"), take: 1, select: { id: true } },
@@ -49,4 +59,5 @@ export function loadCardSets(db: PrismaClient, showIds: number[]) {
 }
 
 export type CardShowRow = Awaited<ReturnType<typeof loadCardShows>>[number];
+export type LineShowRow = Awaited<ReturnType<typeof loadLineShows>>[number];
 export type CardSetRow = Awaited<ReturnType<typeof loadCardSets>>[number];

@@ -9,7 +9,11 @@ import { partWordsOfVocal } from "@/lib/data/membership/part-words";
 
 export function groupNotes(rows: PublicNoteRow[]): Map<number, PublicNote[]> {
   const out = new Map<number, PublicNote[]>();
-  for (const row of rows) out.set(row.entityId, [...(out.get(row.entityId) ?? []), row.note]);
+  for (const row of rows) {
+    const list = out.get(row.entityId);
+    if (list) list.push(row.note);
+    else out.set(row.entityId, [row.note]);
+  }
   return out;
 }
 
@@ -97,6 +101,10 @@ export function flatRows(structure: readonly SegmentStructureRow[], parts: Segme
 /** The structure rows of each set, by set ID, in stored order. */
 export function structureBySet(structure: readonly SegmentStructureRow[]): Map<number, SegmentStructureRow[]> {
   const out = new Map<number, SegmentStructureRow[]>();
-  for (const row of structure) out.set(row.setId, [...(out.get(row.setId) ?? []), row]);
+  for (const row of structure) {
+    const list = out.get(row.setId);
+    if (list) list.push(row);
+    else out.set(row.setId, [row]);
+  }
   return out;
 }

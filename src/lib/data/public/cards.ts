@@ -13,7 +13,7 @@ import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import type { PublicShowCard, PublicShowLine } from "./card-types";
 import { cardSets } from "./card-sets";
 import { inOrder } from "./show-sets";
-import { loadCardShows, type CardShowRow } from "./show-card-queries";
+import { loadCardShows, loadLineShows, type LineShowRow } from "./show-card-queries";
 import type { PublicSet } from "./show-types";
 
 // The full show cards, for a page that draws more than a timeline card: the shows that weren't.
@@ -65,7 +65,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
 }
 
 /** The shows' lines, in the order given: one read, the place tree. A show that is not public drops out. */
-async function showLines(ids: number[], rows: CardShowRow[], db: PrismaClient) {
+async function showLines<R extends LineShowRow>(ids: number[], rows: R[], db: PrismaClient) {
   const labels = await showLabelsFor(db, rows);
   return inOrder(ids, rows, labels).map(({ row, label }) => {
     const theme = showBandTheme(row.band);
@@ -93,5 +93,5 @@ async function showLines(ids: number[], rows: CardShowRow[], db: PrismaClient) {
 export async function getShowLines(order: readonly { showId: number }[], db: PrismaClient): Promise<PublicShowLine[]> {
   if (order.length === 0) return [];
   const ids = order.map((one) => one.showId);
-  return (await showLines(ids, await loadCardShows(db, ids), db)).map(({ line }) => line);
+  return (await showLines(ids, await loadLineShows(db, ids), db)).map(({ line }) => line);
 }
