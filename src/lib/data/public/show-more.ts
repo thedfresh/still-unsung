@@ -53,6 +53,11 @@ export interface ShowLineup {
   bySegment: Map<number, PublicLineupLine[]>;
 }
 
+/** What `buildLineup` may leave out: a show card draws no lines of the show itself (`showLines: false`). */
+export interface LineupOptions {
+  showLines?: boolean;
+}
+
 /**
  * Who played (data-model item 84). The band's members on the show's date make the base; an entry
  * on the show marks a member absent, gives their instruments for the night, or adds a guest. Set
@@ -60,7 +65,7 @@ export interface ShowLineup {
  * first, then guests, a member marked a guest by hand included (HSA-418). A member whose
  * membership names no instrument takes those recorded for them on the show, a set or a segment.
  */
-export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: BandOf, setBands: ReadonlyMap<number, BandOf> = new Map()): ShowLineup {
+export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: BandOf, setBands: ReadonlyMap<number, BandOf> = new Map(), options: LineupOptions = {}): ShowLineup {
   const membersOf = (band: BandOf) => membersOn(rows, factOf, band, date);
   const members = membersOf(showBand);
   const memberIds = new Set(members.map((row) => row.personId));
@@ -83,14 +88,16 @@ export function buildLineup(rows: LineupRow[], date: PublicDateParts, showBand: 
     if (made.role !== "member" || made.instruments.length > 0) return made;
     return { ...made, instruments: memberInstruments(recorded(personId), defaultsOf(personId)) };
   };
-  const show: PublicLineupLine[] = members.map((member) => {
+  // A show card draws no show lines (`showLines: false`, HSA-601): only the sets' and the segments'.
+  const showMembers = options.showLines === false ? [] : members;
+  const show: PublicLineupLine[] = showMembers.map((member) => {
     const entry = ownByPerson.get(member.personId);
     if (!entry) return withFallback(line(member, "member"), member.personId);
     if (entry.absent) return line(entry, "absent", line(member, "member").instruments);
     const instruments = entry.instruments.length > 0 ? undefined : line(member, "member").instruments;
     return withFallback(line(entry, exceptionLine(entry, memberIds).role, instruments), member.personId);
   });
-  for (const entry of own) if (!memberIds.has(entry.personId)) show.push(exceptionLine(entry, memberIds));
+  if (options.showLines !== false) for (const entry of own) if (!memberIds.has(entry.personId)) show.push(exceptionLine(entry, memberIds));
   // Members and absent members first, then the guests, each in its own order.
   show.sort((a, b) => Number(a.role === "guest") - Number(b.role === "guest"));
   const group = (key: "setId" | "segmentId") => {

@@ -16,8 +16,10 @@ function column(text: string): Prisma.Sql {
   return Prisma.raw(text);
 }
 
-function test(kind: VisibleKind, id: Prisma.Sql, depth: number): Prisma.Sql {
-  const { table, parents } = ruleOf(kind);
+function test(kind: VisibleKind, id: Prisma.Sql, depth: number, inside?: VisibleKind): Prisma.Sql {
+  const { table } = ruleOf(kind);
+  // A read limited to a parent that the same query already proved public tests that parent no more (`visibleWithin`).
+  const parents = ruleOf(kind).parents.filter((parent) => parent.kind !== inside);
   const e = Prisma.raw(`vis_e${depth}`);
   if (parents.length === 0) {
     return Prisma.sql`EXISTS (SELECT 1 FROM entities ${e} WHERE ${e}.id = ${id} AND ${e}."isPublic")`;
@@ -37,6 +39,19 @@ function test(kind: VisibleKind, id: Prisma.Sql, depth: number): Prisma.Sql {
 /** True when the record of `kind` whose ID is in `idColumn` is public, through its parents too. */
 export function visibleSql(kind: VisibleKind, idColumn: string, viewer: Viewer = "public"): Prisma.Sql {
   return viewer === "admin" ? Prisma.sql`TRUE` : test(kind, column(idColumn), 0);
+}
+
+/**
+ * The same, for a record read inside a parent that the query already limits to public ones (the
+ * segments of public sets): the parent `inside` is not tested again. The SQL form of `visibleWithin`.
+ */
+export function visibleWithinSql(kind: VisibleKind, inside: VisibleKind, idColumn: string, viewer: Viewer = "public"): Prisma.Sql {
+  return viewer === "admin" ? Prisma.sql`TRUE` : test(kind, column(idColumn), 0, inside);
+}
+
+/** True when the note `noteAlias` is public: the SQL form of `PUBLIC_NOTE` (a note has its own flag, not an entity). */
+export function publicNoteSql(noteAlias: string): Prisma.Sql {
+  return column(`${noteAlias}."isPublic"`);
 }
 
 /** True when the optional reference in `idColumn` is empty or points at a public record of `kind`. */

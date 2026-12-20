@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { TimelineCard } from "@/components/ui/show/timeline-card";
 import { SMALL_LINK } from "@/components/ui/styles";
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 
 /** One section of the homepage: a serif heading, an optional line under it, then its content. */
 export function HomeSection({ id, title, sub, children }: { id: string; title: ReactNode; sub?: ReactNode; children: ReactNode }) {
@@ -19,7 +19,7 @@ export function HomeSection({ id, title, sub, children }: { id: string; title: R
 }
 
 /** Show cards as the year list draws them (`TimelineCard`, HSA-385), one under the other. */
-export function HomeCards({ cards }: { cards: readonly PublicShowCard[] }) {
+export function HomeCards({ cards }: { cards: readonly PublicTimelineCard[] }) {
   return (
     <ol role="list" className="flex flex-col gap-3">
       {cards.map((card) => (

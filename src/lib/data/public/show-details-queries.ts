@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { ENTITY_FLAG, visibleEntityWhere, visibleWhere, visibleWithin } from "@/lib/data/visibility";
 import { PUBLIC_MAIN_PLACE_NAME } from "@/lib/data/places/main-name";
+import { QUOTE_RULE_KEY } from "@/lib/data/counting/where";
 import { JOIN, NAMED, publicSegments, SEGMENT_VARIANTS_WHERE, SHOW_LINE, wordsPublicWhere } from "./selects";
 
 /**
@@ -122,7 +123,7 @@ export function loadSegmentReferences(db: PrismaClient, ids: number[]) {
 export function loadSegmentQuotes(db: PrismaClient, ids: number[]) {
   return db.reference.findMany({
     ...JOIN,
-    where: { fromId: { in: ids }, ...visibleWhere("reference"), referenceKind: { ruleKey: "quotes" }, to: { ...visibleEntityWhere(), work: { isNot: null } } },
+    where: { fromId: { in: ids }, ...visibleWhere("reference"), referenceKind: { ruleKey: QUOTE_RULE_KEY }, to: { ...visibleEntityWhere(), work: { isNot: null } } },
     orderBy: { id: "asc" },
     select: { fromId: true, certainty: true, to: { select: { work: { select: { title: true, slug: true } } } } },
   });

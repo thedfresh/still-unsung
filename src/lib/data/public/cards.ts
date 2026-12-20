@@ -12,26 +12,16 @@ import { noteLead } from "@/lib/data/text";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import type { PublicShowCard, PublicShowLine } from "./card-types";
 import { cardSets } from "./card-sets";
+import { inOrder } from "./show-sets";
 import { loadCardShows, type CardShowRow } from "./show-card-queries";
 import type { PublicSet } from "./show-types";
 
-// The show cards: the one read behind every list of shows as cards (the year list, the homepage,
-// the shows that weren't) and the place and band pages' shows.
+// The full show cards, for a page that draws more than a timeline card: the shows that weren't.
+// A page that draws `TimelineCard` alone reads the lean cards (`getTimelineCards`, HSA-601).
 
 /** The first and last of a record's shows, in show order: the shows its facts name. */
 export function endShowIds(order: readonly { showId: number }[]): number[] {
   return [order[0], order.at(-1)].flatMap((row) => (row ? [row.showId] : []));
-}
-
-/** From this many shows a list of cards takes the batched read: faster for hundreds, two queries more for a few. */
-const BATCHED_FROM = 100;
-
-/**
- * Every show of a list with no pages (HSA-557), in the order given, as cards: a band's shows, a
- * filtered show list. A long list takes the batched read, as the full shows index does.
- */
-export function allCards(ids: number[], db: PrismaClient): Promise<PublicShowCard[]> {
-  return getShowCards(ids, db, { batched: ids.length >= BATCHED_FROM });
 }
 
 /** Each reason once, in set order. */
@@ -76,12 +66,8 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
 
 /** The shows' lines, in the order given: one read, the place tree. A show that is not public drops out. */
 async function showLines(ids: number[], rows: CardShowRow[], db: PrismaClient) {
-  const byId = new Map(rows.map((row) => [row.id, row]));
   const labels = await showLabelsFor(db, rows);
-  return ids.flatMap((id) => {
-    const row = byId.get(id);
-    const label = labels.get(id);
-    if (!row || !label) return [];
+  return inOrder(ids, rows, labels).map(({ row, label }) => {
     const theme = showBandTheme(row.band);
     const line: PublicShowLine = {
       id: row.id,
@@ -96,7 +82,7 @@ async function showLines(ids: number[], rows: CardShowRow[], db: PrismaClient) {
       kind: row.showType ? showTypeNote(row.showType.name) : null,
       statusWords: cardStatusWords(row.status, row.statusCertainty),
     };
-    return [{ row, line }];
+    return { row, line };
   });
 }
 

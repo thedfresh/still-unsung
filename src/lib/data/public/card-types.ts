@@ -50,6 +50,16 @@ export interface PublicShowCard {
 }
 
 /**
+ * One show as a timeline card (`TimelineCard`, HSA-601): only what the card draws. The year,
+ * month and day pages, the home page and a band's page read it (`getTimelineCards`). The place
+ * name feeds the home page's example searches.
+ */
+export type PublicTimelineCard = Pick<
+  PublicShowCard,
+  "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeCertainty" | "band" | "kind" | "statusWords" | "statusDoubt" | "hasRecording" | "listed" | "lines"
+>;
+
+/**
  * One show as a line of a record's table (HSA-557), such as a place's shows: the card's date, place,
  * band and type, with no setlist, so a table of every show stays quick (`getShowLines`).
  */

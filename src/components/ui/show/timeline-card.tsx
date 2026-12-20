@@ -1,7 +1,7 @@
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import { NO_SETLIST_LINE, cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
 import { NoteList, SetLine } from "./setlist-view";
@@ -14,7 +14,7 @@ import { RecordingMark } from "./recording-mark";
  * type or a status after it in plain words. The strip's class styles all of it (`card-head`): no
  * part carries a class of its own (HSA-600).
  */
-function CardHeader({ card }: { card: PublicShowCard }) {
+function CardHeader({ card }: { card: PublicTimelineCard }) {
   const href = publicHref("Show", card.slug);
   const date = listDateText(card.date) ?? "Date not known";
   const place = placeLineText(card.placeLine, card.placeCertainty);
@@ -59,7 +59,7 @@ function CardHeader({ card }: { card: PublicShowCard }) {
  * a faint rule the numbered notes and why a set's setlist is incomplete, with no number. A show
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
  */
-function CardSetlist({ card }: { card: PublicShowCard }) {
+function CardSetlist({ card }: { card: PublicTimelineCard }) {
   if (!card.listed) return card.statusWords ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
@@ -88,7 +88,7 @@ function CardSetlist({ card }: { card: PublicShowCard }) {
  * `card-head`, `card-body`, `card-set`, `card-notes` in `globals.css`), so no title, link or mark
  * carries one.
  */
-export function TimelineCard({ card }: { card: PublicShowCard }) {
+export function TimelineCard({ card }: { card: PublicTimelineCard }) {
   return (
     <li data-show-card={card.id} className={`show-card card-lazy ${bandThemeClass(card.band)}`.trim()}>
       <CardHeader card={card} />

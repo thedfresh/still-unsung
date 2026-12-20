@@ -1,11 +1,11 @@
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { TITLE_LINK } from "@/components/ui/styles";
 import { cardGroups, type CardGroup } from "./card-groups";
 import { CardSections } from "./card-sections";
 import { TimelineCard } from "./timeline-card";
 
 /** The timeline's sections: by month (a period's list), the year-only shows first under "Month not known"; or by year (a band page). */
-export function timelineGroups(cards: readonly PublicShowCard[], by: "month" | "year" = "month", band: readonly string[] = []): CardGroup[] {
+export function timelineGroups(cards: readonly PublicTimelineCard[], by: "month" | "year" = "month", band: readonly string[] = []): CardGroup[] {
   return by === "month" ? cardGroups(cards, "month", "Month not known") : cardGroups(cards, "year", undefined, band);
 }
 
@@ -16,7 +16,7 @@ export function timelineGroups(cards: readonly PublicShowCard[], by: "month" | "
  * known"; a month-only show comes first in its month (the show order). A heading links to the
  * list of that month or year.
  */
-export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readonly PublicShowCard[]; by?: "month" | "year"; band?: readonly string[] }) {
+export function ShowTimeline({ cards, by = "month", band = [] }: { cards: readonly PublicTimelineCard[]; by?: "month" | "year"; band?: readonly string[] }) {
   const byMonth = by === "month";
   return (
     <div className={`flex flex-col ${byMonth ? "gap-8" : "gap-6"}`}>

@@ -4,7 +4,7 @@ import { showIndex } from "@/lib/data/order";
 import { allOf, hiddenWhere, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
-import { atUncountedShowWhere, countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, PLAYED_EXTENTS, playedOrHeardWhere, showThatWasNotWhere } from "./where";
+import { countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, playedOrHeardWhere, showThatWasNotWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -134,21 +134,18 @@ export interface HunterSatOutIds {
 /**
  * The sets and segments of these shows that carry an absent entry for Hunter, private entries too:
  * the same rule (`HUNTER_ABSENT`) that keeps them out of every count. The show page and the show
- * cards grey these rows, so no page decides absence itself. One query, whatever the number of shows.
+ * cards grey these rows, so no page decides absence itself. One query, whatever the number of shows:
+ * the absent entries themselves, as flat rows (HSA-601), not the sets with their entries nested.
  */
 export async function hunterSatOutIds(db: PrismaClient, showIds: number[]): Promise<HunterSatOutIds> {
   if (showIds.length === 0) return { sets: new Set(), segments: new Set() };
-  const sets = await db.set.findMany({
-    where: { showId: { in: showIds } },
-    select: {
-      id: true,
-      lineup: { where: HUNTER_ABSENT, select: { id: true }, take: 1 },
-      segments: { where: { lineup: { some: HUNTER_ABSENT } }, select: { id: true } },
-    },
+  const entries = await db.lineupEntry.findMany({
+    where: allOf(HUNTER_ABSENT, { OR: [{ set: { showId: { in: showIds } } }, { segment: { set: { showId: { in: showIds } } } }] }),
+    select: { setId: true, segmentId: true },
   });
   return {
-    sets: new Set(sets.filter((set) => set.lineup.length > 0).map((set) => set.id)),
-    segments: new Set(sets.flatMap((set) => set.segments.map((segment) => segment.id))),
+    sets: new Set(entries.flatMap((entry) => (entry.setId === null ? [] : [entry.setId]))),
+    segments: new Set(entries.flatMap((entry) => (entry.segmentId === null ? [] : [entry.segmentId]))),
   };
 }
 
@@ -345,31 +342,4 @@ export async function countedIn(db: PrismaClient, showIds: number[]): Promise<Ma
     select: { id: true, extent: true, set: { select: { setType: { select: { includeInStats: true } } } } },
   });
   return new Map(rows.map((row) => [row.id, playedOrHeardMark(row)]));
-}
-
-/**
- * The marks of a show card's setlist (item 189): the counting marks (`countedIn`), plus, at a show
- * whose type does not count, how each performed song would read if the show counted. A card lists
- * those songs, marked as not counted; nothing counts them. `notCounted`: the shows whose type does
- * not count and that have a song, whose cards say so and carry no song count. One query.
- */
-export async function cardMarks(db: PrismaClient, showIds: number[]): Promise<{ marks: Map<number, CountingMark>; notCounted: Set<number> }> {
-  const inShows = { set: { showId: { in: showIds } } };
-  const rows = await db.segment.findMany({
-    // The shows' filter stands once, outside the OR, so the database starts from their sets: inside
-    // both branches it read every segment of the archive and filtered at the end (HSA-600).
-    where: allOf(inShows, { OR: [playedOrHeardWhere(), atUncountedShowWhere()] }),
-    select: { id: true, extent: true, set: { select: { showId: true, setType: { select: { includeInStats: true } }, show: { select: { showType: { select: { includeInStats: true } } } } } } },
-  });
-  const notCounted = new Set<number>();
-  const marks = new Map<number, CountingMark>();
-  for (const row of rows) {
-    const asIfCounted = (PLAYED_EXTENTS as readonly string[]).includes(row.extent) ? "played" : row.extent === "ABORTED" ? "aborted" : "fragment";
-    if (row.set.show.showType.includeInStats) marks.set(row.id, playedOrHeardMark(row));
-    else {
-      marks.set(row.id, asIfCounted);
-      notCounted.add(row.set.showId);
-    }
-  }
-  return { marks, notCounted };
 }

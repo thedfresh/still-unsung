@@ -4,7 +4,7 @@
  * name, no private note.
  */
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
-import type { PublicShowCard } from "./card-types";
+import type { PublicTimelineCard } from "./card-types";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A band named in a line, with its counted shows. */
@@ -79,8 +79,8 @@ export interface PublicBandPage extends PublicRecordTail {
   listedShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  /** Every listed show as a show card (`getShowCards`, as the year list), in show order. */
-  shows: { rows: PublicShowCard[] };
+  /** Every listed show as a timeline card (`getTimelineCards`, as the year list), in show order. */
+  shows: { rows: PublicTimelineCard[] };
   /** Listed shows of another band where this band played a set only. They are not in `totalShows`. */
   setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];

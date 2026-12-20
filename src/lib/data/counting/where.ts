@@ -215,6 +215,20 @@ export function playedOrHeardWhere(set: Prisma.SetWhereInput = {}): Prisma.Segme
 }
 
 /**
+ * A performed song segment at a listed show, of any show type (item 189): what `playedOrHeardWhere`
+ * or `atUncountedShowWhere` passes. Those two rules share the segment and set levels and differ
+ * only in the show: a counted show (a listed show whose type counts) or a listed show whose type
+ * does not count. Every show type counts or not, so their union is the shared pieces at a listed
+ * show: one rule, stated once (HSA-601). The show cards mark these segments. `set` limits the sets.
+ */
+export function performedAtListedShowWhere(set: Prisma.SetWhereInput = {}): Prisma.SegmentWhereInput {
+  return allOf(segmentLevel(false), { set: allOf(setLevel(set), { show: listedShowWhere() }) });
+}
+
+/** The rule key of the reference kind that says a segment quotes a work (item 80). */
+export const QUOTE_RULE_KEY = "quotes";
+
+/**
  * A quote of the work that is heard: a public "quotes" reference from a segment at a counted show,
  * in a set whose type counts (item 80). A quote in a soundcheck is not heard. `workId` null: of any work.
  */
@@ -222,7 +236,7 @@ export function quotedWhere(workId: number | number[] | null): Prisma.ReferenceW
   return allOf(visibleWhere("reference"), {
     // Null: a quote of any work (the song list's heard-only songs, HSA-581).
     ...(workId === null ? {} : { toId: Array.isArray(workId) ? { in: workId } : workId }),
-    referenceKind: { ruleKey: "quotes" },
+    referenceKind: { ruleKey: QUOTE_RULE_KEY },
     from: { segment: { is: fromSegment(segmentOwn(), setLevel(COUNTED_SET_TYPE)) } },
   });
 }

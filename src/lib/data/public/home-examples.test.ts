@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { homeSearchExamples } from "./home-examples";
-import type { PublicShowCard } from "./card-types";
+import type { PublicTimelineCard } from "./card-types";
 
 // Invented shows: only the fields the function reads.
-function card(over: { year?: number | null; month?: number | null; day?: number | null; song?: string; place?: string | null; band?: string | null }): PublicShowCard {
+function card(over: { year?: number | null; month?: number | null; day?: number | null; song?: string; place?: string | null; band?: string | null }): PublicTimelineCard {
   const { year = 1990, month = 4, day = 2, song, place = null, band = null } = over;
   return {
     date: { dateYear: year, dateMonth: month, dateDay: day, dateAsWritten: null, dateCertainty: "CONFIRMED" },
     placeName: place,
     band: band ? { name: band, slug: null, isHunterBand: true } : null,
-    setlist: { sets: [{ id: 1, label: "", band: null, songs: song ? [{ id: 1, title: song, href: null, joinsNext: false }] : [] }], fragments: [] },
-  } as unknown as PublicShowCard;
+    lines: { sets: [{ line: song ? [{ id: 1, titles: [{ id: 2, title: "Title not public", href: null }, { id: 1, title: song, href: "/songs/invented" }] }] : [] }], notes: [], talk: [] },
+  } as unknown as PublicTimelineCard;
 }
 
 describe("homeSearchExamples", () => {

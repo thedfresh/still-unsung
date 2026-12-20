@@ -1,4 +1,4 @@
-import type { PublicShowCard } from "@/lib/data/public/card-types";
+import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { ShowTimeline } from "@/components/ui/show/show-timeline";
 
 /**
@@ -6,6 +6,6 @@ import { ShowTimeline } from "@/components/ui/show/show-timeline";
  * (`ShowTimeline`) with a heading for each year, a link to that year's page. This shared entry
  * lets a record type's folder use the timeline without importing the show folder.
  */
-export function ShowsByYear({ cards }: { cards: readonly PublicShowCard[] }) {
+export function ShowsByYear({ cards }: { cards: readonly PublicTimelineCard[] }) {
   return <ShowTimeline cards={cards} by="year" />;
 }
