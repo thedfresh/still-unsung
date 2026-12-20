@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { SHOW_ROUTE } from "@/public-server/show-route";
 
 /** A page the plain server draws: its metadata (as `pageMetadata` gives it) and its body. */
 export interface PlainPage {
@@ -18,5 +19,5 @@ export interface PageRoute {
   load: (match: RegExpExecArray, url: URL) => Promise<PlainPage | null>;
 }
 
-/** The pages of the plain server. None yet: every request goes to Next.js. */
-export const PAGES: readonly PageRoute[] = [];
+/** The pages of the plain server; every other request goes to Next.js. */
+export const PAGES: readonly PageRoute[] = [SHOW_ROUTE];

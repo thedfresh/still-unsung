@@ -1,6 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { NavItem } from "@/components/ui/site-nav-parts";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
+import { hasSessionCookie } from "@/lib/session-cookie";
 import { sendAsset, type AssetTable } from "@/public-server/assets";
 import { forwardToNext } from "@/public-server/forward";
 import type { PageRoute } from "@/public-server/pages";
@@ -28,6 +29,21 @@ const OWN_HEADERS: Record<string, string> = Object.fromEntries(SECURITY_HEADERS.
 
 function defaultLog(line: string, error?: unknown): void {
   console.error(`[public-server] ${line}`, ...(error === undefined ? [] : [error]));
+}
+
+/**
+ * The request's address, or null when it is not a plain path. The path is read as a path, never
+ * as an address: with a base, `//x/icon.svg` would read as the host `x` and the path `/icon.svg`.
+ * A path that starts with `//` (or a full address) matches no page and no file here, so Next.js
+ * answers it (HSA-605).
+ */
+export function requestUrl(raw: string | undefined): URL | null {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return null;
+  try {
+    return new URL(`http://localhost${raw}`);
+  } catch {
+    return null;
+  }
 }
 
 /** The path with its escapes decoded, or null when an escape is malformed (Next.js answers that). */
@@ -74,9 +90,9 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
   /** Answer with what this server has; false sends the request on to Next.js. */
   async function answerOwn(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     if (req.method !== "GET" && req.method !== "HEAD") return false;
-    const url = new URL(req.url ?? "/", "http://localhost");
-    const path = decodedPath(url);
-    if (path === null) return false;
+    const url = requestUrl(req.url);
+    const path = url && decodedPath(url);
+    if (!url || path === null) return false;
     if (path === HEALTH_PATH) {
       const { report, httpStatus } = await options.health();
       res.writeHead(httpStatus, { ...OWN_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -84,6 +100,8 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
       return true;
     }
     if (await sendAsset(options.assets, path, req, res, OWN_HEADERS)) return true;
+    // A signed-in curator gets Next.js's page, with the edit link and the Sources view (HSA-605).
+    if (hasSessionCookie(req.headers.cookie)) return false;
     for (const route of options.pages) {
       const match = route.pattern.exec(path);
       if (match) return answerPage(route, match, url, req, res);
