@@ -81,8 +81,7 @@ export function cardShowsSql(db: PrismaClient, showIds: readonly number[]): Prom
 }
 
 /** The IDs of the public sets of the shows, as a subquery: a list the segments' index can start from. */
-const publicSetIds = (showIds: readonly number[]) =>
-  Prisma.sql`SELECT t.id FROM sets t CROSS JOIN LATERAL ${flag("set", "t.id")} sv WHERE t."showId" = ANY(${ids(showIds)}) AND sv.shown`;
+const publicSetIds = (showIds: readonly number[]) => Prisma.sql`SELECT t.id FROM sets t WHERE t."showId" = ANY(${ids(showIds)}) AND ${visibleSql("set", "t.id")}`;
 
 /** One public set: its type, its own public band and why its setlist is incomplete. */
 export interface CardSetSql {
@@ -131,52 +130,63 @@ export interface CardSegmentSql {
   cutAtEnd: boolean;
   workCertainty: string | null;
   tuneFromCertainty: string | null;
+  /** The work and the tune's work of a public segment, by ID (`cardWorksSql` reads each once); null for a private segment. */
   workId: number | null;
-  workShown: boolean;
-  workTitle: string | null;
-  workSlug: string | null;
-  workDefaultDelivery: string | null;
-  /** The work's kind counts as a song by default (item 94); null with no work. */
-  workCounts: boolean | null;
-  hasTune: boolean;
-  tuneTitle: string | null;
-  tuneShown: boolean;
+  tuneId: number | null;
 }
 
-/** Every segment of the public sets of the shows, with the work and the tune of the public ones. */
+/**
+ * Every segment of the public sets of the shows. A segment names its work and its tune by ID
+ * only: a work is in thousands of rows, so its title and facts come once each (`cardWorksSql`,
+ * HSA-622). The segment's flag is tested once, as a column of a materialized step: a lateral
+ * flag made Postgres run a step per row (45 ms for 9,400 segments, against 1.7 ms to read the
+ * same rows bare).
+ */
 export function cardSegmentsSql(db: PrismaClient, showIds: readonly number[]): Promise<CardSegmentSql[]> {
   return db.$queryRaw<CardSegmentSql[]>`
-    SELECT g.id, g."setId", g."joinsNext"::text AS "joinsNext", v.shown,
-      CASE WHEN v.shown THEN g.delivery::text END AS delivery, CASE WHEN v.shown THEN g.extent::text END AS extent,
-      CASE WHEN v.shown THEN g."portionNote" END AS "portionNote", CASE WHEN v.shown THEN g."playedCertainty"::text END AS "playedCertainty",
-      v.shown AND g."cutAtStart" AS "cutAtStart", v.shown AND g."cutAtEnd" AS "cutAtEnd",
-      CASE WHEN v.shown THEN g."workCertainty"::text END AS "workCertainty", CASE WHEN v.shown THEN g."tuneFromCertainty"::text END AS "tuneFromCertainty",
-      w.id AS "workId", COALESCE(wv.shown, FALSE) AS "workShown",
-      CASE WHEN wv.shown THEN w.title END AS "workTitle", CASE WHEN wv.shown THEN w.slug END AS "workSlug",
-      CASE WHEN wv.shown THEN w."defaultDelivery"::text END AS "workDefaultDelivery", wk."tickedByDefault" AS "workCounts",
-      tw.id IS NOT NULL AS "hasTune", CASE WHEN tv.shown THEN tw.title END AS "tuneTitle", COALESCE(tv.shown, FALSE) AS "tuneShown"
-    FROM segments g
-    CROSS JOIN LATERAL ${flagWithin("segment", "set", "g.id")} v
-    LEFT JOIN works w ON v.shown AND w.id = g."workId"
-    LEFT JOIN work_kinds wk ON wk.id = w."workKindId"
-    LEFT JOIN LATERAL ${flag("work", "w.id")} wv ON w.id IS NOT NULL
-    LEFT JOIN works tw ON v.shown AND tw.id = g."tuneFromWorkId"
-    LEFT JOIN LATERAL ${flag("work", "tw.id")} tv ON tw.id IS NOT NULL
-    WHERE g."setId" = ANY(ARRAY(${publicSetIds(showIds)}))
+    WITH g AS MATERIALIZED (
+      SELECT g.id, g."setId", g."sortKey", g."joinsNext", g.delivery, g.extent, g."portionNote", g."playedCertainty", g."cutAtStart", g."cutAtEnd",
+        g."workCertainty", g."tuneFromCertainty", g."workId", g."tuneFromWorkId", ${visibleWithinSql("segment", "set", "g.id")} AS shown
+      FROM segments g
+      WHERE g."setId" = ANY(ARRAY(${publicSetIds(showIds)}))
+    )
+    SELECT g.id, g."setId", g."joinsNext"::text AS "joinsNext", g.shown,
+      CASE WHEN g.shown THEN g.delivery::text END AS delivery, CASE WHEN g.shown THEN g.extent::text END AS extent,
+      CASE WHEN g.shown THEN g."portionNote" END AS "portionNote", CASE WHEN g.shown THEN g."playedCertainty"::text END AS "playedCertainty",
+      g.shown AND g."cutAtStart" AS "cutAtStart", g.shown AND g."cutAtEnd" AS "cutAtEnd",
+      CASE WHEN g.shown THEN g."workCertainty"::text END AS "workCertainty", CASE WHEN g.shown THEN g."tuneFromCertainty"::text END AS "tuneFromCertainty",
+      CASE WHEN g.shown THEN g."workId" END AS "workId", CASE WHEN g.shown THEN g."tuneFromWorkId" END AS "tuneId"
+    FROM g
     ORDER BY g."setId", g."sortKey"`;
 }
 
-/** A public default singer of a work, who is a public person, in entry order. */
-export interface CardSingerSql {
-  workId: number;
-  personId: number;
+/**
+ * A work that a public segment names, as its work or its tune. Its title, its facts and its
+ * default singers only when it is public.
+ */
+export interface CardWorkSql {
+  id: number;
+  shown: boolean;
+  title: string | null;
+  slug: string | null;
+  defaultDelivery: string | null;
+  /** The work's kind counts as a song by default (item 94). */
+  counts: boolean | null;
+  /** The work's public default singers who are public people, as person IDs, in entry order. */
+  singers: number[];
 }
 
-export function cardSingersSql(db: PrismaClient, workIds: readonly number[]): Promise<CardSingerSql[]> {
-  return db.$queryRaw<CardSingerSql[]>`
-    SELECT ws."workId", ws."personId" FROM work_singers ws
-    WHERE ws."workId" = ANY(${ids(workIds)}) AND ws."personId" IS NOT NULL AND ${visibleSql("workSinger", "ws.id")} AND ${visibleSql("person", 'ws."personId"')}
-    ORDER BY ws.id`;
+export function cardWorksSql(db: PrismaClient, workIds: readonly number[]): Promise<CardWorkSql[]> {
+  return db.$queryRaw<CardWorkSql[]>`
+    SELECT w.id, w.shown, CASE WHEN w.shown THEN w.title END AS title, CASE WHEN w.shown THEN w.slug END AS slug,
+      CASE WHEN w.shown THEN w."defaultDelivery"::text END AS "defaultDelivery", wk."tickedByDefault" AS counts,
+      CASE WHEN w.shown THEN ARRAY(
+        SELECT ws."personId" FROM work_singers ws
+        WHERE ws."workId" = w.id AND ws."personId" IS NOT NULL AND ${visibleSql("workSinger", "ws.id")} AND ${visibleSql("person", 'ws."personId"')}
+        ORDER BY ws.id
+      ) ELSE '{}'::int[] END AS singers
+    FROM (SELECT w.id, w.title, w.slug, w."defaultDelivery", w."workKindId", ${visibleSql("work", "w.id")} AS shown FROM works w WHERE w.id = ANY(${ids(workIds)}) OFFSET 0) w
+    LEFT JOIN work_kinds wk ON wk.id = w."workKindId"`;
 }
 
 /** A public vocal entry of a public segment. The singer's name and page only when the singer is public; the key always, to know Hunter. */

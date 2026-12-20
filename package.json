@@ -14,6 +14,7 @@
     "start:public": "NODE_ENV=production node build/public-server/server.mjs",
     "compare:public": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/public-server/compare.ts",
     "measure:public": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/public-server/measure.ts",
+    "measure:shows": "NODE_ENV=production MEASURE_SHOWS=1 vitest run --project db tests/db/shows-page-split.test.ts --silent=false",
     "test": "npm run test:unit && npm run test:component && npm run test:db",
     "test:unit": "vitest run --project unit",
     "test:component": "vitest run --project component --passWithNoTests",
