@@ -80,7 +80,8 @@ async function draftNames(rows: { kind: string; recordKey: string }[]): Promise<
   const bandIds = idsOf(rows, ["band"]);
   const placeIds = idsOf(rows, ["place"]);
   const sourceIds = idsOf(rows, ["source"]);
-  const [shows, works, people, bands, places, sources] = await Promise.all([
+  const guideIds = idsOf(rows, ["guide"]);
+  const [shows, works, people, bands, places, sources, guides] = await Promise.all([
     showIds.length
       ? db.show.findMany({ ...JOIN, where: { id: { in: showIds } }, select: { id: true, band: { select: { name: true } }, ...ADMIN_SHOW_NAME_SELECT } })
       : [],
@@ -89,6 +90,7 @@ async function draftNames(rows: { kind: string; recordKey: string }[]): Promise<
     bandIds.length ? db.band.findMany({ where: { id: { in: bandIds } }, select: { id: true, name: true } }) : [],
     placeIds.length ? db.place.findMany({ ...JOIN, where: { id: { in: placeIds } }, select: { id: true, ...MAIN_PLACE_NAME } }) : [],
     sourceIds.length ? db.source.findMany({ where: { id: { in: sourceIds } }, select: { id: true, title: true } }) : [],
+    guideIds.length ? db.guidePage.findMany({ where: { id: { in: guideIds } }, select: { id: true, title: true } }) : [],
   ]);
   for (const show of shows) put("show", show.id, [adminShowName(show), show.band?.name].filter(Boolean).join(" · "));
   for (const work of works) {
@@ -102,6 +104,7 @@ async function draftNames(rows: { kind: string; recordKey: string }[]): Promise<
     if (name !== null) put("place", place.id, name);
   }
   for (const source of sources) put("source", source.id, source.title);
+  for (const guide of guides) put("guide", guide.id, guide.title);
   return names;
 }
 

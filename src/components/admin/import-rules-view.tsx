@@ -4,6 +4,7 @@ import { LINK_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import type { ImportRulesView } from "@/lib/data/guide-pages";
 import { utcMinute as utc } from "@/lib/dates/utc-minute";
+import { adminHref, GUIDE_PAGES_PATH } from "@/lib/record-links";
 
 export const MISSING_RULES_MESSAGE =
   "The import rules page does not exist yet. An agent can create it through the tools; ask in a session.";
@@ -16,6 +17,11 @@ export function ImportRulesPage({ rules }: { rules: ImportRulesView | null }) {
   return (
     <>
       <p>This is the text an agent receives from the server, word for word. It is private.</p>
+      <p>
+        <Link href={adminHref("GuidePage", rules.id) ?? GUIDE_PAGES_PATH} className={LINK_CLASS}>
+          Edit the import rules
+        </Link>
+      </p>
       <dl className="flex flex-wrap gap-x-6 gap-y-1">
         <div className="flex gap-2">
           <dt className="font-semibold">Version</dt>
