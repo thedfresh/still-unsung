@@ -21,6 +21,8 @@ export function sendPage(res: ServerResponse, page: ReactElement, headers: Recor
   return new Promise((resolve, reject) => {
     let failure: unknown = null;
     const stream = renderToPipeableStream(page, {
+      // React moves a Suspense boundary over 12,800 bytes into a hidden block that a script reveals. Keep every boundary inline: a plain page needs no script to show content.
+      progressiveChunkSize: Infinity,
       onError(error) {
         failure ??= error;
       },
