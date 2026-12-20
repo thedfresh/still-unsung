@@ -28,6 +28,20 @@ export const PLAIN_ISLANDS: Record<string, string> = Object.fromEntries(
   }),
 );
 
+/** The chunk every island bundle imports in the test servers (HSA-619): a page lists it once as a module preload. */
+export const PLAIN_SHARED_CHUNK = "/_public/islands/shared.test.js";
+
+/** The loading bar's script in the test servers (HSA-619): every page loads it. */
+export const PLAIN_LOADING_BAR = "/_public/islands/loading-bar.test.js";
+
+/** The test servers' manifest: each kind's files (its own, then the shared chunk) and the loading bar. */
+export const PLAIN_MANIFEST = {
+  stylesheet: "/_public/styles.test.css",
+  islands: Object.fromEntries(Object.entries(PLAIN_ISLANDS).map(([kind, file]) => [kind, [file, PLAIN_SHARED_CHUNK]])),
+  loadingBar: PLAIN_LOADING_BAR,
+  files: [],
+};
+
 /**
  * The servers of a plain public server test (HSA-605, HSA-603): Next.js (the production build), the
  * plain server in front of it, and the plain server in front of a stand-in Next.js that records
@@ -58,7 +72,7 @@ const close = (server: http.Server) => new Promise((resolve) => server.close(res
 function plainServer(nextUrl: string): http.Server {
   return createPublicServer({
     next: new URL(nextUrl),
-    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, files: [] }, "/nowhere", "/nowhere", []),
+    assets: assetTable(PLAIN_MANIFEST, "/nowhere", "/nowhere", []),
     pages: PAGES,
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: {}, httpStatus: 200 }),

@@ -1,9 +1,10 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
+import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording/show-page";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
+import { headScripts } from "../support/plain-record-pages";
 import { seedPublicShow, type PublicShowFixture } from "../support/public-show-seed";
 import { resetDatabase } from "../support/reset-database";
 
@@ -56,8 +57,14 @@ describe("the plain server draws the show page as Next.js does", () => {
 describe("the plain show page needs no JavaScript", () => {
   it("sends no script but JSON-LD and the islands' (props and bundle), and the page holds every section of the Complete view", async () => {
     const page = pageDocument(await html(servers.plainOrigin, `/shows/${fixture.slug}`));
-    expect(page.querySelectorAll('link[rel="modulepreload"], link[as="script"]')).toHaveLength(0);
-    const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"])')];
+    const kindsOnPage = ["curator-view-hint", "curator-view-tab", "edit-link", "search-box"];
+    // The head lists every file of the page's island bundles, each once (HSA-619), and the loading bar's script.
+    const head = headScripts(page);
+    expect(head.preloads).toHaveLength(new Set(head.preloads).size);
+    expect([...head.preloads].sort()).toEqual([...kindsOnPage.map((kind) => PLAIN_ISLANDS[kind]), PLAIN_SHARED_CHUNK].sort());
+    expect(head.scripts).toEqual([PLAIN_LOADING_BAR]);
+    expect(page.querySelectorAll('link[as="script"]')).toHaveLength(0);
+    const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"])')];
     expect(scripts.length).toBeGreaterThan(0);
     for (const script of scripts) {
       const isProps = script.getAttribute("type") === "application/json" && script.hasAttribute("data-island-props");
@@ -66,7 +73,7 @@ describe("the plain show page needs no JavaScript", () => {
     }
     // The header search box and the curator's parts: four kinds of island (the Sources link is in the Verbose view).
     const kinds = new Set([...page.querySelectorAll("[data-island]")].map((one) => one.getAttribute("data-island")));
-    expect([...kinds].sort()).toEqual(["curator-view-hint", "curator-view-tab", "edit-link", "search-box"]);
+    expect([...kinds].sort()).toEqual(kindsOnPage);
     // With no script the search box is a form to /search.
     expect(page.querySelector('header form[action="/search"][method="get"]')).not.toBeNull();
     const text = page.querySelector("main")?.textContent ?? "";

@@ -70,11 +70,14 @@ export interface StaticFile {
 }
 
 /**
- * What the build writes beside the bundle (`assets.json`): the stylesheet's address, the address
- * of each island kind's browser bundle (HSA-606), and the files in `assets/`.
+ * What the build writes beside the bundle (`assets.json`): the stylesheet's address, the files of
+ * each island kind's browser bundle (HSA-606; its own file first, then the shared files it imports,
+ * HSA-619), the loading bar's script, and the files in `assets/`.
  */
 export interface AssetManifest {
   stylesheet: string;
-  islands: Record<string, string>;
+  islands: Record<string, string[]>;
+  /** The address of the loading bar's script, on every page (HSA-619). Absent in tests that need no script. */
+  loadingBar?: string;
   files: StaticFile[];
 }
