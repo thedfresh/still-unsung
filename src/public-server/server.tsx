@@ -24,6 +24,8 @@ export interface PublicServerOptions {
   health: () => Promise<{ report: unknown; httpStatus: number }>;
   /** Where errors are written: standard error, by default. */
   log?: (line: string, error?: unknown) => void;
+  /** Keep stored routes' pages and send them again (`PUBLIC_SERVER_STORE_PAGES`): off, by default. */
+  storePages?: boolean;
   /** The clock of the stored pages (`stored-pages.ts`): `Date.now`, by default. */
   now?: () => number;
 }
@@ -123,10 +125,10 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
 
   /**
    * Answer with the page of a route; false when the route does not serve this address. A stored
-   * route's page comes from the store, except for a signed-in visitor (HSA-614).
+   * route's page comes from the store when the store is on, except for a signed-in visitor (HSA-614).
    */
   async function answerPage(route: PageRoute, match: RegExpExecArray, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    const address = route.stored && !isSignedIn(req) ? route.stored.address(url) : null;
+    const address = options.storePages && route.stored && !isSignedIn(req) ? route.stored.address(url) : null;
     let html: Buffer | null;
     if (route.stored && address) {
       // A stored page is drawn for its own address, with no visitor's cookies: only what the site's

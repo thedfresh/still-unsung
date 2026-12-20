@@ -6,6 +6,13 @@ export interface PublicServerSettings {
   host: string;
   /** `PUBLIC_SERVER_NEXT_URL`: the Next.js server that answers every request this server does not (http://127.0.0.1:3000). */
   next: URL;
+  /**
+   * `PUBLIC_SERVER_STORE_PAGES`: "on" keeps a stored page's finished HTML and sends it again until
+   * the archive changes (HSA-614); "off" (the default) draws every page for every request. Off
+   * until the design and the reads are as fast as they can be (user, 2026-12-20); off again to
+   * rule the store out when a page looks wrong.
+   */
+  storePages: boolean;
 }
 
 /**
@@ -24,6 +31,8 @@ export function readSettings(env: Record<string, string | undefined>): PublicSer
     problems.push(`PUBLIC_SERVER_NEXT_URL must be an address, not "${env.PUBLIC_SERVER_NEXT_URL}".`);
   }
   if (!env.DATABASE_URL) problems.push("DATABASE_URL is not set.");
+  const store = env.PUBLIC_SERVER_STORE_PAGES ?? "off";
+  if (store !== "on" && store !== "off") problems.push(`PUBLIC_SERVER_STORE_PAGES must be "on" or "off", not "${store}".`);
   if (problems.length > 0 || !next) throw new Error(`The plain public server cannot start:\n- ${problems.join("\n- ")}`);
-  return { port, host: env.HOST || "127.0.0.1", next };
+  return { port, host: env.HOST || "127.0.0.1", next, storePages: store === "on" };
 }

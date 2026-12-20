@@ -8,6 +8,13 @@ describe("readSettings", () => {
     const settings = readSettings({ DATABASE_URL });
     expect(settings).toMatchObject({ port: 3100, host: "127.0.0.1" });
     expect(settings.next.href).toBe("http://127.0.0.1:3000/");
+    expect(settings.storePages).toBe(false);
+  });
+
+  it("turns the stored pages on only for PUBLIC_SERVER_STORE_PAGES=on", () => {
+    expect(readSettings({ DATABASE_URL, PUBLIC_SERVER_STORE_PAGES: "on" }).storePages).toBe(true);
+    expect(readSettings({ DATABASE_URL, PUBLIC_SERVER_STORE_PAGES: "off" }).storePages).toBe(false);
+    expect(() => readSettings({ DATABASE_URL, PUBLIC_SERVER_STORE_PAGES: "yes" })).toThrow('PUBLIC_SERVER_STORE_PAGES must be "on" or "off", not "yes".');
   });
 
   it("reads PORT, HOST and the Next.js address", () => {
