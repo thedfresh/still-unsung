@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
 import { sheetButtonWords, shownOfWords, type ShowListChip } from "@/lib/shows/show-list";
@@ -10,6 +10,7 @@ import { yearsChosen, type YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
 import { CheckList, PillPanel } from "./pill-panels";
 import { PeriodPill, type PagePeriod } from "./period-pill";
+import { Chevron, Pill } from "./pill";
 import { YearChart, YearsPill } from "./years-pill";
 
 /**
@@ -24,24 +25,9 @@ export interface PillScope {
 
 type PanelKey = "bands" | "kinds";
 
-// The site's look (HSA-618): cream with a tan line when off, dark gold with white words when on.
-// No black fill. Purple is a band's colour, so no filter uses it.
-const PILL = "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-pill border px-3 text-small font-medium";
-const PILL_OFF = "border-tan bg-cream text-ink hover:border-gold-darker";
-const PILL_ON = "border-gold-darker bg-gold-darker text-paper";
 const PANEL = "absolute top-full z-30 mt-1 w-full rounded-card border border-tan bg-cream p-3 shadow-soft sm:w-96";
 const SHEET = "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-card border-t border-tan bg-cream p-4 pt-2 shadow-soft";
 const CHIP = "inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-tan bg-cream px-3 text-small text-ink hover:border-gold-darker";
-
-/** One pill: a toggle (`pressed`) or the opener of a panel (`expanded`). Dark gold when in use. */
-function Pill({ on, children, ...rest }: { on: boolean; children: ReactNode; onClick: () => void; "aria-pressed"?: boolean; "aria-expanded"?: boolean; "aria-controls"?: string; "data-pill"?: string; pillRef?: (node: HTMLButtonElement | null) => void }) {
-  const { pillRef, ...props } = rest;
-  return (
-    <button type="button" ref={pillRef} {...props} className={`${PILL} ${on ? PILL_ON : PILL_OFF}`}>
-      {children}
-    </button>
-  );
-}
 
 /** Below Tailwind's `sm` breakpoint a pill's panel is a bottom sheet (HSA-598). */
 const PHONE = "(width < 40rem)";
@@ -96,6 +82,14 @@ function yearsView(scope: PillScope, span: YearSpan, filter: BrowserFilter): { s
  * HSA-594) between its ‹ and ›. A period page lists only its period, so there a new span is not a
  * filter: it goes to `/shows` with that span and the other filters (`period.onYears`).
  */
+/**
+ * Choose a span of years, from the pickers or a bar of the chart (one behaviour for both): on the
+ * shows page a filter in place, on a period page a page load to `/shows` with that span.
+ */
+function chooseYears(scope: PillScope, span: YearSpan, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void) {
+  return (low: number, high: number) => (scope.period ? scope.period.onYears(yearsChosen(low, high, span)) : onFilter({ ...filter, years: yearsChosen(low, high, span) }));
+}
+
 function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter }: { scope: PillScope; span: YearSpan; filter: BrowserFilter; chart: boolean; chartId: string; onChart: () => void; onFilter: (next: BrowserFilter) => void }) {
   const { period } = scope;
   const { shows, from, to } = yearsView(scope, span, filter);
@@ -109,7 +103,7 @@ function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter }: { 
       chart={chart}
       chartId={chartId}
       onChart={onChart}
-      onYears={(low, high) => (period ? period.onYears(yearsChosen(low, high, span)) : onFilter({ ...filter, years: yearsChosen(low, high, span) }))}
+      onYears={chooseYears(scope, span, filter, onFilter)}
     />
   );
   return period ? <PeriodPill period={period}>{pill}</PeriodPill> : pill;
@@ -191,9 +185,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
   const opener = (key: PanelKey, on: boolean, label: string) => (
     <Pill on={on} onClick={() => setOpen(open === key ? null : key)} data-pill={key} aria-expanded={open === key} aria-controls={open === key ? panelId : undefined} pillRef={(node) => void (pills.current[key] = node)}>
       {label}
-      <span aria-hidden="true" className="text-label">
-        ▾
-      </span>
+      <Chevron className={on ? "" : "text-gold-darker"} />
     </Pill>
   );
 
@@ -239,7 +231,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
           {shown === 0 ? "No show matches." : shownOfWords(shown, scope.flags.length)}
         </p>
       </div>
-      {chart && chartView && <YearChart id={chartId} bars={yearBars(chartView.shows, filter, chartView.span)} from={chartView.from} to={chartView.to} filter={filter} />}
+      {chart && chartView && <YearChart id={chartId} bars={yearBars(chartView.shows, filter, chartView.span)} from={chartView.from} to={chartView.to} onYear={(year) => chooseYears(scope, chartView.span, filter, onFilter)(year, year)} />}
       {open && phone &&<div aria-hidden="true" data-sheet-shade onClick={() => close(true)} className="fixed inset-0 z-40 bg-ink/30" />}
       {open && (
         <div ref={panelRef} className={phone ? SHEET : PANEL}>

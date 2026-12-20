@@ -60,7 +60,7 @@ const address = () => window.location.pathname + window.location.search;
 describe("the plain shows page's pill row (HSA-608)", () => {
   it("shows every card with no filter, and draws no style", () => {
     const bar = open();
-    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
     expect(status()).toBe("5 shows");
     expect(document.querySelector("style")).toBeNull();
   });
