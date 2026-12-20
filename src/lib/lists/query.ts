@@ -8,6 +8,13 @@ import { z } from "zod";
 /** A page's `searchParams`: a key may be missing, given once or given more than once. */
 export type SearchParams = Record<string, string | string[] | undefined>;
 
+/** The fields of an address, as the address parser reads them: each key with every value it has. */
+export function paramsOf(entries: Iterable<[string, string]>): SearchParams {
+  const params: Record<string, string[]> = {};
+  for (const [name, value] of entries) (params[name] ??= []).push(value);
+  return params;
+}
+
 /** The page number of a long list: a whole number from 1. Any other value is page 1. */
 export const pageParam = z.coerce.number().int().min(1).max(10_000).catch(1);
 
