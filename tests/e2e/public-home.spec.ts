@@ -14,8 +14,9 @@ test.describe("the homepage", () => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { level: 1, name: "The Robert Hunter Performance Archive" })).toBeVisible();
-    const box = page.getByRole("search", { name: "Search the archive" }).getByRole("combobox", { name: "Search the archive" });
-    await expect(box).toBeVisible();
+    // The header's box is the only search box on the page.
+    await expect(page.getByRole("combobox", { name: "Search the archive" })).toHaveCount(1);
+    await expect(page.getByRole("banner").getByRole("combobox", { name: "Search the archive" })).toBeVisible();
     const photo = page.getByRole("figure").getByRole("img");
     await expect(photo).toHaveAttribute("alt", /^Robert Hunter on stage with an acoustic guitar/);
 
@@ -25,11 +26,8 @@ test.describe("the homepage", () => {
     await expect(page.getByRole("region", { name: "Recently added" }).locator(`a[href="/shows/${fixture.shows[3]}"]`)).toHaveCount(0);
 
     await expect(page.getByRole("region", { name: "Browse by band" })).toHaveCount(0);
-    const pills = page.getByRole("search", { name: "Find shows" });
-    await expect(pills.getByRole("button", { name: /^Band/ })).toBeVisible();
-    await pills.getByRole("button", { name: "Has a recording" }).click();
-    await expect(page).toHaveURL(/\/shows\?rec=/);
-    await page.goBack();
+    await expect(page.getByRole("search", { name: "Find shows" })).toHaveCount(0);
+    await expect(page.getByText("For example:")).toHaveCount(0);
     const years = page.getByRole("region", { name: "Browse by year" }).getByRole("navigation", { name: "Years with shows" });
     await expect(years.getByRole("link", { name: new RegExp(`^${fixture.year}\\b`) })).toHaveAttribute("href", `/shows/${fixture.year}`);
     await expect(years.locator("[aria-current]")).toHaveCount(0);

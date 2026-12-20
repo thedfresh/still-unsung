@@ -164,15 +164,6 @@ export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient
   return { rows: lines.map(showRowOf), flags, span, matches, unmatched };
 }
 
-/**
- * The facts of every public show, for the home page's pill row (HSA-595): the flags and year span
- * the shows page filters by, with no rows and no cards.
- */
-export async function listShowFlags(db: PrismaClient = getPrisma()): Promise<{ flags: ShowFlags[]; span: { first: number; last: number } | null }> {
-  const { shows, span, bands } = await listedShows(db);
-  return { flags: await flagsOfShows(db, shows, bands), span };
-}
-
 /** Every listed show (item 189), with no server filter: the shows of the plain `/shows`. */
 async function listedShows(db: PrismaClient) {
   const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);

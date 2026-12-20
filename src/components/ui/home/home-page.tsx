@@ -2,29 +2,22 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense, cache } from "react";
-import { HomeExamples, HomeHero } from "@/components/ui/home/home-hero";
-import { HomePills } from "@/components/ui/home/home-pills";
+import { HomeHero } from "@/components/ui/home/home-hero";
 import { HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
 import { YearBars } from "@/components/ui/home/year-bars";
-import { island } from "@/components/ui/island";
 import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicHome } from "@/lib/data/public/home";
-import { homeSearchExamples } from "@/lib/data/public/home-examples";
 import { listHref } from "@/lib/lists/address";
 import { siteJsonLd } from "@/lib/json-ld";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { siteOriginFromHeaders } from "@/lib/site-url";
-import { packFlags } from "@/lib/shows/show-filters";
 import { PLAIN_SHOW_LIST, SHOWS_LIST, TODAY_TIME_ZONE_WORDS, monthDayText, monthDayWords, todayMonthDay } from "@/lib/shows/show-list";
 import { HOME_DESCRIPTION, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 
 // The home page, as one module that both servers draw (HSA-613): the Next.js route
 // (`src/app/(public)/page.tsx`) and the plain public server (`src/public-server/`).
-
-/** The pill row: an island on the plain public server (HSA-613); a choice opens /shows with the filter. */
-const PillRow = island("home-pills", HomePills);
 
 /** The home page's card: the site's name and what it holds, at the site's root. */
 export function homePageMetadata(): Promise<Metadata> {
@@ -33,7 +26,7 @@ export function homePageMetadata(): Promise<Metadata> {
 
 /**
  * The homepage sections that read the archive (HSA-387): On this day, Recently added and the
- * browse sections. One read (`getPublicHome`, shared with the hero's examples through `cache`) at request time; "today" is the date in the
+ * browse sections. One read (`getPublicHome`, shared through `cache`) at request time; "today" is the date in the
  * archive's time zone. On this day and Recently added are hidden when they hold no show.
  */
 const readHome = cache(async () => {
@@ -41,18 +34,6 @@ const readHome = cache(async () => {
   const on = todayMonthDay();
   return { on, home: await getPublicHome(on) };
 });
-
-/** The pill row under the search box, with the shows' facts from the same read. */
-async function Pills() {
-  const { home } = await readHome();
-  return <PillRow packed={packFlags(home.pills.flags)} span={home.pills.span} />;
-}
-
-/** The hero's "For example:" searches, from the shows the homepage already reads (the same `readHome`, so no new query). */
-async function Examples() {
-  const { home } = await readHome();
-  return <HomeExamples examples={homeSearchExamples([...home.recent, ...home.today.cards])} />;
-}
 
 async function HomeBody() {
   const { on, home } = await readHome();
@@ -96,18 +77,7 @@ export function HomePage() {
       <Suspense fallback={null}>
         <SiteJsonLd />
       </Suspense>
-      <HomeHero
-        examples={
-          <Suspense fallback={null}>
-            <Examples />
-          </Suspense>
-        }
-        pills={
-          <Suspense fallback={null}>
-            <Pills />
-          </Suspense>
-        }
-      />
+      <HomeHero />
       <div className="mx-auto flex w-full max-w-site flex-col gap-10 px-4 py-10 sm:px-6">
         <Suspense fallback={<p>Loading the archive…</p>}>
           <HomeBody />
