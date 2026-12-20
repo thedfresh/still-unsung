@@ -3,7 +3,10 @@ import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-t
 import { publicHref } from "@/lib/record-links";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { publicCertaintyWords } from "@/lib/data/wording";
+import { island } from "@/components/ui/island";
 import { SourcesViewLink } from "./sources-view-link";
+
+const SourcesLink = island("sources-view-link", SourcesViewLink);
 import { LINK } from "@/components/ui/styles";
 import { SectionHeading } from "@/components/ui/section-heading";
 
@@ -62,7 +65,7 @@ export function SourcesLine({ labels, slug }: { labels: string[]; slug?: string 
   return (
     <p className={`text-small text-body ${slug ? "border-t border-line pt-3" : ""}`.trim()}>
       <span className="font-semibold">Sources:</span> {labels.join(" · ")}
-      {slug && <SourcesViewLink slug={slug} kind="inline" />}
+      {slug && <SourcesLink slug={slug} kind="inline" />}
     </p>
   );
 }

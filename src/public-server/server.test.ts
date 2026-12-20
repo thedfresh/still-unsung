@@ -192,15 +192,31 @@ describe("the plain public server hands Next.js every request it does not serve"
     }
   });
 
-  it("forwards a page request with a session cookie, so a curator gets Next.js's page; a file is still its own", async () => {
+  it("answers a request with a session cookie itself: a curator gets the plain page too", async () => {
+    const before = seen.length;
     const page = await ask("/sample", { headers: { Cookie: "theme=dark; authjs.session-token=abc" } });
-    expect(page.status).toBe(404);
-    expect(seen.at(-1)?.url).toBe("/sample");
-    expect(seen.at(-1)?.headers.cookie).toBe("theme=dark; authjs.session-token=abc");
-    const file = await ask("/icon.svg", { headers: { Cookie: "__Secure-authjs.session-token=abc" } });
-    expect(await file.text()).toBe("<svg/>");
-    // Another cookie does not count.
-    expect((await ask("/sample", { headers: { Cookie: "theme=dark" } })).status).toBe(200);
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain("A sample page");
+    expect(seen.length).toBe(before);
+  });
+
+  it("forwards a request from Next.js's client router unchanged, and answers the same address with HTML without it", async () => {
+    const routerRequests: { path: string; headers: Record<string, string> }[] = [
+      { path: "/sample", headers: { RSC: "1" } },
+      { path: "/sample", headers: { "Next-Router-State-Tree": "%5B%22%22%5D" } },
+      { path: "/sample", headers: { "Next-Router-Prefetch": "1" } },
+      { path: "/sample", headers: { "Next-Router-Segment-Prefetch": "/_tree" } },
+      { path: "/sample?_rsc=abc12", headers: {} },
+      { path: "/sample?x=1&_rsc=abc12", headers: {} },
+    ];
+    for (const { path: address, headers } of routerRequests) {
+      const response = await ask(address, { headers });
+      expect(response.status, address).toBe(404);
+      expect(seen.at(-1)?.url, address).toBe(address);
+      for (const [name, value] of Object.entries(headers)) expect(seen.at(-1)?.headers[name.toLowerCase()], name).toBe(value);
+    }
+    expect((await ask("/sample?x=1")).status).toBe(200);
+    expect((await ask("/sample?x_rsc=1")).status).toBe(200);
   });
 
   it("answers 502 with its error page when Next.js does not answer, and logs why", async () => {

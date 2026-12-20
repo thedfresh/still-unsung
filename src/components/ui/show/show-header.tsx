@@ -1,6 +1,7 @@
 import { BandHero } from "@/components/ui/band-hero";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { EditLink } from "@/components/ui/edit-link";
+import { island } from "@/components/ui/island";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
@@ -9,6 +10,8 @@ import type { ShowView } from "@/lib/shows/show-views";
 import { publicCertaintyWords, publicDateMark, showEventLine, showTypeNote } from "@/lib/data/wording";
 import { ShowNeighbours } from "./show-neighbours";
 import { ViewSwitch } from "./view-switch";
+
+const ShowEditLink = island("edit-link", EditLink);
 
 /**
  * The header of the show page (HSA-567, direction C): the band hero at full width, with the show's
@@ -29,7 +32,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
       bandHref={publicHref("Band", show.band?.slug)}
       kind={showTypeNote(show.showType)}
       top={<ShowNeighbours prev={prev} next={next} where="top" />}
-      actions={<EditLink type="Show" id={show.id} />}
+      actions={<ShowEditLink type="Show" id={show.id} />}
       heading={
         <div className="flex flex-col">
           {show.statusWords && (

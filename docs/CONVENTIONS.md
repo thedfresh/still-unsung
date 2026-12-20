@@ -298,9 +298,11 @@ ticket that builds the module. Before you write a decision about the data, find 
   off; `src/public-server/plain-document.test.tsx` opens the plain server's menu with no script;
   `tests/db/plain-show-page.test.ts` reads the plain show page's content and follows its links;
   review: R9)
-- The plain public server hands Next.js every request with a session cookie, so a curator keeps
-  the edit link and the Sources view. It reads a request's path as a path: one that starts with
-  `//` reaches no page and no file. (test: `src/public-server/server.test.ts`)
+- The plain public server answers a curator as it answers a reader. The edit link and the Sources
+  view are islands that ask `/api/viewer`. The server hands Next.js every request from Next.js's
+  client router (an `RSC` or `Next-Router-*` header, or an `_rsc` query). It reads a request's
+  path as a path: one that starts with `//` reaches no page and no file. (test:
+  `src/public-server/server.test.ts`)
 - Every page meets WCAG 2.2 AA: keyboard use, visible focus, labels, errors in text, contrast,
   targets of at least 24 by 24 px, nothing by colour alone. (test: axe in the e2e tests; review:
   R9)

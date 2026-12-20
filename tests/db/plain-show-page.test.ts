@@ -1,5 +1,5 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { startPlainServers, type PlainServers } from "../support/plain-servers";
+import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording/show-page";
@@ -54,9 +54,21 @@ describe("the plain server draws the show page as Next.js does", () => {
 });
 
 describe("the plain show page needs no JavaScript", () => {
-  it("sends no script but JSON-LD, and the page holds every section of the Complete view", async () => {
+  it("sends no script but JSON-LD and the islands' (props and bundle), and the page holds every section of the Complete view", async () => {
     const page = pageDocument(await html(servers.plainOrigin, `/shows/${fixture.slug}`));
-    expect(page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')).toHaveLength(0);
+    expect(page.querySelectorAll('link[rel="modulepreload"], link[as="script"]')).toHaveLength(0);
+    const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"])')];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const script of scripts) {
+      const isProps = script.getAttribute("type") === "application/json" && script.hasAttribute("data-island-props");
+      const isBundle = script.getAttribute("type") === "module" && Object.values(PLAIN_ISLANDS).includes(script.getAttribute("src") ?? "");
+      expect(isProps || isBundle, script.outerHTML).toBe(true);
+    }
+    // The header search box and the curator's parts: four kinds of island (the Sources link is in the Verbose view).
+    const kinds = new Set([...page.querySelectorAll("[data-island]")].map((one) => one.getAttribute("data-island")));
+    expect([...kinds].sort()).toEqual(["curator-view-hint", "curator-view-tab", "edit-link", "search-box"]);
+    // With no script the search box is a form to /search.
+    expect(page.querySelector('header form[action="/search"][method="get"]')).not.toBeNull();
     const text = page.querySelector("main")?.textContent ?? "";
     const { singer, songGuest, showGuest, doubtGuest, member, instrument } = fixture.people;
     for (const words of [...Object.values(fixture.workTitles), fixture.talkWords, singer, songGuest, showGuest, doubtGuest, member, instrument]) expect(text, words).toContain(words);
@@ -112,11 +124,19 @@ describe("the plain server leaves these requests to Next.js", () => {
     }
   }, 60_000);
 
-  it("forwards a signed-in request, with its cookie", async () => {
+  it("draws a signed-in request itself: the curator's parts are islands", async () => {
     const cookie = "authjs.session-token=invented-token";
-    expect(await answeredByPlain(`/shows/${fixture.slug}`, { Cookie: cookie })).toBe(false);
-    expect(servers.lastForwarded()?.cookie).toBe(cookie);
+    expect(await answeredByPlain(`/shows/${fixture.slug}`, { Cookie: cookie })).toBe(true);
   });
+
+  it("forwards a request from Next.js's client router unchanged (HSA-607)", async () => {
+    const path = `/shows/${fixture.slug}`;
+    expect(await answeredByPlain(`${path}?_rsc=abc12`)).toBe(false);
+    for (const [name, value] of [["rsc", "1"], ["next-router-state-tree", "%5B%5D"], ["next-router-prefetch", "1"], ["next-router-segment-prefetch", "/_tree"]]) {
+      expect(await answeredByPlain(path, { [name]: value }), name).toBe(false);
+      expect(servers.lastForwarded()?.headers[name]).toBe(value);
+    }
+  }, 60_000);
 
   it("forwards a path that starts with //", async () => {
     expect(await answeredByPlain(`//shows/${fixture.slug}`)).toBe(false);

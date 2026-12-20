@@ -33,10 +33,11 @@ export function island<P extends object>(kind: IslandKind, Component: ComponentT
     const script = currentRequest()?.islands[kind];
     if (!script) throw new Error(`The plain public server has no browser bundle for the island "${kind}". Run npm run build:public.`);
     const html = await rootHtml(<Component {...props} />);
-    // `contents`: the marked element draws no box, so the page's layout is as on Next.js.
+    // `contents`: the marked element draws no box, so the page's layout is as on Next.js. It is a
+    // `span`, not a `div`: an island may sit in a paragraph, and a `div` would close the paragraph.
     return (
       <>
-        <div {...{ [ISLAND_ATTRIBUTE]: kind }} className="contents" dangerouslySetInnerHTML={{ __html: html }} />
+        <span {...{ [ISLAND_ATTRIBUTE]: kind }} className="contents" dangerouslySetInnerHTML={{ __html: html }} />
         <script type="application/json" {...{ [ISLAND_PROPS_ATTRIBUTE]: kind }} dangerouslySetInnerHTML={{ __html: jsonLdText(props) }} />
         {/* A module script runs after the page is parsed; `defer` says so (React moves only an `async` script). */}
         <script type="module" defer src={script} />

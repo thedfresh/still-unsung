@@ -1,9 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { island } from "@/components/ui/island";
 import { SearchBox } from "@/components/ui/search-box";
 import { SiteFooter } from "@/components/ui/site-footer";
 import { SITE_NAME } from "@/lib/site-config";
+
+/** The header search box: an island on the plain public server (HSA-607). */
+const HeaderSearchBox = island("search-box", SearchBox);
 
 /**
  * The frame of every public page: skip link, header, main area and footer. The header is the old
@@ -28,7 +32,7 @@ export function FrameLayout({ nav, children }: { nav: ReactNode; children: React
           </Link>
           {nav}
           <div className="order-last w-full lg:order-none lg:ml-auto lg:w-auto lg:min-w-56 lg:max-w-130 lg:flex-1">
-            <SearchBox />
+            <HeaderSearchBox />
           </div>
         </div>
       </header>
