@@ -4,14 +4,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { buildTimelineCards, readCardRows } from "@/lib/data/cards/read";
-import { listEveryShowCard, listShowFlags } from "@/lib/data/public/show-list";
+import { listEveryShowCard } from "@/lib/data/public/show-list";
 import { getPrisma } from "@/lib/db";
 import { seedRealisticArchive } from "../support/realistic-seed";
 import { resetDatabase } from "../support/reset-database";
 
 // The split of one `/shows` request on the plain public server (HSA-622), on the generated
 // archive: each query of the page's read with its Postgres time and its rows, then the read with
-// the card data built (wall and processor time), and its parts one at a time: the filter facts,
+// the card data built (wall and processor time), and its parts one at a time:
 // the card rows (the queries and their unpacking) and the card building (HSA-630); then React's
 // HTML (wall and processor time) and its size. The staging droplet has one processor for Node and
 // Postgres, so processor time is what it multiplies. It prints the tables and checks nothing more.
@@ -68,7 +68,7 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
 
   it("prints the queries, the read and the HTML", async () => {
     type Run = Record<"read" | "draw", Timing>;
-    type Parts = Record<"filter" | "rows" | "build", Timing>;
+    type Parts = Record<"rows" | "build", Timing>;
     const runs: Run[] = [];
     const parts: Parts[] = [];
     let bytes = 0;
@@ -91,12 +91,12 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
       if (run > 0) runs.push({ read, draw });
     }
     // Then the parts of the read, one at a time (HSA-630), after the request's own runs, so those
-    // stay as they were measured before. In the request the filter facts and the cards run side by side.
+    // stay as they were measured before. (The filter facts' own reader went with the home page's pills,
+    // HSA-625; they stay inside the read above.)
     for (let run = 0; run < RUNS; run++) {
-      const [, filter] = await timed(() => listShowFlags(db));
       const [rows, rowsTime] = await timed(() => readCardRows(ids, db));
       const [, build] = await timed(() => buildTimelineCards(ids, rows));
-      parts.push({ filter, rows: rowsTime, build });
+      parts.push({ rows: rowsTime, build });
     }
     const queries = await queryTable((client) => listEveryShowCard(client));
     console.table(queries);
@@ -104,8 +104,7 @@ describe.runIf(process.env.MEASURE_SHOWS === "1")("the split of one /shows reque
     const at = (list: Timing[]) => ({ wallMs: ms(median(list.map((one) => one.wall))), cpuMs: ms(median(list.map((one) => one.cpu))) });
     console.table({
       "queries (Postgres)": { wallMs: null, cpuMs: ms(sum("planMs") + sum("runMs")), note: `${queries.length} queries; plan ${sum("planMs")} ms, run ${sum("runMs")} ms` },
-      "read and card data (Node)": { ...at(runs.map((r) => r.read)), note: `${cards} cards; the three parts below run side by side` },
-      "  filter facts (queries and unpack)": { ...at(parts.map((p) => p.filter)), note: "listShowFlags" },
+      "read and card data (Node)": { ...at(runs.map((r) => r.read)), note: `${cards} cards, with the filter facts; the parts below are the cards' own` },
       "  card rows (queries and unpack)": { ...at(parts.map((p) => p.rows)), note: "readCardRows" },
       "  card building": { ...at(parts.map((p) => p.build)), note: "buildTimelineCards" },
       "HTML (React)": { ...at(runs.map((r) => r.draw)), note: `${Math.round(bytes / 1024)} kB, ${Math.round(bytes / cards)} bytes a card` },
