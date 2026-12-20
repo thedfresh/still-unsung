@@ -36,7 +36,6 @@ function appearance(id: number, band: string, role: "member" | "guest"): PublicP
     sings: false,
     certainty: "CONFIRMED",
     kind: null,
-    sang: id === 2 ? [{ workId: 7, title: "Invented Song", slug: "invented-song" }] : [],
   } as unknown as PublicPersonShow;
 }
 
@@ -57,7 +56,10 @@ describe("the person shows table island", () => {
     expect(bands()).toEqual(["Alpha Band", "Mid Band", "Zed Band"]);
     expect(root.querySelector("form")?.getAttribute("action")).toBe("/people/invented-person#shows-section");
     expect(root.querySelector('a[href="/shows/show-1"]')).not.toBeNull();
-    expect(root.querySelector('a[href="/songs/invented-song"]')).not.toBeNull();
+    // No setlists: the table has no songs-sung column and no song links (HSA-615).
+    expect([...root.querySelectorAll("th")].some((th) => /Sang/.test(th.textContent ?? ""))).toBe(false);
+    expect(root.querySelectorAll("thead th")).toHaveLength(5);
+    expect(root.querySelector('a[href^="/songs/"]')).toBeNull();
   });
 
   it("starts with no hydration error and sorts in place by a heading, writing the address", async () => {

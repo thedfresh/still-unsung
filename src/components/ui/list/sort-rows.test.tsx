@@ -85,13 +85,12 @@ describe("a person page's table: every column sorts, the place too", () => {
     sings: false,
     certainty: "CONFIRMED",
     kind: null,
-    sang: [],
     ...over,
   });
   const rows = personShowRows([
-    appearance(1, "Hall C", { band: { id: 1, slug: null, name: "Zed Band", isHunterBand: false }, instruments: ["guitar"], sang: [{ workId: 1, title: "Beta", slug: null }] }),
+    appearance(1, "Hall C", { band: { id: 1, slug: null, name: "Zed Band", isHunterBand: false }, instruments: ["guitar"] }),
     appearance(2, "Hall A", { role: "guest", instruments: ["bass"] }),
-    appearance(3, "Hall B", { band: { id: 2, slug: null, name: "Alpha Band", isHunterBand: false }, sang: [{ workId: 2, title: "Alpha", slug: null }] }),
+    appearance(3, "Hall B", { band: { id: 2, slug: null, name: "Alpha Band", isHunterBand: false } }),
   ]);
   const by = (sort: string, dir: SortDir) => order(rows, sort, dir, "date");
 
@@ -103,10 +102,13 @@ describe("a person page's table: every column sorts, the place too", () => {
     expect(by("role", "asc")).toEqual(["2", "1", "3"]);
   });
 
-  it("sorts by instruments and songs sung, an empty cell last", () => {
+  it("sorts by instruments, an empty cell last", () => {
     expect(by("instruments", "asc")).toEqual(["2", "1", "3"]);
-    expect(by("sang", "asc")).toEqual(["3", "1", "2"]);
-    expect(by("sang", "desc")).toEqual(["1", "3", "2"]);
+    expect(by("instruments", "desc")).toEqual(["1", "2", "3"]);
+  });
+
+  it("has no songs-sung column: the setlists stay on the show pages", () => {
+    expect(rows.every((row) => !("sang" in row.cells) && !("sang" in row.values))).toBe(true);
   });
 });
 

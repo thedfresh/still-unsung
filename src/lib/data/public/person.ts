@@ -30,7 +30,7 @@ import { loadPublicNotes } from "./show-queries";
 import type { PublicCertainty } from "./show-types";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
-import { sangAt, songsSungByShow, type SangAtRow } from "@/lib/data/membership";
+import { sangAt, type SangAtRow } from "@/lib/data/membership";
 import { showIndex } from "@/lib/data/order";
 import { withHunterShows } from "@/lib/data/counting";
 import { isShown } from "@/lib/data/visibility";
@@ -104,13 +104,11 @@ async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<Pub
   for (const id of billLines.sharedShowIds) wanted.add(id);
   const labelRows = await loadBandShowLabels(db, [...wanted]);
   const labels = await showLabelsFor(db, labelRows);
-  // The songs on each row come from the "sang at" read above: no query per row.
-  const sungAt = songsSungByShow(sungRows);
   const rowFor = (row: Appearance): PublicPersonShow[] => {
     const show = labels.get(row.showId);
     if (!show) return [];
     const band = bandLink(bands.get(bandIdOf(row) ?? -1));
-    return [{ show, role: row.role, band, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null, sang: sungAt.get(row.showId) ?? [] }];
+    return [{ show, role: row.role, band, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, sings: row.sings, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null }];
   };
   const memberOf: PublicPersonBand[] = entries.flatMap((entry) => {
     const band = bandLink(bands.get(entry.bandId ?? -1));
