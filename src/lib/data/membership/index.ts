@@ -6,7 +6,7 @@
  * derived singers (`show-singers.ts`) and answers "sang at".
  */
 export { bandMemberCounts } from "./members";
-export { sangAt, songsSungByShow, type SangAtRow, type SungSong } from "./sang";
+export { sangAt, type SangAtRow } from "./sang";
 export { defaultSingersOf } from "./singers";
 export { singersByWork } from "./work-singers";
 export { singersForSegment, type ShowSingerContext, type SingerFacts } from "./show-singers";
