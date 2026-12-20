@@ -1,23 +1,26 @@
 import type { ServerResponse } from "node:http";
+import { Writable } from "node:stream";
 import type { ReactElement } from "react";
 import { renderToPipeableStream, renderToStaticMarkup } from "react-dom/server";
 import { ERROR_PAGE_WORDS, ErrorBody } from "@/components/ui/error-body";
 import { SITE_NAME } from "@/lib/site-config";
 import { PlainDocument } from "@/public-server/plain-document";
 
-/** A page is read fresh on each request and never stored (CONVENTIONS section 5), as Next.js sends it. */
+/**
+ * A browser or a proxy never stores a page (CONVENTIONS section 5), as with Next.js. A page the
+ * plain server stores itself (`stored-pages.ts`) goes out with the same header.
+ */
 export const PAGE_CACHE = "private, no-cache, no-store, max-age=0, must-revalidate";
 
 const HTML = "text/html; charset=utf-8";
 
 /**
- * Render a page and send it whole: nothing goes out until every part is ready, so the HTML is
- * complete without JavaScript, for a reader and a search engine alike. Resolves when it is sent
- * (or the reader has left).
- * Rejects with the first error of the render, before anything is sent: then the caller answers
- * (a forward to Next.js, or the 500 page).
+ * Render a page whole: it resolves only when every part is ready, so the HTML is complete without
+ * JavaScript, for a reader and a search engine alike.
+ * Rejects with the first error of the render: then the caller answers (a forward to Next.js, or
+ * the 500 page).
  */
-export function sendPage(res: ServerResponse, page: ReactElement, headers: Record<string, string>): Promise<void> {
+export function renderPage(page: ReactElement): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     let failure: unknown = null;
     const stream = renderToPipeableStream(page, {
@@ -34,13 +37,32 @@ export function sendPage(res: ServerResponse, page: ReactElement, headers: Recor
           reject(failure);
           return;
         }
-        res.writeHead(200, { ...headers, "Content-Type": HTML, "Cache-Control": PAGE_CACHE });
-        // "close" comes when the page is sent, and when the reader leaves first.
-        res.on("close", () => resolve());
-        stream.pipe(res);
+        const chunks: Buffer[] = [];
+        const sink = new Writable({
+          write(chunk: Buffer | string, _encoding, done) {
+            chunks.push(Buffer.from(chunk));
+            done();
+          },
+          final(done) {
+            resolve(Buffer.concat(chunks));
+            done();
+          },
+        });
+        stream.pipe(sink);
       },
     });
   });
+}
+
+/** Send a page's finished HTML with status 200. */
+export function sendPageHtml(res: ServerResponse, html: Buffer, headers: Record<string, string>): void {
+  res.writeHead(200, { ...headers, "Content-Type": HTML, "Cache-Control": PAGE_CACHE, "Content-Length": String(html.length) });
+  res.end(html);
+}
+
+/** Render a page whole (`renderPage`) and send it. Rejects before anything is sent when the render fails. */
+export async function sendPage(res: ServerResponse, page: ReactElement, headers: Record<string, string>): Promise<void> {
+  sendPageHtml(res, await renderPage(page), headers);
 }
 
 /** The last answer when even the 500 page cannot be drawn. */

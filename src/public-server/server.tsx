@@ -5,9 +5,12 @@ import { sendAsset, type AssetTable } from "@/public-server/assets";
 import { forwardToNext } from "@/public-server/forward";
 import type { PageRoute } from "@/public-server/pages";
 import { PlainDocument } from "@/public-server/plain-document";
-import { errorPageHtml, sendHtml, sendPage } from "@/public-server/render";
+import { errorPageHtml, renderPage, sendHtml, sendPageHtml } from "@/public-server/render";
 import { fetchHeaders, inRequest } from "@/public-server/request-context";
 import { HEALTH_PATH } from "@/public-server/static-files";
+import { createPageStore } from "@/public-server/stored-pages";
+import { hasSessionCookie } from "@/lib/session-cookie";
+import { isBearerHeader } from "@/lib/tokens";
 import { ForwardToNext } from "@/public-server/stubs/next-navigation";
 
 export interface PublicServerOptions {
@@ -21,6 +24,8 @@ export interface PublicServerOptions {
   health: () => Promise<{ report: unknown; httpStatus: number }>;
   /** Where errors are written: standard error, by default. */
   log?: (line: string, error?: unknown) => void;
+  /** The clock of the stored pages (`stored-pages.ts`): `Date.now`, by default. */
+  now?: () => number;
 }
 
 /** The security headers (`next.config.ts` sends the same list) as one object. */
@@ -58,6 +63,24 @@ export function isNextRouterRequest(req: IncomingMessage): boolean {
   return new URLSearchParams(query).has("_rsc");
 }
 
+/**
+ * True when the request may come from someone signed in: it has a session cookie or an agent's
+ * Bearer token. The session is not checked; such a request never gets or makes a stored page.
+ */
+export function isSignedIn(req: IncomingMessage): boolean {
+  return hasSessionCookie(req.headers.cookie) || isBearerHeader(req.headers.authorization);
+}
+
+/** The request headers a stored page may read: the host and the protocol, nothing of the visitor. */
+function originHeaders(req: IncomingMessage): Headers {
+  const headers = new Headers();
+  for (const name of ["host", "x-forwarded-proto"]) {
+    const value = req.headers[name];
+    if (typeof value === "string") headers.set(name, value);
+  }
+  return headers;
+}
+
 /** The path with its escapes decoded, or null when an escape is malformed (Next.js answers that). */
 function decodedPath(url: URL): string | null {
   try {
@@ -77,26 +100,44 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
   const log = options.log ?? defaultLog;
   const errorHtml = errorPageHtml(options.assets.stylesheet);
 
-  /** Draw the page of a route; false when the route does not serve this address. */
-  async function answerPage(route: PageRoute, match: RegExpExecArray, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
-    return inRequest(url, fetchHeaders(req.headers), async () => {
+  const store = createPageStore(options.now);
+
+  /** Draw the page of a route as finished HTML; null when the route does not serve this address. */
+  async function drawPage(route: PageRoute, match: RegExpExecArray, url: URL, headers: Headers): Promise<Buffer | null> {
+    return inRequest(url, headers, async () => {
       try {
         const page = await route.load(match, url);
-        if (!page) return false;
+        if (!page) return null;
         const frame = { stylesheet: options.assets.stylesheet, nav: await options.navItems() };
-        await sendPage(
-          res,
+        return await renderPage(
           <PlainDocument metadata={page.metadata} frame={frame} pathname={url.pathname}>
             {page.body}
           </PlainDocument>,
-          OWN_HEADERS,
         );
-        return true;
       } catch (error) {
-        if (error instanceof ForwardToNext) return false;
+        if (error instanceof ForwardToNext) return null;
         throw error;
       }
     }, options.assets.islands);
+  }
+
+  /**
+   * Answer with the page of a route; false when the route does not serve this address. A stored
+   * route's page comes from the store, except for a signed-in visitor (HSA-614).
+   */
+  async function answerPage(route: PageRoute, match: RegExpExecArray, url: URL, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    const address = route.stored && !isSignedIn(req) ? route.stored.address(url) : null;
+    let html: Buffer | null;
+    if (route.stored && address) {
+      // A stored page is drawn for its own address, with no visitor's cookies: only what the site's
+      // address needs (`siteOriginFromHeaders`, when `AUTH_URL` is not set).
+      html = await store.page(address.pathname + address.search, route.stored.changedAt, () => drawPage(route, match, address, originHeaders(req)));
+    } else {
+      html = await drawPage(route, match, url, fetchHeaders(req.headers));
+    }
+    if (!html) return false;
+    sendPageHtml(res, html, OWN_HEADERS);
+    return true;
   }
 
   /** Answer with what this server has; false sends the request on to Next.js. */
