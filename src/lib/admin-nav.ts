@@ -48,6 +48,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: "/admin/lists", label: "Lists", purpose: "Short lists that other records pick from: set types, instruments and more.", job: "settings" },
   { href: "/admin/users", label: "Users", purpose: "Who can sign in, and with which role.", job: "settings" },
   { href: "/admin/tokens", label: "Agent tokens", purpose: "The access tokens of the agents.", job: "settings" },
+  { href: "/admin/guide-pages", label: "Guide pages", purpose: "The text of About, Credits and the other guide pages.", job: "settings" },
   { href: "/admin/import-rules", label: "Import rules", purpose: "The rules an agent follows when it imports.", job: "settings" },
   { href: "/admin/design", label: "Design", purpose: "The colors, type and parts that the site uses.", job: "settings" },
   { href: "/admin/account", label: "Your account", purpose: "Add a passkey, or sign out.", job: "settings" },

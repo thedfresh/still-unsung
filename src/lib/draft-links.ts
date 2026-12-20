@@ -1,4 +1,4 @@
-import { adminHref, lyricsHref } from "@/lib/record-links";
+import { adminHref, GUIDE_PAGES_PATH, lyricsHref } from "@/lib/record-links";
 import type { DraftKind } from "@/lib/validation/drafts";
 
 const WORDS: Record<DraftKind, string> = {
@@ -9,9 +9,10 @@ const WORDS: Record<DraftKind, string> = {
   place: "Place",
   source: "Source",
   lyrics: "Lyrics of work",
+  guide: "Guide page",
 };
 
-const TYPES: Record<Exclude<DraftKind, "lyrics">, string> = { show: "Show", work: "Work", person: "Person", band: "Band", place: "Place", source: "Source" };
+const TYPES: Record<Exclude<DraftKind, "lyrics">, string> = { show: "Show", work: "Work", person: "Person", band: "Band", place: "Place", source: "Source", guide: "GuidePage" };
 
 /** The list page of a kind, for a draft of a record that is not made yet. */
 const LIST_PAGES: Record<DraftKind, string> = {
@@ -22,6 +23,7 @@ const LIST_PAGES: Record<DraftKind, string> = {
   place: "/admin/places",
   source: "/admin/sources",
   lyrics: "/admin/works",
+  guide: GUIDE_PAGES_PATH,
 };
 
 const isNew = (key: string) => key.startsWith("new-");

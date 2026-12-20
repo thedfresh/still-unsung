@@ -15,7 +15,11 @@ const ADMIN_PATH: Record<string, string> = {
   Band: "bands",
   Place: "places",
   Source: "sources",
+  GuidePage: "guide-pages",
 };
+
+/** The admin list of guide pages (HSA-629). A page's editor is `adminHref("GuidePage", id)`. */
+export const GUIDE_PAGES_PATH = "/admin/guide-pages";
 
 /**
  * The public path of a record. It is `pathFor` of the addresses module (`src/lib/data/addresses/`),
