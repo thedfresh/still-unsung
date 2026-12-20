@@ -55,14 +55,15 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(listed()).toEqual([1, 2, 3, 4]);
     expect(count()).toBe("4 shows");
     expect(screen.getByRole("link", { name: "Full setlists on the 1978 page →" }).getAttribute("href")).toBe("/shows/1978");
-    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Chart of shows per year", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Chart of shows per year", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
   });
 
-  it("picks a span with the two year pickers, at once; they list only years with shows, with counts (HSA-618)", () => {
+  it("picks a span with the two year pickers, at once; they list only years with shows, the year alone (HSA-618, HSA-624)", () => {
     const bar = list();
     const years = within(bar).getByRole("group", { name: "Years" });
     expect(years.className).toContain("border-tan");
-    expect(choices("From year")).toEqual(["1978 (2)", "1980 (1)", "1984 (1)"]);
+    expect(choices("From year")).toEqual(["1978", "1980", "1984"]);
+    expect([...years.querySelectorAll("[data-year-text]")].map((one) => one.textContent)).toEqual(["1978", "1984"]);
     expect(picked("From year")).toBe("1978");
     expect(picked("To year")).toBe("1984");
     fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1978" } });
@@ -79,7 +80,7 @@ describe("the shows page's pill row (HSA-593)", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "Has a recording" }));
     expect(within(bar).getByRole("button", { name: "Has a recording" }).getAttribute("aria-pressed")).toBe("true");
     expect(listed()).toEqual([]);
-    expect(choices("To year")).toEqual(["1978 (1)", "1980 (0)", "1984 (0)"]);
+    expect(choices("To year")).toEqual(["1978", "1980", "1984"]);
     // The whole span is no filter.
     fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1978" } });
     expect(years.className).toContain("border-tan");

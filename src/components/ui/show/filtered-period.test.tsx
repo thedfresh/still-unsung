@@ -70,8 +70,10 @@ describe("a year page's pill row (HSA-594)", () => {
     const bar = page();
     // Both pickers read the year; the year is not said a second time.
     expect([(within(bar).getByLabelText("From year") as HTMLSelectElement).value, (within(bar).getByLabelText("To year") as HTMLSelectElement).value]).toEqual(["1978", "1978"]);
-    expect(within(bar).getByRole("group", { name: "Years" }).textContent).toBe("1978 (3)1980 (1)–1978 (3)1980 (1)");
-    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band▾", "Kind of show▾", "Has a recording", "Has a setlist"]);
+    const years = within(bar).getByRole("group", { name: "Years" });
+    expect([...years.querySelectorAll("[data-year-text]")].map((one) => one.textContent)).toEqual(["1978", "1978"]);
+    expect(years.querySelectorAll("svg[aria-hidden=true]")).toHaveLength(3);
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
     expect(within(bar).getByRole("link", { name: "Before: 1975" }).getAttribute("href")).toBe("/shows/1975");
     expect(within(bar).getByRole("link", { name: "After: 1980" }).getAttribute("href")).toBe("/shows/1980");
     expect(count()).toBe("3 shows");
@@ -107,7 +109,7 @@ describe("a year page's pill row (HSA-594)", () => {
     const to = within(bar).getByLabelText("To year") as HTMLSelectElement;
     expect([from.value, to.value]).toEqual(["1978", "1978"]);
     // The counts are under the other filters.
-    expect([...to.options].map((one) => one.textContent)).toEqual(["1978 (1)", "1980 (1)"]);
+    expect([...to.options].map((one) => one.textContent)).toEqual(["1978", "1980"]);
     fireEvent.change(to, { target: { value: "1980" } });
     expect(push).toHaveBeenCalledWith("/shows?date=1978--1980&rec=1");
   });

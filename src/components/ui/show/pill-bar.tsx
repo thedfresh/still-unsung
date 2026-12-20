@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
 import { sheetButtonWords, shownOfWords, type ShowListChip } from "@/lib/shows/show-list";
@@ -10,6 +10,7 @@ import { yearsChosen, type YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
 import { CheckList, PillPanel } from "./pill-panels";
 import { PeriodPill, type PagePeriod } from "./period-pill";
+import { Chevron, Pill } from "./pill";
 import { YearChart, YearsPill } from "./years-pill";
 
 /**
@@ -24,24 +25,9 @@ export interface PillScope {
 
 type PanelKey = "bands" | "kinds";
 
-// The site's look (HSA-618): cream with a tan line when off, dark gold with white words when on.
-// No black fill. Purple is a band's colour, so no filter uses it.
-const PILL = "inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-pill border px-3 text-small font-medium";
-const PILL_OFF = "border-tan bg-cream text-ink hover:border-gold-darker";
-const PILL_ON = "border-gold-darker bg-gold-darker text-paper";
 const PANEL = "absolute top-full z-30 mt-1 w-full rounded-card border border-tan bg-cream p-3 shadow-soft sm:w-96";
 const SHEET = "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-card border-t border-tan bg-cream p-4 pt-2 shadow-soft";
 const CHIP = "inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-tan bg-cream px-3 text-small text-ink hover:border-gold-darker";
-
-/** One pill: a toggle (`pressed`) or the opener of a panel (`expanded`). Dark gold when in use. */
-function Pill({ on, children, ...rest }: { on: boolean; children: ReactNode; onClick: () => void; "aria-pressed"?: boolean; "aria-expanded"?: boolean; "aria-controls"?: string; "data-pill"?: string; pillRef?: (node: HTMLButtonElement | null) => void }) {
-  const { pillRef, ...props } = rest;
-  return (
-    <button type="button" ref={pillRef} {...props} className={`${PILL} ${on ? PILL_ON : PILL_OFF}`}>
-      {children}
-    </button>
-  );
-}
 
 /** Below Tailwind's `sm` breakpoint a pill's panel is a bottom sheet (HSA-598). */
 const PHONE = "(width < 40rem)";
@@ -191,9 +177,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
   const opener = (key: PanelKey, on: boolean, label: string) => (
     <Pill on={on} onClick={() => setOpen(open === key ? null : key)} data-pill={key} aria-expanded={open === key} aria-controls={open === key ? panelId : undefined} pillRef={(node) => void (pills.current[key] = node)}>
       {label}
-      <span aria-hidden="true" className="text-label">
-        ▾
-      </span>
+      <Chevron className={on ? "" : "text-gold-darker"} />
     </Pill>
   );
 

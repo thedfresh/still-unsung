@@ -195,11 +195,6 @@ export function yearChoices(shows: readonly ShowFlags[], filter: BrowserFilter, 
   return [...years].sort((a, b) => a - b).map((year) => ({ year, count: counts.get(year) ?? 0 }));
 }
 
-/** A picker's words for a year (HSA-618): "1977 (34)". */
-export function yearChoiceWords(choice: YearCount): string {
-  return `${choice.year} (${choice.count})`;
-}
-
 /** The six band groups, each with its count under every filter but the band choice. */
 export function bandCounts(shows: readonly ShowFlags[], filter: BrowserFilter): BandChip[] {
   const counts = new Map<BandGroup, number>();
