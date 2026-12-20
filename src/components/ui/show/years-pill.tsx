@@ -17,7 +17,7 @@ const PICKER = "absolute inset-0 size-full cursor-pointer appearance-none opacit
 /** One year picker (HSA-624): the year and a chevron set the width; the native select lies over them. */
 function YearPicker({ label, value, choices, onPick }: { label: string; value: number; choices: readonly YearCount[]; onPick: (year: number) => void }) {
   return (
-    <span className="relative inline-flex min-h-8 items-center rounded-control pl-1 tabular-nums hover:bg-sand focus-within:outline-2 focus-within:outline-gold-darker">
+    <span className="relative inline-flex min-h-8 items-center rounded-control pl-1 tabular-nums hover:bg-sand has-[select:focus-visible]:outline-2 has-[select:focus-visible]:outline-gold-darker">
       <span data-year-text>{value}</span>
       <Chevron className="text-gold-darker" />
       <select aria-label={label} value={value} onChange={(event) => onPick(Number(event.target.value))} className={PICKER}>

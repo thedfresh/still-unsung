@@ -64,6 +64,12 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(years.className).toContain("border-tan");
     expect(choices("From year")).toEqual(["1978", "1980", "1984"]);
     expect([...years.querySelectorAll("[data-year-text]")].map((one) => one.textContent)).toEqual(["1978", "1984"]);
+    // The ring shows for keyboard focus only, not after a tap or a click (focus-visible on the select).
+    for (const one of years.querySelectorAll("[data-year-text]")) {
+      const picker = one.parentElement!.className;
+      expect(picker).toContain("has-[select:focus-visible]:outline-2");
+      expect(picker).not.toContain("focus-within");
+    }
     expect(picked("From year")).toBe("1978");
     expect(picked("To year")).toBe("1984");
     fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1978" } });
