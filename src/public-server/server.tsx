@@ -84,7 +84,7 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
         if (error instanceof ForwardToNext) return false;
         throw error;
       }
-    });
+    }, options.assets.islands);
   }
 
   /** Answer with what this server has; false sends the request on to Next.js. */

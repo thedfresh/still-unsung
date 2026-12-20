@@ -1,5 +1,5 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { startPlainServers, type PlainServers } from "../support/plain-servers";
+import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
@@ -7,8 +7,8 @@ import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFact
 import { resetDatabase } from "../support/reset-database";
 
 // The plain public server's year, month and day pages (HSA-603) against Next.js's, on two invented
-// years of shows: the same HTML inside <main>, the same head, no script, and the requests it leaves
-// to Next.js. Next.js is the production build (`npm run build` first), as in plain-show-page.
+// years of shows: the same HTML inside <main>, the same head, one island (the pill row, HSA-606)
+// and no other script, and the requests it leaves to Next.js. Next.js is the production build (`npm run build` first), as in plain-show-page.
 
 const db = getPrisma();
 /** The year of the main fixture, and a later year of shows, for the › step. */
@@ -67,10 +67,26 @@ describe("the plain server draws the year, month and day pages as Next.js does",
   }, 60_000);
 });
 
+describe("the plain period page's one island (HSA-606)", () => {
+  it("sends the pill row as an island: its HTML, its props as JSON, and one module script; the cards stay outside it", async () => {
+    const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}?setlist=1`));
+    const scripts = [...page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')];
+    expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module"]);
+    expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-period"]);
+    const island = page.querySelector('main [data-island="filtered-period"]')!;
+    expect(island.querySelector('[role="search"]')).not.toBeNull();
+    // The server drew the row with the address's filter, as the browser starts it.
+    expect(island.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Has a setlist");
+    expect(island.querySelector("[data-show-card]")).toBeNull();
+    const props = JSON.parse(island.nextElementSibling?.textContent ?? "") as { base: { path: string; groups: unknown[] } };
+    expect(props.base.path).toBe(`/shows/${YEAR}`);
+    expect(page.querySelectorAll("main [data-show-card]")).toHaveLength(5);
+  }, 60_000);
+});
+
 describe("the plain period page needs no JavaScript", () => {
-  it("sends no script but JSON-LD, and holds every card, its setlist and its notes", async () => {
+  it("holds every card, its setlist and its notes in the HTML", async () => {
     const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}`));
-    expect(page.querySelectorAll('script:not([type="application/ld+json"]), link[rel="modulepreload"], link[as="script"]')).toHaveLength(0);
     const main = page.querySelector("main")!;
     // Shows 1 to 5 are listed; 6 is canceled and 7 is private.
     expect(main.querySelectorAll("[data-show-card]")).toHaveLength(5);

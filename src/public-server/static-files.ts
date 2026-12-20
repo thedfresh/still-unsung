@@ -46,6 +46,7 @@ export function displayFontCss(href: string): string {
 /** The content type of a static file, by its ending. */
 export const CONTENT_TYPES: Readonly<Record<string, string>> = {
   ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
   ".woff2": "font/woff2",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -68,8 +69,12 @@ export interface StaticFile {
   hashed: boolean;
 }
 
-/** What the build writes beside the bundle (`assets.json`): the stylesheet's address and the files in `assets/`. */
+/**
+ * What the build writes beside the bundle (`assets.json`): the stylesheet's address, the address
+ * of each island kind's browser bundle (HSA-606), and the files in `assets/`.
+ */
 export interface AssetManifest {
   stylesheet: string;
+  islands: Record<string, string>;
   files: StaticFile[];
 }

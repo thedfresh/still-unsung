@@ -41,11 +41,12 @@ const BASE: FilteredPeriodBase = {
   ],
 };
 
-/** The page on an address, with its cards as the server draws them. */
+/** The page on an address: the pill row, then its cards as the server draws them, outside the row (HSA-606). */
 function page(search = "") {
   address = new URLSearchParams(search);
   render(
-    <FilteredPeriod base={BASE}>
+    <>
+      <FilteredPeriod base={BASE} />
       {BASE.groups.map((group) => (
         <section key={group.key} data-card-group={group.key}>
           {group.ids.map((id) => (
@@ -53,7 +54,7 @@ function page(search = "") {
           ))}
         </section>
       ))}
-    </FilteredPeriod>,
+    </>,
   );
   return screen.getByRole("search", { name: "Find shows" });
 }
