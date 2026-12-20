@@ -97,6 +97,7 @@ beforeAll(async () => {
     {
       stylesheet: "/_public/styles.abc123.css",
       islands: {},
+      images: {},
       files: [
         { path: "/_public/styles.abc123.css", file: "styles.abc123.css", hashed: true },
         { path: "/_public/source-serif-4.def456.woff2", file: "source-serif-4.def456.woff2", hashed: true },
@@ -222,7 +223,7 @@ describe("the plain public server hands Next.js every request it does not serve"
   it("answers 502 with its error page when Next.js does not answer, and logs why", async () => {
     const down = createPublicServer({
       next: new URL("http://127.0.0.1:9"),
-      assets: assetTable({ stylesheet: "/s.css", islands: {}, files: [] }, assetDir, assetDir, []),
+      assets: assetTable({ stylesheet: "/s.css", islands: {}, images: {}, files: [] }, assetDir, assetDir, []),
       pages: [],
       navItems: async () => [],
       health: async () => ({ report: {}, httpStatus: 200 }),

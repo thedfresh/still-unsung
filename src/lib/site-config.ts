@@ -5,6 +5,9 @@
 export const SITE_NAME = "StillUnsung";
 export const SITE_DESCRIPTION = "The Robert Hunter Performance Archive";
 
+/** The site's logo, as a path in `public/` (the header draws it; the home page's `Organization` data names it). */
+export const SITE_LOGO_PATH = "/images/still-unsung-logo.png";
+
 /** The home page's description in search results and link cards (its description meta tag). */
 export const HOME_DESCRIPTION = "Robert Hunter's shows, setlists and songs, with the sources for each fact.";
 

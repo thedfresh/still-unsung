@@ -58,7 +58,7 @@ const close = (server: http.Server) => new Promise((resolve) => server.close(res
 function plainServer(nextUrl: string): http.Server {
   return createPublicServer({
     next: new URL(nextUrl),
-    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, files: [] }, "/nowhere", "/nowhere", []),
+    assets: assetTable({ stylesheet: "/_public/styles.test.css", islands: PLAIN_ISLANDS, images: {}, files: [] }, "/nowhere", "/nowhere", []),
     pages: PAGES,
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: {}, httpStatus: 200 }),

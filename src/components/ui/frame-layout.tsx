@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { island } from "@/components/ui/island";
 import { SearchBox } from "@/components/ui/search-box";
 import { SiteFooter } from "@/components/ui/site-footer";
-import { SITE_NAME } from "@/lib/site-config";
+import { SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
 
 /** The header search box: an island on the plain public server (HSA-607). */
 const HeaderSearchBox = island("search-box", SearchBox);
@@ -28,7 +28,7 @@ export function FrameLayout({ nav, children }: { nav: ReactNode; children: React
         <div className="mx-auto flex w-full max-w-site flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2.5 sm:px-6 lg:h-18 lg:flex-nowrap lg:py-0">
           <Link href="/" className="shrink-0 rounded-control">
             {/* The file is 385 by 276 pixels; it shows 42 or 54 pixels high. */}
-            <Image src="/images/still-unsung-logo.png" alt={`${SITE_NAME} home`} width={385} height={276} preload className="h-10.5 w-auto lg:h-13.5" />
+            <Image src={SITE_LOGO_PATH} alt={`${SITE_NAME} home`} width={385} height={276} preload className="h-10.5 w-auto lg:h-13.5" />
           </Link>
           {nav}
           <div className="order-last w-full lg:order-none lg:ml-auto lg:w-auto lg:min-w-56 lg:max-w-130 lg:flex-1">

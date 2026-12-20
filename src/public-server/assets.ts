@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
-import { CONTENT_TYPES, type AssetManifest } from "@/public-server/static-files";
+import { CONTENT_TYPES, type AssetManifest, type ImageCopy } from "@/public-server/static-files";
 
 /** A file the server can send: its full path on disk, and whether its name holds a content hash. */
 interface ServedFile {
@@ -14,6 +14,8 @@ interface ServedFile {
 export interface AssetTable {
   stylesheet: string;
   islands: Readonly<Record<string, string>>;
+  /** The sized copies of each resized image, by the image's address. */
+  images: Readonly<Record<string, readonly ImageCopy[]>>;
   byPath: ReadonlyMap<string, ServedFile>;
 }
 
@@ -38,7 +40,7 @@ export function assetTable(manifest: AssetManifest, assetDir: string, publicDir:
   const byPath = new Map<string, ServedFile>();
   for (const file of publicFiles) byPath.set(`/${file}`, { disk: path.join(publicDir, file), hashed: false });
   for (const file of manifest.files) byPath.set(file.path, { disk: path.join(assetDir, file.file), hashed: file.hashed });
-  return { stylesheet: manifest.stylesheet, islands: manifest.islands, byPath };
+  return { stylesheet: manifest.stylesheet, islands: manifest.islands, images: manifest.images, byPath };
 }
 
 /** A year: a file whose name holds its content hash never changes. */
