@@ -270,6 +270,14 @@ enum ChangeAction {
   DELETE
 }
 
+/// HSA-626: the curator's choice for a show on "Tapes we're looking for". AUTOMATIC: the rule
+/// decides (`src/lib/shows/tapes-wanted.ts`). ALWAYS and NEVER win over the rule, a recording too.
+enum TapeWantChoice {
+  AUTOMATIC
+  ALWAYS
+  NEVER
+}
+
 /// The kind of record behind an Entity row (items 44, 92).
 enum EntityKind {
   SHOW
@@ -447,6 +455,7 @@ model Show {
   recordings Recording[]
   bill       BillEntry[]
   lineup     LineupEntry[]
+  tapeWant   ShowTapeWant?
 
   @@index([dateYear, dateMonth, dateDay])
   @@index([placeId])
@@ -773,6 +782,26 @@ model Recording {
 
   @@index([showId])
   @@map("recordings")
+}
+
+/// HSA-626: a show's entry for "Tapes we're looking for" (a detail of the show; no Entity row).
+/// At most one per show. A show with no row is AUTOMATIC with no note. A show's delete takes it.
+model ShowTapeWant {
+  id     Int            @id @default(autoincrement())
+  showId Int            @unique
+  show   Show           @relation(fields: [showId], references: [id], onDelete: Restrict)
+  choice TapeWantChoice @default(AUTOMATIC)
+  /// PRIVATE. Why the curator made a manual choice ("partial tape", "setlist from a review").
+  /// Admin and agent server only.
+  reason String?
+  /// PUBLIC. Markdown, shown under the show's row on the tapes page.
+  note   String?
+
+  rev       Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("show_tape_wants")
 }
 
 /// Items 36, 81: any location of any depth. Its names are PlaceName rows.

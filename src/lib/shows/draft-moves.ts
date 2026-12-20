@@ -284,6 +284,7 @@ const PHRASES: KindPhrases = [
   [["Segment"], "row", "rows"],
   [["BillEntry"], "bill row", "bill rows"],
   [["Recording"], "recording", "recordings"],
+  [["ShowTapeWant"], "tapes page entry", "tapes page entries"],
   [["PortionEntry"], "passage covered", "passages covered"],
   [["Rendition"], "rendition", "renditions"],
   [["Appearance"], "motif heard", "motifs heard"],

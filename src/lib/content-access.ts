@@ -42,6 +42,7 @@ export const AGENT_WRITABLE_TYPES = [
   "LineupInstrument",
   "BillEntry",
   "Recording",
+  "ShowTapeWant",
   "Place",
   "PlaceName",
   "Period",
