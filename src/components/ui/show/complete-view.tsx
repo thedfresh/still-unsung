@@ -22,11 +22,10 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
 /**
  * The Complete view (HSA-567 to HSA-568, direction C). From 1024 px wide (a desktop, a tablet held
  * sideways), two columns under the header: left, the setlist with its song notes, stage talk and
- * the journal; right, about this show, firsts and lasts, recordings, on stage and more shows
+ * the journal; right, about this show, firsts and lasts, recordings, on stage, sources and more shows
  * (HSA-576, HSA-577). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
- * stage talk, about this show, on stage, journal, more shows. With no setlist, about this show
- * follows the "No setlist" line in the left column. The Sources box closes the right column, and
- * the page on a phone (HSA-634).
+ * stage talk, about this show, on stage, journal, sources, more shows. With no setlist, about this show
+ * follows the "No setlist" line in the left column.
  * Written about and the per-fact sources are in the Verbose and Sources views (HSA-570). A section shows only when it has content.
  */
 export function CompleteView({
@@ -84,10 +83,10 @@ export function CompleteView({
           <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
         </Slot>
         <Slot order="order-9">
-          <MoreShows show={show} more={more} />
+          <SourcesBox lines={show.sourcesBox} />
         </Slot>
         <Slot order="order-10">
-          <SourcesBox lines={show.sourcesBox} />
+          <MoreShows show={show} more={more} />
         </Slot>
       </div>
     </div>
