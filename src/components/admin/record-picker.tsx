@@ -30,7 +30,8 @@ interface Props {
   /**
    * Makes "+ New <kind>: <typed name>" the last option: it gets the typed name. The caller keeps
    * the new record in its own draft with a negative ID, so one save makes it with the change that
-   * uses it.
+   * uses it. A picker whose draft cannot make a record leaves this out and says why in a one-line
+   * comment at the call site.
    */
   onNew?: (name: string) => void;
   /** What follows the line's controls: how sure, a cite mark. */
