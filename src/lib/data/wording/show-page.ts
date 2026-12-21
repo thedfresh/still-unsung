@@ -341,13 +341,22 @@ function portionTail(portion: string | null): string {
   return note ? `: ${note}` : "";
 }
 
-const PARTIAL_DELIVERY: Record<string, string> = { PLAYED: ", played", SPOKEN: ", spoken", SUNG_A_CAPPELLA: ", a cappella" };
+/** The mark after the title of a song only part of which was performed (HSA-638). The Verbose view says which part. */
+export const PARTIAL_MARK = "†";
 
-/** The note of a song only part of which was performed: "Partial", "Partial, played: first verse". Null for any other extent. */
-export function partialNote(extent: string, delivery: string | null, portion: string | null): string | null {
-  if (extent !== "PARTIAL") return null;
-  return `Partial${(delivery && PARTIAL_DELIVERY[delivery]) ?? ""}${portionTail(portion)}`;
-}
+/** What a screen reader hears after a title with `PARTIAL_MARK`. */
+export const PARTIAL_WORDS = "partial";
+
+/** What a screen reader hears after a title in italics (item 202). */
+export const FROM_MEMORY_WORDS = "reported from someone's memory";
+
+/** What each style of a setlist means, in its key (HSA-638, items 203 and 204). */
+export const SETLIST_KEY_WORDS = {
+  otherSinger: "sung by someone else",
+  fromMemory: FROM_MEMORY_WORDS,
+  tapeCut: "tape cut, songs may be missing",
+  partial: PARTIAL_WORDS,
+} as const;
 
 /** The note of an aborted song, which keeps its place in the line: "Stopped before the end: a fire". */
 export function stoppedNote(portion: string | null): string {

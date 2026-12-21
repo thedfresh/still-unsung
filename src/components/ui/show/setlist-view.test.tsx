@@ -18,7 +18,9 @@ describe("SetlistView", () => {
     expect(text).not.toMatch(/\d+\.\s/);
     expect(text).not.toContain("continued");
     expect(text).toMatch(/Alpha\s*>\s*runs into\s*Beta, Gamma, Alpha/);
+    // A split song reads as the whole song: no † and no key.
     expect(text).not.toContain("partial");
+    expect(container.querySelector("[data-setlist-key]")).toBeNull();
     expect(container.querySelectorAll("h3")).toHaveLength(0);
     expect(container.querySelector("[id^=set-]")?.textContent).toBe("Set 1");
   });
@@ -30,9 +32,9 @@ describe("SetlistView", () => {
     ]);
     const { container } = render(<SetlistView setlist={setlist} />);
     const marks = [...container.querySelectorAll("sup")].map((sup) => sup.textContent);
-    expect(marks).toEqual(["1 (note 1)", "2 (note 2)", "1 (note 1)"]);
+    expect(marks).toEqual(["1 (note 1)"]);
     const notes = [...container.querySelectorAll("[data-setlist-notes] li")].map((item) => item.textContent);
-    expect(notes).toEqual(["1Partial.", "2Preceded by a fragment of Beta."]);
+    expect(notes).toEqual(["1Preceded by a fragment of Beta."]);
     expect(container.querySelector('[data-setlist-notes] a[href="/songs/beta"]')?.textContent).toBe("Beta");
     expect(container.querySelector('a[href^="#talk-"]')).toBeNull();
     expect(container.textContent).not.toContain("fragment of Beta,");
@@ -40,6 +42,23 @@ describe("SetlistView", () => {
     expect(gamma?.textContent).toBe("Gamma (sung by Jane Doe)");
     expect(gamma?.className).toContain("text-band-sing");
     expect(gamma?.className).not.toMatch(/(^| )underline( |$)/);
+  });
+
+  it("draws a song known from memory in italics and a partial song with †, says both to a screen reader, and explains only the styles used (HSA-638)", () => {
+    const setlist = buildShowSetlist([
+      set([song(1, "Alpha", { workSlug: "alpha", playedCertainty: "PROBABLE" }), song(2, "Beta", { workSlug: "beta", extent: "PARTIAL", portionNote: "last verse only" }), song(3, "Gamma", { workSlug: "gamma" })]),
+    ]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    const link = (slug: string) => container.querySelector(`a[href="/songs/${slug}"]`);
+    expect(link("alpha")?.className).toContain("italic");
+    expect(link("alpha")?.className).toContain("text-ink");
+    expect(link("alpha")?.textContent).toBe("Alpha (reported from someone's memory)");
+    expect(link("beta")?.className).not.toContain("italic");
+    expect(link("beta")?.textContent).toBe("Beta† (partial)");
+    expect(link("gamma")?.textContent).toBe("Gamma");
+    expect(container.textContent).not.toContain("last verse only");
+    expect(container.querySelector("[data-setlist-key]")?.textContent).toBe("Key: Italics: reported from someone's memory · †: partial");
+    expect(container.querySelector("[data-setlist-notes]")).toBeNull();
   });
 
   // A set's own note sits under it too (`data-set-note`); its Markdown is an async server component, which this renderer cannot draw.

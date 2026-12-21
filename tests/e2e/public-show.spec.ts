@@ -109,6 +109,8 @@ test.describe("public show page", () => {
     // A guest who only played has no card here: Who played names them (HSA-418).
     await expect(notes).not.toContainText(fixture.people.songGuest);
     await expect(notes).not.toContainText("Played on");
+    // The key under the sets explains the styles this show uses, and no others (HSA-638).
+    await expect(setlist.locator("[data-setlist-key]")).toHaveText("Key: Colored title: sung by someone else · †: partial");
     // Each note number in the line names a numbered note under the sets (HSA-491).
     const noteCount = await setlist.locator("[data-setlist-notes] li").count();
     const marks = await setlist.locator("sup [aria-hidden]").allTextContents();

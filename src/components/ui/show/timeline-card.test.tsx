@@ -7,6 +7,7 @@ import { countSongs } from "@/lib/data/setlist/numbers";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import { set, show, song } from "@/lib/shows/test-objects";
 import { SetlistView } from "./setlist-view";
+import { ShowTimeline } from "./show-timeline";
 import { TimelineCard } from "./timeline-card";
 
 afterEach(cleanup);
@@ -120,10 +121,27 @@ describe("TimelineCard setlist", () => {
     expect(lines[0].querySelector("[data-tape-cut]")?.textContent).toContain("//");
   });
 
+  it("marks a song known from memory and a partial song on its title, with no key of its own; the list has one key above (HSA-638)", () => {
+    const one = card([set([song(1, "Alpha", { workSlug: "alpha", playedCertainty: "PROBABLE" }), song(2, "Beta", { extent: "PARTIAL" }), song(3, "Gamma")])]);
+    const page = draw(one);
+    const alpha = page.querySelector('a[href="/songs/alpha"]');
+    // The set line draws it in italics (`.card-set [data-from-memory]` in globals.css).
+    expect(alpha?.hasAttribute("data-from-memory")).toBe(true);
+    expect(alpha?.getAttribute("class")).toBeNull();
+    expect(page.querySelector("[data-set-line]")?.textContent).toBe("Set: Alpha (reported from someone's memory), Beta† (partial), Gamma");
+    expect(page.querySelector("[data-setlist-key]")).toBeNull();
+    // The list's key covers every style, whatever its cards use (item 204).
+    const keys = (cards: PublicShowCard[]) => [...render(<ShowTimeline cards={cards} by="year" />).container.querySelectorAll("[data-setlist-key]")].map((key) => key.textContent);
+    expect(keys([one, card([set([song(4, "Delta")])], { id: 8 })])).toEqual([
+      "Key: Colored title: sung by someone else · Italics: reported from someone's memory · //: tape cut, songs may be missing · †: partial",
+    ]);
+    expect(keys([card([])])).toEqual([]);
+  });
+
   it("numbers the notes as the show page's Complete view does, then the incomplete reason with no number", () => {
     const sets = [
-      set([song(1, "Alpha", { extent: "PARTIAL" }), song(2, "Beta", { counting: "fragment" }), song(3, "Gamma")], { label: "Set 1", incompleteReason: "Inferred from the tape" }),
-      set([song(4, "Delta", { extent: "PARTIAL" })], { label: "Set 2" }),
+      set([song(1, "Alpha", { extent: "ABORTED", counting: "aborted" }), song(2, "Beta", { counting: "fragment" }), song(3, "Gamma")], { label: "Set 1", incompleteReason: "Inferred from the tape" }),
+      set([song(4, "Delta", { extent: "ABORTED", counting: "aborted" })], { label: "Set 2" }),
     ];
     const page = draw(card(sets));
     const notes = page.querySelector("[data-card-notes]")!;

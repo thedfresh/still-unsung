@@ -68,7 +68,7 @@ describe("each date address is the one list, showing only its shows with no scri
   it("holds every card's setlist and notes, and nothing private", async () => {
     const page = await plainPage(`/shows/${YEAR}`);
     const text = page.querySelector("main")?.textContent ?? "";
-    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, fixture.names.hall, "Partial.", "A fragment.", "1 (note 1)", later.names.bandA]) expect(text, words).toContain(words);
+    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, fixture.names.hall, "† (partial)", "A fragment.", "1 (note 1)", later.names.bandA]) expect(text, words).toContain(words);
     for (const secret of [...fixture.secret, facts.secretAct, facts.secretNote]) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
   }, 60_000);
 

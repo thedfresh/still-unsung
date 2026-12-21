@@ -48,7 +48,7 @@ describe("the plain shows page draws every listed show's full card", () => {
   it("needs no JavaScript: every card, setlist and link is in the HTML", async () => {
     const main = (await plainPage("/shows")).querySelector("main")!;
     const text = main.textContent ?? "";
-    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, later.names.bandA, "Partial.", "A fragment.", "1 (note 1)"]) expect(text, words).toContain(words);
+    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, later.names.bandA, "† (partial)", "A fragment.", "1 (note 1)"]) expect(text, words).toContain(words);
     const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
     for (const n of [2, 3, 4, 5] as const) for (const one of [fixture, later]) expect(hrefs).toContain(`/shows/${one.shows[n]}`);
   }, 60_000);

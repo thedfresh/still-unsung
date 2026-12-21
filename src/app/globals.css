@@ -399,6 +399,9 @@ body {
 .card-set [data-sung-by-other] {
   color: var(--band-sing);
 }
+.card-set [data-from-memory] {
+  font-style: italic;
+}
 .card-set [data-sat-out],
 .card-set [data-sat-out] [data-sung-by-other] {
   color: var(--color-muted);

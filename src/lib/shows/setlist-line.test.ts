@@ -7,11 +7,11 @@ import { buildShowSetlist } from "./setlist";
 const frag = (workId: number, title: string, over: Partial<PublicSegment> = {}) => song(workId, title, { extent: "FRAGMENT", counting: "fragment", ...over });
 const joined = { joinsNext: true };
 
-/** The line of each set as text: titles, " > " or ", ", and the marks as "[1]". */
+/** The line of each set as text: titles, "†" on a partial one, " > " or ", ", and the marks as "[1]". */
 function lines(...sets: PublicSegment[][]) {
   const setlist = buildShowSetlist(sets.map((segments) => set(segments)));
   const text = setlist.sets.map((one) =>
-    one.line.map((entry) => `${entry.titles.map((title) => title.title).join(" / ")}${entry.marks.map((mark) => `[${mark}]`).join("")}${entry.joinsNext ? " > " : ", "}`).join("").replace(/, $/, ""),
+    one.line.map((entry) => `${entry.titles.map((title) => `${title.title}${title.partial ? "†" : ""}`).join(" / ")}${entry.marks.map((mark) => `[${mark}]`).join("")}${entry.joinsNext ? " > " : ", "}`).join("").replace(/, $/, ""),
   );
   return { text, notes: setlist.notes.map((note) => note.text), setlist };
 }
@@ -52,8 +52,25 @@ describe("setLine: what the Complete line holds (HSA-491)", () => {
 
   it("marks a partial only when its work is in the set once; a split song reads as the whole song", () => {
     const { text, notes } = lines([song(1, "Deal", joined), song(2, "Sixteen", { extent: "PARTIAL", portionNote: "one verse.", joinsNext: true }), song(1, "Deal", { extent: "PARTIAL" })]);
-    expect(text).toEqual(["Deal > Sixteen[1] > Deal"]);
-    expect(notes).toEqual(["Partial: one verse"]);
+    expect(text).toEqual(["Deal > Sixteen† > Deal"]);
+    // Which part it was is in the Verbose view only (item 203).
+    expect(notes).toEqual([]);
+  });
+
+  it("marks a partial work of a standard medley on its own title", () => {
+    const { text } = lines([song(1, "Peggy-O", { workSlug: "peggy-o", extent: "PARTIAL", ...joined }), song(2, "Dire Wolf", { workSlug: "dire-wolf" })]);
+    expect(text).toEqual(["Peggy-O† / Dire Wolf"]);
+  });
+
+  it("marks a song known from memory (a probable play), with no note; a possible play is not one (item 202)", () => {
+    const { setlist, notes } = lines([song(1, "Alpha", { playedCertainty: "PROBABLE" }), song(2, "Beta"), song(3, "Gamma", { playedCertainty: "POSSIBLE" })]);
+    expect(setlist.sets[0].line.map((entry) => entry.titles[0].fromMemory)).toEqual([true, false, false]);
+    expect(notes).toEqual(["Possibly played: reported, but not on the known recording"]);
+  });
+
+  it("does not call a split song known from memory when one of its parts is on the tape", () => {
+    const { setlist } = lines([song(1, "Alpha", { playedCertainty: "PROBABLE", ...joined }), frag(9, "Tease", joined), song(1, "Alpha")]);
+    expect(setlist.sets[0].line[0].titles[0].fromMemory).toBe(false);
   });
 
   it("keeps an aborted song in its place, with why it stopped", () => {
@@ -68,10 +85,10 @@ describe("setLine: what the Complete line holds (HSA-491)", () => {
   });
 
   it("gives one number to one text in the whole show, in reading order", () => {
-    const partial = { extent: "PARTIAL" as const };
-    const { text, notes } = lines([song(1, "Alpha", partial), song(2, "Beta")], [song(3, "Gamma", partial)]);
+    const stopped = { extent: "ABORTED" as const, counting: "aborted" as const };
+    const { text, notes } = lines([song(1, "Alpha", stopped), song(2, "Beta")], [song(3, "Gamma", stopped)]);
     expect(text).toEqual(["Alpha[1], Beta", "Gamma[1]"]);
-    expect(notes).toEqual(["Partial"]);
+    expect(notes).toEqual(["Stopped before the end"]);
   });
 
   it("adds a song's lineup as one note, and its own notes, to the shared notes; the same lineup on two songs is one note", () => {
