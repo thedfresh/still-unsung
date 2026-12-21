@@ -4,6 +4,7 @@ import { pathFor } from "@/lib/data/addresses";
 import { orderedShowIds } from "@/lib/data/order/show-order";
 import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
+import { personPageWhere } from "@/lib/data/visibility/person-page";
 import { dateWords } from "@/lib/data/wording";
 import { kindOfPrefix, parseShowDate } from "@/lib/wikilinks";
 import { replaceWikilinks, wikilinksOf, type Resolution, type Wikilink } from "./rewrite";
@@ -81,7 +82,8 @@ async function answerFor(db: PrismaClient, link: Wikilink): Promise<Resolution |
       return band && { label: band.name, path: pathFor("Band", band.slug) };
     }
     case "person": {
-      const person = await db.person.findFirst({ where: allOf(visibleWhere("person"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
+      // Only a person with a page is a link (HSA-633); a taper's name stays the author's words.
+      const person = await db.person.findFirst({ where: allOf(personPageWhere(), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
       return person && { label: person.name, path: pathFor("Person", person.slug) };
     }
     case "place":

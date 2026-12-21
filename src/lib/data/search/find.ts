@@ -73,7 +73,7 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
     return { ...NOTHING, date: dateTarget(text), shows, listing: listingOf(await browserListOfShows(shows.map((show) => show.id), db), shows) };
   }
   // The limit applies to each kind, so a short text cannot fill the list with one kind.
-  const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT })));
+  const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT, pagesOnly: true })));
   const hits = perKind.flat();
   const events = hits.filter((hit) => hit.kind === "event").slice(0, FIND_LIMIT);
   const shows = await showResults(db, { eventNames: events.map((event) => event.label) });

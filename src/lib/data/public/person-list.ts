@@ -11,7 +11,7 @@ import { bandLink, uniqueInOrder } from "./person";
 import { loadAllPeople, loadCountedShowFacts, loadCreditedPersonIds, loadLineupFacts, loadVocalPersonIds } from "./person-queries";
 
 /**
- * The people list (A5.3): every public person with a page and a counted show, a vocal entry at one, or a credit, with
+ * The people list (A5.3): every person with a page (`personPageWhere`, HSA-633) and a counted show, a vocal entry at one, or a credit, with
  * instruments, bands and the number of shows played. Robert Hunter is in it like anyone else: his
  * shows come from the same lineup rule. Six queries, whatever the number of people. The search matches the name, the
  * instruments and the bands, folded (no case, accents or punctuation). The sort and the page run
@@ -38,7 +38,10 @@ export async function listPublicPeople(query: PersonListQuery, db: PrismaClient 
     const instruments = uniqueInOrder([...person.defaultInstruments.map((row) => row.instrument.displayName), ...own.flatMap((entry) => entry.instruments)]);
     if (query.who === "musicians" && own.length === 0 && instruments.length === 0) return [];
     const appearances = appearancesOf(own, byBand, counted);
-    // A person with no counted show, no vocal entry at one and no credit has nothing to list.
+    // A person with no counted show, no vocal entry at one and no credit has nothing to list. The
+    // list is narrower than the page rule on purpose: a row counts shows with Hunter, so a person
+    // whose page holds only a bill place (the bands list's acts), a default singer row, a
+    // reference or page text has a page but no row.
     if (appearances.length === 0 && !credited.has(person.id) && !vocal.has(person.id)) return [];
     const bandIds = [...new Set([...own, ...appearances].flatMap((row) => (row.bandId === null ? [] : [row.bandId])))];
     const named = bandIds.flatMap((id) => bandLink(bands.get(id)) ?? []).sort((a, b) => compareNames(a.name, b.name));

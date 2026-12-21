@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { nameSortSql } from "@/lib/data/order";
 import { mainNameSql } from "./place-name";
-import { visibleSql, type Viewer } from "@/lib/data/visibility";
+import { personPageSql, visibleSql, type Viewer } from "@/lib/data/visibility";
 import { workTitleWithWriters, type TitleCredit } from "@/lib/data/labels";
 import { foldName } from "@/lib/fold-name";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -52,6 +52,11 @@ export interface NameQuery {
   limit: number;
   /** `best` puts a whole-name match first, then the start of a name; `name` is the one name sort only. */
   order?: "best" | "name";
+  /**
+   * For the public viewer: find only a person with a page (`personPageSql`, HSA-633), as a reader's
+   * search does. A filter by name leaves it off: it still matches a person with no page, with no slug.
+   */
+  pagesOnly?: boolean;
 }
 
 /** A row of the match query: the hit, and for a work what its title rule reads. */
@@ -129,8 +134,13 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
   const writing = Prisma.sql`(SELECT coalesce(json_agg(json_build_object('role', r.name, 'kind', c.kind, 'name', p.name, 'lastName', p."lastName", 'isHunter', p.key = ${HUNTER_KEY}) ORDER BY c.position, c.id), '[]'::json)
     FROM credits c JOIN credit_roles r ON r.id = c."roleId" JOIN people p ON p.id = c."personId"
     WHERE c."workId" = t.id AND c."passageId" IS NULL AND c."versionId" IS NULL AND ${visibleSql("credit", "c.id", query.viewer)} AND ${visibleSql("person", "p.id", query.viewer)})`;
+  // A reader's search finds only a person with a page (HSA-633). The test runs on the people whose name matched, not on every person.
+  const pagesOnly = query.viewer === "public" && query.pagesOnly === true;
+  const withPage = pagesOnly ? Prisma.sql`WHERE d.kind <> 'person' OR ${personPageSql("d.id")}` : Prisma.empty;
+  // Without that filter, a public hit of a person with no page has no slug, so no reader's link leads to a page that does not exist.
+  const slug = query.viewer === "public" && !pagesOnly ? Prisma.sql`CASE WHEN t.kind = 'person' AND NOT ${personPageSql("t.id")} THEN NULL ELSE t.slug END` : Prisma.sql`t.slug`;
   const found = await db.$queryRaw<FoundRow[]>(Prisma.sql`
-    SELECT t.kind, t.id, t.label, t.slug, t.name, t.via, t.rank,
+    SELECT t.kind, t.id, t.label, ${slug} AS slug, t.name, t.via, t.rank,
       CASE WHEN t.kind = 'work' THEN ${sharedTitle} END AS shared,
       CASE WHEN t.kind = 'work' THEN (SELECT w.traditional FROM works w WHERE w.id = t.id) END AS traditional,
       CASE WHEN t.kind = 'work' THEN (SELECT k.name FROM works w JOIN work_kinds k ON k.id = w."workKindId" WHERE w.id = t.id) END AS "workKind",
@@ -148,6 +158,7 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
         ) m
         ORDER BY m.kind, m.id, m.rank, (m.via = 'spelling')
       ) d
+      ${withPage}
       ORDER BY ${orderOf("d")}
       LIMIT ${query.limit}
     ) t

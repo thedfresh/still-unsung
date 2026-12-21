@@ -22,7 +22,8 @@ describe("renderText", () => {
   });
 
   it("reads person: and place: like musician: and venue:", async () => {
-    const person = await db.entity.create({ data: { kind: "PERSON" } });
+    // Page text gives the person a page (HSA-633): a person with nothing to show is plain words.
+    const person = await db.entity.create({ data: { kind: "PERSON", pageText: "About the person." } });
     await db.person.create({ data: { id: person.id, name: "Invented Person", key: "invented-person", slug: "invented-person" } });
     expect(await renderText("[[person:Invented Person]] [[musician:Invented Person]]", db)).toBe("[Invented Person](/people/invented-person) [Invented Person](/people/invented-person)");
     expect(await renderText("[[place:Nowhere Hall]]", db)).toBe("Nowhere Hall");

@@ -29,8 +29,8 @@ test.describe("public band and people pages", () => {
     await expect(row).toHaveCount(1);
     await expect(row.getByRole("link", { name: "1978-05-01" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.guest}`);
     await expect(row.getByRole("cell", { name: /Guest.*possible/i })).toBeVisible();
-    await expect(row.getByRole("link", { name: fixture.names.duet })).toBeVisible();
-    await expect(row.getByRole("link", { name: fixture.names.reel })).toHaveCount(0);
+    // The table has no setlists: the songs sung stay on the show pages (HSA-615).
+    for (const song of [fixture.names.duet, fixture.names.reel]) await expect(row.getByRole("link", { name: song })).toHaveCount(0);
     const tableBox = (await table.boundingBox())!;
     const headerBox = (await page.locator("article > header").boundingBox())!;
     expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
@@ -114,7 +114,7 @@ test.describe("public band and people pages", () => {
     // The list filters at once, and the search and the group become part of the address (HSA-406).
     await page.getByLabel("Show", { exact: true }).selectOption("all");
     await expect(page).toHaveURL(/who=all/);
-    // Tim has no show and no credit, so even the "all" view leaves him out; his page still exists.
+    // Tim has no show and no credit, so even the "all" view leaves him out. With nothing of his own to show, he has no page either (HSA-633).
     await expect(page.getByRole("link", { name: fixture.names.jane, exact: true })).toHaveAttribute("href", `/people/${fixture.slugs.jane}`);
     await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveCount(0);
   });

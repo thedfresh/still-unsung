@@ -65,6 +65,6 @@ export async function suggest(text: string, db: PrismaClient = getPrisma()): Pro
   const date = dateTarget(text);
   if (date) return { date, items: [] };
   if (text.trim() === "") return { date: null, items: [] };
-  const hits = await matchNames(db, { text, kinds: PUBLIC_KINDS, viewer: "public", scope: "all", limit: SUGGEST_LIMIT });
+  const hits = await matchNames(db, { text, kinds: PUBLIC_KINDS, viewer: "public", scope: "all", limit: SUGGEST_LIMIT, pagesOnly: true });
   return { date: null, items: hits.map(suggestionOf) };
 }

@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { PANEL_ENTITY_SELECT, panelFieldsOf } from "@/lib/data/visibility/filters";
+import { personPageWhere } from "@/lib/data/visibility/person-page";
+import { allOf } from "@/lib/data/visibility/where";
 import { instrumentChoices } from "@/lib/data/records/instruments";
 import { readPanel } from "@/lib/data/records/panel";
 import { publicHref } from "@/lib/record-links";
@@ -48,7 +50,13 @@ function appearanceLines(person: Person): string[] {
 export async function getPersonEditData(id: number, db: PrismaClient = getPrisma()): Promise<PersonEditData | null> {
   const person = await readPerson(db, id);
   if (!person) return null;
-  const [panel, instruments, groups] = await Promise.all([readPanel(db, id, "person"), instrumentChoices(db), personRoleGroups(db, id)]);
+  const [panel, instruments, groups, hasPage] = await Promise.all([
+    readPanel(db, id, "person"),
+    instrumentChoices(db),
+    personRoleGroups(db, id),
+    // The admin links the public page only when it exists (HSA-633): a person who only taped has none.
+    db.person.count({ where: allOf(personPageWhere(), { id }) }).then((n) => n > 0),
+  ]);
   const roleGroups = groups ?? [];
   return {
     ...panel.data,
@@ -72,7 +80,7 @@ export async function getPersonEditData(id: number, db: PrismaClient = getPrisma
     },
     instrumentChoices: instruments,
     roles: { kind: personKindLine(roleGroups), line: roleLine(lineGroup(roleGroups), hasPageText(person.entity.pageText)), groups: roleGroups },
-    publicHref: panelFieldsOf(person.entity).publicMark ? publicHref("Person", person.slug) : null,
+    publicHref: hasPage ? publicHref("Person", person.slug) : null,
     bands: person.lineup.map((entry) => ({ bandId: entry.band?.id as number, line: `${entry.band?.name}, ${publicDate(entry).text}` })),
     appearances: appearanceLines(person),
     creditedIn: person.sourceCreators.map((c) => `${c.source.title ?? c.source.key} (${c.creatorType.toLowerCase().replaceAll("_", " ")}, as "${c.name}")`),

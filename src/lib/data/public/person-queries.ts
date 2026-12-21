@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { countedShowWhere } from "@/lib/data/counting";
-import { ENTITY_FLAG, PAGE_TEXT, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, allOf, personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { INSTRUMENT_NAMES, JOIN } from "./selects";
 
 /**
@@ -23,14 +23,14 @@ const PERSON_LINE = {
   defaultInstruments: INSTRUMENT_NAMES,
 } as const;
 
-/** The person page's own row, by slug. Null when no public person has the slug. */
+/** The person page's own row, by slug. Null when no person with a page (`personPageWhere`) has the slug. */
 export function loadPublicPersonRow(db: PrismaClient, slug: string) {
-  return db.person.findFirst({ ...JOIN, where: { slug, ...visibleWhere("person") }, select: { ...PERSON_LINE, ...PAGE_TEXT, key: true, updatedAt: true } });
+  return db.person.findFirst({ ...JOIN, where: allOf(personPageWhere(), { slug }), select: { ...PERSON_LINE, ...PAGE_TEXT, key: true, updatedAt: true } });
 }
 
-/** Every public person with a page, for the list. */
+/** Every person with a page (`personPageWhere`), for the list. */
 export function loadAllPeople(db: PrismaClient) {
-  return db.person.findMany({ ...JOIN, where: { ...visibleWhere("person"), slug: { not: null } }, orderBy: { id: "asc" }, select: PERSON_LINE });
+  return db.person.findMany({ ...JOIN, where: personPageWhere(), orderBy: { id: "asc" }, select: PERSON_LINE });
 }
 
 /** The public credits of a person on public works: the role, the kind and the certainty. */
@@ -66,14 +66,14 @@ export async function loadVocalPersonIds(db: PrismaClient): Promise<Set<number>>
   return new Set(rows.flatMap((row) => (row.personId === null ? [] : [row.personId])));
 }
 
-/** True when a public person has this slug: one small query, for the proxy's 404. */
+/** True when a person with a page (`personPageWhere`) has this slug: one small query. */
 export async function publicPersonExists(slug: string, db: PrismaClient): Promise<boolean> {
-  return (await db.person.count({ where: { slug, ...visibleWhere("person") } })) > 0;
+  return (await db.person.count({ where: allOf(personPageWhere(), { slug }) })) > 0;
 }
 
-/** The address and last change of every public person with a slug, for the sitemap. */
+/** The address and last change of every person with a page (`personPageWhere`), for the sitemap. */
 export function loadPublicPersonAddresses(db: PrismaClient) {
-  return db.person.findMany({ where: { ...visibleWhere("person"), slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
+  return db.person.findMany({ where: personPageWhere(), orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
 }
 
 export type PersonLineRow = Awaited<ReturnType<typeof loadAllPeople>>[number];
