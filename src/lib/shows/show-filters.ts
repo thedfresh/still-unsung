@@ -210,13 +210,16 @@ export interface CardSection {
 
 /**
  * The style that hides server-drawn cards in place (HSA-594, HSA-608): each card whose show is not
- * shown (`data-show-card`), and each section left with no card (`data-card-group`). Null when
+ * shown (`data-show-card`), each section left with no card (`data-card-group`), and the list's key
+ * when no section is left (`data-setlist-key`, HSA-638). Null when
  * nothing hides. The server draws it too, so a filtered address works with no script.
  */
 export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[]): string | null {
+  const empty = sections.filter((section) => section.ids.every((id) => !shown.has(id)));
   const hidden = [
     ...flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
-    ...sections.filter((section) => section.ids.every((id) => !shown.has(id))).map((section) => `[data-card-group="${section.key}"]`),
+    ...empty.map((section) => `[data-card-group="${section.key}"]`),
+    ...(empty.length > 0 && empty.length === sections.length ? ['[data-setlist-key="list"]'] : []),
   ];
   return hidden.length > 0 ? `${hidden.join(",")}{display:none}` : null;
 }

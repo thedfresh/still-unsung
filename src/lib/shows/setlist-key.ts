@@ -1,6 +1,6 @@
 /**
  * The key of a setlist (HSA-638): the styles that mean the same on every show, and which of them a
- * show or a list of cards uses. Pure: no database, no React. A style is in the key; a fact about
+ * show uses. Pure: no database, no React. A style is in the key; a fact about
  * one song is a numbered note (`setlist-line.ts`).
  */
 import type { SetlistSet } from "@/lib/shows/setlist";

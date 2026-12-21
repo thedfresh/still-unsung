@@ -4,7 +4,7 @@
  *
  * - Each set reads as one running line of songs: ">" for a segue, a comma otherwise. What the
  *   line holds, and its numbered notes, is `setLine` (HSA-491): fragments and talk leave the
- *   line; a partial or aborted song keeps its place with a note; a song's guests and its own
+ *   line; a partial song has a mark, an aborted song a note, each in its place; a song's guests and its own
  *   public notes join the same numbered notes, shared in the show.
  * - The line holds titles only (HSA-569). "To the tune of …" and a doubt that it was played are
  *   numbered notes. Who sang shows by the title's colour (`singersOfItem`) and in the Performance
