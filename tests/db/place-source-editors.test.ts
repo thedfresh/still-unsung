@@ -405,7 +405,7 @@ describe("the source editor", () => {
     expect(await db.sourceCreator.count({ where: { sourceId: id } })).toBe(1);
   });
 
-  it("keeps the title, the date and the creators of a source linked to Zotero read-only, and saves its other fields", async () => {
+  it("keeps the date and the creators of a source linked to Zotero read-only, and saves its title and other fields (item 205)", async () => {
     const id = await makeSource(true);
     await db.sourceCreator.create({ data: { sourceId: id, position: 1, name: "Zotero Writer", creatorType: "author" } });
     const data = (await getSourceEditData(id))!;
@@ -416,10 +416,11 @@ describe("the source editor", () => {
       draft.creators[0].removed = true;
     });
     const row = await db.source.findUniqueOrThrow({ where: { id } });
-    expect(row).toMatchObject({ title: "Invented list", creditLine: "Courtesy of the estate" });
+    expect(row).toMatchObject({ title: "Changed in the form", creditLine: "Courtesy of the estate" });
     expect(await db.sourceCreator.count({ where: { sourceId: id } })).toBe(1);
-    // An edit that names the title anyway (not from this form) is refused by the shared save.
-    const forced = buildSourceEdits(id, data.rev + 1, false, data.draft, { ...data.draft, fields: { ...data.draft.fields, title: "Forced" } });
+    // An edit that names the date anyway (not from this form) is refused by the shared save.
+    const after = (await getSourceEditData(id))!;
+    const forced = buildSourceEdits(id, after.rev, false, after.draft, { ...after.draft, date: { ...after.draft.date, year: "1999" } });
     await expect(save(forced)).rejects.toThrow(/linked to Zotero/);
   });
 

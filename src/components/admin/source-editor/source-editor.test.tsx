@@ -4,8 +4,8 @@ import "@/components/admin/editor-edge-mocks";
 import { SourceEditor } from "@/components/admin/source-editor/source-editor";
 import type { SourceEditData } from "@/lib/sources/edit-types";
 
-// HSA-472: the source editor. A source linked to Zotero gets its title, date and creators from Zotero:
-// they are read-only, and its private text stays editable. It replaces the browser tests of the source
+// HSA-472: the source editor. A source linked to Zotero gets its date and creators from Zotero:
+// they are read-only; the site owns its title (item 205), and its private text stays editable. It replaces the browser tests of the source
 // editor. What the save writes is in `tests/db/place-source-editors.test.ts`.
 
 afterEach(cleanup);
@@ -63,11 +63,11 @@ const show = (linked: boolean) => {
 };
 
 describe("a source linked to Zotero", () => {
-  it("has no Title box and no date fields, and says Zotero gives them", () => {
+  it("has a Title box (the site owns the title) and no date fields, and says Zotero gives the date", () => {
     show(true);
-    expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Title" }) as HTMLInputElement).value).toBe("Invented Notebook");
     expect(screen.queryByRole("textbox", { name: /^Year/ })).toBeNull();
-    expect(screen.getByText(/This source is linked to Zotero \(key ZK1\)\. Zotero gives its title, date and creators, so they are read-only here\. Title: Invented Notebook/)).toBeTruthy();
+    expect(screen.getByText(/This source is linked to Zotero \(key ZK1\)\. Zotero gives its date and creators, so they are read-only here\./)).toBeTruthy();
   });
 
   it("lists its creators as read-only lines, with no form for them", () => {

@@ -48,14 +48,14 @@ describe("buildSourceEdits", () => {
     expect(built.edits).toEqual([{ op: "update", type: "Source", id: 9, rev: 4, fields: { rightsHolder: "The estate", title: "Notebook, second copy", dateYear: 1979 } }]);
   });
 
-  it("never sends the title, the date or the creators of a source linked to Zotero", () => {
+  it("sends the title of a source linked to Zotero, but never its date or creators", () => {
     const built = build(true, (d) => {
       d.fields.title = "Changed";
       d.date.year = "1999";
       d.creators[0].removed = true;
       d.fields.creditLine = "Courtesy of the estate";
     });
-    expect(built.edits).toEqual([{ op: "update", type: "Source", id: 9, rev: 4, fields: { creditLine: "Courtesy of the estate" } }]);
+    expect(built.edits).toEqual([{ op: "update", type: "Source", id: 9, rev: 4, fields: { creditLine: "Courtesy of the estate", title: "Changed" } }]);
   });
 
   it("sends the extracted text for a linked source too, as it is typed, and refuses a text that is too long", () => {

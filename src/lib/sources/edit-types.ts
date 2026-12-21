@@ -11,7 +11,7 @@ export interface SourceFields extends PanelFields, SlugFields {
   key: string;
   /** The ID of the source kind as text; empty for no kind. */
   sourceKindId: string;
-  /** Zotero gives the title of a linked source. Not saved for a linked source. */
+  /** The site's own title, a linked source's too (item 205). */
   title: string;
   /** The five rights fields (item 53). Empty saves as "not set". */
   licenseCode: string;
@@ -59,7 +59,7 @@ export interface SourceEditData extends PanelData, FrameData {
   rev: number;
   /** The title, for the page heading. */
   name: string;
-  /** True when the source has a Zotero key: its title, date and creators come from Zotero and are read-only. */
+  /** True when the source has a Zotero key: its date and creators come from Zotero and are read-only; its title is the site's own. */
   linked: boolean;
   zoteroKey: string;
   draft: SourceDraft;

@@ -35,16 +35,14 @@ function Basics({ draft, update, data }: Props) {
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
         <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
+        <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
         {data.linked ? (
           <p>
             <span className="mr-2 inline-flex items-center rounded-pill border border-line bg-surface px-3 py-0.5 text-small font-medium">Zotero</span>
-            This source is linked to Zotero (key {data.zoteroKey}). Zotero gives its title, date and creators, so they are read-only here. Title: {fields.title}
+            This source is linked to Zotero (key {data.zoteroKey}). Zotero gives its date and creators, so they are read-only here. The title is the site&apos;s own: a change in Zotero does not change it.
           </p>
         ) : (
-          <>
-            <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
-            <DateFields date={draft.date} onChange={(date) => update((d) => ({ ...d, date }))} tag=" of the source" />
-          </>
+          <DateFields date={draft.date} onChange={(date) => update((d) => ({ ...d, date }))} tag=" of the source" />
         )}
       </div>
     </Section>

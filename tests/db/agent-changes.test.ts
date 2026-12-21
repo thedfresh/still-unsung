@@ -141,14 +141,20 @@ describe("read and search", () => {
 
 describe("sources without a Zotero link (item 108)", () => {
 
-  it("refuses to change the title of a linked source", async () => {
+  it("refuses to change the date of a linked source, and takes a new title (item 205)", async () => {
     const linked = await db.source.findUniqueOrThrow({ where: { id: sourceId } });
     await expect(
       previewChanges(agentId, {
         evidence: evidence(),
-        edits: [{ op: "update", type: "Source", id: linked.id, rev: linked.rev, fields: { title: "New title" } }],
+        edits: [{ op: "update", type: "Source", id: linked.id, rev: linked.rev, fields: { dateYear: 1999 } }],
       }),
     ).rejects.toMatchObject({ code: "invalid_input" });
+    // The site owns the title, a linked source's too.
+    const titled = await previewChanges(agentId, {
+      evidence: evidence(),
+      edits: [{ op: "update", type: "Source", id: linked.id, rev: linked.rev, fields: { title: "New title" } }],
+    });
+    expect(titled.token).toMatch(/^suprev_/);
     // Other fields of a linked source stay editable.
     const preview = await previewChanges(agentId, {
       evidence: evidence(),
