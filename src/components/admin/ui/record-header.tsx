@@ -98,9 +98,9 @@ interface Props {
 }
 
 /**
- * The one header of every record page (HSA-516): a work, a person, a band, a place, a source, a
- * show and a work's lyric page. "Back to <list>" and the kind; the name, with the band's stripe
- * where a band is involved; the record's own controls; the previous and next links through the
+ * The header of a "New ..." form (`NewRecordFrame`). A stored record's page has its header in the
+ * record shell (`record-shell.tsx`), which shares the ⋯ menu's items (`recordMenuItems`). It can
+ * hold "Back to <list>" and the kind; the name, with the band's stripe where a band is involved; the record's own controls; the previous and next links through the
  * index results; and the one ⋯ menu. It draws in the page, not in the frame's header line, so its
  * links are there as soon as the page is (HSA-496).
  */
