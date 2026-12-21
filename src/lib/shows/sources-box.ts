@@ -18,11 +18,14 @@
  *   the setlist's source, with no citation (item 200 d).
  * - A source whose kind is "review" is listed on the Review line, and only there.
  * - A blog post names the blog and its author, and links to the post: "Lost Live Dead (Corry Arnold)".
+ *   It is a source of a blog kind, or one with an address on a blog host. The blog's name comes from
+ *   Zotero, or from the brackets that end the source's title.
  * - A citation with no aspect covers the whole show. Other aspects (the lineup, the bill, the
  *   status) are not in the box.
  * - A private source gives no credit, with one exception: a citation whose place is a GDSets page
- *   gives "Poster on GDSets", from the source's kind only. The GDSets page shows once a line: a
- *   public citation of the GDSets source itself is left out on a line that has one.
+ *   gives "Poster on GDSets", from the source's kind only. Each image counts for the facts it is
+ *   cited for, so a ticket that gives only the date is extra evidence beside a poster that gives
+ *   both. The GDSets page shows once a line: a public citation of the GDSets source itself is left out on a line that has one.
  */
 import { publicHref } from "@/lib/record-links";
 import { contributorCredit, recordingTypeName } from "@/lib/data/wording";
@@ -109,64 +112,77 @@ function secureUrl(text: string | null): string | null {
   return text && /^https:\/\/\S+$/i.test(text.trim()) ? text.trim() : null;
 }
 
-/** True when the address is a GDSets page. */
+/** True when the text is the address of a GDSets page and nothing else: a private place with words after it gives nothing. */
 export function isGdsetsPage(url: string | null): boolean {
   const lower = url?.toLowerCase() ?? "";
-  return GDSETS_PAGE_PREFIXES.some((prefix) => lower.startsWith(prefix));
+  return !/\s/.test(lower) && GDSETS_PAGE_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const isBlog = (kind: string | null) => kind !== null && /blog/i.test(kind);
+/** The hosts of blogs: a post there is a blog post, though its source's kind says only "website". */
+const BLOG_HOST = /^https:\/\/[^/]+\.(?:blogspot|wordpress)\.com(?:\/|$)/i;
+const isBlog = (row: CreditRow) => /blog/i.test(row.sourceKind ?? "") || BLOG_HOST.test(secureUrl(row.sourceUrl) ?? "");
+/** The site's name that a source's title ends with, in brackets: "A Post About The Show (Test Blog)". */
+const nameAfterTitle = (title: string) => /\(([^()]+)\)\s*$/.exec(title)?.[1].trim() ?? null;
 const isReview = (kind: string | null) => kind !== null && kind.trim().toLowerCase() === "review";
 
 /** "Poster", "Poster and ticket", "Poster, ticket and pass". */
 function kindsWords(kinds: string[]): string {
-  const names = [...new Set(kinds.map((kind) => kind.trim().toLowerCase() || "image"))];
+  const names = [...new Set(kinds.map((kind) => kind.trim().toLowerCase() || "image"))].sort();
   const list = names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return capital(list);
 }
 
 /** What one citation credits before the person: a public source, a GDSets page, a public recording, or nothing. */
-type Evidence =
-  | { kind: "source"; key: string; parts: CreditPart[]; review: boolean; gdsetsSite: boolean }
-  | { kind: "gdsets"; key: string; page: string; sourceKind: string; review: boolean }
-  | { kind: "recording"; key: string; parts: CreditPart[] };
+type Evidence = { key: string; creditKey: string } & (
+  | { kind: "source"; parts: CreditPart[]; review: boolean; gdsetsSite: boolean }
+  | { kind: "gdsets"; page: string; sourceKind: string; review: boolean }
+  | { kind: "recording"; parts: CreditPart[] }
+);
+
+const isReviewUnit = (evidence: Evidence | null) => evidence !== null && evidence.kind !== "recording" && evidence.review;
 
 function evidenceOf(row: CreditRow): Evidence | null {
   if (row.sourceId !== null && row.sourcePublic) {
     const href = secureUrl(row.place) ?? secureUrl(row.sourceUrl);
     const title = row.sourceTitle ?? "";
-    const parts: CreditPart[] = [{ text: isBlog(row.sourceKind) ? (row.siteName ?? title) : title, href }];
+    const blog = isBlog(row);
+    const parts: CreditPart[] = [{ text: blog ? (row.siteName ?? nameAfterTitle(title) ?? title) : title, href }];
     // A blog post names its author: "Lost Live Dead (Corry Arnold)".
-    if (isBlog(row.sourceKind) && row.authorName) {
+    if (blog && row.authorName) {
       parts.push({ text: " (", href: null }, { text: row.authorName, href: publicHref("Person", row.authorSlug) }, { text: ")", href: null });
     }
-    return { kind: "source", key: `source:${row.sourceId}`, parts, review: isReview(row.sourceKind), gdsetsSite: isGdsetsPage(href) };
+    const key = `source:${row.sourceId}`;
+    return { kind: "source", key, creditKey: key, parts, review: isReview(row.sourceKind), gdsetsSite: isGdsetsPage(href) };
   }
   if (row.sourceId !== null && isGdsetsPage(row.place)) {
     // A private image: only its kind, the fact and the GDSets page (item 200 f).
-    return { kind: "gdsets", key: `gdsets:${row.place}`, page: row.place!, sourceKind: row.sourceKind ?? "", review: isReview(row.sourceKind) };
+    return { kind: "gdsets", key: `source:${row.sourceId}`, creditKey: `gdsets:${row.place}`, page: row.place!, sourceKind: row.sourceKind ?? "", review: isReview(row.sourceKind) };
   }
   if (row.recordingId !== null && row.recordingPublic) {
     const name = row.recordingType ? recordingTypeName(row.recordingType) : "recording";
-    return { kind: "recording", key: `recording:${row.recordingId}`, parts: [{ text: capital(name), href: null }] };
+    const key = `recording:${row.recordingId}`;
+    return { kind: "recording", key, creditKey: key, parts: [{ text: capital(name), href: null }] };
   }
   return null;
 }
 
-/** One credit: the citations that name the same evidence and the same person, with the facts they cover together. */
+/** A person on a source's citation, or alone: their name, and the facts they gave. */
+interface Teller {
+  part: CreditPart;
+  facts: Set<Fact>;
+}
+
+/** One source (or one person alone) with all the facts it covers, whoever sent each citation of it. */
 interface Unit {
-  key: string;
+  /** The credit it gives: images on one GDSets page share one ("Poster and ticket on GDSets"). */
+  creditKey: string;
   facts: Set<Fact>;
   /** One of its citations has no aspect: the source gave the whole show. */
   wholeShow: boolean;
-  review: boolean;
-  gdsetsImage: boolean;
-  gdsetsSite: boolean;
-  person: CreditPart | null;
-  /** The GDSets page and its kinds, for "Poster and ticket on GDSets". */
-  gdsets: { page: string; kinds: string[] } | null;
-  evidenceParts: CreditPart[] | null;
+  /** Null for a person alone. */
+  evidence: Evidence | null;
+  people: Map<number, Teller>;
 }
 
 function unitsOf(rows: CreditRow[]): Unit[] {
@@ -174,54 +190,54 @@ function unitsOf(rows: CreditRow[]): Unit[] {
   for (const row of rows) {
     const facts = factsOf(row.aspect);
     const evidence = evidenceOf(row);
-    const review = evidence !== null && evidence.kind !== "recording" && evidence.review;
-    if (facts.length === 0 && !review) continue;
-    const person = row.contributorName ? { text: row.contributorName, href: publicHref("Person", row.contributorSlug) } : null;
+    if (facts.length === 0 && !isReviewUnit(evidence)) continue;
+    const named = row.contributorId !== null && row.contributorName !== null;
     // A citation whose evidence is private and whose person is not public says nothing on the page.
-    if (!evidence && !person) continue;
-    const key = `${evidence?.key ?? "none"}|${person ? row.contributorId : ""}`;
-    const unit = units.get(key) ?? {
-      key,
-      facts: new Set<Fact>(),
-      wholeShow: false,
-      review,
-      gdsetsImage: evidence?.kind === "gdsets",
-      gdsetsSite: evidence?.kind === "source" && evidence.gdsetsSite,
-      person,
-      gdsets: evidence?.kind === "gdsets" ? { page: evidence.page, kinds: [] } : null,
-      evidenceParts: evidence && evidence.kind !== "gdsets" ? evidence.parts : null,
-    };
+    if (!evidence && !named) continue;
+    const key = evidence?.key ?? `person:${row.contributorId}`;
+    const unit: Unit = units.get(key) ?? { creditKey: evidence?.creditKey ?? key, facts: new Set(), wholeShow: false, evidence, people: new Map() };
     for (const fact of facts) unit.facts.add(fact);
     if (row.aspect === null) unit.wholeShow = true;
-    if (evidence?.kind === "gdsets") unit.gdsets!.kinds.push(evidence.sourceKind);
+    if (named) {
+      const teller: Teller = unit.people.get(row.contributorId!) ?? { part: { text: row.contributorName!, href: publicHref("Person", row.contributorSlug) }, facts: new Set() };
+      for (const fact of facts) teller.facts.add(fact);
+      unit.people.set(row.contributorId!, teller);
+    }
     units.set(key, unit);
   }
   return [...units.values()];
 }
 
-function creditOf(unit: Unit): SourceCredit {
-  const evidence = unit.gdsets ? [{ text: `${kindsWords(unit.gdsets.kinds)} on GDSets`, href: unit.gdsets.page }] : unit.evidenceParts;
-  if (!evidence) return { key: unit.key, parts: [{ text: contributorCredit(""), href: null }, unit.person!] };
-  return { key: unit.key, parts: unit.person ? [...evidence, { text: ", via ", href: null }, unit.person] : evidence };
+/** "Jane Doe", "Jane Doe and Sam Fixer". */
+function peopleParts(people: CreditPart[]): CreditPart[] {
+  return people.flatMap((part, i) => (i === 0 ? [part] : [{ text: i === people.length - 1 ? " and " : ", ", href: null }, part]));
 }
 
-/** A person's credit alone ("From Jane Doe"), for a line where their source's own credit is left out. */
-function personOnly(unit: Unit): SourceCredit {
-  return { key: `none|${unit.key}`, parts: [{ text: contributorCredit(""), href: null }, unit.person!] };
+/** The people of the units who gave one of the facts, once each. With no facts given: all of them. */
+function peopleOf(units: Unit[], facts: readonly Fact[] | null): CreditPart[] {
+  const named = new Map<number, CreditPart>();
+  for (const unit of units) for (const [id, one] of unit.people) if (!facts || facts.some((fact) => one.facts.has(fact))) named.set(id, one.part);
+  return [...named.values()];
 }
 
 /**
- * The credits of one line. The GDSets page shows once: a public citation of the GDSets site is
- * left out where an image on GDSets is listed; its person, if any, keeps a credit of their own.
+ * The credits of one line, which is about `facts` (null: the Review line). The images of one GDSets
+ * page are one credit. The GDSets page shows once: a public citation of the GDSets site is left out
+ * where an image on GDSets is listed; its person, if any, keeps a credit of their own.
  */
-function lineCredits(units: Unit[]): SourceCredit[] {
-  const image = units.some((unit) => unit.gdsetsImage);
-  const out = new Map<string, SourceCredit>();
-  for (const unit of units) {
-    const credit = image && unit.gdsetsSite ? (unit.person ? personOnly(unit) : null) : creditOf(unit);
-    if (credit) out.set(credit.key, credit);
-  }
-  return [...out.values()];
+function lineCredits(units: Unit[], facts: readonly Fact[] | null): SourceCredit[] {
+  const image = units.some((unit) => unit.evidence?.kind === "gdsets");
+  const groups = new Map<string, Unit[]>();
+  for (const unit of units) groups.set(unit.creditKey, [...(groups.get(unit.creditKey) ?? []), unit]);
+  return [...groups].flatMap(([key, group]): SourceCredit[] => {
+    const people = peopleParts(peopleOf(group, facts));
+    const evidence = group[0].evidence;
+    const alone = evidence === null || (image && evidence.kind === "source" && evidence.gdsetsSite);
+    if (alone) return people.length > 0 ? [{ key, parts: [{ text: contributorCredit(""), href: null }, ...people] }] : [];
+    const kinds = group.flatMap((unit) => (unit.evidence?.kind === "gdsets" ? [unit.evidence.sourceKind] : []));
+    const parts = evidence.kind === "gdsets" ? [{ text: `${kindsWords(kinds)} on GDSets`, href: evidence.page }] : evidence.parts;
+    return [{ key, parts: people.length > 0 ? [...parts, { text: ", via ", href: null }, ...people] : parts }];
+  });
 }
 
 /** The credits of the show's circulating recordings: "Audience recording", once each. */
@@ -236,8 +252,8 @@ function recordingCredits(types: (string | null)[]): SourceCredit[] {
  */
 export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): SourcesBoxLine[] {
   const units = unitsOf(rows);
-  const reviews = units.filter((unit) => unit.review);
-  const facts = units.filter((unit) => !unit.review);
+  const reviews = units.filter((unit) => isReviewUnit(unit.evidence));
+  const facts = units.filter((unit) => !isReviewUnit(unit.evidence));
   const covering = (fact: Fact) => facts.filter((unit) => unit.facts.has(fact));
   const lines: SourcesBoxLine[] = [];
   const add = (label: SourcesBoxLabel, credits: SourceCredit[]) => {
@@ -248,23 +264,22 @@ export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): Source
   if (full.length > 0) {
     // Extra evidence for a part of the line is not listed; a person who gave a part is.
     const timeLine = show.hasTime && !full.some((unit) => unit.facts.has("time"));
-    const gave = (unit: Unit) => unit.facts.has("date") || unit.facts.has("venue") || (!timeLine && unit.facts.has("time"));
-    add("Show", lineCredits(facts.filter((unit) => full.includes(unit) || (unit.person !== null && gave(unit)))));
-    if (timeLine) add("Time", lineCredits(covering("time")));
+    const about: Fact[] = timeLine || !show.hasTime ? ["date", "venue"] : ["date", "venue", "time"];
+    add("Show", lineCredits(facts.filter((unit) => full.includes(unit) || peopleOf([unit], about).length > 0), about));
+    if (timeLine) add("Time", lineCredits(covering("time"), ["time"]));
   } else {
-    add("Date", lineCredits(covering("date")));
-    add("Venue", lineCredits(covering("venue")));
-    if (show.hasTime) add("Time", lineCredits(covering("time")));
+    add("Date", lineCredits(covering("date"), ["date"]));
+    add("Venue", lineCredits(covering("venue"), ["venue"]));
+    if (show.hasTime) add("Time", lineCredits(covering("time"), ["time"]));
   }
 
   if (show.hasSetlist) {
     const cited = covering("setlist");
     // A listed recording is the setlist's source with no citation; a citation names the source when the setlist came from elsewhere (item 200 d).
-    const fromElsewhere = cited.some((unit) => unit.evidenceParts !== null || unit.gdsets !== null);
-    const recordings = fromElsewhere ? [] : recordingCredits(show.circulating);
-    add("Setlist", [...recordings, ...lineCredits(cited)]);
+    const recordings = cited.some((unit) => unit.evidence !== null) ? [] : recordingCredits(show.circulating);
+    add("Setlist", [...recordings, ...lineCredits(cited, ["setlist"])]);
   }
-  add("Review", lineCredits(reviews));
+  add("Review", lineCredits(reviews, null));
 
   return oneSourceForAll(lines, facts) ?? lines;
 }
@@ -276,7 +291,7 @@ export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): Source
 function oneSourceForAll(lines: SourcesBoxLine[], units: Unit[]): SourcesBoxLine[] | null {
   const keys = new Set(lines.flatMap((line) => line.credits.map((credit) => credit.key)));
   if (keys.size !== 1) return null;
-  const unit = units.find((one) => keys.has(one.key));
+  const unit = units.find((one) => keys.has(one.creditKey));
   return unit?.wholeShow ? [{ label: null, credits: lines[0].credits }] : null;
 }
 

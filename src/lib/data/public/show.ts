@@ -88,10 +88,10 @@ function statusWordsOf(show: PublicShowRow): string | null {
 
 /**
  * Everything the public show page needs, by slug. Null when no public show has the slug. It
- * runs a fixed number of queries (fifteen at most, two of them for the place line), whatever the number of sets and segments.
+ * runs a fixed number of queries (sixteen at most, two of them for the place line and two only when a source names a person), whatever the number of sets and segments.
  * Private records never leave this function: it selects public fields of public records only.
  * Of the citations it reads only the show record's own, for the Sources box (HSA-634). The
- * citations of the show's parts and "Written about" are read by the views that show them
+ * citations of the show's parts, "Written about" and "Mentioned in" are read by the views that show them
  * (`getPublicShowEvidence`).
  */
 async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicShow | null> {
@@ -103,13 +103,12 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   const details = await loadPublicSegments(db, setIds);
   const publicIds = details.map((row) => row.id);
   const recordingIds = show.recordings.map((rec) => rec.id);
-  const [noteRows, linkRows, lineupRows, creditRows, mentionRows, counted, chain, uncounted, satOut] = await Promise.all([
+  const [noteRows, linkRows, lineupRows, creditRows, counted, chain, uncounted, satOut] = await Promise.all([
     loadPublicNotes(db, [show.id, ...setIds, ...publicIds]),
     loadRecordingLinks(db, recordingIds),
     // The band's members, the show's, its sets' and its segments' entries. A set with its own band takes that band's members.
     loadLineup(db, { bandIds: lineupBandIds(show, sets), showIds: [show.id], setIds, segmentIds: publicIds }),
     loadShowCredits(db, show.id),
-    loadMentions(db, show.id),
     countedIn(db, [show.id]),
     isShown(show.place) ? placeChain(db, show.placeId) : Promise.resolve([]),
     uncountedShowFacts(db, [show.id]),
@@ -161,7 +160,6 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
       circulating: show.recordings.filter((rec) => rec.inCirculation).map((rec) => rec.recordingType?.name ?? null),
     }),
     citedIds,
-    mentionedIn: buildMentions(mentionRows),
     pageText: show.entity.pageText,
     updatedAt: show.updatedAt,
   };
@@ -171,12 +169,13 @@ const showOnce = cache(readPublicShow);
 
 /**
  * What only the Verbose and Sources views show: the kinds of evidence behind the show and its
- * public parts (the sources line), and the public sources written about the show. Two queries;
+ * public parts (the sources line), the public sources written about the show, and the page texts
+ * that link to it. The last two are one card, `WrittenAbout`. Three queries;
  * the Complete view never runs them (HSA-634).
  */
 export async function getPublicShowEvidence(show: Pick<PublicShow, "id" | "citedIds">, db: PrismaClient = getPrisma()): Promise<PublicShowEvidence> {
-  const [citationRows, aboutRows] = await Promise.all([loadCitationKinds(db, show.citedIds), loadWrittenAbout(db, show.id)]);
-  return { citations: buildCitationKinds(citationRows), writtenAbout: buildWrittenAbout(aboutRows) };
+  const [citationRows, aboutRows, mentionRows] = await Promise.all([loadCitationKinds(db, show.citedIds), loadWrittenAbout(db, show.id), loadMentions(db, show.id)]);
+  return { citations: buildCitationKinds(citationRows), writtenAbout: buildWrittenAbout(aboutRows), mentionedIn: buildMentions(mentionRows) };
 }
 
 /** The show page's data, read once per request: `generateMetadata` and the page share the one read (HSA-301). */

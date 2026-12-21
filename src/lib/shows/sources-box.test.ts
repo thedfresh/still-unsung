@@ -92,6 +92,15 @@ describe("buildSourcesBox", () => {
     expect(text(buildSourcesBox([cite(3, "Test Magazine", null, { contributorId: 7 })], { ...SHOW, hasSetlist: false }))).toEqual(["Test Magazine"]);
   });
 
+  it("a person on one citation of a source does not split the source: they are named on the line of their fact", () => {
+    const jane = { contributorId: 5, contributorName: "Jane Teller" };
+    const rows = [cite(1, "Test Poster", "SHOW_DATE", jane), cite(1, "Test Poster", "SHOW_PLACE"), cite(1, "Test Poster", "SHOW_SETLIST")];
+    expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Show: Test Poster, via Jane Teller", "Setlist: Test Poster"]);
+    // A second source that gives only the date is listed for the person who sent it.
+    const pass = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), cite(2, "Test Pass", "SHOW_DATE", jane)];
+    expect(text(buildSourcesBox(pass, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Test Poster · Test Pass, via Jane Teller"]);
+  });
+
   it("lists a review on the Review line", () => {
     const rows = [cite(1, "Test Base", null), cite(4, "Test Examiner", "SHOW_STATUS", { sourceKind: "review" })];
     expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Show: Test Base", "Setlist: Test Base", "Review: Test Examiner"]);
@@ -103,6 +112,16 @@ describe("buildSourcesBox", () => {
     const lines = buildSourcesBox(rows, { ...SHOW, hasSetlist: false });
     expect(text(lines)).toEqual(["Test Blog (Corey Writer)"]);
     expect(lines[0].credits[0].parts[0]).toEqual({ text: "Test Blog", href: post });
+  });
+
+  it("knows a blog post by its address when its kind is only a website, and takes the blog's name from the end of the title", () => {
+    const post = "https://testblog.blogspot.com/2020/01/a-post.html";
+    const website = { sourceKind: "website", authorName: "Corey Writer", sourceUrl: post };
+    const lines = buildSourcesBox([cite(8, "A Post (Part One) (Test Blog)", null, website)], { ...SHOW, hasSetlist: false });
+    expect(text(lines)).toEqual(["Test Blog (Corey Writer)"]);
+    expect(lines[0].credits[0].parts[0].href).toBe(post);
+    // Another website keeps its title, whatever ends it.
+    expect(text(buildSourcesBox([cite(9, "Test Base (testbase.example)", null, { ...website, sourceUrl: "https://testbase.example/" })], { ...SHOW, hasSetlist: false }))).toEqual(["Test Base (testbase.example)"]);
   });
 
   it("a circulating recording is the setlist's source with no citation; a setlist citation names the source when it came from elsewhere", () => {
@@ -127,9 +146,22 @@ describe("buildSourcesBox", () => {
       // A private source on another site gives nothing.
       base({ sourceId: 22, sourceKind: "poster", place: "https://example.org/x", aspect: "SHOW_DATE" }),
     ];
+    // The ticket gives only the date, which the poster gives too: it is extra evidence, not listed.
     const lines = buildSourcesBox(rows, { ...SHOW, hasSetlist: false });
-    expect(text(lines)).toEqual(["Show: Poster and ticket on GDSets"]);
+    expect(text(lines)).toEqual(["Show: Poster on GDSets"]);
     expect(lines[0].credits[0].parts[0].href).toBe(page);
+    // Images that give the same facts share one credit, as they share the page.
+    const both = [image("ticket", "SHOW_DATE"), image("ticket", "SHOW_PLACE"), image("poster", "SHOW_DATE"), image("poster", "SHOW_PLACE")];
+    expect(text(buildSourcesBox(both, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster and ticket on GDSets"]);
+    // One image for each fact: none covers both, so the line splits.
+    const each = [image("ticket", "SHOW_DATE"), image("poster", "SHOW_PLACE")];
+    expect(text(buildSourcesBox(each, { ...SHOW, hasSetlist: false }))).toEqual(["Date: Ticket on GDSets", "Venue: Poster on GDSets"]);
+  });
+
+  it("gives no credit for a private place that is not a GDSets address and nothing else", () => {
+    for (const place of ["https://www.gdsets.com/a.htm and a private remark", "http://www.gdsets.com/a.htm", "https://www.gdsets.com.example.org/a", "https://gdsets.com@example.org/a", "GDSets, page 4"]) {
+      expect(buildSourcesBox([base({ sourceId: 20, sourceKind: "poster", place })], { ...SHOW, hasSetlist: false }), place).toEqual([]);
+    }
   });
 
   it("gives the JSON-LD the words of each credit once", () => {

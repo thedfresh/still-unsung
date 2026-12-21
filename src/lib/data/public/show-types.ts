@@ -170,10 +170,11 @@ export interface PublicCitationKind {
   contributor: string | null;
 }
 
-/** What only the Verbose and Sources views read: the kinds of evidence and "Written about" (HSA-634). */
+/** What only the Verbose and Sources views read: the kinds of evidence, "Written about" and "Mentioned in" (HSA-634). */
 export interface PublicShowEvidence {
   citations: PublicCitationKind[];
   writtenAbout: PublicWrittenAbout[];
+  mentionedIn: PublicMention[];
 }
 
 /** A public source that points at the show ("main subject", "mentions"). */
@@ -232,7 +233,6 @@ export interface PublicShow {
   sourcesBox: SourcesBoxLine[];
   /** The show and its public parts whose citations the Verbose view's sources line reads (`getPublicShowEvidence`). */
   citedIds: number[];
-  mentionedIn: PublicMention[];
   /** The show's page text (Markdown with wikilinks), or null (item 144). */
   pageText: string | null;
   /** The latest change to the show's own row. */

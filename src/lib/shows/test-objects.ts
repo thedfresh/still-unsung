@@ -251,7 +251,6 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     recordings: [],
     sourcesBox: [],
     citedIds: [],
-    mentionedIn: [],
     pageText: null,
     updatedAt: new Date("2026-11-27T10:00:00Z"),
     ...over,

@@ -202,7 +202,7 @@ export function BelowTable({
           <Recordings recordings={show.recordings} sources={recordingSources} card />
         </div>
       )}
-      <WrittenAbout writtenAbout={evidence.writtenAbout} mentionedIn={show.mentionedIn} />
+      <WrittenAbout writtenAbout={evidence.writtenAbout} mentionedIn={evidence.mentionedIn} />
       <div className="flex flex-col gap-4">
         {withSourcesLink && <SourcesLine labels={sourcesLine(evidence.citations)} slug={show.slug} />}
       </div>

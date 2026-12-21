@@ -1,6 +1,7 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
 import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startPlainServers, type PlainServers } from "../support/plain-servers";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording/show-page";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
@@ -51,6 +52,50 @@ describe("the plain server draws the show page as Next.js does", () => {
     expect(nextHead.lines).toContain(`canonical=${servers.next.origin}/shows/${fixture.slug}`);
     expect(nextHead.jsonLd.length).toBeGreaterThanOrEqual(2);
     expect(headFacts(pageDocument(fromPlain))).toEqual(nextHead);
+  }, 60_000);
+});
+
+describe("each view reads only its own source data (HSA-634)", () => {
+  /** Every query the plain server runs for one page: this process runs it, on the one database driver. */
+  async function queriesOf(view: string): Promise<{ text: string; values: unknown[] }[]> {
+    const spy = vi.spyOn(Client.prototype, "query");
+    try {
+      await html(servers.plainOrigin, `/shows/${fixture.slug}${view}`);
+      return spy.mock.calls.map((call) => {
+        const [first, second] = call as unknown as [string | { text: string; values?: unknown[] }, unknown[] | undefined];
+        return typeof first === "string" ? { text: first, values: second ?? [] } : { text: first.text, values: first.values ?? second ?? [] };
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  }
+  /** The reads of a table about the show record itself ("Written about", "Mentioned in"). The works a song quotes are read by segment. */
+  const readsOf = (queries: { text: string; values: unknown[] }[], table: string) =>
+    queries.filter(({ text, values }) => new RegExp(`^\\s*SELECT [^]*? FROM "public"\\."${table}" AS "t0"`).test(text) && values.flat().includes(fixture.showId));
+
+  it("the Complete view reads the citations of the show record alone, and no Written about or Mentioned in", async () => {
+    const parts = await db.$queryRaw<{ id: number }[]>`
+      SELECT id FROM sets WHERE "showId" = ${fixture.showId}
+      UNION SELECT g.id FROM segments g JOIN sets s ON s.id = g."setId" WHERE s."showId" = ${fixture.showId}
+      UNION SELECT id FROM recordings WHERE "showId" = ${fixture.showId}
+      UNION SELECT id FROM bill_entries WHERE "showId" = ${fixture.showId}
+      UNION SELECT id FROM lineup_entries WHERE "showId" = ${fixture.showId}`;
+    expect(parts.length).toBeGreaterThan(4);
+    const complete = await queriesOf("");
+    const citations = complete.filter(({ text }) => text.includes('"citations"'));
+    expect(citations.map(({ text }) => text)).toHaveLength(1);
+    const values = citations[0].values.flat();
+    expect(values).toContain(fixture.showId);
+    expect(parts.filter(({ id }) => values.includes(id))).toEqual([]);
+    expect(readsOf(complete, "references")).toEqual([]);
+    expect(readsOf(complete, "backlinks")).toEqual([]);
+
+    // The Verbose view does read them: the test sees such a read when there is one.
+    const verbose = await queriesOf("?view=verbose");
+    const wide = verbose.filter(({ text }) => text.includes('"citations"')).flatMap(({ values: list }) => list.flat());
+    expect(parts.some(({ id }) => wide.includes(id))).toBe(true);
+    expect(readsOf(verbose, "references").length).toBeGreaterThan(0);
+    expect(readsOf(verbose, "backlinks").length).toBeGreaterThan(0);
   }, 60_000);
 });
 

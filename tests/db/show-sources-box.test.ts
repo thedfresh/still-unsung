@@ -68,6 +68,8 @@ describe("the Sources box read", () => {
     counter.reset();
     const rows = await loadShowCredits(counter.client, fixture.showId);
     const sql = counter.queries().join("\n");
+    // The branch of the private sources joins a source only for its kind: the public branch alone selects a title, an address or Zotero data.
+    for (const column of ["'title'", "'sourceUrl'", "'zoteroData'"]) expect(sql.split(column).length - 1, column).toBe(1);
     for (const column of ['"note"', '"excerpt"', '"extractedText"']) expect(sql, column).not.toContain(column);
     for (const value of [...Object.values(secret), "SECRET-OTHER"]) expect(JSON.stringify(rows), value).not.toContain(value);
 
@@ -93,7 +95,24 @@ describe("the Sources box read", () => {
     expect(parts.find((part) => part.text === "Corey Writer")?.href).toBeNull();
   });
 
-  it("reads only the show record's own citations, in one query, and not Written about", async () => {
+  it("reads the name of a public person only, and never a private one's", async () => {
+    await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
+    const list = await source("Test List", true, "tape list");
+    await cite(fixture.showId, list, "SHOW_DATE");
+    for (const [name, isPublic] of [["Jane Teller", true], ["SECRET-TELLER-q7", false]] as const) {
+      const person = await entity("PERSON", isPublic);
+      await row("people", ["id", "name", "key", "slug"], [person, name, `teller-${person}`, `teller-${person}`]);
+      await query(`INSERT INTO citations ("entityId", "contributorId", aspect, "updatedAt") VALUES ($1, $2, 'SHOW_DATE'::"CitationAspect", now())`, [fixture.showId, person]);
+    }
+    counter.reset();
+    const rows = await loadShowCredits(counter.client, fixture.showId);
+    expect(rows.map((one) => one.contributorName)).toEqual([null, "Jane Teller", null]);
+    // The citation query joins no person: the names come from the public people alone.
+    expect(counter.queries().filter((sql) => sql.includes('"citations"')).join("\n")).not.toContain('"people"');
+    expect(boxText((await getPublicShow(fixture.slug, db))!)[0]).toBe("Date: Test List · From Jane Teller");
+  });
+
+  it("reads only the show record's own citations, in one query, and not Written about or Mentioned in", async () => {
     // A public source cited on a segment: the box must not name it, and the read must not touch it.
     const segment = (await getPublicShow(fixture.slug, db))!.sets[0].segments[0].id;
     const songSource = await source("Test Song Source", true, "tape list");
@@ -110,10 +129,10 @@ describe("the Sources box read", () => {
     expect(JSON.stringify(show.sourcesBox)).not.toContain("Test Song Source");
     expect(show.sourcesBox.length).toBeGreaterThan(0);
 
-    // The Verbose and Sources views read the wider citations and Written about themselves.
+    // The Verbose and Sources views read the wider citations, Written about and Mentioned in themselves.
     counter.reset();
     const evidence = await getPublicShowEvidence(show, counter.client);
-    expect(counter.count()).toBe(2);
+    expect(counter.count()).toBe(3);
     expect(evidence.citations.map((one) => one.sourceTitle)).toContain("Test Song Source");
   });
 });

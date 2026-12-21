@@ -87,7 +87,7 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
     getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
-    // Only the Verbose and Sources views read the kinds of evidence of the show's parts and "Written about" (HSA-634).
+    // Only the Verbose and Sources views read the kinds of evidence of the show's parts, "Written about" and "Mentioned in" (HSA-634).
     complete ? null : getPublicShowEvidence(show),
     // Only the Complete view has a Stage talk section; it shows the public words of each talk.
     complete ? getPublicTalkWords(show.sets) : undefined,
