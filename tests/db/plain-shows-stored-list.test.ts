@@ -12,20 +12,27 @@ import type { CurrentUser } from "@/lib/roles";
 import { assetTable } from "@/public-server/assets";
 import { PAGES } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
+import { CARDS_SLOT } from "@/public-server/stored-list";
 import { seedActors } from "../support/actors";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 import { resetDatabase } from "../support/reset-database";
 
-// The plain server's stored /shows page (HSA-614) on invented shows: the page is drawn once and
-// sent again with no read of the cards; a save makes the next request draw it again; tracking keys
-// share the stored page; a signed-in visitor never gets or makes a stored page; and two requests
-// at once draw it once. Next.js is a stand-in: the shows page is the plain server's own.
+// The plain server's stored show list (HSA-614, HSA-632) on invented shows: one built card list
+// serves `/shows` and every date address. The first request builds it; later requests for any of
+// these addresses use it with no read of the cards; a save makes the next request build it again;
+// the page is the same with the store on and off; a signed-in visitor never gets or makes a stored
+// list; and two requests at once build it once. Next.js is a stand-in: these pages are the plain
+// server's own.
 
-// Count the reads of the cards: the one whole-archive read of the page.
+// Count the reads of the cards: the one whole-archive read of these pages.
 vi.mock("@/lib/data/public/show-list", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/data/public/show-list")>();
   return { ...real, listEveryShowCard: vi.fn(real.listEveryShowCard) };
 });
+
+const YEAR = 1978;
+/** The three addresses of the ticket: the list, a year and a range of years. */
+const ADDRESSES = ["/shows", `/shows/${YEAR}`, `/shows/${YEAR - 1}-${YEAR + 1}`];
 
 const db = getPrisma();
 const cardReads = () => vi.mocked(listEveryShowCard).mock.calls.length;
@@ -69,7 +76,7 @@ async function renameBeta(title: string): Promise<void> {
 
 beforeAll(async () => {
   await resetDatabase(db);
-  fixture = await seedShowList({ year: 1982 });
+  fixture = await seedShowList({ year: YEAR });
   ({ admin } = await seedActors());
   next = http.createServer((req, res) => {
     forwarded.push(req.url ?? "");
@@ -85,7 +92,7 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
-describe("the stored /shows page", () => {
+describe("the stored show list", () => {
   it("reads when the archive last changed from the applied saves", async () => {
     const before = await lastAppliedChange();
     await renameBeta(`Beta Renamed ${fixture.tag}`);
@@ -94,39 +101,61 @@ describe("the stored /shows page", () => {
     expect(after!.getTime()).toBeGreaterThan(before?.getTime() ?? 0);
   });
 
-  it("is drawn for every request when the store is off (the default)", async () => {
+  it("is read for every request when the store is off (the default)", async () => {
     const plain = await plainServer(false);
     try {
       const reads = cardReads();
-      await page(plain.origin, "/shows");
-      await page(plain.origin, "/shows");
-      expect(cardReads()).toBe(reads + 2);
+      for (const path of [...ADDRESSES, ...ADDRESSES]) await page(plain.origin, path);
+      expect(cardReads()).toBe(reads + 2 * ADDRESSES.length);
     } finally {
       await plain.stop();
     }
   });
 
-  it("is drawn once and sent again with no read of the cards, until a save changes a show's song", async () => {
+  it("is built once and used by /shows and every date address, until a save changes a show's song", async () => {
     const plain = await plainServer();
     try {
       const reads = cardReads();
       const first = await page(plain.origin, "/shows");
       expect(first).toContain(fixture.names.beta);
       expect(cardReads()).toBe(reads + 1);
+      for (const path of [...ADDRESSES, ...ADDRESSES]) expect(await page(plain.origin, path), path).toContain(fixture.names.beta);
       expect(await page(plain.origin, "/shows")).toBe(first);
       expect(cardReads()).toBe(reads + 1);
 
       const renamed = `Beta Changed ${fixture.tag}`;
       await renameBeta(renamed);
-      const after = await page(plain.origin, "/shows");
-      expect(after).toContain(renamed);
+      expect(await page(plain.origin, `/shows/${YEAR}`)).toContain(renamed);
+      expect(cardReads()).toBe(reads + 2);
+      for (const path of ADDRESSES) expect(await page(plain.origin, path), path).toContain(renamed);
       expect(cardReads()).toBe(reads + 2);
     } finally {
       await plain.stop();
     }
   });
 
-  it("sends the same stored page for addresses with utm_source or fbclid, with no redirect", async () => {
+  it("gives the same page with the store on and off, for each address, with and without filters", async () => {
+    const on = await plainServer();
+    const off = await plainServer(false);
+    try {
+      const reads = cardReads();
+      const paths = [...ADDRESSES, `/shows/${YEAR}-05`, "/shows?rec=1", `/shows?date=${YEAR - 1}--${YEAR + 1}`, `/shows/${YEAR}?setlist=1&band=ad-hoc`, "/shows?utm_source=newsletter"];
+      // The two servers differ only in their port, which the head's addresses name.
+      const drawn = async (origin: string, path: string) => (await page(origin, path)).replaceAll(origin, "http://site.test");
+      for (const path of paths) {
+        const stored = await drawn(on.origin, path);
+        expect(stored, path).not.toContain(CARDS_SLOT);
+        expect(stored, path).toContain(fixture.names.beta);
+        expect(stored, path).toBe(await drawn(off.origin, path));
+      }
+      expect(cardReads()).toBe(reads + 1 + paths.length);
+    } finally {
+      await on.stop();
+      await off.stop();
+    }
+  });
+
+  it("is used with tracking keys and filters, with no redirect", async () => {
     const plain = await plainServer();
     try {
       const sent = forwarded.length;
@@ -134,41 +163,41 @@ describe("the stored /shows page", () => {
       const reads = cardReads();
       expect(await page(plain.origin, "/shows?utm_source=newsletter&utm_medium=email")).toBe(first);
       expect(await page(plain.origin, "/shows?fbclid=invented123")).toBe(first);
-      // A filter address has its own page; a tracking key beside it changes nothing.
+      // A filter changes the filter row and the head, not the list.
       const filtered = await page(plain.origin, "/shows?rec=1&fbclid=invented123");
       expect(filtered).not.toBe(first);
       expect(await page(plain.origin, "/shows?rec=1")).toBe(filtered);
-      expect(cardReads()).toBe(reads + 1);
+      await page(plain.origin, `/shows/${YEAR}?setlist=1`);
+      expect(cardReads()).toBe(reads);
       expect(forwarded.length).toBe(sent);
     } finally {
       await plain.stop();
     }
   });
 
-  it("never sends a stored page to a signed-in visitor, and never stores the page drawn for one", async () => {
+  it("is never given to a signed-in visitor, and the list built for one is never stored", async () => {
     const plain = await plainServer();
     const session = { Cookie: "authjs.session-token=invented-token" };
     try {
       const reads = cardReads();
       await page(plain.origin, "/shows", session);
       expect(cardReads()).toBe(reads + 1);
-      // Nothing was stored: the first visitor who is not signed in draws the page.
-      await page(plain.origin, "/shows");
+      // Nothing was stored: the first visitor who is not signed in builds the list.
+      await page(plain.origin, `/shows/${YEAR}`);
       expect(cardReads()).toBe(reads + 2);
-      // A stored page exists now; the signed-in visitor still gets a page drawn for the request.
-      await page(plain.origin, "/shows", session);
+      // A stored list exists now; the signed-in visitor still gets a list read for the request.
+      await page(plain.origin, `/shows/${YEAR}`, session);
       expect(cardReads()).toBe(reads + 3);
     } finally {
       await plain.stop();
     }
   });
 
-  it("is drawn once for two requests at the same moment", async () => {
+  it("is built once for requests at the same moment", async () => {
     const plain = await plainServer();
     try {
       const reads = cardReads();
-      const [a, b] = await Promise.all([page(plain.origin, "/shows"), page(plain.origin, "/shows?utm_campaign=winter")]);
-      expect(b).toBe(a);
+      await Promise.all(ADDRESSES.map((path) => page(plain.origin, path)));
       expect(cardReads()).toBe(reads + 1);
     } finally {
       await plain.stop();

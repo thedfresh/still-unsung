@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import type { ReactNode } from "react";
 import { island } from "@/components/ui/island";
 import { FilteredCards } from "@/components/ui/show/filtered-cards";
 import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
@@ -77,25 +78,26 @@ const PillRow = island("filtered-cards", FilteredCards);
  * The plain server's list (HSA-608): the pill row over every listed show as the year page's full
  * card, in sections by year, each year's heading a link to its year's address. The pills hide cards
  * and empty years in the browser; the server draws the address's filter (its period too) as the
- * same style, so each address shows its shows with no script.
+ * same style, so each address shows its shows with no script. `cards` stands in for the cards: the
+ * plain server's slot for its stored cards (HSA-632, `src/public-server/stored-list.tsx`).
  */
-export function EveryShowCards({ list }: { list: EveryShowCard }) {
+export function EveryShowCards({ list, cards }: { list: EveryShowCard; cards?: ReactNode }) {
   const groups = timelineGroups(list.cards, "year").map((group) => ({ key: group.key, ids: group.cards.map((card) => card.id) }));
   return (
     <>
       <PillRow base={{ flags: packFlags(list.flags), span: list.span, groups }} />
-      <ShowTimeline cards={list.cards} by="year" />
+      {cards ?? <ShowTimeline cards={list.cards} by="year" />}
     </>
   );
 }
 
 /** The show list's page body, at `/shows` or at a date address (`period`). */
-export function ShowsBody({ list, period = null }: { list: EveryShowCard; period?: Period | null }) {
+export function ShowsBody({ list, period = null, cards }: { list: EveryShowCard; period?: Period | null; cards?: ReactNode }) {
   return (
     <>
       {period && <PeriodCrumbs period={period} />}
       <ShowsHeader />
-      <EveryShowCards list={list} />
+      <EveryShowCards list={list} cards={cards} />
     </>
   );
 }

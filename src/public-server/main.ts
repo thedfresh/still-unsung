@@ -29,7 +29,7 @@ setImageCopies(assets.images);
 const server = createPublicServer({ next: settings.next, assets, pages: PAGES, navItems: mainNavItems, health: checkHealth, storePages: settings.storePages });
 
 server.listen(settings.port, settings.host, () => {
-  console.log(`[public-server] Listening on http://${settings.host}:${settings.port}; every other request goes to ${settings.next.origin}; stored pages ${settings.storePages ? "on" : "off"}.`);
+  console.log(`[public-server] Listening on http://${settings.host}:${settings.port}; every other request goes to ${settings.next.origin}; stored show list ${settings.storePages ? "on" : "off"}.`);
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
