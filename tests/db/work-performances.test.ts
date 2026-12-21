@@ -132,7 +132,8 @@ describe("a song's Every performance list (HSA-535)", () => {
     const many = await counted();
     expect(many.rows).toBe(150);
     expect(many.queries).toBe(one.queries);
-  });
+    // Building 150 shows one at a time takes most of the time: about 7 s on a Mac, near 30 s on a busy CI runner.
+  }, 120_000);
 });
 
 describe("a change made in a song's panel (HSA-535)", () => {
