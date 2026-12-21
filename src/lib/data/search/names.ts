@@ -63,7 +63,7 @@ export interface NameQuery {
 type FoundRow = Omit<NameHit, "matched"> & { name: string; shared: boolean | null; traditional: boolean | null; workKind: string | null; credits: (TitleCredit & { isHunter: boolean })[] | null };
 
 /** The name rows of every kind asked for: `kind, id, label, slug, name, via`. Table names here are fixed words. */
-function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope, pagesOnly: boolean): Prisma.Sql[] {
+function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope): Prisma.Sql[] {
   // The first row of a UNION names the columns. It is empty, so every other row may leave them unnamed.
   const rows: Prisma.Sql[] = [
     Prisma.sql`SELECT NULL::text AS kind, NULL::int AS id, NULL::text AS label, NULL::text AS slug, NULL::text AS name, NULL::text AS via WHERE FALSE`,
@@ -80,8 +80,7 @@ function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope, 
     }
   }
   if (kinds.includes("person")) {
-    // A reader's search finds only a person with a page (HSA-633): a person who only taped or contributed is not found.
-    const visible = viewer === "public" && pagesOnly ? personPageSql("t.id") : visibleSql("person", "t.id", viewer);
+    const visible = visibleSql("person", "t.id", viewer);
     rows.push(Prisma.sql`SELECT 'person', t.id, t.name, t.slug, t.name, 'name' FROM people t WHERE ${visible}`);
     if (wider) rows.push(Prisma.sql`SELECT 'person', t.id, t.name, t.slug, o, 'other' FROM people t CROSS JOIN LATERAL unnest(t."otherNames") AS o WHERE ${visible}`);
   }
@@ -118,7 +117,7 @@ function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope, 
  * pass of shows, plays or counts. Text that folds to nothing matches no record.
  */
 export async function matchNames(db: PrismaClient, query: NameQuery): Promise<NameHit[]> {
-  const rows = nameRows(query.kinds, query.viewer, query.scope, query.pagesOnly === true);
+  const rows = nameRows(query.kinds, query.viewer, query.scope);
   if (rows.length === 1) return [];
   const text = foldName(query.text);
   // Text that folds to nothing ("?", "&", non-Latin letters) names no record.
@@ -135,8 +134,11 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
   const writing = Prisma.sql`(SELECT coalesce(json_agg(json_build_object('role', r.name, 'kind', c.kind, 'name', p.name, 'lastName', p."lastName", 'isHunter', p.key = ${HUNTER_KEY}) ORDER BY c.position, c.id), '[]'::json)
     FROM credits c JOIN credit_roles r ON r.id = c."roleId" JOIN people p ON p.id = c."personId"
     WHERE c."workId" = t.id AND c."passageId" IS NULL AND c."versionId" IS NULL AND ${visibleSql("credit", "c.id", query.viewer)} AND ${visibleSql("person", "p.id", query.viewer)})`;
-  // A public hit of a person with no page has no slug, so no reader's link leads to a page that does not exist (HSA-633).
-  const slug = query.viewer === "public" ? Prisma.sql`CASE WHEN t.kind = 'person' AND NOT ${personPageSql("t.id")} THEN NULL ELSE t.slug END` : Prisma.sql`t.slug`;
+  // A reader's search finds only a person with a page (HSA-633). The test runs on the people whose name matched, not on every person.
+  const pagesOnly = query.viewer === "public" && query.pagesOnly === true;
+  const withPage = pagesOnly ? Prisma.sql`WHERE d.kind <> 'person' OR ${personPageSql("d.id")}` : Prisma.empty;
+  // Without that filter, a public hit of a person with no page has no slug, so no reader's link leads to a page that does not exist.
+  const slug = query.viewer === "public" && !pagesOnly ? Prisma.sql`CASE WHEN t.kind = 'person' AND NOT ${personPageSql("t.id")} THEN NULL ELSE t.slug END` : Prisma.sql`t.slug`;
   const found = await db.$queryRaw<FoundRow[]>(Prisma.sql`
     SELECT t.kind, t.id, t.label, ${slug} AS slug, t.name, t.via, t.rank,
       CASE WHEN t.kind = 'work' THEN ${sharedTitle} END AS shared,
@@ -156,6 +158,7 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
         ) m
         ORDER BY m.kind, m.id, m.rank, (m.via = 'spelling')
       ) d
+      ${withPage}
       ORDER BY ${orderOf("d")}
       LIMIT ${query.limit}
     ) t
