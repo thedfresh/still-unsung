@@ -9,7 +9,7 @@ import { ShowNeighbours } from "@/components/ui/show/show-neighbours";
 import { SourcesView } from "@/components/ui/show/sources-view";
 import { VerboseView } from "@/components/ui/show/verbose-view";
 import { bandThemeClass } from "@/lib/band-theme";
-import { getAdjacentPublicShows, getMorePublicShows } from "@/lib/data/public/show";
+import { getAdjacentPublicShows, getMorePublicShows, getPublicShowEvidence } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicSegmentQuotes, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import type { PublicShow } from "@/lib/data/public/show-types";
@@ -24,7 +24,7 @@ import { buildShowSetlist } from "@/lib/shows/setlist";
 import { buildShowStats } from "@/lib/shows/show-stats";
 import { DEFAULT_SHOW_VIEW, showCrumbs, showViewHref, type ShowView } from "@/lib/shows/show-views";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
-import { sourceTitles } from "@/lib/shows/sources-line";
+import { sourcesBoxNames } from "@/lib/shows/sources-box";
 import { SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
@@ -47,14 +47,13 @@ export async function showPageMetadata(show: PublicShow | null): Promise<Metadat
 
 /**
  * The JSON-LD of the page (SEO rules, "Show page"): the `MusicEvent`, each set's `ItemList` and the
- * `BreadcrumbList` of the steps the header draws. The event's source list is the titles the view
- * names: the Complete view's Sources and credits section and the Sources view's list name them; the
- * Verbose view names only their kinds.
+ * `BreadcrumbList` of the steps the header draws. The event's source list is the credits of the
+ * Complete view's Sources box (HSA-634), the same public data in every view.
  */
-function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string; origin: string; view: ShowView }) {
+function ShowJsonLd({ show, url, origin }: { show: PublicShow; url: string; origin: string }) {
   const steps = showCrumbs(show.date.dateYear).map((step) => ({ name: step.name, url: `${origin}${step.path}` }));
   const blocks = [
-    showJsonLd(show, url, view === "verbose" ? [] : sourceTitles(show.citations)),
+    showJsonLd(show, url, sourcesBoxNames(show.sourcesBox)),
     ...setlistJsonLd(show.sets, origin),
     breadcrumbJsonLd([...steps, { name: headingDate(show.date), url }]),
   ];
@@ -74,7 +73,7 @@ function ShowJsonLd({ show, url, origin, view }: { show: PublicShow; url: string
  */
 export async function ShowArticle({ show, view }: { show: PublicShow; view: ShowView }) {
   const complete = view === "complete";
-  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, talkWords, quotes] = await Promise.all([
+  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, kinds, talkWords, quotes] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // Only the Complete view has More shows' date, place and band links (HSA-568).
     complete ? getMorePublicShows(show.id) : null,
@@ -88,30 +87,32 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
     getPublicShowGaps(show.id),
     // Only the Sources view reads the citations themselves.
     view === "sources" ? getPublicShowSources(show) : null,
+    // Only the Verbose and Sources views read the kinds of evidence of the show's parts and "Written about" (HSA-634).
+    complete ? null : getPublicShowEvidence(show),
     // Only the Complete view has a Stage talk section; it shows the public words of each talk.
     complete ? getPublicTalkWords(show.sets) : undefined,
     // Only the Complete view's footnotes name the works a song quotes (HSA-579).
     complete ? getPublicSegmentQuotes(show.sets) : undefined,
   ]);
   const setlist = buildShowSetlist(show.sets, talkWords, quotes);
-  const sources = evidence ? buildShowSources(show, evidence) : null;
+  const sources = evidence && kinds ? buildShowSources(show, evidence, kinds.citations) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
   const url = `${origin}${showViewHref(show.slug, DEFAULT_SHOW_VIEW)}`;
 
   return (
     <article data-show-view={view} className={`${bandThemeClass(show.band)} w-full bg-paper${complete ? " text-show" : ""}`}>
-      <ShowJsonLd show={show} url={url} origin={origin} view={view} />
+      <ShowJsonLd show={show} url={url} origin={origin} />
       <ShowHeader show={show} prev={prev} next={next} view={view} />
       <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
         {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
         {!complete && <AboutFacts show={show} />}
         {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
         {!complete && <EventShows event={event} year={show.date.dateYear} />}
-        {sources && rows ? (
-          <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} />
-        ) : rows ? (
-          <VerboseView show={show} sets={rows} />
+        {sources && rows && kinds ? (
+          <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} evidence={kinds} />
+        ) : rows && kinds ? (
+          <VerboseView show={show} sets={rows} evidence={kinds} />
         ) : (
           <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} />
         )}

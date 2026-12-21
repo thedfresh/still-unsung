@@ -5,7 +5,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { SetNotes } from "@/components/ui/record-notes";
 import { SMALL_LABEL } from "@/components/ui/styles";
 import { FRAGMENT_OF, SEGMENT_COLUMNS, SETLIST_COUNT_NOTE, SHOW_SECTION_TITLES, quotedWords, setLabelOf } from "@/lib/data/wording";
-import type { PublicShow } from "@/lib/data/public/show-types";
+import type { PublicShow, PublicShowEvidence } from "@/lib/data/public/show-types";
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { sourcesLine } from "@/lib/shows/sources-line";
@@ -182,11 +182,13 @@ function SetTable({ set }: { set: DetailsSet }) {
  */
 export function BelowTable({
   show,
+  evidence,
   withSourcesLink,
   lineup = true,
   recordingSources,
 }: {
   show: PublicShow;
+  evidence: PublicShowEvidence;
   withSourcesLink: boolean;
   lineup?: boolean;
   recordingSources?: RecordingSources[];
@@ -200,20 +202,20 @@ export function BelowTable({
           <Recordings recordings={show.recordings} sources={recordingSources} card />
         </div>
       )}
-      <WrittenAbout writtenAbout={show.writtenAbout} mentionedIn={show.mentionedIn} />
+      <WrittenAbout writtenAbout={evidence.writtenAbout} mentionedIn={show.mentionedIn} />
       <div className="flex flex-col gap-4">
-        {withSourcesLink && <SourcesLine labels={sourcesLine(show.citations)} slug={show.slug} />}
+        {withSourcesLink && <SourcesLine labels={sourcesLine(evidence.citations)} slug={show.slug} />}
       </div>
     </div>
   );
 }
 
 /** The Verbose view's body: the segment table at the full width of the page column, then the cards below it. */
-export function VerboseView({ show, sets }: { show: PublicShow; sets: DetailsSet[] }) {
+export function VerboseView({ show, sets, evidence }: { show: PublicShow; sets: DetailsSet[]; evidence: PublicShowEvidence }) {
   return (
     <div className="flex flex-col gap-8">
       <SegmentTable sets={sets} />
-      <BelowTable show={show} withSourcesLink />
+      <BelowTable show={show} evidence={evidence} withSourcesLink />
     </div>
   );
 }

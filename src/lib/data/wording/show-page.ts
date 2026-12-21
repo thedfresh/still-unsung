@@ -21,6 +21,8 @@ export const SHOW_SECTION_TITLES = {
   journal: "Journal",
   recordings: "Recordings",
   sources: "Sources and credits",
+  /** The Complete view's Sources box (HSA-634). */
+  sourcesBox: "Sources",
   segments: "Every segment in order",
   claims: "The claims and where they come from",
 } as const;

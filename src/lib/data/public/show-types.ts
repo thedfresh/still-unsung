@@ -4,6 +4,7 @@
  */
 import type { DateParts } from "@/lib/data/wording/dates";
 import type { GuestPlace } from "@/lib/data/wording/show-page";
+import type { SourcesBoxLine } from "@/lib/shows/sources-box";
 
 export type PublicCertainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE" | "UNKNOWN";
 export type PublicDelivery = "SUNG" | "SUNG_A_CAPPELLA" | "PLAYED" | "SPOKEN" | "RECORDING_PLAYED";
@@ -169,6 +170,12 @@ export interface PublicCitationKind {
   contributor: string | null;
 }
 
+/** What only the Verbose and Sources views read: the kinds of evidence and "Written about" (HSA-634). */
+export interface PublicShowEvidence {
+  citations: PublicCitationKind[];
+  writtenAbout: PublicWrittenAbout[];
+}
+
 /** A public source that points at the show ("main subject", "mentions"). */
 export interface PublicWrittenAbout {
   id: number;
@@ -221,8 +228,10 @@ export interface PublicShow {
   notes: PublicNote[];
   sets: PublicSet[];
   recordings: PublicRecording[];
-  citations: PublicCitationKind[];
-  writtenAbout: PublicWrittenAbout[];
+  /** The Complete view's Sources box, from the show record's own citations (`buildSourcesBox`). Empty: no box. */
+  sourcesBox: SourcesBoxLine[];
+  /** The show and its public parts whose citations the Verbose view's sources line reads (`getPublicShowEvidence`). */
+  citedIds: number[];
   mentionedIn: PublicMention[];
   /** The show's page text (Markdown with wikilinks), or null (item 144). */
   pageText: string | null;

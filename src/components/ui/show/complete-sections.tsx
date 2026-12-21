@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
-import { SMALL_LINK } from "@/components/ui/styles";
+import { LINK, SMALL_LINK } from "@/components/ui/styles";
+import type { CreditPart, SourcesBoxLine } from "@/lib/shows/sources-box";
 import type { MorePublicShows, PublicShow } from "@/lib/data/public/show-types";
 import type { SameEvent } from "@/lib/data/shows/same-event";
 import {
   MORE_SHOWS_WORDS,
   NO_SETLIST_LINE,
+  OUTSIDE_LINK_NOTE,
   SHOW_SECTION_TITLES,
   hunterAbsentNote,
   hunterPartNote,
@@ -59,6 +61,46 @@ export function AboutShow({ show }: { show: PublicShow }) {
         {show.pageText ? <PublicText source={show.pageText} /> : null}
         <NoteTexts notes={show.notes} />
       </div>
+    </ShowPart>
+  );
+}
+
+/** One piece of a credit: a person's page, an outside page (the post, the GDSets page), or plain words. */
+function CreditPiece({ part }: { part: CreditPart }) {
+  if (!part.href) return <>{part.text}</>;
+  if (part.href.startsWith("/")) return <LinkOrText href={part.href} text={part.text} />;
+  return (
+    <a href={part.href} rel="noopener noreferrer" className={LINK}>
+      {part.text}
+      <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+    </a>
+  );
+}
+
+/**
+ * The Sources box (HSA-634): where the show's facts come from, in one to three short lines
+ * (`buildSourcesBox`). One source for everything is one line with no label. Nothing when the show
+ * has no source.
+ */
+export function SourcesBox({ lines }: { lines: SourcesBoxLine[] }) {
+  if (lines.length === 0) return null;
+  return (
+    <ShowPart id="sources-box" title={SHOW_SECTION_TITLES.sourcesBox} card={false}>
+      <ul role="list" data-sources-box className="flex flex-col gap-1 text-body">
+        {lines.map((line) => (
+          <li key={line.label ?? "all"} className="break-words">
+            {line.label && <span className="font-semibold text-ink">{line.label}: </span>}
+            {line.credits.map((credit, i) => (
+              <span key={credit.key}>
+                {i > 0 && " · "}
+                {credit.parts.map((part, j) => (
+                  <CreditPiece key={j} part={part} />
+                ))}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ul>
     </ShowPart>
   );
 }

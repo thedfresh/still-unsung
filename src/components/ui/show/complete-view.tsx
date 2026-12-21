@@ -5,7 +5,7 @@ import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import { hasSetlist, type ShowSetlist } from "@/lib/shows/setlist";
 import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
-import { AboutShow, Journal, MoreShows, NoSetlist } from "./complete-sections";
+import { AboutShow, Journal, MoreShows, NoSetlist, SourcesBox } from "./complete-sections";
 import { SetlistView } from "./setlist-view";
 import { OnStage, Recordings, StageTalk } from "./show-sections";
 import { FirstsAndLasts } from "./show-view-sections";
@@ -25,8 +25,9 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
  * the journal; right, about this show, firsts and lasts, recordings, on stage and more shows
  * (HSA-576, HSA-577). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
  * stage talk, about this show, on stage, journal, more shows. With no setlist, about this show
- * follows the "No setlist" line in the left column.
- * Written about and the sources are in the Verbose and Sources views (HSA-570). A section shows only when it has content.
+ * follows the "No setlist" line in the left column. The Sources box closes the right column, and
+ * the page on a phone (HSA-634).
+ * Written about and the per-fact sources are in the Verbose and Sources views (HSA-570). A section shows only when it has content.
  */
 export function CompleteView({
   show,
@@ -84,6 +85,9 @@ export function CompleteView({
         </Slot>
         <Slot order="order-9">
           <MoreShows show={show} more={more} />
+        </Slot>
+        <Slot order="order-10">
+          <SourcesBox lines={show.sourcesBox} />
         </Slot>
       </div>
     </div>
