@@ -66,7 +66,10 @@ export async function mergeEdits(tx: Tx, input: { type: string; loserId: number;
       const values = Object.fromEntries(pointing.map((field) => [field, model === type && row.id === survivorId ? (loser![field] === survivorId ? null : loser![field]) : survivorId]));
       // A place name takes a free position below the survivor's names: the position is unique in a place.
       const position = model === "PlaceName" ? { position: nextName++ } : model === "SuitePart" && pointing.includes("suiteWorkId") ? { position: nextPart++ } : {};
-      update(model, row, { ...values, ...keepName, ...position });
+      // A citation's via source is never its own source (item 201): when both become the survivor, the via goes.
+      const moved = { ...row, ...values };
+      const noVia = model === "Citation" && moved.viaSourceId !== null && moved.viaSourceId === moved.sourceId ? { viaSourceId: null } : {};
+      update(model, row, { ...values, ...keepName, ...position, ...noVia });
     }
   }
   // A row that goes: what hangs from it moves to its twin (or goes with a self-link), then it goes.

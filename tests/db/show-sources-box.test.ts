@@ -35,10 +35,10 @@ async function source(title: string, isPublic: boolean, kind: string, extra: { s
   return id;
 }
 
-async function cite(entityId: number, sourceId: number, aspect: string | null, extra: { place?: string; note?: string; excerpt?: string } = {}): Promise<void> {
+async function cite(entityId: number, sourceId: number, aspect: string | null, extra: { place?: string; note?: string; excerpt?: string; via?: number } = {}): Promise<void> {
   await query(
-    `INSERT INTO citations ("entityId", "sourceId", aspect, place, note, excerpt, "updatedAt") VALUES ($1, $2, $3::"CitationAspect", $4, $5, $6, now())`,
-    [entityId, sourceId, aspect, extra.place ?? null, extra.note ?? null, extra.excerpt ?? null],
+    `INSERT INTO citations ("entityId", "sourceId", aspect, place, note, excerpt, "viaSourceId", "updatedAt") VALUES ($1, $2, $3::"CitationAspect", $4, $5, $6, $7, now())`,
+    [entityId, sourceId, aspect, extra.place ?? null, extra.note ?? null, extra.excerpt ?? null, extra.via ?? null],
   );
 }
 
@@ -68,7 +68,7 @@ describe("the Sources box read", () => {
     counter.reset();
     const rows = await loadShowCredits(counter.client, fixture.showId);
     const sql = counter.queries().join("\n");
-    // The branch of the private sources joins a source only for its kind: the public branch alone selects a title, an address or Zotero data.
+    // The branch of the private sources joins a source only for its kind: only the public branch selects a title, an address or Zotero data.
     for (const column of ["'title'", "'sourceUrl'", "'zoteroData'"]) expect(sql.split(column).length - 1, column).toBe(1);
     for (const column of ['"note"', '"excerpt"', '"extractedText"']) expect(sql, column).not.toContain(column);
     for (const value of [...Object.values(secret), "SECRET-OTHER"]) expect(JSON.stringify(rows), value).not.toContain(value);
@@ -112,11 +112,52 @@ describe("the Sources box read", () => {
     expect(boxText((await getPublicShow(fixture.slug, db))!)[0]).toBe("Date: Test List · From Jane Teller");
   });
 
+  it("names a public via source after the source, and the source that led to it covers only what it is cited for (item 201)", async () => {
+    await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
+    const base = await source("Test Base", true, "website", { sourceUrl: "https://testbase.example/" });
+    const book = await source("Test Life Story", true, "book");
+    await cite(fixture.showId, book, "SHOW_DATE", { via: base, place: "p. 12" });
+    await cite(fixture.showId, book, "SHOW_PLACE", { via: base, place: "p. 12" });
+    await cite(fixture.showId, base, "SHOW_SETLIST");
+    const show = (await getPublicShow(fixture.slug, db))!;
+    expect(boxText(show)).toEqual(["Show: Test Life Story, via Test Base", "Setlist: Test Base"]);
+    expect(show.sourcesBox[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe("https://testbase.example/");
+  });
+
+  it("never reads the title, address or name of a private via source, of a public source or of a GDSets image", async () => {
+    await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
+    const secret = { title: "SECRET-VIA-TITLE-q8", url: "https://example.test/SECRET-VIA-URL-q8", zotero: "SECRET-VIA-ZOTERO-q8", author: "SECRET-VIA-AUTHOR-q8" };
+    const hidden = await source(secret.title, false, "blog post", { sourceUrl: secret.url, zoteroData: { blogTitle: secret.zotero } });
+    await row("source_creators", ["sourceId", "position", "name", "creatorType"], [hidden, 0, secret.author, "author"], false);
+    const book = await source("Test Life Story", true, "book");
+    await cite(fixture.showId, book, null, { via: hidden });
+    const page = "https://www.gdsets.com/1982-06-11-test.htm";
+    const image = await source("SECRET-IMAGE-TITLE-q8", false, "poster");
+    await cite(fixture.showId, image, "SHOW_SETLIST", { place: page, via: hidden });
+
+    counter.reset();
+    const rows = await loadShowCredits(counter.client, fixture.showId);
+    expect(rows.map((one) => one.via)).toEqual([null, null]);
+    // The via sources are read by ID, public ones only: a private one comes back as no row.
+    const viaReads = counter.queries().filter((sql) => /FROM "public"\."sources"/.test(sql) && !sql.includes('"citations"'));
+    expect(viaReads).toHaveLength(1);
+    expect(viaReads[0]).toContain('"isPublic"');
+    expect(counter.queries().filter((sql) => sql.includes('"citations"'))).toHaveLength(1);
+    const show = (await getPublicShow(fixture.slug, db))!;
+    expect(boxText(show)).toEqual(["Show: Test Life Story", "Setlist: Test Life Story · Poster on GDSets"]);
+    for (const value of Object.values(secret)) {
+      expect(JSON.stringify(rows), value).not.toContain(value);
+      expect(JSON.stringify(show), value).not.toContain(value);
+    }
+  });
+
   it("reads only the show record's own citations, in one query, and not Written about or Mentioned in", async () => {
     // A public source cited on a segment: the box must not name it, and the read must not touch it.
     const segment = (await getPublicShow(fixture.slug, db))!.sets[0].segments[0].id;
     const songSource = await source("Test Song Source", true, "tape list");
     await cite(segment, songSource, "SEGMENT_IDENTIFICATION");
+    // A via source (item 201) needs one small read of its own, by ID, and only when a citation names one.
+    await cite(fixture.showId, await source("Test Via Book", true, "book"), "SHOW_DATE", { via: await source("Test Via Base", true, "website") });
 
     counter.reset();
     const show = (await getPublicShow(fixture.slug, counter.client))!;

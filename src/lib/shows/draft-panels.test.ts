@@ -272,6 +272,15 @@ describe("the record panel of the show, a set and a segment", () => {
         expect(newSource(work).map((c) => c.key)).toEqual(["ns-1", "ns-2"]);
       });
 
+      it("makes a new source that a citation names only as its via source (item 201)", () => {
+        const base = draftOfData(show());
+        const work = citeNew(base, "show", "SHOW_DATE", { ...made(9, "Stored Book"), viaSourceId: -1, viaSourceTitle: "Brand New Site" });
+        expect(newSourcesInDraft(work)).toEqual([{ id: -1, label: "Brand New Site" }]);
+        const changes = build(base, work);
+        expect(changes[0].edits).toEqual([{ op: "create", type: "Source", ref: "new-source-1", fields: { title: "Brand New Site" } }]);
+        expect(changes[1]).toMatchObject({ needs: ["ns-1"], edits: [{ fields: { sourceId: 9, viaSourceId: { ref: "new-source-1" } } }] });
+      });
+
       it("gives none for a removed citation, and none for a stored source", () => {
         const base = draftOfData(show());
         const work = citeNew(base, "show", "SHOW_DATE", made(-1, "Invented Flyer"));

@@ -1,7 +1,7 @@
 import { rowInSetWords } from "@/lib/data/wording/record-frame";
 import { publicMarkOf } from "@/lib/data/visibility/filters";
-import { newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
-import { addCitation, type CitationValues, type PanelCitation } from "@/lib/citations/cite";
+import type { SourcePick } from "@/lib/sources/new-source";
+import { addCitation, newSourcesCited, type CitationValues, type PanelCitation } from "@/lib/citations/cite";
 import { isAttaching, NEW_MENTION_FIELDS, panelChanges, panelMentionNames, type DraftPanel, type NoteRules, type PanelKeyKind, type PanelMention, type PanelNote } from "@/lib/records/record-panel";
 import { newKey, numberSegments, type Change, type DraftDoc } from "./draft";
 import type { DraftLineupEntry } from "./draft-lineup";
@@ -49,8 +49,9 @@ export function withPanel(doc: DraftDoc, recordKey: string, change: (panel: Draf
 export function citeEach(doc: DraftDoc, recordKeys: readonly string[], aspect: string | null, values: CitationValues): DraftDoc {
   const place = values.place.trim();
   const { sourceId, recordingId, contributorId } = values.by;
+  const viaSourceId = values.by.viaSourceId ?? null;
   const has = (citations: readonly PanelCitation[]) =>
-    citations.some((c) => !c.removed && c.aspect === aspect && c.sourceId === sourceId && c.recordingId === recordingId && c.contributorId === contributorId && c.place.trim() === place);
+    citations.some((c) => !c.removed && c.aspect === aspect && c.sourceId === sourceId && c.recordingId === recordingId && c.contributorId === contributorId && (c.viaSourceId ?? null) === viaSourceId && c.place.trim() === place);
   return recordKeys.reduce((d, key) => {
     if (!d.panels[key] || has(d.panels[key].citations)) return d;
     return withPanel(d, key, (panel, newKey) => ({ ...panel, citations: addCitation(panel.citations, newKey("cite"), aspect, values) }));
@@ -87,8 +88,7 @@ export const allPanelMentions = (doc: DraftDoc): PanelMention[] => Object.values
 export const allPanelCitations = (doc: DraftDoc): PanelCitation[] => Object.values(doc.panels).flatMap((p) => p.citations);
 
 /** The new sources the draft's citations name (HSA-407), each once. One typed title gives one source. */
-export const newSourcesInDraft = (doc: DraftDoc): SourcePick[] =>
-  newSourcesOf(allPanelCitations(doc).filter((c) => !c.removed).map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" })));
+export const newSourcesInDraft = (doc: DraftDoc): SourcePick[] => newSourcesCited(allPanelCitations(doc));
 export const allPanelExternalIds = (doc: DraftDoc): ExternalIdRow[] => Object.values(doc.panels).flatMap((p) => p.externalIds ?? []);
 
 /**

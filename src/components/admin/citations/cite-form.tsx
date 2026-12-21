@@ -202,7 +202,9 @@ export function CiteForm(props: CiteProps) {
               const source = values.by.sourceId;
               // A source made new in this draft has no stored ID yet, so another record cannot cite it.
               if (source !== null && source > 0 && (keepInHand || hand?.sourceId === source)) {
-                keep({ sourceId: source, title: values.by.sourceTitle ?? hand?.title ?? values.by.label, place: values.place, excerpt: values.excerpt, note: values.note });
+                const { viaSourceId, viaSourceTitle } = values.by;
+                const via = viaSourceId && viaSourceId > 0 ? { id: viaSourceId, title: viaSourceTitle ?? `source #${viaSourceId}` } : null;
+                keep({ sourceId: source, title: values.by.sourceTitle ?? hand?.title ?? values.by.label, via, place: values.place, excerpt: values.excerpt, note: values.note });
               }
               props.onKeep?.(null);
               // Back to the record's cards (HSA-539): the save bar counts the new citation.

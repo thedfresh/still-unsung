@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from "react";
-import type { CitationValues } from "@/lib/citations/cite";
+import { citedByLabel, type CitationValues } from "@/lib/citations/cite";
 
 /**
  * The source in hand (HSA-501): a source the curator keeps while citing many facts. While one is
@@ -11,6 +11,8 @@ import type { CitationValues } from "@/lib/citations/cite";
 export interface SourceInHand {
   sourceId: number;
   title: string;
+  /** The source that led to it (item 201), a stored one. */
+  via?: { id: number; title: string } | null;
   /** The page and the quote last used with it; the next citation starts from them. */
   place: string;
   excerpt: string;
@@ -58,7 +60,7 @@ const subscribe = (listener: () => void) => {
 function parse(text: string | null): SourceInHand | null {
   try {
     const value = JSON.parse(text ?? "null") as Partial<SourceInHand> | null;
-    return value && typeof value.sourceId === "number" && typeof value.title === "string" ? { sourceId: value.sourceId, title: value.title, place: value.place ?? "", excerpt: value.excerpt ?? "", note: value.note ?? "" } : null;
+    return value && typeof value.sourceId === "number" && typeof value.title === "string" ? { sourceId: value.sourceId, title: value.title, via: typeof value.via?.id === "number" && typeof value.via.title === "string" ? { id: value.via.id, title: value.via.title } : null, place: value.place ?? "", excerpt: value.excerpt ?? "", note: value.note ?? "" } : null;
   } catch {
     return null;
   }
@@ -76,10 +78,11 @@ export function SourceInHandProvider({ children }: { children: ReactNode }) {
 
 export const useSourceInHand = (): Hand => useContext(HandContext);
 
-/** The citation a one-click cite adds: the source in hand, with the page, quote and strength last used. */
+/** The citation a one-click cite adds: the source in hand, with its via source, page, quote and strength last used. */
 export function valuesOfHand(hand: SourceInHand): CitationValues {
+  const by = { sourceId: hand.sourceId, recordingId: null, contributorId: null, viaSourceId: hand.via?.id ?? null };
   return {
-    by: { sourceId: hand.sourceId, recordingId: null, contributorId: null, label: `source "${hand.title}"`, sourceTitle: hand.title },
+    by: { ...by, label: citedByLabel({ ...by, source: hand.title, via: hand.via?.title }), sourceTitle: hand.title, viaSourceTitle: hand.via?.title ?? null },
     place: hand.place,
     citedOn: "",
     excerpt: hand.excerpt,

@@ -1,7 +1,7 @@
 import type { ChangeLine, Edit } from "@/lib/changes/draft-change";
-import type { PanelCitation } from "@/lib/citations/cite";
+import { newSourcesCited, type PanelCitation } from "@/lib/citations/cite";
 import { newPeopleOf, newPersonEdit } from "@/lib/people/new-person";
-import { newSourceEdit, newSourcesOf } from "@/lib/sources/new-source";
+import { newSourceEdit } from "@/lib/sources/new-source";
 import { isNewRecord, newOf, newRecordEdits, NEW_WORK_NEEDS_KIND, newWorkEdit, typedName, type NewRecordKind } from "./new-records";
 import type { Choice, PanelDraft } from "./edit-types";
 import { panelChanges, type DraftPanel, type PanelMention } from "./record-panel";
@@ -86,7 +86,7 @@ const panelOf = (recordId: number, draft: PanelDraft): DraftPanel => ({ entityId
 export function newCitedEdits(...lists: ReadonlyArray<readonly PanelCitation[]>): Edit[] {
   const kept = lists.flat().filter((c) => !c.removed);
   return [
-    ...newSourcesOf(kept.map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" }))).map(newSourceEdit),
+    ...newSourcesCited(kept).map(newSourceEdit),
     ...newPeopleOf(kept.map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }))).map(newPersonEdit),
   ];
 }

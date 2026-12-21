@@ -598,6 +598,32 @@ describe("a record's merge from its editor (HSA-403)", () => {
     });
   }
 
+  it("Source: a merge moves the via link of a citation (item 201), drops a via that would be its own source, and one Undo puts both back", async () => {
+    const source = async (key: string) => {
+      const id = await entity("SOURCE");
+      await db.source.create({ data: { id, key, title: `Invented ${key}`, slug: key } });
+      return id;
+    };
+    const [loser, keeper, book, cited] = [await source("via-loser"), await source("via-keeper"), await source("via-book"), await source("via-cited")];
+    const viaMoves = await db.citation.create({ data: { entityId: cited, sourceId: book, viaSourceId: loser } });
+    const viaOnKeeper = await db.citation.create({ data: { entityId: cited, sourceId: keeper, viaSourceId: loser, place: "p. 2" } });
+    const sourceOnKeeper = await db.citation.create({ data: { entityId: cited, sourceId: loser, viaSourceId: keeper, place: "p. 3" } });
+
+    const plan = (await recordMergePlan("Source", loser, keeper))!;
+    expect(plan.refusal).toBeNull();
+    const changesetId = await merged(plan);
+    const read = (id: number) => db.citation.findUniqueOrThrow({ where: { id }, select: { sourceId: true, viaSourceId: true } });
+    expect(await read(viaMoves.id)).toEqual({ sourceId: book, viaSourceId: keeper });
+    expect(await read(viaOnKeeper.id)).toEqual({ sourceId: keeper, viaSourceId: null });
+    expect(await read(sourceOnKeeper.id)).toEqual({ sourceId: keeper, viaSourceId: null });
+    expect(await pointingAt("Source", loser)).toBe(0);
+
+    await undone(changesetId);
+    expect(await read(viaMoves.id)).toEqual({ sourceId: book, viaSourceId: loser });
+    expect(await read(viaOnKeeper.id)).toEqual({ sourceId: keeper, viaSourceId: loser });
+    expect(await read(sourceOnKeeper.id)).toEqual({ sourceId: loser, viaSourceId: keeper });
+  });
+
   it("two duplicates that both saved changes name as evidence can be merged", async () => {
     const h = await helpers();
     const keeper = await KINDS[1].keeper();

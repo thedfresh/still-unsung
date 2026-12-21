@@ -3624,6 +3624,13 @@
      "hasDefault": false,
      "fk": "Source"
     },
+    "viaSourceId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false,
+     "fk": "Source"
+    },
     "recordingId": {
      "type": "Int",
      "required": false,

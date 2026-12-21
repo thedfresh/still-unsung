@@ -1467,7 +1467,9 @@ model Source {
 
   creators   SourceCreator[]
   contents   SourceWork[]
-  citedBy    Citation[]
+  citedBy    Citation[] @relation("CitationSource")
+  /// HSA-636: the citations that name this source as the one that led to theirs ("via").
+  viaFor     Citation[] @relation("CitationViaSource")
   changesets Changeset[]
   /// HSA-366: the versions whose words are taken from this book.
   wordsOf    Version[] @relation("VersionWordsSource")
@@ -1572,7 +1574,11 @@ model Citation {
   aspect   CitationAspect?
 
   sourceId      Int?
-  source        Source?    @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  source        Source?    @relation("CitationSource", fields: [sourceId], references: [id], onDelete: Restrict)
+  /// HSA-636 (item 201): the source where we found the cited one ("Garcia: An American Life, via
+  /// JerryBase"). Only with a source, and never that same source (two checks in the migration).
+  viaSourceId   Int?
+  viaSource     Source?    @relation("CitationViaSource", fields: [viaSourceId], references: [id], onDelete: Restrict)
   recordingId   Int?
   recording     Recording? @relation(fields: [recordingId], references: [id], onDelete: Restrict)
   /// The page, track, time on the tape, entry date.
@@ -1593,6 +1599,7 @@ model Citation {
 
   @@index([entityId])
   @@index([sourceId])
+  @@index([viaSourceId])
   @@index([recordingId])
   @@map("citations")
 }

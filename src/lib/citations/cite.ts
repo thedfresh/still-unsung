@@ -5,7 +5,7 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
 import { changedFields, citationColumns, citationFields, citationUpdateFields, orNull } from "@/lib/records/edit-values";
 import { isNewPerson, newPersonChangeKey } from "@/lib/people/new-person";
-import { isNewSource, newSourceChangeKey } from "@/lib/sources/new-source";
+import { isNewSource, newSourceChangeKey, newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
 
 /**
  * Citing one fact in the show editor (HSA-230), or the whole record (HSA-355). A fact is a record
@@ -19,11 +19,14 @@ export interface CitedBy {
   sourceId: number | null;
   recordingId: number | null;
   contributorId: number | null;
+  /** The source that led to the cited source (item 201): only with a source, never that source. */
+  viaSourceId?: number | null;
   /** The support in words, for the mark's list and the review. */
   label: string;
   /** The source's title and the contributor's name, when known: the cite form's pickers show them. */
   sourceTitle?: string | null;
   contributorName?: string | null;
+  viaSourceTitle?: string | null;
 }
 
 /** What the cite form sets on a citation: its support, place, date, excerpt and strength. */
@@ -99,11 +102,21 @@ export function citationDetails(c: Pick<PanelCitation, "citedOn" | "note" | "exc
   ];
 }
 
-/** The support in words, as a changeset's evidence reads: `source "Title", contributor Name`. */
-export function citedByLabel(by: { source?: string | null; sourceId: number | null; recordingId: number | null; contributor?: string | null; contributorId: number | null }): string {
+/** The support in words, as a changeset's evidence reads: `source "Title", via source "Site", contributor Name`. */
+export function citedByLabel(by: {
+  source?: string | null;
+  sourceId: number | null;
+  via?: string | null;
+  viaSourceId?: number | null;
+  recordingId: number | null;
+  contributor?: string | null;
+  contributorId: number | null;
+}): string {
   return evidenceWords({
     source: by.source ? { title: by.source } : null,
     sourceId: by.sourceId,
+    viaSource: by.via ? { title: by.via } : null,
+    viaSourceId: by.viaSourceId ?? null,
     recordingId: by.recordingId,
     contributor: by.contributor ? { name: by.contributor } : null,
     contributorId: by.contributorId,
@@ -168,18 +181,29 @@ const kept = ({ by, place, citedOn, excerpt, note }: CitationValues) => ({ ...by
  * source and a recording both: the recording stays while the form is on "source" and the source is
  * the one it started with, so an edit of another value never drops it.
  */
-export function supportIds(kind: "source" | "recording" | "contributor", start: CitedBy, picked: { sourceId: number | null; recordingId: number | null; contributorId: number | null }) {
+export function supportIds(kind: "source" | "recording" | "contributor", start: CitedBy, picked: { sourceId: number | null; recordingId: number | null; contributorId: number | null; viaSourceId?: number | null }) {
   const keptRecording = kind === "source" && picked.sourceId !== null && picked.sourceId === start.sourceId ? start.recordingId : null;
   return {
     sourceId: kind === "source" ? picked.sourceId : null,
     recordingId: kind === "recording" ? picked.recordingId : keptRecording,
     contributorId: picked.contributorId,
+    // A via source goes only with a source (item 201).
+    viaSourceId: kind === "source" ? (picked.viaSourceId ?? null) : null,
   };
 }
 
 /** The values of a citation, to fill the form that edits it. */
 export const valuesOf = (c: PanelCitation): CitationValues => ({
-  by: { sourceId: c.sourceId, recordingId: c.recordingId, contributorId: c.contributorId, label: c.label, sourceTitle: c.sourceTitle, contributorName: c.contributorName },
+  by: {
+    sourceId: c.sourceId,
+    recordingId: c.recordingId,
+    contributorId: c.contributorId,
+    viaSourceId: c.viaSourceId ?? null,
+    label: c.label,
+    sourceTitle: c.sourceTitle,
+    contributorName: c.contributorName,
+    viaSourceTitle: c.viaSourceTitle ?? null,
+  },
   place: c.place,
   citedOn: c.citedOn,
   excerpt: c.excerpt,
@@ -216,13 +240,27 @@ function citationLines(old: PanelCitation | null, c: PanelCitation | null) {
 /** What stops a citation from saving, or nothing. */
 function citationProblem(c: PanelCitation): { error?: string } {
   if (!c.sourceId && !c.recordingId && !c.contributorId) return { error: "Pick a source, a recording or a contributor." };
+  if (c.viaSourceId && !c.sourceId) return { error: "Found via: a via source needs a source." };
+  if (c.viaSourceId && c.viaSourceId === c.sourceId) return { error: "Found via: pick another source than the one cited." };
   const date = citedOnProblem(c.citedOn);
   return date ? { error: `Cited on: ${date}` } : {};
 }
 
+/** The new sources that live citations name, as their source or as their via source (item 201), each once. */
+export const newSourcesCited = (citations: ReadonlyArray<Pick<PanelCitation, "removed" | "sourceId" | "sourceTitle" | "viaSourceId" | "viaSourceTitle">>): SourcePick[] =>
+  newSourcesOf(
+    citations
+      .filter((c) => !c.removed)
+      .flatMap((c) => [
+        { id: c.sourceId, label: c.sourceTitle ?? "" },
+        { id: c.viaSourceId, label: c.viaSourceTitle ?? "" },
+      ]),
+  );
+
 /** The changes that make the new source and the new person a citation names (HSA-407): it needs them saved first. */
 const needsOf = (c: PanelCitation): string[] => [
   ...(isNewSource(c.sourceId) ? [newSourceChangeKey(c.sourceId)] : []),
+  ...(c.viaSourceId && isNewSource(c.viaSourceId) ? [newSourceChangeKey(c.viaSourceId)] : []),
   ...(isNewPerson(c.contributorId) ? [newPersonChangeKey(c.contributorId)] : []),
 ];
 

@@ -12,6 +12,8 @@ const WORDS: Record<string, string> = {
   bill_entries_one_act_check: "a bill row names exactly one act: a band or a person.",
   credits_one_target_check: "a credit is for exactly one of a work or a version.",
   citations_evidence_check: "a citation names a source, a recording or a contributor.",
+  citations_via_needs_source_check: "a citation's via source needs a source on the same citation.",
+  citations_via_not_source_check: "a citation's via source is never its own source.",
   changesets_evidence_check: "a change names its evidence, or says it is own knowledge.",
   backlinks_one_from_check: "a backlink comes from exactly one note, guide page or page text.",
   backlinks_one_to_check: "a backlink goes to exactly one record or address.",

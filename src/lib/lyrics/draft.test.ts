@@ -57,6 +57,14 @@ describe("a citation of a version that names a new source and a new person (HSA-
     expect(edits.filter((e) => e.op === "create" && (e.type === "Source" || e.type === "Person"))).toHaveLength(2);
   });
 
+  it("makes a new source that a citation names only as its via source (item 201)", () => {
+    const base = draftOfLyrics(data());
+    const cited = { key: "cite-new-a", id: null, rev: 0, aspect: null, sourceId: 9, recordingId: null, contributorId: null, viaSourceId: -1, viaSourceTitle: "Brand New Site", label: "", place: "", citedOn: "", excerpt: "", note: "", removed: false };
+    const edits = lyricsEdits(lyricsChanges(base, patchPanel(base, "ver-20", (p) => ({ ...p, citations: [cited] })), labels));
+    expect(edits[0]).toEqual({ op: "create", type: "Source", ref: "new-source-1", fields: { title: "Brand New Site" } });
+    expect(edits[1]).toMatchObject({ type: "Citation", fields: { sourceId: 9, viaSourceId: { ref: "new-source-1" } } });
+  });
+
   it("makes a new person picked as changed by or first known from once, and the version needs them (HSA-513)", () => {
     const base = draftOfLyrics(data());
     const person = { id: -1, label: "Pat Taper" };

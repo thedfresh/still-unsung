@@ -205,12 +205,36 @@ describe("citing one fact", () => {
     const both: PanelCitation = { ...stored, recordingId: 12, label: "source and recording" };
     const start = valuesOf(both).by;
     const same = { sourceId: 9, recordingId: 12, contributorId: null };
-    expect(supportIds("source", start, same)).toEqual({ sourceId: 9, recordingId: 12, contributorId: null });
+    expect(supportIds("source", start, same)).toEqual({ sourceId: 9, recordingId: 12, contributorId: null, viaSourceId: null });
     // An edit of the place alone sends no support change.
     const edited = editCitation([both], "cite-1", { ...valuesOf(both), by: { ...start, ...supportIds("source", start, same) }, place: "p. 2" });
     expect(citationChanges(30, [both], edited, "segment 1")[0].edits).toEqual([{ op: "update", type: "Citation", id: 1, rev: 2, fields: { place: "p. 2" } }]);
     // Another source, or the Recording kind, is the curator's choice.
     expect(supportIds("source", start, { ...same, sourceId: 4 }).recordingId).toBeNull();
-    expect(supportIds("recording", start, { ...same, recordingId: 13 })).toEqual({ sourceId: null, recordingId: 13, contributorId: null });
+    expect(supportIds("recording", start, { ...same, recordingId: 13 })).toEqual({ sourceId: null, recordingId: 13, contributorId: null, viaSourceId: null });
+  });
+
+  it("sets, changes and clears the via source of a citation (item 201), and refuses one with no source or the same source", () => {
+    const start = valuesOf(stored).by;
+    const withVia = supportIds("source", start, { sourceId: 9, recordingId: null, contributorId: null, viaSourceId: 40 });
+    expect(withVia.viaSourceId).toBe(40);
+    // A via source goes only with a source.
+    expect(supportIds("contributor", start, { sourceId: null, recordingId: null, contributorId: 5, viaSourceId: 40 }).viaSourceId).toBeNull();
+    const label = citedByLabel({ ...withVia, source: "Test Flyer", via: "Test Base" });
+    expect(label).toBe('source "Test Flyer", via source "Test Base"');
+
+    const set = editCitation([stored], "cite-1", { ...valuesOf(stored), by: { ...start, ...withVia, label, viaSourceTitle: "Test Base" } });
+    expect(set[0]).toMatchObject({ viaSourceId: 40, viaSourceTitle: "Test Base" });
+    expect(citationChanges(30, [stored], set, "segment 1")[0].edits).toEqual([{ op: "update", type: "Citation", id: 1, rev: 2, fields: { viaSourceId: 40 } }]);
+    const changed = editCitation(set, "cite-1", { ...valuesOf(set[0]), by: { ...valuesOf(set[0]).by, viaSourceId: 41 } });
+    expect(citationChanges(30, set, changed, "segment 1")[0].edits[0]).toMatchObject({ fields: { viaSourceId: 41 } });
+    const cleared = editCitation(set, "cite-1", { ...valuesOf(set[0]), by: { ...valuesOf(set[0]).by, viaSourceId: null } });
+    expect(citationChanges(30, set, cleared, "segment 1")[0].edits[0]).toMatchObject({ fields: { viaSourceId: null } });
+
+    // A new citation with a via names it in its create; the same source twice is refused.
+    const added = addCitation([], "cite-new1", null, { ...valuesOf(set[0]) });
+    expect(citationChanges(30, [], added, "segment 1")[0].edits[0]).toMatchObject({ fields: { sourceId: 9, viaSourceId: 40 } });
+    const twice = addCitation([], "cite-new1", null, { ...valuesOf(set[0]), by: { ...valuesOf(set[0]).by, viaSourceId: 9 } });
+    expect(citationChanges(30, [], twice, "segment 1")[0].error).toMatch(/another source/);
   });
 });

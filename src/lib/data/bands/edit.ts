@@ -58,7 +58,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     readPanel(db, id, "band"),
     instrumentChoices(db),
     // A member is its own record: its citations hang from its own entity.
-    db.citation.findMany({ where: { entityId: { in: memberIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
+    db.citation.findMany({ where: { entityId: { in: memberIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, viaSource: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
     db.personInstrument.findMany({ orderBy: { id: "asc" }, select: { personId: true, instrumentId: true } }),
     db.person.findUnique({ where: { key: HUNTER_KEY }, select: { id: true } }),
     // Every show of the band, private ones too: the editor checks the members against all of them.
