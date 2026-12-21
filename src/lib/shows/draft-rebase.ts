@@ -4,6 +4,7 @@ import { isNewRecord, NEW_RECORD_ID } from "@/lib/records/new-records";
 import { settleNewRecords } from "./draft-show";
 import { allVocals, type DraftVocal } from "./draft-vocals";
 import { createdInPanels, rebasePanels } from "./draft-panels";
+import { rebaseTapeWants } from "./draft-tape-want";
 import { storedPassage, type LyricPassage, type SegmentLyricsDraft } from "./draft-lyrics";
 import type { ShowEditData } from "./edit-types";
 
@@ -225,5 +226,5 @@ export function rebaseAfterSave(
     }),
     panels: panels.base,
   };
-  return { base: nextBase, work: nextWork };
+  return rebaseTapeWants({ base: nextBase, work: nextWork }, oldBase, stored, changes, ticked);
 }

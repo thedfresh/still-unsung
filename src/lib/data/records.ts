@@ -23,12 +23,12 @@ function assertReadable(type: string): void {
 
 /**
  * The sets of a show in order, and the segments of each set in order (a set is a flat list, item
- * 148), with the bill, the lineup entries, the vocal entries, the mentions and each segment's
- * lyric records. All of it comes from the show editor's one read (`showPartsForAgent`, HSA-348).
+ * 148), with the bill, the lineup entries, the vocal entries, the mentions, each segment's
+ * lyric records and the tapes page entry (HSA-628). All of it comes from the show editor's one read (`showPartsForAgent`, HSA-348).
  */
 async function readShowParts(showId: number): Promise<Row> {
   const parts = await showPartsForAgent(showId);
-  return { bill: parts?.bill ?? [], lineup: parts?.lineup ?? [], mentions: parts?.mentions ?? [], sets: parts?.sets ?? [] };
+  return { bill: parts?.bill ?? [], lineup: parts?.lineup ?? [], mentions: parts?.mentions ?? [], sets: parts?.sets ?? [], tapeWant: parts?.tapeWant ?? null };
 }
 
 /** The most changesets "where this came from" lists for one record. */

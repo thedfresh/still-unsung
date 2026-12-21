@@ -40,7 +40,7 @@ const STORED = new Set([
 /** The draft's key prefix of each record type the show draft holds as a record with a key. */
 const PREFIX: Record<string, string> = {
   BillEntry: "bill", Set: "set", Segment: "seg", LineupEntry: "lu", VocalEntry: "vo", PortionEntry: "pe", SegmentVariant: "tick", Rendition: "rd",
-  Recording: "rec", NoteAttachment: "note", Reference: "ref", Citation: "cite", ExternalId: "external",
+  Recording: "rec", ShowTapeWant: "tape", NoteAttachment: "note", Reference: "ref", Citation: "cite", ExternalId: "external",
 };
 
 interface Placed {
@@ -61,7 +61,7 @@ function recordsOf(doc: DraftDoc): Map<string, Placed> {
       }
     } else if (isObj(node)) for (const [p, v] of Object.entries(node)) walk(v, owner, [...path, p]);
   };
-  for (const list of ["bill", "lineup", "sets", "recordings"] as const) walk(doc[list], "show", [list]);
+  for (const list of ["bill", "lineup", "sets", "recordings", "tapeWants"] as const) walk(doc[list], "show", [list]);
   for (const [key, panel] of Object.entries(doc.panels)) walk(panel, `panel ${key}`, []);
   return out;
 }
@@ -335,8 +335,8 @@ export function copyProposal(base: DraftDoc, work: DraftDoc, before: ShowEditDat
   const found: ProposalConflict["theirs"] = [];
   const show = mergeValue(work.show, base.show, current.show, theirs.show, [], ctx, found) as DraftDoc["show"];
   addConflict(ctx, "show", found);
-  const list = <K extends "bill" | "lineup" | "sets" | "recordings">(k: K) => mergeList(work[k], base[k], current[k], theirs[k], ctx) as DraftDoc[K];
-  const merged: DraftDoc = { ...work, show, bill: list("bill"), lineup: list("lineup"), sets: list("sets"), recordings: list("recordings"), panels: mergePanels(work, base, current, theirs, ctx) };
+  const list = <K extends "bill" | "lineup" | "sets" | "recordings" | "tapeWants">(k: K) => mergeList(work[k], base[k], current[k], theirs[k], ctx) as DraftDoc[K];
+  const merged: DraftDoc = { ...work, show, bill: list("bill"), lineup: list("lineup"), sets: list("sets"), recordings: list("recordings"), tapeWants: list("tapeWants"), panels: mergePanels(work, base, current, theirs, ctx) };
   const next = renameNewKeys({ ...merged, lyrics: undefined }, ctx.newKeys) as DraftDoc;
   const out: DraftDoc = { ...next, lyrics: work.lyrics, seq: ctx.seq, conflicts: ctx.conflicts.length > 0 ? ctx.conflicts : undefined };
   if (out.lyrics === undefined) delete out.lyrics;
@@ -355,7 +355,7 @@ function setAt(node: unknown, path: string[], value: unknown): unknown {
 
 /** The draft with `walk` run over each list of records of the draft that can hold a record. */
 function walked(doc: DraftDoc, walk: (node: unknown) => unknown): DraftDoc {
-  return { ...doc, bill: walk(doc.bill), lineup: walk(doc.lineup), sets: walk(doc.sets), recordings: walk(doc.recordings), panels: walk(doc.panels) } as DraftDoc;
+  return { ...doc, bill: walk(doc.bill), lineup: walk(doc.lineup), sets: walk(doc.sets), recordings: walk(doc.recordings), tapeWants: walk(doc.tapeWants), panels: walk(doc.panels) } as DraftDoc;
 }
 
 /** The draft with the record of this key changed by `change`, wherever it is. */

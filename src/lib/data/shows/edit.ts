@@ -16,6 +16,7 @@ import { JOIN } from "./review-queries";
 import { bandStripeClass, bandThemeClass } from "@/lib/band-theme";
 import { readPanels } from "./edit-panels";
 import { readRecordings } from "./edit-recordings";
+import { readTapeWant } from "./edit-tape-want";
 import type { Tx } from "@/lib/data/changes/rows";
 import { collectParts, rootKey } from "@/lib/data/compound/parts";
 
@@ -165,7 +166,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     },
   });
   if (!show) return null;
-  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, recordings] = await Promise.all([
+  const [sets, setTypes, reasons, showTypes, eventKinds, hunter, recordings, tapes] = await Promise.all([
     db.set.findMany({
       ...JOIN,
       where: { showId: id },
@@ -178,6 +179,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     db.eventKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
     readRecordings(db, id),
+    readTapeWant(db, id, show.dateYear),
   ]);
   const segments = await db.segment.findMany({
     ...JOIN,
@@ -241,5 +243,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     defaultWorkKindId: usualWorkKindId(workKinds),
     publicHref: show.entity.isPublic ? publicHref("Show", show.slug) : null,
     legacy: legacyParts(show.legacyData),
+    // HSA-628: the tapes page entry, with its private reason, and the facts the rule reads.
+    ...tapes,
   };
 }
