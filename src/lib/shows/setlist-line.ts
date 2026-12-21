@@ -208,11 +208,15 @@ export function setLine(segments: readonly PublicSegment[], titleOf: (segment: P
     if (next) next.pieces[0].before.unshift(...run.loose);
     else built.slice(0, at).reverse().find((line) => line.length > 0)?.at(-1)?.pieces.at(-1)?.after.push(...run.loose);
   });
+  // Each entry is new (`entryOf`): its notes and its join are set in place, not on a copy (HSA-630).
   const entries = built.flatMap((line) =>
-    line.map(({ pieces, entry }, at): LineEntry => ({ ...entry, notes: notesOf(pieces, counts, extraNotes), joinsNext: at < line.length - 1 })),
+    line.map(({ pieces, entry }, at): LineEntry => {
+      entry.notes = notesOf(pieces, counts, extraNotes);
+      entry.joinsNext = at < line.length - 1;
+      return entry;
+    }),
   );
-  const spans = built.flat().map(({ pieces }) => pieces.flatMap((piece) => piece.segments));
-  return markCuts(entries, spans, segments);
+  return markCuts(entries, () => built.flat().map(({ pieces }) => pieces.flatMap((piece) => piece.segments)), segments);
 }
 
 /**
@@ -229,15 +233,16 @@ function cutPlaces(segments: readonly PublicSegment[]): number[] {
 }
 
 /**
- * Puts each tape cut on the line (HSA-569). `spans` gives the segments of each entry. A cut at or
- * before the first entry's start marks the start of the line; one after the last entry's end marks
- * its end; one between two entries marks the second. A cut inside one entry gets no mark.
+ * Puts each tape cut on the line (HSA-569). `spansOf` gives the segments of each entry, worked out
+ * only when the set has a cut (HSA-630). A cut at or before the first entry's start marks the
+ * start of the line; one after the last entry's end marks its end; one between two entries marks
+ * the second. A cut inside one entry gets no mark.
  */
-function markCuts(entries: LineEntry[], spans: readonly (readonly PublicSegment[])[], segments: readonly PublicSegment[]): LineEntry[] {
+function markCuts(entries: LineEntry[], spansOf: () => readonly (readonly PublicSegment[])[], segments: readonly PublicSegment[]): LineEntry[] {
   const places = cutPlaces(segments);
   if (entries.length === 0 || places.length === 0) return entries;
   const index = new Map(segments.map((segment, at) => [segment.id, at]));
-  const bounds = spans.map((span) => {
+  const bounds = spansOf().map((span) => {
     const at = span.map((segment) => index.get(segment.id) ?? 0);
     return { start: Math.min(...at), end: Math.max(...at) };
   });
@@ -254,7 +259,8 @@ function markCuts(entries: LineEntry[], spans: readonly (readonly PublicSegment[
 }
 
 function entryOf(pieces: readonly Piece[], titleOf: (segment: PublicSegment) => LineTitle): LineEntry {
-  const segments = pieces.flatMap((piece) => piece.segments);
+  // Most entries are one piece: its own list, not a copy (HSA-630).
+  const segments = pieces.length === 1 ? pieces[0].segments : pieces.flatMap((piece) => piece.segments);
   const medley = pieces.length > 1 ? medleyOf(segments[0].workSlug) : null;
   const firsts = medley ? medley.slugs.map((slug) => segments.find((segment) => segment.workSlug === slug)!) : [segments[0]];
   const titles = firsts.map(titleOf);
@@ -265,27 +271,42 @@ const plain = (text: string): LineNote => ({ text, markdown: false });
 const noteKey = (note: LineNote): string => `${note.markdown ? "md" : "text"}:${note.text}`;
 
 /** Each note once, in order. */
-function unique(notes: readonly LineNote[]): LineNote[] {
+function unique(notes: LineNote[]): LineNote[] {
+  // Most pieces have no note or one: nothing to compare (HSA-630).
+  if (notes.length < 2) return notes;
   const seen = new Set<string>();
-  return notes.filter((note) => !seen.has(noteKey(note)) && Boolean(seen.add(noteKey(note))));
+  return notes.filter((note) => {
+    const key = noteKey(note);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
-/** The notes of a piece, once every fragment has found its place. */
+/** The notes of a piece, once every fragment has found its place. One pass over the pieces (HSA-630). */
 function notesOf(pieces: readonly Piece[], counts: Map<number, number>, extraNotes: (segment: PublicSegment) => LineNote[]): LineNote[] {
-  const all = (key: "inside" | "before" | "after") => pieces.flatMap((piece) => piece[key]);
+  const inside: PublicSegment[] = [];
+  const before: PublicSegment[] = [];
+  const after: PublicSegment[] = [];
+  for (const piece of pieces) {
+    inside.push(...piece.inside);
+    before.push(...piece.before);
+    after.push(...piece.after);
+  }
   const notes: LineNote[] = [];
-  const [inside, before, after] = [all("inside"), all("before"), all("after")];
   if (inside.length > 0) notes.push(fragmentText("inside", inside));
   if (before.length > 0) notes.push(fragmentText("before", before));
   if (after.length > 0) notes.push(fragmentText("after", after));
-  for (const segment of pieces.flatMap((piece) => piece.segments)) {
-    if (segment.counting === "aborted") notes.push(plain(stoppedNote(segment.portionNote)));
-    else {
-      // A work in the set more than once is split, not partial: its parts make the whole song.
-      const partial = partialNote(segment.extent, segment.delivery, segment.portionNote);
-      if (partial && (segment.workId === null || counts.get(segment.workId) === 1)) notes.push(plain(partial));
+  for (const piece of pieces) {
+    for (const segment of piece.segments) {
+      if (segment.counting === "aborted") notes.push(plain(stoppedNote(segment.portionNote)));
+      else {
+        // A work in the set more than once is split, not partial: its parts make the whole song.
+        const partial = partialNote(segment.extent, segment.delivery, segment.portionNote);
+        if (partial && (segment.workId === null || counts.get(segment.workId) === 1)) notes.push(plain(partial));
+      }
+      notes.push(...extraNotes(segment));
     }
-    notes.push(...extraNotes(segment));
   }
   return unique(notes);
 }
@@ -302,7 +323,7 @@ function loneFragments(
     const notes = [plain(loneFragmentNote(segment.delivery)), ...extraNotes(segment)];
     return { id: segment.id, titles: [title], notes, marks: [], joinsNext: segment.joinsNext, satOut: title.satOut, cutBefore: false, cutAfter: false };
   });
-  return markCuts(entries, rows.map((row) => [row]), segments);
+  return markCuts(entries, () => rows.map((row) => [row]), segments);
 }
 
 /** Numbers the notes of every line of a show: one number per note, in reading order. Returns the notes by number. */

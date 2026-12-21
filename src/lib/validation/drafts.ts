@@ -2,9 +2,10 @@ import { z } from "zod";
 
 /**
  * The editors that keep a draft on the server. `lyrics` is a work's lyric page
- * (HSA-369), keyed by the work's ID: apart from the work editor's own draft.
+ * (HSA-369), keyed by the work's ID: apart from the work editor's own draft. `guide` is a guide
+ * page (HSA-629), keyed by the page's ID.
  */
-export const DRAFT_KINDS = ["show", "work", "person", "band", "place", "source", "lyrics"] as const;
+export const DRAFT_KINDS = ["show", "work", "person", "band", "place", "source", "lyrics", "guide"] as const;
 export type DraftKind = (typeof DRAFT_KINDS)[number];
 
 /** The largest draft the server keeps, in characters of JSON. A long show's draft is far smaller. */

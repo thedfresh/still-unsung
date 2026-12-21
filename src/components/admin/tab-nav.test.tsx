@@ -41,6 +41,8 @@ describe("the settings tabs", () => {
       ["Lists", "/admin/lists"],
       ["Users", "/admin/users"],
       ["Agent tokens", "/admin/tokens"],
+      // HSA-629: the guide pages and their editor.
+      ["Guide pages", "/admin/guide-pages"],
       ["Import rules", "/admin/import-rules"],
       ["Design", "/admin/design"],
       ["Your account", "/admin/account"],

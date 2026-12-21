@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
-import { isSingle, parsePeriod, periodText, type Period } from "@/lib/shows/period";
+import { parsePeriod, periodPath, periodText, type Period } from "@/lib/shows/period";
 import { FAMILIES, addressOf, type AddressKind } from "./paths";
 
 /** What a public path answers. */
@@ -132,10 +132,11 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
   }
   const old = await resolveOld(db, path);
   if (old.type !== "not-found" || kind !== "Show") return old;
-  // `/shows/<path>` is a show when a slug says so, otherwise a day, a month or a year.
+  // `/shows/<path>` is a show when a slug says so, otherwise a period: a day, a month, a year or a
+  // range (HSA-631). One address per period: another way to write it ("1977--1979", "1978--1978")
+  // answers one 301 to its own text ("1977-1979", "1978").
   const period = parsePeriod(parts.slug);
-  // One address per period: "1978--1978" is not a second way to write "1978".
-  if (period && isSingle(period) && periodText(period) === parts.slug) return { type: "range", period };
+  if (period) return periodText(period) === parts.slug ? { type: "range", period } : { type: "redirect", status: 301, to: periodPath(period) };
   // Last, the old numeric form. A number that is also a year ("1978") is the year.
   return /^\d+$/.test(parts.slug) ? resolveOldId(db, parts.slug) : NOT_FOUND;
 }

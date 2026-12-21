@@ -8,6 +8,7 @@ import { newRecordChanges, showChange } from "./draft-show";
 import { vocalChanges } from "./draft-vocals";
 import { lyricChanges } from "./draft-lyric-changes";
 import { recordingChanges } from "./draft-recordings";
+import { tapeWantChanges } from "./draft-tape-want";
 import { positionsOf } from "./draft-positions";
 import { setChanges } from "./draft-segments";
 import { diffLines, word } from "@/lib/changes/draft-change";
@@ -123,6 +124,7 @@ export function buildChanges(
     ...(show ? [show] : []),
     ...billChanges(base, work),
     ...recordingChanges(base, work),
+    ...tapeWantChanges(base, work),
     ...setChanges(base, work, setTypes, workKindId, reasons),
     ...lineupChanges(base, work, instruments, bands),
     ...vocals,

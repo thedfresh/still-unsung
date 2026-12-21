@@ -1,7 +1,8 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { playedOrHeardMark } from "./heard";
 import type { CountingMark } from "./shows";
-import { PLAYED_EXTENTS, performedAtListedShowWhere } from "./where";
+import { allOf } from "@/lib/data/visibility";
+import { HEARD_EXTENTS, PLAYED_EXTENTS, performedAtListedShowWhere } from "./where";
 
 /** Whether a segment's set type and its show's type count: what a card mark reads besides the extent. */
 export interface MarkPlace {
@@ -29,12 +30,16 @@ function cardMarkWhere(showIds: number[]) {
 }
 
 /**
- * The IDs of the segments of these shows that a card marks (HSA-601). The caller has each
- * segment's extent, its set's type and its show's type, and words each with `cardMarkOf`. One
- * query, with no nested read; only the ID, as a list reads thousands (HSA-622).
+ * The IDs of the segments of these shows that a card marks and that are only heard (HSA-601,
+ * HSA-630): those `cardMarkWhere` passes whose extent is a fragment or an aborted song. Only these
+ * change a card's line: `cardMarkOf` words them "fragment", "aborted" or "soundcheck", and a card
+ * reads "fragment" and "aborted" alone (`setLine`). A played segment's mark changes nothing on a
+ * card, so a card does not read the thousands of them (8,900 rows on the generated archive). The
+ * caller has each segment's extent, its set's type and its show's type, and words each with
+ * `cardMarkOf`. One query, with no nested read; only the ID.
  */
-export async function cardMarkedIds(db: PrismaClient, showIds: number[]): Promise<number[]> {
-  const rows = await db.segment.findMany({ where: cardMarkWhere(showIds), select: { id: true } });
+export async function cardHeardIds(db: PrismaClient, showIds: number[]): Promise<number[]> {
+  const rows = await db.segment.findMany({ where: allOf(cardMarkWhere(showIds), { extent: { in: [...HEARD_EXTENTS] } }), select: { id: true } });
   return rows.map((row) => row.id);
 }
 

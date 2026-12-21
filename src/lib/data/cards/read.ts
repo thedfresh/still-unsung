@@ -1,9 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { showBandTheme } from "@/lib/band-theme";
-import { cardMarkOf, cardMarkedIds, hunterSatOutIds, type CountingMark } from "@/lib/data/counting";
+import { cardHeardIds, cardMarkOf, hunterSatOutIds, type CountingMark } from "@/lib/data/counting";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { CardSetRow } from "@/lib/data/public/show-card-queries";
 import { buildShowSets, byKey, inOrder, lineupBandIds, lineupByShow } from "@/lib/data/public/show-sets";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { groupNotes } from "@/lib/data/setlist";
@@ -15,58 +16,89 @@ import { labelFactsOf, lineupRowOf, noteRowOf, quotesOf, segmentRowsOf, segmentW
 const unique = (list: readonly number[]) => [...new Set(list)];
 
 /**
- * The counting marks of the marked segments (`cardMarkedIds`), worded by the counting module
+ * The counting marks of the heard segments (`cardHeardIds`), worded by the counting module
  * (`cardMarkOf`) from each segment's extent and its set's and show's types.
  */
-function marksOf(marked: readonly number[], segments: readonly CardSegmentSql[], sets: readonly CardSetSql[], shows: readonly CardShowSql[]): Map<number, CountingMark> {
+function marksOf(heard: readonly number[], segments: readonly CardSegmentSql[], sets: readonly CardSetSql[], shows: readonly CardShowSql[]): Map<number, CountingMark> {
+  const out = new Map<number, CountingMark>();
+  if (heard.length === 0) return out;
+  const wanted = new Set(heard);
   const showCounts = new Map(shows.map((show) => [show.id, show.typeCounts]));
   const places = new Map(sets.map((set) => [set.id, { setCounts: set.typeCounts, showCounts: showCounts.get(set.showId) ?? true }]));
-  const rows = new Map(segments.map((row) => [row.id, row]));
-  const out = new Map<number, CountingMark>();
-  for (const id of marked) {
-    const row = rows.get(id);
-    const place = row ? places.get(row.setId) : undefined;
-    if (row?.extent && place) out.set(id, cardMarkOf(row.extent, place));
+  for (const row of segments) {
+    if (!wanted.has(row.id)) continue;
+    const place = places.get(row.setId);
+    if (row.extent && place) out.set(row.id, cardMarkOf(row.extent, place));
   }
   return out;
 }
 
-/** The first round: everything that the show IDs alone find. */
-function readShows(db: PrismaClient, ids: number[]) {
-  return Promise.all([cardShowsSql(db, ids), cardSetsSql(db, ids), cardSegmentsSql(db, ids), cardMarkedIds(db, ids), hunterSatOutIds(db, ids)]);
+/** The works and tunes the public segments name, each once. */
+function workIdsOf(segments: readonly CardSegmentSql[]): number[] {
+  const ids = new Set<number>();
+  for (const row of segments) {
+    if (row.workId !== null) ids.add(row.workId);
+    if (row.tuneId !== null) ids.add(row.tuneId);
+  }
+  return [...ids];
 }
 
-/** The second round: what hangs on the public segments, their works and the bands, by ID. */
-function readParts(db: PrismaClient, shows: CardShowSql[], sets: CardSetSql[], segments: CardSegmentSql[]) {
-  const shown = segments.filter((row) => row.shown);
-  const segmentIds = shown.map((row) => row.id);
-  const workIds = shown.flatMap((row) => [row.workId, row.tuneId].filter((id): id is number => id !== null));
-  const setsOf = byKey(sets.map(setRowOf), (set) => set.showId);
+/** The lineup of the shows, their sets and their bands. */
+function readLineup(db: PrismaClient, shows: CardShowSql[], setRows: CardSetRow[]) {
+  const setsOf = byKey(setRows, (set) => set.showId);
   const bandIds = unique(shows.flatMap((show) => lineupBandIds(setsShowOf(show), setsOf.get(show.id) ?? [])));
+  return cardLineupSql(db, { bandIds, showIds: shows.map((show) => show.id), setIds: setRows.map((set) => set.id) });
+}
+
+/**
+ * Every read of the cards, each as soon as what it needs is in (HSA-630). The show IDs alone find
+ * the shows, the sets, the segments, the heard marks, the sets and segments Hunter sat out, and
+ * the segments' vocal entries, notes and quotes (`publicSegment` in `queries.ts`). The place
+ * labels wait for the shows, the lineup for the shows and the sets, the works for the segments.
+ */
+async function readAll(db: PrismaClient, ids: number[]) {
+  const shows = cardShowsSql(db, ids);
+  const sets = cardSetsSql(db, ids).then((rows) => ({ rows, setRows: rows.map(setRowOf) }));
+  const segments = cardSegmentsSql(db, ids);
   return Promise.all([
-    showLabelsFor(db, shows.map(labelFactsOf)),
-    cardWorksSql(db, unique(workIds)),
-    cardVocalsSql(db, segmentIds),
-    cardLineupSql(db, { bandIds, showIds: shows.map((show) => show.id), setIds: sets.map((set) => set.id), segmentIds }),
-    cardNotesSql(db, segmentIds),
-    cardQuotesSql(db, segmentIds),
+    shows,
+    sets,
+    segments,
+    cardHeardIds(db, ids),
+    hunterSatOutIds(db, ids),
+    cardVocalsSql(db, ids),
+    cardNotesSql(db, ids),
+    cardQuotesSql(db, ids),
+    shows.then((rows) => showLabelsFor(db, rows.map(labelFactsOf))),
+    segments.then((rows) => cardWorksSql(db, workIdsOf(rows))),
+    Promise.all([shows, sets]).then(([showRows, { setRows }]) => readLineup(db, showRows, setRows)),
   ]);
 }
 
 /**
  * The timeline cards of these shows, in the order given (HSA-601): what `TimelineCard` draws and
- * nothing more. Plain SQL in two rounds, a fixed number of queries whatever the number of shows:
- * the shows, the sets, the segments, the counting marks and the sets and segments Hunter sat out;
- * then the segments' works, each once with its default singers, the vocal entries, the lineup,
- * the notes and the quotes, by ID, and
- * the place tree. The rows go through the show page's own builders (`buildShowSets`,
- * `buildShowSetlist`), so a card's lines are the Complete view's. A show that is not public drops out.
+ * nothing more. Plain SQL, a fixed number of queries whatever the number of shows (`readAll`):
+ * the shows, the sets, the segments, the heard marks, the sets and segments Hunter sat out, the
+ * segments' vocal entries, notes and quotes, the segments' works, each once with its default
+ * singers, the lineup, and the place tree. The rows go through the show page's own builders
+ * (`buildShowSets`, `buildShowSetlist`), so a card's lines are the Complete view's. A show that is
+ * not public drops out.
  */
 export async function getTimelineCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicTimelineCard[]> {
   if (ids.length === 0) return [];
-  const [shows, sets, segments, marked, satOut] = await readShows(db, ids);
-  const [labels, works, vocals, lineupSql, noteSql, quoteSql] = await readParts(db, shows, sets, segments);
-  const setRows = sets.map(setRowOf);
+  return buildTimelineCards(ids, await readCardRows(ids, db));
+}
+
+/** The rows of the cards of these shows, as the queries give them (`readAll`). The measure of `/shows` times this read apart. */
+export function readCardRows(ids: number[], db: PrismaClient = getPrisma()) {
+  return readAll(db, ids);
+}
+
+export type CardRows = Awaited<ReturnType<typeof readAll>>;
+
+/** The cards of these shows, in the order given, from their rows (`readCardRows`). Pure: no database. */
+export function buildTimelineCards(ids: number[], cardRows: CardRows): PublicTimelineCard[] {
+  const [shows, { rows: sets, setRows }, segments, marked, satOut, vocals, noteSql, quoteSql, labels, works, lineupSql] = cardRows;
   const showOfSet = new Map(sets.map((set) => [set.id, set.showId]));
   const details = segmentRowsOf(segments, segmentWorksOf(works), vocals);
   const showOfSegment = new Map(details.map((row) => [row.id, showOfSet.get(row.setId)!]));

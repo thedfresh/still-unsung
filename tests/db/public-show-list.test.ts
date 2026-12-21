@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listPeriodShows, listPublicShowIndex, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
-import { yearPeriod } from "@/lib/shows/period";
-import { bandCounts, NO_BROWSER_FILTER, shownIds, withBrowserFilter, yearCounts, type BrowserFilter } from "@/lib/shows/show-filters";
+import { listEveryShowCard, listPublicShowIndex, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { parsePeriod, yearPeriod, yearsPeriod } from "@/lib/shows/period";
+import { bandCounts, listFilterOf, NO_BROWSER_FILTER, shownIds, withBrowserFilter, yearCounts, type BrowserFilter } from "@/lib/shows/show-filters";
 import { filterShows } from "@/lib/data/shows/public-list";
 import type { BandGroup } from "@/lib/band-group";
 import { getPrisma } from "@/lib/db";
 import { getShowCards } from "@/lib/data/public/cards";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
-import type { ShowListQuery } from "@/lib/validation/show-list";
+import { parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
 import { countedShowIds } from "@/lib/data/counting";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { query } from "../support/auth-fixtures";
@@ -281,11 +281,16 @@ describe("the show list", () => {
       { ...none, rec: true },
       { ...none, setlist: true },
       { ...none, setlist: true, kinds: ["concerts", "spoken"] },
-      { ...none, years: { from: 1977, to: 1977 } },
-      { ...none, years: { from: 1980, to: 1990 } },
+      { ...none, dates: yearPeriod(1977) },
+      { ...none, dates: yearsPeriod(1980, 1990) },
       { ...none, bands: ["robert-hunter"] },
       { ...none, bands: ["robert-hunter", "ad-hoc"], rec: true },
-      { ...none, bands: ["ad-hoc"], setlist: true, years: { from: 1977, to: 1977 } },
+      { ...none, bands: ["ad-hoc"], setlist: true, dates: yearPeriod(1977) },
+      // A month, a day and ranges of them (HSA-631): a show dated only 1977 is in none of them.
+      { ...none, dates: parsePeriod("1977-05") },
+      { ...none, dates: parsePeriod("1977-05-20") },
+      { ...none, dates: parsePeriod("1977-03--1977-05") },
+      { ...none, dates: parsePeriod("1977-03-02--1977-07"), setlist: true },
     ];
     for (const filter of mixes) {
       const server = await listPublicShows(withBrowserFilter(PLAIN_SHOW_LIST, filter), db);
@@ -296,22 +301,19 @@ describe("the show list", () => {
     }
   });
 
-  it("gives a year page its cards and facts; its pills filter the cards as the server does (HSA-594)", async () => {
+  it("shows at each date address of the one list exactly the shows the server lists for that date (HSA-631)", async () => {
     await addSwitchShows("year");
-    const page = await listPeriodShows(yearPeriod(1977), db);
-    const year = await list({ date: "1977" });
-    expect(page.cards.map((card) => card.id)).toEqual(year.cards.map((card) => card.id));
-    expect(page.flags.map((one) => one.id)).toEqual(year.cards.map((card) => card.id));
-    // The Years panel counts every listed show; the year pill steps through the years with shows.
+    const page = await listEveryShowCard(db);
     const all = await list();
-    expect(page.every.map((one) => one.id)).toEqual(all.cards.map((card) => card.id));
-    expect(page.years).toEqual(all.years.map((one) => one.year));
-    expect(page.years).toContain(1977);
-    const none: BrowserFilter = NO_BROWSER_FILTER;
-    for (const filter of [{ ...none, kinds: ["interviews", "studio"] }, { ...none, rec: true }, { ...none, bands: ["ad-hoc"], setlist: true }] as BrowserFilter[]) {
-      const server = await list({ ...withBrowserFilter(PLAIN_SHOW_LIST, filter), date: "1977" });
-      const shown = shownIds(page.flags, filter);
-      expect(page.cards.filter((card) => shown.has(card.id)).map((card) => card.id), JSON.stringify(filter)).toEqual(server.cards.map((card) => card.id));
+    expect(page.cards.map((card) => card.id)).toEqual(all.cards.map((card) => card.id));
+    for (const path of ["/shows/1977", "/shows/1977-05", "/shows/1977-05-20", "/shows/1976-1978", "/shows/1977-03--1977-05", "/shows/1978"]) {
+      for (const search of ["", "setlist=1", "band=ad-hoc"]) {
+        const params = Object.fromEntries(new URLSearchParams(search));
+        const filter = listFilterOf(path, parseShowListQuery(params));
+        const server = await list(withBrowserFilter(PLAIN_SHOW_LIST, filter));
+        const shown = shownIds(page.flags, filter);
+        expect(page.cards.filter((card) => shown.has(card.id)).map((card) => card.id), `${path}?${search}`).toEqual(server.cards.map((card) => card.id));
+      }
     }
   });
 });

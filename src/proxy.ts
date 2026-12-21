@@ -3,6 +3,7 @@ import { createClosedAdapter } from "@/lib/data/auth-adapter";
 import { changesetExists } from "@/lib/data/changes/pending";
 import { resolve } from "@/lib/data/addresses";
 import { entityExists } from "@/lib/data/entity-lists";
+import { guidePageExists } from "@/lib/data/guide-pages";
 import { showExists } from "@/lib/data/shows/review";
 import { findCurrentUser } from "@/lib/data/users";
 import { parseId } from "@/lib/ids";
@@ -64,8 +65,8 @@ const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|guides|event|song
 /**
  * Answer a public path through `resolve` before any HTML is sent: the page itself, one 301 from an
  * old address or an old index, a 410 for a deleted record (the removed page), a 302 for an empty
- * placeholder, a date range at
- * `/shows/<date>` (shown by the year page until the range pages arrive), or a real 404.
+ * placeholder, a period at `/shows/<date>` (a day, a month, a year or a range: the show list with
+ * that date filter, HSA-631), or a real 404.
  */
 async function addressResponse(request: NextRequest): Promise<NextResponse | null> {
   if (!ADDRESS_PATH.test(request.nextUrl.pathname)) return null;
@@ -148,6 +149,11 @@ export async function proxy(request: NextRequest) {
   const user = userId ? await findCurrentUser(userId) : null;
   if (user?.role !== "ADMIN") return NextResponse.next();
   const parts = request.nextUrl.pathname.split("/");
+  if (parts[2] === "guide-pages") {
+    const pageId = parseId(parts[3]);
+    if (pageId !== null && (await guidePageExists(pageId))) return NextResponse.next();
+    return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
+  }
   if (parts[2] === "lists") {
     if (listConfigBySlug(parts[3] ?? "")) return NextResponse.next();
     return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
@@ -171,6 +177,7 @@ export const config = { matcher: [
     "/admin/:kind(works)/:id/lyrics",
     "/admin/changes/pending/:id",
     "/admin/lists/:list",
+    "/admin/guide-pages/:id",
     "/shows/:slug",
     "/songs/:slug",
     "/places/:slug",

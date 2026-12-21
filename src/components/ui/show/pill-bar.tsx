@@ -5,22 +5,19 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
 import { sheetButtonWords, shownOfWords, type ShowListChip } from "@/lib/shows/show-list";
-import { bandCounts, kindCounts, NO_BROWSER_FILTER, pillWords, sameFilter, shownIds, yearBars, yearChoices, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
+import { isSingle, isWholeYears, periodSteps, periodWords, yearsPeriod, type Period } from "@/lib/shows/period";
+import { bandCounts, kindCounts, NO_BROWSER_FILTER, pillWords, sameFilter, shownIds, yearBars, yearChoices, yearsWithShows, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import { yearsChosen, type YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
 import { CheckList, PillPanel } from "./pill-panels";
-import { PeriodPill, type PagePeriod } from "./period-pill";
+import { PeriodPill, type PeriodStep, type PeriodSteps } from "./period-pill";
 import { Chevron, Pill } from "./pill";
 import { YearChart, YearsPill } from "./years-pill";
 
-/**
- * The shows a pill row filters: each show's facts, and the first and last year of them. On a year,
- * month or day page, `period` makes the Years pill the page's own (HSA-594).
- */
+/** The shows a pill row filters: each show's facts, and the first and last year of them. */
 export interface PillScope {
   flags: readonly ShowFlags[];
   span: YearSpan | null;
-  period?: PagePeriod;
 }
 
 type PanelKey = "bands" | "kinds";
@@ -67,46 +64,61 @@ function OpenPanel({ open, id, scope, filter, sheet, onFilter, onDone }: { open:
   return null;
 }
 
-/**
- * What the Years pill and the year chart read: the shows they count and the chosen span. A period
- * page counts every listed show, and its span is the page's year.
- */
-function yearsView(scope: PillScope, span: YearSpan, filter: BrowserFilter): { shows: readonly ShowFlags[]; from: number; to: number } {
-  const { period } = scope;
-  if (period) return { shows: period.every, from: period.year, to: period.year };
-  return { shows: scope.flags, from: filter.years?.from ?? span.first, to: filter.years?.to ?? span.last };
+/** The years the Years pill and the year chart read: the ends of the date span, or of every year with no span. */
+function yearsView(span: YearSpan, filter: BrowserFilter): { from: number; to: number } {
+  return { from: filter.dates?.from.year ?? span.first, to: filter.dates?.to.year ?? span.last };
 }
 
 /**
- * The Years pill of the row (HSA-618): the shows page's span, or a period page's (`scope.period`,
- * HSA-594) between its ‹ and ›. A period page lists only its period, so there a new span is not a
- * filter: it goes to `/shows` with that span and the other filters (`period.onYears`).
+ * Choose a span of whole years, from the pickers or a bar of the chart (one behaviour for both,
+ * HSA-631): a filter in place. A span over every year is no date filter.
  */
-/**
- * Choose a span of years, from the pickers or a bar of the chart (one behaviour for both): on the
- * shows page a filter in place, on a period page a page load to `/shows` with that span.
- */
-function chooseYears(scope: PillScope, span: YearSpan, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void) {
-  return (low: number, high: number) => (scope.period ? scope.period.onYears(yearsChosen(low, high, span)) : onFilter({ ...filter, years: yearsChosen(low, high, span) }));
+function chooseYears(span: YearSpan, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void) {
+  return (low: number, high: number) => {
+    const years = yearsChosen(low, high, span);
+    onFilter({ ...filter, dates: years && yearsPeriod(years.from, years.to) });
+  };
 }
 
-function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter }: { scope: PillScope; span: YearSpan; filter: BrowserFilter; chart: boolean; chartId: string; onChart: () => void; onFilter: (next: BrowserFilter) => void }) {
-  const { period } = scope;
-  const { shows, from, to } = yearsView(scope, span, filter);
+/**
+ * The ‹ › steps of a single year, month or day (HSA-594, HSA-631): each filters in place to the
+ * period before or after (`periodSteps`: a year steps to the nearest year with shows). A page that
+ * keeps the filter in its address (`hrefOf`) gives each step its link; without it, no steps.
+ */
+function stepsOf(dates: Period | null, shows: readonly ShowFlags[], filter: BrowserFilter, onFilter: (next: BrowserFilter) => void, hrefOf?: (filter: BrowserFilter) => string): PeriodSteps | null {
+  if (!dates || !isSingle(dates) || !hrefOf) return null;
+  const { before, after } = periodSteps(dates, yearsWithShows(shows));
+  const step = (period: Period | null): PeriodStep | null => {
+    if (!period) return null;
+    const next = { ...filter, dates: period };
+    return { href: hrefOf(next), words: periodWords(period), onStep: () => onFilter(next) };
+  };
+  return { before: step(before), after: step(after) };
+}
+
+/**
+ * The Years pill of the row (HSA-618): the date span's years in the pickers. A month, a day or a
+ * range of months names its period first (`label`). A single year, month or day sits between its
+ * ‹ and › (`stepsOf`).
+ */
+function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter, hrefOf }: { scope: PillScope; span: YearSpan; filter: BrowserFilter; chart: boolean; chartId: string; onChart: () => void; onFilter: (next: BrowserFilter) => void; hrefOf?: (filter: BrowserFilter) => string }) {
+  const { dates } = filter;
+  const { from, to } = yearsView(span, filter);
   const pill = (
     <YearsPill
-      choices={yearChoices(shows, filter, [from, to])}
+      choices={yearChoices(scope.flags, filter, [from, to])}
       from={from}
       to={to}
-      set={!period && filter.years !== null}
-      label={period && period.words !== String(period.year) ? period.words : undefined}
+      set={dates !== null}
+      label={dates && !isWholeYears(dates) ? periodWords(dates) : undefined}
       chart={chart}
       chartId={chartId}
       onChart={onChart}
-      onYears={chooseYears(scope, span, filter, onFilter)}
+      onYears={chooseYears(span, filter, onFilter)}
     />
   );
-  return period ? <PeriodPill period={period}>{pill}</PeriodPill> : pill;
+  const steps = stepsOf(dates, scope.flags, filter, onFilter, hrefOf);
+  return steps ? <PeriodPill steps={steps}>{pill}</PeriodPill> : pill;
 }
 
 /**
@@ -115,13 +127,14 @@ function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter }: { 
  * that opens the year chart under the whole row (off when the page opens). Band and Kind of show
  * open a panel; Has a recording and Has a setlist turn on and off. Then "Clear filters" (only
  * when a filter is set), the chips of the filters a link set, and the count. A page passes the
- * shows it filters (`scope`) and the filter, and gets each change at once: no apply button. One
+ * shows it filters (`scope`) and the filter, and gets each change at once: no apply button. A page
+ * that keeps the filter in its address passes that address (`hrefOf`), for the ‹ › links. One
  * panel is open at a time; it closes on Done, on Escape, on a click outside, or when its pill is
  * clicked again. The row scrolls sideways on a narrow screen; the panel opens under it, inside the
  * screen. On a phone (HSA-598) the panel is a bottom sheet over the dimmed page; a tap on the
  * dimmed page closes it too.
  */
-export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string }) {
+export function PillBar({ scope, filter, onFilter, chips = [], clearHref, hrefOf }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string; hrefOf?: (filter: BrowserFilter) => string }) {
   const [open, setOpen] = useState<PanelKey | null>(null);
   const [chart, setChart] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -134,7 +147,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
   const shown = shownIds(scope.flags, filter).size;
   const filtered = chips.length > 0 || !sameFilter(filter, NO_BROWSER_FILTER);
   const phone = usePhone();
-  const chartView = scope.span && { ...yearsView(scope, scope.span, filter), span: scope.span };
+  const chartView = scope.span && { ...yearsView(scope.span, filter), span: scope.span };
 
   function close(refocus: boolean) {
     const pill = open ? pills.current[open] : null;
@@ -192,7 +205,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
   return (
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
       <div className="flex items-center gap-2 overflow-x-auto py-1">
-        {scope.span && <RowYears scope={scope} span={scope.span} filter={filter} chart={chart} chartId={chartId} onChart={() => setChart(!chart)} onFilter={onFilter} />}
+        {scope.span && <RowYears scope={scope} span={scope.span} filter={filter} chart={chart} chartId={chartId} onChart={() => setChart(!chart)} onFilter={onFilter} hrefOf={hrefOf} />}
         {opener("bands", filter.bands.length > 0, words.bands)}
         {opener("kinds", tidyKinds(filter.kinds).length > 0, words.kinds)}
         <Pill on={filter.rec} aria-pressed={filter.rec} onClick={() => onFilter({ ...filter, rec: !filter.rec })}>
@@ -231,7 +244,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref }: { sc
           {shown === 0 ? "No show matches." : shownOfWords(shown, scope.flags.length)}
         </p>
       </div>
-      {chart && chartView && <YearChart id={chartId} bars={yearBars(chartView.shows, filter, chartView.span)} from={chartView.from} to={chartView.to} onYear={(year) => chooseYears(scope, chartView.span, filter, onFilter)(year, year)} />}
+      {chart && chartView && <YearChart id={chartId} bars={yearBars(scope.flags, filter, chartView.span)} from={chartView.from} to={chartView.to} onYear={(year) => chooseYears(chartView.span, filter, onFilter)(year, year)} />}
       {open && phone &&<div aria-hidden="true" data-sheet-shade onClick={() => close(true)} className="fixed inset-0 z-40 bg-ink/30" />}
       {open && (
         <div ref={panelRef} className={phone ? SHEET : PANEL}>

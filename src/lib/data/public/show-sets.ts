@@ -81,6 +81,8 @@ export function byKey<T>(items: readonly T[], key: (item: T) => number | null): 
  * sets' and its segments' entries, each once, in entry order.
  */
 export function lineupByShow(rows: LineupRow[], showOfSet: ReadonlyMap<number, number>, showOfSegment: ReadonlyMap<number, number>) {
+  // No entry at all: no show needs a lookup (HSA-630).
+  if (rows.length === 0) return (): LineupRow[] => [];
   const byBand = byKey(rows, (row) => row.bandId);
   const own = byKey(rows, (row) => row.showId ?? (row.setId !== null ? (showOfSet.get(row.setId) ?? null) : row.segmentId !== null ? (showOfSegment.get(row.segmentId) ?? null) : null));
   return (showId: number, bandIds: number[]): LineupRow[] => {

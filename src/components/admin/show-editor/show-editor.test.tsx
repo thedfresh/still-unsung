@@ -7,7 +7,7 @@ import { RowTags } from "./row-chips";
 import { countLine, openShow, rowOf } from "./show-editor-screen";
 
 // HSA-533: the show in the record shell. The setlist sits in the list card, one line a row, with
-// a segue switch at each row's end; the panel shows "About this show" as six cards, or the
+// a segue switch at each row's end; the panel shows "About this show" as seven cards, or the
 // selected row. Invented data only.
 
 afterEach(cleanup);
@@ -111,10 +111,10 @@ describe("the setlist in the list card", () => {
 });
 
 describe("About this show", () => {
-  it("shows the six cards, with every field of the show in them", () => {
+  it("shows the seven cards, with every field of the show in them", () => {
     open();
     const cards = [...document.querySelectorAll("#record-panel [data-card] h2")].map((heading) => heading.textContent);
-    expect(cards).toEqual(["When and where", "Bill", "Lineup", "Recordings", "Page text and notes", "Sources · 0"]);
+    expect(cards).toEqual(["When and where", "Bill", "Lineup", "Recordings", "Tapes we're looking for", "Page text and notes", "Sources · 0"]);
     const card = (title: string) => screen.getByRole("region", { name: title });
     const when = within(card("When and where"));
     for (const label of ["Date", "How the source words the date (optional)", "Time label", "Scheduled time", "Order on the date", "Status", "Event", "Event kind", "Show type"]) expect(when.getByLabelText(label)).toBeTruthy();

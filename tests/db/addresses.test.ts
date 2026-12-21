@@ -84,6 +84,14 @@ describe("resolve: dates under /shows", () => {
     expect(year).toMatchObject({ type: "range", period: { from: { year: 1978, month: null, day: null } } });
   });
 
+  it("resolves a range (HSA-631), and sends another way to write a period to its own address", async () => {
+    expect(await resolve("/shows/1977-1979", db)).toMatchObject({ type: "range", period: { from: { year: 1977, month: null }, to: { year: 1979, month: null } } });
+    expect(await resolve("/shows/1978-05--1978-08", db)).toMatchObject({ type: "range", period: { from: { year: 1978, month: 5 }, to: { year: 1978, month: 8 } } });
+    expect(await resolve("/shows/1977--1979", db)).toEqual({ type: "redirect", status: 301, to: "/shows/1977-1979" });
+    expect(await resolve("/shows/1978--1978", db)).toEqual({ type: "redirect", status: 301, to: "/shows/1978" });
+    expect(await resolve("/shows/1979-1977", db)).toEqual({ type: "not-found" });
+  });
+
   it("answers a show with that slug before the range", async () => {
     const id = await makeShow("1978-07-15", 1978, 7, 15);
     expect(await resolve("/shows/1978-07-15", db)).toMatchObject({ type: "record", kind: "Show", id });

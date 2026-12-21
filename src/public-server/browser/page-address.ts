@@ -1,7 +1,7 @@
 // The plain-browser version of "@/components/ui/page-address" (HSA-606), for the islands' browser
-// bundles of the plain public server. There is no client router: the address is
-// `location.search`, the filter writes it with `history.replaceState` (`useAddressFilter`), and
-// going to another page is a plain page load.
+// bundles of the plain public server. There is no client router: the address is `location`, the
+// filter writes it with `history.replaceState` (`useAddressFilter`), and going to another page is
+// a plain page load.
 import { useMemo, useSyncExternalStore } from "react";
 import type { AddressQuery } from "@/components/ui/page-address";
 
@@ -9,24 +9,20 @@ import type { AddressQuery } from "@/components/ui/page-address";
 export const pageLoads = {
   assign: (href: string) => window.location.assign(href),
   replace: (href: string) => window.location.replace(href),
-  reload: () => window.location.reload(),
 };
 
 /**
- * Back and Forward. To another path: load the page the address names. On this page (an entry a
- * `#` link made, say): tell the island, which takes the address's filter.
+ * Back and Forward inside this page (an entry a `#` link made, say): tell the island, which takes
+ * the address's filter. The path may change too: the show list writes its date span as the path
+ * (HSA-631). A step to another page is a page load, which the browser does itself.
  */
 function onHistory(onChange: () => void): () => void {
-  const path = window.location.pathname;
-  const listener = () => {
-    if (window.location.pathname !== path) pageLoads.reload();
-    else onChange();
-  };
-  window.addEventListener("popstate", listener);
-  return () => window.removeEventListener("popstate", listener);
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
 }
 
 const search = () => window.location.search;
+const path = () => window.location.pathname;
 
 /** The query of the page's address. The server drew the island from the same address. */
 export function useAddressQuery(): AddressQuery {
@@ -34,9 +30,9 @@ export function useAddressQuery(): AddressQuery {
   return useMemo(() => new URLSearchParams(text), [text]);
 }
 
-/** The path of the page's address. Another path is another page load, so it never changes. */
+/** The path of the page's address. */
 export function useAddressPath(): string {
-  return window.location.pathname;
+  return useSyncExternalStore(onHistory, path, path);
 }
 
 /** Go to another page: the browser loads it. */

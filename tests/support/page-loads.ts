@@ -9,8 +9,7 @@ import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { listEveryShowCard, listPeriodShows, listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
-import { yearPeriod } from "@/lib/shows/period";
+import { listEveryShowCard,listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { readTapesWanted } from "@/lib/data/public/tapes-wanted";
 import { publicBands } from "@/lib/data/shows/public-list-find";
@@ -128,11 +127,6 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Show list, with a recording and a known setlist, no studio sessions", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, rec: true, setlist: true, kind: ["concerts", "interviews", "spoken"] }, db) },
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
     { name: "Show list, filtered by a person", kind: "pass", load: () => listShowsForBrowser({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
-    {
-      name: "Year page (1980; the timeline's cards and the pill row's facts, HSA-594)",
-      kind: "pass",
-      load: () => listPeriodShows(yearPeriod(1980), db),
-    },
     { name: `Show page, Compact view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "compact") },
     { name: "Show page, Compact view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "compact") },
     { name: "Show page, Complete view", kind: "record", load: () => showPage(biggestShow.slug, "complete") },

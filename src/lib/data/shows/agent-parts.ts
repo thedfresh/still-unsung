@@ -1,7 +1,7 @@
 import { publicMarkField } from "@/lib/data/visibility/filters";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import type { EditBillEntry, EditSegment, EditChoice, EditLineupEntry, EditPanel, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
+import type { EditBillEntry, EditSegment, EditChoice, EditLineupEntry, EditPanel, EditTapeWant, EditVocal, SegmentLyricRecords } from "@/lib/shows/edit-types";
 import { getShowEditData } from "./edit";
 import { LYRIC_RECORDS_SELECT, lyricRecordsOf } from "./edit-segments";
 
@@ -91,6 +91,11 @@ export interface AgentShowParts {
   lineup: AgentLineupEntry[];
   mentions: AgentMention[];
   sets: AgentSetParts[];
+  /**
+   * HSA-628: the show's entry for "Tapes we're looking for" (`ShowTapeWant`): the choice, the
+   * private reason and the public note, with its id and rev; null when the show has none (Automatic, no note).
+   */
+  tapeWant: EditTapeWant | null;
 }
 
 const labelsOf = (choices: EditChoice[]) => new Map(choices.map((choice) => [choice.id, choice.label]));
@@ -203,5 +208,6 @@ export async function showPartsForAgent(id: number, db: PrismaClient = getPrisma
         ...(lyricsOf.get(segment.id) ?? noLyrics),
       })),
     })),
+    tapeWant: data.tapeWant ?? null,
   };
 }

@@ -29,6 +29,7 @@ import { RowToolsProvider, useRowTools } from "./row-tools";
 import { SegmentPanel } from "./segment-panel";
 import { SetsSection } from "./sets-section";
 import { ShowDelete } from "./show-delete";
+import { TapesWantedCard } from "./tapes-wanted-section";
 import { WhenAndWhereCard } from "./show-fields-form";
 import { ShowReference } from "./show-header";
 import { PageTextCard, SourcesCard } from "./show-panel";
@@ -95,9 +96,9 @@ function useProposal(showId: number, proposals: ShowProposal[], draft: Draft) {
 }
 
 /**
- * "About this show" (HSA-533): the show's own facts as six open cards in a two-column grid. When
- * and where, Bill, Lineup, Recordings, Page text and notes, and Sources. Each field's label sits
- * above it, as on every record's cards.
+ * "About this show" (HSA-533): the show's own facts as open cards in a two-column grid. When and
+ * where, Bill, Lineup, Recordings, Tapes we're looking for (HSA-628), Page text and notes, and
+ * Sources. Each field's label sits above it, as on every record's cards.
  */
 function AboutShow({ show, stored }: { show: ShowEditData; stored: ReactNode }) {
   return (
@@ -107,6 +108,7 @@ function AboutShow({ show, stored }: { show: ShowEditData; stored: ReactNode }) 
         <BillSection />
         <LineupSection />
         <RecordingsSection />
+        <TapesWantedCard facts={show.tapeWantFacts} />
         <PageTextCard />
         <SourcesCard legacy={show.legacy} stored={stored} />
       </CardGrid>

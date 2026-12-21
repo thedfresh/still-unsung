@@ -3,6 +3,7 @@ import type { PanelFields } from "@/lib/records/edit-types";
 import type { InstrumentPick } from "@/lib/records/instrument-edits";
 import type { DraftPanel, PanelFacts } from "@/lib/records/record-panel";
 import type { LegacyPart } from "./legacy-view";
+import type { TapeWantChoice, TapeWantShowFacts } from "./tapes-wanted";
 
 export interface EditChoice {
   id: number;
@@ -381,4 +382,19 @@ export interface ShowEditData {
   publicHref: string | null;
   /** The old site's data for the show, read-only; null when it has none. */
   legacy: LegacyPart[] | null;
+  /** HSA-628: the show's stored entry for "Tapes we're looking for"; null when it has none (Automatic, no note). */
+  tapeWant?: EditTapeWant | null;
+  /** HSA-628: what the tapes rule reads of the stored show, for the line that says what Automatic does now. */
+  tapeWantFacts?: TapeWantShowFacts;
+}
+
+/** HSA-628: a show's entry for "Tapes we're looking for" (`ShowTapeWant`), as stored. */
+export interface EditTapeWant {
+  id: number;
+  rev: number;
+  choice: TapeWantChoice;
+  /** PRIVATE: why the curator made a manual choice. */
+  reason: string | null;
+  /** PUBLIC: Markdown, under the show's row on the tapes page. */
+  note: string | null;
 }

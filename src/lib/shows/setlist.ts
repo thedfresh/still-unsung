@@ -184,6 +184,8 @@ function songLineupNote(segment: PublicSegment): string | null {
  * played, its lineup in one note (every guest on the song, HSA-569), then its own public notes.
  */
 function songLineNotes(segment: PublicSegment, quotes: readonly SegmentQuote[]): LineNote[] {
+  // Most songs have none of these: no tune, no doubt, no lineup, no quote, no note (HSA-630).
+  if (!segment.tuneFrom && segment.playedCertainty === "CONFIRMED" && segment.lineup.length === 0 && quotes.length === 0 && segment.notes.length === 0) return [];
   const lineup = songLineupNote(segment);
   const plain = [...playNotes(segment), ...(lineup ? [lineup] : [])].map((text) => ({ text, markdown: false }));
   const quoted = quoteLineNote(quotes);

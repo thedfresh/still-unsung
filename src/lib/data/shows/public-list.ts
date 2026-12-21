@@ -59,7 +59,11 @@ async function showsOfTypeKinds(db: PrismaClient, kinds: readonly ShowTypeKind[]
 async function spokenWordShows(db: PrismaClient): Promise<Set<number>> {
   const rows = await db.set.findMany({ where: visibleWhere("set"), select: { showId: true, setType: { select: { name: true } } } });
   const types = new Map<number, string[]>();
-  for (const row of rows) types.set(row.showId, [...(types.get(row.showId) ?? []), row.setType.name]);
+  for (const row of rows) {
+    const list = types.get(row.showId);
+    if (list) list.push(row.setType.name);
+    else types.set(row.showId, [row.setType.name]);
+  }
   return new Set([...types].flatMap(([showId, names]) => (isSpokenWord(names) ? [showId] : [])));
 }
 
@@ -69,19 +73,23 @@ async function showKindSets(db: PrismaClient): Promise<{ studio: Set<number>; in
   return { studio, interviews, spoken };
 }
 
-/** The IDs of the shows with at least one public recording. One query. */
-export async function showsWithRecording(db: PrismaClient): Promise<Set<number>> {
-  const rows = await db.recording.findMany({ where: visibleWhere("recording"), distinct: ["showId"], select: { showId: true } });
+/** The limit to some shows, first in a `where` (conventions, section 8); none for every show. */
+const onlyShows = (showIds: readonly number[] | undefined) => (showIds ? [{ showId: { in: [...showIds] } }] : []);
+
+/** The IDs of the shows with at least one public recording; `showIds` limits the read to those shows. One query. */
+export async function showsWithRecording(db: PrismaClient, showIds?: readonly number[]): Promise<Set<number>> {
+  const rows = await db.recording.findMany({ where: allOf(...onlyShows(showIds), visibleWhere("recording")), distinct: ["showId"], select: { showId: true } });
   return new Set(rows.map((row) => row.showId));
 }
 
 /**
  * The IDs of the shows with a known setlist: a public set holds a public segment. It is the rule
- * of `hasSetlist` (`src/lib/shows/setlist.ts`), as one query. One query.
+ * of `hasSetlist` (`src/lib/shows/setlist.ts`), as one query. `showIds` limits the read to those
+ * shows (the show editor's tapes line, HSA-628). One query.
  */
-export async function showsWithSetlist(db: PrismaClient): Promise<Set<number>> {
+export async function showsWithSetlist(db: PrismaClient, showIds?: readonly number[]): Promise<Set<number>> {
   const rows = await db.set.findMany({
-    where: allOf(visibleWhere("set"), { segments: { some: visibleWithin("segment", "set") } }),
+    where: allOf(...onlyShows(showIds), visibleWhere("set"), { segments: { some: visibleWithin("segment", "set") } }),
     distinct: ["showId"],
     select: { showId: true },
   });
@@ -211,8 +219,8 @@ export async function showYears(db: PrismaClient): Promise<number[]> {
 }
 
 /**
- * What the shows page's browser filters compare (HSA-591), for each of these shows: its year, its
- * band group, its kind of show, a public recording, a known setlist. The same rules as the server
+ * What the shows page's browser filters compare (HSA-591), for each of these shows: its date's
+ * known parts (HSA-631: the date filter's partial-date rule, as `liesWithin` above), its band group, its kind of show, a public recording, a known setlist. The same rules as the server
  * filters above (`groupOfShow`, `showsOfTypeKinds`, `showsWithRecording`, `showsWithSetlist`), so a
  * filter in the browser lists the same shows as the server would. Five queries.
  */
@@ -221,6 +229,8 @@ export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow
   return shows.map((show) => ({
     id: show.id,
     year: show.dateYear,
+    month: show.dateYear === null ? null : show.dateMonth,
+    day: show.dateYear === null || show.dateMonth === null ? null : show.dateDay,
     group: groupOfShow(show, bands),
     kind: studio.has(show.id) ? "studio" : interviews.has(show.id) ? "interview" : "other",
     spoken: spoken.has(show.id),

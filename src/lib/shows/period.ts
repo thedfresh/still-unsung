@@ -1,7 +1,8 @@
 /**
- * Year, month, date and range addresses (D1, HSA-251): `/1978`, `/1978-05`, `/1978-05-13` and a
- * range `/1978--1980` or `/1978-05--1978-08`. The range uses "--", the ISO 8601 form of a time
- * interval that is safe in a path. Pure: no database, no React.
+ * Year, month, date and range addresses (D1, HSA-251, HSA-631): `/1978`, `/1978-05`, `/1978-05-13`
+ * and a range: `/1977-1979` for whole years, `/1978-05--1978-08` for any other. Four digits after a
+ * single hyphen cannot be a month, so `1977-1979` is a year range. The "--" form (ISO 8601's time
+ * interval, safe in a path) is read for every range. Pure: no database, no React.
  *
  * A show matches a period when its whole known date lies inside it (`liesWithin`,
  * `src/lib/order/date-range.ts`). A show dated only "1978" is in `/1978`, but not in `/1978-05`:
@@ -62,12 +63,17 @@ export function isSingle(period: Period): boolean {
   return sameBound(period.from, period.to);
 }
 
+/** A range of whole years written with one hyphen: "1977-1979". */
+const YEAR_RANGE = /^(\d{4})-(\d{4})$/;
+
 /**
- * A period from address text: one bound, or two bounds joined by "--". Null for any other text,
- * an impossible date, or a range that ends before it starts.
+ * A period from address text: one bound, two bounds joined by "--", or two years joined by one
+ * hyphen ("1977-1979"). Null for any other text, an impossible date, or a range that ends before
+ * it starts.
  */
 export function parsePeriod(text: string): Period | null {
-  const parts = text.split("--");
+  const years = YEAR_RANGE.exec(text);
+  const parts = years ? [years[1], years[2]] : text.split("--");
   if (parts.length > 2) return null;
   const from = parseBound(parts[0] ?? "");
   const to = parts.length === 2 ? parseBound(parts[1] ?? "") : from;
@@ -76,14 +82,24 @@ export function parsePeriod(text: string): Period | null {
   return { from, to };
 }
 
-/** The address text of a period: "1978" for one bound, "1978--1980" for a range. */
-export function periodText(period: Period): string {
-  return isSingle(period) ? boundText(period.from) : `${boundText(period.from)}--${boundText(period.to)}`;
+/** True when both ends are whole years: "1978", "1977-1979". */
+export function isWholeYears(period: Period): boolean {
+  return period.from.month === null && period.to.month === null;
 }
 
 /**
- * The address of a year, month or day page: `/shows/1978`, `/shows/1978-05`, `/shows/1978-05-13`.
- * A range has no page of its own: the show list's date filter holds it.
+ * The address text of a period: "1978" for one bound, "1977-1979" for a range of whole years,
+ * "1978-05--1978-08" for any other range.
+ */
+export function periodText(period: Period): string {
+  if (isSingle(period)) return boundText(period.from);
+  return `${boundText(period.from)}${isWholeYears(period) ? "-" : "--"}${boundText(period.to)}`;
+}
+
+/**
+ * The address of a period (HSA-631): `/shows/1978`, `/shows/1978-05`, `/shows/1978-05-13`,
+ * `/shows/1977-1979`, `/shows/1978-05--1978-08`. Each is the one show list with the period as its
+ * date filter.
  */
 export function periodPath(period: Period): string {
   return `/shows/${periodText(period)}`;
@@ -93,6 +109,11 @@ export function periodPath(period: Period): string {
 export function periodWords(period: Period): string {
   const words = (bound: DateBound) => dateWords(bound.year, bound.month, bound.day) ?? boundText(bound);
   return isSingle(period) ? words(period.from) : `${words(period.from)} to ${words(period.to)}`;
+}
+
+/** The show list's title for a period: "Shows in 1978", "Shows in May 1978", "Shows from 1977 to 1979". */
+export function periodTitle(period: Period): string {
+  return `Shows ${isSingle(period) ? "in" : "from"} ${periodWords(period)}`;
 }
 
 /** The period one step before or after a single year, month or date. Null for a range. */
@@ -113,7 +134,7 @@ export function stepPeriod(period: Period, step: 1 | -1): Period | null {
 }
 
 /**
- * The periods before and after a year, month or day page, for the ‹ › of its Years pill (HSA-594).
+ * The periods before and after a single year, month or day, for the ‹ › of the Years pill (HSA-594, HSA-631).
  * A year steps to the nearest year with shows (`years`, earliest first); a month or a day steps
  * one month or one day (`stepPeriod`).
  */
@@ -129,6 +150,11 @@ export function periodSteps(period: Period, years: readonly number[]): { before:
 export function yearPeriod(year: number): Period {
   const bound = { year, month: null, day: null };
   return { from: bound, to: bound };
+}
+
+/** The whole years from one year to another: "1977-1979", or one year when they are the same. */
+export function yearsPeriod(from: number, to: number): Period {
+  return { from: { year: from, month: null, day: null }, to: { year: to, month: null, day: null } };
 }
 
 /** The period of one month of a year. */

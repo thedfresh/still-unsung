@@ -5,6 +5,9 @@ import { IMPORT_RULES_SLUG } from "@/lib/import-rules";
 import { CHANGES_PAGE_SIZE } from "@/lib/data/changes/list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
+import { pathFor } from "@/lib/data/addresses/paths";
+import { PANEL_ENTITY_SELECT, publicMarkOf } from "@/lib/data/visibility/filters";
+import type { GuidePageEditData } from "@/lib/guide-pages/edits";
 
 /**
  * The agent import rules: the body and the `rev` to cite in an update. Read on every call, never
@@ -41,7 +44,60 @@ export async function listPublicGuidePages() {
   return sortByName(pages, (page) => page.title);
 }
 
+/** One row of the admin list of guide pages (HSA-629). */
+export interface GuidePageRow {
+  id: number;
+  title: string;
+  slug: string;
+  /** True when readers see the page, by the visibility module's rule. */
+  shown: boolean;
+}
+
+/** The IDs of these guide pages that the public site shows, by the visibility module's rule. */
+async function publicGuidePageIds(ids: number[]): Promise<Set<number>> {
+  if (ids.length === 0) return new Set();
+  const rows = await getPrisma().guidePage.findMany({ where: { id: { in: ids }, ...visibleWhere("guidePage") }, select: { id: true } });
+  return new Set(rows.map((row) => row.id));
+}
+
+/** Every guide page for the admin list, public or not, by title. Two queries. Only an admin page may call it. */
+export async function listGuidePagesForAdmin(): Promise<GuidePageRow[]> {
+  const pages = await getPrisma().guidePage.findMany({ select: { id: true, title: true, slug: true } });
+  const shown = await publicGuidePageIds(pages.map((page) => page.id));
+  return sortByName(
+    pages.map((page) => ({ ...page, shown: shown.has(page.id) })),
+    (page) => page.title,
+  );
+}
+
+/** True when a guide page has this ID: the proxy's 404 check of the editor's address. */
+export async function guidePageExists(id: number): Promise<boolean> {
+  return (await getPrisma().guidePage.count({ where: { id } })) > 0;
+}
+
+/**
+ * One guide page for its admin editor, with its `rev`; null when none has this ID. The public
+ * switch shows the entity's own mark (`publicMarkOf`), the field the save writes.
+ */
+export async function getGuidePageEditData(id: number): Promise<GuidePageEditData | null> {
+  const page = await getPrisma().guidePage.findUnique({
+    where: { id },
+    select: { id: true, title: true, body: true, slug: true, rev: true, entity: { select: PANEL_ENTITY_SELECT } },
+  });
+  if (!page) return null;
+  return {
+    id: page.id,
+    rev: page.rev,
+    slug: page.slug,
+    rulesPage: page.slug === IMPORT_RULES_SLUG,
+    publicHref: page.slug === IMPORT_RULES_SLUG ? null : pathFor("GuidePage", page.slug),
+    draft: { title: page.title, body: page.body, publicMark: publicMarkOf(page.entity) },
+  };
+}
+
 export interface ImportRulesView {
+  /** The guide page's ID: its editor's address. */
+  id: number;
   title: string;
   body: string;
   rev: number;
@@ -76,5 +132,5 @@ export async function getImportRulesForAdmin(): Promise<ImportRulesView | null> 
     });
     lastChange = { id, page: Math.floor(newer / CHANGES_PAGE_SIZE) + 1 };
   }
-  return { title: page.title, body: page.body, rev: page.rev, updatedAt: page.updatedAt, lastChange };
+  return { id: page.id, title: page.title, body: page.body, rev: page.rev, updatedAt: page.updatedAt, lastChange };
 }

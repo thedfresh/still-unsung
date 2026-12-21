@@ -58,3 +58,28 @@ export function isTapeWanted(list: TapesList, facts: TapeWantFacts): boolean {
   if (facts.hasRecording) return false;
   return list === "setlist" ? facts.hasSetlist : facts.hasSetlist || facts.hasYear;
 }
+
+/** What the rule reads of a show beside the curator's choice. */
+export type TapeWantShowFacts = Omit<TapeWantFacts, "choice">;
+
+/** The three choices, in the order the show editor offers them (HSA-628), with their words. */
+export const TAPE_WANT_CHOICES: ReadonlyArray<readonly [TapeWantChoice, string]> = [
+  ["AUTOMATIC", "Automatic"],
+  ["ALWAYS", "Always list it"],
+  ["NEVER", "Never list it"],
+];
+
+/** The words of a choice: "Always list it". */
+export const tapeWantChoiceWords = (choice: TapeWantChoice): string => TAPE_WANT_CHOICES.find(([value]) => value === choice)?.[1] ?? choice;
+
+/**
+ * What the choice "Automatic" does now for one show, in words (HSA-628): whether the rule lists
+ * it, in which list, and why. "Listed: a setlist and no recording."
+ */
+export function automaticWords(facts: TapeWantShowFacts): string {
+  const show: TapeWantFacts = { ...facts, choice: "AUTOMATIC" };
+  if (isTapeWanted("setlist", show)) return "Listed: a setlist and no recording.";
+  if (isTapeWanted("dated", show)) return "Listed only with the dated shows: a year, but no setlist and no recording.";
+  if (facts.hasRecording) return "Not listed: it has a recording.";
+  return "Not listed: no setlist and no year.";
+}

@@ -1,7 +1,7 @@
 import { expect } from "vitest";
 import type { getPrisma } from "@/lib/db";
 import { headFacts, mainHtml, pageDocument } from "./page-html";
-import type { PlainServers } from "./plain-servers";
+import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, type PlainServers } from "./plain-servers";
 
 // The checks that every record page of the plain public server shares (HSA-609, HSA-610): the
 // same HTML and head as Next.js, the islands a page loads, and the requests left to Next.js.
@@ -80,6 +80,23 @@ export function headScripts(page: Document): { preloads: string[]; scripts: stri
     preloads: [...page.querySelectorAll('head link[rel="modulepreload"]')].map((link) => link.getAttribute("href") ?? ""),
     scripts: [...page.querySelectorAll('head script:not([type="application/ld+json"])')].map((script) => script.getAttribute("src") ?? "inline"),
   };
+}
+
+/**
+ * The show list's one island (HSA-608, HSA-631), at `/shows` and at each date address: after the
+ * header's search box (HSA-607), the pill row's HTML, its props as JSON and one module script; the
+ * head preloads every file of both bundles, the shared one once (HSA-619), and loads the loading
+ * bar. The cards stay outside the island. Gives the island's element.
+ */
+export function expectShowListIsland(page: Document): Element {
+  const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
+  expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
+  expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
+  expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-cards"]);
+  expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-cards"]], scripts: [PLAIN_LOADING_BAR] });
+  const island = page.querySelector('main [data-island="filtered-cards"]')!;
+  expect(island.querySelector("[data-show-card]")).toBeNull();
+  return island;
 }
 
 /**

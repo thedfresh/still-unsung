@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTapeWanted, TAPES_LISTS, tapesListHref, tapesListOf, type TapeWantChoice, type TapeWantFacts } from "./tapes-wanted";
+import { automaticWords, isTapeWanted, tapeWantChoiceWords, TAPES_LISTS, tapesListHref, tapesListOf, type TapeWantChoice, type TapeWantFacts } from "./tapes-wanted";
 
 // HSA-626: every choice × setlist yes/no × recording yes/no × year yes/no, for both lists.
 // Invented shows only.
@@ -67,5 +67,33 @@ describe("the tapes page's address (HSA-627)", () => {
     expect(tapesListHref("setlist")).toBe("/tapes-wanted");
     expect(tapesListHref("dated")).toBe("/tapes-wanted?list=dated");
     for (const list of TAPES_LISTS) expect(tapesListOf(new URL(tapesListHref(list), "https://example.org").searchParams)).toBe(list);
+  });
+});
+
+describe("what Automatic does now, in the show editor (HSA-628)", () => {
+  it("says a show with a setlist and no recording is listed", () => {
+    expect(automaticWords({ hasSetlist: true, hasRecording: false, hasYear: true })).toBe("Listed: a setlist and no recording.");
+    expect(automaticWords({ hasSetlist: true, hasRecording: false, hasYear: false })).toBe("Listed: a setlist and no recording.");
+  });
+
+  it("says a show with a recording is not listed, with a setlist or not", () => {
+    for (const hasSetlist of BOTH) for (const hasYear of BOTH) expect(automaticWords({ hasSetlist, hasRecording: true, hasYear })).toBe("Not listed: it has a recording.");
+  });
+
+  it("says a show with neither a setlist nor a recording is listed only with the dated shows when it has a year, else not listed", () => {
+    expect(automaticWords({ hasSetlist: false, hasRecording: false, hasYear: true })).toBe("Listed only with the dated shows: a year, but no setlist and no recording.");
+    expect(automaticWords({ hasSetlist: false, hasRecording: false, hasYear: false })).toBe("Not listed: no setlist and no year.");
+  });
+
+  it("agrees with the rule for every show of facts", () => {
+    for (const facts of CASES.filter((one) => one.choice === "AUTOMATIC")) {
+      const words = automaticWords(facts);
+      expect(words.startsWith("Listed:")).toBe(isTapeWanted("setlist", facts));
+      expect(words.startsWith("Not listed")).toBe(!isTapeWanted("dated", facts));
+    }
+  });
+
+  it("names each choice in the editor's words", () => {
+    expect(CHOICES.map(tapeWantChoiceWords)).toEqual(["Automatic", "Always list it", "Never list it"]);
   });
 });
