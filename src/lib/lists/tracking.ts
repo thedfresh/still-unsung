@@ -1,6 +1,6 @@
 /**
  * The tracking keys that other sites and mail add to an address (plan log, 2026-12-20). A page
- * ignores them: they never choose a view, and the plain server picks the same stored page with or
+ * ignores them: they never choose a view, and the plain server draws the same page with or
  * without them. No redirect: the address bar keeps them. Pure: no database, no React.
  */
 

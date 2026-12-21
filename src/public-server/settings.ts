@@ -7,8 +7,9 @@ export interface PublicServerSettings {
   /** `PUBLIC_SERVER_NEXT_URL`: the Next.js server that answers every request this server does not (http://127.0.0.1:3000). */
   next: URL;
   /**
-   * `PUBLIC_SERVER_STORE_PAGES`: "on" keeps a stored page's finished HTML and sends it again until
-   * the archive changes (HSA-614); "off" (the default) draws every page for every request. Off
+   * `PUBLIC_SERVER_STORE_PAGES`: "on" keeps the one built show list of `/shows` and the date
+   * addresses and uses it again until the archive changes (HSA-614, HSA-632); "off" (the default)
+   * reads and draws every page whole for every request. Off
    * until the design and the reads are as fast as they can be (user, 2026-12-20); off again to
    * rule the store out when a page looks wrong.
    */

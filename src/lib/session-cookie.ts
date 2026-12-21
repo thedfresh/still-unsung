@@ -3,7 +3,7 @@ export const SESSION_COOKIES = ["__Secure-authjs.session-token", "authjs.session
 
 /**
  * True when a `Cookie` header carries a session cookie. It does not check the session: a page that
- * must never be shared with a curator (a stored page, HSA-614) treats every such request as
+ * must never be shared with a curator (a stored part of a page, HSA-614, HSA-632) treats every such request as
  * signed in.
  */
 export function hasSessionCookie(cookieHeader: string | undefined): boolean {

@@ -8,10 +8,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 import { assetTable } from "@/public-server/assets";
 import type { PageRoute } from "@/public-server/pages";
-import { createPublicServer } from "@/public-server/server";
+import { createPublicServer, withStoredHtml } from "@/public-server/server";
 import { HEALTH_PATH } from "@/public-server/static-files";
 import { notFound } from "@/public-server/stubs/next-navigation";
-import { withoutTracking } from "@/lib/lists/tracking";
 
 // The bundle resolves these to the stand-ins (scripts/public-server/build.ts); so does this test.
 vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
@@ -69,25 +68,35 @@ let assetDir = "";
 const logged: string[] = [];
 
 /** Pages for the test: one that draws, one that gives null, one that calls `notFound()`, one that fails. */
-/** The stored route's state: each drawing counts, and the test sets when the data last changed. */
-const stored = { draws: 0, changedAt: null as Date | null, gate: null as Promise<void> | null };
+/** The stored part's state: each building counts, and the test sets when the data last changed. */
+const stored = { builds: 0, changedAt: null as Date | null, gate: null as Promise<void> | null };
 
-/** The stored route's address: the path and the query without tracking keys; `other` is not stored. */
-function storedAddress(url: URL): URL | null {
-  if (url.searchParams.has("other")) return null;
-  const query = withoutTracking(url.searchParams).toString();
-  return new URL(query ? `/stored?${query}` : "/stored", url);
+const SLOT = "<stored-part></stored-part>";
+
+/** Build the shared part: it counts, and waits for the gate when the test sets one. */
+async function buildPart(): Promise<Buffer> {
+  stored.builds += 1;
+  const count = stored.builds;
+  if (stored.gate) await stored.gate;
+  return Buffer.from(`<p>Part ${count}</p>`);
 }
 
 const PAGES: PageRoute[] = [
   {
+    // Each request draws its own heading; the part comes from the store when there is one.
     pattern: /^\/stored$/,
-    load: async (_match, url) => {
-      stored.draws += 1;
-      if (stored.gate) await stored.gate;
-      return { metadata: { title: "Stored – StillUnsung" }, body: createElement("h1", null, `Drawing ${stored.draws} of ${url.search || "the plain page"}`) };
+    load: async (_match, url, store) => {
+      const html = store ? await store.part("part", async () => stored.changedAt, buildPart) : await buildPart();
+      return {
+        metadata: { title: "Stored – StillUnsung" },
+        body: createElement("main", null, createElement("h1", null, `Drawn for ${url.search || "the plain page"}`), createElement("stored-part")),
+        stored: { slot: SLOT, html },
+      };
     },
-    stored: { address: storedAddress, changedAt: async () => stored.changedAt },
+  },
+  {
+    pattern: /^\/no-slot$/,
+    load: async () => ({ metadata: { title: "No slot – StillUnsung" }, body: createElement("h1", null, "No slot"), stored: { slot: SLOT, html: Buffer.from("<p>lost</p>") } }),
   },
   { pattern: /^\/sample$/, load: async () => ({ metadata: { title: "Sample – StillUnsung", description: "A sample page." }, body: createElement("h1", null, "A sample page") }) },
   { pattern: /^\/shows\/(\d{4})$/, load: async () => null },
@@ -260,7 +269,7 @@ describe("the plain public server hands Next.js every request it does not serve"
   });
 });
 
-describe("the plain public server's stored pages (HSA-614)", () => {
+describe("the plain public server's stored parts (HSA-614, HSA-632)", () => {
   const html = async (pathname: string, init?: RequestInit) => {
     const response = await ask(pathname, init);
     expect(response.status, pathname).toBe(200);
@@ -269,64 +278,76 @@ describe("the plain public server's stored pages (HSA-614)", () => {
   };
   const signedIn = { headers: { Cookie: "theme=dark; authjs.session-token=abc" } };
 
-  it("draws a stored page once, sends it again with no new read, and draws it again after a change", async () => {
+  it("builds a stored part once, uses it again in each page, and builds it again after a change", async () => {
     stored.changedAt = new Date(Date.now() - 3_600_000);
-    const before = stored.draws;
+    const before = stored.builds;
     const first = await html("/stored");
-    expect(first).toContain(`Drawing ${before + 1} of the plain page`);
+    expect(first).toContain(`<h1>Drawn for the plain page</h1><p>Part ${before + 1}</p></main>`);
+    expect(first).not.toContain("stored-part");
     expect(await html("/stored")).toBe(first);
-    expect(stored.draws).toBe(before + 1);
+    expect(stored.builds).toBe(before + 1);
     stored.changedAt = new Date(Date.now() - 3_000_000);
-    expect(await html("/stored")).toContain(`Drawing ${before + 2} of the plain page`);
-    expect(stored.draws).toBe(before + 2);
+    expect(await html("/stored")).toContain(`<p>Part ${before + 2}</p>`);
+    expect(stored.builds).toBe(before + 2);
   });
 
-  it("sends the same stored page with tracking keys, drawn for the address without them", async () => {
+  it("uses the one stored part in the page of every address, each page drawn for its own address", async () => {
     const plain = await html("/stored");
-    const draws = stored.draws;
-    expect(await html("/stored?utm_source=news&utm_medium=mail")).toBe(plain);
-    expect(await html("/stored?fbclid=abc123")).toBe(plain);
-    expect(stored.draws).toBe(draws);
-    const filtered = await html("/stored?rec=1&fbclid=abc123");
-    expect(filtered).toContain("of ?rec=1<");
-    expect(await html("/stored?rec=1")).toBe(filtered);
-    expect(stored.draws).toBe(draws + 1);
+    const builds = stored.builds;
+    const part = `<p>Part ${builds}</p>`;
+    expect(await html("/stored?utm_source=news&utm_medium=mail")).toContain(part);
+    const filtered = await html("/stored?rec=1");
+    expect(filtered).toContain(`Drawn for ?rec=1</h1>${part}`);
+    expect(filtered).not.toBe(plain);
+    expect(stored.builds).toBe(builds);
   });
 
-  it("never sends a stored page to a signed-in visitor, and never stores the page drawn for one", async () => {
+  it("never gives a stored part to a signed-in visitor, and never stores the part built for one", async () => {
     stored.changedAt = new Date(Date.now() - 2_000_000);
-    const draws = stored.draws;
-    // Signed in first: drawn for the visitor and not stored.
-    expect(await html("/stored", signedIn)).toContain(`Drawing ${draws + 1} `);
-    expect(await html("/stored", { headers: { Authorization: "Bearer suat_invented" } })).toContain(`Drawing ${draws + 2} `);
+    const builds = stored.builds;
+    // Signed in first: built for the visitor and not stored.
+    expect(await html("/stored", signedIn)).toContain(`<p>Part ${builds + 1}</p>`);
+    expect(await html("/stored", { headers: { Authorization: "Bearer suat_invented" } })).toContain(`<p>Part ${builds + 2}</p>`);
     const anonymous = await html("/stored");
-    expect(anonymous).toContain(`Drawing ${draws + 3} `);
-    // The stored page exists now; a signed-in visitor still gets a page drawn for them.
-    expect(await html("/stored", signedIn)).toContain(`Drawing ${draws + 4} `);
+    expect(anonymous).toContain(`<p>Part ${builds + 3}</p>`);
+    // The stored part exists now; a signed-in visitor still gets a part built for them.
+    expect(await html("/stored", signedIn)).toContain(`<p>Part ${builds + 4}</p>`);
     expect(await html("/stored")).toBe(anonymous);
-    expect(stored.draws).toBe(draws + 4);
+    expect(stored.builds).toBe(builds + 4);
   });
 
-  it("draws the page once for requests that come at the same moment", async () => {
+  it("builds the part once for requests that come at the same moment", async () => {
     stored.changedAt = new Date(Date.now() - 1_000_000);
     let open = () => {};
     stored.gate = new Promise<void>((resolve) => (open = resolve));
-    const draws = stored.draws;
-    const pages = Promise.all([html("/stored"), html("/stored?utm_campaign=x"), html("/stored")]);
+    const builds = stored.builds;
+    const pages = Promise.all([html("/stored"), html("/stored"), html("/stored")]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     open();
     const [a, b, c] = await pages;
     stored.gate = null;
     expect(b).toBe(a);
     expect(c).toBe(a);
-    expect(stored.draws).toBe(draws + 1);
+    expect(stored.builds).toBe(builds + 1);
   });
 
-  it("draws an address the route does not store each time", async () => {
-    const draws = stored.draws;
-    await html("/stored?other=1");
-    await html("/stored?other=1");
-    expect(stored.draws).toBe(draws + 2);
+  it("answers with the 500 page when the page has no slot for its stored part", async () => {
+    const response = await ask("/no-slot");
+    expect(response.status).toBe(500);
+    expect(await response.text()).not.toContain("lost");
+  });
+});
+
+describe("withStoredHtml", () => {
+  it("puts the stored HTML in the place of the one slot", () => {
+    const page = Buffer.from(`<main><h1>A</h1>${SLOT}<p>B</p></main>`);
+    expect(withStoredHtml(page, { slot: SLOT, html: Buffer.from("<ol><li>é</li></ol>") }).toString()).toBe("<main><h1>A</h1><ol><li>é</li></ol><p>B</p></main>");
+  });
+
+  it("refuses a page with no slot or with two", () => {
+    const part = { slot: SLOT, html: Buffer.from("<p>x</p>") };
+    expect(() => withStoredHtml(Buffer.from("<main></main>"), part)).toThrow(/once/);
+    expect(() => withStoredHtml(Buffer.from(`${SLOT}${SLOT}`), part)).toThrow(/once/);
   });
 });
 
