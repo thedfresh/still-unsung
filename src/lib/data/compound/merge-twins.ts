@@ -31,6 +31,8 @@ const TWIN_RULES: Readonly<Record<string, TwinRule>> = {
   Citation: {},
   SuitePart: { ignoreWhenMoved: { suiteWorkId: ["position"] } },
   Passage: { only: ["workId", "motifKey"] },
+  // One tapes entry per show (HSA-626): when both shows of a merge have one, the survivor's stays.
+  ShowTapeWant: { only: ["showId"] },
 };
 
 /** The two fields of a row that point at the same kind of record: a row that points at one record twice is a self-link, and goes. */

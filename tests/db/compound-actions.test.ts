@@ -356,6 +356,40 @@ describe("merge", () => {
     expect(await resolve("/shows/1998-04-11-duplicate")).toEqual({ type: "redirect", status: 301, to: "/shows/1998-04-11" });
   });
 
+  it("keeps the surviving show's tapes entry when both shows of a merge have one, and one Undo brings the other back", async () => {
+    const make = async (slug: string, order: number) => {
+      const id = await entity("SHOW");
+      await db.show.create({ data: { id, dateYear: 1999, dateMonth: 5, dateDay: 2, slug, showTypeId: await showTypeId(), orderOnDate: order } });
+      await db.address.create({ data: { path: `/shows/${slug}`, entityId: id } });
+      return id;
+    };
+    const survivor = await make("1999-05-02", 1);
+    const loser = await make("1999-05-02-duplicate", 2);
+    const kept = await db.showTapeWant.create({ data: { showId: survivor, choice: "ALWAYS", reason: "Invented reason.", note: "Invented note." } });
+    const dropped = await db.showTapeWant.create({ data: { showId: loser, choice: "NEVER", reason: "Invented other reason." } });
+    const row = await db.show.findUniqueOrThrow({ where: { id: loser } });
+    const changeset = await saved([{ op: "delete", type: "Show", id: loser, rev: row.rev, mergeInto: survivor }]);
+    expect(await db.showTapeWant.findMany({ select: { id: true, showId: true, choice: true } })).toEqual([{ id: kept.id, showId: survivor, choice: "ALWAYS" }]);
+    await undone(changeset);
+    expect((await db.showTapeWant.findUniqueOrThrow({ where: { id: dropped.id } })).showId).toBe(loser);
+    expect((await db.showTapeWant.findUniqueOrThrow({ where: { id: kept.id } })).choice).toBe("ALWAYS");
+  });
+
+  it("moves the losing show's tapes entry when the surviving show has none", async () => {
+    const make = async (slug: string, order: number) => {
+      const id = await entity("SHOW");
+      await db.show.create({ data: { id, dateYear: 1999, dateMonth: 5, dateDay: 3, slug, showTypeId: await showTypeId(), orderOnDate: order } });
+      await db.address.create({ data: { path: `/shows/${slug}`, entityId: id } });
+      return id;
+    };
+    const survivor = await make("1999-05-03", 1);
+    const loser = await make("1999-05-03-duplicate", 2);
+    const moved = await db.showTapeWant.create({ data: { showId: loser, choice: "ALWAYS", note: "Invented note." } });
+    const row = await db.show.findUniqueOrThrow({ where: { id: loser } });
+    await saved([{ op: "delete", type: "Show", id: loser, rev: row.rev, mergeInto: survivor }]);
+    expect((await db.showTapeWant.findUniqueOrThrow({ where: { id: moved.id } })).showId).toBe(survivor);
+  });
+
   it("refuses to merge a public record with a private one", async () => {
     const a = await person("Invented A", "invented-a");
     const b = await person("Invented B", "invented-b");
