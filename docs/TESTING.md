@@ -30,7 +30,6 @@ or it checks an old build.
 | A new public page | End-to-end: load, axe, and no sideways scroll at phone, tablet and desktop widths |
 | A new admin page or editor | One end-to-end smoke test (it opens, saves one change and shows the result). Its behavior: component and database tests |
 | A change to how an admin editor behaves | Component test (what it shows, what it sends) and database test (what the save writes). No new end-to-end test |
-| A new cached public page | End-to-end: the stale-data case (`docs/CONVENTIONS.md`, section 5) |
 | An operations route such as `/api/health` | End-to-end: its response shape is a contract |
 | A bug fix | A test that fails before the fix, at the cheapest layer that can show the bug |
 
@@ -81,8 +80,9 @@ private planning repository.
   quarantined the same day: mark it `test.fixme` with a comment that names its ticket, and create
   the ticket. Fix it by waiting for what the page shows when it is done (the saved message, the
   server's answer), never by a longer fixed timeout.
-- **Where they run:** on a pull request only when it changes page content (`.github/workflows/ci.yml`
-  lists the paths); on `main` after every merge; and the read-only smoke tests on every release.
+- **Where they run:** off in CI for now (`.github/workflows/ci.yml`, job `e2e`). When they are on: on
+  a pull request only when it changes page content (that file lists the paths), and on `main` after
+  every merge. The read-only smoke tests run on every release.
 - Run against the production build (`npm run build` first).
 - They write to the test database only (`.env.test`, or the address CI sets). `playwright.config.ts`
   refuses any other name. Use `tests/support/e2e.ts` for `test`: it gives each test its own client

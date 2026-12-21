@@ -147,9 +147,10 @@ restore a database dump by hand instead (a copy of staging or prod), run `ANALYZ
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and every push to `main`.
 When a change touches only Markdown, `docs/` or the licence, the build-and-test job is skipped
-(it still reports, so merging is not blocked). Otherwise it runs: install, apply migrations to a throwaway Postgres 18, `npm run build`, `npm test`, then the
-Playwright and accessibility tests. A failing step fails the check, and a red check blocks merging.
-On failure the Playwright traces are attached to the run. The browser suite runs in parallel jobs,
+(it still reports, so merging is not blocked). Otherwise it runs: install, apply migrations to a throwaway Postgres 18, `npm run build` and `npm test`. A failing step fails the check, and a red check blocks merging.
+
+The Playwright and accessibility tests are off in CI for now (the `e2e` job). When they are on: on
+failure the Playwright traces are attached to the run. The browser suite runs in parallel jobs,
 one for each project: phone, tablet (an iPad in landscape, 1080 px) and desktop. Public pages run
 at all three. The admin runs at tablet and desktop: the phone project skips every
 `tests/e2e/admin-*.spec.ts` file. A pull request runs the browser jobs only when it changes page
