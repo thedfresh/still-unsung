@@ -11,16 +11,17 @@ import { resetDatabase } from "../support/reset-database";
 // The lighter card builder and markup (HSA-630) change how `/shows` is built, not what it says.
 // On the generated archive, this draws the plain server's `/shows` and reduces its cards to what a
 // reader gets: the text on screen, the text a screen reader hears, and every link (its address and
-// its accessible name). The fingerprints were taken from the cards before HSA-630. When a card's
+// its accessible name). The fingerprints were first taken from the cards before HSA-630,
+// and again when a partial song got a † in place of a note (HSA-638). When a card's
 // words or links change on purpose, or the generated archive changes, take them again: the test
 // prints the new ones when it fails.
 
-/** The cards' content before HSA-630: a SHA-256 of each list, and the list's length. */
+/** The cards' content as last agreed (HSA-638): a SHA-256 of each list, and the list's length. */
 const BEFORE = {
   cards: 755,
-  seen: { length: 755, sha256: "0b82460da89907064a2d15fff951c724e3c0d7ce80c9467f3f0f5564c22a424a" },
-  heard: { length: 755, sha256: "76b588476ba8a2c5696e0adeb3ffdf1c56ca9417fba96e9da5c7567cca0765c3" },
-  links: { length: 11312, sha256: "98eb91d136b6e76a7437eba54f393258450ac08db9a8408ab2dfd97176d16fc4" },
+  seen: { length: 755, sha256: "37642e986243887e29ea25ab3033cfeb97594cedc631c35be5cfa9dc6af28bdb" },
+  heard: { length: 755, sha256: "8f9865dc0f3e5c0f37d0c6c8e144e27512a56033c8950b18da1b76c5ec8cae68" },
+  links: { length: 11312, sha256: "a003aded0949def4637c9b7c6f61cb2ae8071b5d0c5d1a6b25514d9546702e2b" },
 };
 
 const words = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();
