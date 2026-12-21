@@ -164,14 +164,17 @@ export function CitationFields({ what, start, recent, recordings, offShow = fals
   const [recordingId, setRecordingId] = useState<number | null>(by.recordingId);
   const [recordingLabel, setRecordingLabel] = useState<string | null>(null);
   const [contributor, setContributor] = useState<{ id: number; label: string | null } | null>(by.contributorId ? { id: by.contributorId, label: by.contributorName ?? null } : null);
+  // The source that led us to the cited one (item 201).
+  const [via, setVia] = useState<{ id: number; label: string | null } | null>(by.viaSourceId ? { id: by.viaSourceId, label: by.viaSourceTitle ?? null } : null);
   const [details, setDetails] = useState<Details>({ place: start.place, citedOn: start.citedOn, excerpt: start.excerpt, note: start.note });
   const { place, citedOn, excerpt } = details;
   const used = lastUsedSources(recent).filter((s) => s.id !== source?.id);
-  const ids = supportIds(kind, by, { sourceId: source?.id ?? null, recordingId, contributorId: contributor?.id ?? null });
-  const complete = kind === "source" ? ids.sourceId !== null : kind === "recording" ? ids.recordingId !== null : ids.contributorId !== null;
+  const ids = supportIds(kind, by, { sourceId: source?.id ?? null, recordingId, contributorId: contributor?.id ?? null, viaSourceId: via?.id ?? null });
+  const viaProblem = ids.viaSourceId !== null && ids.viaSourceId === ids.sourceId ? "Pick another source than the one cited." : null;
+  const complete = (kind === "source" ? ids.sourceId !== null : kind === "recording" ? ids.recordingId !== null : ids.contributorId !== null) && viaProblem === null;
   // The support the form started with keeps its words; a new one is worded from what is picked.
-  const sameSupport = ids.sourceId === by.sourceId && ids.recordingId === by.recordingId && ids.contributorId === by.contributorId;
-  const worded = citedByLabel({ ...ids, source: source?.label, contributor: contributor?.label });
+  const sameSupport = ids.sourceId === by.sourceId && ids.recordingId === by.recordingId && ids.contributorId === by.contributorId && ids.viaSourceId === (by.viaSourceId ?? null);
+  const worded = citedByLabel({ ...ids, source: source?.label, via: via?.label, contributor: contributor?.label });
   // A recording found by its show's date is worded by that date, not by its ID alone.
   const label = sameSupport && by.label ? by.label : ids.recordingId !== null && recordingLabel ? worded.replace(`recording #${ids.recordingId}`, recordingLabel) : worded;
   const dateProblem = citedOnProblem(citedOn);
@@ -180,11 +183,12 @@ export function CitationFields({ what, start, recent, recordings, offShow = fals
   const dirty = !!kept || !sameSupport || place !== start.place || citedOn !== start.citedOn || excerpt !== start.excerpt || details.note !== start.note;
   // Escape never changes the fields: it closes the open list, then the form. Only Cancel discards.
   // The add form's unsaved entries are handed up, so a form that closes keeps them for its next opening.
-  const entries: KeptEntries = { values: { by: { ...ids, label, sourceTitle: ids.sourceId ? (source?.label ?? null) : null, contributorName: contributor?.label ?? null }, ...details }, kind };
+  const viaSourceTitle = ids.viaSourceId ? (via?.label ?? null) : null;
+  const entries: KeptEntries = { values: { by: { ...ids, label, sourceTitle: ids.sourceId ? (source?.label ?? null) : null, contributorName: contributor?.label ?? null, viaSourceTitle }, ...details }, kind };
   useEffect(() => {
     onKeep?.(dirty ? entries : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `entries` is rebuilt each render from the fields below.
-  }, [dirty, kind, source, recordingId, contributor, details]);
+  }, [dirty, kind, source, recordingId, contributor, via, details]);
   const cancel = onCancel ? { name: `Cancel the edit of the citation of ${what}`, onClick: onCancel } : onReset ? { name: `Cancel the new citation of ${what}`, onClick: onReset } : null;
   // The button reads "Add the citation"; its name says which fact.
   const words = note !== undefined && done.endsWith(" of") ? done.slice(0, -3) : `${done} ${what}`;
@@ -213,6 +217,21 @@ export function CitationFields({ what, start, recent, recordings, offShow = fals
               onNew={makeSource ? (title) => setSource(makeSource(title)) : undefined}
               after={source && hand?.sourceId === source.id ? <span className="rounded-control bg-source-tint px-2 py-0.5 text-small font-semibold text-source">in hand</span> : null}
             />
+            {/* Item 201: the source where we found the cited one ("via JerryBase"). */}
+            <RecordPicker
+              kind="source"
+              label="Found via (optional)"
+              noun="source that led to it"
+              value={pickerValue(via, "source")}
+              emptyText="Found in the source itself"
+              onChange={(choice) => setVia(choice ? { id: choice.id, label: choice.label } : null)}
+              onNew={makeSource ? (title) => setVia(makeSource(title)) : undefined}
+            />
+            {viaProblem ? (
+              <p role="alert" className={HINT_CLASS}>
+                {viaProblem}
+              </p>
+            ) : null}
           </>
         ) : null}
         {kind === "recording" && offShow ? (

@@ -121,6 +121,7 @@ const BLOCKS: Readonly<Record<string, readonly [one: string, many: string]>> = {
   "Reference.saidById": ["{n} mention was said by {t}", "{n} mentions were said by {t}"],
   "Citation.contributorId": ["{n} citation was given by {t}", "{n} citations were given by {t}"],
   "Citation.sourceId": ["{n} citation cites {t}", "{n} citations cite {t}"],
+  "Citation.viaSourceId": ["{n} citation names {t} as the source that led to its source", "{n} citations name {t} as the source that led to their source"],
   "Changeset.contributorId": ["{n} saved change has {t} as its evidence", "{n} saved changes have {t} as their evidence"],
   "Changeset.sourceId": ["{n} saved change has {t} as its evidence", "{n} saved changes have {t} as their evidence"],
 };

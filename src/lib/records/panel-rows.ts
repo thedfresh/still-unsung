@@ -52,11 +52,14 @@ export const citationRows = (
       note: string | null;
       source: { title: string | null; key: string } | null;
       contributor: { name: string } | null;
+      viaSourceId: number | null;
+      viaSource: { title: string | null; key: string } | null;
     }
   >,
 ): CitationRow[] =>
   rows.map((c) => {
     const sourceTitle = c.source ? (c.source.title ?? c.source.key) : null;
+    const viaSourceTitle = c.viaSource ? (c.viaSource.title ?? c.viaSource.key) : null;
     return {
       key: `cite-${c.id}`,
       id: c.id,
@@ -66,9 +69,11 @@ export const citationRows = (
       sourceId: c.sourceId,
       recordingId: c.recordingId,
       contributorId: c.contributorId,
-      label: citedByLabel({ ...c, source: sourceTitle, contributor: c.contributor?.name }),
+      viaSourceId: c.viaSourceId,
+      label: citedByLabel({ ...c, source: sourceTitle, via: viaSourceTitle, contributor: c.contributor?.name }),
       sourceTitle,
       contributorName: c.contributor?.name ?? null,
+      viaSourceTitle,
       place: c.place ?? "",
       citedOn: storedDateText(c.citedOn) ?? "",
       excerpt: c.excerpt ?? "",

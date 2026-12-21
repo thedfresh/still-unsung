@@ -42,6 +42,24 @@ describe("the person beside the support", () => {
     expect(screen.queryByText("Relayed by (optional):")).toBeNull();
   });
 
+  it("offers Found via for a source only; it keeps a stored via, can clear it, and refuses the cited source itself (item 201)", () => {
+    const { onDone } = fields({ sourceId: 9, sourceTitle: "Test Book", viaSourceId: 40, viaSourceTitle: "Test Base", label: 'source "Test Book", via source "Test Base"' });
+    expect(screen.getByText("Found via (optional):")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Test Base" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear source that led to it" }));
+    expect(screen.getByText("Found in the source itself")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add the citation the date of the show" }));
+    expect(onDone.mock.calls[0][0].by).toMatchObject({ sourceId: 9, viaSourceId: null });
+    fireEvent.click(screen.getByRole("radio", { name: "Someone told us" }));
+    expect(screen.queryByText("Found via (optional):")).toBeNull();
+    cleanup();
+
+    const same = fields({ sourceId: 9, sourceTitle: "Test Book", viaSourceId: 9, viaSourceTitle: "Test Book", label: "" });
+    expect(screen.getByRole("alert").textContent).toBe("Pick another source than the one cited.");
+    expect((screen.getByRole("button", { name: "Add the citation the date of the show" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(same.onDone).not.toHaveBeenCalled();
+  });
+
   it("offers the recordings of the show only for a recording", () => {
     fields();
     expect(screen.queryByRole("combobox", { name: "Recording of this show" })).toBeNull();

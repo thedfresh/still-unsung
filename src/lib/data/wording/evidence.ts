@@ -8,6 +8,9 @@ export interface EvidenceWordsInput {
   source: { title: string } | null;
   /** A source the page knows only by its ID. */
   sourceId?: number | null;
+  /** A citation's via source (item 201): the source that led to its source. */
+  viaSource?: { title: string } | null;
+  viaSourceId?: number | null;
   recordingId: number | null;
   contributor: { name: string } | null;
   /** A contributor the page knows only by its ID. */
@@ -20,6 +23,8 @@ export function evidenceWords(row: EvidenceWordsInput): string {
   if (row.ownKnowledge) parts.push("own knowledge");
   if (row.source) parts.push(`source "${row.source.title}"`);
   else if (row.sourceId) parts.push(`source #${row.sourceId}`);
+  if (row.viaSource) parts.push(`via source "${row.viaSource.title}"`);
+  else if (row.viaSourceId) parts.push(`via source #${row.viaSourceId}`);
   if (row.recordingId !== null) parts.push(`recording #${row.recordingId}`);
   if (row.contributor) parts.push(`contributor ${row.contributor.name}`);
   else if (row.contributorId) parts.push(`contributor #${row.contributorId}`);

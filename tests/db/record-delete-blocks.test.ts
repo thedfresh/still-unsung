@@ -175,6 +175,16 @@ describe("what blocks a record's delete from its editor (HSA-402)", () => {
     await agentRefused("Source", source, plan.refusal!);
   });
 
+  it("a source that a citation names as its via (item 201) is refused, on both routes, with the citation's record linked", async () => {
+    const h = await helpers();
+    const source = await richSource(h);
+    await db.citation.create({ data: { entityId: h.work, sourceId: h.book, viaSourceId: source } });
+    const plan = await blockedPlan("Source", source);
+    expect(plan.refusal).toBe('The source "Invented Tape List" cannot be deleted: 1 citation names it as the source that led to its source (work "Invented Helper Song"). Move them to another record or delete them first.');
+    expect(placesOf(plan)["Citation.viaSourceId"]).toEqual([{ name: 'work "Invented Helper Song"', href: `/admin/works/${h.work}` }]);
+    await agentRefused("Source", source, plan.refusal!);
+  });
+
   it("a person or a source that a saved change names as its evidence cannot be deleted: the words say so and suggest a merge", async () => {
     const h = await helpers();
     const person = await richPerson(h);

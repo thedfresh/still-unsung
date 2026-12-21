@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSourcesBox, creditText, sourcesBoxNames, type CreditRow, type SourcesBoxLine, type SourcesBoxShow } from "./sources-box";
+import { buildSourcesBox, creditText, sourcesBoxNames, type CreditRow, type SourcesBoxLine, type SourcesBoxShow, type ViaSource } from "./sources-box";
 
 // Invented sources and people; the rules come from the plan log of 2026-12-21 and item 200.
 
@@ -22,8 +22,12 @@ const base = (over: Partial<CreditRow>): CreditRow => ({
   contributorId: null,
   contributorName: null,
   contributorSlug: null,
+  via: null,
   ...over,
 });
+
+/** A public source that led us to the cited one (item 201). */
+const via = (id: number, title: string, over: Partial<ViaSource> = {}): ViaSource => ({ id, kind: null, title, siteName: null, url: null, authorName: null, authorSlug: null, ...over });
 
 /** A citation of a public source. */
 const cite = (sourceId: number, title: string, aspect: string | null, over: Partial<CreditRow> = {}) =>
@@ -162,6 +166,67 @@ describe("buildSourcesBox", () => {
     for (const place of ["https://www.gdsets.com/a.htm and a private remark", "http://www.gdsets.com/a.htm", "https://www.gdsets.com.example.org/a", "https://gdsets.com@example.org/a", "GDSets, page 4"]) {
       expect(buildSourcesBox([base({ sourceId: 20, sourceKind: "poster", place })], { ...SHOW, hasSetlist: false }), place).toEqual([]);
     }
+  });
+
+  describe("a source via a source (item 201)", () => {
+    const base1 = via(40, "Test Base", { url: "https://testbase.example/show/1" });
+
+    it("names the source first, then the one that led to it, which links to its own address", () => {
+      const rows = [cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE", { via: base1 }), cite(40, "Test Base", "SHOW_SETLIST")];
+      const lines = buildSourcesBox(rows, SHOW);
+      expect(text(lines)).toEqual(["Show: Test Book, via Test Base", "Setlist: Test Base"]);
+      expect(lines[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe("https://testbase.example/show/1");
+      // With no address of its own, the via source is plain text.
+      const plain = buildSourcesBox([cite(1, "Test Book", null, { via: via(41, "Test List") })], SHOW);
+      expect(text(plain)).toEqual(["Test Book, via Test List"]);
+      expect(plain[0].credits[0].parts.find((part) => part.text === "Test List")?.href).toBeNull();
+    });
+
+    it("names a via source and a person once each", () => {
+      const relay = { contributorId: 7, contributorName: "Bill Relay", via: base1 };
+      const rows = [cite(3, "Test Magazine", "SHOW_DATE", relay), cite(3, "Test Magazine", "SHOW_PLACE", relay)];
+      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Test Magazine, via Test Base and Bill Relay"]);
+    });
+
+    it("names a blog as the via by the blog and its author", () => {
+      const blog = via(42, "A Post About The Ad", { kind: "blog post", siteName: "Test Blog", authorName: "Corey Writer", url: "https://example.org/post" });
+      const lines = buildSourcesBox([cite(5, "Test Examiner ad", null, { via: blog })], SHOW);
+      expect(text(lines)).toEqual(["Test Examiner ad, via Test Blog (Corey Writer)"]);
+      expect(lines[0].credits[0].parts.find((part) => part.text === "Test Blog")?.href).toBe("https://example.org/post");
+    });
+
+    it("leaves out a private via source: the credit reads without the via", () => {
+      // The read gives no via for a private source (`loadShowCredits`).
+      expect(text(buildSourcesBox([cite(1, "Test Book", null, { via: null })], SHOW))).toEqual(["Test Book"]);
+    });
+
+    it("names the via of a GDSets image, by the same rule", () => {
+      const page = "https://www.gdsets.com/1980-01-01.htm";
+      const image = (aspect: string, over: Partial<CreditRow> = {}) => base({ sourceId: 20, sourceKind: "poster", place: page, aspect, ...over });
+      const rows = [image("SHOW_DATE", { via: base1 }), image("SHOW_PLACE", { via: base1 })];
+      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets, via Test Base"]);
+      // GDSets itself as the via of its own image says nothing new.
+      const gdsets = via(30, "GDSets", { url: "https://www.gdsets.com/" });
+      expect(text(buildSourcesBox([image("SHOW_DATE", { via: gdsets }), image("SHOW_PLACE")], { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets"]);
+    });
+
+    it("a via source alone adds no line and covers no fact", () => {
+      // The book gives only the date: the venue has no source, though the via source is a whole site.
+      const rows = [cite(1, "Test Book", "SHOW_DATE", { via: base1 })];
+      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Date: Test Book, via Test Base"]);
+      // A private source with a public via says nothing: the via is not evidence on its own.
+      expect(buildSourcesBox([base({ sourceId: 9, aspect: null, via: base1 })], SHOW)).toEqual([]);
+      // The setlist line stays the recording's: the via of a show citation covers no setlist.
+      expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE", { via: base1 })], { ...SHOW, circulating: ["AUD"] }))).toEqual([
+        "Show: Test Book, via Test Base",
+        "Setlist: Audience recording",
+      ]);
+    });
+
+    it("names the via only on the line of the facts it led to", () => {
+      const rows = [cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE"), cite(1, "Test Book", "SHOW_SETLIST")];
+      expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Show: Test Book, via Test Base", "Setlist: Test Book"]);
+    });
   });
 
   it("gives the JSON-LD the words of each credit once", () => {

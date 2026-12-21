@@ -17,6 +17,8 @@ export interface CitedValues {
   sourceId?: number | null;
   recordingId?: number | null;
   contributorId?: number | null;
+  /** The source that led to the cited source (item 201). */
+  viaSourceId?: number | null;
   place: string;
   /** The date it was cited, `YYYY-MM-DD`, or empty. */
   citedOn?: string;
@@ -33,6 +35,7 @@ export const citationColumns = (c: CitedValues) => ({
   sourceId: c.sourceId || null,
   recordingId: c.recordingId || null,
   contributorId: c.contributorId || null,
+  viaSourceId: c.viaSourceId || null,
   place: orNull(c.place),
   citedOn: orNull(c.citedOn ?? ""),
   excerpt: orNull(c.excerpt ?? ""),
@@ -46,6 +49,7 @@ export const citationColumns = (c: CitedValues) => ({
 export function citationUpdateFields(fields: Record<string, unknown>): Record<string, unknown> {
   const out = { ...fields };
   if (typeof out.sourceId === "number") out.sourceId = sourceValue(out.sourceId);
+  if (typeof out.viaSourceId === "number") out.viaSourceId = sourceValue(out.viaSourceId);
   if (typeof out.contributorId === "number") out.contributorId = personValue(out.contributorId);
   return out;
 }
@@ -56,11 +60,12 @@ export function citationUpdateFields(fields: Record<string, unknown>): Record<st
  * excerpt is left out.
  */
 export function citationFields(entityId: number, c: CitedValues) {
-  const { sourceId, recordingId, contributorId, place, citedOn, excerpt, note } = citationColumns(c);
+  const { sourceId, recordingId, contributorId, viaSourceId, place, citedOn, excerpt, note } = citationColumns(c);
   return {
     entityId,
     aspect: c.aspect,
     ...(sourceId ? { sourceId: sourceValue(sourceId) } : {}),
+    ...(viaSourceId ? { viaSourceId: sourceValue(viaSourceId) } : {}),
     ...(recordingId ? { recordingId } : {}),
     ...(contributorId ? { contributorId: personValue(contributorId) } : {}),
     place,

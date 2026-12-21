@@ -52,7 +52,7 @@ export async function getPlaceEditData(id: number, db: PrismaClient = getPrisma(
     placeCounts(db, "every"),
     // A name is its own record: its notes and citations hang from its own entity.
     db.noteAttachment.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { note: { include: { _count: { select: { attachments: true } } } } } }),
-    db.citation.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
+    db.citation.findMany({ where: { entityId: { in: nameIds } }, orderBy: { id: "asc" }, include: { source: { select: { title: true, key: true } }, viaSource: { select: { title: true, key: true } }, contributor: { select: { name: true } } } }),
     placeCard(db, id, placesRead),
   ]);
   /** A place's main name, public or not. */
