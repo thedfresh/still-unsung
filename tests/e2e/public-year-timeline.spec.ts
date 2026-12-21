@@ -7,7 +7,7 @@ import { chooseBand, filterBar } from "../support/show-filters";
 // projects in playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write
 // shows too, so the test reads only its own invented year and names.
 test.describe("the year list's timeline", () => {
-  test("the pill row reads the year; month headings, and cards with the header strip, the setlist, its notes and the incomplete reason", async ({ page, request }) => {
+  test("the pill row reads the year; the year's heading, and cards with the header strip, the setlist, its notes and the incomplete reason", async ({ page, request }) => {
     const fixture = await seedShowList();
     const facts = await addTimelineFacts(fixture);
     const year = fixture.year;
@@ -15,14 +15,12 @@ test.describe("the year list's timeline", () => {
     for (const secret of [...fixture.secret, facts.secretAct, facts.secretNote]) expect(html, secret).not.toContain(secret);
 
     await page.goto(`/shows/${year}`);
-    // The pill row (HSA-594): the Years pill reads the year, and the count is the year's shows.
+    // The date address is the one show list (HSA-631): the Years pill reads the year, and the count is the year's shows of every show.
     await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
-    await expect(filterBar(page).getByRole("status")).toHaveText("5 shows");
+    await expect(filterBar(page).getByRole("status")).toHaveText(/^5 of \d+ shows$/);
 
-    // The year-only show comes first, under its own heading; then the months in order.
-    const headings = page.locator("main h2, article h2").filter({ hasText: /Month not known| \d{4}$/ });
-    await expect(headings.first()).toHaveText("Month not known");
-    await expect(page.getByRole("heading", { level: 2, name: `March ${year}` }).getByRole("link")).toHaveAttribute("href", `/shows/${year}-03`);
+    // The list is by year; the year's heading links to its address.
+    await expect(page.locator(`#shows-${year}`).getByRole("link")).toHaveAttribute("href", `/shows/${year}`);
 
     // A card is a slim show page (HSA-585): the header strip with the band, then the Complete view's setlist and notes.
     const two = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-03-01`) }) });
@@ -52,12 +50,22 @@ test.describe("the year list's timeline", () => {
     await expect(three.getByText(`Opened for ${facts.headliner}; with ${facts.partner}`)).toHaveCount(0);
 
     // A partial date says "(not certain)"; its words are the hover text.
-    await expect(page.locator('[data-uncertain][title="Date not known exactly"]')).toHaveCount(2);
+    await expect(page.locator(`section[data-card-group="${year}"] [data-uncertain][title="Date not known exactly"]`)).toHaveCount(2);
 
-    // A month list has the same row: its Years pill reads the month, with ‹ › to the months either side.
+    // A month address has the same row: its Years pill reads the month, with ‹ › to the months either side.
     await page.goto(`/shows/${year}-05`);
     await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^May ${year}`));
     await expect(filterBar(page).getByRole("link", { name: `After: June ${year}` })).toHaveAttribute("href", `/shows/${year}-06`);
+    await expect(page.locator("[data-show-card]:visible")).toHaveCount(2);
+    // ‹ › filter in place (HSA-631): the address follows, with no page load.
+    const loads: string[] = [];
+    page.on("request", (one) => void (one.resourceType() === "document" && loads.push(one.url())));
+    await expect(async () => {
+      await filterBar(page).getByRole("link", { name: `Before: April ${year}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/shows/${year}-04$`), { timeout: 1000 });
+    }).toPass();
+    await expect(page.locator("[data-show-card]:visible")).toHaveCount(0);
+    expect(loads).toEqual([]);
   });
 
   test("the pills filter the year's cards in the browser, and the address follows", async ({ page }) => {
@@ -69,10 +77,12 @@ test.describe("the year list's timeline", () => {
     // The invented bands fall in two groups: Hunter's other bands (Ad Hoc) and a band he sat in with.
     await chooseBand(page, "Guest Appearances");
     await expect(page).toHaveURL(new RegExp(`${path}\\?band=guest-appearances$`));
-    await expect(filterBar(page).getByRole("status")).toHaveText("1 of 5 shows");
+    await expect(filterBar(page).getByRole("status")).toHaveText(/^1 of \d+ shows$/);
     await expect(cards).toHaveCount(1);
+    // Clear filters clears the year too: the whole list, at /shows (HSA-631).
     await filterBar(page).getByRole("link", { name: "Clear filters" }).click();
-    await expect(cards).toHaveCount(5);
+    await expect(page).toHaveURL(/\/shows$/);
+    await expect(filterBar(page).getByRole("status")).toHaveText(/^\d+ shows$/);
     await checkPage(page, path);
   });
 

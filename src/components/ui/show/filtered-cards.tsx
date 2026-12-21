@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
-import { listHref } from "@/lib/lists/address";
-import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
-import { browserFilterOf, unpackFlags, withBrowserFilter, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
+import { useEffect, useMemo } from "react";
+import { SHOWS_LIST } from "@/lib/shows/show-list";
+import { listFilterHref, listFilterOf, listTitle, unpackFlags, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
 import { CardsStyle } from "./cards-style";
@@ -19,21 +18,23 @@ export interface FilteredCardsBase {
 }
 
 /**
- * The pill row of the plain public server's shows page (HSA-608), over every listed show's full
- * card. The cards are the server's HTML, after the row and outside it (HSA-606). Every pill (Years
- * too) hides cards and empty years in the browser, with no request: the year page's rule
- * (`CardsStyle`). The count changes at once; the cards follow a frame later (HSA-618). The address
- * follows (`useAddressFilter`), so a reload keeps the filter.
+ * The pill row of the show list (HSA-608, HSA-631), over every listed show's full card, at
+ * `/shows` and at each date address (`/shows/1978`, `/shows/1978-05`, `/shows/1977-1979`). The
+ * cards are the server's HTML, after the row and outside it (HSA-606). Every pill, the ‹ › steps
+ * and a bar of the year chart hide cards and empty years in the browser, with no request
+ * (`CardsStyle`). The filter starts from the address (`listFilterOf`: the path's period, then the
+ * query), and the address follows it (`listFilterHref`), so a reload keeps the filter. The count
+ * changes at once; the cards follow a frame later (HSA-618).
  */
 export function FilteredCards({ base }: { base: FilteredCardsBase }) {
-  const [filter, setFilter] = useAddressFilter(
-    (params) => browserFilterOf(parseShowListQuery(params, base.span ?? undefined)),
-    (next) => listHref(SHOWS_LIST, withBrowserFilter(PLAIN_SHOW_LIST, next)),
-  );
+  const [filter, setFilter] = useAddressFilter((path, params) => listFilterOf(path, parseShowListQuery(params, base.span ?? undefined)), listFilterHref);
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
+  // The page's title follows the date span with the address (`listTitle`, as the server's head).
+  const title = listTitle(filter.dates);
+  useEffect(() => void (document.title = title), [title]);
   return (
     <>
-      <PillBar scope={{ flags, span: base.span }} filter={filter} onFilter={setFilter} clearHref={SHOWS_LIST.path} />
+      <PillBar scope={{ flags, span: base.span }} filter={filter} onFilter={setFilter} clearHref={SHOWS_LIST.path} hrefOf={listFilterHref} />
       <CardsStyle flags={flags} filter={filter} sections={base.groups} />
     </>
   );

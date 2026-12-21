@@ -38,7 +38,8 @@ test.describe("SEO", () => {
     const pages = [
       { path: `/shows/${show.slug}`, heading: /November 14, 1980/, text: show.workTitles.alpha },
       { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: `The archive documents “${songs.titles.main}” in` },
-      { path: `/shows/${list.year}`, heading: `Shows in ${list.year}`, text: list.names.hall },
+      // A date address is the show list (HSA-631): its title names the year; its heading is the list's.
+      { path: `/shows/${list.year}`, heading: "Shows", text: list.names.hall },
     ];
     for (const one of pages) {
       await page.goto(one.path);

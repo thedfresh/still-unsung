@@ -2,7 +2,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
-import { parsePeriod, type Period } from "@/lib/shows/period";
+import { parsePeriod } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST, parseMonthDay } from "@/lib/shows/show-list";
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -14,7 +14,7 @@ import { getTimelineCards } from "@/lib/data/cards";
 import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
-import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, PeriodShowList, ShowRow } from "./show-list-types";
+import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
@@ -122,17 +122,6 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
   };
 }
 
-/**
- * A year, month or day page (HSA-594): the period's shows as timeline cards, in the show order, with
- * the facts the pill row compares (`flagsOfShows`). The Years panel counts every listed show, so
- * their facts come too (`every`), with every year that has shows, for the year pill's ‹ ›.
- */
-export async function listPeriodShows(period: Period, db: PrismaClient = getPrisma()): Promise<PeriodShowList> {
-  const { shows, listed, years, span, bands } = await filterShows(db, { all: false, date: { from: period.from, to: period.to }, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
-  const [every, cards] = await Promise.all([flagsOfShows(db, listed, bands), getTimelineCards(shows.map((row) => row.id), db)]);
-  const inPeriod = new Set(shows.map((row) => row.id));
-  return { cards, flags: every.filter((one) => inPeriod.has(one.id)), every, span, years: years.map((one) => one.year) };
-}
 
 /** A show's slim row (HSA-592), from its line. The tapes page's rows too (HSA-626). */
 export function showRowOf(line: PublicShowLine): ShowRow {

@@ -1,10 +1,9 @@
-import { packFlags } from "@/lib/shows/show-filters";
+import { browserFilterOf, packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FilteredShows } from "@/components/ui/show/filtered-shows";
-import { PERIOD_ARTICLE_CLASS } from "@/components/ui/show/period-page";
 import { ShowListMatches } from "@/components/ui/show/show-list-view";
-import { ShowsHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { SHOWS_ARTICLE_CLASS, ShowsHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
 import { listShowsForBrowser, listPublicShowYears } from "@/lib/data/public/show-list";
 import type { SearchParams } from "@/lib/lists/query";
 import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
@@ -19,7 +18,9 @@ import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/vali
  * the same address with every show's full card (HSA-608).
  */
 export async function generateMetadata({ searchParams }: PageProps<"/shows">): Promise<Metadata> {
-  return showsPageMetadata(parseShowListQuery(await searchParams));
+  const query = parseShowListQuery(await searchParams);
+  // A date in the query is the same view as its date address (HSA-631): the head names it.
+  return showsPageMetadata(query, browserFilterOf(query).dates);
 }
 
 /**
@@ -46,7 +47,7 @@ async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchPara
 
 export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
   return (
-    <article className={PERIOD_ARTICLE_CLASS}>
+    <article className={SHOWS_ARTICLE_CLASS}>
       <ShowsHeader />
       <Suspense fallback={<p>Loading…</p>}>
         <ShowsBody searchParams={searchParams} />

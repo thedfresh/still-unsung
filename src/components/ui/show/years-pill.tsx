@@ -4,8 +4,8 @@ import { Chevron } from "./pill";
 import type { YearCount } from "@/lib/shows/show-filters";
 import { showCountWords } from "@/lib/shows/show-list";
 
-// The Years pill of the pill row and its year chart (HSA-618). The years are a span: a single
-// year has its own page, so the chart's bars link there.
+// The Years pill of the pill row and its year chart (HSA-618). The pickers choose a span of whole
+// years; a bar of the chart chooses its year. Both filter in place (HSA-631).
 
 const OUTLINE = "inline-flex min-h-9 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-pill border bg-cream pr-0.5 pl-3 text-small font-medium text-ink";
 // The select lies over the visible year and chevron, with no paint: a tap anywhere on it opens the
@@ -44,7 +44,7 @@ function ChartMark() {
  * The Years pill (HSA-618), first in the row: two native pickers in one pill outline, "1977 – 1980"
  * with a chevron after each year, each listing only the years with shows, with no counts (`yearChoices`). A change
  * goes at once (`onYears`), with no panel and no Done; From never passes To. The outline is dark
- * gold when a span is set. A month or day page puts its words first (`label`); on a year page the pickers read the year. The button at the end
+ * gold when a span is set. A month, a day or a range of months puts its words first (`label`); a single year reads in both pickers. The button at the end
  * switches the year chart (`chartId`) on and off.
  */
 export function YearsPill({ choices, from, to, set, label, chart, chartId, onChart, onYears }: { choices: readonly YearCount[]; from: number; to: number; set: boolean; label?: string; chart: boolean; chartId: string; onChart: () => void; onYears: (from: number, to: number) => void }) {

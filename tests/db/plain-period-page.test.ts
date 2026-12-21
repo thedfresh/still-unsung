@@ -1,15 +1,16 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
-import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startOnTwoYears, stopTwoYears, type PlainServers, type TwoYears } from "../support/plain-servers";
+import { startOnTwoYears, stopTwoYears, type PlainServers, type TwoYears } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
-import { headScripts } from "../support/plain-record-pages";
+import { expectShowListIsland } from "../support/plain-record-pages";
 import type { ShowListFixture, TimelineFacts } from "../support/public-show-list-seed";
 
-// The plain public server's year, month and day pages (HSA-603) against Next.js's, on two invented
-// years of shows: the same HTML inside <main>, the same head, one island (the pill row, HSA-606)
-// and no other script, and the requests it leaves to Next.js. Next.js is the production build (`npm run build` first), as in plain-show-page.
+// The date addresses (HSA-603, HSA-631) on the plain public server and on Next.js, on two invented
+// years of shows: each address is the one show list, every card, with only its period's shows
+// showing, with no script; its head follows the address; and the requests it leaves to Next.js.
+// Next.js is the production build (`npm run build` first), as in plain-show-page.
 
-/** The year of the main fixture, and a later year of shows, for the › step. */
+/** The year of the main fixture, and a later year of shows, for the › step and the ranges. */
 const YEAR = 1981;
 const LATER = 1983;
 let data: TwoYears;
@@ -26,93 +27,116 @@ beforeAll(async () => {
 
 afterAll(() => stopTwoYears(data));
 
-/** The pages to compare: a year, a month and a day, plain and with filters in the address. */
-const PAGES = [
-  `/shows/${YEAR}`,
-  `/shows/${YEAR}?band=ad-hoc`,
-  `/shows/${YEAR}?setlist=1&recording=1`,
-  `/shows/${YEAR}-05`,
-  `/shows/${YEAR}-05-13`,
-  // A year with no show.
-  `/shows/${YEAR + 1}`,
-];
+/**
+ * The shows whose cards a reader sees with no script, as `<fixture>:<n>` in the page's order: the
+ * server's style hides the rest (`hiddenCardsStyle`).
+ */
+function shownWithNoScript(page: Document): string[] {
+  const style = [...page.querySelectorAll("main style")].map((one) => one.textContent ?? "").join("");
+  const hidden = new Set([...style.matchAll(/\[data-show-card="(\d+)"\]/g)].map((match) => match[1]));
+  const names = new Map<string, string>();
+  for (const [label, one] of [["year", fixture], ["later", later]] as const) for (const [n, slug] of Object.entries(one.shows)) names.set(`/shows/${slug}`, `${label}:${n}`);
+  return [...page.querySelectorAll("main [data-show-card]")]
+    .filter((card) => !hidden.has(card.getAttribute("data-show-card") ?? ""))
+    .map((card) => [...card.querySelectorAll("a[href]")].map((a) => names.get(a.getAttribute("href") ?? "")).find(Boolean) ?? "?");
+}
 
-describe("the plain server draws the year, month and day pages as Next.js does", () => {
-  it.each(PAGES)("%s: the same HTML inside <main>, and the same head", async (path) => {
-    const [fromNext, fromPlain] = await Promise.all([html(servers.next.origin, path), html(servers.plainOrigin, path)]);
-    // The plain page is its own, not Next.js's passed through.
-    expect(fromPlain).not.toContain("/_next/");
-    const nextPage = pageDocument(fromNext);
-    const plainPage = pageDocument(fromPlain);
-    const nextMain = mainHtml(nextPage);
-    expect(nextMain).toContain("Shows in ");
-    expect(mainHtml(plainPage)).toBe(nextMain);
-    const nextHead = headFacts(nextPage);
-    expect(nextHead.title).toContain("StillUnsung");
-    expect(nextHead.jsonLd.length).toBeGreaterThanOrEqual(1);
-    expect(headFacts(plainPage)).toEqual(nextHead);
+const plainPage = async (path: string) => pageDocument(await html(servers.plainOrigin, path));
+
+describe("each date address is the one list, showing only its shows with no script (HSA-631)", () => {
+  it("sends every listed card at a year, a month, a day and a range; only the period's show", async () => {
+    // Shows 1 to 5 of each year are listed; 6 is canceled and 7 is private. Show 1 is dated by its year only.
+    const cases: [string, string[]][] = [
+      [`/shows/${YEAR}`, ["year:1", "year:2", "year:3", "year:4", "year:5"]],
+      [`/shows/${YEAR}-05`, ["year:3", "year:4"]],
+      [`/shows/${YEAR}-05-20`, ["year:4"]],
+      [`/shows/${YEAR}-${LATER}`, ["year:1", "year:2", "year:3", "year:4", "year:5", "later:1", "later:2", "later:3", "later:4", "later:5"]],
+      [`/shows/${YEAR}-05--${YEAR}-07`, ["year:3", "year:4", "year:5"]],
+      // Bands A and B are Ad Hoc; show 4's band C is a guest appearance; show 1 has no setlist.
+      [`/shows/${YEAR}?setlist=1&band=ad-hoc`, ["year:2", "year:3", "year:5"]],
+      [`/shows/${YEAR}?setlist=1`, ["year:2", "year:3", "year:4", "year:5"]],
+      // A year with no show: the whole list, every card hidden.
+      [`/shows/${YEAR + 1}`, []],
+    ];
+    for (const [path, shown] of cases) {
+      const page = await plainPage(path);
+      expect(page.querySelectorAll("main [data-show-card]"), path).toHaveLength(10);
+      expect(shownWithNoScript(page), path).toEqual(shown);
+    }
   }, 60_000);
 
-  it("indexes the year page; a month and a day are noindex", async () => {
-    const robots = async (path: string) => pageDocument(await html(servers.plainOrigin, path)).querySelector('meta[name="robots"]')?.getAttribute("content") ?? "";
-    expect(await robots(`/shows/${YEAR}`)).not.toContain("noindex");
-    for (const path of [`/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`]) expect(await robots(path), path).toContain("noindex");
-  }, 60_000);
-});
-
-describe("the plain period page's one island (HSA-606)", () => {
-  it("sends the pill row as an island: its HTML, its props as JSON, and one module script; the cards stay outside it", async () => {
-    const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}?setlist=1`));
-    const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
-    // The header search box (HSA-607) comes first; then the pill row.
-    expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
-    expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
-    expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-period"]);
-    // The head preloads every file of both bundles, the shared one once, and loads the loading bar (HSA-619).
-    expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-period"]], scripts: [PLAIN_LOADING_BAR] });
-    const island = page.querySelector('main [data-island="filtered-period"]')!;
-    expect(island.querySelector('[role="search"]')).not.toBeNull();
-    // The server drew the row with the address's filter, as the browser starts it.
-    expect(island.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Has a setlist");
-    expect(island.querySelector("[data-show-card]")).toBeNull();
-    const props = JSON.parse(island.nextElementSibling?.textContent ?? "") as { base: { path: string; groups: unknown[] } };
-    expect(props.base.path).toBe(`/shows/${YEAR}`);
-    expect(page.querySelectorAll("main [data-show-card]")).toHaveLength(5);
-  }, 60_000);
-});
-
-describe("the plain period page needs no JavaScript", () => {
-  it("holds every card, its setlist and its notes in the HTML", async () => {
-    const page = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}`));
-    const main = page.querySelector("main")!;
-    // Shows 1 to 5 are listed; 6 is canceled and 7 is private.
-    expect(main.querySelectorAll("[data-show-card]")).toHaveLength(5);
-    const text = main.textContent ?? "";
-    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, fixture.names.hall, "Partial.", "A fragment."]) expect(text, words).toContain(words);
-    // A card's note marks, with the notes under its setlist.
-    expect(text).toContain("1 (note 1)");
-    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
-    for (const n of [2, 3, 4, 5] as const) expect(hrefs, fixture.shows[n]).toContain(`/shows/${fixture.shows[n]}`);
+  it("holds every card's setlist and notes, and nothing private", async () => {
+    const page = await plainPage(`/shows/${YEAR}`);
+    const text = page.querySelector("main")?.textContent ?? "";
+    for (const words of [fixture.names.alpha, fixture.names.beta, fixture.names.gamma, fixture.names.bandA, fixture.names.hall, "Partial.", "A fragment.", "1 (note 1)", later.names.bandA]) expect(text, words).toContain(words);
     for (const secret of [...fixture.secret, facts.secretAct, facts.secretNote]) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
   }, 60_000);
 
-  it("‹ › are plain links to the pages before and after, and keep the filters", async () => {
-    const year = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}?band=ad-hoc`));
+  it("draws ‹ › as plain links to the periods before and after, keeping the filters", async () => {
+    const year = await plainPage(`/shows/${YEAR}?band=ad-hoc`);
     expect(year.querySelector('main a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${LATER}?band=ad-hoc`);
-    const laterYear = pageDocument(await html(servers.plainOrigin, `/shows/${LATER}`));
+    const laterYear = await plainPage(`/shows/${LATER}`);
     expect(laterYear.querySelector('main a[rel="prev"]')?.getAttribute("href")).toBe(`/shows/${YEAR}`);
-    expect(laterYear.querySelector("main")?.textContent).toContain(later.names.bandA);
-    const month = pageDocument(await html(servers.plainOrigin, `/shows/${YEAR}-05`));
+    const month = await plainPage(`/shows/${YEAR}-05`);
     expect(month.querySelector('main a[rel="prev"]')?.getAttribute("href")).toBe(`/shows/${YEAR}-04`);
     expect(month.querySelector('main a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${YEAR}-06`);
-    // Each step answers on the plain server.
-    for (const path of [`/shows/${LATER}?band=ad-hoc`, `/shows/${YEAR}-04`, `/shows/${YEAR}-06`]) await html(servers.plainOrigin, path);
+    // A range has no steps.
+    expect((await plainPage(`/shows/${YEAR}-${LATER}`)).querySelector('main a[rel="next"]')).toBeNull();
+  }, 60_000);
+});
+
+describe("the head follows the address (HSA-631)", () => {
+  it("names the period in the title and the description, and is its own canonical address", async () => {
+    const cases: [string, string, string][] = [
+      [`/shows/${YEAR}`, `Shows in ${YEAR}`, `/shows/${YEAR}`],
+      [`/shows/${YEAR}-05`, `Shows in May ${YEAR}`, `/shows/${YEAR}-05`],
+      [`/shows/${YEAR}-05-20`, `Shows in May 20, ${YEAR}`, `/shows/${YEAR}-05-20`],
+      [`/shows/${YEAR}-${LATER}?rec=1`, `Shows from ${YEAR} to ${LATER}`, `/shows/${YEAR}-${LATER}`],
+    ];
+    for (const [path, title, canonical] of cases) {
+      const page = await plainPage(path);
+      expect(page.title, path).toBe(`${title} – StillUnsung`);
+      // "Shows in May 1981" → "in May 1981": the description names the same period.
+      expect(page.querySelector('meta[name="description"]')?.getAttribute("content"), path).toContain(title.replace(/^Shows /, ""));
+      expect(new URL(page.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "", "http://x").pathname, path).toBe(canonical);
+    }
+  }, 60_000);
+
+  it("indexes a plain year only; a month, a day, a range and a filtered year are noindex", async () => {
+    const robots = async (path: string) => (await plainPage(path)).querySelector('meta[name="robots"]')?.getAttribute("content") ?? "";
+    expect(await robots(`/shows/${YEAR}`)).not.toContain("noindex");
+    for (const path of [`/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`, `/shows/${YEAR}-${LATER}`, `/shows/${YEAR}?rec=1`]) expect(await robots(path), path).toContain("noindex");
+  }, 60_000);
+
+  it("draws the same HTML inside <main> and the same head as Next.js", async () => {
+    for (const path of [`/shows/${YEAR}`, `/shows/${YEAR}?band=ad-hoc`, `/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`, `/shows/${YEAR}-${LATER}`]) {
+      const [fromNext, fromPlain] = await Promise.all([html(servers.next.origin, path), html(servers.plainOrigin, path)]);
+      expect(fromPlain, path).not.toContain("/_next/");
+      const nextPage = pageDocument(fromNext);
+      const plain = pageDocument(fromPlain);
+      expect(mainHtml(plain), path).toBe(mainHtml(nextPage));
+      expect(headFacts(plain), path).toEqual(headFacts(nextPage));
+    }
+  }, 60_000);
+});
+
+describe("the date address's one island (HSA-606)", () => {
+  it("sends the pill row as the show list's island: its HTML, its props as JSON, and one module script; the cards stay outside it", async () => {
+    const page = await plainPage(`/shows/${YEAR}?setlist=1`);
+    const island = expectShowListIsland(page);
+    // The server drew the row with the address's filter, as the browser starts it.
+    expect(island.querySelector('button[aria-pressed="true"]')?.textContent).toBe("Has a setlist");
+    expect(island.querySelector('[role="status"]')?.textContent).toBe("4 of 10 shows");
+    // Its breadcrumb JSON-LD: Shows, then the period.
+    const crumbs = [...page.querySelectorAll('main script[type="application/ld+json"]')].map((one) => one.textContent ?? "").join("");
+    expect(crumbs).toContain('"name":"Shows"');
+    expect(crumbs).toContain(`"name":"${YEAR}"`);
   }, 60_000);
 });
 
 describe("the plain server leaves these requests to Next.js", () => {
-  it("draws a year, a month and a day itself, with any query", async () => {
-    for (const path of [`/shows/${YEAR}`, `/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`, `/shows/${YEAR}?band=x&page=2`]) {
+  it("draws a year, a month, a day and a range itself, with any query", async () => {
+    for (const path of [`/shows/${YEAR}`, `/shows/${YEAR}-05`, `/shows/${YEAR}-05-13`, `/shows/${YEAR}-${LATER}`, `/shows/${YEAR}-05--${YEAR}-08`, `/shows/${YEAR}?band=x&page=2`]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);
@@ -123,9 +147,12 @@ describe("the plain server leaves these requests to Next.js", () => {
       `/${YEAR}`,
       `/${YEAR}-05`,
       `/years/${YEAR}`,
-      // Not one period's own text, a range, or not a date: a 404.
-      `/shows/${YEAR}-5`,
+      // Another way to write a period: a 301 to its own address (HSA-631).
       `/shows/${YEAR}--${LATER}`,
+      `/shows/${YEAR}--${YEAR}`,
+      // Not a date: a 404.
+      `/shows/${YEAR}-5`,
+      `/shows/${LATER}-${YEAR}`,
       `/shows/${YEAR}-13`,
       `/shows/${YEAR}-02-30`,
       "/shows/0042",
