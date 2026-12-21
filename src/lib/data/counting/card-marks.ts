@@ -38,6 +38,38 @@ export async function cardMarkedIds(db: PrismaClient, showIds: number[]): Promis
   return rows.map((row) => row.id);
 }
 
+/** One segment a card marks, read flat: its show, its work and its mark (`cardMarkOf`). */
+export interface MarkedSegment {
+  id: number;
+  showId: number;
+  workId: number | null;
+  mark: CountingMark;
+}
+
+/**
+ * The segments of these shows that a card marks, each with its mark (`cardMarkOf`), in the
+ * database's order. The tapes page counts a show's songs from them, whatever the show type
+ * (HSA-627). Two queries in parallel, with no nested read per segment, as a list reads thousands
+ * (HSA-622): the segments, flat, and the shows' sets with their set and show types.
+ */
+export async function cardMarkedSegments(db: PrismaClient, showIds: number[]): Promise<MarkedSegment[]> {
+  if (showIds.length === 0) return [];
+  const [segments, sets] = await Promise.all([
+    db.segment.findMany({ where: cardMarkWhere(showIds), select: { id: true, workId: true, setId: true, extent: true } }),
+    db.set.findMany({
+      where: { showId: { in: showIds } },
+      select: { id: true, showId: true, setType: { select: { includeInStats: true } }, show: { select: { showType: { select: { includeInStats: true } } } } },
+    }),
+  ]);
+  const setsById = new Map(sets.map((set) => [set.id, set]));
+  return segments.flatMap((segment) => {
+    const set = setsById.get(segment.setId);
+    if (set === undefined) return [];
+    const mark = cardMarkOf(segment.extent, { setCounts: set.setType.includeInStats, showCounts: set.show.showType.includeInStats });
+    return [{ id: segment.id, showId: set.showId, workId: segment.workId, mark }];
+  });
+}
+
 /**
  * The marks of a show card's setlist (item 189), by `cardMarkOf`. `notCounted`: the shows whose
  * type does not count and that have a song, whose cards say so and carry no song count. One query.

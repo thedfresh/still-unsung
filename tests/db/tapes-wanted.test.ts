@@ -3,13 +3,14 @@ import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { listTapesWanted } from "@/lib/data/public/tapes-wanted";
+import { tapesSetlistWords } from "@/lib/data/wording/tapes-wanted";
 import { deleteShow, showDeletePlan } from "@/lib/data/shows/delete-show";
 import { getPrisma } from "@/lib/db";
 import { seedActors } from "../support/actors";
 import { query } from "../support/auth-fixtures";
 import { seedRealisticArchive } from "../support/realistic-seed";
 import { resetDatabase } from "../support/reset-database";
-import { addSet, addSegment, addSetlist, addShow, entity, row, songWorkKind, testSetType, type SongSpec } from "../support/show-builder";
+import { addSet, addSegment, addSetlist, addShow, entity, listValue, row, songWorkKind, testSetType, type SongSpec } from "../support/show-builder";
 
 // HSA-626: "Tapes we're looking for", the reader of the two lists. Invented shows only: each
 // choice, a setlist or none, a public, private or no recording, a year or none, a private show.
@@ -120,6 +121,20 @@ describe("the tapes-wanted reader (HSA-626)", () => {
     expect(bySlug.get("1971-08-02")).toMatchObject({ songs: 2, note: "A partial tape is known." });
     expect(bySlug.get("1971-10-02")).toMatchObject({ songs: 1, note: "Ask the taper's friends." });
     expect(new Set(dated.map((one) => one.group)).size).toBe(1);
+  });
+
+  it("counts every public song of a show whose type does not count, as a studio session (HSA-627 review)", async () => {
+    const kind = await songWorkKind();
+    const setType = await testSetType("tapes-studio");
+    const studio = await listValue("show_types", "name", "Invented studio session", { includeInStats: false });
+    const [alpha, beta, gamma] = [await work("Alpha Song", kind), await work("Beta Song", kind), await work("Gamma Song", kind)];
+    const show = await addShow({ slug: "1962-12-02", year: 1962, month: 12, day: 2 });
+    await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [studio, show]);
+    await addSetlist(show, setType, [{ workId: alpha }, { workId: beta }, { workId: gamma }]);
+    const rows = await listTapesWanted("setlist", db);
+    expect(slugsOf(rows)).toEqual(["1962-12-02"]);
+    expect(rows[0].songs).toBe(3);
+    expect(tapesSetlistWords(rows[0].hasSetlist, rows[0].songs)).toBe("3 songs");
   });
 
   it("leaves out a NEVER show with a setlist, lists an ALWAYS show with a recording, and never shows a private show or the private reason", async () => {

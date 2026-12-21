@@ -1,11 +1,11 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { BandGroup } from "@/lib/band-group";
-import { countedPlayWhere, listedShowIds } from "@/lib/data/counting";
+import { cardMarkedSegments, listedShowIds } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { countSongs, type SongRow } from "@/lib/data/setlist/numbers";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { groupOfShow, showsWithRecording, showsWithSetlist } from "@/lib/data/shows/public-list";
-import { allOf, visibleWhere } from "@/lib/data/visibility";
+import { visibleWhere } from "@/lib/data/visibility";
 import { getPrisma } from "@/lib/db";
 import { isTapeWanted, type TapesList } from "@/lib/shows/tapes-wanted";
 import { getShowLines } from "./cards";
@@ -19,7 +19,7 @@ export interface TapeWantedRow extends ShowRow {
   group: BandGroup;
   /** The show has a setlist (`hasSetlist`, `showsWithSetlist`). */
   hasSetlist: boolean;
-  /** The setlist's counted songs (`countSongs`); 0 when the show has no setlist, or its type does not count. */
+  /** The songs of the show's public setlist (`countSongs`), whatever the show type; 0 when the show has no setlist. */
   songs: number;
   /** The curator's public note, Markdown; null when none. */
   note: string | null;
@@ -37,27 +37,20 @@ async function publicWorkIds(db: PrismaClient): Promise<Set<number>> {
 }
 
 /**
- * The counted songs of each show, by the show page's own count (`countSongs`). The segments it
- * numbers are those `countedIn` marks "played": the counting module's counted plays
- * (`countedPlayWhere`). Two queries in parallel, whatever the number of shows: the plays, by ID
- * only (a nested read per row costs more than the rule, HSA-622), and the shows' sets.
+ * The songs of each show's public setlist, whatever the show type (HSA-627 review): a studio
+ * session or a radio show lists its songs too, though they count in no stat. Not the counted-play
+ * rule, which leaves out a show whose type does not count. The segments are those a show card
+ * marks, with their marks (`cardMarkedSegments`); `countSongs` numbers those marked "played".
+ * Two queries, whatever the number of shows.
  */
 async function songCounts(db: PrismaClient, showIds: number[], publicWorks: Set<number>): Promise<Map<number, number>> {
-  if (showIds.length === 0) return new Map();
-  const [plays, sets] = await Promise.all([
-    // The shows' limit sits at the top of the `where` (conventions, section 8).
-    db.segment.findMany({ where: allOf({ set: { showId: { in: showIds } } }, countedPlayWhere()), select: { id: true, workId: true, setId: true } }),
-    db.set.findMany({ where: { showId: { in: showIds } }, select: { id: true, showId: true } }),
-  ]);
-  const showOfSet = new Map(sets.map((set) => [set.id, set.showId]));
   const rowsOf = new Map<number, SongRow[]>();
-  for (const play of plays) {
-    const showId = showOfSet.get(play.setId);
-    if (showId === undefined) continue;
-    const row: SongRow = { id: play.id, workId: play.workId !== null && publicWorks.has(play.workId) ? play.workId : null, workTitle: null, counting: "played" };
-    const rows = rowsOf.get(showId);
+  for (const segment of await cardMarkedSegments(db, showIds)) {
+    const workId = segment.workId !== null && publicWorks.has(segment.workId) ? segment.workId : null;
+    const row: SongRow = { id: segment.id, workId, workTitle: null, counting: segment.mark };
+    const rows = rowsOf.get(segment.showId);
     if (rows) rows.push(row);
-    else rowsOf.set(showId, [row]);
+    else rowsOf.set(segment.showId, [row]);
   }
   return new Map([...rowsOf].map(([showId, rows]) => [showId, countSongs([{ segments: rows }]).songs]));
 }
