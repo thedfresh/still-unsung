@@ -21,6 +21,8 @@ export async function shownShowIds(params: URLSearchParams, db: PrismaClient): P
   const query = showListParamsSchema.parse(Object.fromEntries(params));
   const state = gridStateOf(params, SHOW_GRID);
   const { year, group, status } = query;
+  // The grid keeps no show for a chip value that means nothing ("year=abc").
+  if ((["year", "group", "status"] as const).some((chip) => state.chips[chip] !== undefined && query[chip] === undefined)) return [];
   const chips = { year, group, status, notPublic: query.notPublic === "1", wordsNotDone: query.wordsNotDone === "1", noSource: query.noSource === "1" };
   const { where } = await indexWhere("", { ...showsServerFilterOf(query), ...chips }, db);
   const [ordered, undatedRows] = await Promise.all([orderedShowIds(db, where), db.show.findMany({ where: { AND: [where, UNDATED_SHOWS_WHERE] }, select: { id: true }, orderBy: { id: "asc" } })]);

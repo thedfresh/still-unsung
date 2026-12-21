@@ -42,7 +42,7 @@ describe("the order that a show's previous and next links follow", () => {
 
   it("keeps the shows each chip keeps, alone and with a search and a sort", async () => {
     const { when, names } = rows.find((row) => row.placeName !== null && row.grid.when.year !== null)!.grid;
-    const chips = [`year=${when.year}`, "year=1981", "year=1982", "group=ad-hoc", "group=guest-appearances", "wordsNotDone=1", "noSource=1", "notPublic=1", "status=TOOK_PLACE", "status=CANCELED"];
+    const chips = [`year=${when.year}`, "year=1981", "year=1982", "group=ad-hoc", "group=guest-appearances", "wordsNotDone=1", "noSource=1", "notPublic=1", "status=TOOK_PLACE", "status=CANCELED", "year=abc", "group=bogus", "status=BOGUS"];
     const searches = [`q=${when.year}`, `q=${when.year}-${String(when.month).padStart(2, "0")}`, `q=${encodeURIComponent(names[0].slice(0, 5).toUpperCase())}`, "q=no+such+place"];
     for (const text of [...chips, ...searches, ...chips.map((chip) => `${chip}&${searches[2]}&sort=place`), `${chips[0]}&wordsNotDone=1&dir=desc`]) {
       const params = new URLSearchParams(text);

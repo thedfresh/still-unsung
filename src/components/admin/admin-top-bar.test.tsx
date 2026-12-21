@@ -32,6 +32,22 @@ describe("AdminTopBar", () => {
     expect(getByText("Signed in as a@example.com")).toBeTruthy();
   });
 
+  it("keeps the menu open after a tap until the new page is there, then closes it for good", () => {
+    pathname = "/admin/shows";
+    const { getByRole, queryByRole, rerender } = render(<AdminTopBar />);
+    fireEvent.click(getByRole("button", { name: "Settings and Changes" }));
+    const link = getByRole("menuitem", { name: "Settings" });
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(queryByRole("menu")).not.toBeNull();
+    pathname = "/admin/settings";
+    rerender(<AdminTopBar />);
+    expect(queryByRole("menu")).toBeNull();
+    pathname = "/admin/shows";
+    rerender(<AdminTopBar />);
+    expect(queryByRole("menu")).toBeNull();
+  });
+
   it("shows the Changes count on the menu button and on Changes, hidden at 0", () => {
     const { queryByTestId, rerender, getByTestId, getByRole } = render(<AdminTopBar changesCount={0} />);
     expect(queryByTestId("changes-badge")).toBeNull();
