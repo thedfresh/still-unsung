@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { HINT_CLASS } from "@/components/admin/ui/styles";
 import { privatePillWords, roleShowTagNote } from "@/lib/data/wording";
 import type { RoleCard } from "@/lib/people/edit-types";
@@ -29,9 +29,9 @@ function Row({ row }: { row: CardRow }) {
   return (
     <li>
       {row.href ? (
-        <Link href={row.href} className={`${ROW_GRID} text-ink no-underline hover:bg-panel`}>
+        <AdminLink href={row.href} className={`${ROW_GRID} text-ink no-underline hover:bg-panel`}>
           {cells}
-        </Link>
+        </AdminLink>
       ) : (
         <div className={ROW_GRID}>{cells}</div>
       )}

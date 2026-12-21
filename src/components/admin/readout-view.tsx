@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import type { ReactNode } from "react";
 import { LINK_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { Readout, ReadoutCard, ReadoutField } from "@/lib/changes/readout";
@@ -17,9 +17,9 @@ function LinkedValue({ text, links }: { text: string; links?: ReadoutLink[] }): 
     if (at < 0) return;
     if (at > 0) parts.push(rest.slice(0, at));
     parts.push(
-      <Link key={index} href={link.href} className={LINK_CLASS}>
+      <AdminLink key={index} href={link.href} className={LINK_CLASS}>
         {link.text}
-      </Link>,
+      </AdminLink>,
     );
     rest = rest.slice(at + link.text.length);
   });
@@ -47,9 +47,9 @@ function CardTitle({ card }: { card: ReadoutCard }) {
   return (
     <p className="font-medium">
       {card.href ? (
-        <Link href={card.href} className={LINK_CLASS}>
+        <AdminLink href={card.href} className={LINK_CLASS}>
           {text}
-        </Link>
+        </AdminLink>
       ) : (
         text
       )}
@@ -70,9 +70,9 @@ function Card({ card }: { card: ReadoutCard }) {
       )}
       {card.showId !== undefined && (
         <p className="mt-1">
-          <Link href={`/admin/shows/${card.showId}`} className={LINK_CLASS}>
+          <AdminLink href={`/admin/shows/${card.showId}`} className={LINK_CLASS}>
             Open the show as it is now
-          </Link>
+          </AdminLink>
         </p>
       )}
     </li>
@@ -105,9 +105,9 @@ export function ReadoutView({ readout, counts = true }: { readout: Readout; coun
         <section key={index}>
           <h3 className="font-semibold">
             {group.href ? (
-              <Link href={group.href} className={LINK_CLASS}>
+              <AdminLink href={group.href} className={LINK_CLASS}>
                 {group.heading}
-              </Link>
+              </AdminLink>
             ) : (
               group.heading
             )}

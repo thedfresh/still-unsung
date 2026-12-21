@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { Message } from "@/components/admin/ui/components";
 import { LINK_CLASS } from "@/components/admin/ui/styles";
 import { MarkdownBody } from "@/components/ui/markdown-body";
@@ -18,9 +18,9 @@ export function ImportRulesPage({ rules }: { rules: ImportRulesView | null }) {
     <>
       <p>This is the text an agent receives from the server, word for word. It is private.</p>
       <p>
-        <Link href={adminHref("GuidePage", rules.id) ?? GUIDE_PAGES_PATH} className={LINK_CLASS}>
+        <AdminLink href={adminHref("GuidePage", rules.id) ?? GUIDE_PAGES_PATH} className={LINK_CLASS}>
           Edit the import rules
-        </Link>
+        </AdminLink>
       </p>
       <dl className="flex flex-wrap gap-x-6 gap-y-1">
         <div className="flex gap-2">
@@ -35,9 +35,9 @@ export function ImportRulesPage({ rules }: { rules: ImportRulesView | null }) {
           <dt className="font-semibold">Last change</dt>
           <dd>
             {lastChange ? (
-              <Link href={`/admin/changes?page=${lastChange.page}&change=${lastChange.id}`} className={LINK_CLASS}>
+              <AdminLink href={`/admin/changes?page=${lastChange.page}&change=${lastChange.id}`} className={LINK_CLASS}>
                 Read the change
-              </Link>
+              </AdminLink>
             ) : (
               "none in the log"
             )}

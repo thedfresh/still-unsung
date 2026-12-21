@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
 import { JobPage, jobPage } from "@/components/admin/job-page";
 import { listPendingPreviews } from "@/lib/data/changes/pending";
@@ -30,9 +30,9 @@ export default jobPage(async function Previews() {
             cells: {
               made: <span className="tabular-nums">{utc(preview.createdAt)}</span>,
               what: (
-                <Link href={`/admin/changes/pending/${preview.id}`} className={`${ROW_LINK_CLASS} block truncate`} title={`${preview.counts} Evidence: ${preview.evidence}.`}>
+                <AdminLink href={`/admin/changes/pending/${preview.id}`} className={`${ROW_LINK_CLASS} block truncate`} title={`${preview.counts} Evidence: ${preview.evidence}.`}>
                   {preview.counts}
-                </Link>
+                </AdminLink>
               ),
               by: <span className="block truncate">{preview.userEmail ?? "unknown"}</span>,
               expires: <span className="tabular-nums">{utc(preview.expiresAt)}</span>,

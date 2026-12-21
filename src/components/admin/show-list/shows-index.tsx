@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { useMemo } from "react";
 import { FilterChips, type FilterChip } from "@/components/admin/index/filter-chips";
 import { bandGroupChip, changedChip, publicChip, useIndexAddress, useShownRows } from "@/components/admin/index/index-address";
@@ -92,9 +92,9 @@ function showCells(show: ShowListRow, href: string, switching: boolean): GridRow
         }
       : {}),
     date: (
-      <Link href={href} className={`${ROW_LINK_CLASS} tabular-nums`}>
+      <AdminLink href={href} className={`${ROW_LINK_CLASS} tabular-nums`}>
         {show.date}
-      </Link>
+      </AdminLink>
     ),
     time: <span className="text-ground-muted">{show.time ?? "—"}</span>,
     band: (

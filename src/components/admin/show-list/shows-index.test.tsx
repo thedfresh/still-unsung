@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(address),
   useRouter: () => ({ replace, push, refresh: () => {} }),
 }));
-vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean }) => <a data-prefetch={String(prefetch)} {...props} /> }));
+vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean }) => <a data-prefetch={String(prefetch)} {...props} />, useLinkStatus: () => ({ pending: false }) }));
 
 /** A show of 1980 at the Test Hall: the row and what the grid reads. */
 const row = (id: number, date: string, over: object = {}, grid: object = {}) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { menuKeys } from "@/components/admin/ui/menu-keys";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
@@ -78,7 +78,7 @@ export function AdminMenu({ jobs, current, changesCount, account }: { jobs: read
           >
             {jobs.map((job) => (
               <li key={job.id} role="none">
-                <Link
+                <AdminLink
                   href={job.href}
                   role="menuitem"
                   tabIndex={-1}
@@ -88,7 +88,7 @@ export function AdminMenu({ jobs, current, changesCount, account }: { jobs: read
                 >
                   {job.label}
                   {job.id === "changes" ? <Badge count={changesCount} testId="changes-badge-menu" /> : null}
-                </Link>
+                </AdminLink>
               </li>
             ))}
           </ul>

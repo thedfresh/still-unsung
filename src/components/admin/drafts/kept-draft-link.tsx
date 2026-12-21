@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import type { MouseEvent, ReactNode } from "react";
 
 /**
@@ -24,8 +24,8 @@ export function KeptDraftLink({ href, keep, disabled = false, className, childre
     if (e.button === 1) follow(e);
   };
   return (
-    <Link href={href} prefetch={false} aria-disabled={disabled || undefined} className={className} onClick={follow} onAuxClick={stopAux}>
+    <AdminLink href={href} aria-disabled={disabled || undefined} className={className} onClick={follow} onAuxClick={stopAux}>
       {children}
-    </Link>
+    </AdminLink>
   );
 }

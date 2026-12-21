@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { useId, useState, type ReactNode } from "react";
 import { searchPickerAction } from "@/app/admin/picker-action";
 import { Combobox, useSuggestions, type ComboOption } from "@/components/ui/combobox";
@@ -147,9 +147,9 @@ export function RecordPicker({ kind, label, noun, value, onChange, emptyText, cl
     isNewRecord(value.id) || !href ? (
       `${value.label} (new ${kind})`
     ) : (
-      <Link href={href} className={LINK}>
+      <AdminLink href={href} className={LINK}>
         {value.label}
-      </Link>
+      </AdminLink>
     )
   ) : null;
 

@@ -1,4 +1,5 @@
 import type { ElementType, ReactNode } from "react";
+import { LoadingBar } from "@/components/admin/ui/loading-bar";
 
 /**
  * One scrolling pane of the admin frame (HSA-434): the list, the record, the side column. From 900 px
@@ -43,11 +44,12 @@ export function RecordArea({ children }: { children: ReactNode }) {
   return <div className="grid min-h-0 flex-1 grid-cols-1 split:grid-rows-[minmax(0,1fr)] split:p-3">{children}</div>;
 }
 
-/** What the record pane shows while a page loads. The top bar stays. */
+/** What the record pane shows while a page loads, with the loading bar. The top bar stays. */
 export function RecordLoading() {
   return (
     <Pane as="main" id="record" label="Record" className="p-8">
-      <p>Loading…</p>
+      <p role="status">Loading…</p>
+      <LoadingBar />
     </Pane>
   );
 }

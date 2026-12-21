@@ -4,12 +4,10 @@ import { indexParams, recordIndexOf, stepHref } from "@/lib/admin-index";
 import { placeTypeOf } from "@/lib/data/entity-lists";
 import { kindChoices, listPaneRows } from "@/lib/data/list-pane";
 import { adminShowNames } from "@/lib/data/shows/edit-neighbours";
-import { listShows } from "@/lib/data/shows/list";
+import { shownShowIds } from "@/lib/data/shows/index-order";
 import { entityGrid } from "@/lib/entity-grid";
 import { entityKindOf } from "@/lib/entity-lists";
 import { gridStateOf, shownGridRows } from "@/lib/lists/grid";
-import { SHOW_GRID } from "@/lib/shows/index-grid";
-import { showListParamsSchema, showsServerFilterOf } from "@/lib/validation/shows";
 
 /** A record before or after this one in the index: its address and its name. */
 export interface IndexStep {
@@ -31,11 +29,9 @@ interface Results {
   names: (ids: number[]) => Promise<Map<number, string>>;
 }
 
-/** The Shows index with these params: the same rows, chips, search and sort as its grid (`SHOW_GRID`). */
+/** The Shows index with these params: the same shows in the same order as its grid, without reading its rows. */
 async function showResults(params: URLSearchParams, db: PrismaClient): Promise<Results> {
-  const list = await listShows("", db, "oldest", showsServerFilterOf(showListParamsSchema.parse(Object.fromEntries(params))));
-  const ids = shownGridRows(list.rows, gridStateOf(params, SHOW_GRID), SHOW_GRID).map((row) => row.id);
-  return { ids, names: (wanted) => adminShowNames(db, wanted) };
+  return { ids: await shownShowIds(params, db), names: (wanted) => adminShowNames(db, wanted) };
 }
 
 /** A catalogue index with these params: the same rows, chips, search and sort as its grid (`entityGrid`). */

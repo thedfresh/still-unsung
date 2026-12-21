@@ -124,7 +124,7 @@ async function sortedIds(db: PrismaClient, where: Prisma.ShowWhereInput, sort: S
  * links read; `where` adds the year. A show that runs into the new year is in both years (the
  * show-order module's `showsInYearWhere`).
  */
-async function indexWhere(query: string, filter: ShowsFilter, db: PrismaClient): Promise<{ base: Prisma.ShowWhereInput; where: Prisma.ShowWhereInput }> {
+export async function indexWhere(query: string, filter: ShowsFilter, db: PrismaClient): Promise<{ base: Prisma.ShowWhereInput; where: Prisma.ShowWhereInput }> {
   const base: Prisma.ShowWhereInput = { AND: [searchWhere(query), await filterWhere(filter, db)] };
   return { base, where: filter.year === undefined ? base : { AND: [base, showsInYearWhere(filter.year)] } };
 }
@@ -148,6 +148,40 @@ async function filterNames(filter: ShowsFilter, db: PrismaClient): Promise<ShowL
     band: filter.band !== undefined && band ? { id: filter.band, name: band.name } : null,
     work: filter.work !== undefined && work ? { id: filter.work, name: work.title } : null,
   };
+}
+
+/** The fields of a show that `searchAndSortFacts` reads. */
+export const SEARCH_AND_SORT_SELECT = {
+  dateYear: true,
+  dateMonth: true,
+  dateDay: true,
+  scheduledTime: true,
+  updatedAt: true,
+  placeName: { select: { name: true } },
+  // The place's names and its main-name mark: the row shows the main name, the search matches any (item 194).
+  place: { select: MAIN_PLACE_NAME },
+} as const satisfies Prisma.ShowSelect;
+
+/** What the grid's search box and its time and "Recently changed" sorts read of a show: the index and the previous and next links share it. */
+export function searchAndSortFacts(show: Prisma.ShowGetPayload<{ select: typeof SEARCH_AND_SORT_SELECT }>): Pick<ShowGridFacts, "minutes" | "changed" | "when" | "names"> {
+  return {
+    // A time is stored as a moment on 1 January 1970 (24:00 is the next midnight, the last time of its date).
+    minutes: show.scheduledTime === null ? null : Math.round(show.scheduledTime.getTime() / 60000),
+    changed: show.updatedAt.getTime(),
+    when: { year: show.dateYear, month: show.dateMonth, day: show.dateDay },
+    names: [...new Set([...(show.placeName ? [show.placeName.name] : []), ...(show.place?.names.map((name) => name.name) ?? [])])],
+  };
+}
+
+/** The number of sets and segments of each show. */
+export async function partCounts(db: PrismaClient, showIds: number[]): Promise<Map<number, { sets: number; segments: number }>> {
+  const sets = await db.set.findMany({ where: { showId: { in: showIds } }, select: { showId: true, _count: { select: { segments: true } } } });
+  const counts = new Map<number, { sets: number; segments: number }>();
+  for (const set of sets) {
+    const entry = counts.get(set.showId) ?? { sets: 0, segments: 0 };
+    counts.set(set.showId, { sets: entry.sets + 1, segments: entry.segments + set._count.segments });
+  }
+  return counts;
 }
 
 /** The IDs of the shows of `where` that also match `rule`: one query, for a chip's flag on each row. */
@@ -180,23 +214,16 @@ export async function listShows(query: string, db: PrismaClient = getPrisma(), s
       id: true,
       placeId: true,
       bandId: true,
-      dateYear: true,
-      dateMonth: true,
-      dateDay: true,
+      ...SEARCH_AND_SORT_SELECT,
       dateEndYear: true,
       dateAsWritten: true,
       dateCertainty: true,
       timeLabel: true,
-      scheduledTime: true,
       scheduledTimeCertainty: true,
       status: true,
       slug: true,
-      updatedAt: true,
       entity: { select: { isPublic: true } },
       placeNameId: true,
-      placeName: { select: { name: true } },
-      // The place's names and its main-name mark: the row shows the main name, the search matches any (item 194).
-      place: { select: MAIN_PLACE_NAME },
       band: { select: { name: true, slug: true, isHunterBand: true } },
       showType: { select: { name: true } },
     },
@@ -205,16 +232,11 @@ export async function listShows(query: string, db: PrismaClient = getPrisma(), s
   const shows = pageIds.map((id) => byId.get(id)!);
   // The place of each dated show in the one show order; a show with no year sorts last.
   const position = new Map((showOrder ?? orderedIds).map((id, index) => [id, index]));
-  const [sets, words, citations] = await Promise.all([
-    db.set.findMany({ where: { showId: { in: pageIds } }, select: { showId: true, _count: { select: { segments: true } } } }),
+  const [counts, words, citations] = await Promise.all([
+    partCounts(db, pageIds),
     showWordsProgress(db, pageIds),
     showCitationCounts(db, pageIds),
   ]);
-  const counts = new Map<number, { sets: number; segments: number }>();
-  for (const set of sets) {
-    const entry = counts.get(set.showId) ?? { sets: 0, segments: 0 };
-    counts.set(set.showId, { sets: entry.sets + 1, segments: entry.segments + set._count.segments });
-  }
   const rows = shows.map((show) => {
     const segmentCount = counts.get(show.id)?.segments ?? 0;
     const shown = publicMarkOf(show.entity);
@@ -242,17 +264,13 @@ export async function listShows(query: string, db: PrismaClient = getPrisma(), s
       publicHref: shown ? publicHref("Show", show.slug) : null,
       grid: {
         order: show.dateYear === null ? null : position.get(show.id)!,
-        // A time is stored as a moment on 1 January 1970 (24:00 is the next midnight, the last time of its date).
-        minutes: show.scheduledTime === null ? null : Math.round(show.scheduledTime.getTime() / 60000),
-        changed: show.updatedAt.getTime(),
-        when: { year: show.dateYear, month: show.dateMonth, day: show.dateDay },
+        ...searchAndSortFacts(show),
         years: showYears(show),
         group: bandGroup(show.band),
         status: show.status,
         hidden: hidden.has(show.id),
         wordsNotDone: wordsNotDone.has(show.id),
         noSource: noSource.has(show.id),
-        names: [...new Set([...(show.placeName ? [show.placeName.name] : []), ...(show.place?.names.map((name) => name.name) ?? [])])],
       },
     };
   });

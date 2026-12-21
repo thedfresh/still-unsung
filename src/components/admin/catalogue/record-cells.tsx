@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { ROW_ABOVE_CLASS, ROW_LINK_CLASS } from "@/components/admin/index/index-grid";
 import { IndexTags } from "@/components/admin/index/index-parts";
 import type { IndexTag } from "@/lib/data/wording/review";
@@ -18,9 +18,9 @@ export function NameCell({ href, name, tags, dot = false }: { href: string; name
   const dotClass = dot ? "before:mr-2 before:inline-block before:size-2.5 before:rounded-full before:bg-band-bar before:align-middle before:content-['']" : "";
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <Link href={href} data-part="title" className={`${ROW_LINK_CLASS} min-w-0 truncate ${dotClass}`}>
+      <AdminLink href={href} data-part="title" className={`${ROW_LINK_CLASS} min-w-0 truncate ${dotClass}`}>
         {name}
-      </Link>
+      </AdminLink>
       {tags.length > 0 ? (
         <span className={`${ROW_ABOVE_CLASS} flex min-w-0 max-w-[40%] overflow-hidden`}>
           <IndexTags tags={tags} fit />

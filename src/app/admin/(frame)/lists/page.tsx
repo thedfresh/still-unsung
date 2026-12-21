@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
 import { jobPage } from "@/components/admin/job-page";
 import { SettingsShell } from "@/components/admin/settings-shell";
@@ -25,9 +25,9 @@ export default jobPage(async function Lists() {
           id: at,
           cells: {
             list: (
-              <Link href={`/admin/lists/${config.slug}`} className={ROW_LINK_CLASS}>
+              <AdminLink href={`/admin/lists/${config.slug}`} className={ROW_LINK_CLASS}>
                 {config.plural}
-              </Link>
+              </AdminLink>
             ),
             values: count,
           },

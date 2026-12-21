@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { TAB_CHIP_CLASS } from "@/components/admin/ui/styles";
 
 export interface TabLink<Id extends string> {
@@ -17,9 +17,9 @@ export function TabNav<Id extends string>({ label, tabs, active }: { label: stri
       <ul className="flex flex-wrap items-center gap-2">
         {tabs.map((tab) => (
           <li key={tab.id}>
-            <Link href={tab.href} aria-current={tab.id === active ? "page" : undefined} className={TAB_CHIP_CLASS}>
+            <AdminLink href={tab.href} aria-current={tab.id === active ? "page" : undefined} className={TAB_CHIP_CLASS}>
               {tab.label}
-            </Link>
+            </AdminLink>
           </li>
         ))}
       </ul>

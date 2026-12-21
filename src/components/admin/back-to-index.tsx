@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId } from "react";
 import { HIT } from "@/components/admin/ui/styles";
@@ -30,9 +30,9 @@ export function BackToIndex({ waits = null, onLeave }: { waits?: string | null; 
     );
   }
   return (
-    <Link href={back.href} onClick={onLeave} className={`${LINK} text-body underline underline-offset-4 hover:text-gold-darker`}>
+    <AdminLink href={back.href} onClick={onLeave} className={`${LINK} text-body underline underline-offset-4 hover:text-gold-darker`}>
       <span aria-hidden="true">←</span>
       {back.label}
-    </Link>
+    </AdminLink>
   );
 }

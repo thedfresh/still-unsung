@@ -7,6 +7,7 @@ import { KeptDraftLink } from "./kept-draft-link";
 
 vi.mock("next/link", () => ({
   default: ({ prefetch, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean }) => <a data-prefetch={String(prefetch)} {...props} />,
+  useLinkStatus: () => ({ pending: false }),
 }));
 
 const assign = vi.fn();
