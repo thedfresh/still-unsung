@@ -24,7 +24,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(address),
   useRouter: () => ({ replace, push, refresh: () => {} }),
 }));
-vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean }) => <a data-prefetch={String(prefetch)} {...props} /> }));
+vi.mock("next/link", () => ({ default: ({ prefetch, ...props }: React.ComponentProps<"a"> & { prefetch?: boolean }) => <a data-prefetch={String(prefetch)} {...props} />, useLinkStatus: () => ({ pending: false }) }));
 
 const song = (id: number, name: string, over: Partial<ListPaneRow> = {}, grid: Partial<ListPaneRow["grid"]> = {}): ListPaneRow => ({
   id,

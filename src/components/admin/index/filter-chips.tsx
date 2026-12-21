@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { OptionList } from "@/components/admin/ui/choice-select";
@@ -53,9 +53,9 @@ const RAISED_CLASS = `${PILL} cursor-pointer appearance-none border-0 bg-paper p
 type Navigate = ((href: string) => void) | undefined;
 
 /** A link of a chip: with `navigate`, a tap stays in the page; the address works with no JavaScript. */
-function ChipLink({ href, navigate, ...props }: Omit<React.ComponentProps<typeof Link>, "href" | "onClick"> & { href: string; navigate: Navigate }) {
+function ChipLink({ href, navigate, ...props }: Omit<React.ComponentProps<typeof AdminLink>, "href" | "onClick"> & { href: string; navigate: Navigate }) {
   return (
-    <Link
+    <AdminLink
       href={href}
       onClick={(event) => {
         if (!navigate) return;

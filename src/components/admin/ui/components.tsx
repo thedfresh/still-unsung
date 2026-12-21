@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from "react";
 import {
   BADGE_CLASS,
@@ -38,20 +38,20 @@ export function Button({ variant = "secondary", busy = false, className, disable
 }
 
 /** A link that looks like a button. */
-export function ButtonLink({ variant = "secondary", className, ...rest }: ComponentProps<typeof Link> & { variant?: ButtonVariant }) {
-  return <Link {...rest} className={join(BUTTON_CLASS[variant], className)} />;
+export function ButtonLink({ variant = "secondary", className, ...rest }: ComponentProps<typeof AdminLink> & { variant?: ButtonVariant }) {
+  return <AdminLink {...rest} className={join(BUTTON_CLASS[variant], className)} />;
 }
 
 /** A plain text link with the admin link style. */
-export function TextLink({ className, ...rest }: ComponentProps<typeof Link>) {
-  return <Link {...rest} className={join(LINK_CLASS, className)} />;
+export function TextLink({ className, ...rest }: ComponentProps<typeof AdminLink>) {
+  return <AdminLink {...rest} className={join(LINK_CLASS, className)} />;
 }
 
 /**
  * The name of a record as a link to its page, or as plain text while it has no page
  * (docs/CONVENTIONS.md, section 14). Give it the address from `src/lib/record-links.ts`.
  */
-export function RecordLink({ href, children, ...rest }: { href: string | null | undefined; children: ReactNode } & Omit<ComponentProps<typeof Link>, "href" | "children">) {
+export function RecordLink({ href, children, ...rest }: { href: string | null | undefined; children: ReactNode } & Omit<ComponentProps<typeof AdminLink>, "href" | "children">) {
   return href ? (
     <TextLink href={href} {...rest}>
       {children}

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminMenu } from "@/components/admin/admin-menu";
@@ -31,13 +31,13 @@ export function AdminTopBar({ changesCount = 0, account }: { changesCount?: numb
             const here = job.id === current;
             return (
               <li key={job.id} className="shrink-0">
-                <Link
+                <AdminLink
                   href={job.href}
                   aria-current={here ? "page" : undefined}
                   className={`flex h-9 items-center rounded-button px-3 text-small no-underline hover:text-ink ${here ? "bg-paper font-semibold text-ink shadow-lift" : "text-ground-muted hover:bg-paper/60"}`}
                 >
                   {job.label}
-                </Link>
+                </AdminLink>
               </li>
             );
           })}

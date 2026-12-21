@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { IndexGrid, ROW_ABOVE_CLASS, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
 import { JobPage, jobPage } from "@/components/admin/job-page";
 import { Button } from "@/components/admin/ui/components";
@@ -41,9 +41,9 @@ export default jobPage(async function Drafts(_props: PageProps<"/admin/changes/d
               cells: {
                 kept: <span className="tabular-nums">{utcMinute(draft.updatedAt)}</span>,
                 draft: (
-                  <Link href={draftHref(draft.kind, draft.key)} className={`${ROW_LINK_CLASS} block truncate`}>
+                  <AdminLink href={draftHref(draft.kind, draft.key)} className={`${ROW_LINK_CLASS} block truncate`}>
                     {title}
-                  </Link>
+                  </AdminLink>
                 ),
                 discard: (
                   <form action={discardKeptDraftAction} className={ROW_ABOVE_CLASS}>

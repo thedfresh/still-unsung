@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { Suspense } from "react";
 import { RecordLoading } from "@/components/admin/pane";
 import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
@@ -27,9 +27,9 @@ export default function SettingsPage() {
             id: at,
             cells: {
               page: (
-                <Link href={item.href} className={ROW_LINK_CLASS}>
+                <AdminLink href={item.href} className={ROW_LINK_CLASS}>
                   {item.label}
-                </Link>
+                </AdminLink>
               ),
               purpose: <span className="block truncate">{item.purpose}</span>,
             },

@@ -52,6 +52,20 @@ const eslintConfig = defineConfig([
       "no-restricted-imports": ["error", { patterns: [longRelative] }],
     },
   },
+  // The admin links with `AdminLink`: a plain Next.js link loads the page of every link in view.
+  {
+    files: ["src/components/admin/**/*.{ts,tsx}", "src/app/admin/**/*.{ts,tsx}"],
+    ignores: ["src/components/admin/ui/admin-link.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [{ name: "next/link", message: "Use AdminLink (src/components/admin/ui/admin-link.tsx): it does not load its page before the tap." }],
+          patterns: [longRelative, ...prismaRestriction],
+        },
+      ],
+    },
+  },
   // A cache tag is never a string literal; the tag module is built in HSA-277 (section 5).
   {
     files: ["src/**/*.{ts,tsx}"],

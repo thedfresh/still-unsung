@@ -259,6 +259,8 @@ test.describe("the show editor at the full width (HSA-502)", () => {
     await page.goto(`/admin/shows/${seeded.showId}`);
     await expect(page.locator(ROW_ARTICLES)).toHaveCount(seeded.rows);
     await expect(page.getByRole("complementary", { name: "List" })).toHaveCount(0);
+    // The show's rows can be in the page, hidden, a moment before they take the place of "Loading…".
+    await expect(page.locator("#record")).toHaveCount(1);
     const record = (await page.locator("#record").boundingBox())!;
     expect(record.width).toBeGreaterThan(1800 - 80);
     await expectNoSidewaysScroll(page);

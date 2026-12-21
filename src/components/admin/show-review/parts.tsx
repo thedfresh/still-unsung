@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import type { ReactNode } from "react";
 import { LINK_CLASS, ROW_CLASS } from "@/components/admin/ui/styles";
 import type { ReviewAttachments, ReviewLine } from "@/lib/data/shows/review-types";
@@ -31,9 +31,9 @@ export function Facts({ items }: { items: Array<[string, ReactNode | null | unde
 export function linked(text: string | null, href: string | null): ReactNode | null {
   if (!text) return null;
   return href ? (
-    <Link href={href} className={LINK_CLASS}>
+    <AdminLink href={href} className={LINK_CLASS}>
       {text}
-    </Link>
+    </AdminLink>
   ) : (
     text
   );
@@ -47,9 +47,9 @@ function LinkedLine({ line }: { line: ReviewLine }) {
   return (
     <>
       {text.slice(0, at)}
-      <Link href={link.href} className={LINK_CLASS}>
+      <AdminLink href={link.href} className={LINK_CLASS}>
         {link.text}
-      </Link>
+      </AdminLink>
       {text.slice(at + link.text.length)}
     </>
   );
@@ -87,9 +87,9 @@ export function Attachments({ data, level = 4 }: { data: ReviewAttachments; leve
               <li key={ref.key} className="min-w-0 break-words">
                 {ref.kind}:{" "}
                 {ref.href ? (
-                  <Link href={ref.href} className={LINK_CLASS}>
+                  <AdminLink href={ref.href} className={LINK_CLASS}>
                     {ref.target}
-                  </Link>
+                  </AdminLink>
                 ) : (
                   ref.target
                 )}

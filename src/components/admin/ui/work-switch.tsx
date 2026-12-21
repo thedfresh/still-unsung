@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { HIT } from "@/components/admin/ui/styles";
 
 /** The Work / Lyrics switch in the record header of a work and of its lyric page: the other side is a link. */
@@ -9,9 +9,9 @@ export function WorkSwitch({ workHref, lyricsHref, current }: { workHref: string
         {word}
       </span>
     ) : (
-      <Link href={href} className={`${HIT} inline-flex h-9 items-center rounded-control px-3 text-body hover:bg-surface`}>
+      <AdminLink href={href} className={`${HIT} inline-flex h-9 items-center rounded-control px-3 text-body hover:bg-surface`}>
         {word}
-      </Link>
+      </AdminLink>
     );
   return (
     <nav aria-label="Work or lyrics" className="flex shrink-0 items-center rounded-control border-2 border-muted p-0.5 text-small font-semibold">

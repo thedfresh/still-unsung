@@ -1,5 +1,5 @@
 import { pageCount } from "@/lib/lists/pages";
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
 import { JobCard, JobPage, jobPage } from "@/components/admin/job-page";
 import { UndoModal } from "@/components/admin/changes/undo-modal";
@@ -38,9 +38,9 @@ function ChangeDetail({ change, page }: { change: ChangesetRow; page: number }) 
           {shows.map((show, index) => (
             <span key={show.id}>
               {index > 0 ? ", " : ""}
-              <Link href={`/admin/shows/${show.id}`} className="font-semibold text-ink underline underline-offset-2 hover:decoration-2">
+              <AdminLink href={`/admin/shows/${show.id}`} className="font-semibold text-ink underline underline-offset-2 hover:decoration-2">
                 {show.label}
-              </Link>
+              </AdminLink>
             </span>
           ))}
         </p>
@@ -103,10 +103,10 @@ export default jobPage(async function Changes({ searchParams }: PageProps<"/admi
             cells: {
               when: <span className="tabular-nums">{utc(change)}</span>,
               what: (
-                <Link href={`/admin/changes?page=${page}&change=${change.id}`} className={`${ROW_LINK_CLASS} block truncate`} title={change.counts}>
+                <AdminLink href={`/admin/changes?page=${page}&change=${change.id}`} className={`${ROW_LINK_CLASS} block truncate`} title={change.counts}>
                   {change.status === "UNDONE" ? "Undone: " : ""}
                   {change.counts}
-                </Link>
+                </AdminLink>
               ),
               by: <span className="block truncate">{change.userEmail ?? "unknown"}</span>,
             },

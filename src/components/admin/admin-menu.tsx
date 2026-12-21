@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { AdminLink } from "@/components/admin/ui/admin-link";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { menuKeys } from "@/components/admin/ui/menu-keys";
 import { useCloseOutside } from "@/components/admin/ui/use-close-outside";
 import type { AdminJob } from "@/lib/admin-nav";
@@ -24,7 +25,13 @@ function Badge({ count, testId }: { count: number; testId: string }) {
  * open it; ↑ ↓ Home End move; Escape closes and returns to the button; Tab and a click outside close it.
  */
 export function AdminMenu({ jobs, current, changesCount, account }: { jobs: readonly AdminJob[]; current: string | null; changesCount: number; account?: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  // The page the menu is open on. A tap on a link leaves it open until the new page is there, so the
+  // link can show the loading bar; then it closes.
+  const path = usePathname();
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  if (openOn !== null && openOn !== path) setOpenOn(null);
+  const open = openOn !== null && openOn === path;
+  const setOpen = useCallback((next: boolean) => setOpenOn(next ? path : null), [path]);
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -51,7 +58,7 @@ export function AdminMenu({ jobs, current, changesCount, account }: { jobs: read
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(!open)}
         onKeyDown={onButtonKey}
         className={`flex h-10 items-center gap-1.5 rounded-button px-2.5 text-ink hover:bg-paper/60 ${here ? "bg-paper shadow-lift" : ""}`}
       >
@@ -78,17 +85,17 @@ export function AdminMenu({ jobs, current, changesCount, account }: { jobs: read
           >
             {jobs.map((job) => (
               <li key={job.id} role="none">
-                <Link
+                <AdminLink
                   href={job.href}
                   role="menuitem"
                   tabIndex={-1}
                   aria-current={job.id === current ? "page" : undefined}
-                  onClick={() => setOpen(false)}
+                  onClick={job.href === path ? () => setOpen(false) : undefined}
                   className={`flex min-h-11 items-center justify-between gap-3 px-3 py-2 text-ink no-underline hover:bg-surface focus-visible:bg-surface ${job.id === current ? "font-semibold" : ""}`}
                 >
                   {job.label}
                   {job.id === "changes" ? <Badge count={changesCount} testId="changes-badge-menu" /> : null}
-                </Link>
+                </AdminLink>
               </li>
             ))}
           </ul>

@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { HINT_CLASS, SELECTED_ROW_CLASS } from "@/components/admin/ui/styles";
 import { performanceHref } from "@/lib/admin-index";
@@ -73,7 +73,7 @@ interface RowProps {
 function PerformanceRow({ performance, href, selected, unsaved, squares }: RowProps) {
   return (
     <li data-performance={performance.segmentId}>
-      <Link
+      <AdminLink
         href={href}
         scroll={false}
         aria-current={selected ? "true" : undefined}
@@ -101,7 +101,7 @@ function PerformanceRow({ performance, href, selected, unsaved, squares }: RowPr
           {performance.band ? `, ${performance.band}` : ""}
           {performance.tag ? `, ${performance.tag}` : ""}. Words sung: {squaresWords(squares)}.{unsaved ? ` ${UNSAVED_SHOW_WORDS}.` : ""}
         </span>
-      </Link>
+      </AdminLink>
     </li>
   );
 }

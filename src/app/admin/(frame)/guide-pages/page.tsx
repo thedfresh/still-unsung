@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import { IndexGrid, ROW_LINK_CLASS, type GridColumn } from "@/components/admin/index/index-grid";
 import { JobCard, jobPage } from "@/components/admin/job-page";
 import { NewGuidePageForm } from "@/components/admin/new-guide-page-form";
@@ -45,9 +45,9 @@ export default jobPage(async function GuidePages({ searchParams }: PageProps<"/a
           id: page.id,
           cells: {
             title: (
-              <Link href={adminHref("GuidePage", page.id) ?? GUIDE_PAGES_PATH} className={ROW_LINK_CLASS}>
+              <AdminLink href={adminHref("GuidePage", page.id) ?? GUIDE_PAGES_PATH} className={ROW_LINK_CLASS}>
                 {page.title}
-              </Link>
+              </AdminLink>
             ),
             slug: page.slug,
             shown: page.shown ? "Public" : "Not public",

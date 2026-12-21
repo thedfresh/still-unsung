@@ -24,3 +24,8 @@ export default function Link({ href, prefetch, replace, scroll, shallow, passHre
   // `href` after the other props, as Next.js's link writes it: the two servers' HTML is the same.
   return <a {...rest} href={typeof href === "string" ? href : format(href)} />;
 }
+
+/** Never pending: the browser follows the link, and the public loading bar watches the tap itself. */
+export function useLinkStatus(): { pending: boolean } {
+  return { pending: false };
+}

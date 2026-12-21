@@ -19,3 +19,8 @@ export default function Link({ href, prefetch, replace, scroll, ...rest }: Props
   void [prefetch, replace, scroll];
   return <a {...rest} href={href} />;
 }
+
+/** Never pending: the browser follows the link, and the public loading bar watches the tap itself. */
+export function useLinkStatus(): { pending: boolean } {
+  return { pending: false };
+}

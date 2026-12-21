@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { AdminLink } from "@/components/admin/ui/admin-link";
 import type { ReactNode } from "react";
 import { CitingProvider, CitingSwap } from "@/components/admin/citations/cite-panel";
 import { NeighbourLinks } from "@/components/admin/ui/neighbour-links";
@@ -178,9 +178,9 @@ function AboutRow({ list }: { list: ShellList }) {
     );
   }
   return (
-    <Link href={about.href} data-about-row="" aria-current={aboutSelected ? "page" : undefined} className={className}>
+    <AdminLink href={about.href} data-about-row="" aria-current={aboutSelected ? "page" : undefined} className={className}>
       {words}
-    </Link>
+    </AdminLink>
   );
 }
 
