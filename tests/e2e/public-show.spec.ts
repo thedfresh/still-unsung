@@ -174,7 +174,7 @@ test.describe("public show page", () => {
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
   });
 
-  test("Complete: the Sources box names where the facts come from, last in the right column, with no private source (HSA-634)", async ({ page }) => {
+  test("Complete: the Sources box names where the facts come from, right above More shows, with no private source (HSA-634)", async ({ page }) => {
     const fixture = await seedPublicShow();
     const tag = fixture.slug.split("-").pop();
     await page.goto(`/shows/${fixture.slug}`);
@@ -188,9 +188,11 @@ test.describe("public show page", () => {
     await expect(lines.nth(1)).toHaveText(`Setlist: SBD ${tag} recording, via Listener ${tag} · Poster ${tag}`);
     // A private contributor, a private source, its kind and its place are never named.
     await expect(box).not.toContainText("PRIVATE");
-    // Desktop: the right column; a phone: the end of the one column. Either way it is the last section.
-    const sections = page.locator("[data-complete-view] section[aria-labelledby]");
-    await expect(sections.last()).toHaveAttribute("aria-labelledby", "sources-box");
+    // Desktop: in the right column; a phone: in the one column. Either way the sections drawn last there are the box, then More shows.
+    const drawn = await page.locator('[data-complete-view] [data-show-column="side"] section[aria-labelledby]').evaluateAll((all) =>
+      all.map((s) => ({ id: s.getAttribute("aria-labelledby"), top: s.getBoundingClientRect().top })).sort((a, b) => a.top - b.top).map((s) => s.id),
+    );
+    expect(drawn.slice(-2)).toEqual(["sources-box", "more-shows"]);
   });
 
   test("Complete: a sparse show has no empty sections, says once that it has no setlist, leads to nearby shows, and passes checkPage (HSA-567)", async ({ page }) => {

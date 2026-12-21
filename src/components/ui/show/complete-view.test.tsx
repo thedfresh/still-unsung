@@ -120,6 +120,19 @@ describe("CompleteView sections", () => {
     expect(page.querySelector('section[aria-labelledby="journal"]')).toBeNull();
   });
 
+  it("puts the Sources box right above More shows, on a desktop and in a phone's order (HSA-634)", () => {
+    const sourcesBox = [{ label: null, credits: [{ key: "a", parts: [{ text: "Test Base", href: null }] }] }];
+    const page = draw({ sourcesBox, sets: [set([song(1, "Alpha")])] }, { more: { sameDate: [{ slug: "o", label: "o", date: "1980-11-14", place: "Test Hall" }], placeShows: null, bandShows: null } });
+    // Desktop: the side column's source order.
+    const slots = [...page.querySelectorAll('[data-show-column="side"] > div')].filter((slot) => slot.querySelector("section"));
+    expect(slots.slice(-2).map((slot) => slot.querySelector("section")?.getAttribute("aria-labelledby"))).toEqual(["sources-box", "more-shows"]);
+    // A phone: the order classes over both columns.
+    const order = (id: string) => Number(page.querySelector(`section[aria-labelledby="${id}"]`)?.parentElement?.className.match(/(?:^| )order-(\d+)/)?.[1]);
+    const all = [...page.querySelectorAll("[data-show-column] > div")].map((slot) => Number(slot.className.match(/(?:^| )order-(\d+)/)?.[1]));
+    expect(order("more-shows")).toBe(Math.max(...all));
+    expect(order("sources-box")).toBe(order("more-shows") - 1);
+  });
+
   it("shows no More shows section when there is no link", () => {
     const page = draw({}, { more: { sameDate: [], placeShows: null, bandShows: null } });
     expect(page.querySelector('section[aria-labelledby="more-shows"]')).toBeNull();
