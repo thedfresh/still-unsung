@@ -22,7 +22,8 @@
  *   Zotero, or from the brackets that end the source's title.
  * - A citation with no aspect covers the whole show. Other aspects (the lineup, the bill, the
  *   status) are not in the box.
- * - A private source gives no credit, with one exception: a citation whose place is a GDSets page
+ * - A private source gives no credit of its own, but the public person its citation names does ("From
+ *   Jane Doe"). One exception: a citation whose place is a GDSets page
  *   gives "Poster on GDSets", from the source's kind only. Each image counts for the facts it is
  *   cited for, so a ticket that gives only the date is extra evidence beside a poster that gives
  *   both. The GDSets page shows once a line: a public citation of the GDSets source itself is left out on a line that has one.

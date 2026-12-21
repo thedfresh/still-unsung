@@ -112,6 +112,26 @@ describe("the Sources box read", () => {
     expect(boxText((await getPublicShow(fixture.slug, db))!)[0]).toBe("Date: Test List · From Jane Teller");
   });
 
+  it("names the public person of a private source's citation, and gives nothing of the source", async () => {
+    await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
+    const base = await source("Test Base", true, "website");
+    const list = await source("SECRET-LIST-TITLE-q9", false, "SECRET-LIST-KIND-q9", { sourceUrl: "https://example.test/SECRET-LIST-URL-q9" });
+    for (const [name, isPublic, aspect] of [["Jane Teller", true, "SHOW_SETLIST"], ["SECRET-TELLER-q9", false, "SHOW_DATE"]] as const) {
+      const person = await entity("PERSON", isPublic);
+      await row("people", ["id", "name", "key", "slug"], [person, name, `teller-${person}`, `teller-${person}`]);
+      await query(
+        `INSERT INTO citations ("entityId", "sourceId", "contributorId", "viaSourceId", aspect, place, note, "updatedAt") VALUES ($1, $2, $3, $4, $5::"CitationAspect", 'SECRET-PLACE-q9', 'SECRET-NOTE-q9', now())`,
+        [fixture.showId, list, person, base, aspect],
+      );
+    }
+    const rows = await loadShowCredits(counter.client, fixture.showId);
+    expect(rows.map((one) => [one.contributorName, one.sourceKind, one.place, one.via])).toEqual([["Jane Teller", null, null, null], [null, null, null, null]]);
+    const show = (await getPublicShow(fixture.slug, db))!;
+    // The fixture has a circulating recording too.
+    expect(boxText(show)).toEqual([expect.stringMatching(/^Setlist: .+ recording · From Jane Teller$/)]);
+    expect(JSON.stringify([rows, show.sourcesBox])).not.toContain("SECRET");
+  });
+
   it("names a public via source after the source, and the source that led to it covers only what it is cited for (item 201)", async () => {
     await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
     const base = await source("Test Base", true, "website", { sourceUrl: "https://testbase.example/" });
