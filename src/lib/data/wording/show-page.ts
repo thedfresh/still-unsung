@@ -348,7 +348,7 @@ export const PARTIAL_MARK = "†";
 export const PARTIAL_WORDS = "partial";
 
 /** What a screen reader hears after a title in italics (item 202). */
-export const FROM_MEMORY_WORDS = "known from someone's memory";
+export const FROM_MEMORY_WORDS = "reported from someone's memory";
 
 /** What each style of a setlist means, in its key (HSA-638, items 203 and 204). */
 export const SETLIST_KEY_WORDS = {

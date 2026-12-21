@@ -52,12 +52,12 @@ describe("SetlistView", () => {
     const link = (slug: string) => container.querySelector(`a[href="/songs/${slug}"]`);
     expect(link("alpha")?.className).toContain("italic");
     expect(link("alpha")?.className).toContain("text-ink");
-    expect(link("alpha")?.textContent).toBe("Alpha (known from someone's memory)");
+    expect(link("alpha")?.textContent).toBe("Alpha (reported from someone's memory)");
     expect(link("beta")?.className).not.toContain("italic");
     expect(link("beta")?.textContent).toBe("Beta† (partial)");
     expect(link("gamma")?.textContent).toBe("Gamma");
     expect(container.textContent).not.toContain("last verse only");
-    expect(container.querySelector("[data-setlist-key]")?.textContent).toBe("Key: Italics: known from someone's memory · †: partial");
+    expect(container.querySelector("[data-setlist-key]")?.textContent).toBe("Key: Italics: reported from someone's memory · †: partial");
     expect(container.querySelector("[data-setlist-notes]")).toBeNull();
   });
 

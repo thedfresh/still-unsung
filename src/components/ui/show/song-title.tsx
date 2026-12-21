@@ -49,7 +49,7 @@ function styleOf({ singers, fromMemory, partial }: SongTitleFacts): { words: Rea
  * a screen reader hears "(sung by …)" after the title, inside the link. The Performance notes
  * name the singers on screen (docs/CONVENTIONS.md section 7). A fragment's title is in the body
  * grey of its line. A song Hunter sat out (`satOut`, item 153) is in the muted grey, over any
- * other colour. A song known from someone's memory is in italics, and a partial song has † after
+ * other colour. A song reported from someone's memory is in italics, and a partial song has † after
  * its title (HSA-638); the setlist's key explains both. A work with no page is plain text. On the Complete view's run-on line (`plain`) a
  * title is at the normal weight (direction C, HSA-571): the whole line is titles, so no weight is
  * needed to set a title apart from the text around it. A show card draws its titles with

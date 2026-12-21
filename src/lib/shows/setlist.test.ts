@@ -130,8 +130,8 @@ describe("songNotes", () => {
     ]);
   });
 
-  it("says that a song is known from someone's memory (item 202)", () => {
-    expect(songNotes(song(1, "A", { playedCertainty: "PROBABLE" }))).toEqual(["Known from someone's memory."]);
+  it("says that a song is reported from someone's memory (item 202)", () => {
+    expect(songNotes(song(1, "A", { playedCertainty: "PROBABLE" }))).toEqual(["Reported from someone's memory."]);
   });
 
   it("prints the closing full stop of a portion note once (HSA-328)", () => {

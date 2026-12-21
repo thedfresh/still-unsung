@@ -14,7 +14,7 @@
  * - **Partial** is a mark on the title (`partial`, HSA-638) only when the work is in the set once: a
  *   song split in a set is read as the whole song. Which part it was is in the Verbose view. An
  *   aborted song keeps its place, with a note.
- * - **Known from someone's memory** (item 202: "played" is probable) is a mark on the title
+ * - **Reported from someone's memory** (item 202: "played" is probable) is a mark on the title
  *   (`fromMemory`), when every part of the piece is known only so.
  * - A set of fragments only keeps them in the line, each with a note, so the set does not vanish.
  *

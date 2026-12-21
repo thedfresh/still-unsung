@@ -128,12 +128,12 @@ describe("TimelineCard setlist", () => {
     // The set line draws it in italics (`.card-set [data-from-memory]` in globals.css).
     expect(alpha?.hasAttribute("data-from-memory")).toBe(true);
     expect(alpha?.getAttribute("class")).toBeNull();
-    expect(page.querySelector("[data-set-line]")?.textContent).toBe("Set: Alpha (known from someone's memory), Beta† (partial), Gamma");
+    expect(page.querySelector("[data-set-line]")?.textContent).toBe("Set: Alpha (reported from someone's memory), Beta† (partial), Gamma");
     expect(page.querySelector("[data-setlist-key]")).toBeNull();
     // The list's key covers every style, whatever its cards use (item 204).
     const keys = (cards: PublicShowCard[]) => [...render(<ShowTimeline cards={cards} by="year" />).container.querySelectorAll("[data-setlist-key]")].map((key) => key.textContent);
     expect(keys([one, card([set([song(4, "Delta")])], { id: 8 })])).toEqual([
-      "Key: Colored title: sung by someone else · Italics: known from someone's memory · //: tape cut, songs may be missing · †: partial",
+      "Key: Colored title: sung by someone else · Italics: reported from someone's memory · //: tape cut, songs may be missing · †: partial",
     ]);
     expect(keys([card([])])).toEqual([]);
   });

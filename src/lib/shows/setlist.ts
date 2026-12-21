@@ -88,9 +88,9 @@ export function lineupText(line: PublicLineupLine): string {
   return `${line.name}${instruments}${part}`;
 }
 
-/** Words for a doubt that a song was played. "Probable" is known from someone's memory (item 202): the Verbose view says it, and the Complete line's key. */
+/** Words for a doubt that a song was played. "Probable" is reported from someone's memory (item 202): the Verbose view says it, and the Complete line's key. */
 const PLAYED: Record<string, string> = {
-  PROBABLE: "Known from someone's memory.",
+  PROBABLE: "Reported from someone's memory.",
   POSSIBLE: "Possibly played: reported, but not on the known recording.",
   UNKNOWN: "Not known if it was played.",
 };
