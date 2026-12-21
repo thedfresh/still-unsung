@@ -16,7 +16,7 @@
  * Nothing is ever called "verified" (item 29). A citation's excerpt is private and is never in
  * the input, so it cannot reach the page.
  */
-import type { PublicCitation, PublicSegment, PublicSegmentSources, PublicShow, PublicShowSources } from "@/lib/data/public/show-types";
+import type { PublicCitation, PublicCitationKind, PublicSegment, PublicSegmentSources, PublicShow, PublicShowSources } from "@/lib/data/public/show-types";
 import type { DetailLine, DetailsRow, DetailsSet } from "@/lib/shows/details";
 import { titleOf } from "@/lib/shows/setlist";
 import { isTalk } from "@/lib/data/setlist/numbers";
@@ -109,8 +109,8 @@ export interface SourcesInput {
   cited: Map<number, PublicCitation[]>;
 }
 
-/** The Sources view of a show: its claims, footnotes, recordings and source list. */
-export function buildShowSources(show: PublicShow, sources: PublicShowSources): ShowSourcesView {
+/** The Sources view of a show: its claims, footnotes, recordings and source list. `kinds` gives the claims card its evidence line (`getPublicShowEvidence`). */
+export function buildShowSources(show: PublicShow, sources: PublicShowSources, kinds: PublicCitationKind[] = []): ShowSourcesView {
   const notes = new Notes();
   const cited = byEntity(sources.citations);
   const input: SourcesInput = { show, sources, cited };
@@ -135,7 +135,7 @@ export function buildShowSources(show: PublicShow, sources: PublicShowSources): 
   }));
 
   return {
-    evidence: sourcesLine(show.citations),
+    evidence: sourcesLine(kinds),
     claims,
     segments,
     recordings,

@@ -1,8 +1,8 @@
 /**
  * The one sources line of the Show view (user, 2026-12-01; data-model item 29):
  * "Sources: audience recording, listened · poster · contributor's report".
- * It is worked out from the citations' kinds only. The Complete view's Sources and credits card
- * also names each public source and credits each public contributor (`sourceCredits`).
+ * It is worked out from the citations' kinds only (`getPublicShowEvidence`, the Verbose and Sources
+ * views). The Complete view has the Sources box instead (`src/lib/shows/sources-box.ts`, HSA-634).
  * Pure: no database, no React.
  */
 import type { PublicCitationKind } from "@/lib/data/public/show-types";

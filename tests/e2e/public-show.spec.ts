@@ -145,7 +145,7 @@ test.describe("public show page", () => {
     expect(Math.abs(right[0].y - left[0].y)).toBeLessThan(2);
   });
 
-  test("Complete: the sections of a rich show (Statistics, Recordings with a badge, Who played, Sources and credits, the citation)", async ({ page }) => {
+  test("Complete: the sections of a rich show (Statistics, Recordings with a badge, Who played, the citation)", async ({ page }) => {
     const fixture = await seedPublicShow();
     const tag = fixture.slug.split("-").pop();
     const viewer = page.waitForResponse((response) => response.url().includes("/api/viewer"));
@@ -166,9 +166,6 @@ test.describe("public show page", () => {
     await expect(who.first()).toContainText(fixture.people.member);
     await expect(card("lineup")).not.toContainText(", guest");
     await expect(card("lineup")).not.toContainText("From the band");
-    await expect(card("sources-and-credits")).toContainText(`Poster ${tag}`);
-    await expect(card("sources-and-credits")).toContainText(`From Listener ${tag}`);
-    await expect(card("sources-and-credits")).not.toContainText("No source is cited");
     // Signed out: no link to the Sources view (HSA-419). Wait for the viewer answer first, or the check passes before the page could show it.
     await viewer;
     await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveCount(0);
@@ -177,13 +174,32 @@ test.describe("public show page", () => {
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
   });
 
+  test("Complete: the Sources box names where the facts come from, last in the right column, with no private source (HSA-634)", async ({ page }) => {
+    const fixture = await seedPublicShow();
+    const tag = fixture.slug.split("-").pop();
+    await page.goto(`/shows/${fixture.slug}`);
+    const box = page.locator('[data-complete-view] section[aria-labelledby="sources-box"]');
+    await expect(box.getByRole("heading", { name: "Sources", exact: true })).toBeVisible();
+    // The poster gave the whole show; the setlist names the recording its listener heard too.
+    const lines = box.getByRole("listitem");
+    await expect(lines).toHaveCount(2);
+    await expect(lines.first()).toHaveText(`Show: Poster ${tag}`);
+    // In citation order: the listened recording was cited first.
+    await expect(lines.nth(1)).toHaveText(`Setlist: SBD ${tag} recording, via Listener ${tag} · Poster ${tag}`);
+    // A private contributor, a private source, its kind and its place are never named.
+    await expect(box).not.toContainText("PRIVATE");
+    // Desktop: the right column; a phone: the end of the one column. Either way it is the last section.
+    const sections = page.locator("[data-complete-view] section[aria-labelledby]");
+    await expect(sections.last()).toHaveAttribute("aria-labelledby", "sources-box");
+  });
+
   test("Complete: a sparse show has no empty sections, says once that it has no setlist, leads to nearby shows, and passes checkPage (HSA-567)", async ({ page }) => {
     const tag = randomBytes(4).toString("hex");
     const slug = `1983-04-05-sparse-${tag}`;
     await addShow({ slug, year: 1983, month: 4, day: 5 });
     await page.goto(`/shows/${slug}`);
     await expect(page.getByRole("heading", { level: 2, name: "Setlist", exact: true })).toBeVisible();
-    for (const name of ["Statistics", "Recordings", "Sources and credits", "About this show", "Who played", "Stage talk", "More shows"]) {
+    for (const name of ["Statistics", "Recordings", "Sources", "About this show", "Who played", "Stage talk", "More shows"]) {
       await expect(page.getByRole("heading", { name, exact: true }), name).toHaveCount(0);
     }
     await expect(page.getByText("No setlist is known for this show.")).toHaveCount(1);
