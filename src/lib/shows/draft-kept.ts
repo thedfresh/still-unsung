@@ -7,6 +7,7 @@ import { fillLyrics } from "./draft-lyrics";
 import { fillPanels } from "./draft-panels";
 import { fillRecordings } from "./draft-recordings";
 import { fillShowFields } from "./draft-show";
+import { fillTapeWants } from "./draft-tape-want";
 import type { ShowEditData } from "./edit-types";
 
 /**
@@ -41,6 +42,7 @@ export function openKeptShowDraft(kept: unknown, show: ShowEditData): KeptShowDr
   // A draft kept before the entries held their page text and public mark (HSA-358) opens with the stored ones.
   // A draft kept before the recordings were edited here (HSA-360) opens with the stored ones.
   // A draft kept before the row's lyric records were edited here (HSA-372) opens with the stored ones.
-  const fill = (doc: DraftDoc) => fillLyrics(fillRecordings(fillPanels(fillEntryPages(fillSetFields(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored), stored), stored), stored), stored);
+  // A draft kept before the tapes page entry was edited here (HSA-628) opens with the stored one.
+  const fill = (doc: DraftDoc) => fillTapeWants(fillLyrics(fillRecordings(fillPanels(fillEntryPages(fillSetFields(fillSegmentValues(fillShowFields(fillLineup(doc, stored), stored), stored), stored), stored), stored), stored), stored), stored);
   return { ...found, base: fill(found.base), work: fill(found.work) };
 }

@@ -73,19 +73,23 @@ async function showKindSets(db: PrismaClient): Promise<{ studio: Set<number>; in
   return { studio, interviews, spoken };
 }
 
-/** The IDs of the shows with at least one public recording. One query. */
-export async function showsWithRecording(db: PrismaClient): Promise<Set<number>> {
-  const rows = await db.recording.findMany({ where: visibleWhere("recording"), distinct: ["showId"], select: { showId: true } });
+/** The limit to some shows, first in a `where` (conventions, section 8); none for every show. */
+const onlyShows = (showIds: readonly number[] | undefined) => (showIds ? [{ showId: { in: [...showIds] } }] : []);
+
+/** The IDs of the shows with at least one public recording; `showIds` limits the read to those shows. One query. */
+export async function showsWithRecording(db: PrismaClient, showIds?: readonly number[]): Promise<Set<number>> {
+  const rows = await db.recording.findMany({ where: allOf(...onlyShows(showIds), visibleWhere("recording")), distinct: ["showId"], select: { showId: true } });
   return new Set(rows.map((row) => row.showId));
 }
 
 /**
  * The IDs of the shows with a known setlist: a public set holds a public segment. It is the rule
- * of `hasSetlist` (`src/lib/shows/setlist.ts`), as one query. One query.
+ * of `hasSetlist` (`src/lib/shows/setlist.ts`), as one query. `showIds` limits the read to those
+ * shows (the show editor's tapes line, HSA-628). One query.
  */
-export async function showsWithSetlist(db: PrismaClient): Promise<Set<number>> {
+export async function showsWithSetlist(db: PrismaClient, showIds?: readonly number[]): Promise<Set<number>> {
   const rows = await db.set.findMany({
-    where: allOf(visibleWhere("set"), { segments: { some: visibleWithin("segment", "set") } }),
+    where: allOf(...onlyShows(showIds), visibleWhere("set"), { segments: { some: visibleWithin("segment", "set") } }),
     distinct: ["showId"],
     select: { showId: true },
   });
