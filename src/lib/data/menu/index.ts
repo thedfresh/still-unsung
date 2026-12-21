@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import { pathFor } from "@/lib/data/addresses/paths";
-import { visibleWhere } from "@/lib/data/visibility";
+import { personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { MAIN_NAV } from "@/lib/site-config";
 
 /** The list pages, in the order of the reads in `pagesWithContent`: shows, songs, places, bands, people. */
@@ -38,7 +38,7 @@ export const pagesWithContent = cache(async (): Promise<PagesWithContent> => {
     db.work.findFirst({ where: visibleWhere("work"), ...first }),
     db.place.findFirst({ where: visibleWhere("place"), ...first }),
     db.band.findFirst({ where: visibleWhere("band"), ...first }),
-    db.person.findFirst({ where: visibleWhere("person"), ...first }),
+    db.person.findFirst({ where: personPageWhere(), ...first }),
     db.guidePage.findMany({ where: visibleWhere("guidePage"), select: { slug: true, body: true, updatedAt: true }, orderBy: { slug: "asc" } }),
   ]);
   const paths = new Set<string>(["/"]);

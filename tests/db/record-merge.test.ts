@@ -76,6 +76,8 @@ const KINDS: Kind[] = [
     keeper: async () => {
       const id = await entity("PERSON");
       await db.person.create({ data: { id, name: "Invented Keeper", key: "invented-keeper", slug: "invented-keeper" } });
+      // Page text gives the keeper a page (HSA-633), so the old address has a page to point at.
+      await db.entity.update({ where: { id }, data: { pageText: "About the keeper." } });
       return id;
     },
     name: 'person "Invented Player"',

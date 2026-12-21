@@ -13,7 +13,8 @@ export async function makeWork(db: PrismaClient, title: string, slug: string, is
 
 /** A public person with a name and a slug (the key is the slug). */
 export async function makePerson(db: PrismaClient, name: string, slug: string): Promise<void> {
-  const { id } = await db.entity.create({ data: { kind: "PERSON" } });
+  // Page text gives the person a page (HSA-633), so a wikilink to them is a link.
+  const { id } = await db.entity.create({ data: { kind: "PERSON", pageText: `About ${name}.` } });
   await db.person.create({ data: { id, name, key: slug, slug } });
 }
 

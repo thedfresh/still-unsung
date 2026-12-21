@@ -19,6 +19,7 @@ let servers: PlainServers;
 const plainPage = async (path: string) => pageDocument(await servers.html(servers.plainOrigin, path));
 const personPath = (slug: string) => `/people/${slug}`;
 const bandPath = (slug: string) => `/bands/${slug}`;
+const taperSlug = () => `only-taper-${fixture.tag}`;
 const hrefsIn = (root: ParentNode, selector = "a[href]") => [...root.querySelectorAll(selector)].map((a) => a.getAttribute("href") ?? "");
 
 beforeAll(async () => {
@@ -29,6 +30,14 @@ beforeAll(async () => {
   await addOldAndGoneAddresses(db, { list: "/people", kind: "PERSON", entityId: jane.id, old: `old-jane-${fixture.tag}`, gone: `gone-${fixture.tag}` });
   const bandA = await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandA } });
   await addOldAndGoneAddresses(db, { list: "/bands", kind: "BAND", entityId: bandA.id, old: `old-band-${fixture.tag}`, gone: `gone-${fixture.tag}` });
+  // Tim plays nothing: page text gives him a page with no shows (HSA-633). A person who only taped has none.
+  const tim = await db.person.findFirstOrThrow({ where: { slug: fixture.slugs.tim } });
+  await db.entity.update({ where: { id: tim.id }, data: { pageText: `Tim's page ${fixture.tag}.` } });
+  const show = await db.show.findFirstOrThrow({ where: { slug: { not: null } }, select: { id: true } });
+  const taper = await db.entity.create({ data: { kind: "PERSON" } });
+  await db.person.create({ data: { id: taper.id, name: `Only Taper ${fixture.tag}`, key: taperSlug(), slug: taperSlug() } });
+  const recording = await db.entity.create({ data: { kind: "RECORDING" } });
+  await db.recording.create({ data: { id: recording.id, showId: show.id, taperId: taper.id } });
   servers = await startPlainServers();
 }, 120_000);
 
@@ -170,11 +179,13 @@ describe("the plain people and band pages leave these requests to Next.js", () =
     }
   }, 60_000);
 
-  it("forwards an old, a deleted, a private and an unknown person, and Next.js answers 301, 410 and 404", async () => {
+  it("forwards an old, a deleted, a private, a taper's and an unknown person, and Next.js answers 301, 410 and 404", async () => {
     const cases: [string, number][] = [
       [`/people/old-jane-${fixture.tag}`, 301],
       [`/people/gone-${fixture.tag}`, 410],
       [personPath(fixture.slugs.hiddenPerson), 404],
+      // A person who only taped has no page (HSA-633).
+      [personPath(taperSlug()), 404],
       [`/people/no-such-person-${fixture.tag}`, 404],
     ];
     await expectNextAnswers(servers, cases, personPath(fixture.slugs.jane));

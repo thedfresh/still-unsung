@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
+import { personPageWhere } from "@/lib/data/visibility/person-page";
 import { parsePeriod, periodPath, periodText, type Period } from "@/lib/shows/period";
 import { FAMILIES, addressOf, type AddressKind } from "./paths";
 
@@ -69,8 +70,9 @@ async function findRecord(db: PrismaClient, kind: AddressKind, where: object): P
       return db.place.findFirst({ where: filter(visibleWhere("place")), select });
     case "Band":
       return db.band.findFirst({ where: filter(visibleWhere("band")), select });
+    // A public person with nothing of their own to show (only a taper or a contributor) has no page (HSA-633).
     case "Person":
-      return db.person.findFirst({ where: filter(visibleWhere("person")), select });
+      return db.person.findFirst({ where: filter(personPageWhere()), select });
     case "Source":
       return db.source.findFirst({ where: filter(visibleWhere("source")), select });
     case "GuidePage":
