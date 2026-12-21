@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { GDSETS_PAGE_PREFIXES, type CreditRow, type ViaSource } from "@/lib/shows/sources-box";
+import { GDSETS_PAGE_PREFIXES, isGdsetsPage, type CreditRow, type ViaSource } from "@/lib/shows/sources-box";
 import { ENTITY_FLAG, allOf, hiddenWhere, isShown, personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { JOIN } from "./selects";
 
@@ -11,12 +11,14 @@ import { JOIN } from "./selects";
  * - `citations`: each citation whose source is public, or which has none. Only these give a
  *   source's title, address, first creator and blog name.
  * - `show.entity.citations`: each citation of a private source whose place is a GDSets page
- *   (data-model item 200 f). It gives the source's kind and the place, nothing more of the source.
+ *   (data-model item 200 f), or which names a person. A GDSets page gives the source's kind and the
+ *   place, nothing more of the source. Any other private source gives nothing of itself: only the
+ *   person and the fact ("From Jane Doe").
  * Both branches give the ID of the citation's via source (data-model item 201), nothing more of it.
  * The via sources are read by ID, public ones only (`loadVias`), so a private one is never read, and
  * a show with no via costs no query.
  * No branch reads a person: the box's people are read by ID, public ones only (`loadPeople`).
- * No branch selects a citation's note or excerpt. A citation of any other private source is not read.
+ * No branch selects a citation's note or excerpt. A private source's citation with no person and no GDSets page is not read.
  */
 
 /** What both branches give of a citation. */
@@ -33,10 +35,10 @@ const CITATION_CORE = {
 
 const PUBLIC_EVIDENCE = { OR: [{ sourceId: null }, { source: visibleWhere("source") }] };
 
-const PRIVATE_GDSETS_PAGE = allOf(
+const PRIVATE_EVIDENCE = allOf(
   { sourceId: { not: null } },
   { source: hiddenWhere("source") },
-  { OR: GDSETS_PAGE_PREFIXES.map((prefix) => ({ place: { startsWith: prefix, mode: "insensitive" as const } })) },
+  { OR: [{ contributorId: { not: null } }, ...GDSETS_PAGE_PREFIXES.map((prefix) => ({ place: { startsWith: prefix, mode: "insensitive" as const } }))] },
 );
 
 /** What the box names of a public source: its title, address, blog name, kind and first creator. */
@@ -67,7 +69,7 @@ function loadCreditCitations(db: PrismaClient, showId: number) {
           entity: {
             select: {
               citations: {
-                where: PRIVATE_GDSETS_PAGE,
+                where: PRIVATE_EVIDENCE,
                 orderBy: { id: "asc" },
                 select: { ...CITATION_CORE, source: { select: { sourceKind: { select: { name: true } } } } },
               },
@@ -81,7 +83,7 @@ function loadCreditCitations(db: PrismaClient, showId: number) {
 
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadCreditCitations>>>;
 type PublicBranchRow = Loaded["citations"][number];
-type GdsetsBranchRow = NonNullable<Loaded["show"]>["entity"]["citations"][number];
+type PrivateBranchRow = NonNullable<Loaded["show"]>["entity"]["citations"][number];
 type PublicSourceRow = Awaited<ReturnType<typeof loadVias>>[number];
 /** A public person the box may name: the slug only when they have a page. */
 type NamedPerson = { name: string; slug: string | null };
@@ -118,11 +120,11 @@ function siteNameOf(zoteroData: unknown): string | null {
 export async function loadShowCredits(db: PrismaClient, showId: number): Promise<CreditRow[]> {
   const loaded = await loadCreditCitations(db, showId);
   if (!loaded) return [];
-  const gdsets = loaded.show?.entity.citations ?? [];
-  const viaIds = [...loaded.citations, ...gdsets].flatMap((row) => (row.viaSourceId === null ? [] : [row.viaSourceId]));
+  const hidden = loaded.show?.entity.citations ?? [];
+  const viaIds = [...loaded.citations, ...hidden].flatMap((row) => (row.viaSourceId === null ? [] : [row.viaSourceId]));
   const viaSources = await loadVias(db, [...new Set(viaIds)]);
   const authorId = (source: PublicSourceRow | null | undefined) => source?.creators[0]?.personId ?? null;
-  const ids = [...loaded.citations.flatMap((row) => [row.contributorId, authorId(row.source)]), ...gdsets.map((row) => row.contributorId), ...viaSources.map(authorId)];
+  const ids = [...loaded.citations.flatMap((row) => [row.contributorId, authorId(row.source)]), ...hidden.map((row) => row.contributorId), ...viaSources.map(authorId)];
   const people = await loadPeople(db, [...new Set(ids.filter((id): id is number => id !== null))]);
   const personOf = (id: number | null | undefined) => (id == null ? null : (people.get(id) ?? null));
 
@@ -141,7 +143,7 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
   };
   const vias = new Map(viaSources.map((source) => [source.id, named(source)]));
 
-  const core = (row: PublicBranchRow | GdsetsBranchRow) => ({
+  const core = (row: PublicBranchRow | PrivateBranchRow) => ({
     id: row.id,
     aspect: row.aspect,
     sourceId: row.sourceId,
@@ -167,18 +169,21 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
       place: row.place,
     };
   });
-  const fromGdsets = gdsets.map(
-    (row): CreditRow => ({
+  const fromPrivate = hidden.map((row): CreditRow => {
+    // Only a GDSets page says anything of the source; otherwise the citation gives its person alone.
+    const onGdsets = isGdsetsPage(row.place);
+    return {
       ...core(row),
+      ...(onGdsets ? {} : { recordingId: null, recordingPublic: false, recordingType: null, via: null }),
       sourcePublic: false,
-      sourceKind: row.source?.sourceKind?.name ?? null,
+      sourceKind: onGdsets ? (row.source?.sourceKind?.name ?? null) : null,
       sourceTitle: null,
       siteName: null,
       sourceUrl: null,
       authorName: null,
       authorSlug: null,
-      place: row.place,
-    }),
-  );
-  return [...fromPublic, ...fromGdsets].sort((a, b) => a.id - b.id);
+      place: onGdsets ? row.place : null,
+    };
+  });
+  return [...fromPublic, ...fromPrivate].sort((a, b) => a.id - b.id);
 }

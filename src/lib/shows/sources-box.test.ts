@@ -162,6 +162,13 @@ describe("buildSourcesBox", () => {
     expect(text(buildSourcesBox(each, { ...SHOW, hasSetlist: false }))).toEqual(["Date: Ticket on GDSets", "Venue: Poster on GDSets"]);
   });
 
+  it("names the public person of a private source's citation, and nothing of the source", () => {
+    const list = (over: Partial<CreditRow> = {}) => base({ sourceId: 22, aspect: "SHOW_SETLIST", contributorId: 4, contributorName: "Jane Doe", ...over });
+    expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE"), cite(1, "Test Book", "SHOW_PLACE"), list()], SHOW))).toEqual(["Show: Test Book", "Setlist: From Jane Doe"]);
+    // The person is private: the citation says nothing.
+    expect(buildSourcesBox([list({ contributorName: null })], SHOW)).toEqual([]);
+  });
+
   it("gives no credit for a private place that is not a GDSets address and nothing else", () => {
     for (const place of ["https://www.gdsets.com/a.htm and a private remark", "http://www.gdsets.com/a.htm", "https://www.gdsets.com.example.org/a", "https://gdsets.com@example.org/a", "GDSets, page 4"]) {
       expect(buildSourcesBox([base({ sourceId: 20, sourceKind: "poster", place })], { ...SHOW, hasSetlist: false }), place).toEqual([]);
