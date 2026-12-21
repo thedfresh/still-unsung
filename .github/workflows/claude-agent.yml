@@ -257,11 +257,12 @@ jobs:
               change its assignee.
             - Checks: run `npm run build`, `npm test`, and only the browser tests your change adds or
               touches, by file: `npx playwright test <those spec files>`. Do not run the full browser
-              suite (`npm run test:e2e`): CI runs it on the pull request.
+              suite (`npm run test:e2e`). It is off in CI for now, so CI does not catch a browser test
+              that you break.
             - Before you push, list each visible name your change renamed or removed: a button, a
               label, a heading, a link text or an accessible name. Search `tests/e2e/` for each one
               (`grep -rn "<name>" tests/e2e`). Update every test that still uses the old name, and
-              run those spec files too. Tests in other files fail in CI when you skip this.
+              run those spec files too. No other check finds a test that you miss.
             - Run every check in the foreground and wait for it to finish. Do not start a command in the
               background, and do not end your work while a command runs: a run that ends while its
               tests run leaves no commit and no pull request.

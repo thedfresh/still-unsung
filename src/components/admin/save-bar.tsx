@@ -39,9 +39,9 @@ interface Props {
 
 /**
  * The shared save bar (HSA-434): the evidence picker, "N unsaved changes", Discard, and "Review
- * and save". In a record panel (HSA-527, `place="panel"`) it is the panel's foot. Elsewhere (the
- * show editor, the lyric page) it is fixed at the foot of the window, across its full width: an
- * editor that uses it there adds `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
+ * and save". Every record editor puts it at its panel's foot (HSA-527, `place="panel"`). By default
+ * it is fixed at the foot of the window, across its full width: a page that uses it there adds
+ * `SAVE_BAR_ROOM` to its record pane, so the bar never hides a control.
  */
 export function SaveBar({ pending = false, reviewing = false, problemCount = 0, onShowProblems, place = "window", ...rest }: Props & { place?: "window" | "panel" }) {
   const Frame = place === "panel" ? PanelFoot : BarFrame;
