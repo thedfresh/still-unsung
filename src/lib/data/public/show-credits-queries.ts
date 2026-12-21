@@ -1,0 +1,156 @@
+import type { PrismaClient } from "@/generated/prisma/client";
+import { GDSETS_PAGE_PREFIXES, type CreditRow } from "@/lib/shows/sources-box";
+import { ENTITY_FLAG, allOf, hiddenWhere, isShown, personPageWhere, visibleWhere } from "@/lib/data/visibility";
+import { JOIN } from "./selects";
+
+/**
+ * The Complete view's Sources box read (HSA-634): the citations of the show record itself, in one
+ * query. It never reads the citations of the sets, segments, lineup, bill or recordings.
+ *
+ * The query has two branches, both on the show record:
+ * - `citations`: each citation whose source is public, or which has none. Only these give a
+ *   source's title, address, first creator and blog name.
+ * - `show.entity.citations`: each citation of a private source whose place is a GDSets page
+ *   (data-model item 200 f). It gives the source's kind and the place, nothing more of the source.
+ * Neither branch reads a person: the box's people are read by ID, public ones only (`loadPeople`).
+ * No branch selects a citation's note or excerpt. A citation of any other private source is not read.
+ */
+
+/** What both branches give of a citation. */
+const CITATION_CORE = {
+  id: true,
+  aspect: true,
+  place: true,
+  sourceId: true,
+  recordingId: true,
+  contributorId: true,
+  recording: { select: { recordingType: { select: { name: true } }, ...ENTITY_FLAG } },
+} as const;
+
+const PUBLIC_EVIDENCE = { OR: [{ sourceId: null }, { source: visibleWhere("source") }] };
+
+const PRIVATE_GDSETS_PAGE = allOf(
+  { sourceId: { not: null } },
+  { source: hiddenWhere("source") },
+  { OR: GDSETS_PAGE_PREFIXES.map((prefix) => ({ place: { startsWith: prefix, mode: "insensitive" as const } })) },
+);
+
+function loadCreditCitations(db: PrismaClient, showId: number) {
+  return db.entity.findUnique({
+    ...JOIN,
+    where: { id: showId },
+    select: {
+      citations: {
+        where: PUBLIC_EVIDENCE,
+        orderBy: { id: "asc" },
+        select: {
+          ...CITATION_CORE,
+          source: {
+            select: {
+              title: true,
+              sourceUrl: true,
+              zoteroData: true,
+              sourceKind: { select: { name: true } },
+              creators: { orderBy: { position: "asc" }, take: 1, select: { name: true, personId: true } },
+              ...ENTITY_FLAG,
+            },
+          },
+        },
+      },
+      show: {
+        select: {
+          entity: {
+            select: {
+              citations: {
+                where: PRIVATE_GDSETS_PAGE,
+                orderBy: { id: "asc" },
+                select: { ...CITATION_CORE, source: { select: { sourceKind: { select: { name: true } } } } },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+type Loaded = NonNullable<Awaited<ReturnType<typeof loadCreditCitations>>>;
+type PublicBranchRow = Loaded["citations"][number];
+type GdsetsBranchRow = NonNullable<Loaded["show"]>["entity"]["citations"][number];
+/** A public person the box may name: the slug only when they have a page. */
+type NamedPerson = { name: string; slug: string | null };
+
+/** The public people among the IDs: their names, and the slugs of those with a page (`personPageWhere`). A private name is never read. */
+async function loadPeople(db: PrismaClient, ids: number[]): Promise<Map<number, NamedPerson>> {
+  if (ids.length === 0) return new Map();
+  const among = { id: { in: ids } };
+  const [named, paged] = await Promise.all([
+    db.person.findMany({ where: allOf(visibleWhere("person"), among), select: { id: true, name: true } }),
+    db.person.findMany({ where: allOf(personPageWhere(), among), select: { id: true, slug: true } }),
+  ]);
+  const slugs = new Map(paged.map((row) => [row.id, row.slug]));
+  return new Map(named.map((row) => [row.id, { name: row.name, slug: slugs.get(row.id) ?? null }]));
+}
+
+/** The blog's or site's name that Zotero gives a public source ("Lost Live Dead"), if any. */
+function siteNameOf(zoteroData: unknown): string | null {
+  if (!zoteroData || typeof zoteroData !== "object") return null;
+  const data = zoteroData as Record<string, unknown>;
+  const name = data.blogTitle ?? data.websiteTitle;
+  return typeof name === "string" && name.trim() ? name.trim() : null;
+}
+
+/**
+ * The citations of the show record as the Sources box reads them (`CreditRow`), in citation order.
+ * One query, and two small ones only when a citation or a source names a person (`loadPeople`). Every value of a private record is null here.
+ */
+export async function loadShowCredits(db: PrismaClient, showId: number): Promise<CreditRow[]> {
+  const loaded = await loadCreditCitations(db, showId);
+  if (!loaded) return [];
+  const gdsets = loaded.show?.entity.citations ?? [];
+  const ids = [...loaded.citations.flatMap((row) => [row.contributorId, row.source?.creators[0]?.personId ?? null]), ...gdsets.map((row) => row.contributorId)];
+  const people = await loadPeople(db, [...new Set(ids.filter((id): id is number => id !== null))]);
+  const personOf = (id: number | null | undefined) => (id == null ? null : (people.get(id) ?? null));
+
+  const core = (row: PublicBranchRow | GdsetsBranchRow) => ({
+    id: row.id,
+    aspect: row.aspect,
+    sourceId: row.sourceId,
+    recordingId: row.recordingId,
+    recordingPublic: isShown(row.recording),
+    recordingType: isShown(row.recording) ? (row.recording.recordingType?.name ?? null) : null,
+    contributorId: row.contributorId,
+    contributorName: personOf(row.contributorId)?.name ?? null,
+    contributorSlug: personOf(row.contributorId)?.slug ?? null,
+  });
+  const fromPublic = loaded.citations.map((row): CreditRow => {
+    const source = row.source;
+    const author = source?.creators[0] ?? null;
+    return {
+      ...core(row),
+      sourcePublic: source !== null,
+      sourceKind: source?.sourceKind?.name ?? null,
+      sourceTitle: source?.title ?? null,
+      siteName: source ? siteNameOf(source.zoteroData) : null,
+      sourceUrl: source?.sourceUrl ?? null,
+      // A blog's author who has a person record is named only when the record is public.
+      authorName: author && (author.personId === null || personOf(author.personId)) ? author.name : null,
+      authorSlug: personOf(author?.personId)?.slug ?? null,
+      place: row.place,
+    };
+  });
+  const fromGdsets = gdsets.map(
+    (row): CreditRow => ({
+      ...core(row),
+      sourcePublic: false,
+      sourceKind: row.source?.sourceKind?.name ?? null,
+      sourceTitle: null,
+      siteName: null,
+      sourceUrl: null,
+      authorName: null,
+      authorSlug: null,
+      place: row.place,
+    }),
+  );
+  return [...fromPublic, ...fromGdsets].sort((a, b) => a.id - b.id);
+}
