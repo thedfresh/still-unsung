@@ -18,6 +18,7 @@ test("cites a date from a new source relayed by a new person, and shows both onc
   const slug = `second-${tag}`;
   const showId = await addShow({ slug, year: 1984, month: 3, day: 9 });
   const hotline = `Hotline ${tag}`;
+  const site = `Leading Site ${tag}`;
   const person = `Relay Person ${tag}`;
   const note = `Relayed by ${person}; not seen by the curator`;
   await page.goto(`/admin/shows/${showId}`);
@@ -26,10 +27,15 @@ test("cites a date from a new source relayed by a new person, and shows both onc
   await page.getByRole("button", { name: "Cite the date of the show" }).click();
   const modal = page.getByRole("group", { name: "Cite the date of the show" });
 
-  await modal.getByRole("button", { name: "Find source" }).click();
+  await modal.getByRole("button", { name: "Find source", exact: true }).click();
   await modal.getByRole("combobox", { name: "Search source by name" }).fill(hotline);
   await modal.getByRole("option", { name: `+ New source: ${hotline}` }).click();
   await expect(modal.getByText(`${hotline} (new source)`)).toBeVisible();
+
+  // The source that led to it (item 201), new too: the same save makes it.
+  await modal.getByRole("button", { name: "Find source that led to it" }).click();
+  await modal.getByRole("combobox", { name: "Search source that led to it by name" }).fill(site);
+  await modal.getByRole("option", { name: `+ New source: ${site}` }).click();
 
   await modal.getByRole("button", { name: "Find person who relayed it" }).click();
   await modal.getByRole("combobox", { name: "Search person who relayed it by name" }).fill(person);
@@ -40,23 +46,23 @@ test("cites a date from a new source relayed by a new person, and shows both onc
   // "Add the citation" gives the panel back to the show's cards (HSA-539); the mark lists the citation.
   await modal.getByRole("button", { name: "Add the citation of the date of the show" }).click();
   await expect(modal).toBeHidden();
-  await expect(page.getByRole("button", { name: "Cited 1: the date of the show" })).toHaveAccessibleDescription(new RegExp(`source "${hotline}", contributor ${person}`));
+  await expect(page.getByRole("button", { name: "Cited 1: the date of the show" })).toHaveAccessibleDescription(new RegExp(`source "${hotline}", via source "${site}", contributor ${person}`));
 
   const bar = page.getByRole("region", { name: "Unsaved changes" });
   await bar.getByRole("button", { name: "Review and save" }).click();
-  for (const title of [`New source: ${hotline}`, `New person: ${person}`, "Citation of the date of the show New"]) {
+  for (const title of [`New source: ${hotline}`, `New source: ${site}`, `New person: ${person}`, "Citation of the date of the show New"]) {
     await expect(page.getByRole("checkbox", { name: title })).toBeChecked();
   }
-  await page.getByRole("button", { name: "Save 3 changes" }).click();
+  await page.getByRole("button", { name: "Save 4 changes" }).click();
 
-  type Stored = { source: string; contributor: string; note: string; place: string | null };
+  type Stored = { source: string; via: string; contributor: string; note: string; place: string | null };
   const read = () =>
     query<Stored>(
-      `SELECT s.title AS source, p.name AS contributor, c.note, c.place FROM citations c JOIN sources s ON s.id = c."sourceId" JOIN people p ON p.id = c."contributorId" WHERE c."entityId" = $1 AND c.aspect = 'SHOW_DATE'`,
+      `SELECT s.title AS source, v.title AS via, p.name AS contributor, c.note, c.place FROM citations c JOIN sources s ON s.id = c."sourceId" JOIN sources v ON v.id = c."viaSourceId" JOIN people p ON p.id = c."contributorId" WHERE c."entityId" = $1 AND c.aspect = 'SHOW_DATE'`,
       [showId],
     );
   await expect.poll(async () => (await read()).length).toBe(1);
-  expect(await read()).toEqual([{ source: hotline, contributor: person, note, place: null }]);
+  expect(await read()).toEqual([{ source: hotline, via: site, contributor: person, note, place: null }]);
 
   // The public cite block names the source and who reported it.
   await page.goto(`/shows/${slug}?view=sources`);

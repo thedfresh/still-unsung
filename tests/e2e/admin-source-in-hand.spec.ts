@@ -60,7 +60,7 @@ test("a source kept on one record cites in one click on a record of another type
   // The cite form takes over the panel (HSA-539); "Add the citation" gives the cards back.
   await page.getByRole("button", { name: "Cite the whole of the person", exact: true }).click();
   const form = page.getByRole("group", { name: "Cite the whole of the person" });
-  await page.getByRole("button", { name: "Find source" }).click();
+  await page.getByRole("button", { name: "Find source", exact: true }).click();
   await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
   await page.getByRole("option", { name: title, exact: true }).click();
   await form.getByRole("checkbox", { name: "Keep this source in hand" }).check();

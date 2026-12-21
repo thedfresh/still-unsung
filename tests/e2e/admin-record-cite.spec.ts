@@ -51,10 +51,10 @@ test.describe("the cite form on a record editor", () => {
     await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
     await expectCleanPage(page);
     // No open cite form on the page: the form opens only from a cite mark.
-    await expect(page.getByRole("button", { name: "Find source" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Find source", exact: true })).toHaveCount(0);
 
     const form = await openCite(page, "person");
-    await page.getByRole("button", { name: "Find source" }).click();
+    await page.getByRole("button", { name: "Find source", exact: true }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
     await page.getByRole("option", { name: title, exact: true }).click();
     await page.getByRole("textbox", { name: "Where in it: page, track, time or link" }).fill("p. 12");
@@ -76,7 +76,7 @@ test.describe("the cite form on a record editor", () => {
     await openGroups(page);
 
     const form = await openCite(page, "person");
-    await page.getByRole("button", { name: "Find source" }).click();
+    await page.getByRole("button", { name: "Find source", exact: true }).click();
     await page.getByRole("combobox", { name: "Search source by name" }).fill(title);
     await page.getByRole("option", { name: `+ New source: ${title}` }).click();
     await expect(page.getByText(`${title} (new source)`)).toBeVisible();
@@ -108,7 +108,7 @@ test.describe("the cite form on a record editor", () => {
       await expect(page.getByRole("textbox", { name: /number|ID$/i })).toHaveCount(0);
 
       let form = await openCite(page, editor.name);
-      await page.getByRole("button", { name: "Find source" }).click();
+      await page.getByRole("button", { name: "Find source", exact: true }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(found);
       await page.getByRole("option", { name: found, exact: true }).click();
       await expectCleanPage(page);
@@ -118,7 +118,7 @@ test.describe("the cite form on a record editor", () => {
       // The cited mark opens the form again, with the first citation listed.
       form = await openCite(page, editor.name);
       await expect(form.getByRole("list", { name: `Citations of the whole of the ${editor.name}` })).toContainText(`source "${found}"`);
-      await page.getByRole("button", { name: "Find source" }).click();
+      await page.getByRole("button", { name: "Find source", exact: true }).click();
       await page.getByRole("combobox", { name: "Search source by name" }).fill(made);
       await page.getByRole("option", { name: `+ New source: ${made}` }).click();
       await expect(page.getByText(`${made} (new source)`)).toBeVisible();
