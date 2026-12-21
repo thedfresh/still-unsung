@@ -27,8 +27,9 @@
  *   cited for, so a ticket that gives only the date is extra evidence beside a poster that gives
  *   both. The GDSets page shows once a line: a public citation of the GDSets source itself is left out on a line that has one.
  * - A citation may name the source that led us to its source (item 201): "Garcia: An American Life,
- *   via JerryBase". The via source is named by the same rules (a blog with its author) and links to
- *   its own address. With a person too, both are named once each: "BAM magazine, via JerryBase and
+ *   via JerryBase". The via source is named by the same rules (a blog with its author). It links to
+ *   its own page for this show when the show cites it with a web address as the place (JerryBase's
+ *   event page), and otherwise to its own address. With a person too, both are named once each: "BAM magazine, via JerryBase and
  *   Bill Gallagher". A via source is not evidence: it adds no line and covers no fact. A private
  *   via source is never read, and the credit has no "via" for it.
  */
@@ -229,8 +230,19 @@ function viaOf(row: CreditRow, evidence: Evidence | null): ViaSource | null {
   return evidence.kind === "gdsets" && isGdsetsSite(row.via) ? null : row.via;
 }
 
+/** Each public source's page for this show: the first web address among the places it is cited with. */
+function showPagesOf(rows: CreditRow[]): Map<number, string> {
+  const pages = new Map<number, string>();
+  for (const row of rows) {
+    const page = row.sourcePublic ? secureUrl(row.place) : null;
+    if (row.sourceId !== null && page && !pages.has(row.sourceId)) pages.set(row.sourceId, page);
+  }
+  return pages;
+}
+
 function unitsOf(rows: CreditRow[]): Unit[] {
   const units = new Map<string, Unit>();
+  const showPages = showPagesOf(rows);
   for (const row of rows) {
     const facts = factsOf(row.aspect);
     const evidence = evidenceOf(row);
@@ -244,7 +256,7 @@ function unitsOf(rows: CreditRow[]): Unit[] {
     if (row.aspect === null) unit.wholeShow = true;
     if (named) tell(unit.people, row.contributorId!, [{ text: row.contributorName!, href: publicHref("Person", row.contributorSlug) }], facts);
     const via = viaOf(row, evidence);
-    if (via) tell(unit.vias, via.id, sourceParts(via, secureUrl(via.url)), facts);
+    if (via) tell(unit.vias, via.id, sourceParts(via, showPages.get(via.id) ?? secureUrl(via.url)), facts);
     units.set(key, unit);
   }
   return [...units.values()];

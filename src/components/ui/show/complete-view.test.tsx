@@ -133,6 +133,21 @@ describe("CompleteView sections", () => {
     expect(order("sources-box")).toBe(order("more-shows") - 1);
   });
 
+  it("marks an outside page in the Sources box with the ↗ icon, as the Recordings links do; a site page gets none", () => {
+    const parts = [
+      { text: "Test Book", href: null },
+      { text: ", via ", href: null },
+      { text: "Test Base", href: "https://testbase.example/events/1" },
+      { text: " and ", href: null },
+      { text: "Jane Teller", href: "/people/jane-teller" },
+    ];
+    const page = draw({ sourcesBox: [{ label: null, credits: [{ key: "a", parts }] }], sets: [set([song(1, "Alpha")])] });
+    const box = page.querySelector('section[aria-labelledby="sources-box"]')!;
+    const outside = box.querySelector('a[href="https://testbase.example/events/1"]')!;
+    expect(outside.querySelector('[aria-hidden="true"]')?.textContent).toBe(" ↗");
+    expect(box.querySelector('a[href="/people/jane-teller"]')?.textContent).not.toContain("↗");
+  });
+
   it("shows no More shows section when there is no link", () => {
     const page = draw({}, { more: { sameDate: [], placeShows: null, bandShows: null } });
     expect(page.querySelector('section[aria-labelledby="more-shows"]')).toBeNull();

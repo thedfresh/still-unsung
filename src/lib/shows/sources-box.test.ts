@@ -182,6 +182,18 @@ describe("buildSourcesBox", () => {
       expect(plain[0].credits[0].parts.find((part) => part.text === "Test List")?.href).toBeNull();
     });
 
+    it("links the via source to its page for this show when the show cites it with one", () => {
+      const home = via(43, "Test Base", { url: "https://testbase.example/" });
+      const page = "https://testbase.example/events/19610505";
+      const rows = [cite(1, "Test Book", "SHOW_DATE", { via: home }), cite(1, "Test Book", "SHOW_PLACE", { via: home }), cite(43, "Test Base", "SHOW_SETLIST", { place: page })];
+      const lines = buildSourcesBox(rows, SHOW);
+      expect(text(lines)).toEqual(["Show: Test Book, via Test Base", "Setlist: Test Base"]);
+      expect(lines[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe(page);
+      // A place that is no web address ("p. 12") leaves the via on its own address.
+      const paper = buildSourcesBox([cite(1, "Test Book", null, { via: home }), cite(43, "Test Base", "SHOW_SETLIST", { place: "p. 12" })], SHOW);
+      expect(paper[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe("https://testbase.example/");
+    });
+
     it("names a via source and a person once each", () => {
       const relay = { contributorId: 7, contributorName: "Bill Relay", via: base1 };
       const rows = [cite(3, "Test Magazine", "SHOW_DATE", relay), cite(3, "Test Magazine", "SHOW_PLACE", relay)];
