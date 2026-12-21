@@ -206,8 +206,8 @@ describe("buildSourcesBox", () => {
       const rows = [image("SHOW_DATE", { via: base1 }), image("SHOW_PLACE", { via: base1 })];
       expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets, via Test Base"]);
       // GDSets itself as the via of its own image says nothing new.
-      const gdsets = via(30, "GDSets", { url: "https://www.gdsets.com/" });
-      expect(text(buildSourcesBox([image("SHOW_DATE", { via: gdsets }), image("SHOW_PLACE")], { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets"]);
+      for (const gdsets of [via(30, "GDSets", { url: "https://www.gdsets.com/" }), via(30, "GDSets")])
+        expect(text(buildSourcesBox([image("SHOW_DATE", { via: gdsets }), image("SHOW_PLACE")], { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets"]);
     });
 
     it("a via source alone adds no line and covers no fact", () => {

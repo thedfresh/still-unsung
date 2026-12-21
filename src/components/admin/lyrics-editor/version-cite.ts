@@ -1,12 +1,12 @@
 "use client";
 
 import type { ChangeKind } from "@/lib/changes/draft-change";
-import { addCitation, editCitation, removeCitation, type CitationValues } from "@/lib/citations/cite";
+import { addCitation, editCitation, newSourcesCited, removeCitation, type CitationValues } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { patchPanel, versionName, type LyricsDoc, type LyricsEditData, type VersionDraft } from "@/lib/lyrics/draft";
 import { lyricPeopleOf } from "@/lib/lyrics/draft-changes";
 import { newPeopleOf, newPersonNamed, type PersonPick } from "@/lib/people/new-person";
-import { newSourceNamed, newSourcesOf } from "@/lib/sources/new-source";
+import { newSourceNamed } from "@/lib/sources/new-source";
 import type { LyricsDraft } from "./use-lyrics-draft";
 
 /** What every part of the opened version receives. */
@@ -50,7 +50,7 @@ export function recordCiteProps({ draft, recent, data, locked }: Pick<VersionPro
     recent,
     recordings: data.recordings,
     pending: locked,
-    makeSource: made ? (title: string) => newSourceNamed(title, newSourcesOf(citationsOf(draft.doc).map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" }))), made.sources) : undefined,
+    makeSource: made ? (title: string) => newSourceNamed(title, newSourcesCited(citationsOf(draft.doc)), made.sources) : undefined,
     makePerson: lyricPersonMaker(draft),
     onAdd: (aspect: string | null, values: CitationValues) => onPanel((p, newKey) => ({ ...p, citations: addCitation(p.citations, newKey("cite"), aspect, values) })),
     onEdit: (key: string, values: CitationValues) => onPanel((p) => ({ ...p, citations: editCitation(p.citations, key, values) })),

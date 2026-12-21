@@ -251,6 +251,8 @@ describe("citing every ticked row at once", () => {
   it("adds nothing when a row already has the same live citation, and returns the doc when every row is left", () => {
     const base = doc();
     const once = citeEach(base, three, "SEGMENT_JOIN", values);
+    // The same source found via another one is another citation (item 201).
+    expect(citeEach(once, three, "SEGMENT_JOIN", { ...values, by: { ...values.by, viaSourceId: 41 } })).not.toBe(once);
     expect(citeEach(once, three, "SEGMENT_JOIN", { ...values, place: " side A " })).toBe(once);
     // A row with the citation already gets no second one; the others get theirs.
     const partly = citeEach(base, ["seg-31"], "SEGMENT_JOIN", values);

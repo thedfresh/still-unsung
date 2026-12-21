@@ -5,9 +5,10 @@ import { dateTextOf, parseDateText, spanColumns, type DateSpan } from "@/lib/par
 import type { Choice } from "@/lib/records/edit-types";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { panelValues } from "@/lib/records/panel-edits";
+import { newSourcesCited } from "@/lib/citations/cite";
 import { panelChanges } from "@/lib/records/record-panel";
 import { newPeopleOf, newPersonChangeKey, newPersonEdit, newPersonRef, refNewPeople } from "@/lib/people/new-person";
-import { newSourceChangeKey, newSourceEdit, newSourceRef, newSourcesOf } from "@/lib/sources/new-source";
+import { newSourceChangeKey, newSourceEdit, newSourceRef } from "@/lib/sources/new-source";
 import { NEW_VERSION_FIELDS, valueOf, versionName, type BasisDraft, type LyricsDoc, type VersionDraft, type VersionFields } from "./draft";
 import { passageChanges, placeChanges } from "./draft-place-changes";
 import { draftRelabels } from "./draft-places";
@@ -240,7 +241,7 @@ function newCitedChanges(work: LyricsDoc, panels: readonly Change[]): Change[] {
   const kept = Object.values(work.panels)
     .flatMap((panel) => panel.citations)
     .filter((c) => !c.removed);
-  const sources = newSourcesOf(kept.map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" }))).filter((s) => used.includes(`"${newSourceRef(s.id)}"`));
+  const sources = newSourcesCited(kept).filter((s) => used.includes(`"${newSourceRef(s.id)}"`));
   const people = newPeopleOf(lyricPeopleOf(work)).filter((p) => used.includes(`"${newPersonRef(p.id)}"`));
   return [
     ...sources.map((source): Change => ({ key: newSourceChangeKey(source.id), kind: "new", title: `New source: ${source.label}`, lines: [{ field: "Title", before: null, after: source.label }], edits: [newSourceEdit(source)], needs: [] })),

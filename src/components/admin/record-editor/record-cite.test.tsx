@@ -78,6 +78,16 @@ describe("a citation on a record", () => {
     expect(latest[0]).toMatchObject({ sourceId: -1, sourceTitle: "Test Flyer", contributorId: -1, contributorName: "Pat Taper" });
   });
 
+  it("gives a new source a number of its own, though a new via source has the first one (item 201)", async () => {
+    // A kept draft that opens again: only the draft's rows say which new sources it has.
+    render(<Harness initial={[{ ...stored, viaSourceId: -1, viaSourceTitle: "Brand New Site" }]} />);
+    openMark();
+    await pickFrom("Find source", "Search source by name", "Test Flyer", "+ New source: Test Flyer");
+    fireEvent.click(screen.getByRole("button", { name: ADD }));
+    await waitFor(() => expect(latest).toHaveLength(2));
+    expect(latest[1]).toMatchObject({ sourceId: -2, sourceTitle: "Test Flyer" });
+  });
+
   it("finds a recording by the date of its show, not by a typed number", async () => {
     render(<Harness />);
     openMark();

@@ -45,6 +45,14 @@ describe("the shared panel of a record editor (HSA-454)", () => {
     expect(edits[2]).toMatchObject({ fields: { sourceId: { ref: "new-source-1" }, contributorId: { ref: "new-person-1" } } });
   });
 
+  it("makes a new source that a citation names as its via source, and the citation points at it (item 201)", () => {
+    const problems: string[] = [];
+    const edits = panelEdits(30, empty, { ...empty, citations: [cite({ sourceId: 9, sourceTitle: "Stored Book", viaSourceId: -1, viaSourceTitle: "Brand New Site" })] }, problems);
+    expect(problems).toEqual([]);
+    expect(edits[0]).toEqual({ op: "create", type: "Source", ref: "new-source-1", fields: { title: "Brand New Site" } });
+    expect(edits[1]).toMatchObject({ type: "Citation", fields: { sourceId: 9, viaSourceId: { ref: "new-source-1" } } });
+  });
+
   it("does not make a source that only a removed citation names", () => {
     expect(newCitedEdits([cite({ sourceId: -1, sourceTitle: "Gone", removed: true })])).toEqual([]);
   });

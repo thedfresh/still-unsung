@@ -124,6 +124,16 @@ describe("the source in hand", () => {
     expect(screen.getByRole("button", { name: "Cite the date of the show" })).toBeTruthy();
   });
 
+  it("keeps the via source with the source in hand (item 201)", async () => {
+    inHand({ ...HAND, via: { id: 5, title: "Invented Site" } });
+    const onAdd = vi.fn();
+    render(screenOf(onAdd));
+    await screen.findByRole("status");
+    fireEvent.click(screen.getByRole("button", { name: "Cite the date of the show from Invented Notebook" }));
+    await waitFor(() => expect(onAdd).toHaveBeenCalled());
+    expect(onAdd.mock.calls[0][1].by).toMatchObject({ sourceId: 4, viaSourceId: 5, viaSourceTitle: "Invented Site", label: 'source "Invented Notebook", via source "Invented Site"' });
+  });
+
   it("clears the hand and says so when the source is gone, and adds nothing", async () => {
     inHand();
     vi.mocked(sourceExistsAction).mockResolvedValueOnce({ ok: true, data: false });

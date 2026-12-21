@@ -5,7 +5,7 @@ import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { diffLines, type Change, type Edit } from "@/lib/changes/draft-change";
 import { changedFields, citationColumns, citationFields, citationUpdateFields, orNull } from "@/lib/records/edit-values";
 import { isNewPerson, newPersonChangeKey } from "@/lib/people/new-person";
-import { isNewSource, newSourceChangeKey } from "@/lib/sources/new-source";
+import { isNewSource, newSourceChangeKey, newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
 
 /**
  * Citing one fact in the show editor (HSA-230), or the whole record (HSA-355). A fact is a record
@@ -245,6 +245,17 @@ function citationProblem(c: PanelCitation): { error?: string } {
   const date = citedOnProblem(c.citedOn);
   return date ? { error: `Cited on: ${date}` } : {};
 }
+
+/** The new sources that live citations name, as their source or as their via source (item 201), each once. */
+export const newSourcesCited = (citations: ReadonlyArray<Pick<PanelCitation, "removed" | "sourceId" | "sourceTitle" | "viaSourceId" | "viaSourceTitle">>): SourcePick[] =>
+  newSourcesOf(
+    citations
+      .filter((c) => !c.removed)
+      .flatMap((c) => [
+        { id: c.sourceId, label: c.sourceTitle ?? "" },
+        { id: c.viaSourceId, label: c.viaSourceTitle ?? "" },
+      ]),
+  );
 
 /** The changes that make the new source and the new person a citation names (HSA-407): it needs them saved first. */
 const needsOf = (c: PanelCitation): string[] => [

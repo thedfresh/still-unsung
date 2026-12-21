@@ -220,10 +220,13 @@ function tell(tellers: Map<number, Teller>, id: number, parts: CreditPart[], fac
   tellers.set(id, teller);
 }
 
+/** The GDSets site as a source: by its address, or by its name when it has none stored. */
+const isGdsetsSite = (source: ViaSource) => isGdsetsPage(secureUrl(source.url)) || source.title.trim().toLowerCase() === "gdsets";
+
 /** The via source of a citation, if the box names it: only beside a source, and never a GDSets page beside its own images. */
 function viaOf(row: CreditRow, evidence: Evidence | null): ViaSource | null {
   if (!row.via || !evidence || evidence.kind === "recording") return null;
-  return evidence.kind === "gdsets" && isGdsetsPage(secureUrl(row.via.url)) ? null : row.via;
+  return evidence.kind === "gdsets" && isGdsetsSite(row.via) ? null : row.via;
 }
 
 function unitsOf(rows: CreditRow[]): Unit[] {

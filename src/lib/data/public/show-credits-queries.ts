@@ -12,10 +12,9 @@ import { JOIN } from "./selects";
  *   source's title, address, first creator and blog name.
  * - `show.entity.citations`: each citation of a private source whose place is a GDSets page
  *   (data-model item 200 f). It gives the source's kind and the place, nothing more of the source.
- * - `show.entity.show.entity.citations`: each citation of the two branches above whose via source
- *   (data-model item 201) is public. It gives that source's name and address. Of a private via
- *   source nothing is read: the where leaves its citation out of this branch, and the other
- *   branches do not select the via.
+ * Both branches give the ID of the citation's via source (data-model item 201), nothing more of it.
+ * The via sources are read by ID, public ones only (`loadVias`), so a private one is never read, and
+ * a show with no via costs no query.
  * No branch reads a person: the box's people are read by ID, public ones only (`loadPeople`).
  * No branch selects a citation's note or excerpt. A citation of any other private source is not read.
  */
@@ -28,6 +27,7 @@ const CITATION_CORE = {
   sourceId: true,
   recordingId: true,
   contributorId: true,
+  viaSourceId: true,
   recording: { select: { recordingType: { select: { name: true } }, ...ENTITY_FLAG } },
 } as const;
 
@@ -38,9 +38,6 @@ const PRIVATE_GDSETS_PAGE = allOf(
   { source: hiddenWhere("source") },
   { OR: GDSETS_PAGE_PREFIXES.map((prefix) => ({ place: { startsWith: prefix, mode: "insensitive" as const } })) },
 );
-
-/** A citation of either branch whose via source is public. */
-const PUBLIC_VIA = allOf({ viaSource: visibleWhere("source") }, { OR: [PUBLIC_EVIDENCE, PRIVATE_GDSETS_PAGE] });
 
 /** What the box names of a public source: its title, address, blog name, kind and first creator. */
 const PUBLIC_SOURCE = {
@@ -74,8 +71,6 @@ function loadCreditCitations(db: PrismaClient, showId: number) {
                 orderBy: { id: "asc" },
                 select: { ...CITATION_CORE, source: { select: { sourceKind: { select: { name: true } } } } },
               },
-              // Prisma reads one relation once a level: the via branch goes one hop round to the show's entity again.
-              show: { select: { entity: { select: { citations: { where: PUBLIC_VIA, orderBy: { id: "asc" }, select: { id: true, viaSource: { select: PUBLIC_SOURCE } } } } } } },
             },
           },
         },
@@ -87,10 +82,14 @@ function loadCreditCitations(db: PrismaClient, showId: number) {
 type Loaded = NonNullable<Awaited<ReturnType<typeof loadCreditCitations>>>;
 type PublicBranchRow = Loaded["citations"][number];
 type GdsetsBranchRow = NonNullable<Loaded["show"]>["entity"]["citations"][number];
-type ViaBranchRow = NonNullable<NonNullable<Loaded["show"]>["entity"]["show"]>["entity"]["citations"][number];
-type PublicSourceRow = NonNullable<ViaBranchRow["viaSource"]>;
+type PublicSourceRow = Awaited<ReturnType<typeof loadVias>>[number];
 /** A public person the box may name: the slug only when they have a page. */
 type NamedPerson = { name: string; slug: string | null };
+
+/** The public sources among the via sources' IDs, as the box names them. A private one is never read. */
+async function loadVias(db: PrismaClient, ids: number[]) {
+  return ids.length === 0 ? [] : db.source.findMany({ where: allOf(visibleWhere("source"), { id: { in: ids } }), select: PUBLIC_SOURCE });
+}
 
 /** The public people among the IDs: their names, and the slugs of those with a page (`personPageWhere`). A private name is never read. */
 async function loadPeople(db: PrismaClient, ids: number[]): Promise<Map<number, NamedPerson>> {
@@ -120,9 +119,10 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
   const loaded = await loadCreditCitations(db, showId);
   if (!loaded) return [];
   const gdsets = loaded.show?.entity.citations ?? [];
-  const viaRows = loaded.show?.entity.show?.entity.citations ?? [];
+  const viaIds = [...loaded.citations, ...gdsets].flatMap((row) => (row.viaSourceId === null ? [] : [row.viaSourceId]));
+  const viaSources = await loadVias(db, [...new Set(viaIds)]);
   const authorId = (source: PublicSourceRow | null | undefined) => source?.creators[0]?.personId ?? null;
-  const ids = [...loaded.citations.flatMap((row) => [row.contributorId, authorId(row.source)]), ...gdsets.map((row) => row.contributorId), ...viaRows.map((row) => authorId(row.viaSource))];
+  const ids = [...loaded.citations.flatMap((row) => [row.contributorId, authorId(row.source)]), ...gdsets.map((row) => row.contributorId), ...viaSources.map(authorId)];
   const people = await loadPeople(db, [...new Set(ids.filter((id): id is number => id !== null))]);
   const personOf = (id: number | null | undefined) => (id == null ? null : (people.get(id) ?? null));
 
@@ -139,7 +139,7 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
       authorSlug: personOf(author?.personId)?.slug ?? null,
     };
   };
-  const vias = new Map(viaRows.flatMap((row) => (row.viaSource ? [[row.id, named(row.viaSource)] as const] : [])));
+  const vias = new Map(viaSources.map((source) => [source.id, named(source)]));
 
   const core = (row: PublicBranchRow | GdsetsBranchRow) => ({
     id: row.id,
@@ -151,7 +151,7 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
     contributorId: row.contributorId,
     contributorName: personOf(row.contributorId)?.name ?? null,
     contributorSlug: personOf(row.contributorId)?.slug ?? null,
-    via: vias.get(row.id) ?? null,
+    via: (row.viaSourceId !== null && vias.get(row.viaSourceId)) || null,
   });
   const fromPublic = loaded.citations.map((row): CreditRow => {
     const source = row.source ? named(row.source) : null;

@@ -3,11 +3,11 @@
 import { createContext, useContext, useState, type ReactNode, type Ref, type RefObject } from "react";
 import type { CiteProps } from "@/components/admin/citations/cite-form";
 import { CiteMark, type CiteMarkHandle } from "@/components/admin/citations/cite-mark";
-import { addCitation, editCitation, removeCitation, type PanelCitation } from "@/lib/citations/cite";
+import { addCitation, editCitation, newSourcesCited, removeCitation, type PanelCitation } from "@/lib/citations/cite";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import type { EvidenceChoice } from "@/lib/evidence-choice";
 import { newPeopleOf, newPersonNamed, type PersonPick } from "@/lib/people/new-person";
-import { newSourceNamed, newSourcesOf, type SourcePick } from "@/lib/sources/new-source";
+import { newSourceNamed, type SourcePick } from "@/lib/sources/new-source";
 import { newKey } from "./controls";
 
 /**
@@ -54,7 +54,7 @@ type Change = (edit: (rows: PanelCitation[]) => PanelCitation[]) => void;
 function useCiteProps(name: string, rows: readonly PanelCitation[] | undefined, change: Change): Omit<CiteProps, "aspects"> {
   const ties = useContext(CiteTiesContext);
   if (!ties) throw new Error("A cite mark of a record editor needs CiteTiesProvider.");
-  const newSources = () => newSourcesOf(ties.citations.filter((c) => !c.removed).map((c) => ({ id: c.sourceId, label: c.sourceTitle ?? "" })));
+  const newSources = () => newSourcesCited(ties.citations);
   const newPeople = () => [...newPeopleOf(ties.citations.filter((c) => !c.removed).map((c) => ({ id: c.contributorId, label: c.contributorName ?? "" }))), ...ties.people];
   return {
     name,

@@ -68,8 +68,8 @@ describe("the Sources box read", () => {
     counter.reset();
     const rows = await loadShowCredits(counter.client, fixture.showId);
     const sql = counter.queries().join("\n");
-    // The branch of the private sources joins a source only for its kind: only the public branch and the public via branch select a title, an address or Zotero data.
-    for (const column of ["'title'", "'sourceUrl'", "'zoteroData'"]) expect(sql.split(column).length - 1, column).toBe(2);
+    // The branch of the private sources joins a source only for its kind: only the public branch selects a title, an address or Zotero data.
+    for (const column of ["'title'", "'sourceUrl'", "'zoteroData'"]) expect(sql.split(column).length - 1, column).toBe(1);
     for (const column of ['"note"', '"excerpt"', '"extractedText"']) expect(sql, column).not.toContain(column);
     for (const value of [...Object.values(secret), "SECRET-OTHER"]) expect(JSON.stringify(rows), value).not.toContain(value);
 
@@ -138,6 +138,10 @@ describe("the Sources box read", () => {
     counter.reset();
     const rows = await loadShowCredits(counter.client, fixture.showId);
     expect(rows.map((one) => one.via)).toEqual([null, null]);
+    // The via sources are read by ID, public ones only: a private one comes back as no row.
+    const viaReads = counter.queries().filter((sql) => /FROM "public"\."sources"/.test(sql) && !sql.includes('"citations"'));
+    expect(viaReads).toHaveLength(1);
+    expect(viaReads[0]).toContain('"isPublic"');
     expect(counter.queries().filter((sql) => sql.includes('"citations"'))).toHaveLength(1);
     const show = (await getPublicShow(fixture.slug, db))!;
     expect(boxText(show)).toEqual(["Show: Test Life Story", "Setlist: Test Life Story · Poster on GDSets"]);
@@ -152,7 +156,7 @@ describe("the Sources box read", () => {
     const segment = (await getPublicShow(fixture.slug, db))!.sets[0].segments[0].id;
     const songSource = await source("Test Song Source", true, "tape list");
     await cite(segment, songSource, "SEGMENT_IDENTIFICATION");
-    // A via source (item 201) is read in the same query.
+    // A via source (item 201) needs one small read of its own, by ID, and only when a citation names one.
     await cite(fixture.showId, await source("Test Via Book", true, "book"), "SHOW_DATE", { via: await source("Test Via Base", true, "website") });
 
     counter.reset();
