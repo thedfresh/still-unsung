@@ -20,6 +20,26 @@ export type TapesList = "setlist" | "dated";
 
 export const TAPES_LISTS: readonly TapesList[] = ["setlist", "dated"];
 
+/** The page's address (plan log, 2026-12-20). */
+export const TAPES_WANTED_PATH = "/tapes-wanted";
+
+/** The guide page that holds the page's introduction (plan log, 2026-12-20). */
+export const TAPES_WANTED_GUIDE = "tapes-wanted";
+
+/** The query key of the toggle (HSA-627): `?list=dated` is the dated list; no key is the setlist list. */
+export const TAPES_LIST_KEY = "list";
+
+/** The list an address asks for: the dated list only for `list=dated`; anything else is the default. */
+export function tapesListOf(query: URLSearchParams | Record<string, string | string[] | undefined>): TapesList {
+  const value = query instanceof URLSearchParams ? query.get(TAPES_LIST_KEY) : query[TAPES_LIST_KEY];
+  return (Array.isArray(value) ? value[0] : value) === "dated" ? "dated" : "setlist";
+}
+
+/** The address of a list: the plain path for the default, `?list=dated` for the toggle. */
+export function tapesListHref(list: TapesList): string {
+  return list === "dated" ? `${TAPES_WANTED_PATH}?${TAPES_LIST_KEY}=dated` : TAPES_WANTED_PATH;
+}
+
 /** What the rule reads of one public show. */
 export interface TapeWantFacts {
   choice: TapeWantChoice;

@@ -21,8 +21,11 @@ export function hasFamily(kind: string): kind is AddressKind {
   return Object.hasOwn(FAMILIES, kind);
 }
 
-/** The guide pages that live at a fixed address at the root instead of under `/guides/`. */
-export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits"]);
+/**
+ * The guide pages that live at a fixed address at the root instead of under `/guides/`. The
+ * `tapes-wanted` guide page is the introduction of `/tapes-wanted` (HSA-627).
+ */
+export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits", "tapes-wanted"]);
 
 /**
  * The record types whose public page is built (HSA-43). The one list: a link to any other type

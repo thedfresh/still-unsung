@@ -11,12 +11,13 @@ import { listPublicWorkAddresses } from "@/lib/data/public/work";
 import { publicHref } from "@/lib/record-links";
 import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { DEFAULT_SHOW_VIEW, showViewHref } from "@/lib/shows/show-views";
+import { TAPES_WANTED_PATH } from "@/lib/shows/tapes-wanted";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /**
  * The sitemap: the home page, each list page, the page of every public song (HSA-252), place
- * (HSA-253) and show, the page of every year with a counted show (HSA-251), and every public guide
- * page that has a body. A show gets its plain address, never a `?view=` address (user,
+ * (HSA-253) and show, the page of every year with a counted show (HSA-251), every public guide
+ * page that has a body, and the tapes page (HSA-627). A show gets its plain address, never a `?view=` address (user,
  * 2026-12-01). A list page and a guide page are listed only when they have real content: the
  * same check as the main menu (`pagesWithContent`, HSA-43). It reads at request time: the build
  * has no database (docs/CONVENTIONS.md, section 5).
@@ -40,6 +41,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...years.map((year) => ({ url: `${origin}${periodPath(yearPeriod(year))}` })),
     ...present.guides.map((guide) => ({ url: `${origin}${guide.path}`, lastModified: guide.updatedAt })),
     { url: `${origin}/contact` },
+    // The tapes page always has its list; its guide page, when it has a body, is listed above at the same address.
+    ...(present.guides.some((guide) => guide.path === TAPES_WANTED_PATH) ? [] : [{ url: `${origin}${TAPES_WANTED_PATH}` }]),
     ...bands.map((band) => ({ url: `${origin}${publicHref("Band", band.slug)}`, lastModified: band.updatedAt })),
     ...people.map((person) => ({ url: `${origin}${publicHref("Person", person.slug)}`, lastModified: person.updatedAt })),
     ...places.map((place) => ({ url: `${origin}${publicHref("Place", place.slug)}`, lastModified: place.updatedAt })),

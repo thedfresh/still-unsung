@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { SMALL_LINK } from "@/components/ui/styles";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import { HAS_RECORDING } from "@/lib/data/wording/shows";
@@ -20,25 +21,32 @@ function RecordingSymbol() {
   );
 }
 
+/** The date cell of a slim row: the date as the link to the show, a second show's time and the date's doubt. Also the tapes page's rows (HSA-627). */
+export function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">): ReactNode {
+  const date = row.date ?? "Date not known";
+  return (
+    <span className="font-semibold tabular-nums">
+      {row.href ? (
+        <Link href={row.href} prefetch={false} className="card-link">
+          {date}
+        </Link>
+      ) : (
+        date
+      )}
+      {row.time && <span className="font-normal text-small text-body">{` · ${row.time}`}</span>}
+      <UncertainMark doubt={row.dateDoubt} quiet />
+    </span>
+  );
+}
+
 /**
  * One slim row: the date as the link to the show, the place and an unusual kind, the band with
  * its dot, the marks. Short classes (`show-row` and its parts, globals.css): /shows draws every show.
  */
 function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
-  const date = row.date ?? "Date not known";
   return (
     <li data-show-row={row.id} className={`${row.theme} show-row`}>
-      <span className="font-semibold tabular-nums">
-        {row.href ? (
-          <Link href={row.href} prefetch={false} className="card-link">
-            {date}
-          </Link>
-        ) : (
-          date
-        )}
-        {row.time && <span className="font-normal text-small text-body">{` · ${row.time}`}</span>}
-        <UncertainMark doubt={row.dateDoubt} quiet />
-      </span>
+      {showRowDate(row)}
       <span className="row-place">
         {row.place || "Place not known"}
         {[row.kind, row.status].filter(Boolean).map((words) => (
