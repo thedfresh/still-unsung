@@ -46,8 +46,9 @@ function whole(text: string, problems: string[], what: string): number | null {
 function sourceValues(draft: SourceDraft, linked: boolean, problems: string[]): Record<string, unknown> {
   const { fields } = draft;
   if (fields.key.trim() === "") problems.push("Enter the key.");
-  const own = linked ? {} : { title: fields.title.trim(), ...dateParts(draft.date, problems, "Date of the source") };
-  if (!linked && fields.title.trim() === "") problems.push("Enter the title.");
+  // The site owns the title, a linked source's too (item 205); Zotero gives a linked source's date.
+  const own = linked ? { title: fields.title.trim() } : { title: fields.title.trim(), ...dateParts(draft.date, problems, "Date of the source") };
+  if (fields.title.trim() === "") problems.push("Enter the title.");
   return {
     key: fields.key.trim(),
     ...slugValue(fields, problems),

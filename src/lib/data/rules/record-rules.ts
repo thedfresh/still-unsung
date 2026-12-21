@@ -173,11 +173,12 @@ export const dateValidity: Check = async (db, scope) => {
   return out;
 };
 
-/** The fields of a linked source that Zotero gives (item 108). Its creators are not written by the save. */
-const ZOTERO_FIELDS = ["title", "dateYear", "dateMonth", "dateDay", "dateEndYear", "dateEndMonth", "dateEndDay", "dateAsWritten", "dateCertainty"];
+/** The fields of a linked source that Zotero gives (items 108, 205). The site owns the title. Its creators are not written by the save. */
+const ZOTERO_FIELDS = ["dateYear", "dateMonth", "dateDay", "dateEndYear", "dateEndMonth", "dateEndDay", "dateAsWritten", "dateCertainty"];
 
 /**
- * Rule 22 (item 108): a source linked to Zotero keeps its title and date as Zotero gave them. An
+ * Rule 22 (items 108, 205): a source linked to Zotero keeps its date as Zotero gave it. Its title is
+ * the site's own and may change. An
  * edit-level check: the save calls it with the stored row and the values to write. Null when the
  * edit may go ahead.
  */
@@ -185,7 +186,7 @@ export function linkedSourceRefusal(type: string, before: Record<string, unknown
   if (type !== "Source" || before?.zoteroKey == null) return null;
   const changed = ZOTERO_FIELDS.filter((field) => field in values);
   if (changed.length === 0) return null;
-  return `this source is linked to Zotero, so its title and date are read-only (${changed.join(", ")}). Change them in Zotero.`;
+  return `this source is linked to Zotero, so its date is read-only (${changed.join(", ")}). Change them in Zotero.`;
 }
 
 /** The characters of a Zotero item key: the digits 2 to 9 and the capital letters without O. */

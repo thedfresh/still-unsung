@@ -254,8 +254,10 @@ describe("the save rules", () => {
 
   it("rule 22: refuses a change to the date of a source linked to Zotero", async () => {
     const update = (fields: Edit) => ({ op: "update", type: "Source", id: sourceId, rev: 1, fields });
-    await refuses([update({ dateYear: 1981 })], "linked to Zotero, so its title and date are read-only");
+    await refuses([update({ dateYear: 1981 })], "linked to Zotero, so its date is read-only");
     await takes([update({ otherNames: ["Invented notebook"] })]);
+    // Item 205: the site owns the title, a linked source's too.
+    await takes([update({ title: "Invented notebook, the site's title" })]);
   });
 
   // A creator has no version number, so a change is a create and a delete: refusing both refuses every change.
