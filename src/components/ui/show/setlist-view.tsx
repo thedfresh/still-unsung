@@ -7,6 +7,7 @@ import { noteParts, type LineEntry, type LineNote, type LineTitle } from "@/lib/
 import { TITLE_LINK } from "@/components/ui/styles";
 import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { SetlistKey } from "./setlist-key";
 import { SongTitle, cardSongTitle } from "./song-title";
 
 /**
@@ -63,9 +64,9 @@ function marksOf(marks: number[], look: SetlistLook, key?: string): ReactNode {
   );
 }
 
-/** One title of a piece. The line holds titles only: the tune and a doubt are numbered notes (HSA-569). */
+/** One title of a piece, in its style. The tune and a doubt are numbered notes (HSA-569); the key explains the styles (HSA-638). */
 function Title({ title }: { title: LineTitle }) {
-  return <SongTitle title={title.title} href={title.href} singers={title.singers} satOut={title.satOut} plain />;
+  return <SongTitle {...title} plain />;
 }
 
 /** The quiet "//" mark where the recording is cut, so songs may be missing (HSA-569); gold on a card (HSA-585). A screen reader hears what it means. */
@@ -340,9 +341,9 @@ function LineNotes({ notes }: { notes: LineNote[] }) {
  * The sets of a show, the hero of the Complete view (HSA-569): each set is its heading and one
  * run-on line of titles, comma-separated, with ">" for a segue, and "//" where songs may
  * be missing. No song numbers (HSA-325) and no metadata (counts, writer or cover credits) on the
- * line. Fragments, partials, stopped songs, the tune, a doubt, a song's guests and its own notes
- * are the song notes directly under the sets, numbered in the whole show (HSA-491); who sang is
- * the title's colour and the Performance notes. Server HTML.
+ * line. The key under the sets explains the styles they use (HSA-638). Fragments, stopped songs, the
+ * tune, a doubt, a song's guests and its own notes are the song notes under it, numbered in the
+ * whole show (HSA-491); who sang is the title's colour and the Performance notes. Server HTML.
  */
 export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
   if (setlist.sets.length === 0) return <p className="text-body italic">No setlist is known.</p>;
@@ -351,6 +352,7 @@ export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
       {setlist.sets.map((set) => (
         <SetRow key={set.id} set={set} />
       ))}
+      <SetlistKey sets={setlist.sets} className="mt-4" />
       <LineNotes notes={setlist.notes} />
     </div>
   );

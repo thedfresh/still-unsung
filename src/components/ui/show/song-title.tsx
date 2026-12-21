@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { TITLE_LINK, titleLinkIn } from "@/components/ui/styles";
-import { sungByText } from "@/lib/data/wording";
+import { FROM_MEMORY_WORDS, PARTIAL_MARK, PARTIAL_WORDS, sungByText } from "@/lib/data/wording";
 import type { ItemSingers } from "@/lib/shows/singers";
 
 /** What a song title shows: its words, its page, who sang it and the greys of its line. */
@@ -11,6 +11,10 @@ export interface SongTitleFacts {
   singers?: ItemSingers;
   fragment?: boolean;
   satOut?: boolean;
+  /** Known only from someone's memory: in italics (item 202). */
+  fromMemory?: boolean;
+  /** Only part of the song was performed: † after the title (item 203). */
+  partial?: boolean;
 }
 
 /** The title's colour: the muted grey Hunter sat out, over the body grey of a fragment, over the singer colour; else none. */
@@ -19,10 +23,23 @@ function colourOf({ singers, fragment = false, satOut = false }: SongTitleFacts)
   return satOut ? "text-muted" : fragment ? "text-body" : byOther ? "text-band-sing" : null;
 }
 
-/** What a screen reader hears after the title of a song someone other than Hunter sang, and the mark the CSS reads. */
-function sungByOf(singers: ItemSingers | undefined): { words: ReactNode; marked: { "data-sung-by-other"?: true } } {
-  if (singers?.byOther !== true) return { words: null, marked: {} };
-  return { words: <span className="sr-only"> ({sungByText(singers.people.map((person) => person.name))})</span>, marked: { "data-sung-by-other": true } };
+/**
+ * What a screen reader hears after a title for what its style says (another singer, known from
+ * memory, partial), with the † mark, and the marks the CSS reads. A title with none has no words.
+ */
+function styleOf({ singers, fromMemory, partial }: SongTitleFacts): { words: ReactNode; marked: { "data-sung-by-other"?: true; "data-from-memory"?: true } } {
+  const byOther = singers?.byOther === true;
+  if (!byOther && !fromMemory && !partial) return { words: null, marked: {} };
+  const said = [byOther && sungByText(singers.people.map((person) => person.name)), fromMemory && FROM_MEMORY_WORDS, partial && PARTIAL_WORDS].filter(Boolean);
+  return {
+    words: (
+      <>
+        {partial && <span aria-hidden="true">{PARTIAL_MARK}</span>}
+        <span className="sr-only"> ({said.join("; ")})</span>
+      </>
+    ),
+    marked: { ...(byOther && { "data-sung-by-other": true as const }), ...(fromMemory && { "data-from-memory": true as const }) },
+  };
 }
 
 /**
@@ -32,18 +49,20 @@ function sungByOf(singers: ItemSingers | undefined): { words: ReactNode; marked:
  * a screen reader hears "(sung by …)" after the title, inside the link. The Performance notes
  * name the singers on screen (docs/CONVENTIONS.md section 7). A fragment's title is in the body
  * grey of its line. A song Hunter sat out (`satOut`, item 153) is in the muted grey, over any
- * other colour. A work with no page is plain text. On the Complete view's run-on line (`plain`) a
+ * other colour. A song known from someone's memory is in italics, and a partial song has † after
+ * its title (HSA-638); the setlist's key explains both. A work with no page is plain text. On the Complete view's run-on line (`plain`) a
  * title is at the normal weight (direction C, HSA-571): the whole line is titles, so no weight is
  * needed to set a title apart from the text around it. A show card draws its titles with
  * `cardSongTitle`.
  */
 export function SongTitle({ plain = false, ...facts }: SongTitleFacts & { plain?: boolean }) {
   const colour = colourOf(facts);
-  const { words, marked } = sungByOf(facts.singers);
-  const linkClass = colour ? titleLinkIn(colour) : TITLE_LINK;
+  const { words, marked } = styleOf(facts);
+  const slant = facts.fromMemory ? " italic" : "";
+  const linkClass = `${colour ? titleLinkIn(colour) : TITLE_LINK}${slant}`;
   if (!facts.href) {
     return (
-      <span className={`${plain ? "" : "font-medium "}${colour ?? "text-ink"}`} {...marked}>
+      <span className={`${plain ? "" : "font-medium "}${colour ?? "text-ink"}${slant}`} {...marked}>
         {facts.title}
         {words}
       </span>
@@ -65,7 +84,7 @@ export function SongTitle({ plain = false, ...facts }: SongTitleFacts & { plain?
  * browser.
  */
 export function cardSongTitle(facts: SongTitleFacts, key: string): ReactNode {
-  const { words, marked } = sungByOf(facts.singers);
+  const { words, marked } = styleOf(facts);
   if (!facts.href) {
     const colour = colourOf(facts);
     // The set line is in the ink colour already: a plain title with no colour of its own is its words (HSA-630).

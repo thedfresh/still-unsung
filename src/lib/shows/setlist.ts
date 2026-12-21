@@ -27,7 +27,7 @@ import { isTalk } from "@/lib/data/setlist/numbers";
 import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
-import { numberNotes, setLine, type LineEntry, type LineNote, type LineTitle } from "./setlist-line";
+import { numberNotes, setLine, type LineEntry, type LineNote, type PlainTitle } from "./setlist-line";
 
 export interface SetlistSet {
   id: number;
@@ -88,7 +88,9 @@ export function lineupText(line: PublicLineupLine): string {
   return `${line.name}${instruments}${part}`;
 }
 
+/** Words for a doubt that a song was played. "Probable" is known from someone's memory (item 202): the Verbose view says it, and the Complete line's key. */
 const PLAYED: Record<string, string> = {
+  PROBABLE: "Known from someone's memory.",
   POSSIBLE: "Possibly played: reported, but not on the known recording.",
   UNKNOWN: "Not known if it was played.",
 };
@@ -230,7 +232,8 @@ export function songNotes(segment: PublicSegment): string[] {
  */
 function playNotes(segment: PublicSegment): string[] {
   const tune = asideOf(segment);
-  const played = segment.playedCertainty === "CONFIRMED" ? undefined : PLAYED[segment.playedCertainty];
+  // Known from memory is the title's italics, not a note.
+  const played = ["CONFIRMED", "PROBABLE"].includes(segment.playedCertainty) ? undefined : PLAYED[segment.playedCertainty];
   return [...(tune ? [capitalFirst(tune)] : []), ...(played ? [played.replace(/\.$/, "")] : [])];
 }
 
@@ -282,7 +285,7 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
 }
 
 /** A title of the line, as the Complete view shows it. */
-function lineTitle(segment: PublicSegment, setSatOut: boolean): LineTitle {
+function lineTitle(segment: PublicSegment, setSatOut: boolean): PlainTitle {
   return {
     id: segment.id,
     title: titleOf(segment),

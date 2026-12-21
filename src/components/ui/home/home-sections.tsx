@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { CardListKey } from "@/components/ui/show/setlist-key";
 import { TimelineCard } from "@/components/ui/show/timeline-card";
 import { SMALL_LINK } from "@/components/ui/styles";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
@@ -18,14 +19,17 @@ export function HomeSection({ id, title, sub, children }: { id: string; title: R
   );
 }
 
-/** Show cards as the year list draws them (`TimelineCard`, HSA-385), one under the other. */
+/** Show cards as the year list draws them (`TimelineCard`, HSA-385), one under the other, with their key above (HSA-638). */
 export function HomeCards({ cards }: { cards: readonly PublicTimelineCard[] }) {
   return (
-    <ol role="list" className="flex flex-col gap-3">
-      {cards.map((card) => (
-        <TimelineCard key={card.id} card={card} />
-      ))}
-    </ol>
+    <>
+      <CardListKey cards={cards} />
+      <ol role="list" className="flex flex-col gap-3">
+        {cards.map((card) => (
+          <TimelineCard key={card.id} card={card} />
+        ))}
+      </ol>
+    </>
   );
 }
 

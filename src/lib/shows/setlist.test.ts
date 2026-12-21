@@ -20,12 +20,12 @@ describe("buildShowSetlist", () => {
   it("numbers the song's own public notes with the line's notes; cuts, gaps and singers stay in the Verbose view (HSA-491)", () => {
     const noted = song(1, "A", { cutAtStart: true, hasGaps: true, notes: [{ id: 1, body: "A public note" }], vocals: [vocal("Jane Doe")] });
     const setlist = buildShowSetlist([set([noted, song(2, "B", { extent: "PARTIAL" })])]);
-    expect(setlist.notes.map((note) => note.text)).toEqual(["A public note", "Partial"]);
-    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1], [2]]);
+    expect(setlist.notes.map((note) => note.text)).toEqual(["A public note"]);
+    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1], []]);
     expect(JSON.stringify(setlist)).not.toContain("recording");
   });
 
-  it("puts the tune and a doubt that it was played in the notes, not on the line; a probable play says nothing (HSA-569)", () => {
+  it("puts the tune and a doubt that it was played in the notes, not on the line; a probable play is a style, not a note (HSA-569, HSA-638)", () => {
     const setlist = buildShowSetlist([
       set([
         song(1, "A", { extent: "PARTIAL", playedCertainty: "POSSIBLE" }),
@@ -35,12 +35,11 @@ describe("buildShowSetlist", () => {
     ]);
     expect(setlist.sets[0].line.map((entry) => entry.titles[0].title)).toEqual(["A", "B", "C"]);
     expect(setlist.notes.map((note) => note.text)).toEqual([
-      "Partial",
       "Possibly played: reported, but not on the known recording",
       "Not known if it was played",
       "To the tune of Old Tune",
     ]);
-    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1, 2], [3], [4]]);
+    expect(setlist.sets[0].line.map((entry) => entry.marks)).toEqual([[1], [2], [3]]);
     expect(buildShowSetlist([set([song(1, "P", { playedCertainty: "PROBABLE" })])]).notes).toEqual([]);
   });
 
@@ -129,6 +128,10 @@ describe("songNotes", () => {
       "With Guest Player on bass.",
       "Without Gone Member.",
     ]);
+  });
+
+  it("says that a song is known from someone's memory (item 202)", () => {
+    expect(songNotes(song(1, "A", { playedCertainty: "PROBABLE" }))).toEqual(["Known from someone's memory."]);
   });
 
   it("prints the closing full stop of a portion note once (HSA-328)", () => {

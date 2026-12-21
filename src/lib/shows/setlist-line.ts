@@ -11,8 +11,11 @@
  * - **Two parts of one work side by side**, once fragments are out, read once.
  * - **A standard medley** (`STANDARD_MEDLEYS`): a stretch of its two works only reads as one
  *   piece, "Peggy-O / Dire Wolf".
- * - **Partial** is a note only when the work is in the set once: a song split in a set is read
- *   as the whole song. An aborted song keeps its place, with a note.
+ * - **Partial** is a mark on the title (`partial`, HSA-638) only when the work is in the set once: a
+ *   song split in a set is read as the whole song. Which part it was is in the Verbose view. An
+ *   aborted song keeps its place, with a note.
+ * - **Known from someone's memory** (item 202: "played" is probable) is a mark on the title
+ *   (`fromMemory`), when every part of the piece is known only so.
  * - A set of fragments only keeps them in the line, each with a note, so the set does not vanish.
  *
  * - **A song's other notes for the line** (`extraNotes`: the tune, a doubt that it was played, its
@@ -30,7 +33,8 @@ import { isTalk } from "@/lib/data/setlist/numbers";
 import { runs } from "@/lib/data/setlist/runs";
 import { medleyOf } from "@/lib/data/setlist/standard-medleys";
 import { publicHref } from "@/lib/record-links";
-import { fragmentNote, loneFragmentNote, partialNote, stoppedNote, type FragmentPlace } from "@/lib/data/wording";
+import { isPartial } from "@/lib/counting/extent";
+import { fragmentNote, loneFragmentNote, stoppedNote, type FragmentPlace } from "@/lib/data/wording";
 import type { ItemSingers } from "@/lib/shows/singers";
 
 /** One title of a line piece: two for a standard medley. The line holds titles only: other facts are notes. */
@@ -42,7 +46,14 @@ export interface LineTitle {
   singers: ItemSingers;
   /** Hunter sat out this song, or its set (item 153). */
   satOut: boolean;
+  /** Known only from someone's memory: the title is in italics (item 202). */
+  fromMemory: boolean;
+  /** Only part of the song was performed: the title has the † mark (item 203). */
+  partial: boolean;
 }
+
+/** A title before the line knows its marks. */
+export type PlainTitle = Omit<LineTitle, "fromMemory" | "partial">;
 
 /** A note of the line: plain words, or a song's own public note in Markdown. */
 export interface LineNote {
@@ -195,12 +206,12 @@ interface Built {
 }
 
 /** The line of one set. `titleOf` gives a segment's title as the setlist shows it. */
-export function setLine(segments: readonly PublicSegment[], titleOf: (segment: PublicSegment) => LineTitle, extraNotes: (segment: PublicSegment) => LineNote[] = () => []): LineEntry[] {
+export function setLine(segments: readonly PublicSegment[], titleOf: (segment: PublicSegment) => PlainTitle, extraNotes: (segment: PublicSegment) => LineNote[] = () => []): LineEntry[] {
   const rows = withoutTalk(segments);
   const counts = workCounts(rows);
   const pieces = runs(rows).map(piecesOf);
   if (pieces.every((run) => run.pieces.length === 0)) return loneFragments(rows, segments, titleOf, extraNotes);
-  const built: Built[][] = pieces.map((run) => joinMedleys(run.pieces).map((group) => ({ pieces: group, entry: entryOf(group, titleOf) })));
+  const built: Built[][] = pieces.map((run) => joinMedleys(run.pieces).map((group) => ({ pieces: group, entry: entryOf(group, titleOf, counts) })));
   // A run of fragments only: on the first piece of the next run, else on the last piece before it.
   pieces.forEach((run, at) => {
     if (run.loose.length === 0) return;
@@ -211,7 +222,7 @@ export function setLine(segments: readonly PublicSegment[], titleOf: (segment: P
   // Each entry is new (`entryOf`): its notes and its join are set in place, not on a copy (HSA-630).
   const entries = built.flatMap((line) =>
     line.map(({ pieces, entry }, at): LineEntry => {
-      entry.notes = notesOf(pieces, counts, extraNotes);
+      entry.notes = notesOf(pieces, extraNotes);
       entry.joinsNext = at < line.length - 1;
       return entry;
     }),
@@ -258,12 +269,27 @@ function markCuts(entries: LineEntry[], spansOf: () => readonly (readonly Public
   return entries;
 }
 
-function entryOf(pieces: readonly Piece[], titleOf: (segment: PublicSegment) => LineTitle): LineEntry {
+/**
+ * A title with its marks, from the segments of its piece that are its work. A work in the set more
+ * than once is split, not partial: its parts make the whole song.
+ */
+function markedTitle(first: PublicSegment, segments: readonly PublicSegment[], counts: Map<number, number>, titleOf: (segment: PublicSegment) => PlainTitle): LineTitle {
+  const once = first.workId === null || counts.get(first.workId) === 1;
+  const fromMemory = segments.every((segment) => segment.workId !== first.workId || isFromMemory(segment));
+  return { ...titleOf(first), fromMemory, partial: once && isPartial(first.extent) };
+}
+
+/** We know that the song was played only from someone's account (item 202). */
+function isFromMemory(segment: PublicSegment): boolean {
+  return segment.playedCertainty === "PROBABLE";
+}
+
+function entryOf(pieces: readonly Piece[], titleOf: (segment: PublicSegment) => PlainTitle, counts: Map<number, number>): LineEntry {
   // Most entries are one piece: its own list, not a copy (HSA-630).
   const segments = pieces.length === 1 ? pieces[0].segments : pieces.flatMap((piece) => piece.segments);
   const medley = pieces.length > 1 ? medleyOf(segments[0].workSlug) : null;
   const firsts = medley ? medley.slugs.map((slug) => segments.find((segment) => segment.workSlug === slug)!) : [segments[0]];
-  const titles = firsts.map(titleOf);
+  const titles = firsts.map((first) => markedTitle(first, segments, counts, titleOf));
   return { id: segments[0].id, titles, notes: [], marks: [], joinsNext: false, satOut: titles.every((title) => title.satOut), cutBefore: false, cutAfter: false };
 }
 
@@ -284,7 +310,7 @@ function unique(notes: LineNote[]): LineNote[] {
 }
 
 /** The notes of a piece, once every fragment has found its place. One pass over the pieces (HSA-630). */
-function notesOf(pieces: readonly Piece[], counts: Map<number, number>, extraNotes: (segment: PublicSegment) => LineNote[]): LineNote[] {
+function notesOf(pieces: readonly Piece[], extraNotes: (segment: PublicSegment) => LineNote[]): LineNote[] {
   const inside: PublicSegment[] = [];
   const before: PublicSegment[] = [];
   const after: PublicSegment[] = [];
@@ -300,11 +326,6 @@ function notesOf(pieces: readonly Piece[], counts: Map<number, number>, extraNot
   for (const piece of pieces) {
     for (const segment of piece.segments) {
       if (segment.counting === "aborted") notes.push(plain(stoppedNote(segment.portionNote)));
-      else {
-        // A work in the set more than once is split, not partial: its parts make the whole song.
-        const partial = partialNote(segment.extent, segment.delivery, segment.portionNote);
-        if (partial && (segment.workId === null || counts.get(segment.workId) === 1)) notes.push(plain(partial));
-      }
       notes.push(...extraNotes(segment));
     }
   }
@@ -315,11 +336,11 @@ function notesOf(pieces: readonly Piece[], counts: Map<number, number>, extraNot
 function loneFragments(
   rows: readonly PublicSegment[],
   segments: readonly PublicSegment[],
-  titleOf: (segment: PublicSegment) => LineTitle,
+  titleOf: (segment: PublicSegment) => PlainTitle,
   extraNotes: (segment: PublicSegment) => LineNote[],
 ): LineEntry[] {
   const entries = rows.map((segment): LineEntry => {
-    const title = titleOf(segment);
+    const title: LineTitle = { ...titleOf(segment), fromMemory: isFromMemory(segment), partial: false };
     const notes = [plain(loneFragmentNote(segment.delivery)), ...extraNotes(segment)];
     return { id: segment.id, titles: [title], notes, marks: [], joinsNext: segment.joinsNext, satOut: title.satOut, cutBefore: false, cutAfter: false };
   });
