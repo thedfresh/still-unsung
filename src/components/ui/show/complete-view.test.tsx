@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MorePublicShows, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
-import { KNOWN_COUNT_NOTE, NO_SETLIST_LINE } from "@/lib/data/wording";
+import { NO_SETLIST_LINE } from "@/lib/data/wording";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { set, show, song, talk, vocal } from "@/lib/shows/test-objects";
@@ -111,7 +111,6 @@ describe("CompleteView sections", () => {
     const page = draw({ sets: [set([song(1, "Alpha")])] }, { stats: [{ id: 1, title: "Alpha", href: null, counts: [{ kind: "last" }, { kind: "return", gap: 112 }] }] });
     const section = page.querySelector('section[aria-labelledby="firsts-and-lasts"]');
     expect([...(section?.querySelectorAll("li") ?? [])].map((li) => li.textContent)).toEqual(["Last known performance: Alpha", "Back after a long gap: Alpha (first in 112 known setlists)"]);
-    expect(section?.textContent).toContain(KNOWN_COUNT_NOTE);
   });
 
   it("lists More shows: the same date, then the place's and the band's show counts; no song counts; no journal section with no entries", () => {

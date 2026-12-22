@@ -185,7 +185,7 @@ test.describe("public show page", () => {
     // The poster gave the whole show; the setlist names the recording its listener heard too.
     const lines = box.getByRole("listitem");
     await expect(lines).toHaveCount(2);
-    await expect(lines.first()).toHaveText(`Show: Poster ${tag}`);
+    await expect(lines.first()).toHaveText(`Date/Venue: Poster ${tag}`);
     // In citation order: the listened recording was cited first.
     await expect(lines.nth(1)).toHaveText(`Setlist: SBD ${tag} recording, via Listener ${tag} · Poster ${tag}`);
     // A private contributor, a private source, its kind and its place are never named.

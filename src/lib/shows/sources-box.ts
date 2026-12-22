@@ -5,13 +5,13 @@
  * (`src/lib/data/public/show-credits-queries.ts`): the citations of the show record only.
  *
  * The rules:
- * - Up to three regular lines: Show (the date, the venue and the time), Setlist and Review.
+ * - Up to three regular lines: Date/Venue (and the time), Setlist and Review.
  * - One source for everything has no label ("JerryBase"): a source cited for the whole show (no
  *   aspect), with nothing else listed. A show with no source has no box.
- * - Show stays one line when at least one source covers both the date and the venue. It splits
+ * - Date/Venue stays one line when at least one source covers both the date and the venue. It splits
  *   into Date and Venue only when none does. A source that gives a part of it only (a pass that
  *   gives the date) is extra evidence there and is not listed. The time has its own line when no
- *   Show source gives it and another source does.
+ *   Date/Venue source gives it and another source does.
  * - A person is named on the line of each fact they gave or corrected, even when another source
  *   covers it, and only when their record is public. The name links only when they have a page.
  * - A setlist citation names where the setlist came from. With none, a circulating recording is
@@ -102,7 +102,7 @@ export interface SourceCredit {
   parts: CreditPart[];
 }
 
-export type SourcesBoxLabel = "Show" | "Date" | "Venue" | "Time" | "Setlist" | "Review";
+export type SourcesBoxLabel = "Date/Venue" | "Date" | "Venue" | "Time" | "Setlist" | "Review";
 
 /** One line of the box. The label is null when one source gives everything. */
 export interface SourcesBoxLine {
@@ -304,7 +304,7 @@ function recordingCredits(types: (string | null)[]): SourceCredit[] {
 }
 
 /**
- * The lines of the Sources box, in order: Show (or Date and Venue), Time, Setlist, Review. Empty
+ * The lines of the Sources box, in order: Date/Venue (or Date and Venue), Time, Setlist, Review. Empty
  * when the show has no source: the page shows no box.
  */
 export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): SourcesBoxLine[] {
@@ -322,7 +322,7 @@ export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): Source
     // Extra evidence for a part of the line is not listed; a person who gave a part is.
     const timeLine = show.hasTime && !full.some((unit) => unit.facts.has("time"));
     const about: Fact[] = timeLine || !show.hasTime ? ["date", "venue"] : ["date", "venue", "time"];
-    add("Show", lineCredits(facts.filter((unit) => full.includes(unit) || peopleOf([unit], about).length > 0), about));
+    add("Date/Venue", lineCredits(facts.filter((unit) => full.includes(unit) || peopleOf([unit], about).length > 0), about));
     if (timeLine) add("Time", lineCredits(covering("time"), ["time"]));
   } else {
     add("Date", lineCredits(covering("date"), ["date"]));
@@ -343,7 +343,7 @@ export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): Source
 
 /**
  * One line with no label when one source gave the whole show (a citation with no aspect) and
- * nothing else is listed ("JerryBase"). A source cited fact by fact keeps its labels ("Show: Poster on GDSets").
+ * nothing else is listed ("JerryBase"). A source cited fact by fact keeps its labels ("Date/Venue: Poster on GDSets").
  */
 function oneSourceForAll(lines: SourcesBoxLine[], units: Unit[]): SourcesBoxLine[] | null {
   const keys = new Set(lines.flatMap((line) => line.credits.map((credit) => credit.key)));
