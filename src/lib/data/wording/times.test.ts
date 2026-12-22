@@ -4,14 +4,12 @@ import { clockText, dateWithTime, dateWords, timeLetter, timeParts, timeText } f
 /** A time as Prisma reads a `time` column: on 1970-01-01, and 24:00 as the start of the next day. */
 const at = (hours: number, minutes = 0) => new Date(Date.UTC(1970, 0, 1, hours, minutes));
 
-describe("timeText (item 95, amended)", () => {
-  it("prints a time only when it is confirmed, 24:00 as midnight on its own date, and otherwise the label", () => {
-    expect(timeText({ timeLabel: null, scheduledTime: at(20), scheduledTimeCertainty: "CONFIRMED" })).toBe("8 PM");
-    expect(timeText({ timeLabel: null, scheduledTime: at(22, 30), scheduledTimeCertainty: "CONFIRMED" })).toBe("10:30 PM");
-    expect(timeText({ timeLabel: "Midnight", scheduledTime: at(24), scheduledTimeCertainty: "CONFIRMED" })).toBe("midnight");
-    expect(timeText({ timeLabel: "Early", scheduledTime: at(20), scheduledTimeCertainty: "POSSIBLE" })).toBe("Early");
-    expect(timeText({ timeLabel: null, scheduledTime: at(20), scheduledTimeCertainty: "PROBABLE" })).toBeNull();
-    expect(timeText({ timeLabel: null, scheduledTime: null, scheduledTimeCertainty: "CONFIRMED" })).toBeNull();
+describe("timeText", () => {
+  it("is the label alone, never a clock time", () => {
+    const timed = { scheduledTime: at(20), scheduledTimeCertainty: "CONFIRMED" };
+    expect(timeText({ ...timed, timeLabel: " Early " })).toBe("Early");
+    expect(timeText({ ...timed, timeLabel: null })).toBeNull();
+    expect(timeText({ ...timed, timeLabel: " " })).toBeNull();
     // A show on 12/2 at 24:00 is a show of December 2: the date reads from the date parts alone.
     expect(dateWords(1979, 12, 2)).toBe("December 2, 1979");
   });
@@ -32,6 +30,8 @@ describe("timeParts", () => {
     expect(parts("Late", at(22))).toEqual({ label: "Late", clock: "10 PM" });
     expect(parts("Early", at(20), "POSSIBLE")).toEqual({ label: "Early", clock: null });
     expect(parts(null, at(20))).toEqual({ label: null, clock: "8 PM" });
+    expect(parts(null, at(22, 30))).toEqual({ label: null, clock: "10:30 PM" });
+    expect(parts(null, at(20), "PROBABLE")).toEqual({ label: null, clock: null });
   });
 
   it("drops a label that repeats the time or the date as written", () => {
@@ -50,8 +50,9 @@ describe("dateWithTime (HSA-579)", () => {
   it("adds the time once, and not again when the date as written ends with it", () => {
     expect(dateWithTime("1978-07-22", "midnight")).toBe("1978-07-22 (midnight)");
     expect(dateWithTime("1978-07-22 (Midnight)", "midnight")).toBe("1978-07-22 (Midnight)");
-    expect(dateWithTime("1978-07-22 (10pm)", "10 PM")).toBe("1978-07-22 (10pm)");
-    expect(dateWithTime("1978-07-22 (Early)", "8 PM")).toBe("1978-07-22 (Early) (8 PM)");
+    // A clock time never shows, not even one that the date as written ends with.
+    expect(dateWithTime("1978-07-22 (10pm)", "Late")).toBe("1978-07-22 (Late)");
+    expect(dateWithTime("1978-07-22 (8:30 p.m.)", null)).toBe("1978-07-22");
     expect(dateWithTime("1978-07-22", null)).toBe("1978-07-22");
   });
 });

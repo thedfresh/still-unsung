@@ -20,7 +20,6 @@ export function VenueLine({
   display = false,
   className = "",
   currentSlug,
-  quietDoubt = false,
   quietLinks = false,
 }: {
   line: readonly PlaceLinePart[];
@@ -29,13 +28,11 @@ export function VenueLine({
   className?: string;
   /** The slug of the place page this line is on: that part is plain text, not a link to the same page. */
   currentSlug?: string;
-  /** The doubt as the quiet words "(not certain)", not the "?" mark (the show page's header). */
-  quietDoubt?: boolean;
   /** Links in the text colour with a faint underline, not gold (the show page's header, HSA-572). */
   quietLinks?: boolean;
 }) {
   if (line.length === 0) return null;
-  const note = <UncertainMark doubt={publicCertaintyWords(certainty)} quiet={quietDoubt} />;
+  const note = <UncertainMark doubt={publicCertaintyWords(certainty)} />;
   return (
     <span className={`${display ? "font-display" : ""} ${className}`.trim() || undefined}>
       {line.map((part, index) => {
@@ -62,7 +59,7 @@ export function VenueLine({
  * A show card's place line (HSA-590, HSA-600, HSA-630): the parts of `VenueLine` as a flat list,
  * for the card's own line element to hold, with no element around them. Each part with a page is a
  * plain `<a>` with no class: a card in a list of hundreds styles them from its strip. A doubt
- * follows the venue in the quiet words "(not certain)". A plain function, not a component: a list
+ * follows the venue as the "?" mark. A plain function, not a component: a list
  * draws one per card.
  */
 export function cardPlaceLine(line: readonly PlaceLinePart[], certainty: string | null | undefined): ReactNode[] {
@@ -84,7 +81,7 @@ export function cardPlaceLine(line: readonly PlaceLinePart[], certainty: string 
         </a>,
       );
     else words(card.label);
-    if (index === 0 && doubt) out.push(<UncertainMark key="doubt" doubt={doubt} quiet />);
+    if (index === 0 && doubt) out.push(<UncertainMark key="doubt" doubt={doubt} />);
   });
   return out;
 }

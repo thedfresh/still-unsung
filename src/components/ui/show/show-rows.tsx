@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SMALL_LINK } from "@/components/ui/styles";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import { HAS_RECORDING } from "@/lib/data/wording/shows";
+import { dateWithTime } from "@/lib/data/wording/times";
 import type { ShowFlags } from "@/lib/shows/show-filters";
 import { RECORDING_PATH } from "./recording-mark";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
@@ -21,9 +22,9 @@ function RecordingSymbol() {
   );
 }
 
-/** The date cell of a slim row: the date as the link to the show, a second show's time and the date's doubt. Also the tapes page's rows (HSA-627). */
-export function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">): ReactNode {
-  const date = row.date ?? "Date not known";
+/** The date cell of a slim row: the date as the link to the show, a second show's time and the date's doubt. */
+function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">): ReactNode {
+  const date = dateWithTime(row.date ?? "Date not known", null);
   return (
     <span className="font-semibold tabular-nums">
       {row.href ? (
@@ -33,9 +34,35 @@ export function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateD
       ) : (
         date
       )}
-      {row.time && <span className="font-normal text-small text-body">{` · ${row.time}`}</span>}
-      <UncertainMark doubt={row.dateDoubt} quiet />
+      {row.time && <span className="font-normal text-small text-body">{` (${row.time})`}</span>}
+      <UncertainMark doubt={row.dateDoubt} />
     </span>
+  );
+}
+
+/** The place cell of a slim row: the place, with the "?" mark after a doubtful venue, then an unusual kind or status. */
+function showRowPlace(row: Pick<ShowRow, "place" | "placeDoubt" | "kind" | "status">): ReactNode {
+  const venue = row.placeDoubt?.venue ?? "";
+  return (
+    <span className="row-place">
+      {venue}
+      <UncertainMark doubt={row.placeDoubt?.words} />
+      {row.place.slice(venue.length) || (venue ? null : "Place not known")}
+      {[row.kind, row.status].filter(Boolean).map((words) => (
+        <span key={words} className="text-body">{` · ${words}`}</span>
+      ))}
+    </span>
+  );
+}
+
+/** The first three cells of a slim row: the date, the place and the band. Also the tapes page's rows (HSA-627). */
+export function showRowCells(row: ShowRow): ReactNode {
+  return (
+    <>
+      {showRowDate(row)}
+      {showRowPlace(row)}
+      <span className="row-band">{row.band ?? "Band not known"}</span>
+    </>
   );
 }
 
@@ -46,14 +73,7 @@ export function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateD
 function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
   return (
     <li data-show-row={row.id} className={`${row.theme} show-row`}>
-      {showRowDate(row)}
-      <span className="row-place">
-        {row.place || "Place not known"}
-        {[row.kind, row.status].filter(Boolean).map((words) => (
-          <span key={words} className="text-body">{` · ${words}`}</span>
-        ))}
-      </span>
-      <span className="row-band">{row.band ?? "Band not known"}</span>
+      {showRowCells(row)}
       <span className="row-marks">
         {flags?.rec && (
           <svg role="img" aria-label={HAS_RECORDING} data-has-recording="" className="row-rec">

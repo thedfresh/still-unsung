@@ -1,4 +1,4 @@
-import { dateWithTime, headingDate, placeLineText, placeText, publicDate, shortDate } from "@/lib/data/wording";
+import { dateWithTime, headingDate, placeLineText, placeText, publicCertaintyWords, publicDate, shortDate } from "@/lib/data/wording";
 import type { DateParts } from "@/lib/data/wording";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { chosenPlaceName, type ShowPlaceChoice } from "./place-name";
@@ -80,16 +80,25 @@ export function showDateLine(show: { date: DateParts; placeName: string | null; 
  * A show in a few words, for a link that names its target (the previous and next show): the date
  * in the short form with the show's label, which tells two shows of one date apart, then the name the show used for its
  * place: "1983-12-17 (Late), Corte Madera". A partial date shows as far as it is known ("1978"); a
- * show with no public place is the date alone. A clock time never shows here (user, 2026-12-22). `date` and `place` are the two lines of the pill.
+ * show with no public place is the date alone. A clock time never shows here (user, 2026-12-22). `date` and `place` are the two lines of the pill, each with its doubt.
  */
-export function neighbourName(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty; timeLabel: string | null }): {
+export function neighbourName(show: { date: DateParts; placeName: string | null; placeCertainty: PublicCertainty; timeText?: string | null }): {
   label: string;
   date: string;
+  dateDoubt: string | null;
   place: string | null;
+  placeDoubt: string | null;
 } {
-  const place = placeText(show.placeName, show.placeCertainty);
-  const date = dateWithTime(headingDate(show.date), show.timeLabel?.trim());
-  return { label: place ? `${date}, ${place}` : date, date, place };
+  const place = show.placeName;
+  // The doubt is not in the words: the link draws it as the "?" mark.
+  const date = dateWithTime(headingDate({ ...show.date, dateCertainty: "CONFIRMED" }), show.timeText);
+  return {
+    label: place ? `${date}, ${place}` : date,
+    date,
+    dateDoubt: publicCertaintyWords(show.date.dateCertainty),
+    place,
+    placeDoubt: place ? publicCertaintyWords(show.placeCertainty) : null,
+  };
 }
 
 /**

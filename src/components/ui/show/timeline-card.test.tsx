@@ -71,14 +71,14 @@ describe("TimelineCard header", () => {
     cleanup();
     expect(draw(card([], { kind: "Interview" })).querySelector("[data-card-band]")?.textContent).toBe("Invented Band · Interview");
     cleanup();
-    expect(draw(card([], { timeText: "Late" })).querySelector("h3 a")?.textContent).toContain("1980-11-14 · Late show");
+    expect(draw(card([], { timeText: "Late" })).querySelector("h3 a")?.textContent).toContain("1980-11-14 (Late)");
   });
 
-  it("says (not certain) after a doubtful date", () => {
+  it('puts the "?" mark after a doubtful date', () => {
     const doubtful = card([], { date: { ...show().date, dateCertainty: "POSSIBLE" } });
-    expect(draw(doubtful).querySelector("h3")?.textContent).toContain("(not certain)");
+    expect(draw(doubtful).querySelector("h3 [data-uncertain]")).not.toBeNull();
     cleanup();
-    expect(draw(card([])).querySelector("h3")?.textContent).not.toContain("(not certain)");
+    expect(draw(card([])).querySelector("h3 [data-uncertain]")).toBeNull();
   });
 
   it("has the headphones mark, named for a screen reader, only when the show has a public recording", () => {

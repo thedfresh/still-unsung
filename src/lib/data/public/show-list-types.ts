@@ -63,11 +63,13 @@ export interface ShowRow {
   /** A second show's time: "early", "late". */
   time: string | null;
   place: string;
+  /** The place's doubt, for the "?" mark after the venue (the first part of `place`). Left out when the place is certain. */
+  placeDoubt?: { venue: string; words: string };
   /** An unusual show type, in plain words: "Studio session". */
   kind: string | null;
   /** A show that did not take place as listed, in plain words: "Canceled". */
   status: string | null;
-  /** The date's doubt, for "(not certain)"; null when the date is certain. */
+  /** The date's doubt, for the "?" mark; null when the date is certain. */
   dateDoubt: string | null;
   band: string | null;
   /** The band's theme class, for its colour dot. */

@@ -7,7 +7,7 @@ import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import type { ShowView } from "@/lib/shows/show-views";
-import { publicCertaintyWords, publicDateMark, showEventLine, showTypeNote } from "@/lib/data/wording";
+import { dateWithTime, publicCertaintyWords, publicDateMark, showEventLine, showTypeNote } from "@/lib/data/wording";
 import { ShowNeighbours } from "./show-neighbours";
 import { ViewSwitch } from "./view-switch";
 
@@ -17,14 +17,16 @@ const ShowEditLink = island("edit-link", EditLink);
  * The header of the show page (HSA-567, direction C): the band hero at full width, with the show's
  * identity only. Previous and next show as pills at the top; then the band (and the show type
  * when it is not the usual one) with the edit link, the status badge of a show that did not take
- * place, the date as the heading in the serif with its label ("Early", "Late"), the place, the scheduled time on a line of its own, and the event name (HSA-570). A doubtful date or place says
- * "(not certain)" in quiet words. No facts, notes
+ * place, the date as the heading in the serif with its label ("Early", "Late"), the place, the scheduled time on a line of its own, and the event name (HSA-570). A doubtful date or place has
+ * the "?" mark. No facts, notes
  * or section pills: they live in the page's sections. Every phrase comes from the wording module.
  */
 export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
   const date = publicDateMark(show.date);
   const event = showEventLine(show);
   const { label, clock } = show.timeParts;
+  // A clock time that an imported date ends with goes: the time has a line of its own.
+  const dateText = dateWithTime(date.text, null);
   return (
     <BandHero
       theme={bandThemeClass(show.band)}
@@ -41,17 +43,17 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
               <span className="inline-block rounded-control bg-danger-tint px-1.5 text-small font-semibold text-danger-dark first-letter:uppercase">
                 {show.statusWords}
               </span>
-              <UncertainMark doubt={publicCertaintyWords(show.statusCertainty)} quiet />
+              <UncertainMark doubt={publicCertaintyWords(show.statusCertainty)} />
             </p>
           )}
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
-            {date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text}
-            <UncertainMark doubt={date.doubt} quiet />
-            {label && <span className="font-normal text-body">{` · ${label}`}</span>}
+            {date.iso ? <time dateTime={date.iso}>{dateText}</time> : dateText}
+            {label && <span className="font-normal text-body">{` (${label})`}</span>}
+            <UncertainMark doubt={date.doubt} />
           </h1>
           {show.placeLine.length > 0 && (
             <p className="mt-1 text-setlist leading-snug text-ink sm:text-show-heading" data-show-place>
-              <VenueLine line={show.placeLine} certainty={show.placeCertainty} quietDoubt quietLinks />
+              <VenueLine line={show.placeLine} certainty={show.placeCertainty} quietLinks />
             </p>
           )}
           {clock && <p className="text-body" data-show-time>{`Scheduled Time: ${clock}`}</p>}

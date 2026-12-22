@@ -13,7 +13,7 @@ export interface PublicShowCard {
   id: number;
   slug: string | null;
   date: PublicDateParts;
-  /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
+  /** The label beside the date (`timeText`): "Early"; null when the show has none. Never a clock time. */
   timeText: string | null;
   placeName: string | null;
   /** "Venue, Town, ST" (`placeLine`): the name used, then the public places above it. Empty when the place is not public. */

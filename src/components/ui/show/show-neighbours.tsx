@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import type { PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 
@@ -6,18 +7,26 @@ const LINK =
   "flex min-h-11 min-w-0 items-center gap-2 rounded-full border border-line bg-paper px-3.5 py-1 text-body shadow-card hover:border-band-bar hover:text-ink";
 
 /**
- * The two lines of a pill: the date (and time), then the venue. Each ends in "…" when it is too
+ * The two lines of a pill: the date (and label), then the venue, each with its "?" mark. Each ends in "…" when it is too
  * long. A screen reader hears "Previous show: 1983-12-17 (Late), Corte Madera".
  */
 function PillWords({ show, side }: { show: PublicShowLink; side: "previous" | "next" }) {
   return (
     <span className={`flex min-w-0 flex-col leading-tight ${side === "next" ? "items-end text-right" : ""}`.trim()}>
-      <span className="max-w-full truncate text-small font-semibold text-ink tabular-nums">
-        <span className="sr-only">{side === "next" ? "Next show: " : "Previous show: "}</span>
-        {show.date}
+      <span className="flex max-w-full items-center text-small font-semibold text-ink tabular-nums">
+        <span className="truncate">
+          <span className="sr-only">{side === "next" ? "Next show: " : "Previous show: "}</span>
+          {show.date}
+        </span>
+        <UncertainMark doubt={show.dateDoubt} />
         {show.place && <span className="sr-only">, </span>}
       </span>
-      {show.place && <span className="max-w-full truncate text-label">{show.place}</span>}
+      {show.place && (
+        <span className="flex max-w-full items-center text-label">
+          <span className="truncate">{show.place}</span>
+          <UncertainMark doubt={show.placeDoubt} />
+        </span>
+      )}
     </span>
   );
 }

@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
 import { SMALL_LINK } from "@/components/ui/styles";
-import { showRowDate } from "@/components/ui/show/show-rows";
+import { showRowCells } from "@/components/ui/show/show-rows";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicGuidePage } from "@/lib/data/guide-pages";
 import { readTapesWanted, type TapeWantedRow } from "@/lib/data/public/tapes-wanted";
@@ -40,9 +40,7 @@ function tapeRow(row: TapeWantedRow): ReactNode {
   const songs = tapesSetlistWords(row.hasSetlist, row.songs);
   return (
     <li key={row.id} className={`${row.theme} show-row`}>
-      {showRowDate(row)}
-      <span className="row-place">{[row.place || "Place not known", row.kind, row.status].filter(Boolean).join(" · ")}</span>
-      <span className="row-band">{row.band ?? "Band not known"}</span>
+      {showRowCells(row)}
       <span className="row-marks">
         {row.hasSetlist && row.href ? (
           <Link href={row.href} prefetch={false} className={SMALL_LINK}>

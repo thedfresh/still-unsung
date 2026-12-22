@@ -7,7 +7,7 @@ import { insideOf, showsOfNameWhere, tree } from "@/lib/data/places";
 import { showWordsNotDoneWhere, showWordsProgress, type WordsProgress } from "@/lib/data/progress";
 import { hiddenWhere, publicMarkOf } from "@/lib/data/visibility";
 import { publicHref, type ShowsFilter } from "@/lib/record-links";
-import { shortDate, showIndexTags, timeText, type IndexTag } from "@/lib/data/wording";
+import { shortDate, showIndexTags, timeParts, type IndexTag } from "@/lib/data/wording";
 import { parseShowSearch } from "@/lib/shows/search";
 import { DEFAULT_SHOW_SORT, type ShowSort } from "@/lib/validation/shows";
 import { chosenPlaceName } from "@/lib/data/labels";
@@ -19,7 +19,7 @@ import { JOIN } from "./review-queries";
 export interface ShowListRow {
   id: number;
   date: string;
-  /** The time label or the confirmed time ("Early", "8 PM"), or null (`timeText`). */
+  /** The confirmed time, else the label, for the admin list's own Time column ("8 PM", "Early"); null when it has neither. */
   time: string | null;
   placeName: string | null;
   band: string | null;
@@ -240,10 +240,11 @@ export async function listShows(query: string, db: PrismaClient = getPrisma(), s
   const rows = shows.map((show) => {
     const segmentCount = counts.get(show.id)?.segments ?? 0;
     const shown = publicMarkOf(show.entity);
+    const time = timeParts(show, "");
     return {
       id: show.id,
       date: shortDate(show),
-      time: timeText(show),
+      time: time.clock ?? time.label,
       placeName: chosenPlaceName(show),
       band: show.band?.name ?? null,
       placeId: show.placeId,

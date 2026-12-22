@@ -3,20 +3,20 @@ import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
-import { NO_SETLIST_LINE, cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
+import { NO_SETLIST_LINE, cardKindWords, dateDoubt, dateWithTime, listDateText, placeLineText } from "@/lib/data/wording";
 import { NoteList, cardSetLine } from "./setlist-view";
 import { RecordingMark } from "./recording-mark";
 
 /**
  * The header strip, a slim show page header (HSA-585): the band's tint with its bar on top; the
- * date in the serif as the link to the show, with a second show's time, the headphones mark and
- * "(not certain)"; the place; and at the right the band in its dark colour, with an unusual show
+ * date in the serif as the link to the show, with the show's label, the headphones mark and
+ * the "?" mark; the place; and at the right the band in its dark colour, with an unusual show
  * type or a status after it in plain words. The strip's class styles all of it (`card-head`): no
  * part carries a class of its own (HSA-600).
  */
 function cardHeader(card: PublicTimelineCard) {
   const href = publicHref("Show", card.slug);
-  const date = listDateText(card.date) ?? "Date not known";
+  const date = dateWithTime(listDateText(card.date) ?? "Date not known", null);
   const place = placeLineText(card.placeLine, card.placeCertainty);
   const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
   // A mark is drawn only with a doubt: most cards have none, and each mark costs the render.
@@ -29,14 +29,14 @@ function cardHeader(card: PublicTimelineCard) {
           {href ? (
             <a href={href}>
               {date}
-              {card.timeText && <small>{` · ${card.timeText} show`}</small>}
+              {card.timeText && <small>{` (${card.timeText})`}</small>}
               {place && <span className="sr-only">{`, ${place}`}</span>}
             </a>
           ) : (
             date
           )}
           {card.hasRecording && <RecordingMark />}
-          {dateDoubtWords ? <UncertainMark doubt={dateDoubtWords} quiet /> : null}
+          {dateDoubtWords ? <UncertainMark doubt={dateDoubtWords} /> : null}
         </h3>
         {/* Quiet links, as in the show page header: gold text is under 4.5:1 on a band's tint. */}
         {card.placeLine.length > 0 && <p>{cardPlaceLine(card.placeLine, card.placeCertainty)}</p>}
@@ -45,7 +45,7 @@ function cardHeader(card: PublicTimelineCard) {
         <p data-card-band="">
           <b>{card.band.name}</b>
           {after.length > 0 && <span>{after.map((words) => ` · ${words}`).join("")}</span>}
-          {statusDoubt ? <UncertainMark doubt={statusDoubt} quiet /> : null}
+          {statusDoubt ? <UncertainMark doubt={statusDoubt} /> : null}
         </p>
       )}
       {!card.band && after.length > 0 && <p data-card-band="">{after.join(" · ")}</p>}

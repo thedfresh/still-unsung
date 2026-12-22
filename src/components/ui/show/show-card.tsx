@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
-import { NO_SETLIST, countWords, placeLineText, publicDateMark } from "@/lib/data/wording";
+import { NO_SETLIST, countWords, placeLineText, publicDateMark, dateWithTime } from "@/lib/data/wording";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { cardGroups } from "./card-groups";
 import { CardSections } from "./card-sections";
@@ -73,7 +73,8 @@ export function SetLines({ card }: { card: PublicShowCard }) {
 export function ShowCard({ card, headingLevel = 3, children }: { card: PublicShowCard; headingLevel?: 2 | 3; children?: ReactNode }) {
   const date = publicDateMark(card.date);
   const href = publicHref("Show", card.slug);
-  const label = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
+  const text = dateWithTime(date.text, null);
+  const label = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
   const Heading = headingLevel === 2 ? "h2" : "h3";
   const place = placeLineText(card.placeLine, card.placeCertainty);
   const fragments = countWords({ songs: 0, fragments: card.setlist.fragments });
