@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
 import { OPENS_ANOTHER_SITE, usualLeadsFact, publicCertaintyWords, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import { isAlbumKind } from "@/lib/data/sources/album";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
@@ -174,8 +175,8 @@ function SourceGroup({ title, sources, className }: { title: string; sources: Pu
 /** The albums the work is on, then the other sources that carry it (a book, a songbook). */
 export function Releases({ sources }: { sources: PublicSourceContent[] }) {
   if (sources.length === 0) return null;
-  const albums = sources.filter((source) => source.kind === "album");
-  const other = sources.filter((source) => source.kind !== "album");
+  const albums = sources.filter((source) => isAlbumKind(source.kind));
+  const other = sources.filter((source) => !isAlbumKind(source.kind));
   return (
     <section aria-labelledby="releases">
       <h2 id="releases" className={HEADING}>

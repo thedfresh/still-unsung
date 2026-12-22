@@ -16,8 +16,9 @@ import { ListRow, RowList } from "@/components/admin/ui/list-row";
 import { moveKept } from "@/lib/order/move-item";
 import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields } from "@/lib/sources/edit-types";
 import { addContent, moveContent } from "@/lib/sources/content-order";
-import { buildSourceEdits, contentNames, creatorNames } from "@/lib/sources/source-edits";
+import { buildSourceEdits, contentNames, creatorNames, withShownSlug } from "@/lib/sources/source-edits";
 import { isNewRecord, newNamed, newOf } from "@/lib/records/new-records";
+import { isAlbumKind } from "@/lib/data/sources/album";
 import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 
 interface Props {
@@ -26,15 +27,20 @@ interface Props {
   data: SourceEditData;
 }
 
+/** True when the form's kind is album. */
+const isAlbum = (data: SourceEditData, fields: SourceFields) => isAlbumKind(data.kindChoices.find((kind) => String(kind.id) === fields.sourceKindId)?.label);
+
 function Basics({ draft, update, data }: Props) {
   const set = (patch: Partial<SourceFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   const { fields } = draft;
+  // Only an album has a page, so only an album has an address (item 208).
+  const album = isAlbum(data, fields);
   return (
     <Section id="fields" title="The source" half>
       <div className={useFieldBox()}>
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
-        <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
+        {album ? <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} /> : null}
         <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
         {data.linked ? (
           <p>
@@ -228,7 +234,7 @@ export function SourceEditor(props: EditorPageProps<SourceEditData>) {
     <RecordEditor
       kind="source"
       {...props}
-      build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, work, data.newWorkKindId)}
+      build={(rev, base, work) => buildSourceEdits(data.id, rev, data.linked, base, withShownSlug(base, work, isAlbum(data, work.fields)), data.newWorkKindId)}
       head={{
         ...cardHead(data),
         tone: "facts",

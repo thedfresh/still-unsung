@@ -60,7 +60,7 @@ export interface PanelFields {
   publicMark: boolean;
 }
 
-/** The address of a work, person, place, band or source (item 175). A kept draft from before this field has none. */
+/** The address of a work, person, place, band or album (item 175). A kept draft from before this field has none. */
 export interface SlugFields {
   slug?: string;
 }

@@ -118,6 +118,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Record merge: what moves, what goes as a twin; a citation's via source that would become its own source goes | `src/lib/data/records/merge-record.ts`, `src/lib/compound/merge-names.ts` | `tests/db/record-merge.test.ts`; `src/lib/compound/merge-names.test.ts` |
 | Compound actions: delete with parts, merge, moves, split, join | `src/lib/data/compound/` (`parts.ts`, `expand.ts`), `src/lib/compound/moves.ts` | `tests/db/compound-actions.test.ts` |
 | Rename: the wikilinks that name a record by its old name | `src/lib/data/compound/rename-links.ts` | `tests/db/rename-links.test.ts` |
+| Which sources are albums: Hunter's own, the only sources with a page and a slug (`isAlbumKind`) | `src/lib/data/sources/album.ts`; `sourceSlugRefusal` in `src/lib/data/rules/record-rules.ts` | `src/lib/data/sources/album.test.ts`; `tests/db/slugs.test.ts` |
 | Address: a record's path, what a public path answers, slugs | `src/lib/data/addresses/` (`paths.ts`, `resolve.ts`, `slugs.ts`, `keep-old.ts`, `reslug.ts`); `src/lib/records/slug-edit.ts` | `tests/db/addresses.test.ts`; `tests/db/slugs.test.ts` |
 | Wording: how a stored value reads | `src/lib/data/wording/` | `src/lib/data/wording/shows.test.ts`; lint |
 | Doubt on a public page: the boxed "?" after a doubtful fact, headings and song titles too | `src/components/ui/uncertain-mark.tsx` | `tests/e2e/public-year-timeline.spec.ts`; `src/components/ui/show/show-header.test.tsx` |
@@ -266,8 +267,9 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   `sharedTitleSlugWords` (`talkin-blues-melton`, `eagle-mall-suite`); a credit edit sets the slug
   again. Hunter's work may take the bare title back from a sharer. A shared title never takes a
   number: on a tie the save refuses and the curator types the slug. A curator or an agent may
-  type the slug of a work, person, place, band or source, never a show's; the shared save checks
-  its form and that it is free. Public pages read the stored slug. A changed slug keeps the old
+  type the slug of a work, person, place, band or album, never a show's; the shared save checks
+  its form and that it is free. A record gets a slug only when it has, or will have, a page on the
+  site: of the sources, only an album (`isAlbumKind`). Cite any other source by its own web address. Public pages read the stored slug. A changed slug keeps the old
   address, which answers with one 301. (test: `src/lib/data/addresses/slugs.test.ts`,
   `tests/db/slugs.test.ts`; review: R7)
 - **Three-state booleans.** `null` means "not known". Store a nullable column with no default.

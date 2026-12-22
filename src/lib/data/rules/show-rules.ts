@@ -1,5 +1,6 @@
 import { baseSlug } from "../addresses/slugs.ts";
 import { mainPlaceName } from "../labels/main-place-name.ts";
+import { ALBUM_KIND } from "../sources/album.ts";
 import { findOrderTies, withDefaultTime } from "../shows/show-times.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
 
@@ -71,7 +72,7 @@ export const billPositions: Check = async (db, scope) => {
   }));
 };
 
-/** The record types whose slug follows their name. */
+/** The record types whose slug follows their name. Of the sources, only an album has one (item 208). */
 const NAMED = ["work", "band", "person", "source"] as const;
 
 /**
@@ -93,7 +94,8 @@ export const slugsFollowRule: Check = async (db, scope) => {
   for (const kind of NAMED) {
     const type = kind[0].toUpperCase() + kind.slice(1);
     const delegate = db[kind] as unknown as { findMany(args: object): Promise<Array<{ id: number }>> };
-    for (const row of await delegate.findMany({ where: { ...whereIn("id", idsIn(scope, type, "edited")), slug: null }, select: { id: true } })) {
+    const withPage = kind === "source" ? { sourceKind: { name: ALBUM_KIND } } : {};
+    for (const row of await delegate.findMany({ where: { ...whereIn("id", idsIn(scope, type, "edited")), ...withPage, slug: null }, select: { id: true } })) {
       out.push({ rule: 8, record: `${type} ${row.id}`, message: `${type} ${row.id} has no slug.` });
     }
   }
