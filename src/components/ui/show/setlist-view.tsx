@@ -1,5 +1,5 @@
 import { runs } from "@/lib/data/setlist";
-import { HUNTER_SAT_OUT_NOTE, SONG_NOTES_TITLE, TAPE_CUT_MARK, TAPE_CUT_MEANING, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, SONG_NOTES_TITLE, TAPE_CUT_MARK, TAPE_CUT_MEANING, emptySetWords, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
 import { lineupText, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
@@ -191,7 +191,7 @@ function setFacts(set: SetlistSet): string[] {
 export function cardSetLine(set: SetlistSet): ReactNode {
   const name = set.band ? `${set.label ? `${setLabelOf(set.label)} ` : ""}(${set.band})` : setLabelOf(set.label);
   const nodes: ReactNode[] = [set.band || set.label ? <b key="name">{`${name}:`}</b> : <span key="name" className="sr-only">{name}</span>, " "];
-  if (set.line.length === 0) nodes.push(<i key="none">No songs are known for this set.</i>);
+  if (set.line.length === 0) nodes.push(<i key="none">{emptySetWords(set.satOut)}</i>);
   else set.line.forEach((entry, i) => nodes.push(...cardEntry(entry, i === set.line.length - 1, set.absenceSaid)));
   return (
     <p key={set.id} className="card-set" data-set-line="">
@@ -219,7 +219,7 @@ function SetLine({ set }: { set: SetlistSet }) {
           ))}
         </ol>
       ) : (
-        <span className="italic text-body">No songs are known for this set.</span>
+        <span className="italic text-body">{emptySetWords(set.satOut)}</span>
       )}
     </div>
   );

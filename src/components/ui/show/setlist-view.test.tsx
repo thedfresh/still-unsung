@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { hunterOut, set, song, talk, vocal } from "@/lib/shows/test-objects";
 import { buildShowSetlist } from "@/lib/shows/setlist";
-import { SetlistView } from "./setlist-view";
+import { SetlistView, cardSetLine } from "./setlist-view";
 
 // Unmount after each test, so no React work runs after jsdom is gone.
 afterEach(cleanup);
@@ -69,6 +69,17 @@ describe("SetlistView", () => {
     expect(second.textContent).toContain("No songs are known for this set.");
     expect(second.querySelector("[data-set-facts]")?.textContent).toBe("Setlist incomplete: reported");
     expect(container.textContent?.match(/Setlist incomplete/g)).toHaveLength(1);
+  });
+
+  it("says once that Hunter did not perform in an empty set he sat out, not that its songs are unknown", () => {
+    const setlist = buildShowSetlist([set([], { label: "Set 1", band: "Other Band", hunterSatOut: true, lineup: [hunterOut()] }), set([song(1, "Alpha")], { label: "Set 2" })]);
+    const { container } = render(<SetlistView setlist={setlist} />);
+    const first = container.querySelector("section")!;
+    expect(first.textContent).toContain("Hunter did not perform in this set.");
+    expect(first.textContent).not.toContain("No songs are known");
+    expect(first.querySelector("[data-set-facts]")).toBeNull();
+    const card = render(<>{cardSetLine(setlist.sets[0])}</>);
+    expect(card.container.textContent).toBe("Set 1 (Other Band): Hunter did not perform in this set.");
   });
 
   it("shows a tape cut where songs may be missing, the set's band above it (HSA-575), and its facts on one quiet line under its titles (HSA-569)", () => {

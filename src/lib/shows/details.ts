@@ -23,7 +23,7 @@ import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
 import { buildReadingPiece, type ReadingPiece } from "@/lib/shows/reading-piece";
-import { asideOf, lineupText, setAbsenceSaid, songNotes, markedTitleOf } from "@/lib/shows/setlist";
+import { asideOf, lineupText, setAbsenceSaid, shownSetLineup, songNotes, markedTitleOf } from "@/lib/shows/setlist";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export type { DetailLine } from "@/lib/shows/details-lines";
@@ -77,6 +77,8 @@ export interface DetailsSet {
   lineup: string[];
   /** Why the setlist of the set is incomplete, in words; null when nothing is claimed. */
   incomplete: string | null;
+  /** Hunter sat out the whole set: an empty set says so (`emptySetWords`). */
+  satOut: boolean;
   rows: DetailsRow[];
 }
 
@@ -179,7 +181,8 @@ export function buildDetailsRows(
     label: set.label,
     band: set.band,
     notes: set.notes,
-    lineup: set.lineup.map(lineupText),
+    lineup: shownSetLineup(set).map(lineupText),
+    satOut: set.hunterSatOut,
     incomplete: incompleteNote(set.incompleteReason),
     rows: buildSetRows(set.segments, { numbers, details, stats, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) }),
   }));

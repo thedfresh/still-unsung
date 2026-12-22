@@ -225,6 +225,15 @@ export function setAbsenceSaid(set: PublicSet): boolean {
   return set.lineup.some((line) => line.isHunter && line.role === "absent");
 }
 
+/**
+ * The set's lineup lines, as its page shows them. An empty set that Hunter sat out says so in place
+ * of its songs (`emptySetWords`), so his absent line is not said a second time.
+ */
+export function shownSetLineup(set: PublicSet): PublicLineupLine[] {
+  if (!set.hunterSatOut || set.segments.length > 0) return set.lineup;
+  return set.lineup.filter((line) => !(line.isHunter && line.role === "absent"));
+}
+
 /** The plain-text footnotes of one song, in a fixed order. */
 export function songNotes(segment: PublicSegment): string[] {
   const out = [...extentNotes(segment), ...deliveryNotes(segment)];
@@ -334,7 +343,7 @@ export function buildShowSetlist(
       label: set.label,
       band: set.band,
       notes: set.notes,
-      lineup: set.lineup,
+      lineup: shownSetLineup(set),
       incomplete: incompleteNote(set.incompleteReason),
       satOut: set.hunterSatOut,
       absenceSaid: setAbsenceSaid(set),
