@@ -132,18 +132,18 @@ const LOADERS: Record<EntityKind, Loader> = {
     const found = q ? { OR: [{ id: { in: await idsByName(db, "source", q, LIST_MATCH_LIMIT) } }, { key: match(q) }] } : {};
     const sources = await db.source.findMany({
       where: allOf(found, filter.notCited ? sourceNotCitedWhere() : {}),
-      select: { id: true, title: true, key: true, otherNames: true, dateYear: true, sourceKind: { select: { name: true } }, updatedAt: true },
+      select: { id: true, title: true, key: true, otherNames: true, sourceKind: { select: { name: true } }, updatedAt: true },
     });
     // No counting rule counts shows for a source: its row shows no count. Every kind when none is chosen.
     return sources
       .filter((source) => kindMatches(type || "all", source.sourceKind?.name))
-      .map(({ id, title, key, otherNames, dateYear, sourceKind, updatedAt }) => ({
+      .map(({ id, title, key, otherNames, sourceKind, updatedAt }) => ({
         id,
         name: title,
         names: namesOf(title, otherNames, key),
         updatedAt,
         shows: null,
-        facts: { kind: sourceKind?.name ?? null, year: dateYear },
+        facts: { kind: sourceKind?.name ?? null },
       }));
   },
   places: async (db, q, type, counted, filter) => {
