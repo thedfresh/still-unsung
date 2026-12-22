@@ -2,7 +2,7 @@ import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { publicCertaintyWords, publicDateMark, showStatusWords, timeParts, tookPlace } from "@/lib/data/wording";
-import { eventLabel, neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
+import { neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
 import { placeChain } from "@/lib/data/labels/place-chain";
 import { buildCitationKinds, buildMentions, buildWrittenAbout } from "./show-more";
@@ -56,11 +56,6 @@ function buildBill(show: PublicShowRow): PublicShow["bill"] {
     const name = publicName(entry.actBand) ?? publicName(entry.actPerson);
     return name ? [{ id: entry.id, role: entry.role.toLowerCase().replaceAll("_", "-"), name, certainty: entry.certainty }] : [];
   });
-}
-
-function eventOf(show: PublicShowRow): PublicShow["event"] {
-  const label = eventLabel(show);
-  return label ? { label, kind: show.eventKind?.name ?? null } : null;
 }
 
 /** The page of the show's place, when the place is public and has a slug. */
@@ -151,7 +146,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     hunterCertainty: show.hunterParticipationCertainty,
     hunterAbsent: uncounted.get(show.id)?.hunterAbsent ?? false,
     bill: buildBill(show),
-    event: eventOf(show),
+    event: show.eventName || null,
     lineup: lineup.show,
     notes: notes.get(show.id) ?? [],
     sets: publicSets,

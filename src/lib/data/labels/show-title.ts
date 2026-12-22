@@ -100,13 +100,3 @@ export function neighbourName(show: { date: DateParts; placeName: string | null;
     placeDoubt: place ? publicCertaintyWords(show.placeCertainty) : null,
   };
 }
-
-/**
- * The event a show belonged to, as billed, with the year of the show (item 147): "Furthur Festival
- * 1997". A name that holds a year already stands alone. Null when the show has no event or no year.
- */
-export function eventLabel(show: { eventName: string | null; dateYear: number | null }): string | null {
-  if (!show.eventName) return null;
-  if (show.dateYear === null || /\b\d{4}\b/.test(show.eventName)) return show.eventName;
-  return `${show.eventName} ${show.dateYear}`;
-}

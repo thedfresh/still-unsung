@@ -110,7 +110,7 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
           {/* The Sources view prints no show notes, so it always keeps the doubt about Hunter's part. */}
           {!complete && <AboutFacts show={show} withHunterPart={Boolean(sources) || hunterPartNeedsLine(show)} />}
           {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
-          {!complete && <EventShows event={event} year={show.date.dateYear} />}
+          {!complete && <EventShows event={event} />}
           {sources && rows && kinds ? (
             <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} evidence={kinds} />
           ) : rows && kinds ? (

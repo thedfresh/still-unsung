@@ -26,7 +26,6 @@ export function loadPublicShow(db: PrismaClient, slug: string) {
       ...PAGE_TEXT,
       band: { select: { id: true, name: true, slug: true, isHunterBand: true, ...ENTITY_FLAG } },
       eventName: true,
-      eventKind: { select: { name: true } },
       bill: {
         where: visibleWhere("billEntry"),
         orderBy: { position: "asc" },

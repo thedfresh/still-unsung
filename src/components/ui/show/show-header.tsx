@@ -7,7 +7,7 @@ import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import type { ShowView } from "@/lib/shows/show-views";
-import { dateWithTime, publicCertaintyWords, publicDateMark, showEventLine, showTypeNote } from "@/lib/data/wording";
+import { dateWithTime, publicCertaintyWords, publicDateMark, showTypeNote } from "@/lib/data/wording";
 import { ShowNeighbours } from "./show-neighbours";
 import { ViewSwitch } from "./view-switch";
 
@@ -23,7 +23,6 @@ const ShowEditLink = island("edit-link", EditLink);
  */
 export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
   const date = publicDateMark(show.date);
-  const event = showEventLine(show);
   const { label, clock } = show.timeParts;
   // A clock time that an imported date ends with goes: the time has a line of its own.
   const dateText = dateWithTime(date.text, null);
@@ -58,7 +57,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
           )}
           {clock && <p className="text-body" data-show-time>{`Scheduled Time: ${clock}`}</p>}
           {/* An event has no page of its own (item 147), so the line is plain text (CONVENTIONS section 14). */}
-          {event && <p className="text-body">{event}</p>}
+          {show.event && <p className="text-body" data-show-event>{show.event}</p>}
         </div>
       }
     >

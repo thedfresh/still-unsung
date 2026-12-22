@@ -120,11 +120,6 @@ export function showFacts(show: Pick<PublicShow, "sets">): string[] {
   return [...new Set(facts.filter((fact): fact is string => Boolean(fact)))];
 }
 
-/** The event of a show, for the header: "Test Fest 1990 (festival)". Null when the show has none. */
-export function showEventLine(show: Pick<PublicShow, "event">): string | null {
-  return show.event ? `${show.event.label}${show.event.kind ? ` (${show.event.kind})` : ""}` : null;
-}
-
 /** The bill of a show: "Bill: Act (opener), Other (co-bill, possible)". Null when no other act is on it. */
 export function showBillWords(show: Pick<PublicShow, "bill">): string | null {
   if (show.bill.length === 0) return null;

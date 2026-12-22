@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventLabel, neighbourName, placeLine, recordCard, setReference, showDateLine, showLabelOf, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
+import { neighbourName, placeLine, recordCard, setReference, showDateLine, showLabelOf, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
 import type { ShowLabelFacts } from "@/lib/data/labels/show-label";
 import { placeLinesIn } from "@/lib/data/labels/place-chain";
 import { compareRows, rowLine, type RowFacts } from "@/lib/data/labels/row-line";
@@ -103,12 +103,6 @@ describe("the time qualifier in a show's date line (HSA-490)", () => {
     expect(named({ ...row("Late"), dateCertainty: "POSSIBLE" })).toMatchObject({ date: "1976-06-15 (Late)", dateDoubt: "possible" });
     const yearOnly = showLabelOf({ ...row(null), dateMonth: null, dateDay: null });
     expect(neighbourName({ ...yearOnly, placeName: "Test Barn" })).toEqual({ label: "1976, Test Barn", date: "1976", dateDoubt: null, place: "Test Barn", placeDoubt: null });
-  });
-});
-
-describe("eventLabel", () => {
-  it("adds the year of the show to the event name", () => {
-    expect(eventLabel({ eventName: "Furthur Festival", dateYear: 1997 })).toBe("Furthur Festival 1997");
   });
 });
 
