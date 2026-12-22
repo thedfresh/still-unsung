@@ -12,18 +12,24 @@ export const RECORDING_ID_FIELDS = [
   { label: "YouTube ID", system: YOUTUBE_LINK_SYSTEM },
 ] as const;
 
-/** A whole web address of a public video, with its ID as the first group. */
-const VIDEO_ADDRESSES = [
-  /^(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(\d+)\/?(?:[?#].*)?$/i,
-  /^(?:https?:\/\/)?player\.vimeo\.com\/video\/(\d+)\/?(?:[?#].*)?$/i,
-  /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})(?:[&#].*)?$/i,
-  /^(?:https?:\/\/)?youtu\.be\/([\w-]{11})\/?(?:[?#].*)?$/i,
-];
+/** The whole web addresses of a public video, by link system, each with the ID as its first group. */
+const VIDEO_ADDRESSES: Readonly<Record<string, readonly RegExp[]>> = {
+  [VIMEO_LINK_SYSTEM]: [
+    /^(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(?:channels\/[\w-]+\/|groups\/[\w-]+\/videos\/)?(\d+)\/?(?:[?#].*)?$/i,
+    // An "h=" is the code of an unlisted video: its link does not work with the ID alone.
+    /^(?:https?:\/\/)?player\.vimeo\.com\/video\/(\d+)\/?(?!.*[?&]h=)(?:[?#].*)?$/i,
+  ],
+  [YOUTUBE_LINK_SYSTEM]: [
+    /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})(?:[&#].*)?$/i,
+    /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/(?:live|shorts|embed)\/([\w-]{11})\/?(?:[?#].*)?$/i,
+    /^(?:https?:\/\/)?youtu\.be\/([\w-]{11})\/?(?:[?#].*)?$/i,
+  ],
+};
 
-/** The ID in a pasted video address. Any other text comes back as it is. */
-export function idFromAddress(typed: string): string {
+/** The ID in a video address of the field's own link system. Any other text comes back as it is. */
+export function idFromAddress(system: string, typed: string): string {
   const text = typed.trim();
-  for (const address of VIDEO_ADDRESSES) {
+  for (const address of VIDEO_ADDRESSES[system] ?? []) {
     const id = address.exec(text)?.[1];
     if (id) return id;
   }
@@ -31,10 +37,10 @@ export function idFromAddress(typed: string): string {
 }
 
 /** The fields whose link system is in the list, each with the system's ID. */
-export function recordingIdFields(systems: readonly Choice[]): Array<{ label: string; linkSystemId: number }> {
+export function recordingIdFields(systems: readonly Choice[]): Array<{ label: string; system: string; linkSystemId: number }> {
   return RECORDING_ID_FIELDS.flatMap((field) => {
     const system = systems.find((s) => s.label === field.system);
-    return system ? [{ label: field.label, linkSystemId: system.id }] : [];
+    return system ? [{ label: field.label, system: field.system, linkSystemId: system.id }] : [];
   });
 }
 

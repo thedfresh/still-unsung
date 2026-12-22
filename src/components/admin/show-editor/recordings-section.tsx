@@ -17,7 +17,7 @@ import { withPanel } from "@/lib/shows/draft-panels";
 
 /**
  * The recording's outside IDs that Details edit (HSA-553; `RECORDING_ID_FIELDS`): its rows of those
- * systems, in the same draft as the ⋯ panel's list. An empty field removes the ID. A pasted video
+ * systems, in the same draft as the ⋯ panel's list. An empty field removes the ID. A whole video
  * address becomes its ID.
  */
 function RecordingIds({ recording: r }: { recording: DraftRecording }) {
@@ -27,6 +27,13 @@ function RecordingIds({ recording: r }: { recording: DraftRecording }) {
   const panel = doc.panels[r.key];
   // A draft kept before its outside IDs were edited holds none: the ⋯ panel lists them read-only then, and so do these fields.
   if (!panel?.externalIds) return null;
+  const set = (linkSystemId: number, value: string) => update((d) => withPanel(d, r.key, (p, newKey) => setRecordingId(p, linkSystemId, value, () => newKey("external"))));
+  /** A whole video address becomes its ID when the curator pastes it or leaves the field, never while typing. */
+  const shorten = (field: { system: string; linkSystemId: number }, text: string): boolean => {
+    const id = idFromAddress(field.system, text);
+    if (id !== text) set(field.linkSystemId, id);
+    return id !== text;
+  };
   return recordingIdFields(linkSystems).map((field, at) => (
     <Line key={field.linkSystemId} label={field.label} htmlFor={`${ids}-id-${at}`}>
       <input
@@ -34,7 +41,11 @@ function RecordingIds({ recording: r }: { recording: DraftRecording }) {
         aria-label={`${field.label} of ${name}`}
         value={recordingIdValue(panel, field.linkSystemId)}
         disabled={pending}
-        onChange={(e) => update((d) => withPanel(d, r.key, (p, newKey) => setRecordingId(p, field.linkSystemId, idFromAddress(e.target.value), () => newKey("external"))))}
+        onChange={(e) => set(field.linkSystemId, e.target.value)}
+        onPaste={(e) => {
+          if (shorten(field, e.clipboardData.getData("text"))) e.preventDefault();
+        }}
+        onBlur={(e) => shorten(field, e.target.value)}
         className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`}
       />
     </Line>

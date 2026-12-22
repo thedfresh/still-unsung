@@ -15,27 +15,29 @@ const newKey = () => `new-${++made}`;
 describe("a recording's outside IDs in its Details", () => {
   it("are the systems that the list holds, in the order of the fields", () => {
     expect(recordingIdFields([{ id: ETREE, label: "EtreeDB" }, { id: ARCHIVE, label: "Live Music Archive" }, { id: 9, label: "YouTube" }, { id: 10, label: "Vimeo" }, { id: 11, label: "DOI" }])).toEqual([
-      { label: "Live Music Archive ID", linkSystemId: ARCHIVE },
-      { label: "etree ID", linkSystemId: ETREE },
-      { label: "Vimeo ID", linkSystemId: 10 },
-      { label: "YouTube ID", linkSystemId: 9 },
+      { label: "Live Music Archive ID", system: "Live Music Archive", linkSystemId: ARCHIVE },
+      { label: "etree ID", system: "EtreeDB", linkSystemId: ETREE },
+      { label: "Vimeo ID", system: "Vimeo", linkSystemId: 10 },
+      { label: "YouTube ID", system: "YouTube", linkSystemId: 9 },
     ]);
     expect(recordingIdFields([{ id: 11, label: "DOI" }])).toEqual([]);
   });
 
-  it("take the ID out of a pasted video address", () => {
-    for (const address of ["https://vimeo.com/123456789", " vimeo.com/123456789/ ", "https://www.vimeo.com/123456789?share=copy#t=10s", "https://player.vimeo.com/video/123456789?h=1"]) {
-      expect(idFromAddress(address), address).toBe("123456789");
+  it("take the ID out of a whole address of the field's own system", () => {
+    for (const address of ["https://vimeo.com/123456789", " vimeo.com/123456789/ ", "https://www.vimeo.com/123456789?share=copy#t=10s", "https://vimeo.com/channels/staff-picks/123456789", "https://player.vimeo.com/video/123456789?title=0"]) {
+      expect(idFromAddress("Vimeo", address), address).toBe("123456789");
     }
-    for (const address of ["https://www.youtube.com/watch?v=abc-DEF_123", "https://m.youtube.com/watch?list=x&v=abc-DEF_123&t=5", "https://youtu.be/abc-DEF_123?si=y"]) {
-      expect(idFromAddress(address), address).toBe("abc-DEF_123");
+    for (const address of ["https://www.youtube.com/watch?v=abc-DEF_123", "https://m.youtube.com/watch?list=x&v=abc-DEF_123&t=5", "https://www.youtube.com/live/abc-DEF_123", "https://youtube.com/shorts/abc-DEF_123?x=1", "https://youtu.be/abc-DEF_123?si=y"]) {
+      expect(idFromAddress("YouTube", address), address).toBe("abc-DEF_123");
     }
   });
 
-  it("leave any other text as typed, and an unlisted video's address, whose link needs its second part", () => {
-    for (const text of ["123456789", "abc-DEF_123", "item-16", " 12 ", "", "https://vimeo.com/123456789/a1b2c3", "https://example.test/123456789"]) {
-      expect(idFromAddress(text), text).toBe(text);
+  it("leave other text, another system's address and an unlisted video's address as typed", () => {
+    for (const text of ["123456789", " 12 ", "", "https://youtu.be/abc-DEF_123", "https://vimeo.com/123456789/a1b2c3", "https://player.vimeo.com/video/123456789?h=a1b2c3", "https://example.test/123456789"]) {
+      expect(idFromAddress("Vimeo", text), text).toBe(text);
     }
+    expect(idFromAddress("YouTube", "https://vimeo.com/123456789")).toBe("https://vimeo.com/123456789");
+    expect(idFromAddress("EtreeDB", "https://vimeo.com/123456789")).toBe("https://vimeo.com/123456789");
   });
 
   it("show the first row of the system, or nothing when that row is removed or missing", () => {
