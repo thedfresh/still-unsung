@@ -17,6 +17,7 @@ describe("the tapes page's words", () => {
   it("gives the song count, or says that no setlist is known", () => {
     expect(tapesSetlistWords(true, 11)).toBe("11 songs");
     expect(tapesSetlistWords(true, 1)).toBe("1 song");
+    expect(tapesSetlistWords(true, 0)).toBe("No songs");
     expect(tapesSetlistWords(false, 0)).toBe("No setlist known");
   });
 });

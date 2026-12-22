@@ -4,10 +4,10 @@
  * (`src/lib/data/public/tapes-wanted.ts`) gives the facts; the page, the admin and the agent server
  * read this one rule.
  *
- * - **The setlist list** (the page's default): a show with a setlist (`hasSetlist`) and no public
- *   recording.
- * - **The dated list** (the page's toggle): a show with a known year or a setlist, and no public
- *   recording. A show with a setlist is in it too, so the dated list holds the setlist list.
+ * - **The setlist list** (the page's default): a show with a song in its setlist and no public
+ *   recording. A setlist of only a reading, talk or a soundcheck has no song (user, 2026-12-22).
+ * - **The dated list** (the page's toggle): a show with a known year or a song, and no public
+ *   recording. A show with a song is in it too, so the dated list holds the setlist list.
  * - **A manual choice wins over the rule**, a recording included: ALWAYS lists the show in both
  *   lists, NEVER in neither. The curator grooms manual choices by hand (plan log).
  */
@@ -43,8 +43,8 @@ export function tapesListHref(list: TapesList): string {
 /** What the rule reads of one public show. */
 export interface TapeWantFacts {
   choice: TapeWantChoice;
-  /** A public segment in a public set (`hasSetlist`, `showsWithSetlist`). */
-  hasSetlist: boolean;
+  /** At least one song in the public setlist (`tapeSongCounts`). */
+  hasSongs: boolean;
   /** At least one public recording (`showsWithRecording`). */
   hasRecording: boolean;
   /** The show's year is known. */
@@ -56,7 +56,7 @@ export function isTapeWanted(list: TapesList, facts: TapeWantFacts): boolean {
   if (facts.choice === "ALWAYS") return true;
   if (facts.choice === "NEVER") return false;
   if (facts.hasRecording) return false;
-  return list === "setlist" ? facts.hasSetlist : facts.hasSetlist || facts.hasYear;
+  return list === "setlist" ? facts.hasSongs : facts.hasSongs || facts.hasYear;
 }
 
 /** What the rule reads of a show beside the curator's choice. */
@@ -79,7 +79,7 @@ export const tapeWantChoiceWords = (choice: TapeWantChoice): string => TAPE_WANT
 export function automaticWords(facts: TapeWantShowFacts): string {
   const show: TapeWantFacts = { ...facts, choice: "AUTOMATIC" };
   if (isTapeWanted("setlist", show)) return "Listed: a setlist and no recording.";
-  if (isTapeWanted("dated", show)) return "Listed only with the dated shows: a year, but no setlist and no recording.";
+  if (isTapeWanted("dated", show)) return "Listed only with the dated shows: a year, but no known songs and no recording.";
   if (facts.hasRecording) return "Not listed: it has a recording.";
-  return "Not listed: no setlist and no year.";
+  return "Not listed: no known songs and no year.";
 }

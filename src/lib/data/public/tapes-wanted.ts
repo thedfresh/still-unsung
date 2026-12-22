@@ -41,11 +41,12 @@ async function publicWorkIds(db: PrismaClient): Promise<Set<number>> {
  * session or a radio show lists its songs too, though they count in no stat. Not the counted-play
  * rule, which leaves out a show whose type does not count. The segments are those a show card
  * marks, with their marks (`cardMarkedSegments`); `countSongs` numbers those marked "played".
- * Two queries, whatever the number of shows.
+ * Three queries, whatever the number of shows.
  */
-async function songCounts(db: PrismaClient, showIds: number[], publicWorks: Set<number>): Promise<Map<number, number>> {
+export async function tapeSongCounts(db: PrismaClient, showIds: number[]): Promise<Map<number, number>> {
+  const [segments, publicWorks] = await Promise.all([cardMarkedSegments(db, showIds), publicWorkIds(db)]);
   const rowsOf = new Map<number, SongRow[]>();
-  for (const segment of await cardMarkedSegments(db, showIds)) {
+  for (const segment of segments) {
     const workId = segment.workId !== null && publicWorks.has(segment.workId) ? segment.workId : null;
     const row: SongRow = { id: segment.id, workId, workTitle: null, counting: segment.mark };
     const rows = rowsOf.get(segment.showId);
@@ -66,25 +67,27 @@ export interface TapesWantedPage {
  * (`isTapeWanted`), in the show order, each with its row, and the size of both lists (the page's
  * toggle names the other list's count). The setlist list is the default; the dated list adds the
  * shows with a year. A fixed number of queries, whatever the number of shows: the show index, the
- * listed shows, the recordings, the setlists, the choices, the bands and the public works, then
- * the rows and the song counts of the shows on the list.
+ * listed shows, the recordings, the setlists, the choices and the bands, then
+ * the song counts of the shows that may be listed, then the rows of the list.
  */
 export async function readTapesWanted(list: TapesList, db: PrismaClient = getPrisma()): Promise<TapesWantedPage> {
-  const [index, listed, recorded, withSetlist, wants, bandList, publicWorks] = await Promise.all([
+  const [index, listed, recorded, withSetlist, wants, bandList] = await Promise.all([
     showIndex(db),
     listedShowIds(db).then((ids) => new Set(ids)),
     showsWithRecording(db),
     showsWithSetlist(db),
     tapeWants(db),
     publicBands(db),
-    publicWorkIds(db),
   ]);
   const candidates = index.shows.filter((show) => show.hasPage && listed.has(show.id));
+  const choiceOf = (id: number) => wants.get(id)?.choice ?? "AUTOMATIC";
+  // Only a show with a setlist can have songs, and a show with a recording needs its count only when it is always listed.
+  const songs = await tapeSongCounts(db, candidates.filter((show) => withSetlist.has(show.id) && (!recorded.has(show.id) || choiceOf(show.id) === "ALWAYS")).map((show) => show.id));
   const on = (one: TapesList) =>
     candidates.filter((show) =>
       isTapeWanted(one, {
-        choice: wants.get(show.id)?.choice ?? "AUTOMATIC",
-        hasSetlist: withSetlist.has(show.id),
+        choice: choiceOf(show.id),
+        hasSongs: (songs.get(show.id) ?? 0) > 0,
         hasRecording: recorded.has(show.id),
         hasYear: show.dateYear !== null,
       }),
@@ -92,7 +95,7 @@ export async function readTapesWanted(list: TapesList, db: PrismaClient = getPri
   const lists = { setlist: on("setlist"), dated: on("dated") };
   const shows = lists[list];
   const ids = shows.map((show) => show.id);
-  const [lines, songs] = await Promise.all([getShowLines(ids.map((showId) => ({ showId })), db), songCounts(db, ids, publicWorks)]);
+  const lines = await getShowLines(ids.map((showId) => ({ showId })), db);
   const bands = new Map(bandList.map((band) => [band.id, band]));
   const byId = new Map(shows.map((show) => [show.id, show]));
   const rows = lines.map((line) => ({

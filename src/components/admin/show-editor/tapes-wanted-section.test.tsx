@@ -14,7 +14,7 @@ beforeAll(() => {
   Element.prototype.scrollTo = () => {};
 });
 
-const open = (over: Partial<ShowEditData> = {}) => openShow(editShowData({ status: "TOOK_PLACE", tapeWantFacts: { hasSetlist: true, hasRecording: false, hasYear: true }, ...over }));
+const open = (over: Partial<ShowEditData> = {}) => openShow(editShowData({ status: "TOOK_PLACE", tapeWantFacts: { hasSongs: true, hasRecording: false, hasYear: true }, ...over }));
 const card = () => within(screen.getByRole("region", { name: "Tapes we're looking for" }));
 
 describe("the Tapes we're looking for card", () => {
@@ -32,11 +32,11 @@ describe("the Tapes we're looking for card", () => {
   });
 
   it("says what Automatic does for a show with a recording, and for one with neither a setlist nor a year", () => {
-    open({ tapeWantFacts: { hasSetlist: true, hasRecording: true, hasYear: true } });
+    open({ tapeWantFacts: { hasSongs: true, hasRecording: true, hasYear: true } });
     expect(card().getByText("Automatic now: Not listed: it has a recording.")).toBeTruthy();
     cleanup();
-    open({ tapeWantFacts: { hasSetlist: false, hasRecording: false, hasYear: false } });
-    expect(card().getByText("Automatic now: Not listed: no setlist and no year.")).toBeTruthy();
+    open({ tapeWantFacts: { hasSongs: false, hasRecording: false, hasYear: false } });
+    expect(card().getByText("Automatic now: Not listed: no known songs and no year.")).toBeTruthy();
   });
 
   it("shows the reason for a manual choice, and puts each change into the one draft", () => {
