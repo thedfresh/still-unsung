@@ -21,24 +21,33 @@ import { AlsoAt, LinkOrText, hasOtherEventShows } from "./also-at";
 import { ShowPart } from "./show-sections";
 import { NoteTexts } from "./show-view-sections";
 
+/** True when no show note explains a doubt about Hunter's part. A journal entry is not such a note. */
+export function hunterPartNeedsLine(show: Pick<PublicShow, "notes">): boolean {
+  return splitJournalNotes(show.notes).other.length === 0;
+}
+
+/** Which facts `aboutFacts` gives; all of them by default. */
+type FactChoices = { withBill?: boolean; withIncomplete?: boolean; withHunterPart?: boolean };
+
 /**
  * The show's facts that are not its identity, one line each: the billing name, the bill, Hunter's
  * part or absence, and why a setlist is incomplete. They left the header (HSA-567). The Complete
- * view leaves the bill out (`withBill`): On stage names it (HSA-568).
+ * view leaves the bill out (`withBill`): On stage names it (HSA-568). A view that prints
+ * the show's notes leaves out the doubt about Hunter's part (`withHunterPart`) when a note explains it.
  */
-function aboutFacts(show: PublicShow, withBill = true, withIncomplete = true): string[] {
+function aboutFacts(show: PublicShow, { withBill = true, withIncomplete = true, withHunterPart = true }: FactChoices = {}): string[] {
   return [
     show.billedAs ? `Billed as: ${show.billedAs}` : null,
     withBill ? showBillWords(show) : null,
     hunterAbsentNote(show.hunterAbsent),
-    hunterPartNote(show.hunterCertainty),
+    withHunterPart ? hunterPartNote(show.hunterCertainty) : null,
     ...(withIncomplete ? showFacts(show) : []),
   ].filter((fact): fact is string => fact !== null);
 }
 
 /** The show's facts as a list, one per line (`aboutFacts`); nothing when it has none. The Verbose and Sources views show it above their table. */
-export function AboutFacts({ show, withBill = true, withIncomplete = true }: { show: PublicShow; withBill?: boolean; withIncomplete?: boolean }) {
-  const facts = aboutFacts(show, withBill, withIncomplete);
+export function AboutFacts({ show, ...choices }: { show: PublicShow } & FactChoices) {
+  const facts = aboutFacts(show, choices);
   if (facts.length === 0) return null;
   return (
     <ul role="list" data-show-facts className="flex flex-col gap-1 text-body">
@@ -56,11 +65,12 @@ export function AboutFacts({ show, withBill = true, withIncomplete = true }: { s
  */
 export function AboutShow({ show }: { show: PublicShow }) {
   const { other } = splitJournalNotes(show.notes);
-  if (aboutFacts(show, false, false).length === 0 && !show.pageText && other.length === 0) return null;
+  const choices = { withBill: false, withIncomplete: false, withHunterPart: hunterPartNeedsLine(show) };
+  if (aboutFacts(show, choices).length === 0 && !show.pageText && other.length === 0) return null;
   return (
     <ShowPart id="about-show" title={SHOW_SECTION_TITLES.about} card={false}>
       <div className="flex flex-col gap-3">
-        <AboutFacts show={show} withBill={false} withIncomplete={false} />
+        <AboutFacts show={show} {...choices} />
         {show.pageText ? <PublicText source={show.pageText} /> : null}
         <NoteTexts notes={other} />
       </div>

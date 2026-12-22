@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { CiteLine } from "@/components/ui/cite-line";
 import { PublicText } from "@/components/ui/public-text";
-import { AboutFacts, EventShows } from "@/components/ui/show/complete-sections";
+import { AboutFacts, EventShows, hunterPartNeedsLine } from "@/components/ui/show/complete-sections";
 import { CompleteView } from "@/components/ui/show/complete-view";
 import { ShowHeader } from "@/components/ui/show/show-header";
 import { ShowNeighbours } from "@/components/ui/show/show-neighbours";
@@ -107,7 +107,8 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
         <ShowHeader show={show} prev={prev} next={next} view={view} />
         <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
           {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
-          {!complete && <AboutFacts show={show} />}
+          {/* The Sources view prints no show notes, so it always keeps the doubt about Hunter's part. */}
+          {!complete && <AboutFacts show={show} withHunterPart={Boolean(sources) || hunterPartNeedsLine(show)} />}
           {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
           {!complete && <EventShows event={event} year={show.date.dateYear} />}
           {sources && rows && kinds ? (

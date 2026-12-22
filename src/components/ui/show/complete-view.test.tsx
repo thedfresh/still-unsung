@@ -77,6 +77,18 @@ describe("CompleteView sections", () => {
     expect(page.querySelector('[data-show-column="side"] section[aria-labelledby="about-show"]')?.textContent).not.toContain("incomplete");
   });
 
+  it("says the doubt about Hunter's part only when no note explains it; a journal entry does not", () => {
+    const about = (over: Parameters<typeof draw>[0]) => {
+      cleanup();
+      return draw({ hunterCertainty: "UNKNOWN", ...over }).querySelector('section[aria-labelledby="about-show"]')?.textContent;
+    };
+    expect(about({})).toContain("Hunter's part: not known");
+    expect(about({ notes: [{ id: 1, body: "**Robert Hunter, Road Journal, 1/1/03**, entry of January 1, 1903:" }] })).toContain("Hunter's part: not known");
+    const noted = about({ notes: [{ id: 2, body: "An invented note." }] });
+    expect(noted).toContain("An invented note.");
+    expect(noted).not.toContain("Hunter's part");
+  });
+
   it("names the bill in On stage, not in About this show", () => {
     const page = draw({ bill: [{ id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" }], billedAs: "Invented Billing" });
     expect(page.querySelector('section[aria-labelledby="on-stage"]')?.textContent).toContain("Bill: Invented Act (opener)");
