@@ -23,6 +23,14 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
 /** The footnote of a song Hunter sat out inside a set he played (item 153). */
 export const HUNTER_SAT_OUT_NOTE = "Hunter did not perform on this song.";
 
+/**
+ * What a set with no songs says. A set Hunter sat out is not an unknown setlist: its songs are
+ * left out because he did not play them (item 125).
+ */
+export function emptySetWords(hunterSatOut: boolean): string {
+  return hunterSatOut ? "Hunter did not perform in this set." : "No songs are known for this set.";
+}
+
 /** The lead of the Performance notes' line of songs Hunter sat out, before their titles (item 153). */
 export const HUNTER_SAT_OUT_LEAD = "Hunter did not perform on:";
 

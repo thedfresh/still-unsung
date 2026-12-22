@@ -117,6 +117,12 @@ describe("rows Hunter sat out (HSA-400, item 153)", () => {
     ]);
   });
 
+  it("leaves Hunter's absent line off an empty set he sat out, which says so in place of its songs", () => {
+    const [out, unknown] = buildDetailsRows([set([], { hunterSatOut: true, lineup: [hunterOut()] }), set([])], new Map());
+    expect([out.satOut, out.lineup]).toEqual([true, []]);
+    expect([unknown.satOut, unknown.lineup]).toEqual([false, []]);
+  });
+
   it("a set only a private entry says he sat out: every song row keeps the footnote, a talk row does not", () => {
     const [privateSet] = buildDetailsRows([set([song(1, "One"), talk("Hello")], { hunterSatOut: true })], new Map());
     expect(privateSet.rows.map((row) => [row.satOut, row.facts])).toEqual([
