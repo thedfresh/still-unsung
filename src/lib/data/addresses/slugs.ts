@@ -4,7 +4,8 @@
  *
  * - A show's slug follows its date and time label: `1980-02-28-late`. An unknown date part reads
  *   `xx`: `1961-07-xx`. Nothing else goes in it.
- * - Every other record's slug follows its name.
+ * - Every other record's slug follows its name. Of the sources, only an album has a slug (item 208):
+ *   `isAlbumKind` in `@/lib/data/sources/album`.
  * - A slug that is taken gets a tie-breaker. A show adds, where the holder differs: its band
  *   (`1980-02-28-late-jerry-garcia-band`; never for Robert Hunter), then its city and region
  *   (`1978-05-04-ithaca-ny`), then its venue (`1979-05-09-wbru-fm-studio`). Anything still tied
@@ -19,7 +20,7 @@
  *   When a second work takes a title, the first is set again too. Hunter's work may take the bare
  *   title back from a sharer's old address. A shared title never takes a number: on a tie the save
  *   refuses, and the curator types the slug.
- * - A curator or an agent may type the slug of a work, person, place, band or source (item 175,
+ * - A curator or an agent may type the slug of a work, person, place, band or album (item 175,
  *   which amends HSA-299). `slugProblem` checks its form, the save checks that it is free, and a
  *   change keeps the old address. A show's slug is never typed.
  * - A person's key (data-model item 152) is made the same way, from the name, when an editor makes
@@ -75,7 +76,7 @@ export interface NameSlugFacts {
 
 export type SlugFacts = ShowSlugFacts | NameSlugFacts;
 
-/** The record types whose slug a curator or an agent may type (item 175). Never a show. */
+/** The record types whose slug a curator or an agent may type (item 175). Never a show. Of the sources, the save takes one for an album only. */
 export const TYPED_SLUG_KINDS = ["Work", "Person", "Place", "Band", "Source"] as const;
 
 /** True when the slug of a record of this type may be typed. */

@@ -64,6 +64,9 @@ const COUNT: Record<NewRecordKindName, () => Promise<number>> = {
   source: () => db.source.count(),
 };
 
+/** The slug of a record named "Invented <kind>". A new source has no kind yet, so it is not an album and gets none (item 208). */
+const slugOf = (kind: string) => (kind === "source" ? null : `invented-${kind}`);
+
 describe("a new record from its admin list page", () => {
   it("makes each kind with its slug and the default public mark, as one change line; Undo removes it", async () => {
     await songWorkKind();
@@ -72,7 +75,7 @@ describe("a new record from its admin list page", () => {
       const { recordId, changesetId } = await make(kind, `  Invented   ${kind} `);
       const record = await stored(kind, recordId);
       expect(record.entity).toEqual({ isPublic: NEW_RECORD_PANEL_FIELDS.publicMark, pageText: null });
-      expect(record.slug).toBe(`invented-${kind}`);
+      expect(record.slug).toBe(slugOf(kind));
       const lines = await recentChanges(1);
       expect(lines.map((line) => line.id)).toEqual([changesetId]);
       // The kind's list finds the new record by its name (HSA-472).
@@ -116,7 +119,7 @@ describe("a new record from its admin list page", () => {
     for (const kind of NEW_RECORD_KINDS) {
       const { recordId, changesetId } = await make(kind, `Invented ${kind}`);
       const { slug: formSlug, ...fromForm } = await stored(kind, recordId);
-      expect(formSlug).toBe(`invented-${kind}`);
+      expect(formSlug).toBe(slugOf(kind));
       // The key is free again for the agent's record. The slug is not: an undone record's address stays kept.
       expect((await undoAsAdmin(admin, changesetId)).status).toBe("undone");
       const preview = await previewChanges(agent.id, { evidence, edits: newListRecordEdits(kind, `Invented ${kind}`, workKindId) });
@@ -125,7 +128,7 @@ describe("a new record from its admin list page", () => {
       const made = await db.changesetItem.findFirstOrThrow({ where: { changesetId: applied.changesetId, action: "CREATE" }, orderBy: { id: "asc" }, select: { recordId: true } });
       const { slug, ...fromAgent } = await stored(kind, made.recordId);
       expect(fromAgent).toEqual(fromForm);
-      expect(slug).toBe(`invented-${kind}-2`);
+      expect(slug).toBe(formSlug === null ? null : `${formSlug}-2`);
     }
   });
 

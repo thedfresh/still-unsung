@@ -18,7 +18,7 @@ import { withoutOldBreaks } from "@/lib/data/changes/old-breaks";
 import { databaseWords } from "@/lib/data/rules/database-words";
 import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/data/rules/lyrics-rules";
 import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
-import { linkedCreatorRefusal, linkedSourceRefusal, zoteroKeyTakenRefusal } from "@/lib/data/rules/record-rules";
+import { linkedCreatorRefusal, linkedSourceRefusal, sourceSlugRefusal, zoteroKeyTakenRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
 import { fillShowDefaults } from "@/lib/data/rules/show-rules";
 import { HUNTER_DELETE_WORDS, HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
@@ -177,10 +177,10 @@ async function createRecord(tx: Tx, index: number, edit: ParsedEdit, values: Rec
   return { index, op: "create", type: edit.type, id, expectedRev: null, before: null, after };
 }
 
-async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>): Promise<AppliedItem> {
+async function updateRecord(tx: Tx, index: number, edit: ParsedEdit, values: Record<string, unknown>, undo: boolean): Promise<AppliedItem> {
   const id = edit.id as number;
   const before = await readRow(tx, edit.type, id);
-  const linked = linkedSourceRefusal(edit.type, before, values) ?? (await zoteroKeyTakenRefusal(tx, edit.type, id, values)) ?? (await linkedCreatorRefusal(tx, edit.type, [before, values]));
+  const linked = linkedSourceRefusal(edit.type, before, values) ?? (await zoteroKeyTakenRefusal(tx, edit.type, id, values)) ?? (await linkedCreatorRefusal(tx, edit.type, [before, values])) ?? (undo ? null : await sourceSlugRefusal(tx, edit.type, id, values));
   if (linked) throw new AppError("invalid_input", `Edit ${index}: ${linked}`);
   if (edit.type === "Person") checkHunterKey(index, before, values);
   const entityFlag = usesEntityPublicFlag(edit.type);
@@ -349,7 +349,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, st
       const talk = undo ? filled : await clearTalkParts(tx, edit, filled);
       const values = edit.op === "create" ? await fillRecordKey(tx, edit.type, talk) : talk;
       for (const follower of followers) await follower.note(tx, index, edit, values);
-      const item = edit.op === "create" ? await createRecord(tx, index, edit, values, same) : await updateRecord(tx, index, edit, values);
+      const item = edit.op === "create" ? await createRecord(tx, index, edit, values, same) : await updateRecord(tx, index, edit, values, undo);
       if (edit.ref !== undefined) refIds.set(edit.ref, item.id);
       items.push(item);
     } catch (err) {

@@ -2,6 +2,7 @@ import { addressOf } from "../../src/lib/data/addresses/paths.ts";
 import { showPlaceFacts, type PlaceStep } from "../../src/lib/data/addresses/show-place.ts";
 import { baseSlug, planTies, slugFor, type ShowSlugFacts, type ShowTie, type SlugFacts, type SlugKind } from "../../src/lib/data/addresses/slugs.ts";
 import { orderedShowIds } from "../../src/lib/data/order/show-order.ts";
+import { ALBUM_KIND } from "../../src/lib/data/sources/album.ts";
 import type { Ctx } from "./context.ts";
 
 // HSA-299: every record with a page gets a slug, by the save's rule.
@@ -106,7 +107,8 @@ async function nameless(ctx: Ctx): Promise<Array<{ kind: Exclude<SlugKind, "Show
   const select = { id: true, slug: true } as const;
   const places = await ctx.db.place.findMany({ select: { ...select, names: { orderBy: { position: "desc" }, take: 1, select: { name: true } } } });
   const works = await ctx.db.work.findMany({ select: { ...select, title: true } });
-  const sources = await ctx.db.source.findMany({ select: { ...select, title: true } });
+  // Of the sources, only an album has a page, so only an album gets a slug (item 208).
+  const sources = await ctx.db.source.findMany({ where: { sourceKind: { name: ALBUM_KIND } }, select: { ...select, title: true } });
   return [
     // The import gives a place's names the place's own flag, so the latest name is also the latest public one.
     { kind: "Place", rows: places.map((p) => ({ id: p.id, slug: p.slug, name: p.names[0]?.name ?? null })) },

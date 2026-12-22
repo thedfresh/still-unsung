@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { formatPreview } from "@/lib/changes/preview-format";
 import { reslugRecords, resolve } from "@/lib/data/addresses";
 import { applyAdminPreview, saveAdminChanges } from "@/lib/data/changes/admin-save";
+import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import type { CurrentUser, Role } from "@/lib/roles";
@@ -171,6 +172,52 @@ describe("a typed slug (item 175)", () => {
     ]);
     expect((await db.place.findUniqueOrThrow({ where: { id: place } })).slug).toBe("the-ballroom-springfield");
     expect(await resolve("/places/invented-hall-springfield", db)).toEqual({ type: "redirect", status: 301, to: "/places/the-ballroom-springfield" });
+  });
+});
+
+describe("the slug of a source (item 208)", () => {
+  const evidence = { ownKnowledge: true };
+  const kindId = async (name: string) => (await db.sourceKind.upsert({ where: { name }, create: { name }, update: {} })).id;
+  const makeSource = async (title: string, kind: string | null) => {
+    await save([{ op: "create", type: "Source", fields: { title, ...(kind === null ? {} : { sourceKindId: await kindId(kind) }) } }]);
+    return db.source.findFirstOrThrow({ where: { title } });
+  };
+  const read = (id: number) => db.source.findUniqueOrThrow({ where: { id } });
+
+  it("is made for an album only", async () => {
+    expect((await makeSource("Invented Album", "album")).slug).toBe("invented-album");
+    expect((await makeSource("Invented Book", "book")).slug).toBeNull();
+    expect((await makeSource("Invented Show Tape", "show recording")).slug).toBeNull();
+    expect((await makeSource("Invented Page", null)).slug).toBeNull();
+  });
+
+  it("is not made by a new title, and is made when the source becomes an album", async () => {
+    const { id } = await makeSource("Invented Book", "book");
+    await save([{ op: "update", type: "Source", id, rev: 1, fields: { title: "Invented Record" } }]);
+    expect((await read(id)).slug).toBeNull();
+    await save([{ op: "update", type: "Source", id, rev: 2, fields: { sourceKindId: await kindId("album") } }]);
+    expect((await read(id)).slug).toBe("invented-record");
+  });
+
+  it("is typed for an album, and refused for any other source, by the admin and by an agent", async () => {
+    const album = await makeSource("Invented Album", "album");
+    const book = await makeSource("Invented Book", "book");
+    await save([{ op: "update", type: "Source", id: album.id, rev: 1, fields: { slug: "the-album" } }]);
+    expect((await read(album.id)).slug).toBe("the-album");
+    const edits = [{ op: "update", type: "Source", id: book.id, rev: 1, fields: { slug: "the-book" } }];
+    const refusal = { code: "invalid_input", message: expect.stringContaining("Only an album has a slug") };
+    await expect(saveAdminChanges({ edits, evidence }, asAdmin)).rejects.toMatchObject(refusal);
+    await expect(previewChanges(agent.id, { edits, evidence })).rejects.toMatchObject(refusal);
+    expect((await read(book.id)).slug).toBeNull();
+  });
+
+  it("stays when a source stored before the rule is edited, and an undo still works", async () => {
+    const { id } = await makeSource("Invented Book", "book");
+    await db.source.update({ where: { id }, data: { slug: "invented-book" } });
+    const change = await save([{ op: "update", type: "Source", id, rev: 1, fields: { title: "Invented Second Book" } }]);
+    expect((await read(id)).slug).toBe("invented-book");
+    expect((await undoAsAdmin(admin, change)).status).toBe("undone");
+    expect(await read(id)).toMatchObject({ title: "Invented Book", slug: "invented-book" });
   });
 });
 

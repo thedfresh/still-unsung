@@ -10,6 +10,7 @@ import { datePartsOf, endDatePartsOf, endFollowsStart } from "../../order/date-r
 // The date validity check the editors' date boxes use; a relative path, for the same reason.
 // eslint-disable-next-line no-restricted-imports
 import { dateSpanProblem, orderOnDateProblem } from "../../dates/validity.ts";
+import { isAlbumKind } from "../sources/album.ts";
 import type { CitationAspect } from "@/generated/prisma/client";
 import type { DateRangeParts } from "@/lib/people/appearances";
 import { idsIn, listWords, whereIn, type Check, type RuleDb, type Scope, type Violation } from "./types.ts";
@@ -175,6 +176,18 @@ export const dateValidity: Check = async (db, scope) => {
 
 /** The fields of a linked source that Zotero gives (items 108, 205). The site owns the title. Its creators are not written by the save. */
 const ZOTERO_FIELDS = ["dateYear", "dateMonth", "dateDay", "dateEndYear", "dateEndMonth", "dateEndDay", "dateAsWritten", "dateCertainty"];
+
+/**
+ * Item 208: only an album has a page, so a slug is typed for an album only. The kind is the one the
+ * update sends, else the stored one. Null when the update types no slug.
+ * An undo is not checked: it may put back a slug that a source had before this rule.
+ */
+export async function sourceSlugRefusal(tx: RuleDb, type: string, id: number, values: Record<string, unknown>): Promise<string | null> {
+  if (type !== "Source" || typeof values.slug !== "string") return null;
+  const kindId = "sourceKindId" in values ? values.sourceKindId : (await tx.source.findUnique({ where: { id }, select: { sourceKindId: true } }))?.sourceKindId;
+  const kind = typeof kindId === "number" ? await tx.sourceKind.findUnique({ where: { id: kindId }, select: { name: true } }) : null;
+  return isAlbumKind(kind?.name) ? null : "Only an album has a slug: no other source has a page. Leave the slug out.";
+}
 
 /**
  * Rule 22 (items 108, 205): a source linked to Zotero keeps its date as Zotero gave it. Its title is

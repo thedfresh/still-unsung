@@ -18,7 +18,7 @@ function data(linked: boolean): SourceEditData {
     publicHref: null,
     linked,
     zoteroKey: linked ? "ZK1" : "",
-    kindChoices: [],
+    kindChoices: [{ id: 1, label: "album" }, { id: 2, label: "book" }],
     newWorkKindId: 1,
     citedBy: [],
     card: {
@@ -157,6 +157,19 @@ describe("a source's list card", () => {
   });
 });
 
+describe("the address of a source (item 208)", () => {
+  it("shows for an album only", () => {
+    show(false);
+    const address = () => screen.queryByRole("textbox", { name: /^Address \(slug\)/ });
+    const kind = screen.getByRole("combobox", { name: "Kind" });
+    expect(address()).toBeNull();
+    fireEvent.change(kind, { target: { value: "2" } });
+    expect(address()).toBeNull();
+    fireEvent.change(kind, { target: { value: "1" } });
+    expect(address()).not.toBeNull();
+  });
+});
+
 describe("the source's panel", () => {
   it("holds the facts, creators, contents, rights, then the private text as the largest card, page text, notes and sources", () => {
     show(false);
@@ -168,7 +181,7 @@ describe("the source's panel", () => {
 
   it("keeps every field of the old editor", () => {
     show(false);
-    for (const name of ["Title", /^Key/, /^Address \(slug\)/, /^Year/, "License code", "License URL", "Rights holder", "Credit line", "Source URL", /^Stored text/, /^Page text/]) {
+    for (const name of ["Title", /^Key/, /^Year/, "License code", "License URL", "Rights holder", "Credit line", "Source URL", /^Stored text/, /^Page text/]) {
       expect(screen.getByRole("textbox", { name })).toBeTruthy();
     }
     expect(screen.getByRole("combobox", { name: "Kind" })).toBeTruthy();

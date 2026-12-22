@@ -524,10 +524,12 @@ describe("legacy import: works, people and places", () => {
       prisma.work.count({ where: { slug: null } }),
       prisma.person.count({ where: { slug: null } }),
       prisma.band.count({ where: { slug: null } }),
-      prisma.source.count({ where: { slug: null } }),
+      prisma.source.count({ where: { slug: null, sourceKind: { name: "album" } } }),
       prisma.place.count({ where: { slug: null } }),
     ]);
     expect(counts).toEqual([0, 0, 0, 0, 0, 0]);
+    // Of the sources, only an album has a page and a slug (item 208).
+    expect(await prisma.source.count({ where: { slug: { not: null }, OR: [{ sourceKindId: null }, { sourceKind: { name: { not: "album" } } }] } })).toBe(0);
     expect((await prisma.place.findFirstOrThrow({ where: { names: { some: { name: "Testville" } } } })).slug).toBe("testville");
     // A fixed person the import makes itself gets the slug of the name.
     expect((await prisma.person.findFirstOrThrow({ where: { name: "Robert Hunter" } })).slug).toBe("robert-hunter");

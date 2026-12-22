@@ -245,7 +245,7 @@ export function parseEdits(input: unknown, path: "MCP" | "ADMIN" = "MCP"): Parse
       if (form) return void (problems[`${prefix}.fields.zoteroKey`] = [form]);
     }
     // Rule 8: a slug follows its rule. Only an update of a work, person, place, band or source may
-    // type one (item 175); a show's slug and a new record's slug are never typed.
+    // type one (item 175), and the save takes a source's for an album only (`sourceSlugRefusal`); a show's slug and a new record's slug are never typed.
     if (followsSlugRule(type) && Object.hasOwn(sent, "slug")) {
       if (op === "update" && slugMayBeTyped(type)) {
         const slug = sent.slug;

@@ -1,6 +1,7 @@
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { sharedTitleSlugWords } from "@/lib/data/labels/work-title";
 import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
+import { isAlbumKind } from "@/lib/data/sources/album";
 import { visibleWhere } from "@/lib/data/visibility/where";
 import { AppError } from "@/lib/errors";
 import { isHunterKey } from "@/lib/people/hunter";
@@ -88,8 +89,9 @@ export async function currentOf(tx: Tx, kind: SlugKind, id: number): Promise<Cur
       return { slug: work.slug, facts: { kind, name: work.title, suffix }, sharesTitle: shared };
     }
     case "Source": {
-      const source = await tx.source.findUnique({ where, select: { slug: true, title: true } });
-      return name(source && { slug: source.slug, name: source.title }, kind);
+      // Only an album has a page (item 208): any other source gives no name, so it gets no slug.
+      const source = await tx.source.findUnique({ where, select: { slug: true, title: true, sourceKind: { select: { name: true } } } });
+      return source ? { slug: source.slug, facts: { kind, name: isAlbumKind(source.sourceKind?.name) ? source.title : null } } : null;
     }
     case "Person":
       return name(await tx.person.findUnique({ where, select: { slug: true, name: true } }), kind);

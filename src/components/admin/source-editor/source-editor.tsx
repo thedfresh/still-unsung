@@ -18,6 +18,7 @@ import type { ContentRow, CreatorRow, SourceDraft, SourceEditData, SourceFields 
 import { addContent, moveContent } from "@/lib/sources/content-order";
 import { buildSourceEdits, contentNames, creatorNames } from "@/lib/sources/source-edits";
 import { isNewRecord, newNamed, newOf } from "@/lib/records/new-records";
+import { isAlbumKind } from "@/lib/data/sources/album";
 import { SOURCE_TEXT_MAX } from "@/lib/validation/source-text";
 
 interface Props {
@@ -29,12 +30,14 @@ interface Props {
 function Basics({ draft, update, data }: Props) {
   const set = (patch: Partial<SourceFields>) => update((d) => ({ ...d, fields: { ...d.fields, ...patch } }));
   const { fields } = draft;
+  // Only an album has a page, so only an album has an address (item 208).
+  const album = isAlbumKind(data.kindChoices.find((kind) => String(kind.id) === fields.sourceKindId)?.label);
   return (
     <Section id="fields" title="The source" half>
       <div className={useFieldBox()}>
         <SelectField label="Kind" value={fields.sourceKindId} onChange={(sourceKindId) => set({ sourceKindId })} options={[["", "No kind"], ...choiceOptions(data.kindChoices)]} />
         <TextField label="Key" value={fields.key} onChange={(key) => set({ key })} hint="A short key such as gallagher-list. Search finds a source by it." />
-        <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} />
+        {album ? <SlugField value={fields.slug ?? ""} onChange={(slug) => set({ slug })} /> : null}
         <TextField label="Title" value={fields.title} onChange={(title) => set({ title })} />
         {data.linked ? (
           <p>
