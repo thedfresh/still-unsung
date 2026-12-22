@@ -99,7 +99,7 @@ const onlyEvidence = (row: Row): Row => Object.fromEntries(Object.entries(row).f
  * The columns this change changed in a record, `now` being the record as stored. A created record
  * counts all its columns. A column the stored row does not have is not here, so a column added later
  * never blocks an undo. A source's slug is not here when the change left one and it is gone now: the
- * migration `clear_source_slugs` cleared it (item 208), so it never blocks an undo or comes back.
+ * migration `clear_source_slugs` cleared it (item 208), so it does not block the undo, and the undo does not write it back.
  */
 function changedColumns(group: Group, now: Row | null): string[] {
   const before = group.first.before as Row | null;
