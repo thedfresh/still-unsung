@@ -145,14 +145,6 @@ export interface PublicRecording {
 /** The date parts of a show, as the wording module reads them, with the certainty narrowed. */
 export type PublicDateParts = Omit<DateParts, "dateCertainty"> & { dateCertainty: PublicCertainty };
 
-/** The event the show was part of (item 147): a name and a kind on the show, with no page of its own. */
-export interface PublicShowEvent {
-  /** The event name with the show's year: "Furthur Festival 1997" (`eventLabel`). */
-  label: string;
-  /** The event kind ("festival"), or null when none is set. */
-  kind: string | null;
-}
-
 /**
  * What kind of evidence one citation is, and nothing more: never its excerpt, its note, its
  * place or the contributor's name. The sources line is worked out from these.
@@ -225,7 +217,7 @@ export interface PublicShow {
   hunterAbsent: boolean;
   bill: PublicBillLine[];
   /** Null when the show has no event name. */
-  event: PublicShowEvent | null;
+  event: string | null;
   /** Who played: the band's members on the date, with the show's own guests and absences. */
   lineup: PublicLineupLine[];
   notes: PublicNote[];

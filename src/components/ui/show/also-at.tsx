@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { IndexedShow } from "@/lib/data/order";
 import type { SameEvent } from "@/lib/data/shows/same-event";
-import { eventLabel } from "@/lib/data/labels";
 import { publicHref } from "@/lib/record-links";
 import { dateWords, timeText } from "@/lib/data/wording";
 import { LINK } from "@/components/ui/styles";
@@ -34,14 +33,14 @@ export function hasOtherEventShows(event: SameEvent | null): event is SameEvent 
 }
 
 /**
- * The other shows of the show's event (item 147): "Also at Furthur Festival 1997", then the same
+ * The other shows of the show's event (item 147): "Also at Furthur Festival", then the same
  * name in other years, each list under its own small heading. Nothing when the show has no event
  * or the event has no other show. The page's "More shows" section holds it (HSA-567).
  */
-export function AlsoAt({ event, year }: { event: SameEvent | null; year: number | null }) {
+export function AlsoAt({ event }: { event: SameEvent | null }) {
   if (!hasOtherEventShows(event)) return null;
   const lists: [string, IndexedShow[]][] = [
-    [`Also at ${eventLabel({ eventName: event.name, dateYear: year })}`, event.sameYear],
+    [`Also at ${event.name}`, event.sameYear],
     [`${event.name} in other years`, event.otherYears],
   ];
   return (

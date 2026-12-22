@@ -120,11 +120,11 @@ export function SourcesBox({ lines }: { lines: SourcesBoxLine[] }) {
 }
 
 /** The other shows of the show's event, for the Verbose and Sources views (HSA-568). Nothing when there are none. */
-export function EventShows({ event, year }: { event: SameEvent | null; year: number | null }) {
+export function EventShows({ event }: { event: SameEvent | null }) {
   if (!hasOtherEventShows(event)) return null;
   return (
     <ShowPart id="more-shows" title={SHOW_SECTION_TITLES.moreShows} card={false}>
-      <AlsoAt event={event} year={year} />
+      <AlsoAt event={event} />
     </ShowPart>
   );
 }
