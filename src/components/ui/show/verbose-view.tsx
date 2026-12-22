@@ -107,7 +107,7 @@ function TalkWhat({ row }: { row: DetailsRow }) {
 
 /** What a song row holds: its title (a link when the song has a page), with what follows it. */
 function SongWhat({ row }: { row: DetailsRow }) {
-  const title = <SongTitle title={row.title} href={row.href} singers={row.singers} fragment={row.fragment} satOut={row.satOut} />;
+  const title = <SongTitle title={row.title} doubt={row.doubt} href={row.href} singers={row.singers} fragment={row.fragment} satOut={row.satOut} />;
   return (
     <div className="text-base">
       {row.fragment ? (

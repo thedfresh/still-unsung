@@ -41,6 +41,8 @@ import type { ItemSingers } from "@/lib/shows/singers";
 export interface LineTitle {
   id: number;
   title: string;
+  /** The doubt that it is this song, for the "?" mark; left out when it is certain. */
+  doubt?: string;
   /** The song page of the work, when the work is public and has a slug. */
   href: string | null;
   singers: ItemSingers;

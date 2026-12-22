@@ -12,9 +12,9 @@ describe("hasSetlist", () => {
 
 describe("buildShowSetlist", () => {
 
-  it("marks certainty in the title, never only in a footnote", () => {
+  it('keeps a doubt beside the title for the "?" mark, never only in a footnote', () => {
     const line = buildShowSetlist([set([song(1, "Maybe", { workCertainty: "PROBABLE" }), song(2, "Unsure", { workCertainty: "POSSIBLE" })])]).sets[0].line;
-    expect(line.map((entry) => entry.titles[0].title)).toEqual(["Maybe", "Unsure (possible)"]);
+    expect(line.map((entry) => [entry.titles[0].title, entry.titles[0].doubt])).toEqual([["Maybe", undefined], ["Unsure", "possible"]]);
   });
 
   it("numbers the song's own public notes with the line's notes; cuts, gaps and singers stay in the Verbose view (HSA-491)", () => {

@@ -1,16 +1,9 @@
-import Link from "next/link";
-import { TITLE_LINK } from "@/components/ui/styles";
 import { FRAGMENT_OF, HUNTER_SAT_OUT_LEAD, OTHER_SINGER_LINE, STOPPED_WORD, UNNAMED_SINGER_LEAD } from "@/lib/data/wording";
 import type { NoteSong, PerformanceNotes } from "@/lib/shows/performance-notes";
+import { SongLink } from "./song-title";
 
 function SongName({ song }: { song: NoteSong }) {
-  const title = song.href ? (
-    <Link href={song.href} className={TITLE_LINK}>
-      {song.title}
-    </Link>
-  ) : (
-    song.title
-  );
+  const title = <SongLink song={song} />;
   if (song.aborted) {
     return (
       <>

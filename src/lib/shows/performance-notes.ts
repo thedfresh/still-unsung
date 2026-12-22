@@ -22,12 +22,14 @@
 import type { PublicCertainty, PublicLineupLine, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { publicHref } from "@/lib/record-links";
-import { setAbsenceSaid, titleOf } from "@/lib/shows/setlist";
+import { setAbsenceSaid, markedTitleOf } from "@/lib/shows/setlist";
 import { singersOfItem } from "@/lib/shows/singers";
 
 export interface NoteSong {
   id: number;
   title: string;
+  /** The doubt that it is this song, for the "?" mark; left out when it is certain. */
+  doubt?: string;
   href: string | null;
   /** A fragment or tease: it reads "fragment of X". */
   fragment: boolean;
@@ -78,7 +80,7 @@ export function keyOf(person: Person): string | null {
 }
 
 function songOf(segment: PublicSegment): NoteSong {
-  return { id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), fragment: segment.counting === "fragment", aborted: segment.counting === "aborted" };
+  return { id: segment.id, ...markedTitleOf(segment), href: publicHref("Work", segment.workSlug), fragment: segment.counting === "fragment", aborted: segment.counting === "aborted" };
 }
 
 class Notes {

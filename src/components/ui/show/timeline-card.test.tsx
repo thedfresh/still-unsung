@@ -79,6 +79,17 @@ describe("TimelineCard header", () => {
     expect(draw(doubtful).querySelector("h3 [data-uncertain]")).not.toBeNull();
     cleanup();
     expect(draw(card([])).querySelector("h3 [data-uncertain]")).toBeNull();
+    cleanup();
+    // The mark is about the date, so it comes before the headphones.
+    const marks = draw(card([], { date: doubtful.date, hasRecording: true })).querySelectorAll("h3 [data-uncertain], h3 [data-has-recording]");
+    expect([...marks].map((mark) => mark.hasAttribute("data-uncertain"))).toEqual([true, false]);
+  });
+
+  it('puts the "?" mark after a doubtful song, and no words', () => {
+    const line = draw(card([set([song(1, "Unsure", { workCertainty: "POSSIBLE" }), song(2, "Sure")])])).querySelector("[data-set-line]")!;
+    expect(line.querySelectorAll("[data-uncertain]")).toHaveLength(1);
+    expect(line.textContent).toContain("Unsure?Possible, Sure");
+    expect(line.textContent).not.toContain("(possible)");
   });
 
   it("has the headphones mark, named for a screen reader, only when the show has a public recording", () => {
