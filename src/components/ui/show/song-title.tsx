@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { TITLE_LINK, titleLinkIn } from "@/components/ui/styles";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { FROM_MEMORY_WORDS, PARTIAL_MARK, PARTIAL_WORDS, sungByText } from "@/lib/data/wording";
 import type { ItemSingers } from "@/lib/shows/singers";
 
 /** What a song title shows: its words, its page, who sang it and the greys of its line. */
 export interface SongTitleFacts {
   title: string;
+  /** The doubt that it is this song, for the "?" mark; left out when it is certain. */
+  doubt?: string;
   href: string | null;
   singers?: ItemSingers;
   fragment?: boolean;
@@ -24,16 +27,17 @@ function colourOf({ singers, fragment = false, satOut = false }: SongTitleFacts)
 }
 
 /**
- * What a screen reader hears after a title for what its style says (another singer, known from
+ * The "?" mark of a doubtful song (`doubt`), then what a screen reader hears after a title for what its style says (another singer, known from
  * memory, partial), with the † mark, and the marks the CSS reads. A title with none has no words.
  */
-function styleOf({ singers, fromMemory, partial }: SongTitleFacts): { words: ReactNode; marked: { "data-sung-by-other"?: true; "data-from-memory"?: true } } {
+function styleOf({ doubt, singers, fromMemory, partial }: SongTitleFacts): { words: ReactNode; marked: { "data-sung-by-other"?: true; "data-from-memory"?: true } } {
   const byOther = singers?.byOther === true;
-  if (!byOther && !fromMemory && !partial) return { words: null, marked: {} };
+  if (!byOther && !fromMemory && !partial) return { words: doubt ? <UncertainMark doubt={doubt} /> : null, marked: {} };
   const said = [byOther && sungByText(singers.people.map((person) => person.name)), fromMemory && FROM_MEMORY_WORDS, partial && PARTIAL_WORDS].filter(Boolean);
   return {
     words: (
       <>
+        {doubt && <UncertainMark doubt={doubt} />}
         {partial && <span aria-hidden="true">{PARTIAL_MARK}</span>}
         <span className="sr-only"> ({said.join("; ")})</span>
       </>
@@ -101,5 +105,22 @@ export function cardSongTitle(facts: SongTitleFacts, key: string): ReactNode {
       {facts.title}
       {words}
     </a>
+  );
+}
+
+/** A song named in a line of text (On stage, Firsts and lasts): the link to its page, or plain words, with its "?" mark. */
+export function SongLink({ song }: { song: Pick<SongTitleFacts, "title" | "href" | "doubt"> }) {
+  const words = (
+    <>
+      {song.title}
+      <UncertainMark doubt={song.doubt} />
+    </>
+  );
+  return song.href ? (
+    <Link href={song.href} className={TITLE_LINK}>
+      {words}
+    </Link>
+  ) : (
+    words
   );
 }

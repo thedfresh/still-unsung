@@ -69,14 +69,14 @@ async function edit(showId: number, patch: Parameters<typeof setTapeWant>[1]): P
 const stored = (showId: number) => db.showTapeWant.findUnique({ where: { showId }, select: { choice: true, reason: true, note: true } });
 
 describe("the show editor's read of the tapes entry", () => {
-  it("gives what the rule reads of the stored show: a setlist and no recording, a recording, and neither", async () => {
+  it("gives what the rule reads of the stored show: songs and no recording, a recording, and neither", async () => {
     const wanted = await showWith("1972-04-05", 1972);
     const taped = await showWith("1972-05-05", 1972);
     await row("recordings", ["id", "showId"], [await entity("RECORDING"), taped]);
     const bare = await showWith("undated-show", null, false);
-    expect((await load(wanted)).tapeWantFacts).toEqual({ hasSetlist: true, hasRecording: false, hasYear: true });
-    expect((await load(taped)).tapeWantFacts).toEqual({ hasSetlist: true, hasRecording: true, hasYear: true });
-    expect((await load(bare)).tapeWantFacts).toEqual({ hasSetlist: false, hasRecording: false, hasYear: false });
+    expect((await load(wanted)).tapeWantFacts).toEqual({ hasSongs: true, hasRecording: false, hasYear: true });
+    expect((await load(taped)).tapeWantFacts).toEqual({ hasSongs: true, hasRecording: true, hasYear: true });
+    expect((await load(bare)).tapeWantFacts).toEqual({ hasSongs: false, hasRecording: false, hasYear: false });
     expect((await load(wanted)).tapeWant).toBeNull();
   });
 });

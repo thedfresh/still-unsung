@@ -13,6 +13,8 @@ export type SongFacts = { gap: number | null; mark: PlayMark; bustout: boolean; 
 export interface StatSong {
   id: number;
   title: string;
+  /** The doubt that it is this song, for the "?" mark; left out when it is certain. */
+  doubt?: string;
   href: string | null;
   /** The counts of this play, in the counting module's order: the place among the plays, then a return. Never empty. */
   counts: PlayCount[];
@@ -28,7 +30,7 @@ export function buildShowStats(sets: readonly SetlistSet[], facts: ReadonlyMap<n
     .flatMap((set) => set.line.flatMap((entry) => entry.titles))
     .flatMap((item) => {
       const counts = facts.get(item.id)?.counts ?? [];
-      return counts.length > 0 ? [{ id: item.id, title: item.title, href: item.href, counts }] : [];
+      return counts.length > 0 ? [{ id: item.id, title: item.title, ...(item.doubt && { doubt: item.doubt }), href: item.href, counts }] : [];
     });
 }
 

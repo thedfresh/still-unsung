@@ -1,11 +1,10 @@
-import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { TITLE_LINK } from "@/components/ui/styles";
 import type { PublicNote } from "@/lib/data/public/show-types";
 import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, statCountAside, statKindLabel } from "@/lib/data/wording";
-import { groupShowStats, hasShowStats, type ShowStatLines, type StatSong } from "@/lib/shows/show-stats";
+import { groupShowStats, hasShowStats, type ShowStatLines } from "@/lib/shows/show-stats";
 import { ShowPart } from "./show-sections";
+import { SongLink } from "./song-title";
 
 /**
  * Show notes (Verbose view): the show's own notes but its journal entries (`Journal`), under one plain heading. The Complete view shows
@@ -34,16 +33,6 @@ export function NoteTexts({ notes }: { notes: PublicNote[] }) {
         <PublicText key={note.id} source={note.body} />
       ))}
     </>
-  );
-}
-
-function SongLink({ song }: { song: StatSong }) {
-  return song.href ? (
-    <Link href={song.href} className={TITLE_LINK}>
-      {song.title}
-    </Link>
-  ) : (
-    <>{song.title}</>
   );
 }
 

@@ -23,7 +23,7 @@ import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
 import { buildReadingPiece, type ReadingPiece } from "@/lib/shows/reading-piece";
-import { asideOf, lineupText, setAbsenceSaid, songNotes, titleOf } from "@/lib/shows/setlist";
+import { asideOf, lineupText, setAbsenceSaid, songNotes, markedTitleOf } from "@/lib/shows/setlist";
 import { NO_SINGERS, singersOfItem, type ItemSingers } from "@/lib/shows/singers";
 
 export type { DetailLine } from "@/lib/shows/details-lines";
@@ -39,6 +39,8 @@ export interface DetailsRow {
   number: number | null;
   continued: boolean;
   title: string;
+  /** The doubt that it is this song, for the "?" mark; left out when it is certain. */
+  doubt?: string;
   /** The song page of the work, when the work is public and has a slug (HSA-252). */
   href: string | null;
   /** Short words after the title, such as "to the tune of …". */
@@ -115,7 +117,7 @@ function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | n
     id: segment.id,
     number: n && !n.continued ? n.number : null,
     continued: n?.continued ?? false,
-    title: titleOf(segment),
+    ...markedTitleOf(segment),
     href: publicHref("Work", segment.workSlug),
     aside: asideOf(segment),
     gap: null as string | null,

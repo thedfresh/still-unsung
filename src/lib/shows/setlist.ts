@@ -11,7 +11,7 @@
  *   notes (`performance-notes.ts`). A cut at a song's start or end is a "tape cut" mark on the
  *   line (`setLine`); which song the cut fell in, gaps and the singers' footnotes (`songNotes`)
  *   stay in the Verbose view, on its row.
- * - Certainty of the work other than "confirmed" shows in words in the title.
+ * - A doubt that it is this work is the "?" mark after the title (`markedTitleOf`).
  * - The Show view has no song numbers (HSA-325); the Details view keeps them (`details.ts`).
  * - Talk and interview segments are not songs: they are not in the line, and the Stage talk
  *   section names each by the songs beside it and shows the words as heard when they are
@@ -65,12 +65,23 @@ export interface ShowSetlist {
   talk: StageTalkEntry[];
 }
 
-/** The title of a song item. A work that is not public never shows its title. */
+/**
+ * The title of a song item, and the doubt that it is this song, apart: a drawn title has the "?"
+ * mark (`UncertainMark`). A work that is not public never shows its title.
+ */
+export function markedTitleOf(segment: PublicSegment): { title: string; doubt?: string } {
+  if (segment.workIsHidden) return { title: "Title not public" };
+  if (segment.workTitle !== null) {
+    const doubt = publicCertaintyWords(segment.workCertainty);
+    return doubt ? { title: segment.workTitle, doubt } : { title: segment.workTitle };
+  }
+  return { title: segment.delivery === "RECORDING_PLAYED" ? "Recording played" : "Unknown song" };
+}
+
+/** The title inside a sentence, with its doubt in words: "Before Alpha (possible)". */
 export function titleOf(segment: PublicSegment): string {
-  if (segment.workIsHidden) return "Title not public";
-  if (segment.workTitle !== null) return `${segment.workTitle}${publicCertaintyNote(segment.workCertainty)}`;
-  if (segment.delivery === "RECORDING_PLAYED") return "Recording played";
-  return "Unknown song";
+  const { title, doubt } = markedTitleOf(segment);
+  return doubt ? `${title} (${doubt})` : title;
 }
 
 /** "to the tune of …" after a title, when the song is sung to another song's tune. */
@@ -288,7 +299,7 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
 function lineTitle(segment: PublicSegment, setSatOut: boolean): PlainTitle {
   return {
     id: segment.id,
-    title: titleOf(segment),
+    ...markedTitleOf(segment),
     href: publicHref("Work", segment.workSlug),
     singers: singersOfItem(segment),
     satOut: setSatOut || segment.hunterSatOut,

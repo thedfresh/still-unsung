@@ -12,13 +12,17 @@ import { LINK, SMALL_LINK } from "@/components/ui/styles";
 import { VenueLine } from "@/components/ui/list/venue-line";
 
 /** A record's name as a link to its page, or plain text when it has none. */
-function Named({ name, href }: { name: string; href: string | null }) {
+function Named({ name, href, doubt }: { name: string; href: string | null; doubt?: string }) {
   return href ? (
     <Link href={href} className={SMALL_LINK}>
       {name}
+      <UncertainMark doubt={doubt} />
     </Link>
   ) : (
-    <>{name}</>
+    <>
+      {name}
+      <UncertainMark doubt={doubt} />
+    </>
   );
 }
 
@@ -29,7 +33,7 @@ function SetLine({ set, label }: { set: CompactSet; label: string | null }) {
       {label && <span className="font-semibold text-ink">{label}: </span>}
       {set.songs.map((song, i) => (
         <Fragment key={song.id}>
-          <Named name={song.title} href={song.href} />
+          <Named name={song.title} href={song.href} doubt={song.doubt} />
           {song.joinsNext ? (
             <span className="px-1 text-body">
               <span aria-hidden="true">›</span>

@@ -17,7 +17,7 @@
  */
 import type { PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { titleOf } from "@/lib/shows/setlist";
+import { markedTitleOf } from "@/lib/shows/setlist";
 import { fragmentEntry, numberSongs, type FragmentEntry, type SongNumber } from "./numbers";
 import { runs } from "./runs";
 
@@ -25,6 +25,8 @@ export interface CompactSong {
   /** The song's first segment in its run. */
   id: number;
   title: string;
+  /** The doubt that it is this song, for the "?" mark; left out when it is certain. */
+  doubt?: string;
   /** The song page, when the work is public and has a slug. */
   href: string | null;
   /** It runs into the next song of the line. */
@@ -51,7 +53,7 @@ function songsOfRun(run: readonly PublicSegment[], numbers: Map<number, SongNumb
   for (const segment of run) {
     const number = numbers.get(segment.id)?.number;
     if (number === null || number === undefined) continue;
-    if (!bySong.has(number)) bySong.set(number, { id: segment.id, title: titleOf(segment), href: publicHref("Work", segment.workSlug), joinsNext: true });
+    if (!bySong.has(number)) bySong.set(number, { id: segment.id, ...markedTitleOf(segment), href: publicHref("Work", segment.workSlug), joinsNext: true });
   }
   const songs = [...bySong.values()];
   const last = songs.at(-1);

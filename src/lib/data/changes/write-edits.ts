@@ -20,7 +20,7 @@ import { passageInUseRefusal, variantInUseRefusal, variantMoves } from "@/lib/da
 import { evidenceRefusal, findAttached } from "@/lib/data/changes/attached";
 import { linkedCreatorRefusal, linkedSourceRefusal, zoteroKeyTakenRefusal } from "@/lib/data/rules/record-rules";
 import { saveScope } from "@/lib/data/rules/save-scope";
-import { fillPlaceName } from "@/lib/data/rules/show-rules";
+import { fillShowDefaults } from "@/lib/data/rules/show-rules";
 import { HUNTER_DELETE_WORDS, HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
 import { repointDetailRows } from "@/lib/data/compound/detail-rows";
 import { checkMerge } from "@/lib/data/compound/merge";
@@ -344,7 +344,7 @@ export async function writeEdits(tx: Tx, edits: ParsedEdit[], { undo = false, st
       }
       const resolved = resolveRefs(edit.type, edit.fields, refIds);
       const placed = edit.placement ? await placeSegment(tx, index, edit.placement, resolved, refIds) : resolved;
-      const filled = await fillPlaceName(tx, edit.type, edit.op === "update" ? edit.id : undefined, placed);
+      const filled = await fillShowDefaults(tx, edit.type, edit.op === "update" ? edit.id : undefined, placed, undo);
       // A talk segment keeps no extent or portion note; an undo restores exactly.
       const talk = undo ? filled : await clearTalkParts(tx, edit, filled);
       const values = edit.op === "create" ? await fillRecordKey(tx, edit.type, talk) : talk;

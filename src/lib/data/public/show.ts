@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { publicCertaintyWords, publicDateMark, showStatusWords, timeParts } from "@/lib/data/wording";
+import { publicCertaintyWords, publicDateMark, showStatusWords, timeParts, tookPlace } from "@/lib/data/wording";
 import { eventLabel, neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
 import { placeChain } from "@/lib/data/labels/place-chain";
@@ -145,6 +145,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     billedAs: show.billedAs,
     band: isShown(show.band) ? { name: show.band.name, slug: show.band.slug, isHunterBand: show.band.isHunterBand } : null,
     statusWords: statusWordsOf(show),
+    tookPlace: tookPlace(show.status),
     statusCertainty: show.statusCertainty,
     showType: show.showType.name,
     hunterCertainty: show.hunterParticipationCertainty,

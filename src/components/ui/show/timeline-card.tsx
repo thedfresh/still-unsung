@@ -9,8 +9,8 @@ import { RecordingMark } from "./recording-mark";
 
 /**
  * The header strip, a slim show page header (HSA-585): the band's tint with its bar on top; the
- * date in the serif as the link to the show, with the show's label, the headphones mark and
- * the "?" mark; the place; and at the right the band in its dark colour, with an unusual show
+ * date in the serif as the link to the show, with the show's label, the "?" mark and
+ * the headphones mark; the place; and at the right the band in its dark colour, with an unusual show
  * type or a status after it in plain words. The strip's class styles all of it (`card-head`): no
  * part carries a class of its own (HSA-600).
  */
@@ -35,8 +35,9 @@ function cardHeader(card: PublicTimelineCard) {
           ) : (
             date
           )}
-          {card.hasRecording && <RecordingMark />}
+          {/* The "?" is about the date: it comes before the headphones, or it reads as a doubt about the recording. */}
           {dateDoubtWords ? <UncertainMark doubt={dateDoubtWords} /> : null}
+          {card.hasRecording && <RecordingMark />}
         </h3>
         {/* Quiet links, as in the show page header: gold text is under 4.5:1 on a band's tint. */}
         {card.placeLine.length > 0 && <p>{cardPlaceLine(card.placeLine, card.placeCertainty)}</p>}
@@ -59,7 +60,7 @@ function cardHeader(card: PublicTimelineCard) {
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
  */
 function cardSetlist(card: PublicTimelineCard) {
-  if (!card.listed) return card.statusWords ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
+  if (!card.listed) return !card.tookPlace ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
     <>

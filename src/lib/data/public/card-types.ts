@@ -24,8 +24,10 @@ export interface PublicShowCard {
   billedAs: string | null;
   /** The show's band, when it is public; its group picks the card's colours. */
   band: PublicShow["band"];
-  /** "Canceled", "Spurious"; null for a show that took place. */
+  /** "Canceled", "Spurious"; "Took place" for a show in doubt; null for a show that took place with no doubt about it. */
   statusWords: string | null;
+  /** False for a show that did not take place (canceled, spurious), however sure that is. A doubtful show that took place stays true. */
+  tookPlace: boolean;
   /** The doubt of the status in words ("possible"), for a "?" mark; null when sure. */
   statusDoubt: string | null;
   /** The show type when it is not a public performance (`showTypeNote`): "Studio Session", "Interview". */
@@ -56,7 +58,7 @@ export interface PublicShowCard {
  */
 export type PublicTimelineCard = Pick<
   PublicShowCard,
-  "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeCertainty" | "band" | "kind" | "statusWords" | "statusDoubt" | "hasRecording" | "listed" | "lines"
+  "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeCertainty" | "band" | "kind" | "statusWords" | "tookPlace" | "statusDoubt" | "hasRecording" | "listed" | "lines"
 >;
 
 /**

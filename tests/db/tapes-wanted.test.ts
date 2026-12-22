@@ -137,6 +137,14 @@ describe("the tapes-wanted reader (HSA-626)", () => {
     expect(tapesSetlistWords(rows[0].hasSetlist, rows[0].songs)).toBe("3 songs");
   });
 
+  it("keeps a show whose setlist is only a fragment, with no song, out of the setlist list and in the dated list", async () => {
+    const show = await addShow({ slug: "1995-08-02", year: 1995, month: 8, day: 2 });
+    await addSetlist(show, await testSetType("tapes-reading"), [{ workId: await work("Alpha Song", await songWorkKind()), extent: "FRAGMENT" }]);
+    expect(await listTapesWanted("setlist", db)).toEqual([]);
+    const dated = await listTapesWanted("dated", db);
+    expect(dated.map((one) => tapesSetlistWords(one.hasSetlist, one.songs))).toEqual(["No songs"]);
+  });
+
   it("leaves out a NEVER show with a setlist, lists an ALWAYS show with a recording, and never shows a private show or the private reason", async () => {
     await seedCases();
     for (const list of ["setlist", "dated"] as const) {

@@ -25,9 +25,10 @@ export function tapesToggleWords(to: "setlist" | "dated", count: number): string
   return to === "dated" ? `See all ${shows(count)} without a recording` : `See only the ${shows(count)} with a known setlist`;
 }
 
-/** The setlist cell of a row: "11 songs", or "No setlist known" for a show with no setlist. */
+/** The setlist cell of a row: "11 songs", "No songs" for a setlist of only a reading or talk, or "No setlist known". */
 export function tapesSetlistWords(hasSetlist: boolean, songs: number): string {
   if (!hasSetlist) return "No setlist known";
+  if (songs === 0) return "No songs";
   return `${songs} ${songs === 1 ? "song" : "songs"}`;
 }
 

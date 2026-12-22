@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { cardStatusWords, publicCertaintyWords, showTypeNote, timeText } from "@/lib/data/wording";
+import { cardStatusWords, publicCertaintyWords, showTypeNote, timeText, tookPlace } from "@/lib/data/wording";
 import { showBandTheme } from "@/lib/band-theme";
 import { isShown } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
@@ -50,6 +50,7 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
       billedAs: row.billedAs,
       statusWords: cardStatusWords(row.status, row.statusCertainty),
       statusDoubt: publicCertaintyWords(row.statusCertainty),
+      tookPlace: tookPlace(row.status),
       setlist: compactSetlist(showSets),
       // The Complete view's own setlist and numbered notes (HSA-585). Stage talk is not on a card.
       lines: buildShowSetlist(showSets, new Map(), quotes),

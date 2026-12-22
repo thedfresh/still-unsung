@@ -82,6 +82,11 @@ export function showIndexTags(show: ShowIndexFacts): IndexTag[] {
   return show.hidden ? [...tags, NOT_PUBLIC_TAG] : tags;
 }
 
+/** False for a show that did not take place (canceled, spurious), however sure that is: such a show has no "no setlist is known" line. */
+export function tookPlace(status: string): boolean {
+  return status === "TOOK_PLACE";
+}
+
 /**
  * A show card's status words: "Canceled", "Spurious". The doubt is apart, for a "?" mark
  * (`publicCertaintyWords`). Null for a show that took place and is confirmed: the card says nothing.
