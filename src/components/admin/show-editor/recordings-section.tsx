@@ -12,12 +12,13 @@ import { BUTTON, proposedClass, ProposedWord, useEditor, useNewPerson } from "./
 import { useShowEntryPanel } from "./entry-menu";
 import { Card } from "@/components/admin/ui/record-shell";
 import { countNote } from "@/lib/data/wording/record-groups";
-import { recordingIdFields, recordingIdValue, setRecordingId } from "@/lib/recordings/recording-ids";
+import { idFromAddress, recordingIdFields, recordingIdValue, setRecordingId } from "@/lib/recordings/recording-ids";
 import { withPanel } from "@/lib/shows/draft-panels";
 
 /**
- * The recording's Live Music Archive ID and etree ID (HSA-553): its outside-ID rows of those two
- * systems, in the same draft as the ⋯ panel's list. An empty field removes the ID.
+ * The recording's outside IDs that Details edit (HSA-553; `RECORDING_ID_FIELDS`): its rows of those
+ * systems, in the same draft as the ⋯ panel's list. An empty field removes the ID. A pasted video
+ * address becomes its ID.
  */
 function RecordingIds({ recording: r }: { recording: DraftRecording }) {
   const { doc, update, pending, linkSystems } = useEditor();
@@ -33,7 +34,7 @@ function RecordingIds({ recording: r }: { recording: DraftRecording }) {
         aria-label={`${field.label} of ${name}`}
         value={recordingIdValue(panel, field.linkSystemId)}
         disabled={pending}
-        onChange={(e) => update((d) => withPanel(d, r.key, (p, newKey) => setRecordingId(p, field.linkSystemId, e.target.value, () => newKey("external"))))}
+        onChange={(e) => update((d) => withPanel(d, r.key, (p, newKey) => setRecordingId(p, field.linkSystemId, idFromAddress(e.target.value), () => newKey("external"))))}
         className={`${COMPACT_INPUT_CLASS} w-0 min-w-24 flex-1`}
       />
     </Line>

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { ExternalIdRow } from "@/lib/records/edit-types";
-import { recordingIdFields, recordingIdValue, setRecordingId } from "./recording-ids";
+import { idFromAddress, recordingIdFields, recordingIdValue, setRecordingId } from "./recording-ids";
 
-// HSA-553: a recording's Live Music Archive ID and etree ID in its Details. Invented values only.
+// HSA-553: a recording's outside IDs in its Details. Invented values only.
 
 const ARCHIVE = 7;
 const ETREE = 8;
@@ -13,12 +13,29 @@ let made = 0;
 const newKey = () => `new-${++made}`;
 
 describe("a recording's outside IDs in its Details", () => {
-  it("are the two systems that the list holds", () => {
-    expect(recordingIdFields([{ id: ETREE, label: "EtreeDB" }, { id: ARCHIVE, label: "Live Music Archive" }, { id: 9, label: "YouTube" }])).toEqual([
+  it("are the systems that the list holds, in the order of the fields", () => {
+    expect(recordingIdFields([{ id: ETREE, label: "EtreeDB" }, { id: ARCHIVE, label: "Live Music Archive" }, { id: 9, label: "YouTube" }, { id: 10, label: "Vimeo" }, { id: 11, label: "DOI" }])).toEqual([
       { label: "Live Music Archive ID", linkSystemId: ARCHIVE },
       { label: "etree ID", linkSystemId: ETREE },
+      { label: "Vimeo ID", linkSystemId: 10 },
+      { label: "YouTube ID", linkSystemId: 9 },
     ]);
-    expect(recordingIdFields([{ id: 9, label: "YouTube" }])).toEqual([]);
+    expect(recordingIdFields([{ id: 11, label: "DOI" }])).toEqual([]);
+  });
+
+  it("take the ID out of a pasted video address", () => {
+    for (const address of ["https://vimeo.com/123456789", " vimeo.com/123456789/ ", "https://www.vimeo.com/123456789?share=copy#t=10s", "https://player.vimeo.com/video/123456789?h=1"]) {
+      expect(idFromAddress(address), address).toBe("123456789");
+    }
+    for (const address of ["https://www.youtube.com/watch?v=abc-DEF_123", "https://m.youtube.com/watch?list=x&v=abc-DEF_123&t=5", "https://youtu.be/abc-DEF_123?si=y"]) {
+      expect(idFromAddress(address), address).toBe("abc-DEF_123");
+    }
+  });
+
+  it("leave any other text as typed, and an unlisted video's address, whose link needs its second part", () => {
+    for (const text of ["123456789", "abc-DEF_123", "item-16", " 12 ", "", "https://vimeo.com/123456789/a1b2c3", "https://example.test/123456789"]) {
+      expect(idFromAddress(text), text).toBe(text);
+    }
   });
 
   it("show the first row of the system, or nothing when that row is removed or missing", () => {

@@ -1,14 +1,34 @@
-// A recording's two outside IDs that its Details edit (HSA-553): the Live Music Archive item and
-// the etree ID. They are the recording's ExternalId rows (item 50), the same rows its ⋯ panel lists.
+// A recording's outside IDs that its Details edit (HSA-553): the Live Music Archive item, the etree
+// ID, and the ID of a video at Vimeo or YouTube. They are the recording's ExternalId rows (item 50), the same rows its ⋯ panel lists.
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { Choice, ExternalIdRow } from "@/lib/records/edit-types";
-import { ARCHIVE_LINK_SYSTEM, ETREE_LINK_SYSTEM } from "./archive-links";
+import { ARCHIVE_LINK_SYSTEM, ETREE_LINK_SYSTEM, VIMEO_LINK_SYSTEM, YOUTUBE_LINK_SYSTEM } from "./archive-links";
 
 /** The fields in a recording's Details: the field's label, and the link system it writes. */
 export const RECORDING_ID_FIELDS = [
   { label: "Live Music Archive ID", system: ARCHIVE_LINK_SYSTEM },
   { label: "etree ID", system: ETREE_LINK_SYSTEM },
+  { label: "Vimeo ID", system: VIMEO_LINK_SYSTEM },
+  { label: "YouTube ID", system: YOUTUBE_LINK_SYSTEM },
 ] as const;
+
+/** A whole web address of a public video, with its ID as the first group. */
+const VIDEO_ADDRESSES = [
+  /^(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(\d+)\/?(?:[?#].*)?$/i,
+  /^(?:https?:\/\/)?player\.vimeo\.com\/video\/(\d+)\/?(?:[?#].*)?$/i,
+  /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})(?:[&#].*)?$/i,
+  /^(?:https?:\/\/)?youtu\.be\/([\w-]{11})\/?(?:[?#].*)?$/i,
+];
+
+/** The ID in a pasted video address. Any other text comes back as it is. */
+export function idFromAddress(typed: string): string {
+  const text = typed.trim();
+  for (const address of VIDEO_ADDRESSES) {
+    const id = address.exec(text)?.[1];
+    if (id) return id;
+  }
+  return typed;
+}
 
 /** The fields whose link system is in the list, each with the system's ID. */
 export function recordingIdFields(systems: readonly Choice[]): Array<{ label: string; linkSystemId: number }> {

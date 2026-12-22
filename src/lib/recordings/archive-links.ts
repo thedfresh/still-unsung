@@ -6,6 +6,10 @@ export const ARCHIVE_LINK_SYSTEM = "Live Music Archive";
 /** The link system of a recording's etree ID (db.etree.org/shn/<id>). */
 export const ETREE_LINK_SYSTEM = "EtreeDB";
 
+/** The link systems of a video's ID (vimeo.com/<number>, youtube.com/watch?v=<id>). */
+export const VIMEO_LINK_SYSTEM = "Vimeo";
+export const YOUTUBE_LINK_SYSTEM = "YouTube";
+
 /** The words of the 24-bit copy's link, beside the main item's name. */
 export const FLAC_24_LABEL = "FLAC 24";
 
