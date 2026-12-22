@@ -211,6 +211,15 @@ describe("the slug of a source (item 208)", () => {
     expect((await read(book.id)).slug).toBeNull();
   });
 
+  it("goes when the source stops being an album, and an undo puts the typed one back", async () => {
+    const { id } = await makeSource("Invented Album", "album");
+    await save([{ op: "update", type: "Source", id, rev: 1, fields: { slug: "the-album" } }]);
+    const change = await save([{ op: "update", type: "Source", id, rev: 2, fields: { sourceKindId: await kindId("compilation") } }]);
+    expect((await read(id)).slug).toBeNull();
+    expect((await undoAsAdmin(admin, change)).status).toBe("undone");
+    expect((await read(id)).slug).toBe("the-album");
+  });
+
   it("stays when a source stored before the rule is edited, and an undo still works", async () => {
     const { id } = await makeSource("Invented Book", "book");
     await db.source.update({ where: { id }, data: { slug: "invented-book" } });

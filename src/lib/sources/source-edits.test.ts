@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NO_DATE } from "@/lib/records/edit-values";
 import type { SourceDraft } from "./edit-types";
 import { SOURCE_TEXT_MAX, SOURCE_TEXT_TOO_LONG } from "@/lib/validation/source-text";
-import { buildSourceEdits } from "./source-edits";
+import { buildSourceEdits, withShownSlug } from "./source-edits";
 
 function baseDraft(): SourceDraft {
   return {
@@ -36,6 +36,15 @@ const build = (linked: boolean, change: (draft: SourceDraft) => void) => {
   change(draft);
   return buildSourceEdits(9, 4, linked, base, draft);
 };
+
+describe("withShownSlug (item 208)", () => {
+  it("sends a typed address for an album, and drops it for any other kind, a badly formed one too", () => {
+    const base = baseDraft();
+    const draft = { ...base, fields: { ...base.fields, slug: "Bad Slug" } };
+    expect(withShownSlug(base, draft, true)).toBe(draft);
+    expect(buildSourceEdits(9, 4, false, base, withShownSlug(base, draft, false))).toEqual({ edits: [], problems: [] });
+  });
+});
 
 describe("buildSourceEdits", () => {
   it("sends only the fields that changed, with the source's rev; no change sends nothing", () => {

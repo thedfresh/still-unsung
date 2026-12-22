@@ -35,6 +35,13 @@ export const creatorNames = (rows: readonly CreatorRow[], saved: readonly Creato
  * save). Pure: no database, no React.
  */
 
+/**
+ * The draft as the form shows it: only an album has an address box (item 208), so for any other
+ * kind an address typed before the kind changed is dropped, and the save is not asked to take it.
+ */
+export const withShownSlug = (base: SourceDraft, draft: SourceDraft, album: boolean): SourceDraft =>
+  album ? draft : { ...draft, fields: { ...draft.fields, slug: base.fields.slug } };
+
 function whole(text: string, problems: string[], what: string): number | null {
   if (text.trim() === "") return null;
   const value = Number(text.trim());

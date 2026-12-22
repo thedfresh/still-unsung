@@ -186,7 +186,12 @@ export async function followSlug(tx: Tx, kind: SlugKind, id: number, baseBefore:
   const base = baseSlug(current.facts);
   if (current.sharesTitle && base !== null && (await taken(base))) throw sharedTitleTie(current.facts.kind === "Show" ? "" : (current.facts.name ?? ""), base);
   const slug = await slugFor(current.facts, taken, kind === "Show" ? holderFor(tx, id) : undefined);
-  if (slug === null) return false;
+  if (slug === null) {
+    // A source that stops being an album loses its slug (item 208). The change holds the old slug, so an undo puts it back.
+    if (kind !== "Source" || current.slug === null) return false;
+    await tx.source.updateMany({ where: { id }, data: { slug: null } });
+    return true;
+  }
   const changed = slug !== current.slug;
   if (changed) {
     await delegateOf(tx, kind).updateMany({ where: { id }, data: { slug } });
