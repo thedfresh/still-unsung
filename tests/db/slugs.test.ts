@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { formatPreview } from "@/lib/changes/preview-format";
 import { reslugRecords, resolve } from "@/lib/data/addresses";
@@ -227,6 +228,47 @@ describe("the slug of a source (item 208)", () => {
     expect((await read(id)).slug).toBe("invented-book");
     expect((await undoAsAdmin(admin, change)).status).toBe("undone");
     expect(await read(id)).toMatchObject({ title: "Invented Book", slug: "invented-book" });
+  });
+
+  describe("after the migration that clears the old ones", () => {
+    const clearOldSlugs = () => db.$executeRawUnsafe(readFileSync("prisma/migrations/20261222230000_clear_source_slugs/migration.sql", "utf8"));
+    /** A source made before the rule: its slug is stored, and the change that made it holds the slug. */
+    const makeOldSource = async (title: string, slug: string) => {
+      const { id } = await makeSource(title, "book");
+      await db.source.update({ where: { id }, data: { slug } });
+      const item = await db.changesetItem.findFirstOrThrow({ where: { tableName: "sources", recordId: id } });
+      await db.changesetItem.update({ where: { id: item.id }, data: { after: { ...(item.after as object), slug } } });
+      return { id, change: item.changesetId };
+    };
+
+    it("only an album keeps its slug", async () => {
+      const album = await makeSource("Invented Album", "album");
+      const book = await makeOldSource("Invented Book", "invented-book");
+      const page = await makeSource("Invented Page", null);
+      await db.source.update({ where: { id: page.id }, data: { slug: "invented-page" } });
+      expect(await clearOldSlugs()).toBe(2);
+      expect((await read(album.id)).slug).toBe("invented-album");
+      expect(await read(book.id)).toMatchObject({ title: "Invented Book", slug: null, rev: 1 });
+      expect((await read(page.id)).slug).toBeNull();
+      expect(await clearOldSlugs()).toBe(0);
+    });
+
+    it("the change that made a source can still be undone", async () => {
+      const { id, change } = await makeOldSource("Invented Book", "invented-book");
+      await clearOldSlugs();
+      expect(await undoAsAdmin(admin, change)).toMatchObject({ status: "undone" });
+      expect(await db.source.count({ where: { id } })).toBe(0);
+    });
+
+    it("a change that renamed a source can still be undone, and brings no slug back", async () => {
+      const { id } = await makeOldSource("Invented Book", "invented-book");
+      const change = await save([{ op: "update", type: "Source", id, rev: 1, fields: { title: "Invented Second Book" } }]);
+      const item = await db.changesetItem.findFirstOrThrow({ where: { changesetId: change, tableName: "sources" } });
+      await db.changesetItem.update({ where: { id: item.id }, data: { after: { ...(item.after as object), slug: "invented-second-book" } } });
+      await clearOldSlugs();
+      expect(await undoAsAdmin(admin, change)).toMatchObject({ status: "undone" });
+      expect(await read(id)).toMatchObject({ title: "Invented Book", slug: null });
+    });
   });
 });
 
