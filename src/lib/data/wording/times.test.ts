@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockText, dateWithTime, dateWords, timeLetter, timeText } from "@/lib/data/wording";
+import { clockText, dateWithTime, dateWords, timeLetter, timeParts, timeText } from "@/lib/data/wording";
 
 /** A time as Prisma reads a `time` column: on 1970-01-01, and 24:00 as the start of the next day. */
 const at = (hours: number, minutes = 0) => new Date(Date.UTC(1970, 0, 1, hours, minutes));
@@ -21,6 +21,22 @@ describe("timeText (item 95, amended)", () => {
     expect(clockText(at(20, 30))).toBe("20:30");
     expect(clockText(at(0))).toBe("00:00");
     expect(clockText(at(24))).toBe("24:00");
+  });
+});
+
+describe("timeParts", () => {
+  const parts = (timeLabel: string | null, scheduledTime: Date | null, scheduledTimeCertainty = "CONFIRMED", date = "June 3, 1978") =>
+    timeParts({ timeLabel, scheduledTime, scheduledTimeCertainty }, date);
+
+  it("keeps the label and a confirmed time apart, and never says a time that is not confirmed", () => {
+    expect(parts("Late", at(22))).toEqual({ label: "Late", clock: "10 PM" });
+    expect(parts("Early", at(20), "POSSIBLE")).toEqual({ label: "Early", clock: null });
+    expect(parts(null, at(20))).toEqual({ label: null, clock: "8 PM" });
+  });
+
+  it("drops a label that repeats the time or the date as written", () => {
+    expect(parts("Midnight", at(24))).toEqual({ label: null, clock: "midnight" });
+    expect(parts("Early", null, "CONFIRMED", "1978-07-22 (Early)")).toEqual({ label: null, clock: null });
   });
 });
 

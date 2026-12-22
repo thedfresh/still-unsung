@@ -56,6 +56,19 @@ export function timeLetter(label: string | null): "E" | "L" | null {
 }
 
 /**
+ * The two parts of a show's time, for its own page: the label, which goes beside the date
+ * ("Early"), and the confirmed clock time, which gets a line of its own ("8 PM"). A label that only
+ * repeats the clock time ("Midnight" at 24:00), or that the date as written already ends with, is
+ * dropped, so nothing reads twice.
+ */
+export function timeParts(show: ShowTime, date: string): { label: string | null; clock: string | null } {
+  const clock = show.scheduledTime !== null && show.scheduledTimeCertainty === "CONFIRMED" ? clockWords(show.scheduledTime) : null;
+  const label = show.timeLabel?.trim() || null;
+  const repeats = label !== null && ((clock !== null && sameTimeWords(label) === sameTimeWords(clock)) || dateWithTime(date, label) === date);
+  return { label: repeats ? null : label, clock };
+}
+
+/**
  * The time of a show as a page prints it (item 95): the time only when it is confirmed, else the
  * label as the source states it ("Early"), else nothing. A label's default time is "possible", so
  * it never shows: it only sorts the show.

@@ -232,6 +232,7 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
       dateCertainty: "CONFIRMED",
     },
     timeText: null,
+    timeParts: { label: null, clock: null },
     placeName: "Test Hall",
     placeLine: [{ name: "Test Hall", slug: null }],
     placeSlug: null,

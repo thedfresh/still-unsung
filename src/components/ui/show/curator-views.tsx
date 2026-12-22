@@ -17,8 +17,8 @@ export function ViewTab({ slug, view, current }: { slug: string; view: ShowView;
       href={showViewHref(slug, item.view)}
       aria-current={item.view === current ? "page" : undefined}
       scroll={false}
-      className={`flex-1 rounded-t-card px-2 py-3 text-center font-semibold sm:flex-none sm:px-4.5 ${
-        item.view === current ? "bg-paper text-ink shadow-[inset_0_3px_0_var(--band-bar)]" : "text-body hover:bg-paper-tint hover:text-ink"
+      className={`border-b-3 pb-2.5 pt-3 font-semibold ${
+        item.view === current ? "border-band-bar text-ink" : "border-transparent text-body hover:border-band-bar/40 hover:text-ink"
       }`}
     >
       {item.label}

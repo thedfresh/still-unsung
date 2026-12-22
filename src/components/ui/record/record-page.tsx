@@ -91,30 +91,32 @@ export async function RecordPage({
   };
 
   return (
-    <article className={`${theme} mx-auto w-full max-w-site px-4 py-4 sm:px-6 sm:py-6`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
-      <Breadcrumbs steps={steps} current={name} className="mb-3" />
-      <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {label ? <p className={`${SMALL_LABEL} text-band-ink`}>{label}</p> : <span />}
-          <RecordEditLink type={kind} id={record.id} />
+    <>
+      <article className={`${theme} mx-auto w-full max-w-site px-4 py-4 sm:px-6 sm:py-6`}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
+        <Breadcrumbs steps={steps} current={name} className="mb-3" />
+        <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {label ? <p className={`${SMALL_LABEL} text-band-ink`}>{label}</p> : <span />}
+            <RecordEditLink type={kind} id={record.id} />
+          </div>
+          <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>
+          {header}
+        </header>
+        {facts ? <div className="mt-5">{facts}</div> : null}
+        <div className="mt-6 flex flex-col gap-6">
+          {record.pageText ? <PublicText source={record.pageText} /> : null}
+          <p className="text-body">{summary}</p>
+          {children}
         </div>
-        <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>
-        {header}
-      </header>
-      {facts ? <div className="mt-5">{facts}</div> : null}
-      <div className="mt-6 flex flex-col gap-6">
-        {record.pageText ? <PublicText source={record.pageText} /> : null}
-        <p className="text-body">{summary}</p>
-        {children}
-      </div>
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-        {columns.start}
-        {columns.end}
-      </div>
+        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+          {columns.start}
+          {columns.end}
+        </div>
+      </article>
       <CiteLine url={url} title={name} />
-    </article>
+    </>
   );
 }
 

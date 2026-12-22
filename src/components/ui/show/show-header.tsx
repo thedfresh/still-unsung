@@ -17,13 +17,14 @@ const ShowEditLink = island("edit-link", EditLink);
  * The header of the show page (HSA-567, direction C): the band hero at full width, with the show's
  * identity only. Previous and next show as pills at the top; then the band (and the show type
  * when it is not the usual one) with the edit link, the status badge of a show that did not take
- * place, the date as the heading in the serif, the place and the time, and the event name (HSA-570). A doubtful date or place says
+ * place, the date as the heading in the serif with its label ("Early", "Late"), the place, the scheduled time on a line of its own, and the event name (HSA-570). A doubtful date or place says
  * "(not certain)" in quiet words. No facts, notes
  * or section pills: they live in the page's sections. Every phrase comes from the wording module.
  */
 export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
   const date = publicDateMark(show.date);
   const event = showEventLine(show);
+  const { label, clock } = show.timeParts;
   return (
     <BandHero
       theme={bandThemeClass(show.band)}
@@ -46,18 +47,14 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
             {date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text}
             <UncertainMark doubt={date.doubt} quiet />
+            {label && <span className="font-normal text-body">{` · ${label}`}</span>}
           </h1>
-          {(show.placeLine.length > 0 || show.timeText) && (
+          {show.placeLine.length > 0 && (
             <p className="mt-1 text-setlist leading-snug text-ink sm:text-show-heading" data-show-place>
               <VenueLine line={show.placeLine} certainty={show.placeCertainty} quietDoubt quietLinks />
-              {show.timeText && (
-                <span className="text-body">
-                  {show.placeLine.length > 0 && " · "}
-                  {`${show.timeText} show`}
-                </span>
-              )}
             </p>
           )}
+          {clock && <p className="text-body" data-show-time>{`Scheduled Time: ${clock}`}</p>}
           {/* An event has no page of its own (item 147), so the line is plain text (CONVENTIONS section 14). */}
           {event && <p className="text-body">{event}</p>}
         </div>

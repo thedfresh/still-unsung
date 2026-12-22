@@ -14,7 +14,7 @@ export function NewsletterForm({ idPrefix, prominent = false }: { idPrefix: stri
       className={prominent ? "flex flex-col gap-3 rounded-card border border-line bg-surface p-5" : "flex flex-col gap-2"}
     >
       <h2 id={headingId} className={prominent ? "text-section font-semibold text-ink" : "text-small font-semibold text-ink"}>
-        {prominent ? `Get news from ${SITE_NAME}` : "Newsletter"}
+        {prominent ? `Get news from ${SITE_NAME}` : "Get archive updates by email"}
       </h2>
       {prominent ? <p className="text-body">New shows and findings in the archive, by email. No other mail.</p> : null}
       <form action={NEWSLETTER_ACTION} method="post" className="flex flex-col gap-2 sm:flex-row sm:items-end">

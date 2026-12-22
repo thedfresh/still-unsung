@@ -101,25 +101,27 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
   const url = `${origin}${showViewHref(show.slug, DEFAULT_SHOW_VIEW)}`;
 
   return (
-    <article data-show-view={view} className={`${bandThemeClass(show.band)} w-full bg-paper${complete ? " text-show" : ""}`}>
-      <ShowJsonLd show={show} url={url} origin={origin} />
-      <ShowHeader show={show} prev={prev} next={next} view={view} />
-      <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
-        {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
-        {!complete && <AboutFacts show={show} />}
-        {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
-        {!complete && <EventShows event={event} year={show.date.dateYear} />}
-        {sources && rows && kinds ? (
-          <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} evidence={kinds} />
-        ) : rows && kinds ? (
-          <VerboseView show={show} sets={rows} evidence={kinds} />
-        ) : (
-          <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} />
-        )}
-        {/* The Complete view's header pills are its only previous and next links (direction C, HSA-570). */}
-        {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
-      </div>
+    <>
+      <article data-show-view={view} className={`${bandThemeClass(show.band)} w-full bg-paper${complete ? " text-show" : ""}`}>
+        <ShowJsonLd show={show} url={url} origin={origin} />
+        <ShowHeader show={show} prev={prev} next={next} view={view} />
+        <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
+          {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
+          {!complete && <AboutFacts show={show} />}
+          {!complete && show.pageText ? <PublicText source={show.pageText} /> : null}
+          {!complete && <EventShows event={event} year={show.date.dateYear} />}
+          {sources && rows && kinds ? (
+            <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} evidence={kinds} />
+          ) : rows && kinds ? (
+            <VerboseView show={show} sets={rows} evidence={kinds} />
+          ) : (
+            <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} />
+          )}
+          {/* The Complete view's header pills are its only previous and next links (direction C, HSA-570). */}
+          {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
+        </div>
+      </article>
       <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} />
-    </article>
+    </>
   );
 }

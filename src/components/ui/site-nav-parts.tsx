@@ -22,14 +22,14 @@ export const MENU_BUTTON_CLASS = "flex min-h-11 min-w-11 items-center justify-ce
 
 /**
  * The list of links (`id="main-menu"`): a panel under the header on a phone, a row from 1024 px.
- * `shown` is the class that shows or hides it below 1024 px. The link of the page you are on has a
- * gold underline. In the plain server, `Link` is a plain `<a href>`.
+ * `shown` is the class that shows or hides it below 1024 px. The links are plain words with no
+ * box: the page you are on has a gold rule under its word, and a pointer draws a pale one. In the plain server, `Link` is a plain `<a href>`.
  */
 export function MenuList({ items, pathname, shown }: { items: readonly NavItem[]; pathname: string; shown: string }) {
   return (
     <ul
       id="main-menu"
-      className={`${shown} absolute inset-x-0 top-full flex-col border-b border-tan bg-cream px-5 pb-3 pt-1 shadow-raised lg:static lg:flex lg:flex-row lg:gap-1 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+      className={`${shown} absolute inset-x-0 top-full flex-col border-b border-tan bg-cream px-5 pb-3 pt-1 shadow-raised lg:static lg:flex lg:flex-row lg:gap-6 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
     >
       {items.map((item) => {
         const current = isCurrent(item.href, pathname);
@@ -38,11 +38,11 @@ export function MenuList({ items, pathname, shown }: { items: readonly NavItem[]
             <Link
               href={item.href}
               aria-current={current ? "page" : undefined}
-              className={`flex min-h-11 items-center text-lead font-medium hover:bg-sand lg:min-h-9 lg:rounded-control lg:px-2.5 lg:text-base ${
-                current ? "text-gold-darker shadow-[inset_0_-2px_0_var(--color-gold)]" : "text-body"
+              className={`group flex min-h-11 items-center text-lead font-medium hover:text-gold-darker lg:min-h-9 lg:text-base ${
+                current ? "text-gold-darker" : "text-body"
               }`}
             >
-              {item.label}
+              <span className={`border-b-2 py-0.5 ${current ? "border-gold" : "border-transparent group-hover:border-tan"}`}>{item.label}</span>
             </Link>
           </li>
         );
