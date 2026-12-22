@@ -1,7 +1,7 @@
 import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicNote } from "@/lib/data/public/show-types";
-import { KNOWN_COUNT_NOTE, SHOW_SECTION_TITLES, statCountAside, statKindLabel } from "@/lib/data/wording";
+import { SHOW_SECTION_TITLES, statCountAside, statKindLabel } from "@/lib/data/wording";
 import { groupShowStats, hasShowStats, type ShowStatLines } from "@/lib/shows/show-stats";
 import { ShowPart } from "./show-sections";
 import { SongLink } from "./song-title";
@@ -64,7 +64,6 @@ export function FirstsAndLasts({ stats }: { stats: ShowStatLines }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-small text-muted">{KNOWN_COUNT_NOTE}</p>
     </ShowPart>
   );
 }

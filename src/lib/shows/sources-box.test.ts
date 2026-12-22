@@ -57,9 +57,9 @@ describe("buildSourcesBox", () => {
   it("Show stays one line when one source covers the date and the venue; a pass that gives the date is not listed", () => {
     const rows = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), cite(2, "Test Pass", "SHOW_DATE")];
     // Cited fact by fact, the poster keeps its label: only a source of the whole show has none.
-    expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Test Poster"]);
+    expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Test Poster"]);
     // With a setlist from a recording, the lines keep their labels.
-    expect(text(buildSourcesBox(rows, { ...SHOW, circulating: ["AUD"] }))).toEqual(["Show: Test Poster", "Setlist: Audience recording"]);
+    expect(text(buildSourcesBox(rows, { ...SHOW, circulating: ["AUD"] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Audience recording"]);
   });
 
   it("Show splits into Date and Venue only when no one source covers both", () => {
@@ -74,8 +74,8 @@ describe("buildSourcesBox", () => {
 
   it("a time from another source has its own line, only when the show has a time", () => {
     const rows = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), cite(2, "Test Ad", "SHOW_TIME")];
-    expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false, hasTime: true }))).toEqual(["Show: Test Poster", "Time: Test Ad"]);
-    expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Test Poster"]);
+    expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false, hasTime: true }))).toEqual(["Date/Venue: Test Poster", "Time: Test Ad"]);
+    expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Test Poster"]);
     // A Show source that gives the time too keeps one line.
     expect(text(buildSourcesBox([cite(1, "Test Poster", null), cite(2, "Test Ad", "SHOW_TIME")], { ...SHOW, hasSetlist: false, hasTime: true }))).toEqual(["Test Poster"]);
   });
@@ -83,7 +83,7 @@ describe("buildSourcesBox", () => {
   it("names a person on the line of the fact they gave, even when another source covers it; the name links only to a page", () => {
     const rows = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), told(5, "Jane Teller", "SHOW_DATE"), told(6, "Sam Fixer", "SHOW_SETLIST", "sam-fixer")];
     const lines = buildSourcesBox(rows, { ...SHOW, circulating: ["SBD"] });
-    expect(text(lines)).toEqual(["Show: Test Poster · From Jane Teller", "Setlist: Soundboard recording · From Sam Fixer"]);
+    expect(text(lines)).toEqual(["Date/Venue: Test Poster · From Jane Teller", "Setlist: Soundboard recording · From Sam Fixer"]);
     const parts = lines.flatMap((line) => line.credits.flatMap((credit) => credit.parts));
     expect(parts.find((part) => part.text === "Jane Teller")?.href).toBeNull();
     expect(parts.find((part) => part.text === "Sam Fixer")?.href).toBe("/people/sam-fixer");
@@ -99,15 +99,15 @@ describe("buildSourcesBox", () => {
   it("a person on one citation of a source does not split the source: they are named on the line of their fact", () => {
     const jane = { contributorId: 5, contributorName: "Jane Teller" };
     const rows = [cite(1, "Test Poster", "SHOW_DATE", jane), cite(1, "Test Poster", "SHOW_PLACE"), cite(1, "Test Poster", "SHOW_SETLIST")];
-    expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Show: Test Poster, via Jane Teller", "Setlist: Test Poster"]);
+    expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Date/Venue: Test Poster, via Jane Teller", "Setlist: Test Poster"]);
     // A second source that gives only the date is listed for the person who sent it.
     const pass = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), cite(2, "Test Pass", "SHOW_DATE", jane)];
-    expect(text(buildSourcesBox(pass, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Test Poster · Test Pass, via Jane Teller"]);
+    expect(text(buildSourcesBox(pass, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Test Poster · Test Pass, via Jane Teller"]);
   });
 
   it("lists a review on the Review line", () => {
     const rows = [cite(1, "Test Base", null), cite(4, "Test Examiner", "SHOW_STATUS", { sourceKind: "review" })];
-    expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Show: Test Base", "Setlist: Test Base", "Review: Test Examiner"]);
+    expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Date/Venue: Test Base", "Setlist: Test Base", "Review: Test Examiner"]);
   });
 
   it("names a blog post by the blog and its author, and links to the post", () => {
@@ -130,9 +130,9 @@ describe("buildSourcesBox", () => {
 
   it("a circulating recording is the setlist's source with no citation; a setlist citation names the source when it came from elsewhere", () => {
     const show = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE")];
-    expect(text(buildSourcesBox(show, { ...SHOW, circulating: ["AUD", "AUD", null] }))).toEqual(["Show: Test Poster", "Setlist: Audience recording · Recording"]);
+    expect(text(buildSourcesBox(show, { ...SHOW, circulating: ["AUD", "AUD", null] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Audience recording · Recording"]);
     const elsewhere = [...show, cite(2, "Test Tape List", "SHOW_SETLIST")];
-    expect(text(buildSourcesBox(elsewhere, { ...SHOW, circulating: ["AUD"] }))).toEqual(["Show: Test Poster", "Setlist: Test Tape List"]);
+    expect(text(buildSourcesBox(elsewhere, { ...SHOW, circulating: ["AUD"] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Test Tape List"]);
     // A whole-show source gave the setlist too.
     expect(text(buildSourcesBox([cite(1, "Test Base", null)], { ...SHOW, circulating: ["AUD"] }))).toEqual(["Test Base"]);
   });
@@ -152,11 +152,11 @@ describe("buildSourcesBox", () => {
     ];
     // The ticket gives only the date, which the poster gives too: it is extra evidence, not listed.
     const lines = buildSourcesBox(rows, { ...SHOW, hasSetlist: false });
-    expect(text(lines)).toEqual(["Show: Poster on GDSets"]);
+    expect(text(lines)).toEqual(["Date/Venue: Poster on GDSets"]);
     expect(lines[0].credits[0].parts[0].href).toBe(page);
     // Images that give the same facts share one credit, as they share the page.
     const both = [image("ticket", "SHOW_DATE"), image("ticket", "SHOW_PLACE"), image("poster", "SHOW_DATE"), image("poster", "SHOW_PLACE")];
-    expect(text(buildSourcesBox(both, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster and ticket on GDSets"]);
+    expect(text(buildSourcesBox(both, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Poster and ticket on GDSets"]);
     // One image for each fact: none covers both, so the line splits.
     const each = [image("ticket", "SHOW_DATE"), image("poster", "SHOW_PLACE")];
     expect(text(buildSourcesBox(each, { ...SHOW, hasSetlist: false }))).toEqual(["Date: Ticket on GDSets", "Venue: Poster on GDSets"]);
@@ -164,7 +164,7 @@ describe("buildSourcesBox", () => {
 
   it("names the public person of a private source's citation, and nothing of the source", () => {
     const list = (over: Partial<CreditRow> = {}) => base({ sourceId: 22, aspect: "SHOW_SETLIST", contributorId: 4, contributorName: "Jane Doe", ...over });
-    expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE"), cite(1, "Test Book", "SHOW_PLACE"), list()], SHOW))).toEqual(["Show: Test Book", "Setlist: From Jane Doe"]);
+    expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE"), cite(1, "Test Book", "SHOW_PLACE"), list()], SHOW))).toEqual(["Date/Venue: Test Book", "Setlist: From Jane Doe"]);
     // The person is private: the citation says nothing.
     expect(buildSourcesBox([list({ contributorName: null })], SHOW)).toEqual([]);
   });
@@ -181,7 +181,7 @@ describe("buildSourcesBox", () => {
     it("names the source first, then the one that led to it, which links to its own address", () => {
       const rows = [cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE", { via: base1 }), cite(40, "Test Base", "SHOW_SETLIST")];
       const lines = buildSourcesBox(rows, SHOW);
-      expect(text(lines)).toEqual(["Show: Test Book, via Test Base", "Setlist: Test Base"]);
+      expect(text(lines)).toEqual(["Date/Venue: Test Book, via Test Base", "Setlist: Test Base"]);
       expect(lines[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe("https://testbase.example/show/1");
       // With no address of its own, the via source is plain text.
       const plain = buildSourcesBox([cite(1, "Test Book", null, { via: via(41, "Test List") })], SHOW);
@@ -194,7 +194,7 @@ describe("buildSourcesBox", () => {
       const page = "https://testbase.example/events/19610505";
       const rows = [cite(1, "Test Book", "SHOW_DATE", { via: home }), cite(1, "Test Book", "SHOW_PLACE", { via: home }), cite(43, "Test Base", "SHOW_SETLIST", { place: page })];
       const lines = buildSourcesBox(rows, SHOW);
-      expect(text(lines)).toEqual(["Show: Test Book, via Test Base", "Setlist: Test Base"]);
+      expect(text(lines)).toEqual(["Date/Venue: Test Book, via Test Base", "Setlist: Test Base"]);
       expect(lines[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe(page);
       // A place that is no web address ("p. 12") leaves the via on its own address.
       const paper = buildSourcesBox([cite(1, "Test Book", null, { via: home }), cite(43, "Test Base", "SHOW_SETLIST", { place: "p. 12" })], SHOW);
@@ -204,7 +204,7 @@ describe("buildSourcesBox", () => {
     it("names a via source and a person once each", () => {
       const relay = { contributorId: 7, contributorName: "Bill Relay", via: base1 };
       const rows = [cite(3, "Test Magazine", "SHOW_DATE", relay), cite(3, "Test Magazine", "SHOW_PLACE", relay)];
-      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Test Magazine, via Test Base and Bill Relay"]);
+      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Test Magazine, via Test Base and Bill Relay"]);
     });
 
     it("names a blog as the via by the blog and its author", () => {
@@ -223,10 +223,10 @@ describe("buildSourcesBox", () => {
       const page = "https://www.gdsets.com/1980-01-01.htm";
       const image = (aspect: string, over: Partial<CreditRow> = {}) => base({ sourceId: 20, sourceKind: "poster", place: page, aspect, ...over });
       const rows = [image("SHOW_DATE", { via: base1 }), image("SHOW_PLACE", { via: base1 })];
-      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets, via Test Base"]);
+      expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Poster on GDSets, via Test Base"]);
       // GDSets itself as the via of its own image says nothing new.
       for (const gdsets of [via(30, "GDSets", { url: "https://www.gdsets.com/" }), via(30, "GDSets")])
-        expect(text(buildSourcesBox([image("SHOW_DATE", { via: gdsets }), image("SHOW_PLACE")], { ...SHOW, hasSetlist: false }))).toEqual(["Show: Poster on GDSets"]);
+        expect(text(buildSourcesBox([image("SHOW_DATE", { via: gdsets }), image("SHOW_PLACE")], { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Poster on GDSets"]);
     });
 
     it("a via source alone adds no line and covers no fact", () => {
@@ -237,14 +237,14 @@ describe("buildSourcesBox", () => {
       expect(buildSourcesBox([base({ sourceId: 9, aspect: null, via: base1 })], SHOW)).toEqual([]);
       // The setlist line stays the recording's: the via of a show citation covers no setlist.
       expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE", { via: base1 })], { ...SHOW, circulating: ["AUD"] }))).toEqual([
-        "Show: Test Book, via Test Base",
+        "Date/Venue: Test Book, via Test Base",
         "Setlist: Audience recording",
       ]);
     });
 
     it("names the via only on the line of the facts it led to", () => {
       const rows = [cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE"), cite(1, "Test Book", "SHOW_SETLIST")];
-      expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Show: Test Book, via Test Base", "Setlist: Test Book"]);
+      expect(text(buildSourcesBox(rows, SHOW))).toEqual(["Date/Venue: Test Book, via Test Base", "Setlist: Test Book"]);
     });
   });
 

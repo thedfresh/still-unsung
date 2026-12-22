@@ -73,7 +73,7 @@ const SORTS: Record<EntityKind, readonly Sort[]> = {
     byName("name"),
     KIND,
     { key: "creators", firstDir: "asc", value: (row) => (row.facts?.creators ?? []).join("; ") },
-    { key: "year", firstDir: "asc", value: (row) => row.facts?.year ?? null },
+    { key: "date", firstDir: "asc", value: (row) => row.facts?.date?.order ?? null },
     { key: "citations", firstDir: "desc", value: (row) => row.facts?.citations ?? 0 },
     CHANGED,
   ],
@@ -107,9 +107,11 @@ function keeps(kind: EntityKind, row: ListPaneRow, chips: Readonly<Record<string
 export function entityGrid(kind: EntityKind, defaultType = kind === "places" ? DEFAULT_PLACE_TYPE : ""): GridSpec<ListPaneRow> {
   const sorts = SORTS[kind];
   const name = sorts[0].key;
+  // The sources open by date (user, 2026-12-22); the other lists by name.
+  const defaultSort = kind === "sources" ? "date" : name;
   return {
     sorts,
-    defaultSort: name,
+    defaultSort,
     // A tie goes by name, then by ID, so two records with one name keep one order.
     tie: compareNamedRecords,
     chips: ENTITY_GRID_CHIPS[kind],
@@ -121,6 +123,7 @@ export function entityGrid(kind: EntityKind, defaultType = kind === "places" ? D
       ["name-desc", { sort: name, dir: "desc" }],
       ["recent", { sort: "changed", dir: "desc" }],
       ["shows", { sort: "shows", dir: "desc" }],
+      ["year", { sort: "date", dir: "asc" }],
     ] as const),
   };
 }

@@ -74,7 +74,7 @@ describe("the Sources box read", () => {
     for (const value of [...Object.values(secret), "SECRET-OTHER"]) expect(JSON.stringify(rows), value).not.toContain(value);
 
     const show = (await getPublicShow(fixture.slug, db))!;
-    expect(boxText(show)[0]).toBe("Show: Poster on GDSets");
+    expect(boxText(show)[0]).toBe("Date/Venue: Poster on GDSets");
     expect(show.sourcesBox[0].credits[0].parts[0].href).toBe(page);
     for (const value of [...Object.values(secret), "SECRET-OTHER"]) expect(JSON.stringify(show), value).not.toContain(value);
   });
@@ -140,7 +140,7 @@ describe("the Sources box read", () => {
     await cite(fixture.showId, book, "SHOW_PLACE", { via: base, place: "p. 12" });
     await cite(fixture.showId, base, "SHOW_SETLIST");
     const show = (await getPublicShow(fixture.slug, db))!;
-    expect(boxText(show)).toEqual(["Show: Test Life Story, via Test Base", "Setlist: Test Base"]);
+    expect(boxText(show)).toEqual(["Date/Venue: Test Life Story, via Test Base", "Setlist: Test Base"]);
     expect(show.sourcesBox[0].credits[0].parts.find((part) => part.text === "Test Base")?.href).toBe("https://testbase.example/");
   });
 
@@ -164,7 +164,7 @@ describe("the Sources box read", () => {
     expect(viaReads[0]).toContain('"isPublic"');
     expect(counter.queries().filter((sql) => sql.includes('"citations"'))).toHaveLength(1);
     const show = (await getPublicShow(fixture.slug, db))!;
-    expect(boxText(show)).toEqual(["Show: Test Life Story", "Setlist: Test Life Story · Poster on GDSets"]);
+    expect(boxText(show)).toEqual(["Date/Venue: Test Life Story", "Setlist: Test Life Story · Poster on GDSets"]);
     for (const value of Object.values(secret)) {
       expect(JSON.stringify(rows), value).not.toContain(value);
       expect(JSON.stringify(show), value).not.toContain(value);

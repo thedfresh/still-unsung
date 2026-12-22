@@ -5,6 +5,7 @@ import { personRoles } from "@/lib/data/people/roles";
 import { showIndex } from "@/lib/data/order";
 import { workWordsProgress } from "@/lib/data/progress";
 import { sourceCitationCounts } from "@/lib/data/sources/cited";
+import { sourceListDates } from "@/lib/data/sources/list-date";
 import { workCitationCounts } from "@/lib/data/works/cited";
 import type { EntityKind, RecordFacts, SongFacts } from "@/lib/entity-lists";
 
@@ -35,7 +36,7 @@ export interface PageFacts {
  * The columns that are read for one page only (HSA-531, HSA-532), on top of what the list's loader
  * read: a fixed number of queries, whatever the page holds, and none for an empty page.
  * - works: the words documented and the citations (2); the years come from the show index;
- * - people: the roles (1); bands: the members (1); sources: the creators and the citations (2);
+ * - people: the roles (1); bands: the members (1); sources: the creators, the citations and the dates (4);
  * - places: none.
  */
 export async function pageFacts(kind: EntityKind, db: PrismaClient, rows: readonly EntityRow[]): Promise<PageFacts> {
@@ -52,13 +53,14 @@ export async function pageFacts(kind: EntityKind, db: PrismaClient, rows: readon
     return { songs: null, records: own((id) => ({ members: members.get(id) ?? 0 })) };
   }
   if (kind === "sources") {
-    const [citations, creators] = await Promise.all([
+    const [citations, dates, creators] = await Promise.all([
       sourceCitationCounts(db, ids),
+      sourceListDates(db, ids),
       db.sourceCreator.findMany({ where: { sourceId: { in: ids } }, orderBy: [{ sourceId: "asc" }, { position: "asc" }], select: { sourceId: true, name: true } }),
     ]);
     const namesOf = new Map<number, string[]>();
     for (const creator of creators) namesOf.set(creator.sourceId, [...(namesOf.get(creator.sourceId) ?? []), creator.name]);
-    return { songs: null, records: own((id) => ({ citations: citations.get(id) ?? 0, creators: namesOf.get(id) ?? [] })) };
+    return { songs: null, records: own((id) => ({ citations: citations.get(id) ?? 0, date: dates.get(id) ?? null, creators: namesOf.get(id) ?? [] })) };
   }
   return { songs: null, records: own(() => ({})) };
 }

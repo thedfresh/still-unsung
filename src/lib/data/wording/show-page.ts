@@ -42,9 +42,6 @@ export const SEGMENT_COLUMNS = {
  */
 export const SETLIST_COUNT_NOTE = "Counts and gaps cover only shows with a documented setlist, not every show.";
 
-/** The note under the Complete view's Firsts and lasts: the counts say "known" (the user, 2026-12-16). */
-export const KNOWN_COUNT_NOTE = "Counts cover only shows with a known setlist.";
-
 /** An ordinal number in figures: "2nd", "3rd", "11th", "21st". */
 export function ordinalFigure(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;

@@ -139,7 +139,8 @@ export interface RecordFacts {
   kind?: string | null;
   /** A source: its creators' names, in order. */
   creators?: string[];
-  year?: number | null;
+  /** A source: its own date, else the date of the first show it is cited on; `order` sorts it. Null with neither. */
+  date?: { text: string; order: number } | null;
   citations?: number;
 }
 

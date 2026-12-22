@@ -72,7 +72,7 @@ describe("each list's grid", () => {
     ["people", ["Name", "Roles", "Shows", "First", "Last", "Page text"]],
     ["bands", ["Name", "Shows", "First", "Last", "Members", "Page text"]],
     ["places", ["Name", "Inside", "Kind", "Shows", "Page text"]],
-    ["sources", ["Name", "Kind", "Creators", "Year", "Facts cited"]],
+    ["sources", ["Name", "Kind", "Creators", "Date", "Facts cited"]],
   ] as const)("%s: the header and every row take the one template of its columns, and each heading sorts", async (kind, labels) => {
     data = page([record(1, "Invented One", { facts: { kind: "venue" } }), record(2, "Invented Two", { facts: { kind: "venue" } })]);
     await shown(kind);
@@ -80,7 +80,7 @@ describe("each list's grid", () => {
     expect(lines).toHaveLength(3);
     expect(new Set(lines.map((line) => line.style.gridTemplateColumns))).toEqual(new Set([gridTemplate(RECORD_COLUMNS[kind])]));
     expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent?.replace(/[↑↓]/, ""))).toEqual(labels);
-    for (const label of labels) expect(heading(label).getAttribute("aria-sort")).toBe(label === "Name" ? "ascending" : "none");
+    for (const label of labels) expect(heading(label).getAttribute("aria-sort")).toBe(label === (kind === "sources" ? "Date" : "Name") ? "ascending" : "none");
     expect(screen.getByRole("heading", { level: 1, name: TITLES[kind] })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: /page/i })).toBeNull();
   });
@@ -223,11 +223,11 @@ describe("the places list", () => {
 describe("the sources list", () => {
   const types = { options: [{ value: "", label: "Any kind" }, { value: "book", label: "Book" }, { value: "none", label: "No kind set" }], value: "", defaultValue: "" };
 
-  it("shows the kind, the creators, the year and the facts cited", async () => {
-    data = page([record(1, "Invented Book", { facts: { kind: "Book", creators: ["Invented Author", "Invented Editor"], year: 1990, citations: 2 } })], { types });
+  it("shows the kind, the creators, the date and the facts cited", async () => {
+    data = page([record(1, "Invented Book", { facts: { kind: "Book", creators: ["Invented Author", "Invented Editor"], date: { text: "1990", order: 19900000 }, citations: 2 } })], { types });
     await shown("sources");
     const [book] = rows();
-    expect(["kind", "creators", "year", "citations"].map((column) => cellOf("sources", book, column).textContent)).toEqual(["Book", "Invented Author; Invented Editor", "1990", "2"]);
+    expect(["kind", "creators", "date", "citations"].map((column) => cellOf("sources", book, column).textContent)).toEqual(["Book", "Invented Author; Invented Editor", "1990", "2"]);
   });
 
   it("offers the kinds from a dashed chip, shows the kind in force with ✕, and sets \"Not cited yet\"", async () => {

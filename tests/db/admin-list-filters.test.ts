@@ -491,12 +491,31 @@ describe("the people, bands, places and sources lists (HSA-532)", () => {
     expect(await names("places", { noPageText: "1" }, "all")).toEqual(["Zz New Hall"]);
   });
 
-  it("gives each source its kind, creators, year and the citations that use it", async () => {
+  it("gives each source its kind, creators, date and the citations that use it", async () => {
     const rows = (await list("sources")).rows;
-    expect(rows.map((row) => [row.name, row.facts?.kind, row.facts?.creators, row.facts?.year, row.facts?.citations])).toEqual([
-      ["Zz Book", "Book", ["Invented Author", "Invented Editor"], 1990, 2],
-      ["Zz Tape List", "Tape list", [], null, 0],
+    expect(rows.map((row) => [row.name, row.facts?.kind, row.facts?.creators, row.facts?.date?.text, row.facts?.citations])).toEqual([
+      ["Zz Book", "Book", ["Invented Author", "Invented Editor"], "1990", 2],
+      ["Zz Tape List", "Tape list", [], undefined, 0],
     ]);
+  });
+
+  it("dates a source with no date of its own by the first show it is cited on, and opens the sources by date", async () => {
+    const shows = await db.show.findMany({ where: { slug: { in: ["1984-05-01", "1986-05-01"] } }, orderBy: { slug: "desc" }, select: { id: true } });
+    const ad = (await db.source.create({ data: { id: await entity("SOURCE"), key: "yy-ad", title: "Yy Ad" } })).id;
+    const cites = [];
+    for (const show of shows) cites.push(await db.citation.create({ data: { entityId: show.id, sourceId: ad } }));
+    try {
+      const rows = (await listPaneRows("sources", db)).filter((row) => [ad, zz.book, zz.tapeList].includes(row.id));
+      const spec = entityGrid("sources");
+      expect(shownGridRows(rows, gridStateOf(new URLSearchParams(), spec), spec).map((row) => [row.name, row.facts?.date?.text ?? null])).toEqual([
+        ["Yy Ad", "1984-05-01"],
+        ["Zz Book", "1990"],
+        ["Zz Tape List", null],
+      ]);
+    } finally {
+      await db.citation.deleteMany({ where: { id: { in: cites.map((cite) => cite.id) } } });
+      await db.source.delete({ where: { id: ad } });
+    }
   });
 
   it("the kind chip and \"Not cited yet\" filter the sources", async () => {

@@ -32,7 +32,7 @@ export const RECORD_COLUMNS: Record<RecordKind, readonly GridColumn[]> = {
     NAME,
     { key: "kind", label: "Kind", width: "130px" },
     { key: "creators", label: "Creators", width: "200px" },
-    { key: "year", label: "Year", width: "56px", numeric: true },
+    { key: "date", label: "Date", width: "104px" },
     { key: "citations", label: "Facts cited", width: "96px", numeric: true },
   ],
 };
@@ -62,7 +62,7 @@ const CELLS: Record<RecordKind, (row: ListPaneRow) => GridRow["cells"]> = {
   sources: (row) => ({
     kind: <TextCell text={row.facts?.kind ?? ""} />,
     creators: <TextCell text={(row.facts?.creators ?? []).join("; ")} />,
-    year: <YearCell year={row.facts?.year} />,
+    date: <TextCell text={row.facts?.date?.text ?? ""} />,
     citations: <span className="text-source">{row.facts?.citations ?? 0}</span>,
   }),
 };
