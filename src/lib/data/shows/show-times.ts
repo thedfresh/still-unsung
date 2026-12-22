@@ -20,6 +20,41 @@ export function defaultMinutes(label: string | null): number | null {
   return DEFAULT_MINUTES[(label ?? "").trim().toLowerCase()] ?? null;
 }
 
+const MINUTES_IN_DAY = 24 * 60;
+
+/** The default time a save can store. Midnight (24:00) has none: Prisma cannot write it, and a show with no time already goes last. */
+function writableDefault(label: unknown): Date | null {
+  const minutes = typeof label === "string" ? defaultMinutes(label) : null;
+  return minutes === null || minutes >= MINUTES_IN_DAY ? null : new Date(minutes * 60_000);
+}
+
+/** The time fields of a stored show. */
+export interface StoredTime {
+  timeLabel: string | null;
+  scheduledTime: Date | null;
+  scheduledTimeCertainty: string;
+}
+
+/**
+ * The values of a show's save with the label's default time filled in, marked "possible". It acts
+ * only when the save writes the label or the time, and gives no time of its own. A stored default
+ * follows its label: "Early" changed to "Late" moves from 20:00 to 22:00, and a cleared label
+ * clears it. A sourced time stays. `stored` is null for a new show. Pure: no database.
+ */
+export function withDefaultTime(values: Record<string, unknown>, stored: StoredTime | null): Record<string, unknown> {
+  if (!("timeLabel" in values) && !("scheduledTime" in values)) return values;
+  if (values.scheduledTime instanceof Date) return values;
+  const label = "timeLabel" in values ? values.timeLabel : (stored?.timeLabel ?? null);
+  const time = writableDefault(label);
+  const kept = "scheduledTime" in values ? null : (stored?.scheduledTime ?? null);
+  if (kept !== null) {
+    const isDefault = stored?.scheduledTimeCertainty === "POSSIBLE" && kept.getTime() === writableDefault(stored.timeLabel)?.getTime();
+    if (!isDefault || kept.getTime() === time?.getTime()) return values;
+    if (time === null) return { ...values, scheduledTime: null, scheduledTimeCertainty: "CONFIRMED" };
+  }
+  return time === null ? values : { ...values, scheduledTime: time, scheduledTimeCertainty: "POSSIBLE" };
+}
+
 /** The fields the order rule reads. */
 export interface TieShow extends DateAndTime {
   id: number;

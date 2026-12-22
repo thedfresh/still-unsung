@@ -60,7 +60,7 @@ function cardHeader(card: PublicTimelineCard) {
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
  */
 function cardSetlist(card: PublicTimelineCard) {
-  if (!card.listed) return card.statusWords ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
+  if (!card.listed) return !card.tookPlace ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
     <>

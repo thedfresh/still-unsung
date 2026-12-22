@@ -30,6 +30,7 @@ function card(sets: PublicSet[], over: Partial<PublicShowCard> = {}): PublicShow
     billedAs: "Invented Billing",
     band: { name: "Invented Band", slug: "invented-band", isHunterBand: true },
     statusWords: null,
+    tookPlace: true,
     statusDoubt: null,
     kind: null,
     counted: true,
@@ -175,6 +176,12 @@ describe("TimelineCard setlist", () => {
     const page = draw(card([]));
     expect(page.textContent).toContain("No setlist is known for this show.");
     expect(page.querySelector("[data-set-line]")).toBeNull();
+  });
+
+  it("keeps the grey line when it is in doubt whether the show took place, and drops it for a canceled show", () => {
+    const line = "No setlist is known for this show.";
+    expect(draw({ ...card([]), statusWords: "Took place", statusDoubt: "possible" }).textContent).toContain(line);
+    expect(draw({ ...card([]), statusWords: "Canceled", tookPlace: false }).textContent).not.toContain(line);
   });
 
   it("has no first note, no bill line, no billing name and no chips", () => {

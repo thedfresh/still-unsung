@@ -213,6 +213,8 @@ export interface PublicShow {
   band: { name: string; slug: string | null; isHunterBand: boolean } | null;
   /** The status in words, without its doubt (`statusCertainty` has it); null for a show that took place with no doubt about it. */
   statusWords: string | null;
+  /** False for a show that did not take place (canceled, spurious), however sure that is. A doubtful show that took place stays true. */
+  tookPlace: boolean;
   /** How sure the status is; the Sources view explains it when it is not confirmed. */
   statusCertainty: PublicCertainty;
   /** The show type's name (item 133); the wording module decides when the page says it. */

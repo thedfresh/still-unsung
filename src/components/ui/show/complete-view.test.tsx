@@ -48,9 +48,14 @@ describe("CompleteView with no setlist", () => {
   });
 
   it("says nothing in the setlist's place for a show that did not take place: the header says its status", () => {
-    const page = draw({ statusWords: "Canceled" });
+    const page = draw({ statusWords: "Canceled", tookPlace: false });
     expect(page.querySelector("[data-no-setlist]")).toBeNull();
     expect(page.textContent).not.toContain(NO_SETLIST_LINE);
+  });
+
+  it("says no setlist is known when it is only in doubt whether the show took place", () => {
+    const page = draw({ statusWords: "Took place", statusCertainty: "POSSIBLE" });
+    expect(page.querySelector("[data-no-setlist]")?.textContent).toBe(NO_SETLIST_LINE);
   });
 });
 

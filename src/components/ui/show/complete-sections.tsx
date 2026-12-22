@@ -190,7 +190,7 @@ export function Journal({ show }: { show: PublicShow }) {
  * its header says its status, and the sentence would suggest that it took place.
  */
 export function NoSetlist({ show }: { show: PublicShow }) {
-  if (show.statusWords) return null;
+  if (!show.tookPlace) return null;
   return (
     <p className="text-setlist-phone text-body sm:text-setlist" data-no-setlist>
       {NO_SETLIST_LINE}

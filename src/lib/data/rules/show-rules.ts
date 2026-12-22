@@ -1,6 +1,6 @@
 import { baseSlug } from "../addresses/slugs.ts";
 import { mainPlaceName } from "../labels/main-place-name.ts";
-import { findOrderTies } from "../shows/show-times.ts";
+import { findOrderTies, withDefaultTime } from "../shows/show-times.ts";
 import { duplicates, idsIn, listWords, whereIn, type Check, type RuleDb, type Violation } from "./types.ts";
 
 /** The save rules on shows (`SAVE_RULES`): 5, 6, 8 (shows), 10 and 16. */
@@ -36,6 +36,19 @@ export async function fillPlaceName(db: RuleDb, type: string, id: number | undef
   if (typeof placeId !== "number") return { ...values, placeNameId: null };
   const place = await db.place.findUnique({ where: { id: placeId }, select: { mainNameId: true, names: { orderBy: { position: "asc" }, select: { id: true } } } });
   return { ...values, placeNameId: place ? (mainPlaceName(place.names, place.mainNameId)?.id ?? null) : null };
+}
+
+/** The default time of a show's label (item 95, `withDefaultTime`). */
+async function fillDefaultTime(db: RuleDb, type: string, id: number | undefined, values: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (type !== "Show" || !("timeLabel" in values || "scheduledTime" in values)) return values;
+  const stored = id === undefined ? null : await db.show.findUnique({ where: { id }, select: { timeLabel: true, scheduledTime: true, scheduledTimeCertainty: true } });
+  return withDefaultTime(values, stored);
+}
+
+/** What a save fills in on a show: its place name, and its label's default time. An undo restores the time exactly. `id` is the show of an update. */
+export async function fillShowDefaults(db: RuleDb, type: string, id: number | undefined, values: Record<string, unknown>, undo: boolean): Promise<Record<string, unknown>> {
+  const named = await fillPlaceName(db, type, id, values);
+  return undo ? named : fillDefaultTime(db, type, id, named);
 }
 
 /** Rule 10: an event kind only on a show with an event name. */

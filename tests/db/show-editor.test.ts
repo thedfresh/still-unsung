@@ -542,7 +542,8 @@ describe("the show's own facts (S8)", () => {
     expect(buildChanges(again, again, show.setTypes)).toEqual([]);
     // A change of the date or label changes the address, so it goes through the review; this one does not.
     const { show: cleared } = await change((d) => facts(d, { scheduledTime: "", orderOnDate: "", dateCertainty: "CONFIRMED", publicMark: true }));
-    expect([cleared.facts.scheduledTime, cleared.facts.orderOnDate, cleared.facts.dateCertainty, cleared.facts.publicMark]).toEqual([null, null, "CONFIRMED", true]);
+    // The label is still "Late", so the save puts its default time back (`withDefaultTime`).
+    expect([cleared.facts.scheduledTime, cleared.facts.orderOnDate, cleared.facts.dateCertainty, cleared.facts.publicMark]).toEqual(["22:00", null, "CONFIRMED", true]);
   });
 
   it("writes 'Hunter did not perform' as his absent show-level lineup entry, with how sure, and 'yes' removes it", async () => {
