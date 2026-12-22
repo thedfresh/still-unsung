@@ -93,10 +93,14 @@ describe("the time qualifier in a show's date line (HSA-490)", () => {
     expect(showDateLine(showLabelOf(row(null)))).toBe("June 15, 1976");
   });
 
-  it("names a previous or next show by its short date, its time and its place; a year-only show by its year (HSA-567)", () => {
-    expect(neighbourName(showLabelOf(row("Late")))).toEqual({ label: "1976-06-15 (Late)", date: "1976-06-15 (Late)", place: null });
+  it("names a previous or next show by its short date, its label and its place, never a clock time; a year-only show by its year (HSA-567)", () => {
+    const named = (facts: ReturnType<typeof row>) => neighbourName({ ...showLabelOf(facts), timeLabel: facts.timeLabel });
+    expect(named(row("Late"))).toEqual({ label: "1976-06-15 (Late)", date: "1976-06-15 (Late)", place: null });
+    const timed = { scheduledTime: new Date(Date.UTC(1970, 0, 1, 20)), scheduledTimeCertainty: "CONFIRMED" } as const;
+    expect(named({ ...row("Early"), ...timed }).date).toBe("1976-06-15 (Early)");
+    expect(named({ ...row(null), ...timed }).date).toBe("1976-06-15");
     const yearOnly = showLabelOf({ ...row(null), dateMonth: null, dateDay: null });
-    expect(neighbourName({ ...yearOnly, placeName: "Test Barn" })).toEqual({ label: "1976, Test Barn", date: "1976", place: "Test Barn" });
+    expect(neighbourName({ ...yearOnly, placeName: "Test Barn", timeLabel: null })).toEqual({ label: "1976, Test Barn", date: "1976", place: "Test Barn" });
   });
 });
 

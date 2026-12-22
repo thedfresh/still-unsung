@@ -15,6 +15,7 @@ import {
   showFacts,
 } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
+import { splitJournalNotes } from "@/lib/shows/journal-notes";
 import { AlsoAt, LinkOrText, hasOtherEventShows } from "./also-at";
 import { ShowPart } from "./show-sections";
 import { NoteTexts } from "./show-view-sections";
@@ -49,17 +50,18 @@ export function AboutFacts({ show, withBill = true, withIncomplete = true }: { s
 
 /**
  * About this show (Complete view, HSA-567, HSA-568): the show's facts (not the bill: On stage
- * names it; not why a setlist is incomplete: the set's own line says it, HSA-577), its page text, then its notes.
- * A set's notes sit under the set (HSA-582). Nothing when the show has none of them.
+ * names it; not why a setlist is incomplete: the set's own line says it, HSA-577), its page text, then its notes,
+ * but not its journal entries, which have a section of their own (`Journal`). A set's notes sit under the set (HSA-582). Nothing when the show has none of them.
  */
 export function AboutShow({ show }: { show: PublicShow }) {
-  if (aboutFacts(show, false, false).length === 0 && !show.pageText && show.notes.length === 0) return null;
+  const { other } = splitJournalNotes(show.notes);
+  if (aboutFacts(show, false, false).length === 0 && !show.pageText && other.length === 0) return null;
   return (
     <ShowPart id="about-show" title={SHOW_SECTION_TITLES.about} card={false}>
       <div className="flex flex-col gap-3">
         <AboutFacts show={show} withBill={false} withIncomplete={false} />
         {show.pageText ? <PublicText source={show.pageText} /> : null}
-        <NoteTexts notes={show.notes} />
+        <NoteTexts notes={other} />
       </div>
     </ShowPart>
   );
@@ -159,27 +161,18 @@ export function MoreShows({ show, more }: { show: PublicShow; more: MorePublicSh
 }
 
 /**
- * The journal's place in the Complete view (HSA-568): Hunter's journal entries about the show. The
- * archive holds no journal data yet, so the page passes none and the section shows nothing; it
- * shows only when there is an entry.
+ * Hunter's journal entries about the show, one after another, under their own heading (user,
+ * 2026-12-22). They are long, so they take the main column, not "About this show"
+ * (`splitJournalNotes` decides which notes they are). Nothing when the show has none.
  */
-export interface JournalEntry {
-  id: number;
-  title: string;
-  href: string | null;
-}
-
-export function Journal({ entries }: { entries: JournalEntry[] }) {
-  if (entries.length === 0) return null;
+export function Journal({ show }: { show: PublicShow }) {
+  const { journal } = splitJournalNotes(show.notes);
+  if (journal.length === 0) return null;
   return (
     <ShowPart id="journal" title={SHOW_SECTION_TITLES.journal} card={false}>
-      <ul role="list" className="flex flex-col gap-1">
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <LinkOrText href={entry.href} text={entry.title} />
-          </li>
-        ))}
-      </ul>
+      <div className="flex flex-col gap-6">
+        <NoteTexts notes={journal} />
+      </div>
     </ShowPart>
   );
 }

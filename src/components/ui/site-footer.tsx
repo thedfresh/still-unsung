@@ -7,11 +7,11 @@ const FOOTER_LINK = "inline-flex min-h-6 items-center text-body underline-offset
 /**
  * The footer (round 3): the footer links and the license line on the left, the small newsletter
  * form on the right; one column on a phone. It reads no session, so every reader gets the same
- * HTML.
+ * HTML. On a record page the cite line (`CiteLine`) is the band above it, so the top edge goes.
  */
 export function SiteFooter() {
   return (
-    <footer className="mt-auto border-t border-line bg-surface">
+    <footer className="mt-auto border-t border-line bg-surface [main:has([data-cite-band])+&]:border-t-0">
       <div className="mx-auto grid w-full max-w-site grid-cols-1 items-start gap-6 px-4 py-8 text-small text-body sm:px-6 md:grid-cols-[1.2fr_1fr] md:gap-10 md:py-10">
         <div className="flex flex-col gap-3">
           <nav aria-label="Footer">

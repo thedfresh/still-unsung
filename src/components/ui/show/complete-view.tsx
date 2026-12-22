@@ -21,8 +21,8 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
 
 /**
  * The Complete view (HSA-567 to HSA-568, direction C). From 1024 px wide (a desktop, a tablet held
- * sideways), two columns under the header: left, the setlist with its song notes, stage talk and
- * the journal; right, about this show, firsts and lasts, recordings, on stage, sources and more shows
+ * sideways), two columns under the header: left, the setlist with its song notes, Hunter's
+ * journal entries and stage talk; right, about this show, firsts and lasts, recordings, on stage, sources and more shows
  * (HSA-576, HSA-577). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
  * stage talk, about this show, on stage, journal, sources, more shows. With no setlist, about this show
  * follows the "No setlist" line in the left column.
@@ -59,12 +59,11 @@ export function CompleteView({
             <AboutShow show={show} />
           </Slot>
         )}
+        <Slot order="order-8">
+          <Journal show={show} />
+        </Slot>
         <Slot order="order-5">
           <StageTalk entries={setlist.talk} />
-        </Slot>
-        <Slot order="order-8">
-          {/* Hunter's journal has no data yet: the section waits for its first entry. */}
-          <Journal entries={[]} />
         </Slot>
       </div>
       <div data-show-column="side" className={column}>

@@ -202,6 +202,8 @@ export interface PublicShow {
   date: PublicDateParts;
   /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
   timeText: string | null;
+  /** The time in its two parts, for the show's header (`timeParts`): "Early" beside the date, "8 PM" on its own line. */
+  timeParts: { label: string | null; clock: string | null };
   /** The name of the place that this show used. Null when the place is not known or not public. */
   placeName: string | null;
   /** The place line: the name used, then the public places above it (`placeLine`). Empty when the place is not public. Each part links by its slug. */

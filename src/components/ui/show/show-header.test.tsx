@@ -24,16 +24,19 @@ describe("ShowHeader eyebrow", () => {
 
 // HSA-567: the header holds the show's identity only.
 describe("ShowHeader identity", () => {
-  it("says the place with the time, then the event name, and no facts, bill or notes", () => {
+  it("says the label beside the date, the place, the scheduled time on its own line, then the event name, and no facts, bill or notes", () => {
     const page = draw({
-      timeText: "Late",
+      timeParts: { label: "Late", clock: "10 PM" },
       event: { label: "Test Fest 1980", kind: null },
       billedAs: "Invented Billing",
       bill: [{ id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" }],
       hunterCertainty: "POSSIBLE",
       pageText: "Invented page text.",
     });
-    expect(page.querySelector("[data-show-place]")?.textContent).toBe("Test Hall · Late show");
+    expect(page.querySelector("[data-show-place]")?.textContent).toBe("Test Hall");
+    expect(page.querySelector("h1")?.textContent).toMatch(/1980 · Late$/);
+    expect(page.querySelector("[data-show-time]")?.textContent).toBe("Scheduled Time: 10 PM");
+    expect(draw().querySelector("[data-show-time]")).toBeNull();
     expect(page.textContent).toContain("Test Fest 1980");
     for (const gone of ["Invented Billing", "Invented Act", "Hunter's part", "Invented page text", "At a glance"]) expect(page.textContent).not.toContain(gone);
   });

@@ -390,7 +390,7 @@ describe("the plain public server's own answers", () => {
     expect(html.startsWith("<!DOCTYPE html>")).toBe(true);
     expect(html).toContain("<title>Sample – StillUnsung</title>");
     expect(html).toContain('<link rel="stylesheet" href="/_public/styles.abc123.css"/>');
-    expect(html).toMatch(/<a class="[^"]*" href="\/shows">Shows<\/a>/);
+    expect(html).toMatch(/<a class="[^"]*" href="\/shows"><span class="[^"]*">Shows<\/span><\/a>/);
     expect(html).toContain("<h1>A sample page</h1>");
     expect(html).not.toContain("<script");
   });

@@ -18,11 +18,11 @@ describe("SiteNav", () => {
     expect(isCurrent("/shows", "/shows-that-werent")).toBe(false);
   });
 
-  it("gives the current link aria-current and the gold underline", () => {
+  it("gives the current link aria-current and the gold rule under its word", () => {
     const { getByRole } = render(<SiteNav items={ITEMS} />);
     const shows = getByRole("link", { name: "Shows", hidden: true });
     expect(shows.getAttribute("aria-current")).toBe("page");
-    expect(shows.className).toContain("shadow-[inset_0_-2px_0_var(--color-gold)]");
+    expect(shows.querySelector("span")?.className).toContain("border-gold");
     expect(getByRole("link", { name: "Songs", hidden: true }).getAttribute("aria-current")).toBeNull();
   });
 
