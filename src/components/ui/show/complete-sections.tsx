@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
 import { LINK, SMALL_LINK } from "@/components/ui/styles";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import type { CreditPart, SourcesBoxLine } from "@/lib/shows/sources-box";
 import type { MorePublicShows, PublicShow } from "@/lib/data/public/show-types";
 import type { SameEvent } from "@/lib/data/shows/same-event";
@@ -141,7 +142,13 @@ export function MoreShows({ show, more }: { show: PublicShow; more: MorePublicSh
           <p key={other.slug}>
             <span className="block text-small font-semibold text-body">{MORE_SHOWS_WORDS.sameDate}</span>
             <LinkOrText href={publicHref("Show", other.slug)} text={other.date} />
-            {other.place && <span className="block text-body">{other.place}</span>}
+            <UncertainMark doubt={other.dateDoubt} />
+            {other.place && (
+              <span className="block text-body">
+                {other.place}
+                <UncertainMark doubt={other.placeDoubt} />
+              </span>
+            )}
           </p>
         ))}
         {counts.length > 0 && (

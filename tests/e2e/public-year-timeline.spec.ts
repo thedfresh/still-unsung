@@ -49,7 +49,7 @@ test.describe("the year list's timeline", () => {
     await expect(three).toHaveCount(1);
     await expect(three.getByText(`Opened for ${facts.headliner}; with ${facts.partner}`)).toHaveCount(0);
 
-    // A partial date says "(not certain)"; its words are the hover text.
+    // A partial date has the "?" mark; its words are the hover text.
     await expect(page.locator(`section[data-card-group="${year}"] [data-uncertain][title="Date not known exactly"]`)).toHaveCount(2);
 
     // A month address has the same row: its Years pill reads the month, with ‹ › to the months either side.

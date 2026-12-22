@@ -38,15 +38,20 @@ export function storedTimeText(value: unknown): string | null {
 /** A time's words without case, spaces or dots: "10 PM" and "10pm" are the same time. */
 const sameTimeWords = (text: string): string => text.toLowerCase().replace(/[\s.]/g, "");
 
+/** A clock time in brackets at the end of a date as written: " (8pm)". */
+const WRITTEN_CLOCK = /\s*\(\d{1,2}(:\d{2})?\s*[ap]\.?m\.?\)\s*$/i;
+
 /**
- * A date text with the show's time qualifier after it: "June 15, 1976 (Early)". The bare date when
- * there is no qualifier, or when the date as written already ends with it: an imported
- * "1978-07-22 (Midnight)" never reads "(Midnight) (midnight)" (HSA-579).
+ * A date text with the show's label after it: "June 15, 1976 (Early)" (`timeText`). The bare date
+ * when there is no label, or when the date as written already ends with it: an imported
+ * "1978-07-22 (Midnight)" never reads "(Midnight) (Midnight)" (HSA-579). A clock time that an
+ * imported date ends with is dropped: "1978-07-22 (8pm)" reads "1978-07-22 (Early)".
  */
-export function dateWithTime(date: string, time: string | null | undefined): string {
-  if (!time) return date;
-  const written = /\(([^()]*)\)\s*$/.exec(date)?.[1];
-  return written !== undefined && sameTimeWords(written) === sameTimeWords(time) ? date : `${date} (${time})`;
+export function dateWithTime(written: string, label: string | null | undefined): string {
+  const date = written.replace(WRITTEN_CLOCK, "");
+  if (!label) return date;
+  const end = /\(([^()]*)\)\s*$/.exec(date)?.[1];
+  return end !== undefined && sameTimeWords(end) === sameTimeWords(label) ? date : `${date} (${label})`;
 }
 
 /** The letter of an early or late show (HSA-535): "E", "L"; null for any other label or none. Case and edge spaces do not count. */
@@ -69,12 +74,10 @@ export function timeParts(show: ShowTime, date: string): { label: string | null;
 }
 
 /**
- * The time of a show as a page prints it (item 95): the time only when it is confirmed, else the
- * label as the source states it ("Early"), else nothing. A label's default time is "possible", so
- * it never shows: it only sorts the show.
+ * What a list, a grid or a link says beside a show's date: its label ("Early", "Late", a custom
+ * one), which tells the shows of one date apart. Never a clock time: that shows only on the show's
+ * own page (`timeParts`; user, 2026-12-22).
  */
-export function timeText(show: ShowTime): string | null {
-  if (show.scheduledTime !== null && show.scheduledTimeCertainty === "CONFIRMED") return clockWords(show.scheduledTime);
-  const label = show.timeLabel?.trim();
-  return label ? label : null;
+export function timeText(show: Pick<ShowTime, "timeLabel">): string | null {
+  return show.timeLabel?.trim() || null;
 }

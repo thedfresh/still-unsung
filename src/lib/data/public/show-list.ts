@@ -13,7 +13,7 @@ import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow } from "
 import { getTimelineCards } from "@/lib/data/cards";
 import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
-import { cardKindWords, dateDoubt, listDateText, placeLineText } from "@/lib/data/wording";
+import { cardKindWords, dateDoubt, listDateText, placeLineText, publicCertaintyWords } from "@/lib/data/wording";
 import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 
@@ -125,12 +125,15 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
 
 /** A show's slim row (HSA-592), from its line. The tapes page's rows too (HSA-626). */
 export function showRowOf(line: PublicShowLine): ShowRow {
+  const venue = line.placeLine[0]?.name;
+  const doubt = publicCertaintyWords(line.placeCertainty);
   return {
     id: line.id,
     href: publicHref("Show", line.slug),
     date: listDateText(line.date),
     time: line.timeText,
-    place: placeLineText(line.placeLine, line.placeCertainty),
+    place: placeLineText(line.placeLine),
+    ...(venue && doubt ? { placeDoubt: { venue, words: doubt } } : {}),
     kind: line.kind ? cardKindWords(line.kind) : null,
     status: line.statusWords,
     dateDoubt: dateDoubt(line.date),

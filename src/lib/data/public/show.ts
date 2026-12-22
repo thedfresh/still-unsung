@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { publicCertaintyWords, publicDateMark, showStatusWords, timeParts, timeText } from "@/lib/data/wording";
+import { publicCertaintyWords, publicDateMark, showStatusWords, timeParts } from "@/lib/data/wording";
 import { eventLabel, neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
 import { placeChain } from "@/lib/data/labels/place-chain";
@@ -125,6 +125,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
   ];
   const notes = groupNotes(noteRows);
   const date = dateOf(show);
+  const parts = timeParts(show, publicDateMark(date).text);
   const placeName = placeNameUsed(show);
   const detailById = new Map(details.map((row) => [row.id, row]));
   const { sets: publicSets, lineup } = buildShowSets(
@@ -136,8 +137,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     id: show.id,
     slug: show.slug,
     date,
-    timeText: timeText(show),
-    timeParts: timeParts(show, publicDateMark(date).text),
+    timeParts: parts,
     placeName,
     placeLine: placeLine(placeName, placeSlugOf(show), chain),
     placeSlug: placeSlugOf(show),
@@ -156,7 +156,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     sets: publicSets,
     recordings: buildRecordings(show, linkRows),
     sourcesBox: buildSourcesBox(creditRows, {
-      hasTime: timeText(show) !== null,
+      hasTime: parts.label !== null || parts.clock !== null,
       hasSetlist: hasSetlist(publicSets),
       circulating: show.recordings.filter((rec) => rec.inCirculation).map((rec) => rec.recordingType?.name ?? null),
     }),
@@ -209,7 +209,7 @@ export async function getAdjacentPublicShows(
   const before = index.previous(id, linked);
   const after = index.next(id, linked);
   const ids = [before?.id, after?.id].filter((one): one is number => one !== undefined);
-  const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, { ...showLabelOf(row), timeLabel: row.timeLabel }]));
+  const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, showLabelOf(row)]));
   const link = (show: IndexedShow | null): PublicShowLink | null => {
     const label = show ? labels.get(show.id) : undefined;
     return show?.slug && label ? { slug: show.slug, ...neighbourName(label) } : null;
@@ -232,7 +232,7 @@ export async function getMorePublicShows(id: number, db: PrismaClient = getPrism
     more.placeId === null ? null : listedShowsAtPlaces(db, [more.placeId]),
     more.bandId === null ? null : bandListedShows(db, more.bandId),
   ]);
-  const labels = new Map(lines.map((row) => [row.id, { ...showLabelOf(row), timeLabel: row.timeLabel }]));
+  const labels = new Map(lines.map((row) => [row.id, showLabelOf(row)]));
   const link = (showId: number): PublicShowLink | null => {
     const slug = index.get(showId)?.slug;
     const label = labels.get(showId);

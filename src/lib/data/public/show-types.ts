@@ -200,8 +200,6 @@ export interface PublicShow {
   id: number;
   slug: string;
   date: PublicDateParts;
-  /** The time as the page prints it (`timeText`): "8 PM" when confirmed, else the label ("Early"). */
-  timeText: string | null;
   /** The time in its two parts, for the show's header (`timeParts`): "Early" beside the date, "8 PM" on its own line. */
   timeParts: { label: string | null; clock: string | null };
   /** The name of the place that this show used. Null when the place is not known or not public. */
@@ -385,8 +383,12 @@ export interface MorePublicShows {
 export interface PublicShowLink {
   slug: string;
   label: string;
-  /** The date, with the time when one is printed: "1983-12-17 (Late)". */
+  /** The date, with the show's label when it has one: "1983-12-17 (Late)". */
   date: string;
-  /** The place name the show used, with its doubt; null with no public place. */
+  /** The date's doubt, for the "?" mark. */
+  dateDoubt: string | null;
+  /** The place name the show used; null with no public place. */
   place: string | null;
+  /** The place's doubt, for the "?" mark. */
+  placeDoubt: string | null;
 }

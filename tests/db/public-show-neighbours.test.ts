@@ -38,13 +38,13 @@ beforeEach(async () => {
 });
 
 describe("getAdjacentPublicShows", () => {
-  it("walks the shows in the show order, partial dates and shows on one date included, and names each target by its date (and time) and venue", async () => {
+  it("walks the shows in the show order, partial dates and shows on one date included, and names each target by its date (and label) and venue", async () => {
     expect(await getAdjacentPublicShows(ids.monthOnly, db)).toEqual({
-      prev: { slug: "n-1970", label: "1970", date: "1970", place: null },
-      next: { slug: "n-1970-05-01", label: "1970-05-01, Test Hall", date: "1970-05-01", place: "Test Hall" },
+      prev: { slug: "n-1970", label: "1970", date: "1970", dateDoubt: null, place: null, placeDoubt: null },
+      next: { slug: "n-1970-05-01", label: "1970-05-01, Test Hall", date: "1970-05-01", dateDoubt: null, place: "Test Hall", placeDoubt: null },
     });
     expect((await getAdjacentPublicShows(ids.dated, db)).prev?.label).toBe("1970-05");
-    // HSA-567: the time the page prints follows the date.
+    // HSA-567: the label the page prints follows the date.
     expect(await getAdjacentPublicShows(ids.tiedFirst, db)).toMatchObject({ prev: { slug: "n-1970-05-01" }, next: { slug: "n-1970-06-10-b", label: "1970-06-10 (Late)", date: "1970-06-10 (Late)" } });
     expect(await getAdjacentPublicShows(ids.tiedSecond, db)).toMatchObject({ prev: { slug: "n-1970-06-10-a", label: "1970-06-10, Test Hall" } });
   });

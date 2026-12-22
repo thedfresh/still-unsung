@@ -34,20 +34,20 @@ describe("ShowHeader identity", () => {
       pageText: "Invented page text.",
     });
     expect(page.querySelector("[data-show-place]")?.textContent).toBe("Test Hall");
-    expect(page.querySelector("h1")?.textContent).toMatch(/1980 · Late$/);
+    expect(page.querySelector("h1")?.textContent).toMatch(/1980 \(Late\)$/);
     expect(page.querySelector("[data-show-time]")?.textContent).toBe("Scheduled Time: 10 PM");
     expect(draw().querySelector("[data-show-time]")).toBeNull();
     expect(page.textContent).toContain("Test Fest 1980");
     for (const gone of ["Invented Billing", "Invented Act", "Hunter's part", "Invented page text", "At a glance"]) expect(page.textContent).not.toContain(gone);
   });
 
-  it("marks a doubtful date and place with the quiet words '(not certain)', and a firm one with nothing", () => {
+  it("marks a doubtful date and place with the '?' mark, and a firm one with nothing", () => {
     const firm = draw();
-    expect(firm.textContent).not.toContain("(not certain)");
+    expect(firm.querySelector("[data-uncertain]")).toBeNull();
     // A public page flags only "possible" and "not known" (HSA-411).
     const doubtful = draw({ date: { ...show().date, dateCertainty: "POSSIBLE" }, placeCertainty: "POSSIBLE" });
-    expect(doubtful.querySelector("h1")?.textContent).toContain("(not certain)");
-    expect(doubtful.querySelector("[data-show-place]")?.textContent).toContain("(not certain)");
+    expect(doubtful.querySelector("h1 [data-uncertain]")?.textContent).toMatch(/^\?/);
+    expect(doubtful.querySelector("[data-show-place] [data-uncertain]")?.textContent).toMatch(/^\?/);
   });
 
   it("says the status of a show that did not take place", () => {
@@ -56,12 +56,12 @@ describe("ShowHeader identity", () => {
   });
 
   it("shows previous and next as pills with the date (and time) and the venue; a year-only show reads as its year", () => {
-    const prev = { slug: "p", label: "1978, Test Barn", date: "1978", place: "Test Barn" };
-    const next = { slug: "n", label: "1980-11-15 (Early), Test Club", date: "1980-11-15 (Early)", place: "Test Club" };
+    const prev = { slug: "p", label: "1978, Test Barn", date: "1978", place: "Test Barn", dateDoubt: null, placeDoubt: "possible" };
+    const next = { slug: "n", label: "1980-11-15 (Early), Test Club", date: "1980-11-15 (Early)", place: "Test Club", dateDoubt: null, placeDoubt: null };
     const nav = draw({}, prev, next).querySelector('nav[data-show-neighbours="top"]')!;
     const links = [...nav.querySelectorAll("a")];
     // The arrows are hidden from screen readers; the words before and between are for them only.
-    expect(links[0].textContent).toBe("‹Previous show: 1978, Test Barn");
+    expect(links[0].textContent).toBe("‹Previous show: 1978, Test Barn?Possible");
     expect(links[1].textContent).toBe("Next show: 1980-11-15 (Early), Test Club›");    expect(nav.textContent).not.toMatch(/songs?\b/);
   });
 });
