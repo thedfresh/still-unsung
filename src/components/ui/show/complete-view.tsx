@@ -25,7 +25,7 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
  * journal entries and stage talk; right, about this show, firsts and lasts, recordings, on stage, sources and more shows
  * (HSA-576, HSA-577). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
  * stage talk, about this show, on stage, journal, sources, more shows. With no setlist, about this show
- * follows the "No setlist" line in the left column.
+ * comes right after the "No setlist" line there; on a desktop it is always on the right (user, 2026-12-22).
  * Written about and the per-fact sources are in the Verbose and Sources views (HSA-570). A section shows only when it has content.
  */
 export function CompleteView({
@@ -53,12 +53,6 @@ export function CompleteView({
             {listed ? <SetlistView setlist={setlist} /> : <NoSetlist show={show} />}
           </section>
         </Slot>
-        {/* With no setlist, what is known of the show is its notes: they take the main column (HSA-577). */}
-        {!listed && (
-          <Slot order="order-2">
-            <AboutShow show={show} />
-          </Slot>
-        )}
         <Slot order="order-8">
           <Journal show={show} />
         </Slot>
@@ -67,11 +61,10 @@ export function CompleteView({
         </Slot>
       </div>
       <div data-show-column="side" className={column}>
-        {listed && (
-          <Slot order="order-6">
-            <AboutShow show={show} />
-          </Slot>
-        )}
+        {/* On a phone with no setlist, the notes are what is known of the show: they come right after that line. */}
+        <Slot order={listed ? "order-6" : "order-2"}>
+          <AboutShow show={show} />
+        </Slot>
         <Slot order="order-3">
           <FirstsAndLasts stats={stats} />
         </Slot>

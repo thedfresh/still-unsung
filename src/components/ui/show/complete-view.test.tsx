@@ -40,11 +40,13 @@ describe("CompleteView with no setlist", () => {
     expect(page.textContent).toContain("Invented Song");
   });
 
-  it("puts About this show in the main column, not the side, when there is no setlist (HSA-577)", () => {
+  it("puts About this show in the side column with no setlist too; on a phone it comes right after that line", () => {
     const page = draw({ billedAs: "Invented Billing" });
-    const main = page.querySelector('[data-show-column="main"]');
-    expect(main?.querySelector('section[aria-labelledby="about-show"]')?.textContent).toContain("Billed as: Invented Billing");
-    expect(page.querySelectorAll('section[aria-labelledby="about-show"]')).toHaveLength(1);
+    const about = page.querySelectorAll('section[aria-labelledby="about-show"]');
+    expect(about).toHaveLength(1);
+    expect(about[0].textContent).toContain("Billed as: Invented Billing");
+    expect(about[0].closest("[data-show-column]")?.getAttribute("data-show-column")).toBe("side");
+    expect(about[0].parentElement?.className).toContain("order-2");
   });
 
   it("says nothing in the setlist's place for a show that did not take place: the header says its status", () => {
