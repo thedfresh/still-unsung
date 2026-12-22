@@ -1,20 +1,46 @@
-// A recording's two outside IDs that its Details edit (HSA-553): the Live Music Archive item and
-// the etree ID. They are the recording's ExternalId rows (item 50), the same rows its ⋯ panel lists.
+// A recording's outside IDs that its Details edit (HSA-553): the Live Music Archive item, the etree
+// ID, and the ID of a video at Vimeo or YouTube. They are the recording's ExternalId rows (item 50), the same rows its ⋯ panel lists.
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { Choice, ExternalIdRow } from "@/lib/records/edit-types";
-import { ARCHIVE_LINK_SYSTEM, ETREE_LINK_SYSTEM } from "./archive-links";
+import { ARCHIVE_LINK_SYSTEM, ETREE_LINK_SYSTEM, VIMEO_LINK_SYSTEM, YOUTUBE_LINK_SYSTEM } from "./archive-links";
 
 /** The fields in a recording's Details: the field's label, and the link system it writes. */
 export const RECORDING_ID_FIELDS = [
   { label: "Live Music Archive ID", system: ARCHIVE_LINK_SYSTEM },
   { label: "etree ID", system: ETREE_LINK_SYSTEM },
+  { label: "Vimeo ID", system: VIMEO_LINK_SYSTEM },
+  { label: "YouTube ID", system: YOUTUBE_LINK_SYSTEM },
 ] as const;
 
+/** The whole web addresses of a public video, by link system, each with the ID as its first group. */
+const VIDEO_ADDRESSES: Readonly<Record<string, readonly RegExp[]>> = {
+  [VIMEO_LINK_SYSTEM]: [
+    /^(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(?:channels\/[\w-]+\/|groups\/[\w-]+\/videos\/)?(\d+)\/?(?:[?#].*)?$/i,
+    // An "h=" is the code of an unlisted video: its link does not work with the ID alone.
+    /^(?:https?:\/\/)?player\.vimeo\.com\/video\/(\d+)\/?(?!.*[?&]h=)(?:[?#].*)?$/i,
+  ],
+  [YOUTUBE_LINK_SYSTEM]: [
+    /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/watch\?(?:[^#]*&)?v=([\w-]{11})(?:[&#].*)?$/i,
+    /^(?:https?:\/\/)?(?:www\.|m\.)?youtube\.com\/(?:live|shorts|embed)\/([\w-]{11})\/?(?:[?#].*)?$/i,
+    /^(?:https?:\/\/)?youtu\.be\/([\w-]{11})\/?(?:[?#].*)?$/i,
+  ],
+};
+
+/** The ID in a video address of the field's own link system. Any other text comes back as it is. */
+export function idFromAddress(system: string, typed: string): string {
+  const text = typed.trim();
+  for (const address of VIDEO_ADDRESSES[system] ?? []) {
+    const id = address.exec(text)?.[1];
+    if (id) return id;
+  }
+  return typed;
+}
+
 /** The fields whose link system is in the list, each with the system's ID. */
-export function recordingIdFields(systems: readonly Choice[]): Array<{ label: string; linkSystemId: number }> {
+export function recordingIdFields(systems: readonly Choice[]): Array<{ label: string; system: string; linkSystemId: number }> {
   return RECORDING_ID_FIELDS.flatMap((field) => {
     const system = systems.find((s) => s.label === field.system);
-    return system ? [{ label: field.label, linkSystemId: system.id }] : [];
+    return system ? [{ label: field.label, system: field.system, linkSystemId: system.id }] : [];
   });
 }
 

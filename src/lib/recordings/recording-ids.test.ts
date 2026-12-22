@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DraftPanel } from "@/lib/records/record-panel";
 import type { ExternalIdRow } from "@/lib/records/edit-types";
-import { recordingIdFields, recordingIdValue, setRecordingId } from "./recording-ids";
+import { idFromAddress, recordingIdFields, recordingIdValue, setRecordingId } from "./recording-ids";
 
-// HSA-553: a recording's Live Music Archive ID and etree ID in its Details. Invented values only.
+// HSA-553: a recording's outside IDs in its Details. Invented values only.
 
 const ARCHIVE = 7;
 const ETREE = 8;
@@ -13,12 +13,31 @@ let made = 0;
 const newKey = () => `new-${++made}`;
 
 describe("a recording's outside IDs in its Details", () => {
-  it("are the two systems that the list holds", () => {
-    expect(recordingIdFields([{ id: ETREE, label: "EtreeDB" }, { id: ARCHIVE, label: "Live Music Archive" }, { id: 9, label: "YouTube" }])).toEqual([
-      { label: "Live Music Archive ID", linkSystemId: ARCHIVE },
-      { label: "etree ID", linkSystemId: ETREE },
+  it("are the systems that the list holds, in the order of the fields", () => {
+    expect(recordingIdFields([{ id: ETREE, label: "EtreeDB" }, { id: ARCHIVE, label: "Live Music Archive" }, { id: 9, label: "YouTube" }, { id: 10, label: "Vimeo" }, { id: 11, label: "DOI" }])).toEqual([
+      { label: "Live Music Archive ID", system: "Live Music Archive", linkSystemId: ARCHIVE },
+      { label: "etree ID", system: "EtreeDB", linkSystemId: ETREE },
+      { label: "Vimeo ID", system: "Vimeo", linkSystemId: 10 },
+      { label: "YouTube ID", system: "YouTube", linkSystemId: 9 },
     ]);
-    expect(recordingIdFields([{ id: 9, label: "YouTube" }])).toEqual([]);
+    expect(recordingIdFields([{ id: 11, label: "DOI" }])).toEqual([]);
+  });
+
+  it("take the ID out of a whole address of the field's own system", () => {
+    for (const address of ["https://vimeo.com/123456789", " vimeo.com/123456789/ ", "https://www.vimeo.com/123456789?share=copy#t=10s", "https://vimeo.com/channels/staff-picks/123456789", "https://player.vimeo.com/video/123456789?title=0"]) {
+      expect(idFromAddress("Vimeo", address), address).toBe("123456789");
+    }
+    for (const address of ["https://www.youtube.com/watch?v=abc-DEF_123", "https://m.youtube.com/watch?list=x&v=abc-DEF_123&t=5", "https://www.youtube.com/live/abc-DEF_123", "https://youtube.com/shorts/abc-DEF_123?x=1", "https://youtu.be/abc-DEF_123?si=y"]) {
+      expect(idFromAddress("YouTube", address), address).toBe("abc-DEF_123");
+    }
+  });
+
+  it("leave other text, another system's address and an unlisted video's address as typed", () => {
+    for (const text of ["123456789", " 12 ", "", "https://youtu.be/abc-DEF_123", "https://vimeo.com/123456789/a1b2c3", "https://player.vimeo.com/video/123456789?h=a1b2c3", "https://example.test/123456789"]) {
+      expect(idFromAddress("Vimeo", text), text).toBe(text);
+    }
+    expect(idFromAddress("YouTube", "https://vimeo.com/123456789")).toBe("https://vimeo.com/123456789");
+    expect(idFromAddress("EtreeDB", "https://vimeo.com/123456789")).toBe("https://vimeo.com/123456789");
   });
 
   it("show the first row of the system, or nothing when that row is removed or missing", () => {
