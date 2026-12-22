@@ -1,11 +1,14 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MorePublicShows, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
 import { KNOWN_COUNT_NOTE, NO_SETLIST_LINE } from "@/lib/data/wording";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { set, show, song, talk, vocal } from "@/lib/shows/test-objects";
 import { CompleteView } from "./complete-view";
+
+// The real one is async (it resolves wikilinks from the database), and this renderer cannot draw it.
+vi.mock("@/components/ui/public-text", () => ({ PublicText: ({ source }: { source: string }) => <p>{source}</p> }));
 
 afterEach(cleanup);
 
@@ -118,6 +121,17 @@ describe("CompleteView sections", () => {
     expect([...(section?.querySelectorAll("li a") ?? [])].map((a) => a.textContent)).toEqual(["1 show at Test Barn", "All 557 Invented Band shows"]);
     expect(section?.textContent).not.toMatch(/\bsongs?\b/);
     expect(page.querySelector('section[aria-labelledby="journal"]')).toBeNull();
+  });
+
+  it("puts Hunter's journal entries under the setlist in the main column, and leaves them out of About this show", () => {
+    const entry = { id: 1, body: "**Robert Hunter, Road Journal, 1/1/03**, entry of January 1, 1903:" };
+    const page = draw({ notes: [entry], sets: [set([song(1, "Alpha")])] });
+    const slots = [...page.querySelectorAll('[data-show-column="main"] > div')].map((slot) => slot.querySelector("section")?.getAttribute("aria-labelledby"));
+    expect(slots.slice(0, 2)).toEqual(["setlist", "journal"]);
+    expect(page.querySelector('section[aria-labelledby="about-show"]')).toBeNull();
+    cleanup();
+    const both = draw({ notes: [entry, { id: 2, body: "An invented note." }], sets: [set([song(1, "Alpha")])] });
+    expect(both.querySelector('[data-show-column="side"] section[aria-labelledby="about-show"]')?.textContent).toMatch(/An invented note\.$/);
   });
 
   it("puts the Sources box right above More shows, on a desktop and in a phone's order (HSA-634)", () => {

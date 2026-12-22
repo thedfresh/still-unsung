@@ -209,7 +209,7 @@ export async function getAdjacentPublicShows(
   const before = index.previous(id, linked);
   const after = index.next(id, linked);
   const ids = [before?.id, after?.id].filter((one): one is number => one !== undefined);
-  const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, showLabelOf(row)]));
+  const labels = new Map((ids.length > 0 ? await loadShowLines(db, ids) : []).map((row) => [row.id, { ...showLabelOf(row), timeLabel: row.timeLabel }]));
   const link = (show: IndexedShow | null): PublicShowLink | null => {
     const label = show ? labels.get(show.id) : undefined;
     return show?.slug && label ? { slug: show.slug, ...neighbourName(label) } : null;
@@ -232,7 +232,7 @@ export async function getMorePublicShows(id: number, db: PrismaClient = getPrism
     more.placeId === null ? null : listedShowsAtPlaces(db, [more.placeId]),
     more.bandId === null ? null : bandListedShows(db, more.bandId),
   ]);
-  const labels = new Map(lines.map((row) => [row.id, showLabelOf(row)]));
+  const labels = new Map(lines.map((row) => [row.id, { ...showLabelOf(row), timeLabel: row.timeLabel }]));
   const link = (showId: number): PublicShowLink | null => {
     const slug = index.get(showId)?.slug;
     const label = labels.get(showId);

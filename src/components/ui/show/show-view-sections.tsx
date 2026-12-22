@@ -8,7 +8,7 @@ import { groupShowStats, hasShowStats, type ShowStatLines, type StatSong } from 
 import { ShowPart } from "./show-sections";
 
 /**
- * Show notes (Verbose view): the show's own notes, under one plain heading. The Complete view shows
+ * Show notes (Verbose view): the show's own notes but its journal entries (`Journal`), under one plain heading. The Complete view shows
  * them in "About this show" (`NoteTexts`). A set's notes sit under the set, a song's on its row.
  */
 export function ShowNotes({ notes }: { notes: PublicNote[] }) {

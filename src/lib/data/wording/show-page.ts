@@ -18,7 +18,7 @@ export const SHOW_SECTION_TITLES = {
   stageTalk: "Stage talk",
   whoPlayed: "Who played",
   onStage: "On stage",
-  journal: "Journal",
+  journal: "Hunter's journal",
   recordings: "Recordings",
   sources: "Sources and credits",
   /** The Complete view's Sources box (HSA-634). */
