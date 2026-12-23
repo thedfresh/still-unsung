@@ -253,6 +253,14 @@ body {
   outline-offset: 2px;
 }
 
+/* Screen-reader words ("runs into", "possible") stay out of text a reader copies (user, 2026-12-23). */
+@layer utilities {
+  .sr-only {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+
 /*
  * A show card's links and marks (HSA-590): one short class each, not a chain of utilities. A list
  * of shows draws hundreds of cards and thousands of links, and every class is sent twice (in the

@@ -35,9 +35,10 @@ function SetLine({ set, label }: { set: CompactSet; label: string | null }) {
         <Fragment key={song.id}>
           <Named name={song.title} href={song.href} doubt={song.doubt} />
           {song.joinsNext ? (
-            <span className="px-1 text-body">
+            <span className="text-body">
+              {" "}
               <span aria-hidden="true">›</span>
-              <span className="sr-only">runs into</span>
+              <span className="sr-only"> runs into </span>{" "}
             </span>
           ) : i < set.songs.length - 1 ? (
             ", "
