@@ -180,7 +180,10 @@ describe("TimelineCard setlist", () => {
 
   it("keeps the grey line when it is in doubt whether the show took place, and drops it for a canceled show", () => {
     const line = "No setlist is known for this show.";
-    expect(draw({ ...card([]), statusWords: "Took place", statusDoubt: "possible" }).textContent).toContain(line);
+    const doubtful = draw({ ...card([]), statusDoubt: "not certain that this show took place" });
+    expect(doubtful.textContent).toContain(line);
+    expect(doubtful.querySelector("h3 [data-uncertain]")?.getAttribute("title")).toBe("Not certain that this show took place");
+    expect(doubtful.querySelectorAll("[data-uncertain]")).toHaveLength(1);
     expect(draw({ ...card([]), statusWords: "Canceled", tookPlace: false }).textContent).not.toContain(line);
   });
 

@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { cardStatusWords, publicCertaintyWords, showTypeNote, timeText, tookPlace } from "@/lib/data/wording";
+import { cardStatusWords, showTypeNote, statusDoubtWords, timeText, tookPlace } from "@/lib/data/wording";
 import { showBandTheme } from "@/lib/band-theme";
 import { isShown } from "@/lib/data/visibility";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
@@ -48,8 +48,8 @@ export async function getShowCards(ids: number[], db: PrismaClient = getPrisma()
     return {
       ...line,
       billedAs: row.billedAs,
-      statusWords: cardStatusWords(row.status, row.statusCertainty),
-      statusDoubt: publicCertaintyWords(row.statusCertainty),
+      statusWords: cardStatusWords(row.status),
+      statusDoubt: statusDoubtWords(row.status, row.statusCertainty),
       tookPlace: tookPlace(row.status),
       setlist: compactSetlist(showSets),
       // The Complete view's own setlist and numbered notes (HSA-585). Stage talk is not on a card.
@@ -81,7 +81,9 @@ async function showLines<R extends LineShowRow>(ids: number[], rows: R[], db: Pr
       placeCertainty: row.placeCertainty,
       band: theme && row.band ? { name: row.band.name, ...theme } : null,
       kind: row.showType ? showTypeNote(row.showType.name) : null,
-      statusWords: cardStatusWords(row.status, row.statusCertainty),
+      statusWords: cardStatusWords(row.status),
+      tookPlace: tookPlace(row.status),
+      statusDoubt: statusDoubtWords(row.status, row.statusCertainty),
     };
     return { row, line };
   });

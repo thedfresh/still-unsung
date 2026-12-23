@@ -205,8 +205,10 @@ export interface PublicShow {
   placeCertainty: PublicCertainty;
   billedAs: string | null;
   band: { name: string; slug: string | null; isHunterBand: boolean } | null;
-  /** The status in words, without its doubt (`statusCertainty` has it); null for a show that took place with no doubt about it. */
+  /** The status in words, without its doubt; null for a show that took place, in doubt or not. */
   statusWords: string | null;
+  /** The doubt of the status in words, for a "?" mark (`statusDoubtWords`); null when sure. */
+  statusDoubt: string | null;
   /** False for a show that did not take place (canceled, spurious), however sure that is. A doubtful show that took place stays true. */
   tookPlace: boolean;
   /** How sure the status is; the Sources view explains it when it is not confirmed. */

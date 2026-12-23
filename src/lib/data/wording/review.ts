@@ -89,11 +89,22 @@ export function tookPlace(status: string): boolean {
 
 /**
  * A show card's status words: "Canceled", "Spurious". The doubt is apart, for a "?" mark
- * (`publicCertaintyWords`). Null for a show that took place and is confirmed: the card says nothing.
+ * (`statusDoubtWords`). Null for a show that took place, in doubt or not: "Took place" tells a reader nothing.
  */
-export function cardStatusWords(status: string, certainty: string): string | null {
-  if (status === "TOOK_PLACE" && publicCertaintyWords(certainty) === null) return null;
-  return capitalize(showStatusWords(status));
+export function cardStatusWords(status: string): string | null {
+  return tookPlace(status) ? null : capitalize(showStatusWords(status));
+}
+
+/** The words of the "?" mark for a doubt about the status; null when there is none to say. */
+export function statusDoubtWords(status: string, certainty: string): string | null {
+  const words = publicCertaintyWords(certainty);
+  if (words === null || !tookPlace(status)) return words;
+  return certainty === "UNKNOWN" ? "not known whether this show took place" : "not certain that this show took place";
+}
+
+/** The words of the "?" mark after a show's date: the date's doubt, and the doubt that the show took place. */
+export function dateMarkWords(date: string | null, show: { tookPlace: boolean; statusDoubt: string | null }): string | null {
+  return [date, show.tookPlace ? show.statusDoubt : null].filter(Boolean).join("; ") || null;
 }
 
 /** The extent in words. COMPLETE is the presumed default and shows as nothing. */

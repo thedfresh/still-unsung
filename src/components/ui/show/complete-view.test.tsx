@@ -57,7 +57,7 @@ describe("CompleteView with no setlist", () => {
   });
 
   it("says no setlist is known when it is only in doubt whether the show took place", () => {
-    const page = draw({ statusWords: "Took place", statusCertainty: "POSSIBLE" });
+    const page = draw({ statusDoubt: "not certain that this show took place", statusCertainty: "POSSIBLE" });
     expect(page.querySelector("[data-no-setlist]")?.textContent).toBe(NO_SETLIST_LINE);
   });
 });

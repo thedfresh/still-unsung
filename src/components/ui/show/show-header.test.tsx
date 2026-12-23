@@ -56,6 +56,15 @@ describe("ShowHeader identity", () => {
     expect(draw().querySelector("[data-show-status]")).toBeNull();
   });
 
+  it("says a doubt that the show took place on the date's one mark, with no status badge", () => {
+    const statusDoubt = "not certain that this show took place";
+    const page = draw({ statusDoubt });
+    expect(page.querySelector("[data-show-status]")).toBeNull();
+    expect(page.querySelector("h1 [data-uncertain]")?.getAttribute("title")).toBe("Not certain that this show took place");
+    const both = draw({ statusDoubt, date: { ...show().date, dateCertainty: "POSSIBLE" } });
+    expect([...both.querySelectorAll("h1 [data-uncertain]")].map((mark) => mark.getAttribute("title"))).toEqual(["Possible; not certain that this show took place"]);
+  });
+
   it("shows previous and next as pills with the date (and time) and the venue; a year-only show reads as its year", () => {
     const prev = { slug: "p", label: "1978, Test Barn", date: "1978", place: "Test Barn", dateDoubt: null, placeDoubt: "possible" };
     const next = { slug: "n", label: "1980-11-15 (Early), Test Club", date: "1980-11-15 (Early)", place: "Test Club", dateDoubt: null, placeDoubt: null };
