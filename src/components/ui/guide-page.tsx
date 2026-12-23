@@ -1,3 +1,4 @@
+import { PAGE_TITLE } from "@/components/ui/styles";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
@@ -24,7 +25,7 @@ async function GuideText({ slug, fallback, section }: { slug: string | Promise<s
   if (!page) return fallback;
   return (
     <>
-      <h1 className="text-section font-semibold text-ink">{page.title}</h1>
+      <h1 className={PAGE_TITLE}>{page.title}</h1>
       <PublicText source={page.body} />
     </>
   );

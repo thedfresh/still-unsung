@@ -1,3 +1,4 @@
+import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -42,7 +43,7 @@ async function CitationExample() {
 function CreditsText() {
   return (
     <>
-      <h1 className="text-section font-semibold text-ink">Credits and rights</h1>
+      <h1 className={PAGE_TITLE}>Credits and rights</h1>
 
       <h2 className={H2}>Credits</h2>
       <p className="text-body">
