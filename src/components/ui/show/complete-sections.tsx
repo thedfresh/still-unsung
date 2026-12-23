@@ -86,7 +86,7 @@ function CreditPiece({ part }: { part: CreditPart }) {
     <a href={part.href} rel="noopener noreferrer" className={LINK}>
       {part.text}
       <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-      <span aria-hidden="true"> ↗</span>
+      <span aria-hidden="true" data-no-copy=""> ↗</span>
     </a>
   );
 }
