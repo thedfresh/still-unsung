@@ -115,6 +115,9 @@ const VOCAL_SELECT = {
   passage: { select: { id: true, label: true, role: true, ...ENTITY_FLAG } },
 } as const;
 
+/** Who delivered a segment. The key only tells the builder who Hunter is and never leaves it. */
+const DELIVERED_BY_SELECT = { ...NAMED.select, key: true } as const;
+
 /** Which vocal entries both reads take, and their order: the public ones of a public segment. */
 const PUBLIC_VOCALS = { where: visibleWithin("vocalEntry", "segment"), orderBy: { id: "asc" } } as const;
 
@@ -130,7 +133,7 @@ export function loadPublicSegments(db: PrismaClient, setIds: number[]) {
       ...SEGMENT_OWN,
       work: { select: WORK_SELECT },
       tuneFromWork: { select: { title: true, ...ENTITY_FLAG } },
-      deliveredBy: NAMED,
+      deliveredBy: { select: DELIVERED_BY_SELECT },
       vocals: { ...PUBLIC_VOCALS, select: VOCAL_SELECT },
     },
   });
@@ -153,7 +156,7 @@ export async function loadPublicSegmentsBatched(db: PrismaClient, setIds: number
   const singerIds = unique(segments.map((row) => row.deliveredById));
   const [works, people, vocals] = await Promise.all([
     workIds.length > 0 ? db.work.findMany({ where: { id: { in: workIds } }, select: WORK_SELECT }) : [],
-    singerIds.length > 0 ? db.person.findMany({ where: { id: { in: singerIds } }, select: { id: true, ...NAMED.select } }) : [],
+    singerIds.length > 0 ? db.person.findMany({ where: { id: { in: singerIds } }, select: { id: true, ...DELIVERED_BY_SELECT } }) : [],
     segments.length > 0
       ? db.vocalEntry.findMany({ where: { segmentId: { in: segments.map((row) => row.id) }, ...PUBLIC_VOCALS.where }, orderBy: PUBLIC_VOCALS.orderBy, select: { segmentId: true, ...VOCAL_SELECT } })
       : [],
@@ -169,7 +172,7 @@ export async function loadPublicSegmentsBatched(db: PrismaClient, setIds: number
       ...own,
       work: (workId === null ? undefined : workById.get(workId)) ?? null,
       tuneFromWork: tuneFrom ? { title: tuneFrom.title, entity: tuneFrom.entity } : null,
-      deliveredBy: singer ? { name: singer.name, entity: singer.entity } : null,
+      deliveredBy: singer ? { name: singer.name, key: singer.key, entity: singer.entity } : null,
       vocals: vocalsOf.get(own.id) ?? [],
     };
   });

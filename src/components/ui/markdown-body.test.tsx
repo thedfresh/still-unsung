@@ -35,3 +35,10 @@ describe("MarkdownBody trailing node", () => {
     expect(container.querySelector("sup")).toBeNull();
   });
 });
+
+describe("MarkdownBody leading node", () => {
+  it("sits at the start of the first paragraph, before its words", () => {
+    const { container } = render(<MarkdownBody source={"First.\n\nSecond."} leading={<b>Name: </b>} trailing={marks} />);
+    expect([...container.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["Name: First.", "Second.1"]);
+  });
+});

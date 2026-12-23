@@ -153,6 +153,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     joinsNext: false,
     summary: null,
     deliveredBy: null,
+    deliveredByHunter: false,
     deliveredByCertainty: "CONFIRMED",
     vocals: [],
     derivedSingers: [],
