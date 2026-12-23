@@ -38,7 +38,7 @@ function styleOf({ doubt, singers, fromMemory, partial }: SongTitleFacts): { wor
     words: (
       <>
         {doubt && <UncertainMark doubt={doubt} />}
-        {partial && <span aria-hidden="true">{PARTIAL_MARK}</span>}
+        {partial && <span aria-hidden="true" data-no-copy="">{PARTIAL_MARK}</span>}
         <span className="sr-only"> ({said.join("; ")})</span>
       </>
     ),

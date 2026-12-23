@@ -24,7 +24,7 @@ function LyricsLink({ link }: { link: PublicOuterLink }) {
     <a href={link.url} rel="noopener noreferrer" className={`${LINK} inline-flex min-h-6 items-center font-semibold`}>
       {lyricsLinkText(link.label)}
       <span className="sr-only"> {OPENS_ANOTHER_SITE}</span>
-      <span aria-hidden="true">&nbsp;↗</span>
+      <span aria-hidden="true" data-no-copy="">&nbsp;↗</span>
     </a>
   );
 }

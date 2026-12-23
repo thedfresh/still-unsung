@@ -246,7 +246,7 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
           <a key={link.url} href={link.url} rel="noopener noreferrer" className="break-all text-small text-gold-darker underline underline-offset-3">
             {link.label}
             <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-            <span aria-hidden="true"> ↗</span>
+            <span aria-hidden="true" data-no-copy=""> ↗</span>
           </a>
         ))}
         {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}

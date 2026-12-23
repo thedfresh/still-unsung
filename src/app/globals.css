@@ -253,9 +253,16 @@ body {
   outline-offset: 2px;
 }
 
-/* Screen-reader words ("runs into", "possible") stay out of text a reader copies (user, 2026-12-23). */
+/*
+ * What a reader copies is the text alone (user, 2026-12-23): no screen-reader words ("runs into"),
+ * note numbers, "?" marks, or signs marked `data-no-copy` ("†", "↗"). ">" and "//" stay: they are
+ * part of a written setlist.
+ */
 @layer utilities {
-  .sr-only {
+  .sr-only,
+  sup,
+  [data-uncertain],
+  [data-no-copy] {
     -webkit-user-select: none;
     user-select: none;
   }
