@@ -14,6 +14,7 @@ export function CountLink({
   section,
   opens,
   plainClassName,
+  className = SMALL_LINK,
 }: {
   count: number;
   /** The count in words: "3 shows", "Played once". */
@@ -25,10 +26,12 @@ export function CountLink({
   /** For a screen reader: what the link opens, "the list of shows by Roadhog". */
   opens: string;
   plainClassName?: string;
+  /** The classes of the link, for a count on a band's colour. */
+  className?: string;
 }) {
   if (count === 0 || !path) return <span className={plainClassName}>{text}</span>;
   return (
-    <Link href={`${path}#${section}`} className={SMALL_LINK}>
+    <Link href={`${path}#${section}`} className={className}>
       {text}
       <span className="sr-only">, open {opens}</span>
     </Link>

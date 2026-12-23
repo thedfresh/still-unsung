@@ -87,7 +87,7 @@ describe("the band pages: one counting rule (item 80)", () => {
     const guestSet = await addSet(showId, await testSetType(fixture.tag));
     await db.set.update({ where: { id: guestSet }, data: { bandId: guest } });
     const list = await listPublicBands(db);
-    const listed = [...list.own, ...list.sitIn, ...list.acts].map((band) => band.slug);
+    const listed = [...list.main, ...list.other, ...list.sitIn, ...list.acts].map((band) => band.slug);
     expect(listed).toContain(`band-y-${fixture.tag}`);
     expect(listed).not.toContain(`band-z-${fixture.tag}`);
     const page = await bandPage(`band-z-${fixture.tag}`);
@@ -148,6 +148,34 @@ describe("a band page in the round 3 style", () => {
   });
 });
 
+describe("the sections of the band list", () => {
+  /** A band with one show in the year given, of a type that counts or not. */
+  async function bandWithShow(name: string, isHunterBand: boolean, year: number, counts = true): Promise<string> {
+    const id = await entity("BAND");
+    const slug = `${name}-${fixture.tag}`;
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [id, `Band ${name}`, slug, isHunterBand]);
+    const show = await addShow({ slug: `${year}-05-01-${slug}`, year, month: 5, day: 1, bandId: id });
+    if (!counts) await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [await listValue("show_types", "name", `Studio Session ${fixture.tag}`, { includeInStats: false }), show]);
+    return slug;
+  }
+
+  it("puts an early band with the ad hoc bands though it is not flagged as his, in the order of the first show", async () => {
+    const late = await bandWithShow("late", true, 1986);
+    const early = await bandWithShow("early", false, 1963);
+    const guest = await bandWithShow("guest", false, 1992);
+    const list = await listPublicBands(db);
+    const slugs = (bands: { slug: string | null }[]) => bands.map((band) => band.slug);
+    expect(slugs(list.other).filter((slug) => slug === late || slug === early)).toEqual([early, late]);
+    expect(slugs(list.sitIn)).toContain(guest);
+  });
+
+  it("lists a band whose only show does not count, with the show's type and year", async () => {
+    const slug = await bandWithShow("session", true, 1973, false);
+    const card = (await listPublicBands(db)).other.find((band) => band.slug === slug);
+    expect(card).toMatchObject({ shows: 0, uncountedTypes: [`Studio Session ${fixture.tag}`], first: 1973, last: 1973 });
+  });
+});
+
 describe("studio sessions and interviews on the band and person pages (item 189)", () => {
   it("lists a studio session of the band and its member, marked by type, and counts it in no total", async () => {
     const bandA = (await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandA } })).id;
@@ -159,6 +187,9 @@ describe("studio sessions and interviews on the band and person pages (item 189)
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.totalShows).toBe(4);
     expect(a.listedShows).toBe(5);
+    // The band list gives the counted shows, and keeps the session's type apart.
+    const card = (await listPublicBands(db)).other.find((band) => band.slug === fixture.slugs.bandA);
+    expect(card).toMatchObject({ shows: 4, uncountedTypes: [`Studio Session ${fixture.tag}`], first: 1977, last: 1979 });
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
     expect(a.shows.rows.find((card) => card.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
 

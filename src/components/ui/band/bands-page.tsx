@@ -13,28 +13,20 @@ import { SITE_NAME } from "@/lib/site-config";
 const BANDS_PATH = RECORD_KINDS.Band.list.path;
 
 /** The class of the page's `<article>`. */
-export const BANDS_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`;
+export const BANDS_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-9 px-4 py-6 sm:px-6`;
 
 /** The band list's metadata (A5.1, HSA-254). It has one address, and that address is indexed. */
 export function bandsPageMetadata(): Promise<Metadata> {
   return pageMetadata({
     title: `Bands – ${SITE_NAME}`,
-    description: "Robert Hunter's own bands and the bands he sat in with, with their members and the number of shows.",
+    description: "Robert Hunter's bands, from his first folk and bluegrass groups to Roadhog, Comfort and the Dinosaurs, the bands he sat in with, and the acts he shared a bill with.",
     path: BANDS_PATH,
   });
 }
 
-/** The page's heading and its first line, above the list. */
+/** The page's heading. */
 export function BandsHeader() {
-  return (
-    <>
-      <h1 className="text-section font-semibold text-ink">Bands</h1>
-      <p className="text-body">
-        The bands Robert Hunter led or played in, and the bands he sat in with. Open a band to see its members, its shows and the songs
-        written for it.
-      </p>
-    </>
-  );
+  return <h1 className="font-display text-title font-semibold text-ink">Bands</h1>;
 }
 
 /** The list, read at request time: the build has no database. */

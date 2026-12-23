@@ -2,14 +2,30 @@
  * Plain words for the public band and people pages (HSA-254). Pure: no database, no React.
  */
 import { capitalize } from "./review";
+import { showsText } from "./places";
 import { performerRole } from "./show-page";
 import { joinWords } from "./shows";
 
-/** "3 members", "1 member", "No members". */
-export function membersText(count: number): string {
-  if (count === 0) return "No members";
-  return `${count} ${count === 1 ? "member" : "members"}`;
+/**
+ * A band's shows on its card: "3 shows". With no counted show, the listed ones by type
+ * ("1 studio session"), or together when their types differ.
+ */
+export function bandShowsText(counted: number, uncountedTypes: readonly string[]): string {
+  if (counted > 0 || uncountedTypes.length === 0) return showsText(counted);
+  const many = uncountedTypes.length;
+  if (new Set(uncountedTypes).size > 1) return `${many} studio sessions and interviews`;
+  return `${many} ${uncountedTypes[0].toLowerCase()}${many === 1 ? "" : "s"}`;
 }
+
+/** The words of the band list. */
+export const BAND_LIST_WORDS = {
+  main: "Hunter's bands",
+  other: "Early and ad hoc bands",
+  sitIn: "Sit-ins",
+  sitInText: "Bands he joined as a guest.",
+  acts: "Shared bills",
+  actsText: "Openers, headliners and co-headliners, with the number of shows when there is more than one. Only the bills recorded so far.",
+} as const;
 
 interface Span {
   totalShows: number;

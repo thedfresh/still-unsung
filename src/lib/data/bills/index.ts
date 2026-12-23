@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { billLinesByBand, billLinesOf, showBillOf, type ActRef, type BillLines, type BillRole, type BillShow, type ShowBill } from "@/lib/bills/lines";
+import { actsOnBills, billLinesOf, showBillOf, type ActRef, type BillLines, type BillRole, type BillShow, type ShowBill } from "@/lib/bills/lines";
 import { countedShowWhere } from "@/lib/data/counting";
 import { allOf, ENTITY_FLAG, publicName, visibleWhere, type Shown } from "@/lib/data/visibility";
 import { isHunterKey } from "@/lib/people/hunter";
@@ -88,7 +88,7 @@ export async function billLinesFor(db: PrismaClient, act: ActRef): Promise<BillL
   return billLinesOf(await loadBills(db, act), act);
 }
 
-/** The bill lines of every band that shared a bill with Hunter's act, by band ID. One query. */
-export async function allBandBillLines(db: PrismaClient): Promise<Map<number, BillLines>> {
-  return billLinesByBand(await loadBills(db, null));
+/** Every act that shared a bill with Hunter's act, public or not, with its number of shared shows. One query. */
+export async function allActsOnBills(db: PrismaClient): Promise<{ act: ActRef; shared: number }[]> {
+  return actsOnBills(await loadBills(db, null));
 }

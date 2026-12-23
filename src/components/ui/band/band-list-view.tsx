@@ -1,50 +1,150 @@
-import type { PublicBandList, PublicBandRow } from "@/lib/data/public/band-types";
-import { billLineText, membersText } from "@/lib/data/wording";
-import { ShowsCount } from "@/components/ui/list/count-link";
-import { ListRow, PROVISIONAL } from "@/components/ui/list/list-view";
-import { RecordName } from "@/components/ui/list/record-name";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { CountLink } from "@/components/ui/list/count-link";
+import { PROVISIONAL } from "@/components/ui/list/list-view";
+import { BAND_GROUP_LABELS, bandGroup, type BandGroup } from "@/lib/band-group";
+import { groupThemeClass } from "@/lib/band-theme";
+import type { PublicBandCard, PublicBandList, PublicBillAct } from "@/lib/data/public/band-types";
+import { BAND_LIST_WORDS as WORDS, bandShowsText, showsText, yearSpanText } from "@/lib/data/wording";
+import { publicHref } from "@/lib/record-links";
 
-function Group({ id, title, text, bands }: { id: string; title: string; text: string; bands: PublicBandRow[] }) {
-  if (bands.length === 0) return null;
+/** A card's name: a link that covers the whole card. The count above it (`COUNT`) keeps its own link. */
+const CARD_LINK = "after:absolute after:inset-0 hover:underline focus-visible:underline";
+const COUNT = "relative z-10 inline-flex min-h-6 items-center hover:underline focus-visible:underline";
+
+function Section({ id, title, text, children }: { id: string; title: string; text?: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="text-lead font-semibold text-band-ink">
-        {title}
-      </h2>
-      <p className="text-small text-body">{text}</p>
-      <ul role="list">
-        {bands.map((band) => (
-          <ListRow key={band.id} name={<RecordName kind="Band" name={band.name} slug={band.slug} />}>
-            <ShowsCount kind="Band" slug={band.slug} shows={band.shows} opens={`the list of shows by ${band.name}`} />
-            <span>{membersText(band.members)}</span>
-          </ListRow>
-        ))}
-      </ul>
+    <section aria-labelledby={id} className="flex flex-col gap-3.5">
+      <div>
+        <h2 id={id} className="font-display text-2xl font-semibold text-ink">
+          {title}
+        </h2>
+        {text && <p className="text-small text-body">{text}</p>}
+      </div>
+      {children}
     </section>
   );
 }
 
-/** The band list (A5.1): Hunter's own bands, then the bands he sat in with, each with members and shows. */
+function CardName({ band }: { band: PublicBandCard }) {
+  const href = publicHref("Band", band.slug);
+  return href ? (
+    <Link href={href} className={CARD_LINK}>
+      {band.name}
+    </Link>
+  ) : (
+    band.name
+  );
+}
+
+function CardShows({ band }: { band: PublicBandCard }) {
+  return (
+    <CountLink
+      count={band.shows + band.uncountedTypes.length}
+      text={bandShowsText(band.shows, band.uncountedTypes)}
+      path={publicHref("Band", band.slug)}
+      section="shows-section"
+      opens={`the list of shows by ${band.name}`}
+      className={COUNT}
+    />
+  );
+}
+
+/** One of the four main bands: a large card in the band's own colours. */
+function MainCard({ band }: { band: PublicBandCard }) {
+  const group = bandGroup(band);
+  return (
+    <li
+      className={`${groupThemeClass(group)} relative flex min-h-32 flex-col rounded-b-card border-t-6 border-band-bar bg-band-bg p-3.5 text-small text-body shadow-[inset_0_2px_0_var(--band-bar2)] sm:min-h-37 sm:p-4.5`}
+    >
+      <span className="mb-auto pb-4 font-display text-2xl leading-tight font-semibold text-band-ink">
+        <CardName band={band} />
+        {group === "robert-hunter" && <span className="ml-2 font-sans text-small font-medium text-body">{BAND_GROUP_LABELS[group]}</span>}
+      </span>
+      <span className="text-lead font-semibold text-ink">
+        <CardShows band={band} />
+      </span>
+      <span>{yearSpanText(band.first, band.last)}</span>
+    </li>
+  );
+}
+
+/** The small cards of one section, in the colours of its group. */
+function SmallCards({ bands, group }: { bands: PublicBandCard[]; group: BandGroup }) {
+  return (
+    <ul role="list" className={`${groupThemeClass(group)} grid gap-1.5 sm:grid-cols-2 sm:gap-x-3.5 sm:gap-y-2.5 lg:grid-cols-4`}>
+      {bands.map((band) => {
+        const years = yearSpanText(band.first, band.last);
+        return (
+          <li
+            key={band.id}
+            className="band-stripe relative flex items-baseline justify-between gap-x-3 rounded-r-control bg-band-bg px-3 py-2 sm:flex-col sm:items-start sm:gap-y-0.5"
+          >
+            <span className="min-w-0 leading-snug font-semibold text-band-ink">
+              <CardName band={band} />
+            </span>
+            <span className="shrink-0 text-small text-body">
+              <CardShows band={band} />
+              {years && ` · ${years}`}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ActName({ act }: { act: PublicBillAct }) {
+  const href = publicHref(act.kind, act.slug);
+  return href ? (
+    <Link href={href} className="text-ink underline-offset-3 hover:underline focus-visible:underline">
+      {act.name}
+    </Link>
+  ) : (
+    <span>{act.name}</span>
+  );
+}
+
+/** The band list: his main bands as large cards, the early and ad hoc bands and the sit-ins as small ones, then every act on a bill with him. */
 export function BandListView({ list }: { list: PublicBandList }) {
-  if (list.own.length === 0 && list.sitIn.length === 0 && list.acts.length === 0) return <p className="italic text-body">The archive has no band page yet.</p>;
+  if (list.main.length + list.other.length + list.sitIn.length + list.acts.length === 0) return <p className="italic text-body">The archive has no band page yet.</p>;
   return (
     <>
-      <Group id="own-bands" title="Hunter's own bands" text="The bands Robert Hunter led or played in." bands={list.own} />
-      <Group id="sit-in-bands" title="Bands he sat in with" text="Other bands that he played with as a guest." bands={list.sitIn} />
-      {list.acts.length > 0 && (
-        <section aria-labelledby="bill-acts" className="flex flex-col gap-2">
-          <h2 id="bill-acts" className="text-lead font-semibold text-band-ink">
-            Acts on the same bill
-          </h2>
-          <p className="text-small text-body">Bands that Hunter did not play with, but that shared a bill with him.</p>
-          <ul role="list">
-            {list.acts.map((act) => (
-              <ListRow key={act.id} name={<RecordName kind="Band" name={act.name} slug={act.slug} />}>
-                <span>{billLineText(act)}</span>
-              </ListRow>
+      {list.main.length > 0 && (
+        <Section id="main-bands" title={WORDS.main}>
+          <ul role="list" className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+            {list.main.map((band) => (
+              <MainCard key={band.id} band={band} />
             ))}
           </ul>
-        </section>
+        </Section>
+      )}
+      {list.other.length > 0 && (
+        <Section id="other-bands" title={WORDS.other}>
+          <SmallCards bands={list.other} group="ad-hoc" />
+        </Section>
+      )}
+      {list.sitIn.length > 0 && (
+        <Section id="sit-ins" title={WORDS.sitIn} text={WORDS.sitInText}>
+          <SmallCards bands={list.sitIn} group="guest-appearances" />
+        </Section>
+      )}
+      {list.acts.length > 0 && (
+        <Section id="shared-bills" title={WORDS.acts} text={WORDS.actsText}>
+          <ul role="list" className="columns-2 gap-x-5 text-show sm:columns-3 sm:gap-x-7 lg:columns-4">
+            {list.acts.map((act) => (
+              <li key={`${act.kind} ${act.id}`} className="break-inside-avoid py-0.5">
+                <ActName act={act} />
+                {act.shared > 1 && (
+                  <span className="ml-1.5 text-small text-muted">
+                    <span aria-hidden="true">{act.shared}</span>
+                    <span className="sr-only">{showsText(act.shared)}</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
       )}
       <p className="text-small text-body">{PROVISIONAL}</p>
     </>

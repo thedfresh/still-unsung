@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceRoleText, bandLabel, bandSummary, bandsText, instrumentsText, personRolesText, personSummary } from "@/lib/data/wording";
+import { bandShowsText, appearanceRoleText, bandLabel, bandSummary, bandsText, instrumentsText, personRolesText, personSummary } from "@/lib/data/wording";
 
 describe("the person page's words (HSA-388)", () => {
   it("words a part on an appearances row, with the certainty after it", () => {
@@ -45,5 +45,14 @@ describe("what a band is to Hunter", () => {
     expect(bandLabel({ isHunterBand: false, billAct: false })).toBe("Band he sat in with");
     expect(bandSummary({ ...facts, isHunterBand: false, billAct: false })).toMatch(/^Test Act is a band that Robert Hunter sat in with\./);
     expect(bandLabel({ isHunterBand: true, billAct: false })).toBeUndefined();
+  });
+});
+
+describe("the shows on a band's card", () => {
+  it("counts the shows, and names the sessions of a band with no counted show", () => {
+    expect(bandShowsText(3, ["Studio Session"])).toBe("3 shows");
+    expect(bandShowsText(0, ["Studio Session"])).toBe("1 studio session");
+    expect(bandShowsText(0, ["Interview", "Interview"])).toBe("2 interviews");
+    expect(bandShowsText(0, ["Interview", "Studio Session"])).toBe("2 studio sessions and interviews");
   });
 });

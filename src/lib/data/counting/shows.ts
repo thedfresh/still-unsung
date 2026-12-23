@@ -343,3 +343,29 @@ export async function countedIn(db: PrismaClient, showIds: number[]): Promise<Ma
   });
   return new Map(rows.map((row) => [row.id, playedOrHeardMark(row)]));
 }
+
+/** A band's listed shows in short: the counted ones, the types of the others, and the years. */
+export interface BandShowFacts {
+  bandId: number;
+  /** Counted shows. */
+  counted: number;
+  /** The show type of each listed show that does not count, in the show order. */
+  uncountedTypes: string[];
+  /** The years of the first and last counted show; of the listed shows when none counts. */
+  first: number | null;
+  last: number | null;
+}
+
+/** The shows of every band that has a listed show, the band with the earliest show first (the public band list). One query and the show index. */
+export async function bandShowFacts(db: PrismaClient): Promise<BandShowFacts[]> {
+  const [index, facts] = await Promise.all([showIndex(db), listedShowFacts(db)]);
+  const showsOf = new Map<number, ListedShowFact[]>();
+  for (const show of index.sort(facts, (fact) => fact.id)) {
+    if (show.bandId !== null) showsOf.set(show.bandId, [...(showsOf.get(show.bandId) ?? []), show]);
+  }
+  return [...showsOf].map(([bandId, shows]) => {
+    const counted = shows.filter((show) => show.counted);
+    const span = index.yearSpan((counted.length > 0 ? counted : shows).map((show) => show.id));
+    return { bandId, counted: counted.length, uncountedTypes: shows.filter((show) => !show.counted).map((show) => show.showType), ...span };
+  });
+}

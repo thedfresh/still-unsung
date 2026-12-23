@@ -44,3 +44,21 @@ export function parseBandGroup(value: string): BandGroup | null {
 export function groupsOfBands(bands: readonly GroupedBand[]): Set<BandGroup> {
   return bands.length === 0 ? new Set<BandGroup>(["ad-hoc"]) : new Set(bands.map((band) => bandGroup(band)));
 }
+
+/** The sections of the band list that hold bands with shows of their own (the user's ruling, 2026-12-23). */
+export type BandSection = "main" | "other" | "sit-in";
+
+/** The first year after the early folk and bluegrass bands: a band with an earlier first show is an early band. */
+export const EARLY_BANDS_BEFORE = 1965;
+
+/**
+ * The section of the band list that a band is in: "main" for solo, Roadhog, Comfort and Dinosaurs;
+ * "other" for Hunter's other bands and for every early band, also one not flagged as his; "sit-in"
+ * for the rest. `first` is the year of the band's first show, or null when it is not known.
+ */
+export function bandSection(band: GroupedBand & { first: number | null }): BandSection {
+  const group = bandGroup(band);
+  if (OWN_GROUPS.has(group)) return "main";
+  if (group === "ad-hoc") return "other";
+  return band.first !== null && band.first < EARLY_BANDS_BEFORE ? "other" : "sit-in";
+}
