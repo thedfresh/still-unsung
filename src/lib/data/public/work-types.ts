@@ -186,4 +186,18 @@ export interface PublicSongRow {
 export interface PublicSongList {
   rows: PublicSongRow[];
   total: number;
+  names: SongListNames;
+}
+
+/** A name a pill of the song list picks: its value in the address, the name, and the heading of its group. */
+export interface SongListName {
+  value: string;
+  label: string;
+  group?: string;
+}
+
+/** The names of the song list's two pills: who sang a song, and the bands and people it was played with. */
+export interface SongListNames {
+  sang: SongListName[];
+  with: SongListName[];
 }

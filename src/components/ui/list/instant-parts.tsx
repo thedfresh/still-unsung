@@ -2,20 +2,30 @@
 
 import Link from "next/link";
 import { useAddressQuery, type AddressQuery } from "@/components/ui/page-address";
-import { Fragment } from "react";
-import { BUTTON, CONTROL, FIELD, MUTED_SMALL_LINK, PILL, SMALL_LINK } from "@/components/ui/styles";
+import { Fragment, useMemo, useState } from "react";
+import { Combobox, type ComboOption } from "@/components/ui/combobox";
+import { BUTTON, CONTROL, FIELD, LIST_HEADING, MUTED_SMALL_LINK, PILL, SMALL_LINK } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { INSTANT_SORT_WORDS } from "@/lib/data/wording/lists";
-import { stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
+import { INSTANT_SORT_WORDS, PICK_WORDS } from "@/lib/data/wording/lists";
+import { holdsSearch, searchKey, stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
 
-/** A text box whose value the server filters on (a name it must look up): it reloads the list. */
-export interface ServerField {
+/** A filter the server applies: a pill that picks one name from a list (user, 2026-12-23). The address holds the name's `value`. */
+export interface PickField {
   name: string;
   label: string;
-  hint?: string;
+  /** The words in the panel's search box, such as "Find a singer". */
+  find: string;
+  options: readonly PickOption[];
 }
 
-/** The tabs above an instant table: the address parameter, the group's label and the tabs ("" is All). */
+/** One name of a pick list: its value in the address, the name, and the heading of its group. */
+export interface PickOption {
+  value: string;
+  label: string;
+  group?: string;
+}
+
+/** The choices of an instant table's first pill, such as who wrote a song: the address parameter, the pill's label and the choices ("" is All). */
 export interface TabSet {
   param: string;
   label: string;
@@ -58,68 +68,73 @@ export function useAddressState(columns: readonly InstantColumn[], defaults: { s
   return stateOf({ q: params.get("q") ?? "", sort: sort ?? defaults.sort, dir: dir === "asc" || dir === "desc" ? dir : sort ? "" : defaults.dir, tab: params.get(tabParam) ?? "" }, columns, defaults.sort, tabs);
 }
 
-/** The text boxes the server filters on. Typing reloads the list after a pause (`onType`). */
-export function ServerFields({ id, fields, values, onType }: { id: string; fields: readonly ServerField[]; values: AddressQuery; onType: (form: HTMLFormElement | null) => void }) {
+/** The choices of the first pill: one applies at once, and the panel stays open until Done, as on the show list. */
+export function TabChoices({ name, tabs, current, onPick }: { name: string; tabs: TabSet; current: string; onPick: (tab: string) => void }) {
   return (
-    <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-      {fields.map((field) => (
-        <div key={field.name} className={FIELD}>
-          <label htmlFor={`${id}-${field.name}`}>{field.label}</label>
-          <input
-            id={`${id}-${field.name}`}
-            type="search"
-            name={field.name}
-            defaultValue={values.get(field.name) ?? ""}
-            maxLength={100}
-            aria-describedby={field.hint ? `${id}-${field.name}-hint` : undefined}
-            onChange={(event) => onType(event.currentTarget.form)}
-            className={CONTROL}
-          />
-          {field.hint && (
-            <span id={`${id}-${field.name}-hint`} className="text-small font-normal text-body">
-              {field.hint}
-            </span>
-          )}
-        </div>
+    <fieldset className="flex flex-col">
+      <legend className="sr-only">{tabs.label}</legend>
+      {tabs.options.map((tab) => (
+        <label key={tab.value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control px-2 text-ink hover:bg-sand sm:min-h-10">
+          <input type="radio" name={name} checked={current === tab.value} onChange={() => onPick(tab.value)} className="size-4 shrink-0 accent-gold-darker" />
+          <span className={current === tab.value ? "font-semibold" : ""}>{tab.label}</span>
+        </label>
       ))}
+    </fieldset>
+  );
+}
+
+/**
+ * The body of a pick pill's panel: the shared `Combobox` over the pill's names. The whole list
+ * shows at once and narrows as you type; a click, a tap or Enter picks one name. The box keeps the
+ * height of an open list, so the list stays inside the panel and a phone's sheet.
+ */
+export function PickList({ id, field, onPick }: { id: string; field: PickField; onPick: (value: string) => void }) {
+  const [text, setText] = useState("");
+  const keys = useMemo(() => field.options.map((option) => searchKey([option.label])), [field.options]);
+  const options: ComboOption[] = field.options.filter((_, i) => holdsSearch(keys[i], text)).map((option) => ({ key: option.value, label: option.label, group: option.group }));
+  return (
+    <div className="h-[23.5rem]">
+      <label htmlFor={id} className="sr-only">
+        {field.find}
+      </label>
+      <Combobox id={id} value={text} onValueChange={setText} options={options} onSelect={(option) => onPick(option.key)} listLabel={field.label} listWhenEmpty emptyText={PICK_WORDS.none} placeholder={field.find} inputClassName={`${CONTROL} w-full`} />
     </div>
   );
 }
 
-/** The tabs: links to each view, so they work with no JavaScript, that switch in the page. */
-export function Tabs({ form, tabs, current, hrefOf, onPick }: { form: string; tabs: TabSet; current: string; hrefOf: (tab: string) => string; onPick: (tab: string) => void }) {
-  return (
-    <nav aria-label={tabs.label}>
-      <ul role="list" className="flex flex-wrap gap-x-4 text-small">
-        {tabs.options.map((tab) => {
-          const on = current === tab.value;
-          return (
-            <li key={tab.value}>
-              <a
-                href={hrefOf(tab.value)}
-                aria-current={on ? "true" : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  onPick(tab.value);
-                }}
-                className={`inline-flex min-h-11 items-center ${on ? "font-semibold text-ink no-underline" : "text-gold-darker underline"}`}
-              >
-                {tab.label}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
-      {current && <input type="hidden" form={form} name={tabs.param} value={current} />}
-    </nav>
-  );
-}
-
-/** With no JavaScript the heading buttons do nothing: a sort select, an order select and a button stand in for them. */
-export function NoScriptSort({ id, columns, state }: { id: string; columns: readonly InstantColumn[]; state: InstantState }) {
+/**
+ * With no JavaScript the pills and the heading buttons do nothing: a select for each pill, a sort
+ * select, an order select and a button stand in for them, in the list's plain GET form.
+ */
+export function NoScriptForm({ id, columns, state, tabs, picks, values }: { id: string; columns: readonly InstantColumn[]; state: InstantState; tabs?: TabSet; picks: readonly PickField[]; values?: AddressQuery }) {
   return (
     <noscript>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        {tabs && (
+          <div className={FIELD}>
+            <label htmlFor={`${id}-${tabs.param}`}>{tabs.label}</label>
+            <select id={`${id}-${tabs.param}`} name={tabs.param} defaultValue={state.tab} className={CONTROL}>
+              {tabs.options.map((tab) => (
+                <option key={tab.value} value={tab.value}>
+                  {tab.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        {picks.map((field) => (
+          <div key={field.name} className={FIELD}>
+            <label htmlFor={`${id}-${field.name}`}>{field.label}</label>
+            <select id={`${id}-${field.name}`} name={field.name} defaultValue={values?.get(field.name) ?? ""} className={CONTROL}>
+              <option value="">{INSTANT_SORT_WORDS.any}</option>
+              {field.options.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
         <div className={FIELD}>
           <label htmlFor={`${id}-sort`}>{INSTANT_SORT_WORDS.sortBy}</label>
           <select id={`${id}-sort`} name="sort" defaultValue={state.sort} className={CONTROL}>
@@ -151,7 +166,7 @@ export function NoScriptSort({ id, columns, state }: { id: string; columns: read
 export function Groups({ id, heading, intro, groups }: { id: string; heading: string; intro?: string; groups: readonly InstantGroup[] }) {
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className="text-lead font-semibold text-band-ink">
+      <h2 id={id} className={LIST_HEADING}>
         {heading}
       </h2>
       {intro && <p className="text-small text-body">{intro}</p>}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { CountLink } from "@/components/ui/list/count-link";
 import { PROVISIONAL } from "@/components/ui/list/list-view";
+import { LIST_HEADING } from "@/components/ui/styles";
 import { BAND_GROUP_LABELS, bandGroup, type BandGroup } from "@/lib/band-group";
 import { groupThemeClass } from "@/lib/band-theme";
 import type { PublicBandCard, PublicBandList, PublicBillAct } from "@/lib/data/public/band-types";
@@ -16,7 +17,7 @@ function Section({ id, title, text, children }: { id: string; title: string; tex
   return (
     <section aria-labelledby={id} className="flex flex-col gap-3.5">
       <div>
-        <h2 id={id} className="font-display text-2xl font-semibold text-ink">
+        <h2 id={id} className={LIST_HEADING}>
           {title}
         </h2>
         {text && <p className="text-small text-body">{text}</p>}

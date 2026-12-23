@@ -44,8 +44,9 @@ function songRows(list: PublicSongList): InstantRow[] {
 
 /**
  * The song list (A3.1, HSA-443): one table of every song, with the documented setlists and the
- * first and last documented show. A song only heard is muted, with a pill of how (HSA-581) (HSA-489 dropped the gap: Hunter's career is over). The search, the tabs and the sort
- * run in the browser. "Who sang it" and "Performed by or with" look a name up on the server.
+ * first and last documented show. A song only heard is muted, with a pill of how (HSA-581) (HSA-489 dropped the gap: Hunter's career is over). It opens sorted by
+ * count, most first (user, 2026-12-23). The search, "Written by" and the sort run in the browser.
+ * "Sung by" and "Played with" pick a name from a list; the server reads the list again.
  */
 export function SongListView({ list }: { list: PublicSongList }) {
   return (
@@ -55,11 +56,11 @@ export function SongListView({ list }: { list: PublicSongList }) {
       searchLabel={SONG_LIST_FORM_WORDS.search}
       columns={COLUMNS}
       rows={songRows(list)}
-      defaults={{ sort: "title", dir: "asc" }}
+      defaults={{ sort: "plays", dir: "desc" }}
       tabs={{ param: "wrote", label: SONG_LIST_FORM_WORDS.tabs, options: [...WROTE_TABS] }}
-      serverFields={[
-        { name: "sang", label: SONG_LIST_FORM_WORDS.sang, hint: SONG_LIST_FORM_WORDS.sangHint },
-        { name: "with", label: SONG_LIST_FORM_WORDS.with, hint: SONG_LIST_FORM_WORDS.withHint },
+      picks={[
+        { name: "sang", label: SONG_LIST_FORM_WORDS.sang, find: SONG_LIST_FORM_WORDS.sangFind, options: list.names.sang },
+        { name: "with", label: SONG_LIST_FORM_WORDS.with, find: SONG_LIST_FORM_WORDS.withFind, options: list.names.with },
       ]}
       noun={["song", "songs"]}
       note={SETLIST_COUNT_NOTE}

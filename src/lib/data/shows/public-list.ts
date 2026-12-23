@@ -144,6 +144,14 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
   return out;
 }
 
+/** The public bands with a listed show: billed, or the band of a public set. The song list's "Played with" names. */
+export async function bandsWithShows(db: PrismaClient): Promise<PublicBand[]> {
+  const [index, listed, sets, bandList] = await Promise.all([showIndex(db), listedShowIds(db).then((ids) => new Set(ids)), setBandPairs(db), publicBands(db)]);
+  const base = index.shows.filter((show) => show.hasPage && listed.has(show.id));
+  const on = new Set([...bandsOfShows(base, sets, new Map(bandList.map((band) => [band.id, band]))).values()].flatMap((ids) => [...ids]));
+  return bandList.filter((band) => on.has(band.id));
+}
+
 /**
  * The one band group of a show: the group of the show's own band. One show is one performance, so
  * the bands of its sets add no group. A show with no public band is Ad Hoc.

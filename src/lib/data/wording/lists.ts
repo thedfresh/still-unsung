@@ -26,8 +26,16 @@ export function shownCountText(shown: number, total: number, one: string, many: 
   return `${shown} of ${total} ${total === 1 ? one : many}`;
 }
 
+/** The button that closes a filter's sheet on a phone: "Show 34 of 504 songs", or that none matches. */
+export function sheetCountText(shown: number, total: number, one: string, many: string): string {
+  return shown === 0 ? `No ${one} matches` : `Show ${shownCountText(shown, total, one, many)}`;
+}
+
+/** The words of a pick list with no match, and of the button that clears a pick: "Clear Sung by". */
+export const PICK_WORDS = { none: "No name matches.", clear: (label: string) => `Clear ${label}` } as const;
+
 /** The words of an instant list's form with no JavaScript, where a select stands in for the heading buttons. */
-export const INSTANT_SORT_WORDS = { sortBy: "Sort by", order: "Order", up: "Ascending", down: "Descending", submit: "Show" } as const;
+export const INSTANT_SORT_WORDS = { sortBy: "Sort by", order: "Order", up: "Ascending", down: "Descending", submit: "Show", any: "Any" } as const;
 
 /** The dates of a band membership in words, or "" when it has none: the line then shows the name alone. */
 export function membershipText(date: DateParts): string {

@@ -74,9 +74,8 @@ test.describe("the song list filters and sorts in the browser", () => {
     const setlists = page.getByRole("columnheader", { name: /Documented setlists/ });
     const seen = await watchNetwork(page);
 
-    await setlists.getByRole("button").click();
+    // The list opens sorted by count, most first (user, 2026-12-23): the address names no sort.
     await expect(setlists).toHaveAttribute("aria-sort", "descending");
-    await expect(page).toHaveURL(/sort=plays&dir=desc/);
     expect(descending(await numbersInView(page, 2))).toBe(true);
 
     await setlists.getByRole("button").click();
@@ -105,7 +104,7 @@ test.describe("the song list filters and sorts in the browser", () => {
     const fixture = await seedPublicSongs();
     await page.goto(`/songs?q=${fixture.tag}&wrote=bogus`);
     await expect(page.getByRole("status")).toHaveText(/^3 of \d+ songs$/);
-    await expect(page.getByRole("navigation", { name: "Who wrote it" }).locator('[aria-current="true"]')).toHaveText("All");
+    await expect(page.getByRole("button", { name: "Written by", exact: true })).toBeVisible();
   });
 
   test("the list with a search has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {

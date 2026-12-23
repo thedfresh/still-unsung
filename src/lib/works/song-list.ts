@@ -2,19 +2,19 @@
  * The song list's rules: its order and the address of the list. Pure: no database, no React. The
  * list is one table with no pages (HSA-443): the browser filters and sorts it (`src/lib/lists/instant.ts`).
  */
-import type { PublicSongList, PublicSongRow } from "@/lib/data/public/work-types";
+import type { PublicSongList, PublicSongRow, SongListNames } from "@/lib/data/public/work-types";
 import type { ListAddress } from "@/lib/lists/address";
 import { compareNames } from "@/lib/order/names";
 import type { SongListQuery } from "@/lib/validation/song-list";
 
-/** The song list: `/songs`, sorted by title. A search, a tab or a filter is not indexed. */
+/** The song list: `/songs`, sorted by documented setlists, most first (user, 2026-12-23). A search, a tab or a filter is not indexed. */
 export const SONGS_LIST: ListAddress<SongListQuery> = {
   path: "/songs",
-  defaults: { q: "", sort: "title", dir: "", wrote: "", sang: "", with: "" },
+  defaults: { q: "", sort: "plays", dir: "", wrote: "", sang: "", with: "" },
   filters: ["q", "wrote", "sang", "with"],
 };
 
 /** Every song, in title order (a leading article ignored: "The Wheel" sorts under W). */
-export function songsByTitle(rows: PublicSongRow[]): PublicSongList {
-  return { rows: [...rows].sort((a, b) => compareNames(a.title, b.title)), total: rows.filter((row) => row.plays > 0).length };
+export function songsByTitle(rows: PublicSongRow[], names: SongListNames = { sang: [], with: [] }): PublicSongList {
+  return { rows: [...rows].sort((a, b) => compareNames(a.title, b.title)), total: rows.filter((row) => row.plays > 0).length, names };
 }

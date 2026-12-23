@@ -5,7 +5,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { INSTANT_SORT_WORDS } from "@/lib/data/wording/lists";
 import { keptParams, nextDir, sortHref, sortRows, type InstantColumn, type InstantState, type SortDir } from "@/lib/lists/instant";
-import { NoScriptSort, useAddressState } from "./instant-parts";
+import { NoScriptForm, useAddressState } from "./instant-parts";
 
 /** A column of a sorted table: every column sorts, so each has the direction of its first tap. */
 export interface SortColumn extends InstantColumn {
@@ -77,7 +77,7 @@ function SortControls({ setup, control }: { setup: SortSetup; control: SortContr
         {keptParams(params.toString()).map(([name, value]) => (
           <input key={`${name}=${value}`} type="hidden" name={name} value={value} />
         ))}
-        <NoScriptSort id={id} columns={setup.columns} state={{ q: "", tab: "", ...state }} />
+        <NoScriptForm id={id} columns={setup.columns} state={{ q: "", tab: "", ...state }} picks={[]} />
       </form>
     </>
   );
