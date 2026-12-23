@@ -132,6 +132,21 @@ describe("the Sources box read", () => {
     expect(JSON.stringify([rows, show.sourcesBox])).not.toContain("SECRET");
   });
 
+  it("gives of a private tape source of the setlist only that there is a recording", async () => {
+    await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
+    await cite(fixture.showId, await source("SECRET-TAPE-TITLE-q6", false, "tape list"), "SHOW_SETLIST", { place: "SECRET-TAPE-PLACE-q6" });
+    const rows = await loadShowCredits(db, fixture.showId);
+    expect(rows.map((one) => [one.tape, one.sourceKind, one.place])).toEqual([[true, null, null]]);
+    // With a link to hear a recording of the show, the tape circulates; with none, it does not.
+    const { recordings } = (await getPublicShow(fixture.slug, db))!;
+    const linked = recordings.some((one) => one.links.length > 0);
+    expect(boxText((await getPublicShow(fixture.slug, db))!)).toEqual([linked ? "Setlist: Circulating recording" : "Setlist: Uncirculated recording"]);
+    await query(`UPDATE external_ids SET "isActive" = false WHERE "entityId" = ANY($1)`, [recordings.map((one) => one.id)]);
+    const show = (await getPublicShow(fixture.slug, db))!;
+    expect(boxText(show)).toEqual(["Setlist: Uncirculated recording"]);
+    expect(JSON.stringify([rows, show])).not.toContain("SECRET");
+  });
+
   it("names a public via source after the source, and the source that led to it covers only what it is cited for (item 201)", async () => {
     await query(`DELETE FROM citations WHERE "entityId" = $1`, [fixture.showId]);
     const base = await source("Test Base", true, "website", { sourceUrl: "https://testbase.example/" });
