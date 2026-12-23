@@ -308,7 +308,7 @@ function ReleaseLine({ release }: { release: PublicRelease }) {
               rel="noopener noreferrer"
               title={releaseLinkName(release.title, link.service)}
               data-listen={link.service}
-              className="inline-flex items-center text-body underline-offset-3 hover:text-gold-darker"
+              className="inline-flex min-h-6 min-w-6 items-center justify-center text-body underline-offset-3 hover:text-gold-darker"
             >
               <ListenIcon service={link.service} />
               <span className="sr-only">{releaseLinkLead(release.title)}</span>

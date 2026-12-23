@@ -87,6 +87,13 @@ describe("each view reads only its own source data (HSA-634)", () => {
     // The one read of the parts' citations: the releases the songs are on (HSA-643), only sources of a release kind.
     const isReleaseRead = ({ text, values }: { text: string; values: unknown[] }) => text.includes('"source_kinds"') && RELEASE_KINDS.every((kind) => values.flat().includes(kind));
     expect(allCitations.filter(isReleaseRead)).toHaveLength(1);
+    // That read is of the song rows only, and it takes no words of a citation.
+    const releaseRead = allCitations.filter(isReleaseRead)[0];
+    const segments = await db.$queryRaw<{ id: number }[]>`SELECT g.id FROM segments g JOIN sets s ON s.id = g."setId" WHERE s."showId" = ${fixture.showId}`;
+    const otherParts = parts.filter(({ id }) => !segments.some((segment) => segment.id === id));
+    expect(otherParts.length).toBeGreaterThan(0);
+    expect(otherParts.filter(({ id }) => releaseRead.values.flat().includes(id))).toEqual([]);
+    expect(releaseRead.text).not.toMatch(/"(note|excerpt)"/);
     const citations = allCitations.filter((query) => !isReleaseRead(query));
     expect(citations.map(({ text }) => text)).toHaveLength(1);
     const values = citations[0].values.flat();
