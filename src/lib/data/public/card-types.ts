@@ -24,11 +24,11 @@ export interface PublicShowCard {
   billedAs: string | null;
   /** The show's band, when it is public; its group picks the card's colours. */
   band: PublicShow["band"];
-  /** "Canceled", "Spurious"; "Took place" for a show in doubt; null for a show that took place with no doubt about it. */
+  /** "Canceled", "Spurious"; null for a show that took place, in doubt or not. */
   statusWords: string | null;
   /** False for a show that did not take place (canceled, spurious), however sure that is. A doubtful show that took place stays true. */
   tookPlace: boolean;
-  /** The doubt of the status in words ("possible"), for a "?" mark; null when sure. */
+  /** The doubt of the status in words, for a "?" mark (`statusDoubtWords`): after the date for a show that took place, else after `statusWords`. Null when sure. */
   statusDoubt: string | null;
   /** The show type when it is not a public performance (`showTypeNote`): "Studio Session", "Interview". */
   kind: string | null;
@@ -65,4 +65,4 @@ export type PublicTimelineCard = Pick<
  * One show as a line of a record's table (HSA-557), such as a place's shows: the card's date, place,
  * band and type, with no setlist, so a table of every show stays quick (`getShowLines`).
  */
-export type PublicShowLine = Pick<PublicShowCard, "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeSlug" | "placeCertainty" | "band" | "kind" | "statusWords">;
+export type PublicShowLine = Pick<PublicShowCard, "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeSlug" | "placeCertainty" | "band" | "kind" | "statusWords" | "tookPlace" | "statusDoubt">;

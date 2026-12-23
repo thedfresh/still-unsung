@@ -7,7 +7,7 @@ import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
 import type { ShowView } from "@/lib/shows/show-views";
-import { dateWithTime, publicCertaintyWords, publicDateMark, showTypeNote } from "@/lib/data/wording";
+import { dateMarkWords, dateWithTime, publicDateMark, showTypeNote } from "@/lib/data/wording";
 import { ShowNeighbours } from "./show-neighbours";
 import { ViewSwitch } from "./view-switch";
 
@@ -18,7 +18,7 @@ const ShowEditLink = island("edit-link", EditLink);
  * identity only. Previous and next show as pills at the top; then the band (and the show type
  * when it is not the usual one) with the edit link, the status badge of a show that did not take
  * place, the date as the heading in the serif with its label ("Early", "Late"), the place, the scheduled time on a line of its own, and the event name (HSA-570). A doubtful date or place has
- * the "?" mark. No facts, notes
+ * the "?" mark; the date's mark also says a doubt that the show took place. No facts, notes
  * or section pills: they live in the page's sections. Every phrase comes from the wording module.
  */
 export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev: PublicShowLink | null; next: PublicShowLink | null; view: ShowView }) {
@@ -42,13 +42,13 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
               <span className="inline-block rounded-control bg-danger-tint px-1.5 text-small font-semibold text-danger-dark first-letter:uppercase">
                 {show.statusWords}
               </span>
-              <UncertainMark doubt={publicCertaintyWords(show.statusCertainty)} />
+              <UncertainMark doubt={show.statusDoubt} />
             </p>
           )}
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
             {date.iso ? <time dateTime={date.iso}>{dateText}</time> : dateText}
             {label && <span className="font-normal text-body">{` (${label})`}</span>}
-            <UncertainMark doubt={date.doubt} />
+            <UncertainMark doubt={dateMarkWords(date.doubt, show)} />
           </h1>
           {show.placeLine.length > 0 && (
             <p className="mt-1 text-setlist leading-snug text-ink sm:text-show-heading" data-show-place>

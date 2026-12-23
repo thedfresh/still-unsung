@@ -3,7 +3,7 @@ import { Fragment, type ReactNode } from "react";
 import type { PublicShowCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import type { CompactSet } from "@/lib/data/setlist/compact";
-import { NO_SETLIST, countWords, placeLineText, publicDateMark, dateWithTime } from "@/lib/data/wording";
+import { NO_SETLIST, countWords, placeLineText, dateMarkWords, publicDateMark, dateWithTime } from "@/lib/data/wording";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { cardGroups } from "./card-groups";
 import { CardSections } from "./card-sections";
@@ -94,7 +94,7 @@ export function ShowCard({ card, headingLevel = 3, children }: { card: PublicSho
         ) : (
           label
         )}
-        <UncertainMark doubt={date.doubt} />
+        <UncertainMark doubt={dateMarkWords(date.doubt, card)} />
       </Heading>
       <p className="flex flex-wrap gap-x-3 text-small text-body">
         <VenueLine line={card.placeLine} certainty={card.placeCertainty} />

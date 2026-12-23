@@ -57,7 +57,7 @@ describe("CompleteView with no setlist", () => {
   });
 
   it("says no setlist is known when it is only in doubt whether the show took place", () => {
-    const page = draw({ statusWords: "Took place", statusCertainty: "POSSIBLE" });
+    const page = draw({ statusDoubt: "not certain that this show took place", statusCertainty: "POSSIBLE" });
     expect(page.querySelector("[data-no-setlist]")?.textContent).toBe(NO_SETLIST_LINE);
   });
 });
@@ -93,11 +93,11 @@ describe("CompleteView sections", () => {
       cleanup();
       return draw({ hunterCertainty: "UNKNOWN", ...over }).querySelector('section[aria-labelledby="about-show"]')?.textContent;
     };
-    expect(about({})).toContain("Hunter's part: not known");
-    expect(about({ notes: [{ id: 1, body: "**Robert Hunter, Road Journal, 1/1/03**, entry of January 1, 1903:" }] })).toContain("Hunter's part: not known");
+    expect(about({})).toContain("It is not known whether Hunter performed");
+    expect(about({ notes: [{ id: 1, body: "**Robert Hunter, Road Journal, 1/1/03**, entry of January 1, 1903:" }] })).toContain("It is not known whether Hunter performed");
     const noted = about({ notes: [{ id: 2, body: "An invented note." }] });
     expect(noted).toContain("An invented note.");
-    expect(noted).not.toContain("Hunter's part");
+    expect(noted).not.toContain("whether Hunter performed");
   });
 
   it("names the bill in On stage, not in About this show", () => {

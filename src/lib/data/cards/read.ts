@@ -8,7 +8,7 @@ import type { CardSetRow } from "@/lib/data/public/show-card-queries";
 import { buildShowSets, byKey, inOrder, lineupBandIds, lineupByShow } from "@/lib/data/public/show-sets";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { groupNotes } from "@/lib/data/setlist";
-import { cardStatusWords, publicCertaintyWords, showTypeNote, tookPlace } from "@/lib/data/wording";
+import { cardStatusWords, showTypeNote, statusDoubtWords, tookPlace } from "@/lib/data/wording";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import { cardLineupSql, cardNotesSql, cardQuotesSql, cardSegmentsSql, cardSetsSql, cardShowsSql, cardVocalsSql, cardWorksSql, type CardSegmentSql, type CardSetSql, type CardShowSql } from "./queries";
 import { labelFactsOf, lineupRowOf, noteRowOf, quotesOf, segmentRowsOf, segmentWorksOf, setRowOf, setsShowOf, structureRowOf } from "./rows";
@@ -125,8 +125,8 @@ export function buildTimelineCards(ids: number[], cardRows: CardRows): PublicTim
       placeCertainty: row.placeCertainty as PublicCertainty,
       band: theme && show.band ? { name: show.band.name, ...theme } : null,
       kind: showTypeNote(row.showType),
-      statusWords: cardStatusWords(row.status as Parameters<typeof cardStatusWords>[0], row.statusCertainty as PublicCertainty),
-      statusDoubt: publicCertaintyWords(row.statusCertainty as PublicCertainty),
+      statusWords: cardStatusWords(row.status),
+      statusDoubt: statusDoubtWords(row.status, row.statusCertainty),
       tookPlace: tookPlace(row.status),
       hasRecording: row.hasRecording,
       listed: hasSetlist(built),

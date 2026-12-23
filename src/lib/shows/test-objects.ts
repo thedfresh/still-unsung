@@ -240,6 +240,7 @@ export function show(over: Partial<PublicShow> = {}): PublicShow {
     billedAs: null,
     band: null,
     statusWords: null,
+    statusDoubt: null,
     tookPlace: true,
     statusCertainty: "CONFIRMED",
     showType: "Public performance",

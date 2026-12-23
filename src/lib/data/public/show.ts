@@ -1,7 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { publicCertaintyWords, publicDateMark, showStatusWords, timeParts, tookPlace } from "@/lib/data/wording";
+import { publicDateMark, showStatusWords, statusDoubtWords, timeParts, tookPlace } from "@/lib/data/wording";
 import { neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
 import { placeChain } from "@/lib/data/labels/place-chain";
@@ -77,8 +77,7 @@ function dateOf(show: PublicShowRow): PublicDateParts {
 }
 
 function statusWordsOf(show: PublicShowRow): string | null {
-  if (show.status === "TOOK_PLACE" && publicCertaintyWords(show.statusCertainty) === null) return null;
-  return showStatusWords(show.status);
+  return tookPlace(show.status) ? null : showStatusWords(show.status);
 }
 
 /**
@@ -140,6 +139,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     billedAs: show.billedAs,
     band: isShown(show.band) ? { name: show.band.name, slug: show.band.slug, isHunterBand: show.band.isHunterBand } : null,
     statusWords: statusWordsOf(show),
+    statusDoubt: statusDoubtWords(show.status, show.statusCertainty),
     tookPlace: tookPlace(show.status),
     statusCertainty: show.statusCertainty,
     showType: show.showType.name,

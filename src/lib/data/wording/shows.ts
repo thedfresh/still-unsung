@@ -71,10 +71,10 @@ export function showTypeKind(typeName: string): ShowTypeKind {
   return name === "interview" ? "interview" : "other";
 }
 
-/** Hunter's part, said only when it is not confirmed (item 65): "Hunter's part: possible". */
+/** A doubt that Hunter performed, as a sentence; null when there is none to say (item 65). */
 export function hunterPartNote(certainty: PublicCertainty): string | null {
-  const words = publicCertaintyWords(certainty);
-  return words ? `Hunter's part: ${words}` : null;
+  if (!publicCertaintyWords(certainty)) return null;
+  return certainty === "UNKNOWN" ? "It is not known whether Hunter performed at this show" : "It is not certain that Hunter performed at this show";
 }
 
 /** What a show card says when the show has no setlist (HSA-554). */

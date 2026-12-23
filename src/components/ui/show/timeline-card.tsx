@@ -3,7 +3,7 @@ import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
-import { NO_SETLIST_LINE, cardKindWords, dateDoubt, dateWithTime, listDateText, placeLineText } from "@/lib/data/wording";
+import { NO_SETLIST_LINE, cardKindWords, dateDoubt, dateMarkWords, dateWithTime, listDateText, placeLineText } from "@/lib/data/wording";
 import { NoteList, cardSetLine } from "./setlist-view";
 import { RecordingMark } from "./recording-mark";
 
@@ -20,8 +20,8 @@ function cardHeader(card: PublicTimelineCard) {
   const place = placeLineText(card.placeLine, card.placeCertainty);
   const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
   // A mark is drawn only with a doubt: most cards have none, and each mark costs the render.
-  const dateDoubtWords = dateDoubt(card.date);
-  const statusDoubt = card.statusWords ? card.statusDoubt : null;
+  const dateDoubtWords = dateMarkWords(dateDoubt(card.date), card);
+  const statusDoubt = card.statusWords && !card.tookPlace ? card.statusDoubt : null;
   return (
     <div data-card-header="" className="card-head">
       <div>

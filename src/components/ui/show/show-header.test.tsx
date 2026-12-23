@@ -39,7 +39,7 @@ describe("ShowHeader identity", () => {
     expect(draw().querySelector("[data-show-time]")).toBeNull();
     // The name as billed: no year and no kind (user, 2026-12-22).
     expect(page.querySelector("[data-show-event]")?.textContent).toBe("Test Fest");
-    for (const gone of ["Invented Billing", "Invented Act", "Hunter's part", "Invented page text", "At a glance"]) expect(page.textContent).not.toContain(gone);
+    for (const gone of ["Invented Billing", "Invented Act", "Hunter performed", "Invented page text", "At a glance"]) expect(page.textContent).not.toContain(gone);
   });
 
   it("marks a doubtful date and place with the '?' mark, and a firm one with nothing", () => {
@@ -54,6 +54,15 @@ describe("ShowHeader identity", () => {
   it("says the status of a show that did not take place", () => {
     expect(draw({ statusWords: "Canceled" }).querySelector("[data-show-status]")?.textContent).toBe("Canceled");
     expect(draw().querySelector("[data-show-status]")).toBeNull();
+  });
+
+  it("says a doubt that the show took place on the date's one mark, with no status badge", () => {
+    const statusDoubt = "not certain that this show took place";
+    const page = draw({ statusDoubt });
+    expect(page.querySelector("[data-show-status]")).toBeNull();
+    expect(page.querySelector("h1 [data-uncertain]")?.getAttribute("title")).toBe("Not certain that this show took place");
+    const both = draw({ statusDoubt, date: { ...show().date, dateCertainty: "POSSIBLE" } });
+    expect([...both.querySelectorAll("h1 [data-uncertain]")].map((mark) => mark.getAttribute("title"))).toEqual(["Possible; not certain that this show took place"]);
   });
 
   it("shows previous and next as pills with the date (and time) and the venue; a year-only show reads as its year", () => {

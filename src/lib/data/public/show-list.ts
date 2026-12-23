@@ -13,7 +13,7 @@ import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow } from "
 import { getTimelineCards } from "@/lib/data/cards";
 import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
-import { cardKindWords, dateDoubt, listDateText, placeLineText, publicCertaintyWords } from "@/lib/data/wording";
+import { cardKindWords, dateDoubt, dateMarkWords, listDateText, placeLineText, publicCertaintyWords } from "@/lib/data/wording";
 import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 
@@ -136,7 +136,7 @@ export function showRowOf(line: PublicShowLine): ShowRow {
     ...(venue && doubt ? { placeDoubt: { venue, words: doubt } } : {}),
     kind: line.kind ? cardKindWords(line.kind) : null,
     status: line.statusWords,
-    dateDoubt: dateDoubt(line.date),
+    dateDoubt: dateMarkWords(dateDoubt(line.date), line),
     band: line.band?.name ?? null,
     theme: bandThemeClass(line.band),
   };
