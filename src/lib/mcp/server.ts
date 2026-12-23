@@ -10,7 +10,7 @@ import { getImportRules } from "@/lib/data/guide-pages";
 import { findRecord, getRecord, reportSearch, searchRecords } from "@/lib/data/records";
 import { changeLineText } from "@/lib/changes/line-text";
 import { MAX_CHANGE_LINES, pendingChanges, recentChanges } from "@/lib/data/changes/recent";
-import { MCP_INSTRUCTIONS } from "@/lib/import-rules";
+import { AGENT_APPLY_RULE, MCP_INSTRUCTIONS } from "@/lib/import-rules";
 import { toErrorBody } from "@/lib/errors";
 import { registerActionTool } from "@/lib/mcp/action-tool";
 import { formatApplyResult } from "@/lib/mcp/format";
@@ -50,7 +50,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "preview_changes",
     {
-      description: `Check a list of edits and show what they would do. Nothing is saved. Before an import or grooming, call get_import_rules and follow the rules. Show the preview to the user; apply it only after the user approves. ${EDIT_HELP}`,
+      description: `Check a list of edits and show what they would do. Nothing is saved. Before an import or grooming, call get_import_rules and follow the rules. ${AGENT_APPLY_RULE} ${EDIT_HELP}`,
       inputSchema: {
         evidence: z
           .record(z.string(), z.unknown())
@@ -69,7 +69,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "apply_changes",
     {
-      description: "Apply one preview by its token, after the user approved it. The token works once and expires after 30 minutes. Some servers refuse this call (the setting AGENT_SELF_APPLY is off): then the user applies the preview in the admin, in the pending changes, by its number. Give the user the preview's number and link.",
+      description: `Apply one preview by its token. ${AGENT_APPLY_RULE} The token works once and expires after 30 minutes. Some servers refuse this call (the setting AGENT_SELF_APPLY is off): then the user applies the preview in the admin, in the pending changes, by its number. Give the user the preview's number and link.`,
       inputSchema: {
         token: z.string().min(1).max(200),
         isPublic: z.boolean().optional().describe("Change whether the change is listed in recent changes, as the user chose."),
@@ -82,7 +82,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
     "preview_undo",
     {
       description:
-        "Preview the undo of one applied change (a changeset). Nothing is saved. Show the preview to the user; apply it with apply_changes only after the user approves. An undo reverses the whole change: edited records get their old values, created records are deleted and deleted records come back with the same ID. It is itself a change, so it can be undone. It is refused, with the later change named, when a later change touched any of the same records: undo the later change first. It is refused when a created record now has attachments or links.",
+        `Preview the undo of one applied change (a changeset). Nothing is saved. ${AGENT_APPLY_RULE} An undo reverses the whole change: edited records get their old values, created records are deleted and deleted records come back with the same ID. It is itself a change, so it can be undone. It is refused, with the later change named, when a later change touched any of the same records: undo the later change first. It is refused when a created record now has attachments or links.`,
       inputSchema: { changesetId: z.number().int().positive().describe("The ID of the applied change to undo, as listed on the Changes page.") },
     },
     ({ changesetId }) =>
@@ -157,7 +157,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "list_changes",
     {
-      description: `List changes, newest first, one line each, with the change ID that preview_undo takes. state "applied" (the default) lists the changes that were applied, and the ones that were undone. state "pending" lists the open previews: they wait for the user's yes, and the user may apply or discard them in the admin. At most ${MAX_CHANGE_LINES} lines.`,
+      description: `List changes, newest first, one line each, with the change ID that preview_undo takes. state "applied" (the default) lists the changes that were applied, and the ones that were undone. state "pending" lists the open previews: they are not applied yet, and the user may apply or discard them in the admin. At most ${MAX_CHANGE_LINES} lines.`,
       inputSchema: { state: z.enum(["applied", "pending"]).optional(), limit: z.number().int().min(1).max(MAX_CHANGE_LINES).optional() },
     },
     ({ state, limit }) =>
