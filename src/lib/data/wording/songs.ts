@@ -14,13 +14,25 @@ export interface CreditLine {
   names: string;
 }
 
+/** The one label for the words and the music when the same people have both credits (user, 2026-12-23). */
+const WORDS_AND_MUSIC = "Words and Music";
+
+const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((name) => b.includes(name));
+
+/** One line a role, in the order of the credits; the words and the music share a line when their names, doubts included, are the same. */
 function linesOf(credits: PublicCredit[]): CreditLine[] {
   const roles = new Map<string, string[]>();
   for (const credit of credits) {
     const name = `${credit.name}${credit.partOnly ? " (for one part)" : ""}${credit.kind === "ATTRIBUTED" ? publicCertaintyNote(credit.certainty) : ""}`;
     roles.set(credit.role, [...(roles.get(credit.role) ?? []), name]);
   }
-  return [...roles].map(([role, names]) => ({ role: role.charAt(0).toUpperCase() + role.slice(1), names: joinWords(names) }));
+  const [words, music] = [roles.get("words"), roles.get("music")];
+  const joined = words !== undefined && music !== undefined && sameNames(words, music);
+  if (joined) roles.delete("music");
+  return [...roles].map(([role, names]) => ({
+    role: joined && role === "words" ? WORDS_AND_MUSIC : role.charAt(0).toUpperCase() + role.slice(1),
+    names: joinWords(names),
+  }));
 }
 
 const creditKey = (credit: PublicCredit) => `${credit.role}\u0000${credit.name}\u0000${credit.partOnly}`;

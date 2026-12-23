@@ -36,6 +36,27 @@ describe("creditView (item 67)", () => {
     ]);
     expect(view.creditedAs).toEqual([{ role: "Words", names: "Jane Writer and John Player" }]);
   });
+
+  it("joins the words and the music when the same people have both, in any order", () => {
+    const both = [
+      credit("ATTRIBUTED", "words", "Jane Writer"),
+      credit("ATTRIBUTED", "words", "John Player"),
+      credit("ATTRIBUTED", "music", "John Player"),
+      credit("ATTRIBUTED", "music", "Jane Writer"),
+      credit("ATTRIBUTED", "arrangement", "Jane Writer"),
+    ];
+    expect(creditView(both).main).toEqual([
+      { role: "Words and Music", names: "Jane Writer and John Player" },
+      { role: "Arrangement", names: "Jane Writer" },
+    ]);
+  });
+
+  it("keeps two lines when the people, or the doubt about them, differ", () => {
+    const roles = (music: PublicCredit[]) => creditView([credit("ATTRIBUTED", "words", "Jane Writer"), ...music]).main.map((line) => line.role);
+    expect(roles([credit("ATTRIBUTED", "music", "John Player")])).toEqual(["Words", "Music"]);
+    expect(roles([credit("ATTRIBUTED", "music", "Jane Writer"), credit("ATTRIBUTED", "music", "John Player")])).toEqual(["Words", "Music"]);
+    expect(roles([credit("ATTRIBUTED", "music", "Jane Writer", { certainty: "POSSIBLE" })])).toEqual(["Words", "Music"]);
+  });
 });
 
 describe("playSummaryLines", () => {
