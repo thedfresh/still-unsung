@@ -96,15 +96,19 @@ async function laterChangesOf(tx: Tx, group: Group, original: Original): Promise
 const onlyEvidence = (row: Row): Row => Object.fromEntries(Object.entries(row).filter(([name]) => (EVIDENCE_COLUMNS as readonly string[]).includes(name)));
 
 /**
- * The columns this change changed in a record. A created record counts all its columns. A column
- * the stored row does not have is not here, so a column added later never blocks an undo.
+ * The columns this change changed in a record, `now` being the record as stored. A created record
+ * counts all its columns. A column the stored row does not have is not here, so a column added later
+ * never blocks an undo. A source's slug is not here when the change left one and it is gone now: the
+ * migration `clear_source_slugs` cleared it (item 208), so it does not block the undo, and the undo does not write it back.
  */
-function changedColumns(group: Group): string[] {
+function changedColumns(group: Group, now: Row | null): string[] {
   const before = group.first.before as Row | null;
   const after = group.last.after as Row | null;
-  if (before === null || after === null) return Object.keys(after ?? before ?? {}).filter((name) => !SKIPPED.has(name));
+  const cleared = group.type === "Source" && now?.slug === null && typeof after?.slug === "string";
+  const counts = (name: string) => !SKIPPED.has(name) && !(cleared && name === "slug");
+  if (before === null || after === null) return Object.keys(after ?? before ?? {}).filter(counts);
   const names = new Set([...Object.keys(before), ...Object.keys(after)]);
-  return [...names].filter((name) => !SKIPPED.has(name) && !same(before[name], after[name]));
+  return [...names].filter((name) => counts(name) && !same(before[name], after[name]));
 }
 
 /** True when each column holds, now, what the change left in it. A column the table no longer has is not compared. */
@@ -131,7 +135,7 @@ async function readCurrent(tx: Tx, groups: Group[], original: Original): Promise
     const later = await laterChangesOf(tx, group, original);
     if (later.length > 0) {
       messages.push(`${nameOf(group)} was changed after this change, by change ${later[0]}. Undo change ${later[0]} first, or fix it by hand.`);
-    } else if (left === null ? now !== null : now === null || !leftAsFound(left, now, evidence ? Object.keys(left) : changedColumns(group))) {
+    } else if (left === null ? now !== null : now === null || !leftAsFound(left, now, evidence ? Object.keys(left) : changedColumns(group, now))) {
       messages.push(`${nameOf(group)} changed after this change, but no change records it. Fix it by hand.`);
     }
   }
@@ -166,7 +170,7 @@ function inverseOf(group: Group, now: Row | null): ParsedEdit | null {
   }
   // Changed by the change: write back the columns it changed, and only those.
   const fields: Record<string, FieldValue> = {};
-  for (const name of changedColumns(group)) fields[name] = fieldValue(type, name, before[name]);
+  for (const name of changedColumns(group, now)) fields[name] = fieldValue(type, name, before[name]);
   return { op: "update", type, id, rev, fields };
 }
 
