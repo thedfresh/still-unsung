@@ -78,9 +78,10 @@ describe("the releases of a show (HSA-643)", () => {
     expect(releases.bySegment.get(alphaRow)?.map((one) => one.title)).toEqual(["Invented Box"]);
     expect(releases.bySegment.get(betaRow)?.map((one) => one.title)).toEqual(["Invented Best Of", "Invented Box"]);
 
-    // The setlist: Alpha's note is note 1; Beta is on two releases, in one note.
+    // The setlist: both songs are on the box, so it is the one note with no number; Beta's own note names its other release.
     const setlist = buildShowSetlist(show.sets, new Map(), new Map(), { releases: releases.bySegment });
-    expect(setlist.notes.map((note) => note.text)).toEqual(["Released on Invented Box", "Released on Invented Best Of and Invented Box"]);
+    expect(setlist.allReleased?.text).toBe("All songs released on Invented Box");
+    expect(setlist.notes.map((note) => note.text)).toEqual(["Released on Invented Best Of"]);
   });
 
   it("takes an album and the release of one show; an album has no link until its page is built (`BUILT_KINDS`)", async () => {

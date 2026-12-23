@@ -336,6 +336,11 @@ export function releasedNote(titles: readonly string[]): string {
   return `Released on ${joinWords([...titles])}`;
 }
 
+/** The one note of a show whose every song is on a release, in place of a note on each song: "All songs released on X". */
+export function allReleasedNote(titles: readonly string[]): string {
+  return `All songs released on ${joinWords([...titles])}`;
+}
+
 /** The label of a release in the Recordings card, where a recording has its type. */
 export const RELEASE_LABEL = "Release";
 

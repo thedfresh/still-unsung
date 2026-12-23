@@ -125,6 +125,28 @@ describe("SetlistView", () => {
     expect(notes[0].querySelector("a")).toBeNull();
   });
 
+  it("gives a show whose every song is on a release one note with no number, and no mark for it on a song", () => {
+    const box = { id: 1, title: "Invented Box", year: 2018, href: null, links: [] };
+    const album = { id: 2, title: "Invented Album", year: 1985, href: "/sources/invented-album", links: [] };
+    const songs = [song(1, "Alpha", { id: 901 }), song(2, "Beta", { id: 902 }), song(3, "Gamma", { id: 903 })];
+    const all = new Map([[901, [box]], [902, [box]], [903, [album, box]]]);
+    const { container } = render(<SetlistView setlist={buildShowSetlist([set(songs)], new Map(), new Map(), { releases: all })} />);
+    expect(container.querySelector("[data-all-released]")?.textContent).toBe("All songs released on Invented Box.");
+    // The song that is on a second release keeps a note for that release alone.
+    expect(container.textContent).toContain("Alpha, Beta, Gamma1 (note 1)");
+    expect([...container.querySelectorAll("[data-setlist-notes] li")].map((note) => note.textContent)).toEqual(["1Released on Invented Album."]);
+
+    // With no other note, the one note stands alone under the heading.
+    const only = render(<SetlistView setlist={buildShowSetlist([set(songs)], new Map(), new Map(), { releases: new Map([[901, [box]], [902, [box]], [903, [box]]]) })} />);
+    expect(only.container.querySelector("[data-all-released]")?.textContent).toBe("All songs released on Invented Box.");
+    expect(only.container.querySelector("[data-setlist-notes]")).toBeNull();
+
+    // A show of one song keeps the song's own note.
+    const one = render(<SetlistView setlist={buildShowSetlist([set([song(1, "Alpha", { id: 901 })])], new Map(), new Map(), { releases: new Map([[901, [box]]]) })} />);
+    expect(one.container.querySelector("[data-all-released]")).toBeNull();
+    expect(one.container.querySelector("[data-setlist-notes]")?.textContent).toBe("1Released on Invented Box.");
+  });
+
   it("keeps an aborted song in its place, with a note that it stopped", () => {
     const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
     const { container } = render(<SetlistView setlist={setlist} />);
