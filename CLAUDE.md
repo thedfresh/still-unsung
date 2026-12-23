@@ -27,8 +27,8 @@ exists, create the module and its catalogue row first. Never write a local copy.
 - Work on a branch, never on `main`. `main` changes only through a pull request with a passing
   "Build and test" check.
 - Before you open or update a pull request, run `npm run build` and `npm test`. Both must
-  pass. The browser tests (`npm run test:e2e`) are off for now: do not run them, and say so in the
-  pull request (`docs/CONVENTIONS.md`, section 9).
+  pass. The browser tests (`npm run test:e2e`) are off for now: do not run the suite, and say so
+  in the pull request. A GitHub agent run follows its own prompt (`docs/CONVENTIONS.md`, section 9).
 - Commit messages end with `Refs: HSA-<n>` when the work belongs to a ticket.
 - Schema changes go through Prisma Migrate only, following `docs/CONVENTIONS.md` → *Database and
   migrations*.

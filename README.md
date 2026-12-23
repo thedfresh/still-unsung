@@ -71,7 +71,7 @@ npx playwright install chromium
 | `npm run test:component` | Client component tests in jsdom. No database needed |
 | `npm run test:db` | Database tests, against the test database from `.env.test`. Refuses any database not named `*_test` |
 | `npm run test:e2e` | Playwright smoke and accessibility tests against the production build (run `npm run build` first) |
-| `npm run check` | Everything above, in order |
+| `npm run check` | The build and every test, the browser tests too. Those are off for now: run `npm run build` and `npm test` instead |
 | `npm run db:migrate` | Create and apply a migration locally (Prisma Migrate) |
 | `npm run db:deploy` | Apply pending migrations (staging and prod) |
 | `npm run db:deploy:test` | Apply pending migrations to the test database from `.env.test` |

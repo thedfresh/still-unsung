@@ -425,8 +425,9 @@ npm test           # unit, component, then database tests (needs the test databa
 
 All must pass. Which tests a change needs: [TESTING.md](TESTING.md). **The browser
 suite (`npm run test:e2e`) is off for now**, in CI too (`.github/workflows/ci.yml`, job `e2e`): do
-not run it until the owner turns it back on, and say in the pull request that it was not run. So a
-guard in `tests/e2e/` does not hold today. A flaky test is quarantined, not retried until it passes
+not run it until the owner turns it back on, and say in the pull request that it was not run. The
+one exception: a GitHub agent run runs only the specs its prompt names
+(`.github/workflows/claude-agent.yml`). So a guard in `tests/e2e/` does not hold today. A flaky test is quarantined, not retried until it passes
 ([TESTING.md](TESTING.md)).
 
 ## 10. Sign-in, roles and security headers

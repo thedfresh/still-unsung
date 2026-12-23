@@ -8,7 +8,7 @@ export const IMPORT_RULES_PLACEHOLDER = "Placeholder. The curator loads the real
 
 /** When an agent may apply its own preview. The preview and apply tools all send this one text. */
 export const AGENT_APPLY_RULE =
-  "Apply a preview yourself only when it carries out something the user agreed to in this session, then give the user the change's link and a one-line summary. Show the user the preview and wait for a yes before a delete, a change to a record with an old ID, any judgment call of your own, and wherever the import rules ask for the user's yes. With no user present, never apply.";
+  "Apply a preview yourself only when it carries out something the user agreed to in this session, then give the user the change's link and a one-line summary. Show the user the preview and wait for a yes before a delete, a change to a record with an old ID, any judgment call of your own, and wherever the import rules ask for the user's yes or approval. With no user present, never apply.";
 
 /** Sent to every MCP client at connect time. It is fixed text: the rules are read on request. */
 export const MCP_INSTRUCTIONS = [

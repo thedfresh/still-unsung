@@ -157,7 +157,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
   server.registerTool(
     "list_changes",
     {
-      description: `List changes, newest first, one line each, with the change ID that preview_undo takes. state "applied" (the default) lists the changes that were applied, and the ones that were undone. state "pending" lists the open previews: they wait for the user's yes, and the user may apply or discard them in the admin. At most ${MAX_CHANGE_LINES} lines.`,
+      description: `List changes, newest first, one line each, with the change ID that preview_undo takes. state "applied" (the default) lists the changes that were applied, and the ones that were undone. state "pending" lists the open previews: they are not applied yet, and the user may apply or discard them in the admin. At most ${MAX_CHANGE_LINES} lines.`,
       inputSchema: { state: z.enum(["applied", "pending"]).optional(), limit: z.number().int().min(1).max(MAX_CHANGE_LINES).optional() },
     },
     ({ state, limit }) =>
