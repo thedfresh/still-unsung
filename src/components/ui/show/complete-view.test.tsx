@@ -118,6 +118,18 @@ describe("CompleteView sections", () => {
     expect(page.querySelector('section[aria-labelledby="performance-notes"]')).toBeNull();
   });
 
+  it("ends the main column with On stage on a desktop, and keeps its place in a phone's order (user, 2026-12-23)", () => {
+    const jane = member("Jane Doe", { personSlug: "jane-doe", instruments: ["guitar"] });
+    const page = draw({ lineup: [jane], sets: [set([song(1, "Alpha", { vocals: [vocal("Jane Doe", { personSlug: "jane-doe" })] }), song(2, "Beta")])] });
+    const slots = [...page.querySelectorAll('[data-show-column="main"] > div')].filter((slot) => slot.querySelector("section"));
+    expect(slots.at(-1)?.querySelector("section")?.getAttribute("aria-labelledby")).toBe("on-stage");
+    expect(page.querySelector('[data-show-column="side"] section[aria-labelledby="on-stage"]')).toBeNull();
+    expect(slots.at(-1)?.className).toMatch(/(?:^| )order-7(?: |$)/);
+    // The key under the setlist explains the title colour; On stage does not say it again.
+    expect(page.querySelector("[data-setlist-key]")?.textContent).toContain("sung by someone else");
+    expect(page.querySelector('section[aria-labelledby="on-stage"]')?.textContent).not.toContain("Titles in color");
+  });
+
   it("shows a recording's type pill, taper and links only, with no length or circulation", () => {
     const page = draw({
       recordings: [{ id: 9, type: "SBD", taper: "Invented Taper", lengthMinutes: 88, inCirculation: false, links: [{ label: "Invented item", url: "https://example.org/x" }] }],

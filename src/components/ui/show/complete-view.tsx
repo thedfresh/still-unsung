@@ -23,8 +23,8 @@ function Slot({ order, children }: { order: string; children: ReactNode }) {
 /**
  * The Complete view (HSA-567 to HSA-568, direction C). From 1024 px wide (a desktop, a tablet held
  * sideways), two columns under the header: left, the setlist with its song notes, Hunter's
- * journal entries and stage talk; right, about this show, firsts and lasts, recordings, on stage, sources and more shows
- * (HSA-576, HSA-577). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
+ * journal entries, stage talk and on stage; right, about this show, firsts and lasts, recordings, sources and more shows
+ * (HSA-576, HSA-577; on stage on the left: user, 2026-12-23). Narrower, one column: setlist and song notes, firsts and lasts, recordings,
  * stage talk, about this show, on stage, journal, sources, more shows. With no setlist, about this show
  * comes right after the "No setlist" line there; on a desktop it is always on the right (user, 2026-12-22).
  * Written about and the per-fact sources are in the Verbose and Sources views (HSA-570). A section shows only when it has content.
@@ -63,6 +63,10 @@ export function CompleteView({
         <Slot order="order-5">
           <StageTalk entries={setlist.talk} />
         </Slot>
+        {/* On a desktop the lineup ends the wide column: it is the tall section, and the side column stays short (user, 2026-12-23). */}
+        <Slot order="order-7">
+          <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
+        </Slot>
       </div>
       <div data-show-column="side" className={column}>
         {/* On a phone with no setlist, the notes are what is known of the show: they come right after that line. */}
@@ -74,9 +78,6 @@ export function CompleteView({
         </Slot>
         <Slot order="order-4">
           <Recordings recordings={show.recordings} releases={releases} brief />
-        </Slot>
-        <Slot order="order-7">
-          <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />
         </Slot>
         <Slot order="order-9">
           <SourcesBox lines={show.sourcesBox} />
