@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
-import { bandSummary, publicDate } from "@/lib/data/wording";
+import { bandLabel, bandSummary, publicDate } from "@/lib/data/wording";
 import { bandJsonLd } from "@/lib/json-ld";
 import { BandMembers, BandSetOnlyShows, BandShows, BandTiles, BandWorks } from "./band-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
@@ -17,6 +17,7 @@ function summaryOf(band: PublicBandPage): string {
   return bandSummary({
     name: band.name,
     isHunterBand: band.isHunterBand,
+    billAct: band.billAct,
     totalShows: band.totalShows,
     notCounted: band.listedShows - band.totalShows,
     first: band.first ? publicDate(band.first.date).text : null,
@@ -40,7 +41,7 @@ export function BandArticle({ band }: { band: PublicBandPage }) {
       kind="Band"
       record={band}
       name={band.name}
-      label={band.isHunterBand ? undefined : "Band he sat in with"}
+      label={bandLabel(band)}
       summary={summaryOf(band)}
       jsonLd={(url) => bandJsonLd(band, url)}
       theme={bandThemeClass(band)}

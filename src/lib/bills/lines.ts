@@ -58,15 +58,15 @@ export function billLinesOf(shows: BillShow[], act: ActRef): BillLines {
   return { shared: sharedShowIds.length, openedFor: openedForShowIds.length, sharedShowIds, openedForShowIds };
 }
 
-/** The bill lines of every band that shared a bill with Hunter, by band ID. */
-export function billLinesByBand(shows: BillShow[]): Map<number, BillLines> {
-  const ids = new Set(shows.flatMap((show) => show.acts.flatMap((entry) => (entry.bandId === null || entry.isHunter ? [] : [entry.bandId]))));
-  const out = new Map<number, BillLines>();
-  for (const bandId of ids) {
-    const lines = billLinesOf(shows, { bandId });
-    if (lines.shared > 0) out.set(bandId, lines);
+/** The acts that shared a bill with Hunter, bands and people, each with its number of shared shows. */
+export function actsOnBills(shows: BillShow[]): { act: ActRef; shared: number }[] {
+  const acts = new Map<string, ActRef>();
+  for (const entry of shows.flatMap((show) => show.acts)) {
+    if (entry.isHunter) continue;
+    if (entry.bandId !== null) acts.set(`band ${entry.bandId}`, { bandId: entry.bandId });
+    else if (entry.personId !== null) acts.set(`person ${entry.personId}`, { personId: entry.personId });
   }
-  return out;
+  return [...acts.values()].map((act) => ({ act, shared: billLinesOf(shows, act).shared })).filter((row) => row.shared > 0);
 }
 
 /** One act on a show's own bill, by its public name. */

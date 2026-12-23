@@ -16,24 +16,31 @@ export interface PublicBandLink {
   isHunterBand: boolean;
 }
 
-export interface PublicBandRow extends PublicBandLink {
-  /** Counted shows of the band, on the show or on one of its sets. */
+/** A band's card in the band list: its shows and its years. */
+export interface PublicBandCard extends PublicBandLink {
+  /** Counted shows of the band. */
   shows: number;
-  /** People who were ever a member, public people only. */
-  members: number;
+  /** The show types of its listed shows that do not count ("Studio Session"). */
+  uncountedTypes: string[];
+  first: number | null;
+  last: number | null;
 }
 
-/** A band with no show of its own that shared a bill with Hunter's act, with its bill line. */
-export interface PublicActRow extends PublicBandRow {
+/** An act that shared a bill with Hunter's act, a band or a person, with the number of shared shows. */
+export interface PublicBillAct {
+  kind: "Band" | "Person";
+  id: number;
+  slug: string | null;
+  name: string;
   shared: number;
-  openedFor: number;
 }
 
-/** The band list in three groups (A5.1): Hunter's own bands, the bands he sat in with, and the acts that only shared a bill. */
+/** The band list (`bandSection`): his main bands, the early and ad hoc bands, the sit-ins, and every act on a bill with him. */
 export interface PublicBandList {
-  own: PublicBandRow[];
-  sitIn: PublicBandRow[];
-  acts: PublicActRow[];
+  main: PublicBandCard[];
+  other: PublicBandCard[];
+  sitIn: PublicBandCard[];
+  acts: PublicBillAct[];
 }
 
 /** A person named in a line, linked when the person has a page. */
@@ -85,6 +92,8 @@ export interface PublicBandPage extends PublicRecordTail {
   setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];
   bill: PublicBill;
+  /** The band only shared a bill with Hunter: it is only under "Shared bills" in the band list. */
+  billAct: boolean;
 }
 
 /** What every record page ends with: notes, the sources that write about it, mentions and outside links. */

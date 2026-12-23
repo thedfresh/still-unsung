@@ -1,7 +1,7 @@
-import { Prisma, type PrismaClient } from "@/generated/prisma/client";
-import { bandListedShows, bandSetOnlyListedShowIds, type BandCountRow, type ListedShowRow } from "@/lib/data/counting";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { bandListedShows, bandSetOnlyListedShowIds, type ListedShowRow } from "@/lib/data/counting";
 import { startDateOrderBy } from "@/lib/data/order";
-import { ENTITY_FLAG, PAGE_TEXT, visibleSql, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -13,17 +13,7 @@ import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./sel
  * counted show is the band's when the show names the band (HSA-425). A show where the band only
  * played a set is listed apart and never counted. The page lists every listed show (item 189).
  */
-export { showsByBand as loadBandCounts, type BandCountRow } from "@/lib/data/counting";
-
-/** The people who were ever a member of each band: a public entry, a public person, not absent. */
-export function loadBandMemberCounts(db: PrismaClient): Promise<BandCountRow[]> {
-  return db.$queryRaw<BandCountRow[]>(Prisma.sql`
-    SELECT le."bandId" AS "bandId", count(DISTINCT le."personId")::int AS total
-    FROM lineup_entries le
-    WHERE le."bandId" IS NOT NULL AND NOT le.absent
-      AND ${visibleSql("lineupEntry", "le.id")} AND ${visibleSql("person", 'le."personId"')}
-    GROUP BY le."bandId"`);
-}
+export { bandShowFacts as loadBandShowFacts } from "@/lib/data/counting";
 
 /** The listed shows of one band, in the show order, each marked counted or not. */
 export function loadBandShowOrder(db: PrismaClient, bandId: number): Promise<ListedShowRow[]> {
@@ -46,6 +36,11 @@ export function loadPublicBandRow(db: PrismaClient, slug: string) {
 /** Every band, for the list: the builder drops the private ones. */
 export function loadAllBands(db: PrismaClient) {
   return db.band.findMany({ ...JOIN, orderBy: { id: "asc" }, select: BAND_LINE });
+}
+
+/** The public people of the IDs given, for the acts of the band list. */
+export function loadPublicPeopleByIds(db: PrismaClient, ids: number[]) {
+  return db.person.findMany({ ...publicRead("person", ids), select: { id: true, slug: true, name: true } });
 }
 
 /** Bands by ID, public or not: the builder drops the private ones. */

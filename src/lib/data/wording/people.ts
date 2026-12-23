@@ -2,14 +2,30 @@
  * Plain words for the public band and people pages (HSA-254). Pure: no database, no React.
  */
 import { capitalize } from "./review";
+import { showsText } from "./places";
 import { performerRole } from "./show-page";
 import { joinWords } from "./shows";
 
-/** "3 members", "1 member", "No members". */
-export function membersText(count: number): string {
-  if (count === 0) return "No members";
-  return `${count} ${count === 1 ? "member" : "members"}`;
+/**
+ * A band's shows on its card: "3 shows". With no counted show, the listed ones by type
+ * ("1 studio session"), or together when their types differ.
+ */
+export function bandShowsText(counted: number, uncountedTypes: readonly string[]): string {
+  if (counted > 0 || uncountedTypes.length === 0) return showsText(counted);
+  const many = uncountedTypes.length;
+  if (new Set(uncountedTypes).size > 1) return `${many} studio sessions and interviews`;
+  return `${many} ${uncountedTypes[0].toLowerCase()}${many === 1 ? "" : "s"}`;
 }
+
+/** The words of the band list. */
+export const BAND_LIST_WORDS = {
+  main: "Hunter's bands",
+  other: "Early and ad hoc bands",
+  sitIn: "Sit-ins",
+  sitInText: "Bands he joined as a guest.",
+  acts: "Shared bills",
+  actsText: "Openers, headliners and co-headliners, with the number of shows when there is more than one. Only the bills recorded so far.",
+} as const;
 
 interface Span {
   totalShows: number;
@@ -41,8 +57,22 @@ export function notCountedSentence(total: number, notCounted: number, verb: stri
   return total === 0 ? ` It lists ${what} ${verb}, not counted.` : ` It also lists ${what}, not counted.`;
 }
 
+/** What a band is to Hunter. */
+interface BandRelation {
+  isHunterBand: boolean;
+  /** It only shared a bill with him. */
+  billAct: boolean;
+}
+
+/** The line above a band's name. None for Hunter's own bands. */
+export function bandLabel(band: BandRelation): string | undefined {
+  if (band.isHunterBand) return undefined;
+  return band.billAct ? "Act on the same bill" : "Band he sat in with";
+}
+
 /** The summary paragraph at the top of a band page, built from the data (SEO rules, section 7). */
-export function bandSummary(facts: Span & { name: string; isHunterBand: boolean }): string {
+export function bandSummary(facts: Span & BandRelation & { name: string }): string {
+  if (facts.billAct) return `${facts.name} shared a bill with Robert Hunter. The archive records no show where he played with them.`;
   const what = facts.isHunterBand ? `${facts.name} is one of Robert Hunter's own bands.` : `${facts.name} is a band that Robert Hunter sat in with.`;
   return `${what} ${span(facts, "by the band")}`;
 }

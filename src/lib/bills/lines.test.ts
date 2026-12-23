@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billLinesByBand, billLinesOf, editedShowBill, showBillOf, type BillAct, type BillShow } from "./lines";
+import { actsOnBills, billLinesOf, editedShowBill, showBillOf, type BillAct, type BillShow } from "./lines";
 
 const hunter = (role: BillAct["role"]): BillAct => ({ role, bandId: 1, personId: null, isHunter: true });
 const band = (bandId: number, role: BillAct["role"]): BillAct => ({ role, bandId, personId: null, isHunter: false });
@@ -23,10 +23,14 @@ describe("bill lines", () => {
     expect(billLinesOf(shows, { personId: 99 }).shared).toBe(0);
   });
 
-  it("lists every band that shared a bill", () => {
-    const all = billLinesByBand(shows);
-    expect([...all.keys()].sort()).toEqual([7, 8]);
-    expect(all.get(8)?.openedFor).toBe(1);
+  it("lists every band and person that shared a bill, never Hunter's own act or a show without him", () => {
+    const solo: BillAct = { role: "OPENER", bandId: null, personId: 5, isHunter: false };
+    const more: BillShow[] = [...shows, { showId: 15, acts: [hunter("HEADLINER"), solo] }, { showId: 16, acts: [band(9, "HEADLINER")] }];
+    expect(actsOnBills(more)).toEqual([
+      { act: { bandId: 7 }, shared: 3 },
+      { act: { bandId: 8 }, shared: 1 },
+      { act: { personId: 5 }, shared: 1 },
+    ]);
   });
 });
 

@@ -111,6 +111,8 @@ describe("bill lines", () => {
     expect(page?.bill.shows.filter((row) => row.openedFor)).toHaveLength(1);
     const hunter = await getPublicBandPage(fixture.slugs.hunterBand, db);
     expect(hunter?.bill.shared).toBe(0);
+    // The page of an act that only shared a bill says so: Hunter did not sit in with it.
+    expect([page?.billAct, hunter?.billAct]).toEqual([true, false]);
   });
 
   it("gives a person who was an act on a bill the same lines", async () => {
@@ -125,12 +127,17 @@ describe("bill lines", () => {
 });
 
 describe("lists show only records with shows or credits", () => {
-  it("leaves a band with no show out of the band list, and puts an act on a bill in its own group", async () => {
+  it("leaves a band with no show out of the band list, and lists every act on a bill, bands and people", async () => {
     const list = await listPublicBands(db);
     const names = (rows: { slug: string | null }[]) => rows.map((row) => row.slug);
-    expect(names(list.own)).toEqual([fixture.slugs.hunterBand]);
+    expect(names([...list.main, ...list.other])).toEqual([fixture.slugs.hunterBand]);
     expect(names(list.sitIn)).toEqual([]);
-    expect(names(list.acts)).toContain(fixture.slugs.actA);
+    expect(list.acts.map((act) => [act.kind, act.slug, act.shared])).toEqual([
+      ["Band", fixture.slugs.actA, 3],
+      ["Person", fixture.people.solo, 1],
+    ]);
+    await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM people WHERE slug = $1)`, [fixture.people.solo]);
+    expect(names((await listPublicBands(db)).acts)).toEqual([fixture.slugs.actA]);
     expect(names(list.acts)).not.toContain(fixture.slugs.lonely);
     expect(names(list.acts)).not.toContain(fixture.slugs.idle);
   });

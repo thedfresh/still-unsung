@@ -80,18 +80,18 @@ test.describe("public band and people pages", () => {
     await checkPage(page, `/bands/${fixture.slugs.bandA}`);
   });
 
-  test("the band list has Hunter's own bands and the bands he sat in with, with counts", async ({ page, request }) => {
+  test("the band list has the early and ad hoc bands and the sit-ins as cards, with counts", async ({ page, request }) => {
     const fixture = await seedPublicBands();
     const html = await (await request.get("/bands")).text();
     for (const secret of fixture.secret) expect(html, secret).not.toContain(secret);
 
     await page.goto("/bands");
     await expect(page.getByRole("heading", { level: 1, name: "Bands" })).toBeVisible();
-    const own = page.getByRole("region", { name: "Hunter's own bands" });
+    const own = page.getByRole("region", { name: "Early and ad hoc bands" });
     await expect(own.getByRole("link", { name: fixture.names.bandA, exact: true })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}`);
     const row = own.getByRole("listitem").filter({ hasText: fixture.names.bandA });
     await expect(row.getByRole("link", { name: /^4 shows/ })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}#shows-section`);
-    const sitIn = page.getByRole("region", { name: "Bands he sat in with" });
+    const sitIn = page.getByRole("region", { name: "Sit-ins" });
     await expect(sitIn.getByRole("link", { name: fixture.names.bandB, exact: true })).toBeVisible();
     await checkPage(page, "/bands");
   });

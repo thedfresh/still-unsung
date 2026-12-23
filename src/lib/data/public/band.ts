@@ -1,22 +1,22 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { compareNames } from "@/lib/order/names";
+import { sortByName } from "@/lib/order/names";
 import {
   loadAllBands,
-  loadBandCounts,
-  loadBandMemberCounts,
   loadBandMembers,
+  loadBandShowFacts,
   loadBandShowLabels,
   loadBandSetOnlyShowIds,
   loadBandShowOrder,
   loadPublicBandAddresses,
   loadPublicBandRow,
+  loadPublicPeopleByIds,
   loadWorksWrittenFor,
   publicBandExists as bandExists,
   type BandLineRow,
 } from "./band-queries";
-import type { PublicBandList, PublicBandPage, PublicBandRow } from "./band-types";
+import type { PublicBandList, PublicBandPage, PublicBillAct } from "./band-types";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
@@ -25,42 +25,45 @@ import { instrumentNames, memberInstruments } from "@/lib/membership/instruments
 import { buildLinks, dateOf } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import { isShown } from "@/lib/data/visibility";
-import { allBandBillLines, billLinesFor } from "@/lib/data/bills";
+import { bandSection } from "@/lib/band-group";
+import { allActsOnBills, billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
 import { getTimelineCards } from "@/lib/data/cards";
 import { endShowIds } from "./cards";
 
+/** The acts that shared a bill with Hunter's act, public ones only, by name. */
+async function listBillActs(db: PrismaClient, bands: BandLineRow[]): Promise<PublicBillAct[]> {
+  const found = await allActsOnBills(db);
+  const people = new Map((await loadPublicPeopleByIds(db, found.flatMap(({ act }) => ("personId" in act ? [act.personId] : [])))).map((row) => [row.id, row]));
+  const shown = new Map(bands.filter(isShown).map((band) => [band.id, band]));
+  const acts = found.flatMap(({ act, shared }): PublicBillAct[] => {
+    const isBand = "bandId" in act;
+    const record = isBand ? shown.get(act.bandId) : people.get(act.personId);
+    return record ? [{ kind: isBand ? "Band" : "Person", id: record.id, slug: record.slug, name: record.name, shared }] : [];
+  });
+  return sortByName(acts, (act) => act.name);
+}
+
 /**
- * The band list (A5.1): every public band with a counted show, with its members, in two groups.
- * Hunter's own bands come first, the bands he sat in with second. A band with no counted show is
- * left out; if it shared a bill with Hunter's act, it is in the third group, the acts, with its bill
- * line. Four queries, whatever the number of bands.
+ * The band list: every public band with a listed show, as cards in the sections of `bandSection`,
+ * and every act that shared a bill with Hunter's act. A band whose shows do not count (a studio
+ * session) is listed too; a band that only played a set at another band's show is not. The main
+ * bands are in order of their shows, the other cards in the order of their first show. A fixed
+ * number of queries, whatever the number of bands.
  */
 export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<PublicBandList> {
-  const [bands, shows, members, bills] = await Promise.all([loadAllBands(db), loadBandCounts(db), loadBandMemberCounts(db), allBandBillLines(db)]);
-  const showCount = new Map(shows.map((row) => [row.bandId, row.total]));
-  const memberCount = new Map(members.map((row) => [row.bandId, row.total]));
-  const rows = bands.flatMap((band: BandLineRow): PublicBandRow[] =>
-    isShown(band)
-      ? [
-          {
-            id: band.id,
-            slug: band.slug,
-            name: band.name,
-            isHunterBand: band.isHunterBand,
-            shows: showCount.get(band.id) ?? 0,
-            members: memberCount.get(band.id) ?? 0,
-          },
-        ]
-      : [],
-  );
-  const played = rows.filter((row) => row.shows > 0);
-  const sorted = (own: boolean) => played.filter((row) => row.isHunterBand === own).sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name));
-  const acts = rows
-    .filter((row) => row.shows === 0 && !row.isHunterBand && bills.has(row.id))
-    .map((row) => ({ ...row, shared: bills.get(row.id)?.shared ?? 0, openedFor: bills.get(row.id)?.openedFor ?? 0 }))
-    .sort((a, b) => b.shared - a.shared || compareNames(a.name, b.name));
-  return { own: sorted(true), sitIn: sorted(false), acts };
+  const [bands, facts] = await Promise.all([loadAllBands(db), loadBandShowFacts(db)]);
+  const shown = new Map(bands.filter(isShown).map((band) => [band.id, band]));
+  const list: PublicBandList = { main: [], other: [], sitIn: [], acts: await listBillActs(db, bands) };
+  for (const { bandId, counted, uncountedTypes, first, last } of facts) {
+    const band = shown.get(bandId);
+    if (!band) continue;
+    const { id, slug, name, isHunterBand } = band;
+    const section = bandSection({ slug, isHunterBand, first });
+    list[section === "sit-in" ? "sitIn" : section].push({ id, slug, name, isHunterBand, shows: counted, uncountedTypes, first, last });
+  }
+  list.main.sort((a, b) => b.shows - a.shows);
+  return list;
 }
 
 /**
@@ -89,6 +92,7 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
   const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(listed.map((row) => row.showId), db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
+  const bill = buildBill(billLines, labelOf1);
   return {
     id: band.id,
     slug: band.slug,
@@ -112,7 +116,9 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
       return show ? [show] : [];
     }),
     worksWrittenFor: works.map((work) => ({ id: work.id, title: work.title, slug: work.slug, certainty: work.writtenForCertainty })),
-    bill: buildBill(billLines, labelOf1),
+    bill,
+    // An act that only shared a bill: not his band, and with no show or set of its own here.
+    billAct: !band.isHunterBand && listed.length + setOnlyIds.length === 0 && bill.shared > 0,
     notes: noteRows.map((row) => row.note),
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
