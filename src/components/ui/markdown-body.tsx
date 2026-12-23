@@ -43,7 +43,7 @@ function PublicLink({ href, children }: ComponentPropsWithoutRef<"a">) {
   return <span className="underline">{children}</span>;
 }
 
-/** The tree is a hast root: just the parts the trailing plugin reads and writes. */
+/** The tree is a hast root: just the parts the two plugins below read and write. */
 interface HastNode {
   type: string;
   tagName?: string;
@@ -51,16 +51,27 @@ interface HastNode {
   children?: HastNode[];
 }
 
-/** An empty marker element, where `trailing` goes. */
-const marker = (): HastNode => ({ type: "element", tagName: "span", properties: { dataTrailing: "" }, children: [] });
+/** An empty marker element, where `leading` or `trailing` goes. */
+const marker = (place: "dataLeading" | "dataTrailing"): HastNode => ({ type: "element", tagName: "span", properties: { [place]: "" }, children: [] });
+
+/** Put the marker at the start of the first paragraph; when the text starts with another block, in a paragraph of its own. */
+function rehypeLeading() {
+  return (tree: HastNode) => {
+    const children = tree.children ?? [];
+    const first = children.find((node) => node.type === "element");
+    if (first?.tagName === "p") first.children = [marker("dataLeading"), ...(first.children ?? [])];
+    else children.unshift({ type: "element", tagName: "p", properties: {}, children: [marker("dataLeading")] });
+    tree.children = children;
+  };
+}
 
 /** Put the marker at the end of the last paragraph; when the text ends with another block, in a paragraph of its own. */
 function rehypeTrailing() {
   return (tree: HastNode) => {
     const children = tree.children ?? [];
     const last = [...children].reverse().find((node) => node.type === "element");
-    if (last?.tagName === "p") last.children = [...(last.children ?? []), marker()];
-    else children.push({ type: "element", tagName: "p", properties: {}, children: [marker()] });
+    if (last?.tagName === "p") last.children = [...(last.children ?? []), marker("dataTrailing")];
+    else children.push({ type: "element", tagName: "p", properties: {}, children: [marker("dataTrailing")] });
     tree.children = children;
   };
 }
@@ -68,16 +79,23 @@ function rehypeTrailing() {
 /**
  * Markdown as formatted text. Raw HTML in the source is not parsed: it shows as plain text.
  * With `links` (public pages) a link is live; without it (admin) a link shows as text.
- * With `trailing`, that node sits inline at the end of the last paragraph, such as footnote marks.
+ * `leading` sits inline at the start of the first paragraph, such as a speaker's name; `trailing`
+ * at the end of the last one, such as footnote marks.
  */
-export function MarkdownBody({ source, links = false, trailing }: { source: string; links?: boolean; trailing?: ReactNode }) {
+export function MarkdownBody({ source, links = false, leading, trailing }: { source: string; links?: boolean; leading?: ReactNode; trailing?: ReactNode }) {
   const base = links ? { ...components, a: PublicLink } : components;
   const parts =
-    trailing === undefined
+    leading === undefined && trailing === undefined
       ? { components: base, rehypePlugins: [] }
       : {
-          components: { ...base, span: (props: ComponentPropsWithoutRef<"span">) => ("data-trailing" in props ? <>{trailing}</> : <span {...props} />) },
-          rehypePlugins: [rehypeTrailing],
+          components: {
+            ...base,
+            span: (props: ComponentPropsWithoutRef<"span">) => {
+              if ("data-leading" in props) return <>{leading}</>;
+              return "data-trailing" in props ? <>{trailing}</> : <span {...props} />;
+            },
+          },
+          rehypePlugins: [...(leading === undefined ? [] : [rehypeLeading]), ...(trailing === undefined ? [] : [rehypeTrailing])],
         };
   return (
     <div className="flex flex-col gap-3 break-words">

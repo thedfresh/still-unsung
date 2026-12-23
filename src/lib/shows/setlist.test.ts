@@ -67,7 +67,7 @@ describe("stage talk lines", () => {
   });
 
   it("looks past another talk to the nearest song, and names the set when it holds no song", () => {
-    expect(lines([set([song(1, "A"), talk("x"), talk("y"), song(2, "B")])])).toEqual(["Before B", "Before B"]);
+    expect(lines([set([song(1, "A"), talk("x"), talk("y"), song(2, "B")])])).toEqual(["Before B"]);
     expect(lines([set([talk("only")], { label: "Interview" })])).toEqual(["Interview"]);
     expect(lines([set([talk("only")], { label: "" })])).toEqual(["Main set"]);
   });
@@ -76,7 +76,25 @@ describe("stage talk lines", () => {
     const spoken = talk("A summary");
     const quiet = talk("Another summary");
     const entries = buildShowSetlist([set([song(1, "A"), spoken, quiet])], new Map([[spoken.id, "Words as heard"]])).talk;
-    expect(entries.map((entry) => [entry.text, entry.isWords])).toEqual([["Words as heard", true], ["Another summary", false]]);
+    expect(entries.flatMap((entry) => entry.lines.map((line) => [line.text, line.isWords]))).toEqual([["Words as heard", true], ["Another summary", false]]);
+  });
+
+  it("makes talk that follows talk one conversation, and names its speakers when someone other than Hunter speaks", () => {
+    const hunter = { deliveredBy: "Robert Hunter", deliveredByHunter: true };
+    const audience = { deliveredBy: "Audience" };
+    const spoken = (sets: Parameters<typeof buildShowSetlist>[0]) =>
+      buildShowSetlist(sets).talk.map((entry) => entry.lines.map((line) => [line.speaker?.name ?? null, line.text]));
+    expect(spoken([set([talk("Call", audience), talk("Reply", hunter), song(1, "A"), talk("Alone", hunter)])])).toEqual([
+      [["Audience", "Call"], ["Hunter", "Reply"]],
+      [[null, "Alone"]],
+    ]);
+    expect(spoken([set([talk("One", hunter), talk("Two", hunter)])])).toEqual([[[null, "One"], [null, "Two"]]]);
+    // A speaker who is not known has no name, and a doubt stays beside the name.
+    const doubted = buildShowSetlist([set([talk("x"), talk("y", { deliveredBy: "Jane Doe", deliveredByCertainty: "POSSIBLE" })])]).talk[0].lines;
+    expect(doubted.map((line) => line.speaker)).toEqual([null, { name: "Jane Doe", doubt: "possible" }]);
+    // A fragment between two talks, and the end of a set, both end a conversation.
+    const fragment = song(2, "Tease", { extent: "FRAGMENT", counting: "fragment" });
+    expect(spoken([set([talk("x"), fragment, talk("y"), song(3, "B")]), set([talk("z")])])).toHaveLength(3);
   });
 
   it("names a talk by a song on the line, not by a fragment that became a note", () => {
@@ -90,7 +108,7 @@ describe("stage talk lines", () => {
   it("leaves out a talk with no public words, no summary and no interview title", () => {
     const empty = talk(null);
     const built = buildShowSetlist([set([empty]), set([song(1, "A"), talk(null), talk("Said"), talk(null, { workTitle: "An interview", workCounts: false })])]);
-    expect(built.talk.map((entry) => [entry.number, entry.text, entry.interview !== null])).toEqual([
+    expect(built.talk.map((entry) => [entry.number, entry.lines[0].text, entry.interview !== null])).toEqual([
       [1, "Said", false],
       [2, null, true],
     ]);

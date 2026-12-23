@@ -1,4 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MorePublicShows, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
 import { NO_SETLIST_LINE } from "@/lib/data/wording";
@@ -8,7 +9,7 @@ import { set, show, song, talk, vocal } from "@/lib/shows/test-objects";
 import { CompleteView } from "./complete-view";
 
 // The real one is async (it resolves wikilinks from the database), and this renderer cannot draw it.
-vi.mock("@/components/ui/public-text", () => ({ PublicText: ({ source }: { source: string }) => <p>{source}</p> }));
+vi.mock("@/components/ui/public-text", () => ({ PublicText: ({ source, leading }: { source: string; leading?: ReactNode }) => <p>{leading}{source}</p> }));
 
 afterEach(cleanup);
 
@@ -71,6 +72,14 @@ describe("CompleteView sections", () => {
     const section = page.querySelector('section[aria-labelledby="stage-talk"]');
     expect([...(section?.querySelectorAll("li > p") ?? [])].map((p) => p.firstChild?.textContent)).toEqual(["Before Alpha", "After Alpha"]);
     expect(section?.querySelector("button")).toBeNull();
+  });
+
+  it("shows an exchange under one label, with each speaker's name before the words", () => {
+    const page = draw({ sets: [set([talk("Call", { deliveredBy: "Audience" }), talk("Reply", { deliveredBy: "Robert Hunter", deliveredByHunter: true }), song(1, "Alpha")])] });
+    const items = page.querySelectorAll('section[aria-labelledby="stage-talk"] li');
+    expect(items).toHaveLength(1);
+    expect(items[0].firstElementChild?.textContent).toBe("Before Alpha");
+    expect([...items[0].querySelectorAll("blockquote")].map((quote) => quote.textContent)).toEqual(["Audience: Call", "Hunter: Reply"]);
   });
 
   it("says why a setlist is incomplete once, under the set, not again in About this show (HSA-577)", () => {

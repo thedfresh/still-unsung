@@ -45,6 +45,18 @@ export interface SetlistSet {
   line: LineEntry[];
 }
 
+/** One speaker's turn in a talk. */
+export interface TalkLine {
+  id: number;
+  /** Who speaks, only in a talk where someone other than Hunter speaks. */
+  speaker: { name: string; doubt: string | null } | null;
+  /** The words as heard when they are public, else the summary; null with neither. */
+  text: string | null;
+  /** The text is the words as heard (shown as a quotation), not the summary. */
+  isWords: boolean;
+}
+
+/** Talk with no song or other segment between its lines: one conversation under one lead. */
 export interface StageTalkEntry {
   number: number;
   id: number;
@@ -52,10 +64,7 @@ export interface StageTalkEntry {
   lead: string;
   /** The interview's title, for an interview segment, in words. */
   interview: string | null;
-  /** The words as heard when they are public, else the summary; null with neither. */
-  text: string | null;
-  /** The text is the words as heard (shown as a quotation), not the summary. */
-  isWords: boolean;
+  lines: TalkLine[];
 }
 
 export interface ShowSetlist {
@@ -282,26 +291,51 @@ function neighbourTitle(segments: PublicSegment[], from: number, step: 1 | -1, s
   return null;
 }
 
+/** The speakers are named only when someone other than Hunter speaks: his own talk stays a plain quote. */
+function nameSpeakers(run: { segment: PublicSegment; line: TalkLine }[]): void {
+  if (!run.some(({ segment }) => segment.deliveredBy !== null && !segment.deliveredByHunter)) return;
+  for (const { segment, line } of run) {
+    if (segment.deliveredBy === null) continue;
+    line.speaker = { name: segment.deliveredByHunter ? "Hunter" : segment.deliveredBy, doubt: publicCertaintyWords(segment.deliveredByCertainty) };
+  }
+}
+
 /**
- * Adds the set's talk to the Stage talk section, in order. A talk with no public words, no
+ * Adds the set's talk to the Stage talk section, in order. Talk that follows talk, with no other
+ * segment between, is one entry; an interview is always its own. A talk with no public words, no
  * summary and no interview title has nothing to show, so it is left out.
  */
 function addTalk(segments: PublicSegment[], b: Builder): void {
   const shown = onLine(segments);
+  const runs: { segment: PublicSegment; line: TalkLine }[][] = [];
+  let open: { entry: StageTalkEntry; run: (typeof runs)[number] } | null = null;
   segments.forEach((segment, at) => {
-    if (!isTalk(segment)) return;
+    if (!isTalk(segment)) {
+      open = null;
+      return;
+    }
     const words = b.talkWords.get(segment.id) ?? null;
     const text = words ?? segment.summary;
     if (text === null && segment.workTitle === null) return;
-    b.talk.push({
+    const line: TalkLine = { id: segment.id, speaker: null, text, isWords: words !== null };
+    if (open && segment.workTitle === null) {
+      open.entry.lines.push(line);
+      open.run.push({ segment, line });
+      return;
+    }
+    const entry: StageTalkEntry = {
       number: b.talk.length + 1,
       id: segment.id,
       lead: talkLead(neighbourTitle(segments, at, -1, shown), neighbourTitle(segments, at, 1, shown), b.setLabel),
       interview: segment.workTitle === null ? null : interviewNote(segment.workTitle),
-      text,
-      isWords: words !== null,
-    });
+      lines: [line],
+    };
+    const run = [{ segment, line }];
+    b.talk.push(entry);
+    runs.push(run);
+    open = segment.workTitle === null ? { entry, run } : null;
   });
+  runs.forEach(nameSpeakers);
 }
 
 /** A title of the line, as the Complete view shows it. */

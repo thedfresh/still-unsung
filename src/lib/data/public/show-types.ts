@@ -88,6 +88,8 @@ export interface PublicSegment {
   /** The public one-line summary. */
   summary: string | null;
   deliveredBy: string | null;
+  /** Hunter himself delivered it: stage talk names him "Hunter". */
+  deliveredByHunter: boolean;
   deliveredByCertainty: PublicCertainty;
   vocals: PublicVocal[];
   /**

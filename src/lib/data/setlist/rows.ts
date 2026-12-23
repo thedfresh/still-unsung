@@ -73,6 +73,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     joinsNext,
     summary: row.summary,
     deliveredBy: publicName(row.deliveredBy),
+    deliveredByHunter: row.deliveredBy !== null && isHunterKey(row.deliveredBy.key),
     deliveredByCertainty: row.deliveredByCertainty,
     vocals: vocalsOf(row),
     derivedSingers: parts.singers.get(row.id) ?? [],
