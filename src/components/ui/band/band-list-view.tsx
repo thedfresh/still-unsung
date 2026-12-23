@@ -137,7 +137,7 @@ export function BandListView({ list }: { list: PublicBandList }) {
                 <ActName act={act} />
                 {act.shared > 1 && (
                   <span className="ml-1.5 text-small text-muted">
-                    <span aria-hidden="true">{act.shared}</span>
+                    <span aria-hidden="true">({act.shared})</span>
                     <span className="sr-only">{showsText(act.shared)}</span>
                   </span>
                 )}
