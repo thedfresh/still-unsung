@@ -5,10 +5,22 @@
 import { useMemo, useSyncExternalStore } from "react";
 import type { AddressQuery } from "@/components/ui/page-address";
 
+/**
+ * Tell the loading bar that a script loads a page: it sees no tap on a link. An event, not an
+ * import, because the bar's bundle must stay one file (`loading-bar.ts`).
+ */
+const announce = () => window.dispatchEvent(new Event("pageloadstart"));
+
 /** The browser's page loads, in one object so a test can watch them. */
 export const pageLoads = {
-  assign: (href: string) => window.location.assign(href),
-  replace: (href: string) => window.location.replace(href),
+  assign: (href: string) => {
+    announce();
+    window.location.assign(href);
+  },
+  replace: (href: string) => {
+    announce();
+    window.location.replace(href);
+  },
 };
 
 /**

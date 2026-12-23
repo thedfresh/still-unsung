@@ -1,6 +1,6 @@
 // The loading bar of the plain public server (HSA-619): a thin dark-gold bar across the top of the
-// screen from the moment a reader taps a link to another page until that page replaces this one.
-// It only watches the tap: it never stops or changes the move, and the browser loads the next page
+// screen from the moment a reader opens another page until that page replaces this one: a tap on a
+// link, a form sent, or a script that loads a page (the search box). It only watches: it never stops or changes the move, and the browser loads the next page
 // as usual. With no script there is no bar, and links work the same. Its browser entry is
 // `loading-bar-start.ts`. No imports: the build requires that bundle to be one small file.
 
@@ -38,6 +38,16 @@ export function startsPageLoad(click: Click, link: ClickedLink, here: URL): bool
   if (to.origin !== here.origin) return false;
   const samePage = to.pathname === here.pathname && to.search === here.search;
   return !(samePage && to.hash !== "");
+}
+
+/** Whether sending a form loads another page of this site in this tab: the search box's Enter. */
+export function formStartsPageLoad(event: { defaultPrevented: boolean }, form: { action: string; target: string }, here: URL): boolean {
+  if (event.defaultPrevented || (form.target && form.target !== "_self")) return false;
+  try {
+    return new URL(form.action, here).origin === here.origin;
+  } catch {
+    return false;
+  }
 }
 
 /** The bar's element id: one bar a page. */
@@ -78,16 +88,27 @@ export function clearBar(doc: Document): void {
   doc.getElementById(BAR_ID)?.remove();
 }
 
-/** Watch link clicks on this page and show the bar for each that loads another page. */
+/**
+ * Watch this page and show the bar for each move to another page: a link click, a form sent, and
+ * the "pageloadstart" event of a script that loads a page (`pageLoads` in `page-address.ts`).
+ */
 export function watchLinks(win: Window): void {
   const doc = win.document;
+  const show = () => showBar(doc, win.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
   // The bubble phase: a script that handles a link itself (it calls `preventDefault`) has run.
   doc.addEventListener("click", (event) => {
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
     if (!(link instanceof HTMLAnchorElement)) return;
     const clicked = { href: link.href, target: link.target, download: link.hasAttribute("download") };
     if (!startsPageLoad(event, clicked, new URL(win.location.href))) return;
-    showBar(doc, win.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+    show();
   });
+  doc.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    const sent = { action: form.getAttribute("action") ?? "", target: form.getAttribute("target") ?? "" };
+    if (formStartsPageLoad(event, sent, new URL(win.location.href))) show();
+  });
+  win.addEventListener("pageloadstart", show);
   win.addEventListener("pageshow", () => clearBar(doc));
 }
