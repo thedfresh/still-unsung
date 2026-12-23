@@ -1,4 +1,4 @@
-import { FRAGMENT_OF, HUNTER_SAT_OUT_LEAD, OTHER_SINGER_LINE, STOPPED_WORD, UNNAMED_SINGER_LEAD } from "@/lib/data/wording";
+import { FRAGMENT_OF, HUNTER_SAT_OUT_LEAD, STOPPED_WORD, UNNAMED_SINGER_LEAD } from "@/lib/data/wording";
 import type { NoteSong, PerformanceNotes } from "@/lib/shows/performance-notes";
 import { SongLink } from "./song-title";
 
@@ -32,19 +32,18 @@ export function Songs({ songs }: { songs: NoteSong[] }) {
 
 /** True when the show has a line for `SingerLines`. */
 export function hasSingerLines(notes: PerformanceNotes): boolean {
-  return notes.anyOtherSinger || notes.unnamedSung.length > 0 || notes.satOut.length > 0;
+  return notes.unnamedSung.length > 0 || notes.satOut.length > 0;
 }
 
 /**
- * The short lines under On stage (HSA-568): what the title colour means, the songs a singer who is
- * not named sang, and the songs Hunter sat out. So a coloured or grey title always has its
- * explanation. Nothing when the show needs none.
+ * The short lines under On stage (HSA-568): the songs a singer who is not named sang, and the songs
+ * Hunter sat out. What the title colour means is in the key under the setlist (`SetlistKey`), not
+ * here (user, 2026-12-23). Nothing when the show needs none.
  */
 export function SingerLines({ notes }: { notes: PerformanceNotes }) {
   if (!hasSingerLines(notes)) return null;
   return (
     <div className="mt-3 flex flex-col gap-1 text-small text-body">
-      {notes.anyOtherSinger && <p>{OTHER_SINGER_LINE}</p>}
       {notes.unnamedSung.length > 0 && (
         <p>
           {UNNAMED_SINGER_LEAD} <Songs songs={notes.unnamedSung} />.

@@ -206,9 +206,6 @@ export function usualLeadsFact(names: readonly (string | null)[]): [label: strin
 /** The lead of the songs a person sang, on the person's line in On stage: "sang". */
 export const SANG_LABEL = "sang";
 
-/** The line under On stage that explains the title colour. */
-export const OTHER_SINGER_LINE = "Titles in color were sung by someone other than Robert Hunter.";
-
 /** The words for a set whose label is empty (the plain set), where a sentence needs a name: "Set". */
 export function setLabelOf(label: string | null | undefined): string {
   return label || "Set";

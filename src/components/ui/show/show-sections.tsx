@@ -170,8 +170,8 @@ export function Lineup({ lineup, notes, card = false }: { lineup: PublicLineupLi
 /**
  * On stage (Complete view, HSA-568): the bill, then who played (`whoPlayed`), one line per person.
  * A person who sang has the songs on the same line ("sang A, B"), so no person is listed twice; a
- * singer with no lineup line gets a line of their own. Then the lines that explain a coloured or
- * grey title (`SingerLines`). Nothing when the show has none of these.
+ * singer with no lineup line gets a line of their own. Then the lines that name what no person's
+ * line can (`SingerLines`). From 1024 px the people are in two columns. Nothing when the show has none of these.
  */
 export function OnStage({ bill, lineup, singers }: { bill: string | null; lineup: PublicLineupLine[]; singers: PerformanceNotes }) {
   const byKey = new Map(singers.people.map((person) => [person.key, person]));
@@ -182,7 +182,8 @@ export function OnStage({ bill, lineup, singers }: { bill: string | null; lineup
     <ShowPart id="on-stage" title={SHOW_SECTION_TITLES.onStage} card={false}>
       {bill && <p className="mb-2 text-body">{bill}</p>}
       {(lineup.length > 0 || unlisted.length > 0) && (
-        <ul role="list" className="flex flex-col">
+        // Two columns from 1024 px, where the section sits in the wide column. The second line then starts a column, so it has no rule above it.
+        <ul role="list" className="flex flex-col lg:grid lg:grid-cols-2 lg:gap-x-12 lg:[&>li:nth-child(2)]:border-t-0 lg:[&>li:nth-child(2)]:pt-0">
           {lineup.map((line) => {
             const key = keyOf(line);
             return <LineupLine key={line.id} line={line} notes={[]} sang={key ? byKey.get(key)?.sang : undefined} />;
