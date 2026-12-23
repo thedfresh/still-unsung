@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
+import { bandPageWhere } from "@/lib/data/visibility/band-page";
 import { personPageWhere } from "@/lib/data/visibility/person-page";
 import { parsePeriod, periodPath, periodText, type Period } from "@/lib/shows/period";
 import { FAMILIES, addressOf, type AddressKind } from "./paths";
@@ -69,9 +70,9 @@ async function findRecord(db: PrismaClient, kind: AddressKind, where: object): P
       return db.work.findFirst({ where: filter(visibleWhere("work")), select });
     case "Place":
       return db.place.findFirst({ where: filter(visibleWhere("place")), select });
+    // A public band or person that did not perform with Hunter has no page (HSA-633).
     case "Band":
-      return db.band.findFirst({ where: filter(visibleWhere("band")), select });
-    // A public person who did not perform with Hunter has no page (HSA-633).
+      return db.band.findFirst({ where: filter(bandPageWhere()), select });
     case "Person":
       return db.person.findFirst({ where: filter(personPageWhere()), select });
     case "Source":
@@ -82,11 +83,14 @@ async function findRecord(db: PrismaClient, kind: AddressKind, where: object): P
 }
 
 /**
- * The answer for a public person with no page (`personPageWhere`): a writer goes to the songs, an
- * act on a bill to the bands. It is a 302, because the page comes back when a show gets the person.
+ * The answer for a public band or person with no page (`bandPageWhere`, `personPageWhere`): a band
+ * and an act on a bill go to the bands, a writer to the songs. It is a 302, because the page comes
+ * back when a show gets the record.
  * Any other person with no page (a taper, a contributor) is not found.
  */
-async function resolveNoPage(db: PrismaClient, where: { id: number } | { slug: string }): Promise<Resolved> {
+async function resolveNoPage(db: PrismaClient, kind: AddressKind, where: { id: number } | { slug: string }): Promise<Resolved> {
+  if (kind === "Band") return (await db.band.count({ where: allOf(visibleWhere("band"), where) })) > 0 ? { type: "redirect", status: 302, to: "/bands" } : NOT_FOUND;
+  if (kind !== "Person") return NOT_FOUND;
   const person = await db.person.findFirst({
     where: allOf(visibleWhere("person"), where),
     select: {
@@ -109,7 +113,7 @@ async function resolveOld(db: PrismaClient, path: string): Promise<Resolved> {
   const kind = KIND_OF_ENTITY[row.entity.kind];
   if (!kind) return NOT_FOUND;
   const record = await findRecord(db, kind, { id: row.entity.id });
-  if (!record && kind === "Person") return resolveNoPage(db, { id: row.entity.id });
+  if (!record) return resolveNoPage(db, kind, { id: row.entity.id });
   const target = record && addressOf(kind, record.slug);
   // A path that is the record's own path is never an old one: nothing to forward to.
   if (!target || target === path) return NOT_FOUND;
@@ -152,7 +156,7 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
     if (record) return { type: "record", kind, id: record.id, path };
   }
   const old = await resolveOld(db, path);
-  if (old.type === "not-found" && kind === "Person") return resolveNoPage(db, { slug: parts.slug });
+  if (old.type === "not-found" && (kind === "Band" || kind === "Person")) return resolveNoPage(db, kind, { slug: parts.slug });
   if (old.type !== "not-found" || kind !== "Show") return old;
   // `/shows/<path>` is a show when a slug says so, otherwise a period: a day, a month, a year or a
   // range (HSA-631). One address per period: another way to write it ("1977--1979", "1978--1978")

@@ -4,6 +4,7 @@ import { pathFor } from "@/lib/data/addresses";
 import { orderedShowIds } from "@/lib/data/order/show-order";
 import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
+import { bandPageWhere } from "@/lib/data/visibility/band-page";
 import { personPageWhere } from "@/lib/data/visibility/person-page";
 import { dateWords } from "@/lib/data/wording";
 import { kindOfPrefix, parseShowDate } from "@/lib/wikilinks";
@@ -78,7 +79,8 @@ async function answerFor(db: PrismaClient, link: Wikilink): Promise<Resolution |
       return work && { label: work.title, path: pathFor("Work", work.slug) };
     }
     case "band": {
-      const band = await db.band.findFirst({ where: allOf(visibleWhere("band"), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
+      // Only a band with a page is a link, as for a person below.
+      const band = await db.band.findFirst({ where: allOf(bandPageWhere(), { name: same }), orderBy: { id: "asc" }, select: { name: true, slug: true } });
       return band && { label: band.name, path: pathFor("Band", band.slug) };
     }
     case "person": {

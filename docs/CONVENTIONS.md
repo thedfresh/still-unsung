@@ -78,7 +78,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Decision | Module | Check |
 |---|---|---|
 | Visibility: is a record public, through its parent too | `src/lib/data/visibility/rules.ts` (`visibleWhere`, `hiddenWhere`, `visibleSql`) | Lint; `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
-| Which people have a page: Robert Hunter, and a public person who performed with him or has page text. Anyone else is named as plain text, with no search result; a writer's or act's address forwards (`personPageWhere`, `personPageSql`) | `src/lib/data/visibility/person-page.ts` | `tests/db/person-page.test.ts` |
+| Which people and bands have a page: Hunter, his bands, and those who performed with him or have page text. Any other is plain text, with no search result; a writer's or act's address forwards (`personPageWhere`, `bandPageWhere`) | `src/lib/data/visibility/person-page.ts`, `src/lib/data/visibility/band-page.ts` | `tests/db/person-page.test.ts`; `tests/db/band-page-rule.test.ts` |
 | Private fields: never public, never set by the agent | `src/lib/visibility/private-fields.ts` (the schema's `PRIVATE` and `AGENT-READ-ONLY` marks) | `src/lib/visibility/private-fields.test.ts` |
 | Show order, the show index, previous and next | `src/lib/data/order/show-order.ts`, `show-index.ts`, `show-neighbours.ts` | Lint; `tests/db/show-order.test.ts` |
 | Distinct set positions (save rule 9), segment sort keys (11) and bill positions (16) are also held by the database: three unique keys, deferred to the end of a save | `prisma/migrations/20261209160000_deferrable_order_constraints/`; `src/lib/data/order/order-keys.ts`; plain words in `src/lib/data/rules/database-words.ts` | `tests/db/constraints.test.ts` |
