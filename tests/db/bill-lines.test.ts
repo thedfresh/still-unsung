@@ -111,6 +111,8 @@ describe("bill lines", () => {
     expect(page?.bill.shows.filter((row) => row.openedFor)).toHaveLength(1);
     const hunter = await getPublicBandPage(fixture.slugs.hunterBand, db);
     expect(hunter?.bill.shared).toBe(0);
+    // The page of an act that only shared a bill says so: Hunter did not sit in with it.
+    expect([page?.billAct, hunter?.billAct]).toEqual([true, false]);
   });
 
   it("gives a person who was an act on a bill the same lines", async () => {

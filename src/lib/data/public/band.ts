@@ -30,6 +30,11 @@ import { buildBill } from "./bill";
 import { getTimelineCards } from "@/lib/data/cards";
 import { endShowIds } from "./cards";
 
+/** An act that only shared a bill with Hunter: not his band, and no counted show of its own. The list and the band page share it. */
+function isBillAct(band: { isHunterBand: boolean; shows: number; sharedBills: number }): boolean {
+  return !band.isHunterBand && band.shows === 0 && band.sharedBills > 0;
+}
+
 /**
  * The band list (A5.1): every public band with a counted show, with its members, in two groups.
  * Hunter's own bands come first, the bands he sat in with second. A band with no counted show is
@@ -57,7 +62,7 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
   const played = rows.filter((row) => row.shows > 0);
   const sorted = (own: boolean) => played.filter((row) => row.isHunterBand === own).sort((a, b) => b.shows - a.shows || compareNames(a.name, b.name));
   const acts = rows
-    .filter((row) => row.shows === 0 && !row.isHunterBand && bills.has(row.id))
+    .filter((row) => isBillAct({ ...row, sharedBills: bills.get(row.id)?.shared ?? 0 }))
     .map((row) => ({ ...row, shared: bills.get(row.id)?.shared ?? 0, openedFor: bills.get(row.id)?.openedFor ?? 0 }))
     .sort((a, b) => b.shared - a.shared || compareNames(a.name, b.name));
   return { own: sorted(true), sitIn: sorted(false), acts };
@@ -89,6 +94,7 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
   const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(listed.map((row) => row.showId), db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
+  const bill = buildBill(billLines, labelOf1);
   return {
     id: band.id,
     slug: band.slug,
@@ -112,7 +118,8 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
       return show ? [show] : [];
     }),
     worksWrittenFor: works.map((work) => ({ id: work.id, title: work.title, slug: work.slug, certainty: work.writtenForCertainty })),
-    bill: buildBill(billLines, labelOf1),
+    bill,
+    billAct: isBillAct({ isHunterBand: band.isHunterBand, shows: order.length + setOnlyIds.length, sharedBills: bill.shared }),
     notes: noteRows.map((row) => row.note),
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),

@@ -41,8 +41,22 @@ export function notCountedSentence(total: number, notCounted: number, verb: stri
   return total === 0 ? ` It lists ${what} ${verb}, not counted.` : ` It also lists ${what}, not counted.`;
 }
 
+/** What a band is to Hunter. */
+interface BandRelation {
+  isHunterBand: boolean;
+  /** It only shared a bill with him. */
+  billAct: boolean;
+}
+
+/** The line above a band's name. None for Hunter's own bands. */
+export function bandLabel(band: BandRelation): string | undefined {
+  if (band.isHunterBand) return undefined;
+  return band.billAct ? "Act on the same bill" : "Band he sat in with";
+}
+
 /** The summary paragraph at the top of a band page, built from the data (SEO rules, section 7). */
-export function bandSummary(facts: Span & { name: string; isHunterBand: boolean }): string {
+export function bandSummary(facts: Span & BandRelation & { name: string }): string {
+  if (facts.billAct) return `${facts.name} shared a bill with Robert Hunter. The archive records no show where he played with them.`;
   const what = facts.isHunterBand ? `${facts.name} is one of Robert Hunter's own bands.` : `${facts.name} is a band that Robert Hunter sat in with.`;
   return `${what} ${span(facts, "by the band")}`;
 }

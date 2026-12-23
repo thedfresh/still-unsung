@@ -85,6 +85,8 @@ export interface PublicBandPage extends PublicRecordTail {
   setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];
   bill: PublicBill;
+  /** The band only shared a bill with Hunter: it is under "Acts on the same bill" in the band list. */
+  billAct: boolean;
 }
 
 /** What every record page ends with: notes, the sources that write about it, mentions and outside links. */
