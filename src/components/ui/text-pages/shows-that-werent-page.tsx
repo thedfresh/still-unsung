@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PublicText } from "@/components/ui/public-text";
 import { ShowCard } from "@/components/ui/show/show-card";
-import { LINK } from "@/components/ui/styles";
+import { LINK, PAGE_TITLE } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -50,7 +50,7 @@ async function ShowsThatWerent() {
 export function ShowsThatWerentArticle() {
   return (
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6`}>
-      <h1 className="text-section font-semibold text-ink">Shows that weren&apos;t</h1>
+      <h1 className={PAGE_TITLE}>Shows that weren&apos;t</h1>
       <p className="text-body">
         People often send in shows that were not Robert Hunter shows. These are the shows the archive knows of that were canceled, that never
         took place as listed, or where Hunter did not perform. They count in no number on this site. The{" "}

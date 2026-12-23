@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PAGE_TITLE } from "@/components/ui/styles";
 import { BandListView } from "@/components/ui/band/band-list-view";
 import { RECORD_KINDS } from "@/components/ui/record/record-kinds";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -26,7 +27,7 @@ export function bandsPageMetadata(): Promise<Metadata> {
 
 /** The page's heading. */
 export function BandsHeader() {
-  return <h1 className="font-display text-title font-semibold text-ink">Bands</h1>;
+  return <h1 className={PAGE_TITLE}>Bands</h1>;
 }
 
 /** The list, read at request time: the build has no database. */

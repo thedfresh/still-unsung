@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { LINK } from "@/components/ui/styles";
+import { LINK, PAGE_TITLE } from "@/components/ui/styles";
 
 /** The words of the error page (a 500): Next.js's error page and the plain public server's. */
 export const ERROR_PAGE_WORDS = {
@@ -16,7 +16,7 @@ export const ERROR_PAGE_WORDS = {
 export function ErrorBody({ title, children }: { title: string; children: ReactNode }) {
   return (
     <article className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6">
-      <h1 className="text-section font-semibold text-ink">{title}</h1>
+      <h1 className={PAGE_TITLE}>{title}</h1>
       {children}
       <p className="text-body">
         Use the search box at the top of the page, or go to the{" "}

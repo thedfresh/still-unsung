@@ -12,10 +12,12 @@ const wroteParam = z.enum(WRITER_KINDS).or(z.literal("")).catch("");
 /** The query string of the public song list. A bad value falls back to the default. */
 export const songListParamsSchema = z.object({
   q: searchParam,
-  sort: z.enum(SONG_SORTS).catch("title"),
+  sort: z.enum(SONG_SORTS).catch("plays"),
   dir: dirParam,
   wrote: wroteParam,
+  /** The singer picked: a person's slug. */
   sang: searchParam,
+  /** The band or person picked: "band:" or "person:" and the slug. */
   with: searchParam,
 });
 

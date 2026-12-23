@@ -145,6 +145,23 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
 }
 
 /**
+ * The listed shows of each public band (billed, or the band of a public set) and of each of these
+ * people, by the "who" filter's own rules. The song list reads it for the names of "Played with".
+ */
+export async function showsByWho(db: PrismaClient, personIds: readonly number[]): Promise<{ bandList: PublicBand[]; bands: Map<number, Set<number>>; people: Map<number, Set<number>> }> {
+  const [index, listed, sets, bandList, entries] = await Promise.all([showIndex(db), listedShowIds(db).then((ids) => new Set(ids)), setBandPairs(db), publicBands(db), loadLineupFacts(db, [...personIds])]);
+  const known = new Map(bandList.map((band) => [band.id, band]));
+  const base = index.shows.filter((show) => show.hasPage && listed.has(show.id));
+  const bands = new Map<number, Set<number>>();
+  for (const [showId, bandIds] of bandsOfShows(base, sets, known)) for (const bandId of bandIds) bands.set(bandId, (bands.get(bandId) ?? new Set<number>()).add(showId));
+  const facts = base.map((show) => ({ ...show, isHunterBand: known.get(show.bandId ?? -1)?.isHunterBand ?? false }));
+  const byBand = showsByBand(facts);
+  const ids = new Set(facts.map((fact) => fact.id));
+  const people = new Map(personIds.map((personId) => [personId, new Set(appearancesOf(entries.filter((entry) => entry.personId === personId), byBand, ids).map((appearance) => appearance.showId))]));
+  return { bandList, bands, people };
+}
+
+/**
  * The one band group of a show: the group of the show's own band. One show is one performance, so
  * the bands of its sets add no group. A show with no public band is Ad Hoc.
  */

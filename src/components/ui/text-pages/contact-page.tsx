@@ -1,3 +1,4 @@
+import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -33,7 +34,7 @@ async function ContactAddress() {
 export function ContactArticle() {
   return (
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6`}>
-      <h1 className="text-section font-semibold text-ink">Contact</h1>
+      <h1 className={PAGE_TITLE}>Contact</h1>
       <p className="text-body">
         Write to us to correct a fact, add a show, or ask for the removal of material that you own.
       </p>

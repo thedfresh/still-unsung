@@ -1,16 +1,14 @@
 "use client";
 
 import { useAddressQuery, useReloadAt } from "@/components/ui/page-address";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
-import { CONTROL, FIELD, LINK } from "@/components/ui/styles";
-import { shownCountText } from "@/lib/data/wording/lists";
-import { countedShown, holdsSearch, inTab, instantHref, SEARCH_MAX, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
-import { Cell, Groups, NoScriptSort, ServerFields, Tabs, useAddressState, type ServerField, type TabSet } from "./instant-parts";
-import { LIVE_WAIT_MS } from "./live-wait";
+import { LIST_HEADING } from "@/components/ui/styles";
+import { countedShown, holdsSearch, inTab, instantHref, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
+import { FilterBar } from "./filter-bar";
+import { Cell, Groups, NoScriptForm, useAddressState, type PickField, type TabSet } from "./instant-parts";
 
-/** The words of the link that clears a list's search, tab, sort and filters. */
-export const RESET_FILTERS = "Reset all filters";
+export { RESET_FILTERS } from "./filter-bar";
 
 export interface InstantTableProps {
   /** The list's path, such as "/songs". */
@@ -23,7 +21,8 @@ export interface InstantTableProps {
   /** The plain sort and its direction: what the address leaves out. */
   defaults: { sort: string; dir: SortDir };
   tabs?: TabSet;
-  serverFields?: ServerField[];
+  /** The pills that pick one name: the server reads the list again with the pick. */
+  picks?: PickField[];
   /** The words of the count: one and many, such as "song" and "songs". */
   noun: [string, string];
   /** A short note under the form, such as what the counts cover. */
@@ -35,16 +34,18 @@ export interface InstantTableProps {
 }
 
 /**
- * An instant list (HSA-443): the whole list in one table, with a search box that filters the rows
- * as you type, tabs, and headings that sort. All of it runs in the browser, with no request to the
- * server: the rows only hide and move. The address keeps the state (`history.replaceState`), so a
- * shared link, a reload or Back gives the same view, and typing adds no step to Back.
+ * An instant list (HSA-443): the whole list in one table under one filter bar (user, 2026-12-23):
+ * a search field that filters the rows as you type, then the pills, then the count at the right.
+ * The first pill holds a few choices (`tabs`); the headings sort. All of that runs in the browser,
+ * with no request to the server: the rows only hide and move. A `picks` pill picks one name from a
+ * list, and the server reads the list again. The address keeps the state
+ * (`history.replaceState`), so a shared link, a reload or Back gives the same view, and typing adds
+ * no step to Back.
  *
  * The server renders the same view first, so the table is in the HTML with no JavaScript: the form
- * is then a plain GET form, and a sort select stands in for the heading buttons. A `serverFields`
- * box (a name the server looks up) reloads the list from the server after a pause.
+ * is then a plain GET form, and selects stand in for the pills and the heading buttons.
  */
-export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, tabs, serverFields = [], noun, note, groups, tableHeading }: InstantTableProps) {
+export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, tabs, picks = [], noun, note, groups, tableHeading }: InstantTableProps) {
   const reloadAt = useReloadAt();
   const params = useAddressQuery();
   const tabParam = tabs?.param ?? "tab";
@@ -52,8 +53,6 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   // The state now, for a reload that runs after a pause: the search may change while it waits.
   const latest = useRef(state);
   const [pending, startTransition] = useTransition();
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
 
   // Typing stays quick on a long list: the rows follow the box a moment later.
   const q = useDeferredValue(state.q);
@@ -69,16 +68,11 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     window.history.replaceState(null, "", instantHref(path, window.location.search, merged, defaults, tabParam));
   }
 
-  /** Reload the list from the server with the form's server fields, keeping the state. */
-  function reload(form: HTMLFormElement) {
-    clearTimeout(timer.current);
+  /** Pick a name of a pick pill, or clear it (""): the server reads the list again, keeping the state. */
+  function pickName(name: string, value: string) {
     const search = new URLSearchParams(window.location.search);
-    const data = new FormData(form);
-    for (const field of serverFields) {
-      const value = String(data.get(field.name) ?? "").trim();
-      if (value) search.set(field.name, value);
-      else search.delete(field.name);
-    }
+    if (value) search.set(name, value);
+    else search.delete(name);
     const href = instantHref(path, `?${search.toString()}`, latest.current, defaults, tabParam);
     startTransition(() => reloadAt(href));
   }
@@ -91,26 +85,17 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     wasPending.current = pending;
   }, [pending, path, defaults, tabParam]);
 
-  function onServerField(form: HTMLFormElement | null) {
-    clearTimeout(timer.current);
-    if (form) timer.current = setTimeout(() => reload(form), LIVE_WAIT_MS);
-  }
+  // The name each pick pill holds: the address's value, when it is one of the pill's names.
+  const picked = new Map(picks.map((field) => [field.name, field.options.find((option) => option.value === params.get(field.name))]));
+  // Any search, choice, sort or pick away from the plain list: "Reset all filters" shows.
+  const filtered = state.q !== "" || state.tab !== "" || state.sort !== defaults.sort || [...picked.values()].some((option) => option !== undefined);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (serverFields.length > 0) reload(event.currentTarget);
-  }
-
-  // Any search, tab, sort or server box away from the plain list: "Reset all filters" shows.
-  const filtered = state.q !== "" || state.tab !== "" || state.sort !== defaults.sort || serverFields.some((field) => (params.get(field.name) ?? "") !== "");
-
-  /** Back to the plain list: the server boxes need a reload, the rest only the state. */
+  /** Back to the plain list: a pick needs a reload, the rest only the state. */
   function reset() {
-    clearTimeout(timer.current);
     const plain = { q: "", tab: "", sort: defaults.sort, dir: defaults.dir };
     latest.current = { ...latest.current, ...plain };
     setState(latest.current);
-    if (serverFields.some((field) => (params.get(field.name) ?? "") !== "")) startTransition(() => reloadAt(path));
+    if (picks.some((field) => (params.get(field.name) ?? "") !== "")) startTransition(() => reloadAt(path));
     else window.history.replaceState(null, "", path);
   }
 
@@ -130,39 +115,14 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
 
   return (
     <div className="flex flex-col gap-3">
-      {/* The search row stays in view on a phone while the table scrolls under it. */}
-      <div role="search" aria-label={caption} className="sticky top-0 z-10 -mx-4 flex flex-col gap-1 bg-paper px-4 py-2 sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-          <div className={FIELD}>
-            <label htmlFor={id}>{searchLabel}</label>
-            <input id={id} form={formId} type="search" name="q" value={state.q} maxLength={SEARCH_MAX} autoComplete="off" onChange={(event) => update({ q: event.target.value })} className={CONTROL} />
-          </div>
-          <p role="status" aria-live="polite" className="py-2 text-small text-body">
-            {shownCountText(count.shown, count.total, noun[0], noun[1])}
-          </p>
-          {filtered && (
-            <a
-              href={path}
-              onClick={(event) => {
-                event.preventDefault();
-                reset();
-              }}
-              className={`${LINK} py-2 text-small`}
-            >
-              {RESET_FILTERS}
-            </a>
-          )}
-        </div>
-        {tabs && <Tabs form={formId} tabs={tabs} current={state.tab} hrefOf={(tab) => instantHref(path, `?${params.toString()}`, { ...state, tab }, defaults, tabParam)} onPick={(tab) => update({ tab })} />}
-      </div>
-      {/* The boxes the server filters on, under the search row. The search box belongs to this form too (`form`). */}
-      <form id={formId} action={path} method="get" aria-busy={pending || undefined} onSubmit={onSubmit} className="flex flex-col gap-2">
-        {serverFields.length > 0 && <ServerFields id={id} fields={serverFields} values={params} onType={onServerField} />}
-        <NoScriptSort id={id} columns={columns} state={state} />
+      <FilterBar id={id} formId={formId} caption={caption} searchLabel={searchLabel} q={state.q} tab={state.tab} tabs={tabs} tabParam={tabParam} picks={picks} picked={picked} count={count} noun={noun} resetHref={filtered ? path : null} onSearch={(q) => update({ q })} onTab={(tab) => update({ tab })} onPick={pickName} onReset={reset} />
+      {/* With no JavaScript: the selects that stand in for the pills and the headings. The search field belongs to this form too (`form`). */}
+      <form id={formId} action={path} method="get" aria-busy={pending || undefined} onSubmit={(event) => event.preventDefault()}>
+        <NoScriptForm id={id} columns={columns} state={state} tabs={tabs} picks={picks} values={params} />
       </form>
       {groups && <Groups id={`${id}-groups`} heading={groups.heading} intro={groups.intro} groups={shownGroups(groups.items, rows, shown, state.sort, state.dir)} />}
       {tableHeading && (
-        <h2 id={`${id}-table`} className="text-lead font-semibold text-band-ink">
+        <h2 id={`${id}-table`} className={LIST_HEADING}>
           {tableHeading}
         </h2>
       )}

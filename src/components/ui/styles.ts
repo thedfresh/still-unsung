@@ -3,6 +3,10 @@
  * list's form. One place, so every page looks the same.
  */
 
+/** The title of a list page (Bands, Songs, Places): the heading serif, one size (user, 2026-12-23). */
+export const PAGE_TITLE = "font-display text-title font-semibold text-ink";
+/** The heading of a section of a list page, in the heading serif. */
+export const LIST_HEADING = "font-display text-2xl font-semibold text-ink";
 /** The heading of a section on a record page. */
 export const HEADING = "mb-2 text-lead font-semibold text-band-ink";
 /** A small heading or label (HSA-455): normal case, semibold, in the muted grey. No capitals, no letter spacing. */

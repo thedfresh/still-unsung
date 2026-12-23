@@ -1,3 +1,4 @@
+import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GuidePage } from "@/components/ui/guide-page";
@@ -21,7 +22,7 @@ const LINK = "underline hover:text-gold-darker";
 function AboutPlaceholder() {
   return (
     <>
-      <h1 className="text-section font-semibold text-ink">About {SITE_NAME}</h1>
+      <h1 className={PAGE_TITLE}>About {SITE_NAME}</h1>
       <p className="text-body">
         {SITE_NAME} is {SITE_DESCRIPTION.replace(/^The /, "the ")}. It lists the shows Robert Hunter played, the songs he sang, the places
         and the people who played with him.

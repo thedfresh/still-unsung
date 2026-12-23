@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { SongListView } from "@/components/ui/song/song-list-view";
+import { PAGE_TITLE } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { SONG_LIST_WORDS } from "@/lib/data/wording";
@@ -36,15 +37,15 @@ export function songsPageMetadata(query: SongListQuery): Promise<Metadata> {
 export function SongsHeader() {
   return (
     <>
-      <h1 className="text-section font-semibold text-ink">Songs</h1>
+      <h1 className={PAGE_TITLE}>Songs</h1>
       <p className="text-body">Every song and instrumental Hunter performed. A song counts once per show; fragments and teases do not count.</p>
     </>
   );
 }
 
 /**
- * The list, read at request time. The server applies only the filters that look a name up ("Who
- * sang it", "Performed by or with"); the browser applies the search, the tab and the sort to the
+ * The list, read at request time. The server applies only the filters that pick a name ("Sung
+ * by", "Played with"); the browser applies the search, the tab and the sort to the
  * whole list (HSA-443).
  */
 export async function SongList({ query }: { query: SongListQuery }) {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PAGE_TITLE } from "@/components/ui/styles";
 import { PlaceListView } from "@/components/ui/place/place-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
@@ -34,7 +35,7 @@ export function placesPageMetadata(query: PlaceListQuery): Promise<Metadata> {
 export function PlacesHeader() {
   return (
     <>
-      <h1 className="text-section font-semibold text-ink">Places</h1>
+      <h1 className={PAGE_TITLE}>Places</h1>
       <p className="text-body">Every venue in the archive, and the towns, regions and countries around them. A count of shows includes the places inside.</p>
     </>
   );

@@ -76,8 +76,8 @@ const LIST: InstantTableProps = {
   ],
   rows: [song(0, "Alpha Song", 3, "words"), song(1, "Beta Song", 9, "music"), song(2, "Gamma Song", 1, "words")],
   defaults: { sort: "title", dir: "asc" },
-  tabs: { param: "wrote", label: "Who wrote it", options: [{ value: "", label: "All" }, { value: "words", label: "Words" }, { value: "music", label: "Music" }] },
-  serverFields: [{ name: "sang", label: "Who sang it" }],
+  tabs: { param: "wrote", label: "Written by", options: [{ value: "", label: "All" }, { value: "words", label: "Words" }, { value: "music", label: "Music" }] },
+  picks: [{ name: "sang", label: "Sung by", find: "Find a singer", options: [{ value: "jane-singer", label: "Jane Singer" }, { value: "sam-other", label: "Sam Other" }] }],
   noun: ["song", "songs"],
 };
 
@@ -93,7 +93,11 @@ describe("the instant table island (the song list)", () => {
     const form = root.querySelector("form")!;
     expect([form.getAttribute("action"), form.getAttribute("method")]).toEqual(["/songs", "get"]);
     expect((document.getElementById("songs-search") as HTMLInputElement).value).toBe("beta");
-    expect(within(root as HTMLElement).getByRole("link", { name: "Words" }).getAttribute("href")).toBe("/songs?q=beta&wrote=words");
+    // With no script, a select stands in for each pill, in the same form.
+    // A browser with scripts keeps the content of `<noscript>` as text: read it as HTML.
+    const plain = new DOMParser().parseFromString(form.querySelector("noscript")?.textContent ?? "", "text/html");
+    expect([...plain.querySelectorAll("select")].map((select) => select.getAttribute("name"))).toEqual(["wrote", "sang", "sort", "dir"]);
+    expect([...plain.querySelectorAll('select[name="sang"] option')].map((option) => option.getAttribute("value"))).toEqual(["", "jane-singer", "sam-other"]);
   });
 
   it("starts with no hydration error, then filters as you type, switches tabs and sorts in place, and writes the address", async () => {
@@ -106,8 +110,13 @@ describe("the instant table island (the song list)", () => {
     expect(screen.getByRole("status").textContent).toBe("1 of 3 songs");
     expect(window.location.search).toBe("?q=gam");
     fireEvent.change(screen.getByLabelText("Find a song"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("link", { name: "Words" }));
+    // "Written by" opens a panel of choices: one applies at once, and Done closes the panel.
+    fireEvent.click(screen.getByRole("button", { name: "Written by" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Written by" })).getByRole("radio", { name: "Words" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await act(async () => void vi.runAllTimers());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Written by: Words" }).getAttribute("aria-expanded")).toBe("false");
     expect(firstCells()).toEqual(["Alpha Song", "Gamma Song"]);
     fireEvent.click(within(screen.getByRole("columnheader", { name: /Setlists/ })).getByRole("button"));
     expect(firstCells()).toEqual(["Alpha Song", "Gamma Song"]);
@@ -117,12 +126,35 @@ describe("the instant table island (the song list)", () => {
     expect(pageLoads.replace).not.toHaveBeenCalled();
   });
 
-  it("reads a server box again from the server: the browser loads the address with the box's name", async () => {
+  it("picks a name from a list that narrows as you type: the browser loads the address with the name's value", async () => {
     await serverPage("instant-table", InstantTable, LIST, "/songs?q=alpha");
     await start("instant-table", InstantTable);
-    fireEvent.change(screen.getByLabelText("Who sang it"), { target: { value: "Jane" } });
-    await act(async () => void vi.runAllTimers());
-    expect(pageLoads.replace).toHaveBeenCalledWith("/songs?q=alpha&sang=Jane");
+    fireEvent.click(screen.getByRole("button", { name: "Sung by" }));
+    const panel = within(screen.getByRole("dialog", { name: "Sung by" }));
+    const box = panel.getByRole("combobox", { name: "Find a singer" });
+    fireEvent.focus(box);
+    // The whole list shows before any text.
+    expect(panel.getAllByRole("option").map((option) => option.textContent)).toEqual(["Jane Singer", "Sam Other"]);
+    fireEvent.change(box, { target: { value: "sam" } });
+    expect(panel.getAllByRole("option").map((option) => option.textContent)).toEqual(["Sam Other"]);
+    fireEvent.click(panel.getByRole("option", { name: "Sam Other" }));
+    expect(pageLoads.replace).toHaveBeenCalledWith("/songs?q=alpha&sang=sam-other");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("names the pick on its pill, and clears it with the button beside the pill", async () => {
+    await serverPage("instant-table", InstantTable, LIST, "/songs?sang=jane-singer");
+    await start("instant-table", InstantTable);
+    expect(screen.getByRole("button", { name: "Sung by: Jane Singer" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Clear Sung by" }));
+    expect(pageLoads.replace).toHaveBeenCalledWith("/songs");
+  });
+
+  it("shows no pick for a value that is not one of the pill's names", async () => {
+    await serverPage("instant-table", InstantTable, LIST, "/songs?sang=Jane");
+    await start("instant-table", InstantTable);
+    expect(screen.getByRole("button", { name: "Sung by" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear Sung by" })).toBeNull();
   });
 });
 

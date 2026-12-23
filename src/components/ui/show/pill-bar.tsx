@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useState } from "react";
+import { PanelBox, usePanels } from "@/components/ui/filter-panels";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
 import { sheetButtonWords, shownOfWords, type ShowListChip } from "@/lib/shows/show-list";
@@ -22,23 +23,7 @@ export interface PillScope {
 
 type PanelKey = "bands" | "kinds";
 
-const PANEL = "absolute top-full z-30 mt-1 w-full rounded-card border border-tan bg-cream p-3 shadow-soft sm:w-96";
-const SHEET = "fixed inset-x-0 bottom-0 z-50 max-h-[85vh] overflow-y-auto overscroll-contain rounded-t-card border-t border-tan bg-cream p-4 pt-2 shadow-soft";
 const CHIP = "inline-flex min-h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-pill border border-tan bg-cream px-3 text-small text-ink hover:border-gold-darker";
-
-/** Below Tailwind's `sm` breakpoint a pill's panel is a bottom sheet (HSA-598). */
-const PHONE = "(width < 40rem)";
-const phoneQuery = () => (typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : null);
-function onPhoneChange(onChange: () => void) {
-  const query = phoneQuery();
-  query?.addEventListener("change", onChange);
-  return () => query?.removeEventListener("change", onChange);
-}
-
-/** True on a screen narrower than `sm`. The server renders no panel, so it says false. */
-function usePhone(): boolean {
-  return useSyncExternalStore(onPhoneChange, () => phoneQuery()?.matches ?? false, () => false);
-}
 
 /** Toggle one value in a list. */
 function toggled<V>(values: readonly V[], value: V): V[] {
@@ -129,74 +114,23 @@ function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter, href
  * when a filter is set), the chips of the filters a link set, and the count. A page passes the
  * shows it filters (`scope`) and the filter, and gets each change at once: no apply button. A page
  * that keeps the filter in its address passes that address (`hrefOf`), for the ‹ › links. One
- * panel is open at a time; it closes on Done, on Escape, on a click outside, or when its pill is
- * clicked again. The row scrolls sideways on a narrow screen; the panel opens under it, inside the
- * screen. On a phone (HSA-598) the panel is a bottom sheet over the dimmed page; a tap on the
- * dimmed page closes it too.
+ * panel is open at a time (`usePanels`); Done closes it too. The row scrolls sideways on a narrow
+ * screen; the panel opens under it, inside the screen.
  */
 export function PillBar({ scope, filter, onFilter, chips = [], clearHref, hrefOf }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string; hrefOf?: (filter: BrowserFilter) => string }) {
-  const [open, setOpen] = useState<PanelKey | null>(null);
-  const [chart, setChart] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const pills = useRef<Partial<Record<PanelKey, HTMLButtonElement | null>>>({});
+  const panels = usePanels<PanelKey>(rootRef);
+  const { open } = panels;
+  const [chart, setChart] = useState(false);
   const id = useId();
-  const panelId = `${id}-panel`;
   const chartId = `${id}-chart`;
   const words = pillWords(filter);
   const shown = shownIds(scope.flags, filter).size;
   const filtered = chips.length > 0 || !sameFilter(filter, NO_BROWSER_FILTER);
-  const phone = usePhone();
   const chartView = scope.span && { ...yearsView(scope.span, filter), span: scope.span };
 
-  function close(refocus: boolean) {
-    const pill = open ? pills.current[open] : null;
-    setOpen(null);
-    if (refocus) pill?.focus();
-  }
-
-
-  // The open panel: under its pill where it fits, else moved left to stay inside the row; its first control takes the focus.
-  // A phone's sheet spans the screen.
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const panel = panelRef.current;
-    const pill = open ? pills.current[open] : null;
-    if (!root || !panel || !pill) return;
-    const left = pill.getBoundingClientRect().left - root.getBoundingClientRect().left;
-    panel.style.left = phone ? "" : `${Math.max(0, Math.min(left, root.clientWidth - panel.offsetWidth))}px`;
-    panel.querySelector<HTMLElement>("input, button")?.focus();
-  }, [open, phone]);
-
-  // The page behind an open sheet does not scroll.
-  useEffect(() => {
-    if (!open || !phone) return;
-    const before = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => void (document.body.style.overflow = before);
-  }, [open, phone]);
-
-  // Escape and a click outside the row close the panel.
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      setOpen(null);
-      pills.current[open]?.focus();
-    };
-    const onPointer = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(null);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer);
-    };
-  }, [open]);
-
   const opener = (key: PanelKey, on: boolean, label: string) => (
-    <Pill on={on} onClick={() => setOpen(open === key ? null : key)} data-pill={key} aria-expanded={open === key} aria-controls={open === key ? panelId : undefined} pillRef={(node) => void (pills.current[key] = node)}>
+    <Pill on={on} {...panels.opener(key)}>
       {label}
       <Chevron className={on ? "" : "text-gold-darker"} />
     </Pill>
@@ -245,11 +179,10 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref, hrefOf
         </p>
       </div>
       {chart && chartView && <YearChart id={chartId} bars={yearBars(scope.flags, filter, chartView.span)} from={chartView.from} to={chartView.to} onYear={(year) => chooseYears(chartView.span, filter, onFilter)(year, year)} />}
-      {open && phone &&<div aria-hidden="true" data-sheet-shade onClick={() => close(true)} className="fixed inset-0 z-40 bg-ink/30" />}
       {open && (
-        <div ref={panelRef} className={phone ? SHEET : PANEL}>
-          <OpenPanel open={open} id={panelId} scope={scope} filter={filter} sheet={phone ? sheetButtonWords(shown) : null} onFilter={onFilter} onDone={() => close(true)} />
-        </div>
+        <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
+          <OpenPanel open={open} id={panels.panelId} scope={scope} filter={filter} sheet={panels.phone ? sheetButtonWords(shown) : null} onFilter={onFilter} onDone={() => panels.close(true)} />
+        </PanelBox>
       )}
     </div>
   );

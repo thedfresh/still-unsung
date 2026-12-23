@@ -150,11 +150,11 @@ export const SONG_LIST_FORM_WORDS = {
   caption: "Songs",
   search: "Search titles",
   colSong: "Song",
-  tabs: "Who wrote it",
-  sang: "Who sang it",
-  sangHint: "A name, for example Barry Melton.",
-  with: "Performed by or with",
-  withHint: "A band or a person, for example Comfort.",
+  tabs: "Written by",
+  sang: "Sung by",
+  sangFind: "Find a singer",
+  with: "Played with",
+  withFind: "Find a band or a person",
 } as const;
 
 /** The song list's tabs (HSA-443): who wrote the song (`writerKind`), "" for every song. */
