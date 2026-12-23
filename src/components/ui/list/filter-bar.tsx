@@ -46,7 +46,8 @@ interface Props {
  * the search field, the pills, "Reset all filters" while a filter is set, and the count at the
  * right. The first pill opens a few choices (`tabs`); a pick pill opens a list of names and shows
  * the picked name, with a button beside it that clears the pick. The panels are the show list's
- * (`usePanels`). The bar wraps to more rows on a narrow screen.
+ * (`usePanels`). On a narrow screen the search field has its own row, and the pills are one row
+ * that scrolls sideways, as on the show list (user, 2026-12-23).
  */
 export function FilterBar({ id, formId, caption, searchLabel, q, tab, tabs, tabParam, picks, picked, count, noun, resetHref, onSearch, onTab, onPick, onReset }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -63,43 +64,46 @@ export function FilterBar({ id, formId, caption, searchLabel, q, tab, tabs, tabP
             {searchLabel}
           </label>
           <input id={id} form={formId} type="search" name="q" value={q} maxLength={SEARCH_MAX} autoComplete="off" placeholder={searchLabel} onChange={(event) => onSearch(event.target.value)} className={SEARCH} />
-          {tabs && (
-            <Pill on={tabLabel !== undefined} {...panels.opener(tabParam)}>
-              {tabLabel ? `${tabs.label}: ${tabLabel}` : tabs.label}
-              <Chevron className={tabLabel ? "" : "text-gold-darker"} />
-            </Pill>
-          )}
-          {picks.map((field) => {
-            const name = picked.get(field.name);
-            return (
-              <span key={field.name} className="flex items-center gap-1">
-                <Pill on={name !== undefined} {...panels.opener(field.name)}>
-                  {name ? `${field.label}: ${name.label}` : field.label}
-                  <Chevron className={name ? "" : "text-gold-darker"} />
-                </Pill>
-                {name && (
-                  <button type="button" aria-label={PICK_WORDS.clear(field.label)} onClick={() => onPick(field.name, "")} className={CLEAR}>
-                    <span aria-hidden="true">×</span>
-                  </button>
-                )}
-              </span>
-            );
-          })}
-          {resetHref && (
-            <a
-              href={resetHref}
-              onClick={(event) => {
-                event.preventDefault();
-                onReset();
-              }}
-              className={`${LINK} shrink-0 px-1 text-small`}
-            >
-              {RESET_FILTERS}
-            </a>
-          )}
-          <p role="status" aria-live="polite" className="ml-auto shrink-0 whitespace-nowrap pl-2 text-small text-body">
-            {shownCountText(count.shown, count.total, noun[0], noun[1])}
-          </p>
+          {/* The pills and the count: one row, which scrolls sideways on a narrow screen, as on the show list. */}
+          <div className="flex min-w-0 flex-1 basis-full items-center gap-2 overflow-x-auto py-1 sm:basis-0">
+            {tabs && (
+              <Pill on={tabLabel !== undefined} {...panels.opener(tabParam)}>
+                {tabLabel ? `${tabs.label}: ${tabLabel}` : tabs.label}
+                <Chevron className={tabLabel ? "" : "text-gold-darker"} />
+              </Pill>
+            )}
+            {picks.map((field) => {
+              const name = picked.get(field.name);
+              return (
+                <span key={field.name} className="flex shrink-0 items-center gap-1">
+                  <Pill on={name !== undefined} {...panels.opener(field.name)}>
+                    {name ? `${field.label}: ${name.label}` : field.label}
+                    <Chevron className={name ? "" : "text-gold-darker"} />
+                  </Pill>
+                  {name && (
+                    <button type="button" aria-label={PICK_WORDS.clear(field.label)} onClick={() => onPick(field.name, "")} className={CLEAR}>
+                      <span aria-hidden="true">×</span>
+                    </button>
+                  )}
+                </span>
+              );
+            })}
+            {resetHref && (
+              <a
+                href={resetHref}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onReset();
+                }}
+                className={`${LINK} shrink-0 px-1 text-small`}
+              >
+                {RESET_FILTERS}
+              </a>
+            )}
+            <p role="status" aria-live="polite" className="ml-auto shrink-0 whitespace-nowrap pl-2 text-small text-body">
+              {shownCountText(count.shown, count.total, noun[0], noun[1])}
+            </p>
+          </div>
           {panels.open !== null && (
             <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
               {tabs && panels.open === tabParam ? (
