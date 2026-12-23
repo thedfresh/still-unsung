@@ -421,13 +421,12 @@ A page that misses a budget gives its reason in the pull request.
 ```bash
 npm run build      # type check, lint (no warnings), copy detector, production build, plain public server
 npm test           # unit, component, then database tests (needs the test database)
-npm run test:e2e   # when pages change
 ```
 
-All must pass. Which tests a change needs: [TESTING.md](TESTING.md). Agent runs run only the
-browser specs their change adds or touches (`npx playwright test <files>`). **The browser suite is
-off in CI for now** (`.github/workflows/ci.yml`, job `e2e`), so a guard in `tests/e2e/` holds only
-when someone runs it. A flaky test is quarantined, not retried until it passes
+All must pass. Which tests a change needs: [TESTING.md](TESTING.md). **The browser
+suite (`npm run test:e2e`) is off for now**, in CI too (`.github/workflows/ci.yml`, job `e2e`): do
+not run it until the owner turns it back on, and say in the pull request that it was not run. So a
+guard in `tests/e2e/` does not hold today. A flaky test is quarantined, not retried until it passes
 ([TESTING.md](TESTING.md)).
 
 ## 10. Sign-in, roles and security headers
@@ -477,9 +476,10 @@ An agent writes content only through the MCP server at `POST /api/v1/mcp`, never
 - Preview first, then apply with a one-time token. Apply re-checks every `rev`. (test:
   `tests/db/agent-changes.test.ts`)
 - A token applies its own preview only when the server setting `AGENT_SELF_APPLY=true` is set
-  (`src/lib/mcp/self-apply.ts`). Staging sets it; prod leaves it out, and the user applies the
-  preview in the admin by its number. A call has no cap on its edits; `MAX_LIVE_PREVIEWS` caps the
-  open previews. (test: `tests/db/agent-self-apply.test.ts`)
+  (`src/lib/mcp/self-apply.ts`). Staging and prod set it. Without it, the user applies the
+  preview in the admin by its number. When the agent asks the user first is one text,
+  `AGENT_APPLY_RULE` (`src/lib/import-rules.ts`), which the preview and apply tools send. A call
+  has no cap on its edits; `MAX_LIVE_PREVIEWS` caps the open previews. (test: `tests/db/agent-self-apply.test.ts`)
 - The actor decides the path and the limits (`writePathOf`, `src/lib/roles.ts`). An agent undoes
   only an agent's change. (test: `tests/db/write-roles.test.ts`)
 - A delete is refused while anything is attached, unless it is a delete with parts. The database

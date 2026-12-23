@@ -1,8 +1,8 @@
 /**
  * The server setting that lets an agent token apply its own preview (HSA-457). Off unless the
- * environment says `AGENT_SELF_APPLY=true`. Staging turns it on for rehearsals; prod keeps it
- * off, so the user applies each agent preview in the admin. A change to the setting needs a
- * restart, not a code change. The one place that reads it.
+ * environment says `AGENT_SELF_APPLY=true`. Staging and prod turn it on. While it is off,
+ * the user applies each agent preview in the admin. A change to the setting needs a restart, not
+ * a code change. The one place that reads it.
  */
 export function agentSelfApplyOn(): boolean {
   return process.env.AGENT_SELF_APPLY === "true";

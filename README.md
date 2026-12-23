@@ -68,7 +68,7 @@ npx playwright install chromium
 | `npm run start` | Serve the production build |
 | `npm test` | Unit, component, then database tests. Same as `npm run test:unit`, `npm run test:component` and `npm run test:db` |
 | `npm run test:unit` | Unit tests only. No database needed |
-| `npm run test:component` | Client component tests in jsdom. No database needed. No component test is kept today |
+| `npm run test:component` | Client component tests in jsdom. No database needed |
 | `npm run test:db` | Database tests, against the test database from `.env.test`. Refuses any database not named `*_test` |
 | `npm run test:e2e` | Playwright smoke and accessibility tests against the production build (run `npm run build` first) |
 | `npm run check` | Everything above, in order |
@@ -97,7 +97,7 @@ repository's runbooks.
 
 An agent token applies its own preview only when `AGENT_SELF_APPLY=true` is in the environment.
 Without it, `apply_changes` is refused and the admin applies the preview from the pending list.
-Staging sets it to `true`; prod leaves it out. A restart applies a change to the setting.
+Staging and prod set it to `true`. A restart applies a change to the setting.
 
 After a change to `prisma/schema.prisma`, run `npm run db:content-model` to refresh
 `src/lib/content-model.json`.
