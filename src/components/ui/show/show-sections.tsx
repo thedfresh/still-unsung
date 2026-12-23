@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
+import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { PerformerRole } from "@/components/ui/performer-role";
-import { OUTSIDE_LINK_NOTE, SANG_LABEL, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, releaseLinkLead, releaseLinkName, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName, tapedByText } from "@/lib/data/wording";
 import { keyOf, type NoteSong, type PerformanceNotes } from "@/lib/shows/performance-notes";
 import type { StageTalkEntry, TalkLine } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
@@ -14,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { SourceMarks } from "./source-marks";
+import { ListenIcon, hasListenIcon } from "./listen-icons";
 
 /** The speaker's name before the words: "Audience: ". */
 function Speaker({ speaker }: { speaker: NonNullable<TalkLine["speaker"]> }) {
@@ -275,6 +277,52 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
 }
 
 /**
+ * One release that holds songs of the show (items 211 and 213): the "Release" label, the release's
+ * name (a link when it has a page) and year, then one link per listening service that has the
+ * release. A service shows as its mark, or as its name when it has no mark; the link's accessible
+ * name is "Live '85 on Spotify". No song titles: each released song has a note in the setlist.
+ */
+function ReleaseLine({ release }: { release: PublicRelease }) {
+  return (
+    <li data-release className="col-span-2 grid grid-cols-subgrid items-baseline gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
+      <span className="rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink">{RELEASE_LABEL}</span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
+        <span>
+          {release.href ? (
+            <Link href={release.href} className={TITLE_LINK}>
+              {release.title}
+            </Link>
+          ) : (
+            release.title
+          )}
+          {release.year !== null && <span className="text-body"> ({release.year})</span>}
+        </span>
+        {/* The services with a mark first, so the marks sit in one row. */}
+        {[...release.links.filter((link) => hasListenIcon(link.service)), ...release.links.filter((link) => !hasListenIcon(link.service))].map((link) => {
+          const marked = hasListenIcon(link.service);
+          // The link's name is "Live '85 on Spotify": said in full to a screen reader, and the tooltip of a mark.
+          return (
+            <a
+              key={link.service}
+              href={link.url}
+              rel="noopener noreferrer"
+              title={releaseLinkName(release.title, link.service)}
+              data-listen={link.service}
+              className="inline-flex items-center text-body underline-offset-3 hover:text-gold-darker"
+            >
+              <ListenIcon service={link.service} />
+              <span className="sr-only">{releaseLinkLead(release.title)}</span>
+              <span className={marked ? "sr-only" : "underline"}>{link.service}</span>
+              <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+            </a>
+          );
+        })}
+      </span>
+    </li>
+  );
+}
+
+/**
  * The recordings: a type badge and the links to other sites (an archive item by its name). No
  * source text (user, 2026-12-08). Nothing when the show has none: recordings launch empty.
  *
@@ -282,6 +330,8 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
  *   `players` puts a player under its recording, the place kept for the player built later.
  * - Else (the Verbose and Sources views): the length too, and "not in circulation" when so. The
  *   Sources view passes `sources`: then each recording also names its taper and the claims it supports.
+ * - `releases` (the Complete view): after the recordings, one line per release that holds songs of
+ *   the show (`ReleaseLine`). A show with a release and no recording still has the card.
  */
 export function Recordings({
   recordings,
@@ -289,14 +339,16 @@ export function Recordings({
   card = false,
   brief = false,
   players,
+  releases = [],
 }: {
   recordings: PublicRecording[];
   sources?: RecordingSources[];
   card?: boolean;
   brief?: boolean;
   players?: ReadonlyMap<number, ReactNode>;
+  releases?: readonly PublicRelease[];
 }) {
-  if (recordings.length === 0) return null;
+  if (recordings.length === 0 && releases.length === 0) return null;
   return (
     <ShowPart id="recordings" title={SHOW_SECTION_TITLES.recordings} card={card}>
       <ul role="list" className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3">
@@ -308,6 +360,9 @@ export function Recordings({
             brief={brief}
             player={players?.get(recording.id)}
           />
+        ))}
+        {releases.map((release) => (
+          <ReleaseLine key={release.id} release={release} />
         ))}
       </ul>
     </ShowPart>

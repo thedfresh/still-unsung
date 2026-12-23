@@ -3,6 +3,7 @@ import { PLAIN_ISLANDS, PLAIN_LOADING_BAR, PLAIN_SHARED_CHUNK, startPlainServers
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPrisma } from "@/lib/db";
+import { RELEASE_KINDS } from "@/lib/data/sources/release";
 import { SHOW_SECTION_TITLES } from "@/lib/data/wording/show-page";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
 import { headScripts } from "../support/plain-record-pages";
@@ -73,7 +74,7 @@ describe("each view reads only its own source data (HSA-634)", () => {
   const readsOf = (queries: { text: string; values: unknown[] }[], table: string) =>
     queries.filter(({ text, values }) => new RegExp(`^\\s*SELECT [^]*? FROM "public"\\."${table}" AS "t0"`).test(text) && values.flat().includes(fixture.showId));
 
-  it("the Complete view reads the citations of the show record alone, and no Written about or Mentioned in", async () => {
+  it("the Complete view reads the citations of the show record alone, but for its songs' releases, and no Written about or Mentioned in", async () => {
     const parts = await db.$queryRaw<{ id: number }[]>`
       SELECT id FROM sets WHERE "showId" = ${fixture.showId}
       UNION SELECT g.id FROM segments g JOIN sets s ON s.id = g."setId" WHERE s."showId" = ${fixture.showId}
@@ -82,7 +83,11 @@ describe("each view reads only its own source data (HSA-634)", () => {
       UNION SELECT id FROM lineup_entries WHERE "showId" = ${fixture.showId}`;
     expect(parts.length).toBeGreaterThan(4);
     const complete = await queriesOf("");
-    const citations = complete.filter(({ text }) => text.includes('"citations"'));
+    const allCitations = complete.filter(({ text }) => text.includes('"citations"'));
+    // The one read of the parts' citations: the releases the songs are on (HSA-643), only sources of a release kind.
+    const isReleaseRead = ({ text, values }: { text: string; values: unknown[] }) => text.includes('"source_kinds"') && RELEASE_KINDS.every((kind) => values.flat().includes(kind));
+    expect(allCitations.filter(isReleaseRead)).toHaveLength(1);
+    const citations = allCitations.filter((query) => !isReleaseRead(query));
     expect(citations.map(({ text }) => text)).toHaveLength(1);
     const values = citations[0].values.flat();
     expect(values).toContain(fixture.showId);

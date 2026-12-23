@@ -111,6 +111,20 @@ describe("SetlistView", () => {
     expect(note?.querySelector('a[href="/songs/old-suite"]')?.textContent).toBe("Old Suite");
   });
 
+  it("notes a released song, and songs on the same release share one number (item 213)", () => {
+    const box = { id: 1, title: "Invented Box", year: 2018, href: null, links: [] };
+    const album = { id: 2, title: "Invented Album", year: 1985, href: "/sources/invented-album", links: [] };
+    const releases = new Map([[901, [box]], [902, [box]], [903, [album, box]]]);
+    const songs = [song(1, "Alpha", { id: 901 }), song(2, "Beta", { id: 902 }), song(3, "Gamma", { id: 903 }), song(4, "Delta", { id: 904 })];
+    const { container } = render(<SetlistView setlist={buildShowSetlist([set(songs)], new Map(), new Map(), { releases })} />);
+    expect(container.textContent).toContain("Alpha1 (note 1), Beta1 (note 1), Gamma2 (note 2), Delta");
+    const notes = [...container.querySelectorAll("[data-setlist-notes] li")];
+    expect(notes.map((note) => note.textContent)).toEqual(["1Released on Invented Box.", "2Released on Invented Album and Invented Box."]);
+    // Only a release with a page of its own is a link.
+    expect(notes[1].querySelector('a[href="/sources/invented-album"]')?.textContent).toBe("Invented Album");
+    expect(notes[0].querySelector("a")).toBeNull();
+  });
+
   it("keeps an aborted song in its place, with a note that it stopped", () => {
     const setlist = buildShowSetlist([set([song(1, "Alpha"), song(2, "Beta", { extent: "ABORTED", counting: "aborted" })])]);
     const { container } = render(<SetlistView setlist={setlist} />);

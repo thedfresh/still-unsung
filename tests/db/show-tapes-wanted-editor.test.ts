@@ -13,7 +13,7 @@ import { setTapeWant } from "@/lib/shows/draft-tape-want";
 import { seedActors } from "../support/actors";
 import { applyChanges, previewChanges } from "../support/agent-writes";
 import { resetDatabase } from "../support/reset-database";
-import { addSetlist, addShow, entity, row, songWorkKind, testSetType } from "../support/show-builder";
+import { addSetlist, addShow, addSong, entity, row, testSetType } from "../support/show-builder";
 
 // HSA-628: the tapes page entry in the show editor and the agent server. The editor's draft saves
 // each choice, reason and note as one changeset; Undo takes it back; an empty entry is deleted.
@@ -33,16 +33,10 @@ beforeEach(async () => {
 });
 afterAll(() => db.$disconnect());
 
-async function work(title: string): Promise<number> {
-  const id = await entity("WORK");
-  await row("works", ["id", "title", "slug", "workKindId"], [id, title, title.toLowerCase().replaceAll(" ", "-"), await songWorkKind()]);
-  return id;
-}
-
 /** A public show on its own date, with a one-song setlist unless `setlist` is false. */
 async function showWith(slug: string, year: number | null, setlist = true): Promise<number> {
   const showId = await addShow({ slug, year, month: year === null ? null : 4, day: year === null ? null : 5 });
-  if (setlist) await addSetlist(showId, await testSetType(slug), [{ workId: await work(`Song ${slug}`) }]);
+  if (setlist) await addSetlist(showId, await testSetType(slug), [{ workId: await addSong(`Song ${slug}`) }]);
   return showId;
 }
 

@@ -132,3 +132,10 @@ export async function songWorkKind(): Promise<number> {
   await query(`INSERT INTO work_kinds (name, "tickedByDefault") VALUES ('song', true) ON CONFLICT DO NOTHING`);
   return (await query<{ id: number }>(`SELECT id FROM work_kinds WHERE name = 'song'`))[0].id;
 }
+
+/** A public song work, with a slug made from its title. */
+export async function addSong(title: string): Promise<number> {
+  const id = await entity("WORK");
+  await row("works", ["id", "title", "slug", "workKindId"], [id, title, title.toLowerCase().replaceAll(" ", "-"), await songWorkKind()]);
+  return id;
+}
