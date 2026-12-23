@@ -1,3 +1,4 @@
+import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
@@ -55,7 +56,7 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
 export function ShowsHeader() {
   return (
     <header className="flex flex-col gap-1">
-      <h1 className="text-section font-semibold text-ink">Shows</h1>
+      <h1 className={PAGE_TITLE}>Shows</h1>
       <p className="text-body">Every show Robert Hunter is known to have played. Each show&apos;s page has its setlist, notes and recordings.</p>
     </header>
   );
