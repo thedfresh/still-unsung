@@ -47,6 +47,12 @@ export const linkSystems = [
   { name: "YouTube", purpose: "WATCH", urlTemplate: "https://www.youtube.com/watch?v={value}" },
   { name: "DOI", purpose: "READ", urlTemplate: "https://doi.org/{value}" },
   { name: "Wikipedia", purpose: "IDENTIFY", urlTemplate: null },
+  // The listening services a release links to (item 213). The value is the album's ID on the service.
+  { name: "Spotify", purpose: "LISTEN", urlTemplate: "https://open.spotify.com/album/{value}" },
+  { name: "Apple Music", purpose: "LISTEN", urlTemplate: "https://music.apple.com/album/{value}" },
+  { name: "Amazon Music", purpose: "LISTEN", urlTemplate: "https://music.amazon.com/albums/{value}" },
+  { name: "YouTube Music", purpose: "LISTEN", urlTemplate: "https://music.youtube.com/playlist?list={value}" },
+  { name: "Tidal", purpose: "LISTEN", urlTemplate: "https://tidal.com/album/{value}" },
 ] as const;
 
 export const recordingTypes = ["SBD", "FM", "Matrix", "Video", "AUD"];
@@ -61,7 +67,7 @@ export const instruments = [
 
 export const placeKinds = ["stage", "hall", "campus", "park", "farm", "village", "city", "region", "country"];
 
-export const sourceKinds = ["ticket", "poster", "advertisement", "review", "tape list", "album", "article", "book", "image"];
+export const sourceKinds = ["ticket", "poster", "advertisement", "review", "tape list", "album", "show recording", "compilation", "article", "book", "image"];
 
 export const subjectKinds = [
   { name: "theme" },

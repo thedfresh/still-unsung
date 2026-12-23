@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doubtRank, guestLine, guestLineParts, leadVocalsNote, performerRole, quotedWords, recordingTypeName, usualLeadsFact } from "./show-page";
+import { doubtRank, guestLine, guestLineParts, leadVocalsNote, performerRole, quotedWords, recordingTypeName, releaseLinkLead, releaseLinkName, releasedNote, allReleasedNote, usualLeadsFact } from "./show-page";
 
 describe("the lead singers' words (item 157)", () => {
   it("names one singer as before and lists two or more as lead vocals, on the show page and the song page", () => {
@@ -69,5 +69,13 @@ describe("the Complete view's card words", () => {
     expect(quotedWords("Hello there")).toBe("“Hello there”");
     expect(quotedWords(" “Hello there” ")).toBe("“Hello there”");
     expect(quotedWords('"Hello there"')).toBe("“Hello there”");
+  });
+
+  it("says which releases a song is on, and names a release's link to a listening service (item 213)", () => {
+    expect(releasedNote(["Invented Box"])).toBe("Released on Invented Box");
+    expect(releasedNote(["Invented Album", "Invented Box"])).toBe("Released on Invented Album and Invented Box");
+    expect(allReleasedNote(["Invented Box"])).toBe("All songs released on Invented Box");
+    expect(releaseLinkName("Invented Box", "Spotify")).toBe("Invented Box on Spotify");
+    expect(`${releaseLinkLead("Invented Box")}Tidal`).toBe(releaseLinkName("Invented Box", "Tidal"));
   });
 });

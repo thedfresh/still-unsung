@@ -325,13 +325,19 @@ export function NoteList({ notes, look = "page" }: { notes: LineNote[]; look?: S
 }
 
 /** The numbered notes under the sets, with their heading. */
-function LineNotes({ notes }: { notes: LineNote[] }) {
-  if (notes.length === 0) return null;
+function LineNotes({ notes, allReleased }: { notes: LineNote[]; allReleased: LineNote | null }) {
+  if (notes.length === 0 && !allReleased) return null;
   return (
     <section aria-labelledby="song-notes" className="mt-7">
       <SectionHeading id="song-notes" look="band">
         {SONG_NOTES_TITLE}
       </SectionHeading>
+      {/* A show released in full: one note with no number, before the numbered notes. */}
+      {allReleased && (
+        <p data-all-released className={notes.length > 0 ? "mb-1.5 text-body" : "text-body"}>
+          <NoteText note={allReleased} />
+        </p>
+      )}
       <NoteList notes={notes} />
     </section>
   );
@@ -353,7 +359,7 @@ export function SetlistView({ setlist }: { setlist: ShowSetlist }) {
         <SetRow key={set.id} set={set} />
       ))}
       <SetlistKey sets={setlist.sets} className="mt-4" />
-      <LineNotes notes={setlist.notes} />
+      <LineNotes notes={setlist.notes} allReleased={setlist.allReleased} />
     </div>
   );
 }

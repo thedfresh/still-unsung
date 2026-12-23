@@ -1,6 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { PublicRelease } from "@/lib/data/public/show-releases";
 import type { MorePublicShows, PublicLineupLine, PublicShow } from "@/lib/data/public/show-types";
 import { NO_SETLIST_LINE } from "@/lib/data/wording";
 import { buildShowSetlist } from "@/lib/shows/setlist";
@@ -13,9 +14,9 @@ vi.mock("@/components/ui/public-text", () => ({ PublicText: ({ source, leading }
 
 afterEach(cleanup);
 
-const draw = (over: Partial<PublicShow> = {}, extra: { stats?: ShowStatLines; more?: MorePublicShows | null } = {}) => {
+const draw = (over: Partial<PublicShow> = {}, extra: { stats?: ShowStatLines; more?: MorePublicShows | null; releases?: PublicRelease[] } = {}) => {
   const data = show(over);
-  return render(<CompleteView show={data} setlist={buildShowSetlist(data.sets)} stats={extra.stats ?? []} more={extra.more ?? null} />)
+  return render(<CompleteView show={data} setlist={buildShowSetlist(data.sets)} stats={extra.stats ?? []} more={extra.more ?? null} releases={extra.releases} />)
     .container;
 };
 
@@ -126,6 +127,58 @@ describe("CompleteView sections", () => {
     expect(section?.textContent).toContain("Invented item");
     expect(section?.textContent).not.toContain("88 minutes");
     expect(section?.textContent).not.toContain("not in circulation");
+  });
+
+  // HSA-643 (item 213): a release is one line of the card, after the recordings.
+  const box: PublicRelease = {
+    id: 5,
+    title: "Invented Box",
+    year: 2018,
+    href: null,
+    links: [
+      { service: "Amazon Music", url: "https://music.amazon.com/albums/B0" },
+      { service: "Spotify", url: "https://open.spotify.com/album/abc" },
+    ],
+  };
+
+  it("has the Recordings card for a release alone: its label, name and year, and no song titles", () => {
+    const page = draw({ sets: [set([song(1, "Alpha")])] }, { releases: [box] });
+    const line = page.querySelector('section[aria-labelledby="recordings"] [data-release]');
+    expect(line?.textContent).toContain("Release");
+    expect(line?.textContent).toContain("Invented Box (2018)");
+    expect(line?.textContent).not.toContain("Alpha");
+    // The name is plain text: only Hunter's own albums have a page.
+    expect(line?.querySelector("a:not([data-listen])")).toBeNull();
+  });
+
+  it("links each listening service: a mark with the full name for a screen reader, or the service's name when it has no mark", () => {
+    const page = draw({}, { releases: [box] });
+    const spotify = page.querySelector('[data-listen="Spotify"]');
+    expect(spotify?.getAttribute("href")).toBe("https://open.spotify.com/album/abc");
+    expect(spotify?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(spotify?.textContent).toBe("Invented Box on Spotify (opens another site)");
+    const amazon = page.querySelector('[data-listen="Amazon Music"]');
+    expect(amazon?.querySelector("svg")).toBeNull();
+    expect(amazon?.querySelector(".underline")?.textContent).toBe("Amazon Music");
+    expect(amazon?.textContent).toBe("Invented Box on Amazon Music (opens another site)");
+    // The services with a mark come first.
+    expect([...page.querySelectorAll("[data-listen]")].map((link) => link.getAttribute("data-listen"))).toEqual(["Spotify", "Amazon Music"]);
+  });
+
+  it("puts a release after the show's recordings, and links an album to its page", () => {
+    const page = draw(
+      { recordings: [{ id: 9, type: "SBD", taper: null, lengthMinutes: null, inCirculation: true, links: [{ label: "Invented item", url: "https://example.org/x" }] }] },
+      { releases: [{ id: 6, title: "Invented Album", year: null, href: "/sources/invented-album", links: [] }] },
+    );
+    const lines = [...page.querySelectorAll('section[aria-labelledby="recordings"] li')];
+    expect(lines).toHaveLength(2);
+    expect(lines[0].textContent).toContain("Invented item");
+    expect(lines[1].querySelector('a[href="/sources/invented-album"]')?.textContent).toBe("Invented Album");
+    expect(lines[1].textContent).not.toContain("(");
+  });
+
+  it("has no Recordings card with no recording and no release", () => {
+    expect(draw({ sets: [set([song(1, "Alpha")])] }).querySelector('section[aria-labelledby="recordings"]')).toBeNull();
   });
 
   it("shows Firsts and lasts only when a song has a count, one line per kind, worded as known", () => {

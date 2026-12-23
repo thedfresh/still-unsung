@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { PublicRelease } from "@/lib/data/public/show-releases";
 import type { MorePublicShows, PublicShow } from "@/lib/data/public/show-types";
 import { SHOW_SECTION_TITLES, showBillWords } from "@/lib/data/wording";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
@@ -33,11 +34,14 @@ export function CompleteView({
   setlist,
   stats,
   more,
+  releases = [],
 }: {
   show: PublicShow;
   setlist: ShowSetlist;
   stats: ShowStatLines;
   more: MorePublicShows | null;
+  /** The releases that hold songs of the show, for the Recordings card (item 213). */
+  releases?: readonly PublicRelease[];
 }) {
   const listed = hasSetlist(show.sets);
   const column = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10";
@@ -69,7 +73,7 @@ export function CompleteView({
           <FirstsAndLasts stats={stats} />
         </Slot>
         <Slot order="order-4">
-          <Recordings recordings={show.recordings} brief />
+          <Recordings recordings={show.recordings} releases={releases} brief />
         </Slot>
         <Slot order="order-7">
           <OnStage bill={showBillWords(show)} lineup={whoPlayed(show.lineup, show.sets)} singers={buildPerformanceNotes(show.sets, show.lineup)} />

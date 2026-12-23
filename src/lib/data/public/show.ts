@@ -86,7 +86,8 @@ function statusWordsOf(show: PublicShowRow): string | null {
  * Private records never leave this function: it selects public fields of public records only.
  * Of the citations it reads only the show record's own, for the Sources box (HSA-634). The
  * citations of the show's parts, "Written about" and "Mentioned in" are read by the views that show them
- * (`getPublicShowEvidence`).
+ * (`getPublicShowEvidence`). The Complete view also reads its songs' citations to a release, and
+ * no other (`getPublicShowReleases`, HSA-643).
  */
 async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicShow | null> {
   const show = await loadPublicShow(db, slug);

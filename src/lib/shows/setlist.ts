@@ -22,9 +22,10 @@
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
 import type { SegmentQuote } from "@/lib/data/public/show-details";
+import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, releasedNote, allReleasedNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
 import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
 import { numberNotes, setLine, type LineEntry, type LineNote, type PlainTitle } from "./setlist-line";
@@ -71,6 +72,8 @@ export interface ShowSetlist {
   sets: SetlistSet[];
   /** The notes of the line, by number: note 1 is `notes[0]`. One note, one number, in the whole show. */
   notes: LineNote[];
+  /** The note of a show whose every song is on a release, with no number; null with no such release. */
+  allReleased: LineNote | null;
   talk: StageTalkEntry[];
 }
 
@@ -205,13 +208,33 @@ function songLineupNote(segment: PublicSegment): string | null {
  * A song's notes that join the Complete line's numbered notes: the tune and a doubt that it was
  * played, its lineup in one note (every guest on the song, HSA-569), then its own public notes.
  */
-function songLineNotes(segment: PublicSegment, quotes: readonly SegmentQuote[]): LineNote[] {
-  // Most songs have none of these: no tune, no doubt, no lineup, no quote, no note (HSA-630).
-  if (!segment.tuneFrom && segment.playedCertainty === "CONFIRMED" && segment.lineup.length === 0 && quotes.length === 0 && segment.notes.length === 0) return [];
+function songLineNotes(segment: PublicSegment, quotes: readonly SegmentQuote[], releases: readonly PublicRelease[]): LineNote[] {
+  // Most songs have none of these: no tune, no doubt, no lineup, no quote, no release, no note (HSA-630).
+  if (!segment.tuneFrom && segment.playedCertainty === "CONFIRMED" && segment.lineup.length === 0 && quotes.length === 0 && releases.length === 0 && segment.notes.length === 0) return [];
   const lineup = songLineupNote(segment);
   const plain = [...playNotes(segment), ...(lineup ? [lineup] : [])].map((text) => ({ text, markdown: false }));
   const quoted = quoteLineNote(quotes);
-  return [...plain, ...(quoted ? [quoted] : []), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
+  const released = releaseLineNote(releases);
+  return [...plain, ...(quoted ? [quoted] : []), ...(released ? [released] : []), ...segment.notes.map((note) => ({ text: note.body, markdown: true }))];
+}
+
+/** The releases a song is on as one note (item 213): "Released on X and Y". A release with a page of its own is a link. Songs on the same releases share the note. */
+function releaseLineNote(releases: readonly PublicRelease[], words: (titles: readonly string[]) => string = releasedNote): LineNote | null {
+  if (releases.length === 0) return null;
+  const links = releases.flatMap((release) => (release.href ? [{ title: release.title, href: release.href }] : []));
+  return { text: words(releases.map((release) => release.title)), markdown: false, ...(links.length > 0 ? { links } : {}) };
+}
+
+/**
+ * The releases that hold every song of the show, in the order of the first song's releases. Such a
+ * release is one note with no number, not the same note on each song. A show of one song keeps
+ * the song's own note. Talk is not a song.
+ */
+function wholeShowReleases(sets: readonly PublicSet[], releases: ReadonlyMap<number, readonly PublicRelease[]>): PublicRelease[] {
+  const songs = sets.flatMap((set) => set.segments.filter((segment) => !isTalk(segment)));
+  if (songs.length < 2) return [];
+  const first = releases.get(songs[0].id) ?? [];
+  return first.filter((release) => songs.every((song) => (releases.get(song.id) ?? []).some((held) => held.id === release.id)));
 }
 
 /** The works a song quotes as one note, like its fragments (HSA-579): "Quotes X and Y", each title a link to its page. */
@@ -357,9 +380,13 @@ export function hasSetlist(sets: PublicSet[]): boolean {
   return sets.some((set) => set.segments.length > 0);
 }
 
-/** What `buildShowSetlist` may leave out. A show card draws no stage talk (`stageTalk: false`, HSA-601). */
+/**
+ * What `buildShowSetlist` may leave out or add. A show card draws no stage talk (`stageTalk: false`,
+ * HSA-601). The show page gives the releases each segment is on (`releases`, item 213).
+ */
 export interface SetlistOptions {
   stageTalk?: boolean;
+  releases?: ReadonlyMap<number, readonly PublicRelease[]>;
 }
 
 /** The setlist of the Complete view and its stage talk, in show order. */
@@ -370,6 +397,9 @@ export function buildShowSetlist(
   options: SetlistOptions = {},
 ): ShowSetlist {
   const talk: StageTalkEntry[] = [];
+  const whole = wholeShowReleases(sets, options.releases ?? new Map());
+  // A song's own note names only the releases that do not hold the whole show.
+  const releasesOf = (id: number) => (options.releases?.get(id) ?? []).filter((release) => !whole.some((held) => held.id === release.id));
   const out = sets.map((set): SetlistSet => {
     if (options.stageTalk !== false) addTalk(set.segments, { talk, talkWords, setLabel: set.label, setSatOut: set.hunterSatOut, setSaid: setAbsenceSaid(set) });
     return {
@@ -381,9 +411,9 @@ export function buildShowSetlist(
       incomplete: incompleteNote(set.incompleteReason),
       satOut: set.hunterSatOut,
       absenceSaid: setAbsenceSaid(set),
-      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut), (segment) => songLineNotes(segment, quotes.get(segment.id) ?? [])),
+      line: setLine(set.segments, (segment) => lineTitle(segment, set.hunterSatOut), (segment) => songLineNotes(segment, quotes.get(segment.id) ?? [], releasesOf(segment.id))),
     };
   });
   const notes = numberNotes(out.map((set) => set.line));
-  return { sets: out, notes, talk };
+  return { sets: out, notes, allReleased: releaseLineNote(whole, allReleasedNote), talk };
 }

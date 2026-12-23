@@ -11,6 +11,7 @@ import { VerboseView } from "@/components/ui/show/verbose-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getAdjacentPublicShows, getMorePublicShows, getPublicShowEvidence } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicSegmentQuotes, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
+import { getPublicShowReleases } from "@/lib/data/public/show-releases";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import { sameEvent } from "@/lib/data/shows/same-event";
@@ -73,7 +74,7 @@ function ShowJsonLd({ show, url, origin }: { show: PublicShow; url: string; orig
  */
 export async function ShowArticle({ show, view }: { show: PublicShow; view: ShowView }) {
   const complete = view === "complete";
-  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, kinds, talkWords, quotes] = await Promise.all([
+  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, kinds, talkWords, quotes, releases] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // Only the Complete view has More shows' date, place and band links (HSA-568).
     complete ? getMorePublicShows(show.id) : null,
@@ -93,8 +94,10 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
     complete ? getPublicTalkWords(show.sets) : undefined,
     // Only the Complete view's footnotes name the works a song quotes (HSA-579).
     complete ? getPublicSegmentQuotes(show.sets) : undefined,
+    // Only the Complete view names the releases that hold songs of the show (item 213).
+    complete ? getPublicShowReleases(show.sets) : undefined,
   ]);
-  const setlist = buildShowSetlist(show.sets, talkWords, quotes);
+  const setlist = buildShowSetlist(show.sets, talkWords, quotes, { releases: releases?.bySegment });
   const sources = evidence && kinds ? buildShowSources(show, evidence, kinds.citations) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
@@ -116,7 +119,7 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
           ) : rows && kinds ? (
             <VerboseView show={show} sets={rows} evidence={kinds} />
           ) : (
-            <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} />
+            <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} releases={releases?.list ?? []} />
           )}
           {/* The Complete view's header pills are its only previous and next links (direction C, HSA-570). */}
           {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
