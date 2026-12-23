@@ -4,7 +4,6 @@ import { Prisma } from "@/generated/prisma/client";
 import { resolve } from "@/lib/data/addresses";
 import { getPersonEditData } from "@/lib/data/people/edit";
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
-import { listPublicPeople } from "@/lib/data/public/person-list";
 import { getPublicShow } from "@/lib/data/public/show";
 import { find } from "@/lib/data/search/find";
 import { suggest } from "@/lib/data/search/suggest";
@@ -12,23 +11,21 @@ import { resolveLinks } from "@/lib/data/text/render";
 import { allOf, personPageSql, personPageWhere } from "@/lib/data/visibility";
 import { findWho } from "@/lib/data/shows/public-list-find";
 import { getPrisma } from "@/lib/db";
-import { parseQuery } from "@/lib/lists/query";
 import { HUNTER_KEY } from "@/lib/people/hunter";
-import { personListParamsSchema } from "@/lib/validation/people-list";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { addSetlist, addShow, entity, freeDate, listValue, songWorkKind } from "../support/show-builder";
 
-// Which public people have a page (HSA-633): a person with something of their own to show. A
-// person who only taped a recording or only contributed a citation is named in plain text, with
-// no page, no sitemap entry, no people list row, no search hit and no link.
+// Which public people have a page (HSA-633): the people who performed with Hunter. A person who
+// only wrote a song, shared a bill, taped or contributed is named in plain text, with no page, no
+// sitemap entry, no search hit and no link.
 
 const db = getPrisma();
 const tag = randomBytes(4).toString("hex");
 
 /** The kinds of person seeded: each link that gives a page, and the people who have none. */
-const WITH_PAGE = ["lineup", "vocal", "credit", "singer", "bill", "reference", "text"] as const;
-const WITHOUT_PAGE = ["taper", "contributor", "privateLineup", "privateSourceReference", "privatePerson", "nothing"] as const;
+const WITH_PAGE = ["lineup", "vocal", "singer", "text"] as const;
+const WITHOUT_PAGE = ["credit", "bill", "reference", "taper", "contributor", "privateLineup", "privateSourceReference", "privatePerson", "nothing"] as const;
 type Kind = (typeof WITH_PAGE)[number] | (typeof WITHOUT_PAGE)[number];
 
 const nameOf = (kind: Kind) => `Pagetest ${kind} ${tag}`;
@@ -107,9 +104,16 @@ describe("a person's page follows from the person's links", () => {
     expect((await getPublicPersonPage(slugOf(kind), db))?.name).toBe(nameOf(kind));
   });
 
-  it.each(WITHOUT_PAGE)("a person who is %s only has no page: the address answers 404", async (kind) => {
-    expect(await resolve(`/people/${slugOf(kind)}`, db)).toEqual({ type: "not-found" });
+  it.each(WITHOUT_PAGE)("a person who is %s only has no page", async (kind) => {
+    // A writer's address goes to the songs and an act's to the bands; any other answers 404.
+    const to = ({ credit: "/songs", bill: "/bands" } as Partial<Record<Kind, string>>)[kind];
+    expect(await resolve(`/people/${slugOf(kind)}`, db)).toEqual(to ? { type: "redirect", status: 302, to } : { type: "not-found" });
     expect(await getPublicPersonPage(slugOf(kind), db)).toBeNull();
+  });
+
+  it("an old address of a writer goes straight to the songs", async () => {
+    await db.address.create({ data: { path: `/musician/old-writer-${tag}`, entityId: ids.get("credit") as number } });
+    expect(await resolve(`/musician/old-writer-${tag}`, db)).toEqual({ type: "redirect", status: 302, to: "/songs" });
   });
 
   it("Robert Hunter always has a page: every listed show is one he played", async () => {
@@ -135,14 +139,6 @@ describe("a person with no page is named, never linked or listed", () => {
     const slugs = (await listPublicPersonAddresses(db)).map((row) => row.slug);
     for (const kind of WITH_PAGE) expect(slugs, kind).toContain(slugOf(kind));
     for (const kind of WITHOUT_PAGE) expect(slugs, kind).not.toContain(slugOf(kind));
-  });
-
-  it("is not in the people list", async () => {
-    const list = await listPublicPeople(parseQuery(personListParamsSchema, { who: "all", q: tag }), db);
-    const slugs = list.rows.map((row) => row.slug);
-    for (const kind of WITHOUT_PAGE) expect(slugs, kind).not.toContain(slugOf(kind));
-    // The list keeps its own, narrower rule: it lists who played, sang or wrote.
-    for (const kind of ["lineup", "vocal", "credit"] as const) expect(slugs, kind).toContain(slugOf(kind));
   });
 
   it("is not a public search result or suggestion", async () => {
@@ -173,6 +169,6 @@ describe("a person with no page is named, never linked or listed", () => {
 
   it("has no link to a public page in the admin", async () => {
     expect((await getPersonEditData(ids.get("taper") as number, db))?.publicHref).toBeNull();
-    expect((await getPersonEditData(ids.get("bill") as number, db))?.publicHref).toBe(`/people/${slugOf("bill")}`);
+    expect((await getPersonEditData(ids.get("lineup") as number, db))?.publicHref).toBe(`/people/${slugOf("lineup")}`);
   });
 });

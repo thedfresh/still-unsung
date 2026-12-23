@@ -35,7 +35,7 @@ test.describe("public site frame", () => {
     const menu = header.getByRole("navigation", { name: "Main" });
     await expect(header.getByRole("button", { name: "Menu" })).toBeHidden();
     await expect(menu.getByRole("link", { name: "Shows" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["Songs", "Places", "Bands", "People"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+    for (const name of ["Songs", "Places", "Bands"]) await expect(menu.getByRole("link", { name })).toBeVisible();
 
     const box = header.getByRole("combobox", { name: "Search the archive" });
     await expect(box).toBeVisible();
@@ -71,7 +71,7 @@ test.describe("public site frame", () => {
     await button.focus();
     await page.keyboard.press("Enter");
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Shows", "Songs", "Places", "Bands", "People"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+    for (const name of ["Shows", "Songs", "Places", "Bands"]) await expect(menu.getByRole("link", { name })).toBeVisible();
 
     await page.keyboard.press("Tab");
     await expect(menu.getByRole("link", { name: "Shows" })).toBeFocused();

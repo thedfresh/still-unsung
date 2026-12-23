@@ -1,5 +1,5 @@
 /**
- * The shape of the public band list and band page, and of the people list and person page, as the
+ * The shape of the public band list and band page, and of the person page, as the
  * public read layer returns them (HSA-254). Every value is safe to show: no email, no private
  * name, no private note.
  */
@@ -105,21 +105,6 @@ interface PublicRecordTail {
   /** The record's page text (Markdown with wikilinks), or null (item 144). */
   pageText: string | null;
   updatedAt: Date;
-}
-
-/** One row of the people list: a person with instruments, bands and the count of shows. */
-export interface PublicPersonRow extends PublicPersonLink {
-  instruments: string[];
-  bands: PublicBandLink[];
-  /** Counted shows the person played at, as a member or a guest. */
-  shows: number;
-}
-
-export interface PublicPersonList {
-  rows: PublicPersonRow[];
-  total: number;
-  page: number;
-  pages: number;
 }
 
 /** A band the person was in, with the dates. */

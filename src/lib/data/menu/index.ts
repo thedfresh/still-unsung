@@ -1,11 +1,11 @@
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import { pathFor } from "@/lib/data/addresses/paths";
-import { personPageWhere, visibleWhere } from "@/lib/data/visibility";
+import { visibleWhere } from "@/lib/data/visibility";
 import { MAIN_NAV } from "@/lib/site-config";
 
-/** The list pages, in the order of the reads in `pagesWithContent`: shows, songs, places, bands, people. */
-export const LIST_PATHS = ["/shows", "/songs", "/places", "/bands", "/people"] as const;
+/** The list pages, in the order of the reads in `pagesWithContent`: shows, songs, places, bands. */
+export const LIST_PATHS = ["/shows", "/songs", "/places", "/bands"] as const;
 
 /** A public guide page that has a body: the only kind a menu or the sitemap may list. */
 export interface GuideWithContent {
@@ -24,7 +24,7 @@ export interface PagesWithContent {
  * The one check for "this page has real content" (HSA-43). The main menu and the
  * sitemap both read it, so they never disagree.
  *
- * - A list page (shows, songs, places, bands, people) counts when it has at least one public record.
+ * - A list page (shows, songs, places, bands) counts when it has at least one public record.
  * - A guide page counts when it is public and has a body. `/about` and `/credits` are guide pages.
  *
  * It reads a few cheap rows through `visibleWhere`, once per request (React `cache`). An empty page
@@ -33,16 +33,15 @@ export interface PagesWithContent {
 export const pagesWithContent = cache(async (): Promise<PagesWithContent> => {
   const db = getPrisma();
   const first = { select: { id: true } } as const;
-  const [show, work, place, band, person, pages] = await Promise.all([
+  const [show, work, place, band, pages] = await Promise.all([
     db.show.findFirst({ where: visibleWhere("show"), ...first }),
     db.work.findFirst({ where: visibleWhere("work"), ...first }),
     db.place.findFirst({ where: visibleWhere("place"), ...first }),
     db.band.findFirst({ where: visibleWhere("band"), ...first }),
-    db.person.findFirst({ where: personPageWhere(), ...first }),
     db.guidePage.findMany({ where: visibleWhere("guidePage"), select: { slug: true, body: true, updatedAt: true }, orderBy: { slug: "asc" } }),
   ]);
   const paths = new Set<string>(["/"]);
-  [show, work, place, band, person].forEach((record, index) => {
+  [show, work, place, band].forEach((record, index) => {
     if (record) paths.add(LIST_PATHS[index]);
   });
   const guides: GuideWithContent[] = [];

@@ -60,7 +60,7 @@ async function goneResponse(request: NextRequest): Promise<NextResponse> {
 }
 
 /** The public paths that the addresses module answers (HSA-298): record pages, old addresses, placeholders. */
-const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|guides|event|song|venue|band|musician)\/[^/]+|event|song|venue|band|musician|hunter|blog|published-works|beta|design)$/;
+const ADDRESS_PATH = /^\/(?:(?:shows|songs|places|bands|people|guides|event|song|venue|band|musician)\/[^/]+|event|song|venue|band|musician|people|hunter|blog|published-works|beta|design)$/;
 
 /**
  * Answer a public path through `resolve` before any HTML is sent: the page itself, one 301 from an
@@ -183,6 +183,7 @@ export const config = { matcher: [
     "/places/:slug",
     "/bands/:slug",
     "/people/:slug",
+    "/people",
     "/event/:slug",
     "/song/:slug",
     "/venue/:slug",

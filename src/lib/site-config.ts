@@ -39,7 +39,6 @@ export const MAIN_NAV: readonly { href: string; label: string }[] = [
   { href: "/songs", label: "Songs" },
   { href: "/places", label: "Places" },
   { href: "/bands", label: "Bands" },
-  { href: "/people", label: "People" },
   { href: "/guides", label: "Guides" },
   { href: "/about", label: "About" },
 ];

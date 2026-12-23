@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import type { ComponentType } from "react";
-import { RECORD_KINDS, type RecordKind } from "@/components/ui/record/record-kinds";
+import type { RecordKind } from "@/components/ui/record/record-kinds";
 import { resolve } from "@/lib/data/addresses";
+import { FAMILIES } from "@/lib/data/addresses/paths";
 import type { PageRoute } from "@/public-server/pages";
 
 /** What a record page gives the plain server: the kind, the read, the metadata and the page itself. */
@@ -24,16 +25,15 @@ export interface RecordPageParts<R> {
 export const SORT_KEYS: readonly string[] = ["sort", "dir"];
 
 /**
- * A record page on the plain server (HSA-609): `/<list>/<slug>` of one kind (a song, and later a
+ * A record page on the plain server (HSA-609): `/<family>/<slug>` of one kind (a song, and later a
  * place, a person, a band), drawn by the page's shared component as the Next.js route draws it.
  * The page is drawn only when `resolve` gives the record of this kind, as `src/proxy.ts` asks it:
  * an old slug's 301, a merged record's 301, a 410 for a deleted or private record and a 404 go to
  * Next.js, which answers them through `src/proxy.ts`.
  */
 export function recordPageRoute<R>({ kind, read, metadata, Page, reads = SORT_KEYS }: RecordPageParts<R>): PageRoute {
-  const { path } = RECORD_KINDS[kind].list;
   return {
-    pattern: new RegExp(`^${path}/([^/]+)$`),
+    pattern: new RegExp(`^${FAMILIES[kind]}/([^/]+)$`),
     async load(match, url) {
       if ([...url.searchParams.keys()].some((key) => !reads.includes(key))) return null;
       const answer = await resolve(match[0]);

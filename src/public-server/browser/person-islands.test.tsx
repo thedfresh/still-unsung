@@ -1,9 +1,7 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PersonListForm } from "@/components/ui/person/person-list-form";
 import { PersonShowTable, type PersonShowTableProps } from "@/components/ui/person/person-show-table";
 import type { PublicPersonShow } from "@/lib/data/public/band-types";
-import type { PersonListQuery } from "@/lib/validation/people-list";
 import { island } from "@/public-server/stubs/island";
 import { hydrateIslands } from "@/public-server/browser/hydrate";
 import { inventedDate, prerender, serverPage, watchPageLoads } from "@/public-server/browser/island-test-page";
@@ -76,43 +74,5 @@ describe("the person shows table island", () => {
     expect(window.location.search).toBe("?sort=band&dir=asc");
     expect(pageLoads.assign).not.toHaveBeenCalled();
     expect(pageLoads.replace).not.toHaveBeenCalled();
-  });
-});
-
-const QUERY: PersonListQuery = { q: "", sort: "name", who: "musicians", page: 1 };
-
-describe("the people list's form island", () => {
-  it("is a plain GET form to the list, with a submit button for no script", async () => {
-    const Island = island("person-list-form", PersonListForm);
-    await serverPage(() => prerender(<Island query={{ ...QUERY, q: "jane" }} />), "person-list-form", "/people?q=jane");
-    const form = document.querySelector('[data-island="person-list-form"] form')!;
-    expect(form.getAttribute("action")).toBe("/people");
-    expect(form.getAttribute("method")).toBe("get");
-    expect((form.querySelector('input[name="q"]') as HTMLInputElement).value).toBe("jane");
-    expect(form.querySelector("noscript")).not.toBeNull();
-    // A filter in the address: the reset link goes to the plain list.
-    expect(within(form as HTMLElement).getByRole("link", { name: "Reset all filters" }).getAttribute("href")).toBe("/people");
-  });
-
-  it("starts with no hydration error; a select loads the list's new address, and typing waits, then loads", async () => {
-    vi.useFakeTimers();
-    try {
-      const Island = island("person-list-form", PersonListForm);
-      await serverPage(() => prerender(<Island query={QUERY} />), "person-list-form", "/people");
-      const errors = vi.spyOn(console, "error");
-      let started = 0;
-      await act(async () => void (started = hydrateIslands("person-list-form", PersonListForm)));
-      expect(started).toBe(1);
-      expect(errors).not.toHaveBeenCalled();
-      await act(async () => void fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "shows" } }));
-      expect(pageLoads.replace).toHaveBeenLastCalledWith("/people?sort=shows");
-      fireEvent.change(screen.getByLabelText("Search names, instruments and bands"), { target: { value: "jane" } });
-      expect(pageLoads.replace).toHaveBeenCalledTimes(1);
-      await act(async () => void vi.runAllTimers());
-      expect(pageLoads.replace).toHaveBeenLastCalledWith("/people?q=jane&sort=shows");
-      expect(pageLoads.assign).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
