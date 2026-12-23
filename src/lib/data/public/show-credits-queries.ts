@@ -1,5 +1,5 @@
-import type { PrismaClient } from "@/generated/prisma/client";
-import { GDSETS_PAGE_PREFIXES, isGdsetsPage, type CreditRow, type ViaSource } from "@/lib/shows/sources-box";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { GDSETS_PAGE_PREFIXES, TAPE_SOURCE_KINDS, isGdsetsPage, type CreditRow, type ViaSource } from "@/lib/shows/sources-box";
 import { ENTITY_FLAG, allOf, hiddenWhere, isShown, personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { JOIN } from "./selects";
 
@@ -13,13 +13,17 @@ import { JOIN } from "./selects";
  * - `show.entity.citations`: each citation of a private source whose place is a GDSets page
  *   (data-model item 200 f), or which names a person. A GDSets page gives the source's kind and the
  *   place, nothing more of the source. Any other private source gives nothing of itself: only the
- *   person and the fact ("From Jane Doe").
+ *   person and the fact ("From Jane Doe"). A tape's list or box cited for the setlist gives also that
+ *   there is a tape (`tape`), with no kind or title.
  * Both branches give the ID of the citation's via source (data-model item 201), nothing more of it.
  * The via sources are read by ID, public ones only (`loadVias`), so a private one is never read, and
  * a show with no via costs no query.
  * No branch reads a person: the box's people are read by ID, public ones only (`loadPeople`).
- * No branch selects a citation's note or excerpt. A private source's citation with no person and no GDSets page is not read.
+ * No branch selects a citation's note or excerpt. A private source's citation with no person, no GDSets page and no tape is not read.
  */
+
+/** A recording's link that the page shows: an active one, to hear or watch it. */
+const LINK_TO_HEAR = { isActive: true, linkSystem: { urlTemplate: { startsWith: "https://" }, purpose: { in: ["LISTEN", "WATCH"] } } } satisfies Prisma.ExternalIdWhereInput;
 
 /** What both branches give of a citation. */
 const CITATION_CORE = {
@@ -30,15 +34,31 @@ const CITATION_CORE = {
   recordingId: true,
   contributorId: true,
   viaSourceId: true,
-  recording: { select: { recordingType: { select: { name: true } }, ...ENTITY_FLAG } },
+  recording: {
+    select: {
+      entity: {
+        select: {
+          ...ENTITY_FLAG.entity.select,
+          externalIds: {
+            where: LINK_TO_HEAR,
+            take: 1,
+            select: { id: true },
+          },
+        },
+      },
+    },
+  },
 } as const;
 
 const PUBLIC_EVIDENCE = { OR: [{ sourceId: null }, { source: visibleWhere("source") }] };
 
+/** A tape's list or box, cited for the setlist. */
+const TAPE_EVIDENCE = { aspect: "SHOW_SETLIST" as const, source: { sourceKind: { name: { in: [...TAPE_SOURCE_KINDS] } } } };
+
 const PRIVATE_EVIDENCE = allOf(
   { sourceId: { not: null } },
   { source: hiddenWhere("source") },
-  { OR: [{ contributorId: { not: null } }, ...GDSETS_PAGE_PREFIXES.map((prefix) => ({ place: { startsWith: prefix, mode: "insensitive" as const } }))] },
+  { OR: [{ contributorId: { not: null } }, TAPE_EVIDENCE, ...GDSETS_PAGE_PREFIXES.map((prefix) => ({ place: { startsWith: prefix, mode: "insensitive" as const } }))] },
 );
 
 /** What the box names of a public source: its title, address, blog name, kind and first creator. */
@@ -113,6 +133,12 @@ function siteNameOf(zoteroData: unknown): string | null {
   return typeof name === "string" && name.trim() ? name.trim() : null;
 }
 
+/** True when a private source's citation says that the setlist comes from a tape. */
+function isTape(row: PrivateBranchRow): boolean {
+  const kind = row.source?.sourceKind?.name;
+  return row.aspect === "SHOW_SETLIST" && TAPE_SOURCE_KINDS.some((one) => one === kind);
+}
+
 /**
  * The citations of the show record as the Sources box reads them (`CreditRow`), in citation order.
  * One query, and two small ones only when a citation or a source names a person (`loadPeople`). Every value of a private record is null here.
@@ -149,7 +175,8 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
     sourceId: row.sourceId,
     recordingId: row.recordingId,
     recordingPublic: isShown(row.recording),
-    recordingType: isShown(row.recording) ? (row.recording.recordingType?.name ?? null) : null,
+    recordingLinked: isShown(row.recording) && row.recording.entity.externalIds.length > 0,
+    tape: false,
     contributorId: row.contributorId,
     contributorName: personOf(row.contributorId)?.name ?? null,
     contributorSlug: personOf(row.contributorId)?.slug ?? null,
@@ -174,7 +201,7 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
     const onGdsets = isGdsetsPage(row.place);
     return {
       ...core(row),
-      ...(onGdsets ? {} : { recordingId: null, recordingPublic: false, recordingType: null, via: null }),
+      ...(onGdsets ? {} : { recordingId: null, recordingPublic: false, recordingLinked: false, tape: isTape(row), via: null }),
       sourcePublic: false,
       sourceKind: onGdsets ? (row.source?.sourceKind?.name ?? null) : null,
       sourceTitle: null,

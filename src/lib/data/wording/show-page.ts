@@ -145,6 +145,11 @@ const RECORDING_TYPE_NAMES: Record<string, string> = {
   VIDEO: "video recording",
 };
 
+/** A recording as a source, by whether it has a public link to hear or watch it. */
+export function recordingCredit(linked: boolean): string {
+  return linked ? "Circulating recording" : "Uncirculated recording";
+}
+
 /** The full name of a recording type, for a screen reader beside its badge: "AUD" is "audience recording". */
 export function recordingTypeName(type: string): string {
   return RECORDING_TYPE_NAMES[type.trim().toUpperCase()] ?? `${type} recording`;

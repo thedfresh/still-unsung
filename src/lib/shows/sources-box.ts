@@ -14,8 +14,12 @@
  *   Date/Venue source gives it and another source does.
  * - A person is named on the line of each fact they gave or corrected, even when another source
  *   covers it, and only when their record is public. The name links only when they have a page.
- * - A setlist citation names where the setlist came from. With none, a circulating recording is
- *   the setlist's source, with no citation (item 200 d).
+ * - A setlist citation names where the setlist came from. With none, the show's recording is the
+ *   setlist's source, with no citation (item 200 d).
+ * - A recording reads "Circulating recording" when it has a public link to hear or watch, and
+ *   "Uncirculated recording" when it has none. Its type is on the Recordings card, not here.
+ * - A private source that shows a tape exists (`TAPE_SOURCE_KINDS`), cited for the setlist, reads as
+ *   a recording too: its kind and title are never given.
  * - A source whose kind is "review" is listed on the Review line, and only there.
  * - A blog post names the blog and its author, and links to the post: "Lost Live Dead (Corry Arnold)".
  *   It is a source of a blog kind, or one with an address on a blog host. The blog's name comes from
@@ -35,13 +39,16 @@
  *   via source is never read, and the credit has no "via" for it.
  */
 import { publicHref } from "@/lib/record-links";
-import { contributorCredit, recordingTypeName } from "@/lib/data/wording";
+import { contributorCredit, recordingCredit } from "@/lib/data/wording";
 
 /**
  * A GDSets page: a secure address on gdsets.com, which starts with one of these (any case). The
  * read gives a private citation only when its place is one.
  */
 export const GDSETS_PAGE_PREFIXES = ["https://gdsets.com/", "https://www.gdsets.com/"] as const;
+
+/** The kinds of source that show a tape exists: its info file or track list, and its box. */
+export const TAPE_SOURCE_KINDS = ["tape list", "tape box"] as const;
 
 /** A public via source, as the box names it (item 201). The read gives none of a private one. */
 export interface ViaSource {
@@ -79,8 +86,10 @@ export interface CreditRow {
   place: string | null;
   recordingId: number | null;
   recordingPublic: boolean;
-  /** Null unless the recording is public. */
-  recordingType: string | null;
+  /** The public recording has a public link to hear or watch it. False for a private one. */
+  recordingLinked: boolean;
+  /** A private tape source cited for the setlist (`TAPE_SOURCE_KINDS`): the box says only that there is a recording. */
+  tape: boolean;
   contributorId: number | null;
   /** Null unless the person is public. */
   contributorName: string | null;
@@ -116,8 +125,8 @@ export interface SourcesBoxShow {
   hasTime: boolean;
   /** The show has a setlist. */
   hasSetlist: boolean;
-  /** The types of its public recordings in circulation, as stored ("AUD"); null for none set. */
-  circulating: (string | null)[];
+  /** For each of its public recordings: true when it has a public link to hear or watch it. */
+  recordings: boolean[];
 }
 
 type Fact = "date" | "venue" | "time" | "setlist";
@@ -175,7 +184,12 @@ function sourceParts(source: Omit<ViaSource, "id">, href: string | null): Credit
   return parts;
 }
 
-function evidenceOf(row: CreditRow): Evidence | null {
+/** The one credit for a recording, so that two recordings of a kind are one credit on a line. */
+function recordingEvidence(key: string, linked: boolean): Extract<Evidence, { kind: "recording" }> {
+  return { kind: "recording", key, creditKey: `recording:${linked}`, parts: [{ text: recordingCredit(linked), href: null }] };
+}
+
+function evidenceOf(row: CreditRow, show: SourcesBoxShow): Evidence | null {
   if (row.sourceId !== null && row.sourcePublic) {
     const href = secureUrl(row.place) ?? secureUrl(row.sourceUrl);
     const source = { kind: row.sourceKind, title: row.sourceTitle ?? "", siteName: row.siteName, url: row.sourceUrl, authorName: row.authorName, authorSlug: row.authorSlug };
@@ -188,10 +202,10 @@ function evidenceOf(row: CreditRow): Evidence | null {
     return { kind: "gdsets", key: `source:${row.sourceId}`, creditKey: `gdsets:${row.place}`, page: row.place!, sourceKind: row.sourceKind ?? "", review: isReview(row.sourceKind) };
   }
   if (row.recordingId !== null && row.recordingPublic) {
-    const name = row.recordingType ? recordingTypeName(row.recordingType) : "recording";
-    const key = `recording:${row.recordingId}`;
-    return { kind: "recording", key, creditKey: key, parts: [{ text: capital(name), href: null }] };
+    return recordingEvidence(`recording:${row.recordingId}`, row.recordingLinked);
   }
+  // The tape itself may be linked on the show, though the citation names only its list or box.
+  if (row.tape) return recordingEvidence(`source:${row.sourceId}`, show.recordings.includes(true));
   return null;
 }
 
@@ -241,12 +255,12 @@ function showPagesOf(rows: CreditRow[]): Map<number, string> {
   return pages;
 }
 
-function unitsOf(rows: CreditRow[]): Unit[] {
+function unitsOf(rows: CreditRow[], show: SourcesBoxShow): Unit[] {
   const units = new Map<string, Unit>();
   const showPages = showPagesOf(rows);
   for (const row of rows) {
     const facts = factsOf(row.aspect);
-    const evidence = evidenceOf(row);
+    const evidence = evidenceOf(row, show);
     if (facts.length === 0 && !isReviewUnit(evidence)) continue;
     const named = row.contributorId !== null && row.contributorName !== null;
     // A citation whose evidence is private and whose person is not public says nothing on the page.
@@ -297,10 +311,11 @@ function lineCredits(units: Unit[], facts: readonly Fact[] | null): SourceCredit
   });
 }
 
-/** The credits of the show's circulating recordings: "Audience recording", once each. */
-function recordingCredits(types: (string | null)[]): SourceCredit[] {
-  const names = [...new Set(types.map((type) => capital(type ? recordingTypeName(type) : "recording")))];
-  return names.map((name) => ({ key: `circulating:${name}`, parts: [{ text: name, href: null }] }));
+/** The credit of the show's recordings, if any: a circulating one stands for them all. */
+function recordingCredits(recordings: boolean[]): SourceCredit[] {
+  if (recordings.length === 0) return [];
+  const { creditKey, parts } = recordingEvidence("show", recordings.includes(true));
+  return [{ key: creditKey, parts }];
 }
 
 /**
@@ -308,7 +323,7 @@ function recordingCredits(types: (string | null)[]): SourceCredit[] {
  * when the show has no source: the page shows no box.
  */
 export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): SourcesBoxLine[] {
-  const units = unitsOf(rows);
+  const units = unitsOf(rows, show);
   const reviews = units.filter((unit) => isReviewUnit(unit.evidence));
   const facts = units.filter((unit) => !isReviewUnit(unit.evidence));
   const covering = (fact: Fact) => facts.filter((unit) => unit.facts.has(fact));
@@ -333,7 +348,7 @@ export function buildSourcesBox(rows: CreditRow[], show: SourcesBoxShow): Source
   if (show.hasSetlist) {
     const cited = covering("setlist");
     // A listed recording is the setlist's source with no citation; a citation names the source when the setlist came from elsewhere (item 200 d).
-    const recordings = cited.some((unit) => unit.evidence !== null) ? [] : recordingCredits(show.circulating);
+    const recordings = cited.some((unit) => unit.evidence !== null) ? [] : recordingCredits(show.recordings);
     add("Setlist", [...recordings, ...lineCredits(cited, ["setlist"])]);
   }
   add("Review", lineCredits(reviews, null));

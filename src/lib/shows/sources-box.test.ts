@@ -18,7 +18,8 @@ const base = (over: Partial<CreditRow>): CreditRow => ({
   place: null,
   recordingId: null,
   recordingPublic: false,
-  recordingType: null,
+  recordingLinked: false,
+  tape: false,
   contributorId: null,
   contributorName: null,
   contributorSlug: null,
@@ -36,7 +37,7 @@ const cite = (sourceId: number, title: string, aspect: string | null, over: Part
 const told = (personId: number, name: string, aspect: string | null, slug: string | null = null) =>
   base({ contributorId: personId, contributorName: name, contributorSlug: slug, aspect });
 
-const SHOW: SourcesBoxShow = { hasTime: false, hasSetlist: true, circulating: [] };
+const SHOW: SourcesBoxShow = { hasTime: false, hasSetlist: true, recordings: [] };
 
 /** Each line as "Label: credit · credit". */
 function text(lines: SourcesBoxLine[]): string[] {
@@ -59,7 +60,7 @@ describe("buildSourcesBox", () => {
     // Cited fact by fact, the poster keeps its label: only a source of the whole show has none.
     expect(text(buildSourcesBox(rows, { ...SHOW, hasSetlist: false }))).toEqual(["Date/Venue: Test Poster"]);
     // With a setlist from a recording, the lines keep their labels.
-    expect(text(buildSourcesBox(rows, { ...SHOW, circulating: ["AUD"] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Audience recording"]);
+    expect(text(buildSourcesBox(rows, { ...SHOW, recordings: [true] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Circulating recording"]);
   });
 
   it("Show splits into Date and Venue only when no one source covers both", () => {
@@ -82,8 +83,8 @@ describe("buildSourcesBox", () => {
 
   it("names a person on the line of the fact they gave, even when another source covers it; the name links only to a page", () => {
     const rows = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), told(5, "Jane Teller", "SHOW_DATE"), told(6, "Sam Fixer", "SHOW_SETLIST", "sam-fixer")];
-    const lines = buildSourcesBox(rows, { ...SHOW, circulating: ["SBD"] });
-    expect(text(lines)).toEqual(["Date/Venue: Test Poster · From Jane Teller", "Setlist: Soundboard recording · From Sam Fixer"]);
+    const lines = buildSourcesBox(rows, { ...SHOW, recordings: [true] });
+    expect(text(lines)).toEqual(["Date/Venue: Test Poster · From Jane Teller", "Setlist: Circulating recording · From Sam Fixer"]);
     const parts = lines.flatMap((line) => line.credits.flatMap((credit) => credit.parts));
     expect(parts.find((part) => part.text === "Jane Teller")?.href).toBeNull();
     expect(parts.find((part) => part.text === "Sam Fixer")?.href).toBe("/people/sam-fixer");
@@ -128,13 +129,28 @@ describe("buildSourcesBox", () => {
     expect(text(buildSourcesBox([cite(9, "Test Base (testbase.example)", null, { ...website, sourceUrl: "https://testbase.example/" })], { ...SHOW, hasSetlist: false }))).toEqual(["Test Base (testbase.example)"]);
   });
 
+  it("says whether a recording circulates: it does when it has a public link", () => {
+    expect(text(buildSourcesBox([], { ...SHOW, recordings: [false] }))).toEqual(["Setlist: Uncirculated recording"]);
+    // A cited recording, of this show or another.
+    const cited = (recordingLinked: boolean) => base({ recordingId: 30, recordingPublic: true, recordingLinked, aspect: "SHOW_DATE" });
+    expect(text(buildSourcesBox([cited(true)], { ...SHOW, hasSetlist: false }))).toEqual(["Date: Circulating recording"]);
+    expect(text(buildSourcesBox([cited(false)], { ...SHOW, hasSetlist: false }))).toEqual(["Date: Uncirculated recording"]);
+  });
+
+  it("reads a private tape source of the setlist as a recording, with the person who sent it", () => {
+    const tape = (over: Partial<CreditRow> = {}) => base({ sourceId: 31, tape: true, aspect: "SHOW_SETLIST", ...over });
+    expect(text(buildSourcesBox([tape()], SHOW))).toEqual(["Setlist: Uncirculated recording"]);
+    expect(text(buildSourcesBox([tape({ contributorId: 5, contributorName: "Jane Teller" })], SHOW))).toEqual(["Setlist: Uncirculated recording, via Jane Teller"]);
+    expect(text(buildSourcesBox([tape()], { ...SHOW, recordings: [true] }))).toEqual(["Setlist: Circulating recording"]);
+  });
+
   it("a circulating recording is the setlist's source with no citation; a setlist citation names the source when it came from elsewhere", () => {
     const show = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE")];
-    expect(text(buildSourcesBox(show, { ...SHOW, circulating: ["AUD", "AUD", null] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Audience recording · Recording"]);
+    expect(text(buildSourcesBox(show, { ...SHOW, recordings: [true, false] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Circulating recording"]);
     const elsewhere = [...show, cite(2, "Test Tape List", "SHOW_SETLIST")];
-    expect(text(buildSourcesBox(elsewhere, { ...SHOW, circulating: ["AUD"] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Test Tape List"]);
+    expect(text(buildSourcesBox(elsewhere, { ...SHOW, recordings: [true] }))).toEqual(["Date/Venue: Test Poster", "Setlist: Test Tape List"]);
     // A whole-show source gave the setlist too.
-    expect(text(buildSourcesBox([cite(1, "Test Base", null)], { ...SHOW, circulating: ["AUD"] }))).toEqual(["Test Base"]);
+    expect(text(buildSourcesBox([cite(1, "Test Base", null)], { ...SHOW, recordings: [true] }))).toEqual(["Test Base"]);
   });
 
   it("credits a GDSets image by its kind and page, once a line, and no other private source", () => {
@@ -236,9 +252,9 @@ describe("buildSourcesBox", () => {
       // A private source with a public via says nothing: the via is not evidence on its own.
       expect(buildSourcesBox([base({ sourceId: 9, aspect: null, via: base1 })], SHOW)).toEqual([]);
       // The setlist line stays the recording's: the via of a show citation covers no setlist.
-      expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE", { via: base1 })], { ...SHOW, circulating: ["AUD"] }))).toEqual([
+      expect(text(buildSourcesBox([cite(1, "Test Book", "SHOW_DATE", { via: base1 }), cite(1, "Test Book", "SHOW_PLACE", { via: base1 })], { ...SHOW, recordings: [true] }))).toEqual([
         "Date/Venue: Test Book, via Test Base",
-        "Setlist: Audience recording",
+        "Setlist: Circulating recording",
       ]);
     });
 

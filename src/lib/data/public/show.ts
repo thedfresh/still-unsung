@@ -127,6 +127,8 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     { sets, structure, segments: details, details: detailById, notes, lineupRows, counted, satOut },
   );
 
+  const recordings = buildRecordings(show, linkRows);
+
   return {
     id: show.id,
     slug: show.slug,
@@ -150,11 +152,11 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     lineup: lineup.show,
     notes: notes.get(show.id) ?? [],
     sets: publicSets,
-    recordings: buildRecordings(show, linkRows),
+    recordings,
     sourcesBox: buildSourcesBox(creditRows, {
       hasTime: parts.label !== null || parts.clock !== null,
       hasSetlist: hasSetlist(publicSets),
-      circulating: show.recordings.filter((rec) => rec.inCirculation).map((rec) => rec.recordingType?.name ?? null),
+      recordings: recordings.map((rec) => rec.links.length > 0),
     }),
     citedIds,
     pageText: show.entity.pageText,
