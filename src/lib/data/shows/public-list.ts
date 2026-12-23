@@ -144,12 +144,21 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
   return out;
 }
 
-/** The public bands with a listed show: billed, or the band of a public set. The song list's "Played with" names. */
-export async function bandsWithShows(db: PrismaClient): Promise<PublicBand[]> {
-  const [index, listed, sets, bandList] = await Promise.all([showIndex(db), listedShowIds(db).then((ids) => new Set(ids)), setBandPairs(db), publicBands(db)]);
+/**
+ * The listed shows of each public band (billed, or the band of a public set) and of each of these
+ * people, by the "who" filter's own rules. The song list reads it for the names of "Played with".
+ */
+export async function showsByWho(db: PrismaClient, personIds: readonly number[]): Promise<{ bandList: PublicBand[]; bands: Map<number, Set<number>>; people: Map<number, Set<number>> }> {
+  const [index, listed, sets, bandList, entries] = await Promise.all([showIndex(db), listedShowIds(db).then((ids) => new Set(ids)), setBandPairs(db), publicBands(db), loadLineupFacts(db, [...personIds])]);
+  const known = new Map(bandList.map((band) => [band.id, band]));
   const base = index.shows.filter((show) => show.hasPage && listed.has(show.id));
-  const on = new Set([...bandsOfShows(base, sets, new Map(bandList.map((band) => [band.id, band]))).values()].flatMap((ids) => [...ids]));
-  return bandList.filter((band) => on.has(band.id));
+  const bands = new Map<number, Set<number>>();
+  for (const [showId, bandIds] of bandsOfShows(base, sets, known)) for (const bandId of bandIds) bands.set(bandId, (bands.get(bandId) ?? new Set<number>()).add(showId));
+  const facts = base.map((show) => ({ ...show, isHunterBand: known.get(show.bandId ?? -1)?.isHunterBand ?? false }));
+  const byBand = showsByBand(facts);
+  const ids = new Set(facts.map((fact) => fact.id));
+  const people = new Map(personIds.map((personId) => [personId, new Set(appearancesOf(entries.filter((entry) => entry.personId === personId), byBand, ids).map((appearance) => appearance.showId))]));
+  return { bandList, bands, people };
 }
 
 /**

@@ -88,7 +88,7 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   // The name each pick pill holds: the address's value, when it is one of the pill's names.
   const picked = new Map(picks.map((field) => [field.name, field.options.find((option) => option.value === params.get(field.name))]));
   // Any search, choice, sort or pick away from the plain list: "Reset all filters" shows.
-  const filtered = state.q !== "" || state.tab !== "" || state.sort !== defaults.sort || picked.values().some((option) => option !== undefined);
+  const filtered = state.q !== "" || state.tab !== "" || state.sort !== defaults.sort || [...picked.values()].some((option) => option !== undefined);
 
   /** Back to the plain list: a pick needs a reload, the rest only the state. */
   function reset() {

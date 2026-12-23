@@ -7,7 +7,7 @@ import { personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { listTitles, showLabelOf, writerKind } from "@/lib/data/labels";
 import { allHeardSummaries, allWorkSummaries } from "@/lib/data/counting";
 import { singersByWork } from "@/lib/data/membership";
-import { bandsWithShows, filterShows } from "@/lib/data/shows/public-list";
+import { filterShows, showsByWho } from "@/lib/data/shows/public-list";
 import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
 import { sortByName } from "@/lib/order/names";
 import { loadShowLabels } from "./work-plays";
@@ -33,7 +33,7 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * `otherNames` and `wrote` (HSA-443). The list is a few hundred works, in title order, with no pages.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
-  const [works, stats, heardStats, singers, people, bands] = await Promise.all([
+  const [works, stats, heardStats, singers, people] = await Promise.all([
     db.work.findMany({
       // Every public work, of any kind: a title is shared with any other public work.
       where: visibleWhere("work"),
@@ -55,20 +55,21 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     allHeardSummaries(db),
     singersByWork(db),
     pagePeople(db),
-    bandsWithShows(db),
   ]);
-  const picks = songListNames(singers, people, bands);
-  const sang = picks.sang.find((name) => name.value === query.sang);
-  const withPick = picks.with.find((name) => name.value === query.with);
-  const withShows = withPick
-    ? new Set((await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, bands: null, who: { bandIds: withPick.bandId ? [withPick.bandId] : [], personIds: withPick.personId ? [withPick.personId] : [] } })).shows.map((show) => show.id))
-    : null;
   const withCredits = works.map((work) => ({
     ...work,
     kind: work.workKind.name,
     credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, name: credit.person.name, lastName: credit.person.lastName, isHunter: isHunterKey(credit.person.key) })),
   }));
   const titles = listTitles(withCredits);
+  // The shows of the listed songs: a name of "Played with" must have one of them.
+  const songShows = new Set(withCredits.flatMap((work) => (work.workKind.tickedByDefault ? [...((stats.get(work.id) ?? heardStats.get(work.id))?.showIds ?? [])] : [])));
+  const picks = songListNames(singers, people, await showsByWho(db, people.filter((person) => person.played).map((person) => person.id)), songShows);
+  const sang = picks.sang.find((name) => name.value === query.sang);
+  const withPick = picks.with.find((name) => name.value === query.with);
+  const withShows = withPick
+    ? new Set((await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, bands: null, who: { bandIds: withPick.bandId ? [withPick.bandId] : [], personIds: withPick.personId ? [withPick.personId] : [] } })).shows.map((show) => show.id))
+    : null;
   // A song with a counted play reads its plays; one with none reads where it was only heard (HSA-581).
   const spanOf = (workId: number) => stats.get(workId) ?? heardStats.get(workId);
   const matching = withCredits.filter((work) => {
@@ -123,18 +124,21 @@ async function pagePeople(db: PrismaClient): Promise<PagePerson[]> {
 
 /**
  * The names the song list's two pills pick from. "Sung by": each person with a page who sang a
- * song, by the filter's own rule (`singersByWork`), so every name finds a song. "Played with": the
- * bands with a listed show, then the people of a lineup; Hunter is left out, since every show is
- * his. Only public records with a slug: the list is sent with the page.
+ * song, by the filter's own rule (`singersByWork`). "Played with": the bands, then the people of a
+ * lineup, with a show where a listed song was played or heard (`showsByWho`); Hunter is left out,
+ * since every show is his. So every name finds a song. Only public records with a slug: the list
+ * is sent with the page.
  */
-function songListNames(singers: Map<number, Set<number>>, people: readonly PagePerson[], bands: readonly { id: number; slug: string | null; name: string; displayName: string | null }[]) {
+function songListNames(singers: Map<number, Set<number>>, people: readonly PagePerson[], who: Awaited<ReturnType<typeof showsByWho>>, songShows: ReadonlySet<number>) {
+  const onSongShow = (shows: ReadonlySet<number> | undefined) => [...(shows ?? [])].some((id) => songShows.has(id));
+  const bands = who.bandList.filter((band) => onSongShow(who.bands.get(band.id)));
   const sangIds = new Set([...singers.values()].flatMap((ids) => [...ids]));
   const named = sortByName(people.filter((person) => person.slug !== null), (person) => person.name);
   return {
     sang: named.filter((person) => sangIds.has(person.id)).map((person) => ({ value: person.slug ?? "", label: person.name, personId: person.id })),
     with: [
       ...bands.filter((band) => band.slug !== null).map((band) => ({ value: `band:${band.slug}`, label: band.displayName ?? band.name, group: "Bands", bandId: band.id, personId: 0 })),
-      ...named.filter((person) => person.played && person.key !== HUNTER_KEY).map((person) => ({ value: `person:${person.slug}`, label: person.name, group: "People", bandId: 0, personId: person.id })),
+      ...named.filter((person) => person.key !== HUNTER_KEY && onSongShow(who.people.get(person.id))).map((person) => ({ value: `person:${person.slug}`, label: person.name, group: "People", bandId: 0, personId: person.id })),
     ],
   };
 }
