@@ -145,6 +145,17 @@ describe("the tapes-wanted reader (HSA-626)", () => {
     expect(dated.map((one) => tapesSetlistWords(one.hasSetlist, one.songs))).toEqual(["No songs"]);
   });
 
+  it("keeps a show whose whole setlist is from memory out of the setlist list; one song known another way puts it back", async () => {
+    const kind = await songWorkKind();
+    const show = await addShow({ slug: "1995-09-02", year: 1995, month: 9, day: 2 });
+    const { segmentIds } = await addSetlist(show, await testSetType("tapes-memory"), [{ workId: await work("Alpha Song", kind) }, { workId: await work("Beta Song", kind) }]);
+    await db.segment.updateMany({ where: { id: { in: segmentIds } }, data: { playedCertainty: "PROBABLE" } });
+    expect(await listTapesWanted("setlist", db)).toEqual([]);
+    expect((await listTapesWanted("dated", db)).map((one) => one.songs)).toEqual([2]);
+    await db.segment.update({ where: { id: segmentIds[0] }, data: { playedCertainty: "CONFIRMED" } });
+    expect(slugsOf(await listTapesWanted("setlist", db))).toEqual(["1995-09-02"]);
+  });
+
   it("leaves out a NEVER show with a setlist, lists an ALWAYS show with a recording, and never shows a private show or the private reason", async () => {
     await seedCases();
     for (const list of ["setlist", "dated"] as const) {

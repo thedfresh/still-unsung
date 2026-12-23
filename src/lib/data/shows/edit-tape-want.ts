@@ -15,8 +15,9 @@ export async function readTapeWant(db: PrismaClient, showId: number, year: numbe
     showsWithRecording(db, [showId]),
     tapeSongCounts(db, [showId]),
   ]);
+  const own = songs.get(showId);
   return {
     tapeWant: row,
-    tapeWantFacts: { hasSongs: (songs.get(showId) ?? 0) > 0, hasRecording: recorded.has(showId), hasYear: year !== null },
+    tapeWantFacts: { hasSongs: (own?.songs ?? 0) > 0, allFromMemory: own?.allFromMemory ?? false, hasRecording: recorded.has(showId), hasYear: year !== null },
   };
 }

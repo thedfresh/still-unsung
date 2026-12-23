@@ -7,6 +7,7 @@ import { publicBands } from "@/lib/data/shows/public-list-find";
 import { groupOfShow, showsWithRecording, showsWithSetlist } from "@/lib/data/shows/public-list";
 import { visibleWhere } from "@/lib/data/visibility";
 import { getPrisma } from "@/lib/db";
+import { isFromMemory } from "@/lib/shows/setlist-line";
 import { isTapeWanted, type TapesList } from "@/lib/shows/tapes-wanted";
 import { getShowLines } from "./cards";
 import { showRowOf } from "./show-list";
@@ -36,6 +37,13 @@ async function publicWorkIds(db: PrismaClient): Promise<Set<number>> {
   return new Set((await db.work.findMany({ where: visibleWhere("work"), select: { id: true } })).map((work) => work.id));
 }
 
+/** What the tapes page reads of a show's setlist. */
+export interface TapeSongs {
+  songs: number;
+  /** Every song is known only from someone's memory (`isFromMemory`, item 202). False with no song. */
+  allFromMemory: boolean;
+}
+
 /**
  * The songs of each show's public setlist, whatever the show type (HSA-627 review): a studio
  * session or a radio show lists its songs too, though they count in no stat. Not the counted-play
@@ -43,17 +51,22 @@ async function publicWorkIds(db: PrismaClient): Promise<Set<number>> {
  * marks, with their marks (`cardMarkedSegments`); `countSongs` numbers those marked "played".
  * Three queries, whatever the number of shows.
  */
-export async function tapeSongCounts(db: PrismaClient, showIds: number[]): Promise<Map<number, number>> {
+export async function tapeSongCounts(db: PrismaClient, showIds: number[]): Promise<Map<number, TapeSongs>> {
   const [segments, publicWorks] = await Promise.all([cardMarkedSegments(db, showIds), publicWorkIds(db)]);
   const rowsOf = new Map<number, SongRow[]>();
+  const sure = new Set<number>();
   for (const segment of segments) {
     const workId = segment.workId !== null && publicWorks.has(segment.workId) ? segment.workId : null;
     const row: SongRow = { id: segment.id, workId, workTitle: null, counting: segment.mark };
+    if (segment.mark === "played" && !isFromMemory(segment)) sure.add(segment.showId);
     const rows = rowsOf.get(segment.showId);
     if (rows) rows.push(row);
     else rowsOf.set(segment.showId, [row]);
   }
-  return new Map([...rowsOf].map(([showId, rows]) => [showId, countSongs([{ segments: rows }]).songs]));
+  return new Map([...rowsOf].map(([showId, rows]) => {
+    const { songs } = countSongs([{ segments: rows }]);
+    return [showId, { songs, allFromMemory: songs > 0 && !sure.has(showId) }];
+  }));
 }
 
 /** The tapes page's list (HSA-627): its rows, and the number of shows on each of the two lists. */
@@ -87,7 +100,8 @@ export async function readTapesWanted(list: TapesList, db: PrismaClient = getPri
     candidates.filter((show) =>
       isTapeWanted(one, {
         choice: choiceOf(show.id),
-        hasSongs: (songs.get(show.id) ?? 0) > 0,
+        hasSongs: (songs.get(show.id)?.songs ?? 0) > 0,
+        allFromMemory: songs.get(show.id)?.allFromMemory ?? false,
         hasRecording: recorded.has(show.id),
         hasYear: show.dateYear !== null,
       }),
@@ -103,7 +117,7 @@ export async function readTapesWanted(list: TapesList, db: PrismaClient = getPri
     year: byId.get(line.id)!.dateYear,
     group: groupOfShow(byId.get(line.id)!, bands),
     hasSetlist: withSetlist.has(line.id),
-    songs: songs.get(line.id) ?? 0,
+    songs: songs.get(line.id)?.songs ?? 0,
     note: wants.get(line.id)?.note ?? null,
   }));
   return { rows, counts: { setlist: lists.setlist.length, dated: lists.dated.length } };

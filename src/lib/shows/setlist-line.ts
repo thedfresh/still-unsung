@@ -282,7 +282,7 @@ function markedTitle(first: PublicSegment, segments: readonly PublicSegment[], c
 }
 
 /** We know that the song was played only from someone's account (item 202). */
-function isFromMemory(segment: PublicSegment): boolean {
+export function isFromMemory(segment: Pick<PublicSegment, "playedCertainty">): boolean {
   return segment.playedCertainty === "PROBABLE";
 }
 
