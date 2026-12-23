@@ -46,7 +46,8 @@ async function update(type: keyof typeof READ, id: number, fields: Record<string
 
 async function makeBand(name: string, slug: string): Promise<number> {
   const { id } = await db.entity.create({ data: { kind: "BAND" } });
-  await db.band.create({ data: { id, name, slug } });
+  // One of Hunter's bands, so it has a page (`bandPageWhere`).
+  await db.band.create({ data: { id, name, slug, isHunterBand: true } });
   return id;
 }
 

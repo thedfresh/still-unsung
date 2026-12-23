@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { bandListedShows, bandSetOnlyListedShowIds, type ListedShowRow } from "@/lib/data/counting";
 import { startDateOrderBy } from "@/lib/data/order";
-import { ENTITY_FLAG, PAGE_TEXT, allOf, personPageWhere, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, allOf, bandPageWhere, personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -28,15 +28,23 @@ export function loadBandSetOnlyShowIds(db: PrismaClient, bandId: number): Promis
 /** The band's name and flags. Public fields only. */
 const BAND_LINE = { id: true, slug: true, name: true, isHunterBand: true, ...ENTITY_FLAG } as const;
 
-/** The band page's own row, by slug. Null when no public band has the slug. */
+/** The band page's own row, by slug. Null when no band with a page (`bandPageWhere`) has the slug. */
 export function loadPublicBandRow(db: PrismaClient, slug: string) {
-  return db.band.findFirst({ ...JOIN, where: { slug, ...visibleWhere("band") }, select: { ...BAND_LINE, ...PAGE_TEXT, updatedAt: true } });
+  return db.band.findFirst({ ...JOIN, where: allOf(bandPageWhere(), { slug }), select: { ...BAND_LINE, ...PAGE_TEXT, updatedAt: true } });
+}
+
+/** Bands as lines. The slug is null for a band with no page (`bandPageWhere`), so no link leads to a missing page. */
+async function loadBandLines(db: PrismaClient, where: { id?: { in: number[] } }) {
+  const [bands, paged] = await Promise.all([
+    db.band.findMany({ ...JOIN, where, orderBy: { id: "asc" }, select: BAND_LINE }),
+    db.band.findMany({ where: allOf(bandPageWhere(), where), select: { id: true } }),
+  ]);
+  const withPage = new Set(paged.map((row) => row.id));
+  return bands.map((band) => ({ ...band, slug: withPage.has(band.id) ? band.slug : null }));
 }
 
 /** Every band, for the list: the builder drops the private ones. */
-export function loadAllBands(db: PrismaClient) {
-  return db.band.findMany({ ...JOIN, orderBy: { id: "asc" }, select: BAND_LINE });
-}
+export const loadAllBands = (db: PrismaClient) => loadBandLines(db, {});
 
 /** The public people of the IDs given, for the acts of the band list. The slug is null for a person with no page (`personPageWhere`). */
 export async function loadPublicPeopleByIds(db: PrismaClient, ids: number[]) {
@@ -49,9 +57,7 @@ export async function loadPublicPeopleByIds(db: PrismaClient, ids: number[]) {
 }
 
 /** Bands by ID, public or not: the builder drops the private ones. */
-export function loadBandsByIds(db: PrismaClient, ids: number[]) {
-  return db.band.findMany({ ...JOIN, where: { id: { in: ids } }, select: BAND_LINE });
-}
+export const loadBandsByIds = (db: PrismaClient, ids: number[]) => loadBandLines(db, { id: { in: ids } });
 
 /** The public members of a band: public entries of public people, with dates, instruments and the sings flag. */
 export function loadBandMembers(db: PrismaClient, bandId: number) {
@@ -88,14 +94,14 @@ export function loadBandShowLabels(db: PrismaClient, ids: number[]) {
   });
 }
 
-/** True when a public band has this slug: one small query, for the proxy's 404. */
+/** True when a band with a page (`bandPageWhere`) has this slug: one small query, for the proxy's 404. */
 export async function publicBandExists(slug: string, db: PrismaClient): Promise<boolean> {
-  return (await db.band.count({ where: { slug, ...visibleWhere("band") } })) > 0;
+  return (await db.band.count({ where: allOf(bandPageWhere(), { slug }) })) > 0;
 }
 
-/** The address and last change of every public band with a slug, for the sitemap. */
+/** The address and last change of every band with a page (`bandPageWhere`), for the sitemap. */
 export function loadPublicBandAddresses(db: PrismaClient) {
-  return db.band.findMany({ where: { ...visibleWhere("band"), slug: { not: null } }, orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
+  return db.band.findMany({ where: bandPageWhere(), orderBy: { id: "asc" }, select: { slug: true, updatedAt: true } });
 }
 
 export type BandLineRow = Awaited<ReturnType<typeof loadAllBands>>[number];

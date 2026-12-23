@@ -88,8 +88,9 @@ export function appearancesOf(entries: LineupFact[], byBand: Map<number, ShowFac
       if (entry.showId !== null) absentFrom.add(entry.targetShowId);
       continue;
     }
+    // Only a role in the band makes a member: a guest's second entry at the same show keeps the guest.
     const before = found.get(entry.targetShowId);
-    const role = entry.memberOverride === "MEMBER" ? "member" : entry.memberOverride === "GUEST" ? "guest" : before ? "member" : "guest";
+    const role = entry.memberOverride === "MEMBER" ? "member" : entry.memberOverride === "GUEST" ? "guest" : (before?.role ?? "guest");
     found.set(entry.targetShowId, {
       showId: entry.targetShowId,
       role,

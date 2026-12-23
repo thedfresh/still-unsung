@@ -104,6 +104,9 @@ beforeEach(async () => {
 describe("bill lines", () => {
   it("counts the shows that shared a bill with Hunter's act, and those where he opened for the act", async () => {
     // Three counted shows share a bill; the spurious one does not count. Hunter opened at one.
+    // A band that only shared a bill has no page of its own; here page text gives it one.
+    expect(await getPublicBandPage(fixture.slugs.actA, db)).toBeNull();
+    await query(`UPDATE entities SET "pageText" = 'Invented.' WHERE id = (SELECT id FROM bands WHERE slug = $1)`, [fixture.slugs.actA]);
     const page = await getPublicBandPage(fixture.slugs.actA, db);
     expect(page?.bill).toMatchObject({ shared: 3, openedFor: 1 });
     expect(page?.bill.shows.filter((row) => row.openedFor)).toHaveLength(1);
@@ -132,15 +135,13 @@ describe("lists show only records with shows or credits", () => {
     const names = (rows: { slug: string | null }[]) => rows.map((row) => row.slug);
     expect(names([...list.main, ...list.other])).toEqual([fixture.slugs.hunterBand]);
     expect(names(list.sitIn)).toEqual([]);
-    // The solo act never played with Hunter: a name with no page, so no address.
+    // Neither act played with Hunter: a name with no page, so no address.
     expect(list.acts.map((act) => [act.kind, act.name, act.slug, act.shared])).toEqual([
-      ["Band", `Act Alpha ${tag}`, fixture.slugs.actA, 3],
+      ["Band", `Act Alpha ${tag}`, null, 3],
       ["Person", `Solo Act ${tag}`, null, 1],
     ]);
     await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM people WHERE slug = $1)`, [fixture.people.solo]);
-    expect(names((await listPublicBands(db)).acts)).toEqual([fixture.slugs.actA]);
-    expect(names(list.acts)).not.toContain(fixture.slugs.lonely);
-    expect(names(list.acts)).not.toContain(fixture.slugs.idle);
+    expect((await listPublicBands(db)).acts.map((act) => act.name)).toEqual([`Act Alpha ${tag}`]);
   });
 
   it("lists a place only when shows were counted at it or inside it, at every level of the tree", async () => {

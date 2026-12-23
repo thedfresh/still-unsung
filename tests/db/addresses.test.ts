@@ -20,7 +20,8 @@ const asAdmin = async (roles: readonly Role[]) => {
 
 async function makeBand(slug: string, isPublic = true): Promise<number> {
   const { id } = await db.entity.create({ data: { kind: "BAND", isPublic } });
-  await db.band.create({ data: { id, name: `Invented Band ${slug}`, slug } });
+  // One of Hunter's bands, so it has a page (`bandPageWhere`).
+  await db.band.create({ data: { id, name: `Invented Band ${slug}`, slug, isHunterBand: true } });
   return id;
 }
 

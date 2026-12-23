@@ -44,6 +44,13 @@ describe("appearancesOf", () => {
     expect(member.find((a) => a.showId === 10)).toMatchObject({ role: "member", bandId: 5, instruments: ["organ"] });
   });
 
+  it("keeps a guest with several entries at one show a guest, and a member a member", () => {
+    const songs = [entry({ id: 2, targetShowId: 10, segmentId: 1, instruments: ["guitar"] }), entry({ id: 3, targetShowId: 10, segmentId: 2, sings: true })];
+    expect(appearancesOf(songs, byBand, counted)).toMatchObject([{ showId: 10, role: "guest", bandId: null, instruments: ["guitar"], sings: true }]);
+    const member = appearancesOf([entry({ bandId: 5 }), ...songs], byBand, counted);
+    expect(member.find((a) => a.showId === 10)).toMatchObject({ role: "member", bandId: 5 });
+  });
+
   it("lets the hand override decide", () => {
     const rows = appearancesOf([entry({ targetShowId: 12, memberOverride: "MEMBER" })], byBand, counted);
     expect(rows).toMatchObject([{ showId: 12, role: "member" }]);

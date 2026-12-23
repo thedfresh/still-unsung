@@ -1,3 +1,4 @@
+import { allOf, bandPageWhere } from "@/lib/data/visibility";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { readPanel } from "@/lib/data/records/panel";
@@ -54,7 +55,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
   const band = await readBand(db, id);
   if (!band) return null;
   const memberIds = band.members.map((m) => m.id);
-  const [panel, instruments, citations, defaults, hunter, shows, counts, groups] = await Promise.all([
+  const [panel, instruments, citations, defaults, hunter, shows, counts, groups, hasPage] = await Promise.all([
     readPanel(db, id, "band"),
     instrumentChoices(db),
     // A member is its own record: its citations hang from its own entity.
@@ -67,6 +68,8 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     showsByBand(db, "every"),
     // The list card's groups: the band's shows on the bands list's rule, then where else it appears (HSA-536).
     bandRoleGroups(db, id),
+    // The admin links the public page only when it exists: a band that only shared a bill has none.
+    db.band.count({ where: allOf(bandPageWhere(), { id }) }).then((n) => n > 0),
   ]);
   const roleGroups = groups ?? [];
   const cites = new Map<number, MemberCitations>();
@@ -84,7 +87,7 @@ export async function getBandEditData(id: number, db: PrismaClient = getPrisma()
     id: band.id,
     rev: band.rev,
     name: band.name,
-    publicHref: panelFieldsOf(band.entity).publicMark ? publicHref("Band", band.slug) : null,
+    publicHref: hasPage ? publicHref("Band", band.slug) : null,
     // The band's own colour: the filled header of its list card (HSA-527).
     theme: bandThemeClass(band),
     draft: {

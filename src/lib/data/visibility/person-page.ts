@@ -24,7 +24,7 @@ import { allOf, visibleWhere } from "./where";
  */
 
 /** The one test of a text: the save keeps an empty text as null, but an empty string counts as none too (`hasPageText`). */
-const HAS_PAGE_TEXT = { AND: [{ pageText: { not: null } }, { pageText: { not: "" } }] };
+export const HAS_PAGE_TEXT = { AND: [{ pageText: { not: null } }, { pageText: { not: "" } }] };
 
 /** The people with a page, as a Prisma `where` on `Person`. Join it with other filters through `allOf`. */
 export function personPageWhere(): Prisma.PersonWhereInput {
@@ -45,9 +45,14 @@ export function personPageSql(idColumn: string): Prisma.Sql {
 }
 
 /** A column reference, checked as `visibleSql` checks it: an alias, a dot and a column. */
-function columnRef(text: string): Prisma.Sql {
+export function columnRef(text: string): Prisma.Sql {
   if (!/^[a-z_][a-z0-9_]*\.(?:[a-z_][a-z0-9_]*|"[A-Za-z_][A-Za-z0-9_]*")$/.test(text)) throw new Error(`Not a column reference: ${text}`);
   return Prisma.raw(text);
+}
+
+/** The SQL form of `HAS_PAGE_TEXT`, on the record row `alias`. */
+export function hasPageTextSql(alias: string): Prisma.Sql {
+  return Prisma.sql`EXISTS (SELECT 1 FROM entities pp_e WHERE pp_e.id = ${Prisma.raw(alias)}.id AND pp_e."pageText" IS NOT NULL AND pp_e."pageText" <> '')`;
 }
 
 /** The test on the `people` row `alias`. */
@@ -59,7 +64,7 @@ function pageTestSql(alias: string): Prisma.Sql {
     Prisma.sql`EXISTS (SELECT 1 FROM lineup_entries pp_le WHERE pp_le."personId" = ${p}.id AND ${visibleSql("lineupEntry", "pp_le.id")})`,
     Prisma.sql`EXISTS (SELECT 1 FROM vocal_entries pp_ve WHERE pp_ve."personId" = ${p}.id AND ${visibleSql("vocalEntry", "pp_ve.id")})`,
     Prisma.sql`EXISTS (SELECT 1 FROM work_singers pp_ws WHERE pp_ws."personId" = ${p}.id AND ${visibleSql("workSinger", "pp_ws.id")} AND ${visibleSql("work", 'pp_ws."workId"')})`,
-    Prisma.sql`EXISTS (SELECT 1 FROM entities pp_e WHERE pp_e.id = ${p}.id AND pp_e."pageText" IS NOT NULL AND pp_e."pageText" <> '')`,
+    hasPageTextSql(alias),
   ];
   return Prisma.sql`(${visibleSql("person", id)} AND ${p}.slug IS NOT NULL AND (${Prisma.join(links, " OR ")}))`;
 }

@@ -93,7 +93,7 @@ const KINDS: Kind[] = [
     build: richBand,
     keeper: async () => {
       const id = await entity("BAND");
-      await db.band.create({ data: { id, name: "Invented Keeper Band", slug: "invented-keeper-band" } });
+      await db.band.create({ data: { id, name: "Invented Keeper Band", slug: "invented-keeper-band", isHunterBand: true } });
       return id;
     },
     name: 'band "Invented Band"',
