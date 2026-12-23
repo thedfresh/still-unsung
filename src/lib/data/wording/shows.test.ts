@@ -32,8 +32,8 @@ describe("the page's notes on a show", () => {
     expect(showTypeNote("Radio session")).toBe("Radio session");
     expect(hunterPartNote("CONFIRMED")).toBeNull();
     expect(hunterPartNote("PROBABLE")).toBeNull();
-    expect(hunterPartNote("POSSIBLE")).toBe("Hunter's part: possible");
-    expect(hunterPartNote("UNKNOWN")).toBe("Hunter's part: not known");
+    expect(hunterPartNote("POSSIBLE")).toBe("It is not certain that Hunter performed at this show");
+    expect(hunterPartNote("UNKNOWN")).toBe("It is not known whether Hunter performed at this show");
     expect(incompleteNote(null)).toBeNull();
     expect(incompleteNote("Inferred from the tape")).toBe("Setlist incomplete: inferred from the tape");
   });

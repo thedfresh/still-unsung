@@ -39,7 +39,7 @@ describe("ShowHeader identity", () => {
     expect(draw().querySelector("[data-show-time]")).toBeNull();
     // The name as billed: no year and no kind (user, 2026-12-22).
     expect(page.querySelector("[data-show-event]")?.textContent).toBe("Test Fest");
-    for (const gone of ["Invented Billing", "Invented Act", "Hunter's part", "Invented page text", "At a glance"]) expect(page.textContent).not.toContain(gone);
+    for (const gone of ["Invented Billing", "Invented Act", "Hunter performed", "Invented page text", "At a glance"]) expect(page.textContent).not.toContain(gone);
   });
 
   it("marks a doubtful date and place with the '?' mark, and a firm one with nothing", () => {
