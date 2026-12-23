@@ -108,7 +108,7 @@ describe("resolve: the old site's other addresses", () => {
   });
 
   it("sends each bare old index to its list with one 301, /beta home with a 301, and /design gone", async () => {
-    const lists = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/people" };
+    const lists = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/bands", "/people": "/bands" };
     for (const [path, to] of Object.entries(lists)) expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 301, to });
     expect(await resolve("/beta", db)).toEqual({ type: "redirect", status: 301, to: "/" });
     expect(await resolve("/design", db)).toEqual({ type: "gone" });

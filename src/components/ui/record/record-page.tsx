@@ -126,10 +126,10 @@ export async function RecordPage({
  * its long list points to the first.
  */
 export async function recordMetadata(kind: RecordKind, record: { name: string; slug: string; summary: string } | null): Promise<Metadata> {
-  const { list, noun } = RECORD_KINDS[kind];
+  const { noun, titleWord } = RECORD_KINDS[kind];
   const path = record && publicHref(kind, record.slug);
   if (!record || !path) return { title: `${noun} not found` };
-  return pageMetadata({ title: `${record.name} – ${list.name.toLowerCase()} – ${SITE_NAME}`, description: record.summary, path });
+  return pageMetadata({ title: `${record.name} – ${titleWord} – ${SITE_NAME}`, description: record.summary, path });
 }
 
 /** Two sections side by side on wide screens: the facts and a short list next to them. */

@@ -3,11 +3,11 @@ import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { headFacts, pageDocument } from "../support/page-html";
-import { addOldAndGoneAddresses, expectListAndRecordHead, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
+import { addOldAndGoneAddresses, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 import { resetDatabase } from "../support/reset-database";
 
-// The plain public server's people list, person page, band list and band page (HSA-611) against
+// The plain public server's person page, band list and band page (HSA-611) against
 // Next.js's, on invented bands and people: band A with members, band B, and Jane, a member of
 // both. The same HTML inside <main>, the same head, every row and link with no script, only the
 // needed islands, and the requests it leaves to Next.js. Next.js is the production build
@@ -46,10 +46,8 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
-/** The pages compared: the people list and a filter, two people and a sort, the band list, and both bands. */
+/** The pages compared: two people and a sort, the band list, and both bands. */
 const PATHS = () => [
-  "/people",
-  `/people?q=${fixture.tag}&who=all&sort=shows`,
   personPath(fixture.slugs.jane),
   `${personPath(fixture.slugs.jane)}?sort=venue&dir=desc`,
   personPath(fixture.slugs.gus),
@@ -65,7 +63,7 @@ describe("the plain server draws the people and band lists and pages as Next.js 
 
   it("the same title, description, canonical, robots, og: lines and JSON-LD", async () => {
     await expectSameHead(servers, PATHS());
-    await expectListAndRecordHead(servers, { list: "/people", search: "/people?q=jane", recordPath: personPath(fixture.slugs.jane) });
+    expect(headFacts(await plainPage(personPath(fixture.slugs.jane))).lines).toContain(`canonical=${servers.next.origin}${personPath(fixture.slugs.jane)}`);
     const band = headFacts(await plainPage(bandPath(fixture.slugs.bandA)));
     expect(band.lines).toContain(`canonical=${servers.next.origin}${bandPath(fixture.slugs.bandA)}`);
     expect(band.jsonLd.length).toBeGreaterThan(0);
@@ -73,31 +71,6 @@ describe("the plain server draws the people and band lists and pages as Next.js 
 });
 
 describe("the plain people and band pages need no JavaScript", () => {
-  it("the people list holds every musician as a row with their bands, and its form is a plain GET form", async () => {
-    const page = await plainPage("/people");
-    const main = page.querySelector("main")!;
-    const links = hrefsIn(main);
-    for (const slug of [fixture.slugs.jane, fixture.slugs.gus]) expect(links, slug).toContain(personPath(slug));
-    // Jane's row names both her bands.
-    for (const slug of [fixture.slugs.bandA, fixture.slugs.bandB]) expect(links, slug).toContain(bandPath(slug));
-    // Tim plays nothing, so he is not a musician; a private person has no row.
-    expect(links).not.toContain(personPath(fixture.slugs.tim));
-    expect(links).not.toContain(personPath(fixture.slugs.hiddenPerson));
-    const form = main.querySelector('form[action="/people"]')!;
-    expect(form.getAttribute("method")).toBe("get");
-    expect(form.querySelector("noscript")?.innerHTML).toContain('type="submit"');
-    for (const secret of fixture.secret) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
-  }, 60_000);
-
-  it("the people list reads its filter from the address", async () => {
-    const main = (await plainPage(`/people?q=${encodeURIComponent(fixture.names.gus)}&who=all`)).querySelector("main")!;
-    const people = hrefsIn(main).filter((href) => href.startsWith("/people/"));
-    expect(people).toContain(personPath(fixture.slugs.gus));
-    expect(people).not.toContain(personPath(fixture.slugs.jane));
-    expect((main.querySelector('input[name="q"]') as HTMLInputElement | null)?.value).toBe(fixture.names.gus);
-    expect((main.querySelector('select[name="who"]') as HTMLSelectElement | null)?.value).toBe("all");
-  }, 60_000);
-
   it("a person page holds every show and band as links, and the table sorts by its no-script form", async () => {
     const page = await plainPage(personPath(fixture.slugs.jane));
     const main = page.querySelector("main")!;
@@ -141,12 +114,6 @@ describe("the plain people and band pages need no JavaScript", () => {
 });
 
 describe("the plain people and band pages load only the needed islands", () => {
-  it("the people list: the header's search box and the list's form", async () => {
-    const page = await plainPage("/people");
-    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "person-list-form", PLAIN_ISLANDS["person-list-form"]]);
-    expect(JSON.parse(page.querySelector('script[data-island-props="person-list-form"]')?.textContent ?? "")).toEqual({ query: { q: "", sort: "name", who: "musicians", page: 1 } });
-  }, 60_000);
-
   it("a person page: the search box, the curator's Edit link and the shows table", async () => {
     const page = await plainPage(personPath(fixture.slugs.jane));
     expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "person-show-table", PLAIN_ISLANDS["person-show-table"]]);
@@ -168,13 +135,13 @@ describe("the plain people and band pages load only the needed islands", () => {
 
 describe("the plain people and band pages leave these requests to Next.js", () => {
   it("draws the lists for every key they read, and the person page with a sort", async () => {
-    for (const path of ["/people", "/people?q=x&who=all&sort=shows&page=1", personPath(fixture.slugs.jane), `${personPath(fixture.slugs.jane)}?sort=role&dir=desc`, "/bands", bandPath(fixture.slugs.bandA)]) {
+    for (const path of [personPath(fixture.slugs.jane), `${personPath(fixture.slugs.jane)}?sort=role&dir=desc`, "/bands", bandPath(fixture.slugs.bandA)]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);
 
   it("forwards a key the page does not read", async () => {
-    for (const path of ["/people?utm_source=x", `${personPath(fixture.slugs.jane)}?q=x`, "/bands?sort=name", `${bandPath(fixture.slugs.bandA)}?sort=date`]) {
+    for (const path of [`${personPath(fixture.slugs.jane)}?q=x`, "/bands?sort=name", `${bandPath(fixture.slugs.bandA)}?sort=date`]) {
       expect(await servers.answeredByPlain(path), path).toBe(false);
     }
   }, 60_000);
@@ -189,6 +156,8 @@ describe("the plain people and band pages leave these requests to Next.js", () =
       [`/people/no-such-person-${fixture.tag}`, 404],
     ];
     await expectNextAnswers(servers, cases, personPath(fixture.slugs.jane));
+    // The people list is gone: its address forwards to the bands.
+    await expectNextAnswers(servers, [["/people", 301]], "/bands");
   }, 60_000);
 
   it("forwards an old, a deleted, a private and an unknown band, and Next.js answers 301, 410 and 404", async () => {
@@ -202,6 +171,6 @@ describe("the plain people and band pages leave these requests to Next.js", () =
   }, 60_000);
 
   it("forwards a request from Next.js's client router unchanged; a signed-in request it draws itself", async () => {
-    await expectRouterRequestsForwarded(servers, ["/people", personPath(fixture.slugs.jane), "/bands", bandPath(fixture.slugs.bandA)]);
+    await expectRouterRequestsForwarded(servers, [personPath(fixture.slugs.jane), "/bands", bandPath(fixture.slugs.bandA)]);
   }, 60_000);
 });

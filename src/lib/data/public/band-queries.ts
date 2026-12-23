@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { bandListedShows, bandSetOnlyListedShowIds, type ListedShowRow } from "@/lib/data/counting";
 import { startDateOrderBy } from "@/lib/data/order";
-import { ENTITY_FLAG, PAGE_TEXT, visibleWhere } from "@/lib/data/visibility";
+import { ENTITY_FLAG, PAGE_TEXT, allOf, personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { sortByName } from "@/lib/order/names";
 import { DATE_PARTS, INSTRUMENT_NAMES, JOIN, publicRead, SHOW_LINE } from "./selects";
 
@@ -38,9 +38,14 @@ export function loadAllBands(db: PrismaClient) {
   return db.band.findMany({ ...JOIN, orderBy: { id: "asc" }, select: BAND_LINE });
 }
 
-/** The public people of the IDs given, for the acts of the band list. */
-export function loadPublicPeopleByIds(db: PrismaClient, ids: number[]) {
-  return db.person.findMany({ ...publicRead("person", ids), select: { id: true, slug: true, name: true } });
+/** The public people of the IDs given, for the acts of the band list. The slug is null for a person with no page (`personPageWhere`). */
+export async function loadPublicPeopleByIds(db: PrismaClient, ids: number[]) {
+  const [people, paged] = await Promise.all([
+    db.person.findMany({ ...publicRead("person", ids), select: { id: true, name: true } }),
+    db.person.findMany({ where: allOf(personPageWhere(), { id: { in: ids } }), select: { id: true, slug: true } }),
+  ]);
+  const slugs = new Map(paged.map((row) => [row.id, row.slug]));
+  return people.map((row) => ({ ...row, slug: slugs.get(row.id) ?? null }));
 }
 
 /** Bands by ID, public or not: the builder drops the private ones. */

@@ -3,17 +3,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { listPublicBands } from "@/lib/data/public/band";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
-import { listPublicPeople } from "@/lib/data/public/person-list";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getPublicPlacePage } from "@/lib/data/public/place";
-import { personListParamsSchema } from "@/lib/validation/people-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery } from "@/lib/lists/query";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
-import { addSetlist, addShow, entity, listValue } from "../support/show-builder";
+import { addShow, entity, listValue } from "../support/show-builder";
 
 const db = getPrisma();
 
@@ -115,7 +113,9 @@ describe("bill lines", () => {
     expect([page?.billAct, hunter?.billAct]).toEqual([true, false]);
   });
 
-  it("gives a person who was an act on a bill the same lines", async () => {
+  it("gives a person who was an act on a bill the same lines, on the page of one who also played with Hunter", async () => {
+    expect(await getPublicPersonPage(fixture.people.solo, db)).toBeNull();
+    await lineup((await db.person.findFirstOrThrow({ where: { slug: fixture.people.solo } })).id, (await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.hunterBand } })).id);
     const page = await getPublicPersonPage(fixture.people.solo, db);
     expect(page?.bill).toMatchObject({ shared: 1, openedFor: 0 });
   });
@@ -132,32 +132,15 @@ describe("lists show only records with shows or credits", () => {
     const names = (rows: { slug: string | null }[]) => rows.map((row) => row.slug);
     expect(names([...list.main, ...list.other])).toEqual([fixture.slugs.hunterBand]);
     expect(names(list.sitIn)).toEqual([]);
-    expect(list.acts.map((act) => [act.kind, act.slug, act.shared])).toEqual([
-      ["Band", fixture.slugs.actA, 3],
-      ["Person", fixture.people.solo, 1],
+    // The solo act never played with Hunter: a name with no page, so no address.
+    expect(list.acts.map((act) => [act.kind, act.name, act.slug, act.shared])).toEqual([
+      ["Band", `Act Alpha ${tag}`, fixture.slugs.actA, 3],
+      ["Person", `Solo Act ${tag}`, null, 1],
     ]);
     await query(`UPDATE entities SET "isPublic" = false WHERE id = (SELECT id FROM people WHERE slug = $1)`, [fixture.people.solo]);
     expect(names((await listPublicBands(db)).acts)).toEqual([fixture.slugs.actA]);
     expect(names(list.acts)).not.toContain(fixture.slugs.lonely);
     expect(names(list.acts)).not.toContain(fixture.slugs.idle);
-  });
-
-  it("includes Robert Hunter and a credited person, and leaves out a person with neither a show nor a credit", async () => {
-    const list = await listPublicPeople(parseQuery(personListParamsSchema, { who: "all" }), db);
-    const slugs = list.rows.map((row) => row.slug);
-    expect(slugs).toContain(fixture.people.hunter);
-    expect(slugs).toContain(fixture.people.writer);
-    expect(slugs).not.toContain(fixture.people.idler);
-    expect(slugs).not.toContain(fixture.people.solo);
-  });
-
-  it("lists a person recorded only by a vocal entry at a counted show", async () => {
-    const guest = await person(`Vocal Guest ${tag}`, `vocal-guest-${tag}`);
-    const show = await addShow({ slug: `1980-06-01-vocal-${tag}`, year: 1980, month: 6, day: 1 });
-    const { segmentIds } = await addSetlist(show, await listValue("set_types", "name", `set ${tag}`, { displayName: "Set", includeInStats: true }), [{ workId: null }]);
-    await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [await entity("VOCAL_ENTRY"), segmentIds[0], guest]);
-    const list = await listPublicPeople(parseQuery(personListParamsSchema, { who: "all" }), db);
-    expect(list.rows.map((row) => row.slug)).toContain(`vocal-guest-${tag}`);
   });
 
   it("lists a place only when shows were counted at it or inside it, at every level of the tree", async () => {

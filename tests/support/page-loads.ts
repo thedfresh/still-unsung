@@ -4,7 +4,6 @@ import { showIndex } from "@/lib/data/order";
 import { forShow } from "@/lib/data/setlist";
 import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
-import { listPublicPeople } from "@/lib/data/public/person-list";
 import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/place";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
@@ -20,7 +19,6 @@ import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import { getPublicHome } from "@/lib/data/public/home";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
-import { personListParamsSchema } from "@/lib/validation/people-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
@@ -145,8 +143,6 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Tapes we're looking for, the dated list (HSA-627)", kind: "pass", load: () => readTapesWanted("dated", db) },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
     { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, db) },
-    { name: "People list", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, {}), db) },
-    { name: "People list, searched for the leak text", kind: "pass", load: () => listPublicPeople(parseQuery(personListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, db) },
     {
       name: "Sitemap",

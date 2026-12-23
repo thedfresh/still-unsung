@@ -40,7 +40,7 @@ test.describe("addresses", () => {
     const oldId = String(3_000_000 + parseInt(tag, 16));
     const showId = await addShow({ slug: `1977-02-03-${tag}`, year: 1977, month: 2, day: 3 });
     await query(`UPDATE shows SET "legacyId" = $1 WHERE id = $2`, [`events:${oldId}`, showId]);
-    const indexes = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/people", "/beta": "/", [`/shows/${oldId}`]: `/shows/1977-02-03-${tag}` };
+    const indexes = { "/event": "/shows", "/song": "/songs", "/venue": "/places", "/band": "/bands", "/musician": "/bands", "/people": "/bands", "/beta": "/", [`/shows/${oldId}`]: `/shows/1977-02-03-${tag}` };
     for (const [path, to] of Object.entries(indexes)) {
       const index = await request.get(path, { maxRedirects: 0 });
       expect(index.status(), path).toBe(301);

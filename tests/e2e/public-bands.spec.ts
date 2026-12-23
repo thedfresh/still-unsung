@@ -95,27 +95,4 @@ test.describe("public band and people pages", () => {
     await expect(sitIn.getByRole("link", { name: fixture.names.bandB, exact: true })).toBeVisible();
     await checkPage(page, "/bands");
   });
-
-  test("the people list searches and sorts in the address, and has no WCAG violations", async ({ page, request }) => {
-    const fixture = await seedPublicBands();
-    const html = await (await request.get(`/people?q=${fixture.tag}`)).text();
-    for (const secret of fixture.secret) expect(html, secret).not.toContain(secret);
-
-    await page.goto(`/people?q=${fixture.tag}&sort=shows`);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    const items = page.getByRole("main").getByRole("listitem");
-    await expect(items.first()).toContainText(fixture.names.jane);
-    await expect(items.first()).toContainText(`guitar ${fixture.tag}`);
-    await expect(items.first().getByRole("link", { name: fixture.names.bandA, exact: true })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}`);
-    await expect(items.first().getByRole("link", { name: /^2 shows/ })).toHaveAttribute("href", `/people/${fixture.slugs.jane}#shows-section`);
-    await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveCount(0);
-    await checkPage(page, `/people?q=${fixture.tag}&sort=shows`);
-
-    // The list filters at once, and the search and the group become part of the address (HSA-406).
-    await page.getByLabel("Show", { exact: true }).selectOption("all");
-    await expect(page).toHaveURL(/who=all/);
-    // Tim has no show and no credit, so even the "all" view leaves him out. With nothing of his own to show, he has no page either (HSA-633).
-    await expect(page.getByRole("link", { name: fixture.names.jane, exact: true })).toHaveAttribute("href", `/people/${fixture.slugs.jane}`);
-    await expect(page.getByRole("link", { name: fixture.names.tim, exact: true })).toHaveCount(0);
-  });
 });

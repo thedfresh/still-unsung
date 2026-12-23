@@ -32,7 +32,7 @@ test.describe("the homepage", () => {
     await expect(years.getByRole("link", { name: new RegExp(`^${fixture.year}\\b`) })).toHaveAttribute("href", `/shows/${fixture.year}`);
     await expect(years.locator("[aria-current]")).toHaveCount(0);
     const sections = page.getByRole("region", { name: "Browse by section" });
-    for (const name of ["Songs", "People", "Places"]) await expect(sections.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
+    for (const name of ["Songs", "Bands", "Places"]) await expect(sections.getByRole("link", { name: new RegExp(`^${name}`) })).toBeVisible();
   });
 
   test("at 1440 px the hero's text column and photo are about as high as each other; on a phone the photo follows the text", async ({ page }) => {

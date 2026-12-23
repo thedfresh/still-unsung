@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST, SHOWS_LIST } from "@/lib/shows/show-list";
-import { PEOPLE_LIST } from "@/lib/people/person-list";
-import type { PersonListQuery } from "@/lib/validation/people-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { isPlainList, listHref } from "./address";
 import { LIST_CONFIGS } from "./config";
@@ -29,17 +27,14 @@ describe("the list kit", () => {
   });
 
   it("leaves every default value out of an address, in the order of the defaults", () => {
-    expect(listHref(PEOPLE_LIST, { q: "", sort: "name", who: "musicians", page: 1 })).toBe("/people");
+    expect(listHref(SHOWS_LIST, PLAIN_SHOW_LIST)).toBe("/shows");
     expect(listHref(SHOWS_LIST, { ...PLAIN_SHOW_LIST, page: 2, all: true, band: ["roadhog", "guest-appearances"], song: "Box" })).toBe(
       "/shows?band=roadhog&band=guest-appearances&song=Box&all=1&page=2",
     );
   });
 
   it("indexes a sorted or paged view, never a searched or filtered one", () => {
-    const sorted: PersonListQuery = { q: "", sort: "shows", who: "all", page: 4 };
-    const searched: PersonListQuery = { q: "garcia", sort: "name", who: "musicians", page: 1 };
-    expect(isPlainList(PEOPLE_LIST, sorted)).toBe(true);
-    expect(isPlainList(PEOPLE_LIST, searched)).toBe(false);
+    expect(isPlainList(SHOWS_LIST, { ...PLAIN_SHOW_LIST, page: 4 })).toBe(true);
     const chosen: ShowListQuery = { ...PLAIN_SHOW_LIST, band: ["roadhog"] };
     expect(isPlainList(SHOWS_LIST, chosen)).toBe(false);
   });

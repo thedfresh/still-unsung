@@ -35,11 +35,11 @@ export function HomeCards({ cards }: { cards: readonly PublicTimelineCard[] }) {
 
 const SECTIONS = [
   { href: "/songs", label: "Songs", text: "Every song, and where it is documented." },
-  { href: "/people", label: "People", text: "The musicians who played with him." },
+  { href: "/bands", label: "Bands", text: "His bands, and the acts he played with." },
   { href: "/places", label: "Places", text: "Venues, cities and countries." },
 ];
 
-/** "Browse by section": the song, people and place lists, one card each. */
+/** "Browse by section": the song, band and place lists, one card each. */
 export function SectionLinks() {
   return (
     <ul role="list" className="grid gap-3 sm:grid-cols-3">
