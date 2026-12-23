@@ -74,9 +74,9 @@ describe("the show editor's read of the tapes entry", () => {
     const taped = await showWith("1972-05-05", 1972);
     await row("recordings", ["id", "showId"], [await entity("RECORDING"), taped]);
     const bare = await showWith("undated-show", null, false);
-    expect((await load(wanted)).tapeWantFacts).toEqual({ hasSongs: true, hasRecording: false, hasYear: true });
-    expect((await load(taped)).tapeWantFacts).toEqual({ hasSongs: true, hasRecording: true, hasYear: true });
-    expect((await load(bare)).tapeWantFacts).toEqual({ hasSongs: false, hasRecording: false, hasYear: false });
+    expect((await load(wanted)).tapeWantFacts).toEqual({ hasSongs: true, allFromMemory: false, hasRecording: false, hasYear: true });
+    expect((await load(taped)).tapeWantFacts).toEqual({ hasSongs: true, allFromMemory: false, hasRecording: true, hasYear: true });
+    expect((await load(bare)).tapeWantFacts).toEqual({ hasSongs: false, allFromMemory: false, hasRecording: false, hasYear: false });
     expect((await load(wanted)).tapeWant).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Certainty, PrismaClient } from "@/generated/prisma/client";
 import { playedOrHeardMark } from "./heard";
 import type { CountingMark } from "./shows";
 import { allOf } from "@/lib/data/visibility";
@@ -43,11 +43,12 @@ export async function cardHeardIds(db: PrismaClient, showIds: number[]): Promise
   return rows.map((row) => row.id);
 }
 
-/** One segment a card marks, read flat: its show, its work and its mark (`cardMarkOf`). */
+/** One segment a card marks, read flat: its show, its work, how sure it was played and its mark (`cardMarkOf`). */
 export interface MarkedSegment {
   id: number;
   showId: number;
   workId: number | null;
+  playedCertainty: Certainty;
   mark: CountingMark;
 }
 
@@ -60,7 +61,7 @@ export interface MarkedSegment {
 export async function cardMarkedSegments(db: PrismaClient, showIds: number[]): Promise<MarkedSegment[]> {
   if (showIds.length === 0) return [];
   const [segments, sets] = await Promise.all([
-    db.segment.findMany({ where: cardMarkWhere(showIds), select: { id: true, workId: true, setId: true, extent: true } }),
+    db.segment.findMany({ where: cardMarkWhere(showIds), select: { id: true, workId: true, setId: true, extent: true, playedCertainty: true } }),
     db.set.findMany({
       where: { showId: { in: showIds } },
       select: { id: true, showId: true, setType: { select: { includeInStats: true } }, show: { select: { showType: { select: { includeInStats: true } } } } },
@@ -71,7 +72,7 @@ export async function cardMarkedSegments(db: PrismaClient, showIds: number[]): P
     const set = setsById.get(segment.setId);
     if (set === undefined) return [];
     const mark = cardMarkOf(segment.extent, { setCounts: set.setType.includeInStats, showCounts: set.show.showType.includeInStats });
-    return [{ id: segment.id, showId: set.showId, workId: segment.workId, mark }];
+    return [{ id: segment.id, showId: set.showId, workId: segment.workId, playedCertainty: segment.playedCertainty, mark }];
   });
 }
 
