@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BAR_ID, startsPageLoad, watchLinks, type Click } from "@/public-server/browser/loading-bar";
+import { BAR_ID, formStartsPageLoad, startsPageLoad, watchLinks, type Click } from "@/public-server/browser/loading-bar";
+import { pageLoads } from "@/public-server/browser/page-address";
 
 // The loading bar of the plain public server (HSA-619): which clicks show it, and what it does.
 
@@ -46,6 +47,19 @@ describe("which clicks show the bar", () => {
   });
 });
 
+describe("which forms show the bar", () => {
+  const sent = { defaultPrevented: false };
+  it("shows it for a form to this site in this tab", () => {
+    expect(formStartsPageLoad(sent, { action: "/search", target: "" }, HERE)).toBe(true);
+  });
+
+  it("shows none for a form a script handles, to another site, or to another tab", () => {
+    expect(formStartsPageLoad({ defaultPrevented: true }, { action: "/search", target: "" }, HERE)).toBe(false);
+    expect(formStartsPageLoad(sent, { action: "https://example.org/subscribe", target: "" }, HERE)).toBe(false);
+    expect(formStartsPageLoad(sent, { action: "/search", target: "_blank" }, HERE)).toBe(false);
+  });
+});
+
 describe("the bar on the page", () => {
   afterEach(() => {
     document.body.innerHTML = "";
@@ -88,6 +102,20 @@ describe("the bar on the page", () => {
     handled.addEventListener("click", (event) => event.preventDefault());
     handled.click();
     expect(bar()).toBeNull();
+  });
+
+  it("appears when a script loads a page: a suggestion of the search box", () => {
+    watchedPage();
+    // jsdom loads no page: a "#" address keeps it quiet, and the bar hears the same call.
+    pageLoads.assign("#invented");
+    expect(bar()).not.toBeNull();
+  });
+
+  it("appears when a form is sent: Enter in the search box", () => {
+    watchedPage();
+    document.body.insertAdjacentHTML("beforeend", '<form action="/search"></form>');
+    document.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(bar()).not.toBeNull();
   });
 
   it("is one bar however many taps, and goes when the page comes back from the back and forward cache", () => {
