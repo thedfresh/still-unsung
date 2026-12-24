@@ -128,6 +128,10 @@ export interface PublicPerformance {
    * the show type of a show whose type does not count, in lower case ("studio session", item 189).
    */
   kind: string;
+  /** The show's type when it is not the usual one ("Studio Session"), for the words after the band; else null. */
+  showKind: string | null;
+  /** The show has a public recording: the headphones mark beside the date. */
+  hasRecording: boolean;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */

@@ -3,18 +3,17 @@
 import { useMemo } from "react";
 import type { PublicShowLine } from "@/lib/data/public/card-types";
 import { PLACE_SHOW_COLUMNS } from "@/lib/data/wording";
-import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDateKind } from "@/components/ui/list/show-date";
+import { ShowBandCell, ShowDateCell } from "@/components/ui/list/show-date";
 import { showColumns, sortTableRows } from "@/components/ui/list/sort-rows";
 import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
-import { VenueLine } from "@/components/ui/list/venue-line";
+import { PlaceLineLink } from "@/components/ui/list/venue-line";
 
-/** One show as the cells of the place's table: the date, the band, and the venue line. */
+/** One show as the cells of the place's table, the parts of every list of shows: the date with its marks, the place line, the band with an unusual show type. */
 function cellsOf(card: PublicShowLine, slug: string) {
   return {
-    date: <ShowDateKind show={card} kind={card.kind} />,
-    band: card.band ? <RecordName kind="Band" name={card.band.name} slug={card.band.slug} small /> : "—",
-    venue: <VenueLine line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
+    date: <ShowDateCell show={card} hasRecording={card.hasRecording ?? false} />,
+    venue: <PlaceLineLink line={card.placeLine} certainty={card.placeCertainty} currentSlug={slug} />,
+    band: <ShowBandCell band={card.band} kind={card.kind} />,
   };
 }
 
@@ -31,15 +30,15 @@ export function placeShowRows(cards: readonly PublicShowLine[], slug: string): S
 function columnsOf(venueColumn: boolean): SortColumn[] {
   return [
     { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc" },
     ...(venueColumn ? [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc" as const }] : []),
+    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc" },
   ];
 }
 
 export interface PlaceShowTableProps {
   /** The shows at the place and inside it, in the show order. */
   rows: readonly PublicShowLine[];
-  /** The place's slug: its own part of a venue line is not a link. */
+  /** The place's slug: a place line that would link to this page is plain text. */
   slug: string;
   caption: string;
   venueColumn: boolean;

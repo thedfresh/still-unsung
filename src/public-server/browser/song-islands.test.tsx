@@ -162,7 +162,7 @@ const date = { dateYear: 1980, dateMonth: 1, dateDay: 1, dateEndYear: null, date
 
 function play(id: number, venue: string, band: string, gap: number | null, kind = "played"): PublicPerformance {
   const show: PublicShowLabel = { id, slug: `show-${id}`, date: { ...date, dateMonth: id }, placeName: venue, placeLine: [{ name: venue, slug: null }], placeCertainty: "CONFIRMED", timeText: null };
-  return { show, segmentId: id * 10, before: null, after: { title: "Next Song", href: "/songs/next-song" }, gap, kind, mark: null, band: { name: band, slug: null }, showBand: null, set: "Set 1" };
+  return { show, segmentId: id * 10, before: null, after: { title: "Next Song", href: "/songs/next-song" }, gap, kind, showKind: null, hasRecording: false, mark: null, band: { name: band, slug: null }, showBand: null, set: "Set 1" };
 }
 
 /** Three invented plays in the show order; the second is a soundcheck. */

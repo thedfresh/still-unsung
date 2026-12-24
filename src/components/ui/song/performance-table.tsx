@@ -5,10 +5,9 @@ import { useMemo } from "react";
 import type { PublicPerformance } from "@/lib/data/public/work-types";
 import { PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, gapCellText, performanceNotes } from "@/lib/data/wording";
 import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
-import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDateLink } from "@/components/ui/list/show-date";
+import { ShowBandCell, ShowDateCell } from "@/components/ui/list/show-date";
 import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
-import { VenueLine } from "@/components/ui/list/venue-line";
+import { PlaceLineLink } from "@/components/ui/list/venue-line";
 import { TITLE_LINK } from "@/components/ui/styles";
 
 /** The song next to a performance: a link to its page when it has one, else its title, else a dash. */
@@ -29,8 +28,8 @@ function Side({ side }: { side: PublicPerformance["before"] }) {
  */
 const COLUMNS: SortColumn[] = [
   { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-  { key: "band", label: PERFORMANCE_COLUMNS.band, firstDir: "asc" },
   { key: "venue", label: PERFORMANCE_COLUMNS.venue, firstDir: "asc" },
+  { key: "band", label: PERFORMANCE_COLUMNS.band, firstDir: "asc" },
   { key: "set", label: PERFORMANCE_COLUMNS.set, firstDir: "asc" },
   { key: "before", label: PERFORMANCE_COLUMNS.before, firstDir: "asc" },
   { key: "after", label: PERFORMANCE_COLUMNS.after, firstDir: "asc" },
@@ -41,17 +40,22 @@ const COLUMNS: SortColumn[] = [
 /** The table's own order: the show order, oldest first. */
 const DEFAULTS = { sort: "date", dir: "asc" } as const;
 
+/** The notes of a row. The type of a show that does not count is after the band, so the notes do not say it again. */
+function notesOf(row: PublicPerformance): string {
+  return performanceNotes(row.showKind ? { ...row, kind: "played" } : row).join("; ");
+}
+
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
   return {
-    date: <ShowDateLink show={row.show} />,
-    band: row.band ? <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small /> : "—",
-    venue: <VenueLine line={row.show.placeLine} certainty={row.show.placeCertainty} />,
+    date: <ShowDateCell show={row.show} hasRecording={row.hasRecording} />,
+    venue: <PlaceLineLink line={row.show.placeLine} certainty={row.show.placeCertainty} />,
+    band: <ShowBandCell band={row.band} kind={row.showKind} />,
     set: row.set || "—",
     before: <Side side={row.before} />,
     after: <Side side={row.after} />,
     gap: gapCellText(row.gap),
-    notes: performanceNotes(row).join("; "),
+    notes: notesOf(row),
   };
 }
 
@@ -66,7 +70,7 @@ export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
     before: (row) => row.before?.title ?? null,
     after: (row) => row.after?.title ?? null,
     gap: (row) => row.gap,
-    notes: (row) => performanceNotes(row).join("; "),
+    notes: (row) => notesOf(row),
   };
   return sortTableRows(rows, columns, (row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }));
 }

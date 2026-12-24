@@ -65,4 +65,7 @@ export type PublicTimelineCard = Pick<
  * One show as a line of a record's table (HSA-557), such as a place's shows: the card's date, place,
  * band and type, with no setlist, so a table of every show stays quick (`getShowLines`).
  */
-export type PublicShowLine = Pick<PublicShowCard, "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeSlug" | "placeCertainty" | "band" | "kind" | "statusWords" | "tookPlace" | "statusDoubt">;
+export type PublicShowLine = Pick<PublicShowCard, "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeSlug" | "placeCertainty" | "band" | "kind" | "statusWords" | "tookPlace" | "statusDoubt"> & {
+  /** The show has a public recording, for the headphones mark. Only a read that draws the mark sets it (a place's table). */
+  hasRecording?: boolean;
+};

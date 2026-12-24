@@ -32,6 +32,8 @@ describe("the song page's table: every column sorts, next song too", () => {
     after: null,
     gap: null,
     kind: "played",
+    showKind: null,
+    hasRecording: false,
     mark: null,
     band: null,
     showBand: null,

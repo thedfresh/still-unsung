@@ -62,7 +62,7 @@ describe("ShowHeader identity", () => {
     expect(page.querySelector("[data-show-status]")).toBeNull();
     expect(page.querySelector("h1 [data-uncertain]")?.getAttribute("title")).toBe("Not certain that this show took place");
     const both = draw({ statusDoubt, date: { ...show().date, dateCertainty: "POSSIBLE" } });
-    expect([...both.querySelectorAll("h1 [data-uncertain]")].map((mark) => mark.getAttribute("title"))).toEqual(["Possible; not certain that this show took place"]);
+    expect([...both.querySelectorAll("h1 [data-uncertain]")].map((mark) => mark.getAttribute("title"))).toEqual(["Possible date; not certain that this show took place"]);
   });
 
   it("shows previous and next as pills with the date (and time) and the venue; a year-only show reads as its year", () => {

@@ -13,16 +13,18 @@ import { resetDatabase } from "../support/reset-database";
 // reader gets: the text on screen, the text a screen reader hears, and every link (its address and
 // its accessible name). The fingerprints were first taken from the cards before HSA-630,
 // again when a partial song got a † in place of a note (HSA-638), and again when "(not certain)"
-// became the "?" mark and " · Late show" became "(Late)" (2026-12-22). When a card's
+// became the "?" mark and " · Late show" became "(Late)" (2026-12-22), and again when the place line
+// became one link, a date with no day lost its mark and a date's mark got the words "Possible
+// date" (2026-12-23). When a card's
 // words or links change on purpose, or the generated archive changes, take them again: the test
 // prints the new ones when it fails.
 
-/** The cards' content as last agreed (2026-12-22): a SHA-256 of each list, and the list's length. */
+/** The cards' content as last agreed (2026-12-23): a SHA-256 of each list, and the list's length. */
 const BEFORE = {
   cards: 755,
-  seen: { length: 755, sha256: "8ac7a25ff7feeb75208d6fe4b3d82961f791101cd9c538e64ae6b9e879950ef7" },
-  heard: { length: 755, sha256: "74efec94d77fa0b4764c59887d1de0bf8fd625eb809baed9b4034703d5175edc" },
-  links: { length: 11312, sha256: "a003aded0949def4637c9b7c6f61cb2ae8071b5d0c5d1a6b25514d9546702e2b" },
+  seen: { length: 755, sha256: "98265338c47612da5395fa8c0cb29deac4333aa62ce4f946209f0c1246c9e324" },
+  heard: { length: 755, sha256: "248b8b1ee765d4d1486c6d36e8153018e6cf3c25ea63391ae4487767eed63a7d" },
+  links: { length: 9967, sha256: "050d1ff16fe05d3cd076f102dd184cdb902d39d8bc1980f030f38c8cb28bef6f" },
 };
 
 const words = (text: string | null) => (text ?? "").replace(/\s+/g, " ").trim();

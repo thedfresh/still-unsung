@@ -8,7 +8,8 @@ import {
   hunterAbsentNote,
   hunterPartNote,
   incompleteNote,
-  partialDateNote,
+  dateDoubt,
+  publicDateMark,
   placeLineText,
   publicDate,
   showBillText,
@@ -172,10 +173,14 @@ describe("the year list's card words", () => {
     expect(setTypeWords("Second set")).toBe("Second set");
   });
 
-  it("marks a year-only or month-only date as not known exactly", () => {
-    expect(partialDateNote({ dateYear: 1980, dateMonth: null, dateDay: null })).toBe("date not known exactly");
-    expect(partialDateNote({ dateYear: 1980, dateMonth: 3, dateDay: null })).toBe("date not known exactly");
-    expect(partialDateNote({ dateYear: 1980, dateMonth: 3, dateDay: 4 })).toBeNull();
-    expect(partialDateNote({ dateYear: null, dateMonth: null, dateDay: null })).toBeNull();
+  // User, 2026-12-23: the "?" after a date means doubt only, and its words name the fact.
+  it("gives a date's mark the doubt alone: a date with no day has no mark of its own", () => {
+    expect(dateDoubt({ dateCertainty: "CONFIRMED" })).toBeNull();
+    expect(dateDoubt({ dateCertainty: "PROBABLE" })).toBeNull();
+    expect(dateDoubt({ dateCertainty: "POSSIBLE" })).toBe("possible date");
+    expect(dateDoubt({ dateCertainty: "UNKNOWN" })).toBe("date not known");
+    const noDay = { dateYear: 1961, dateMonth: 7, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null };
+    expect(publicDateMark({ ...noDay, dateCertainty: "CONFIRMED" }).doubt).toBeNull();
+    expect(publicDateMark({ ...noDay, dateCertainty: "POSSIBLE" }).doubt).toBe("possible date");
   });
 });

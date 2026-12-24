@@ -36,6 +36,7 @@ import { withHunterShows } from "@/lib/data/counting";
 import { isShown } from "@/lib/data/visibility";
 import { billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
+import { showsWithRecording } from "@/lib/data/shows/public-list";
 
 /** A band as a line, or null when the band is private: a private band never shows. */
 export function bandLink(band: BandLineRow | undefined): PublicBandLink | null {
@@ -102,7 +103,7 @@ async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<Pub
   // Every row is in the page: its table sorts in the browser (HSA-557).
   const wanted = new Set<number>(appearances.map((row) => row.showId));
   for (const id of billLines.sharedShowIds) wanted.add(id);
-  const labelRows = await loadBandShowLabels(db, [...wanted]);
+  const [labelRows, recorded] = await Promise.all([loadBandShowLabels(db, [...wanted]), showsWithRecording(db, [...wanted])]);
   const labels = await showLabelsFor(db, labelRows);
   // A row holds only what the table draws and sorts by: the page sends the rows as the island's JSON too (HSA-620).
   const rowFor = (row: Appearance): PublicPersonShow[] => {
@@ -110,7 +111,7 @@ async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<Pub
     if (!label) return [];
     const show = { id: label.id, slug: label.slug, date: label.date, placeLine: label.placeLine, placeCertainty: label.placeCertainty, timeText: label.timeText };
     const band = bandLink(bands.get(bandIdOf(row) ?? -1));
-    return [{ show, role: row.role, band: band && { name: band.name, slug: band.slug }, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null }];
+    return [{ show, role: row.role, band: band && { name: band.name, slug: band.slug }, showBand: showBandTheme(bands.get(showBand.get(row.showId) ?? -1)), instruments: row.instruments, certainty: row.certainty as PublicCertainty, kind: kindOf.get(row.showId) ?? null, ...(recorded.has(row.showId) ? { hasRecording: true as const } : {}) }];
   };
   const memberOf: PublicPersonBand[] = entries.flatMap((entry) => {
     const band = bandLink(bands.get(entry.bandId ?? -1));

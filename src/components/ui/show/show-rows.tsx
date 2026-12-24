@@ -22,8 +22,8 @@ function RecordingSymbol() {
   );
 }
 
-/** The date cell of a slim row: the date as the link to the show, a second show's time and the date's doubt. */
-function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">): ReactNode {
+/** The date cell of a slim row: the date as the link to the show, a second show's time, the date's doubt, then the recording mark. */
+function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">, rec: boolean): ReactNode {
   const date = dateWithTime(row.date ?? "Date not known", null);
   return (
     <span className="font-semibold tabular-nums">
@@ -36,52 +36,67 @@ function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">)
       )}
       {row.time && <span className="font-normal text-small text-body">{` (${row.time})`}</span>}
       <UncertainMark doubt={row.dateDoubt} />
+      {/* The "?" is about the date: it comes before the headphones, as on a show card. */}
+      {rec && (
+        <svg role="img" aria-label={HAS_RECORDING} data-has-recording="" className="row-rec">
+          <use href={`#${REC_SYMBOL}`} />
+        </svg>
+      )}
     </span>
   );
 }
 
-/** The place cell of a slim row: the place, with the "?" mark after a doubtful venue, then an unusual kind or status. */
-function showRowPlace(row: Pick<ShowRow, "place" | "placeDoubt" | "kind" | "status">): ReactNode {
+/** The place cell of a slim row: the whole place line as one link to the show's place, with the "?" mark after a doubtful venue. */
+function showRowPlace(row: Pick<ShowRow, "place" | "placeHref" | "placeDoubt">): ReactNode {
   const venue = row.placeDoubt?.venue ?? "";
-  return (
-    <span className="row-place">
+  const words = (
+    <>
       {venue}
       <UncertainMark doubt={row.placeDoubt?.words} />
-      {row.place.slice(venue.length) || (venue ? null : "Place not known")}
-      {[row.kind, row.status].filter(Boolean).map((words) => (
-        <span key={words} className="text-body">{` · ${words}`}</span>
-      ))}
+      {row.place.slice(venue.length)}
+    </>
+  );
+  if (!row.place) return <span className="row-place">Place not known</span>;
+  return (
+    <span className="row-place">
+      {row.placeHref ? (
+        <Link href={row.placeHref} prefetch={false} className="card-link">
+          {words}
+        </Link>
+      ) : (
+        words
+      )}
     </span>
   );
 }
 
-/** The first three cells of a slim row: the date, the place and the band. Also the tapes page's rows (HSA-627). */
-export function showRowCells(row: ShowRow): ReactNode {
+/**
+ * The first three cells of a slim row, in the order of every list of shows (user, 2026-12-23): the
+ * date with its marks, the place, then the band with an unusual kind or status after it. Also the
+ * tapes page's rows (HSA-627). `rec` draws the recording mark, which needs `RecordingSymbol` in the page.
+ */
+export function showRowCells(row: ShowRow, rec = false): ReactNode {
   return (
     <>
-      {showRowDate(row)}
+      {showRowDate(row, rec)}
       {showRowPlace(row)}
-      <span className="row-band">{row.band ?? "Band not known"}</span>
+      <span className="row-band">
+        {row.band ?? "Band not known"}
+        {[row.kind, row.status].filter(Boolean).map((words) => ` · ${words}`).join("")}
+      </span>
     </>
   );
 }
 
 /**
- * One slim row: the date as the link to the show, the place and an unusual kind, the band with
- * its dot, the marks. Short classes (`show-row` and its parts, globals.css): /shows draws every show.
+ * One slim row: the date as the link to the show with its marks, the place, the band with an
+ * unusual kind, then "No setlist". Short classes (`show-row` and its parts, globals.css): /shows draws every show.
  */
 function Row({ row, flags }: { row: ShowRow; flags: ShowFlags | undefined }) {
   return (
     <li data-show-row={row.id} className={`${row.theme} show-row`}>
-      {showRowCells(row)}
-      <span className="row-marks">
-        {flags?.rec && (
-          <svg role="img" aria-label={HAS_RECORDING} data-has-recording="" className="row-rec">
-            <use href={`#${REC_SYMBOL}`} />
-          </svg>
-        )}
-        {flags && !flags.setlist && "No setlist"}
-      </span>
+      {showRowCells(row, flags?.rec ?? false)}
+      <span className="row-marks">{flags && !flags.setlist && "No setlist"}</span>
     </li>
   );
 }

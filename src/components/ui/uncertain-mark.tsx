@@ -1,8 +1,8 @@
 import { doubtMarkWords } from "@/lib/data/wording";
 
 /**
- * A small boxed "?" after a doubtful fact (HSA-554), in place of words such as "(possible)" or
- * "(date not known exactly)". The words stay as its hover text and its screen-reader text. Nothing
+ * A small boxed "?" after a doubtful fact (HSA-554), in place of words such as "(possible)". The
+ * words stay as its hover text and its screen-reader text. Nothing
  * renders when there is no doubt. The one mark for every public page, headings too (user, 2026-12-22).
  */
 export function UncertainMark({ doubt }: { doubt: string | null | undefined }) {

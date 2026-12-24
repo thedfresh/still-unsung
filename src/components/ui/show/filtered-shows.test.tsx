@@ -27,7 +27,7 @@ const FLAGS: ShowFlags[] = [
   { id: 3, year: 1980, month: 5, day: 3, group: "robert-hunter", kind: "interview", spoken: false, rec: false, setlist: false },
   { id: 4, year: 1984, month: 5, day: 4, group: "robert-hunter", kind: "other", spoken: true, rec: false, setlist: true },
 ];
-const ROWS: ShowRow[] = FLAGS.map((one) => ({ id: one.id, href: `/shows/show-${one.id}`, date: `${one.year}-05-0${one.id}`, time: null, place: `Hall ${one.id}`, kind: null, status: null, dateDoubt: null, band: "A band", theme: "theme-robert-hunter" }));
+const ROWS: ShowRow[] = FLAGS.map((one) => ({ id: one.id, href: `/shows/show-${one.id}`, date: `${one.year}-05-0${one.id}`, time: null, place: `Hall ${one.id}`, placeHref: null, kind: null, status: null, dateDoubt: null, band: "A band", theme: "theme-robert-hunter" }));
 
 let rerenderList = () => {};
 /** The list on an address: the server's query and the browser's address agree, as on a real load. */

@@ -11,9 +11,10 @@ const db = getPrisma();
 
 /**
  * The queries of one place page with every show as a line (HSA-316, HSA-557), outside a request, so
- * the place tree is read more than once: 13 before the lines, 15 with them (the shows and their place tree).
+ * the place tree is read more than once: 13 before the lines, 15 with them (the shows and their place
+ * tree), 16 with the shows that have a recording (the headphones mark).
  */
-const PLACE_PAGE_QUERIES = 15;
+const PLACE_PAGE_QUERIES = 16;
 
 let fixture: PublicPlaceFixture;
 

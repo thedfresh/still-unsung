@@ -24,6 +24,7 @@ import { loadWorkLinks } from "./work-queries";
 import type { PublicShowLabel } from "./work-types";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { placeLine } from "@/lib/data/labels/place-line";
+import { showsWithRecording } from "@/lib/data/shows/public-list";
 
 
 /**
@@ -84,7 +85,8 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   for (const use of placeNameUses(place, direct)) {
     for (const showId of [use.firstShowId, use.lastShowId]) if (showId !== null) wanted.add(showId);
   }
-  const [labelRows, shows] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), getShowLines(listed, db)]);
+  const [labelRows, lines, recorded] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), getShowLines(listed, db), showsWithRecording(db, listed.map((row) => row.showId))]);
+  const shows = lines.map((line) => ({ ...line, hasRecording: recorded.has(line.id) }));
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();

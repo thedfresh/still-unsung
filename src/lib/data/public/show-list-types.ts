@@ -63,6 +63,8 @@ export interface ShowRow {
   /** A second show's time: "early", "late". */
   time: string | null;
   place: string;
+  /** The page of the show's place, which the whole place line links to (`placeLineHref`); null when it has none. */
+  placeHref: string | null;
   /** The place's doubt, for the "?" mark after the venue (the first part of `place`). Left out when the place is certain. */
   placeDoubt?: { venue: string; words: string };
   /** An unusual show type, in plain words: "Studio session". */
@@ -72,7 +74,7 @@ export interface ShowRow {
   /** The date's doubt, for the "?" mark; null when the date is certain. */
   dateDoubt: string | null;
   band: string | null;
-  /** The band's theme class, for its colour dot. */
+  /** The band's theme class, for the colour of the row's recording mark. */
   theme: string;
 }
 
