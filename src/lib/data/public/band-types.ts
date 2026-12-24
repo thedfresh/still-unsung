@@ -131,6 +131,8 @@ export interface PublicPersonShow {
   certainty: PublicCertainty;
   /** The show type when the show does not count ("Studio Session", "Interview"), else null (item 189). */
   kind: string | null;
+  /** The show has a public recording: the headphones mark beside the date. Left out when it has none, so a row stays light (HSA-620). */
+  hasRecording?: true;
 }
 
 /** A work the person sang, with the number of shows and the parts sung. */

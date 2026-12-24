@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { SMALL_LINK, TITLE_LINK } from "@/components/ui/styles";
-import { dateWithTime, listDateText, publicDate, publicDateMark } from "@/lib/data/wording";
+import { cardKindWords, dateWithTime, listDateText, publicDate, publicDateMark } from "@/lib/data/wording";
+import { RecordingMark } from "@/components/ui/show/recording-mark";
+import { RecordName } from "./record-name";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import type { ReactNode } from "react";
 import type { PlaceLinePart } from "@/lib/data/labels";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
-import { VenueLine } from "./venue-line";
+import { PlaceLineLink } from "./venue-line";
 
 type ShowDateFacts = { slug: string | null; date: Parameters<typeof publicDate>[0]; timeText?: string | null };
 
@@ -38,15 +40,30 @@ export function showDateText(show: Pick<ShowDateFacts, "date" | "timeText">): st
 }
 
 /**
- * A show's date in a table, with the show type under it when the show does not count ("Studio
- * Session", item 189). The type comes from the read; null for a counted show.
+ * The date cell of a show in a table (user, 2026-12-23): the date and its "?" mark, then the
+ * headphones mark of a show with a public recording, as on a show card.
  */
-export function ShowDateKind({ show, kind }: { show: ShowDateFacts; kind: string | null }) {
-  if (!kind) return <ShowDateLink show={show} />;
+export function ShowDateCell({ show, hasRecording }: { show: ShowDateFacts; hasRecording: boolean }) {
   return (
-    <span className="flex flex-col">
+    <span className="inline-flex items-center whitespace-nowrap">
       <ShowDateLink show={show} />
-      <span className="text-small font-semibold text-ink">{kind}</span>
+      {hasRecording && <RecordingMark />}
+    </span>
+  );
+}
+
+/**
+ * The band cell of a show in a table (user, 2026-12-23): the band as its link, then the show type
+ * when it is not the usual one, in the words of a show card: "Comfort", "Hart Valley Drifters ·
+ * Studio session". `kind` is the type from the read; null for a usual show.
+ */
+export function ShowBandCell({ band, kind }: { band: { name: string; slug: string | null } | null; kind: string | null }) {
+  const words = kind ? cardKindWords(kind) : null;
+  if (!band) return words ?? "—";
+  return (
+    <span>
+      <RecordName kind="Band" name={band.name} slug={band.slug} small />
+      {words && ` · ${words}`}
     </span>
   );
 }
@@ -88,7 +105,7 @@ export function ShowLine({
   show: ShowDateFacts & { placeLine: readonly PlaceLinePart[]; placeCertainty: PublicCertainty };
   extra?: ReactNode;
   details?: ReactNode;
-  /** The place page the list is on: its part of the line is plain text. */
+  /** The place page the list is on: a line that would link to it is plain text. */
   currentPlaceSlug?: string;
 }) {
   const line = (
@@ -96,7 +113,9 @@ export function ShowLine({
       <span className="font-medium text-ink">
         <ShowDate show={show} />
       </span>
-      <VenueLine line={show.placeLine} certainty={show.placeCertainty} className="text-body" currentSlug={currentPlaceSlug} />
+      <span className="text-body">
+        <PlaceLineLink line={show.placeLine} certainty={show.placeCertainty} currentSlug={currentPlaceSlug} />
+      </span>
       {extra}
     </>
   );

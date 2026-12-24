@@ -51,8 +51,20 @@ describe("the person shows table's weight", () => {
     expect(page.querySelector("table")!.classList).toContain("stack-table");
     expect(row.className).toBe("band-roadhog band-stripe");
     const cells = [...row.querySelectorAll("td")];
-    expect(cells.map((td) => td.getAttribute("data-label"))).toEqual(["Date", "Band", "Venue", "Member or guest", "Instruments"]);
+    expect(cells.map((td) => td.getAttribute("data-label"))).toEqual(["Date", "Venue", "Band", "Member or guest", "Instruments"]);
     expect(cells.map((td) => td.className)).toEqual(["whitespace-nowrap", "", "", "", ""]);
+  });
+
+  // User, 2026-12-23: one show line for every list of shows.
+  it("draws the place line as one link, the show type after the band, and the recording mark beside the date", () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(<PersonShowTable rows={[{ ...appearance(1, true), hasRecording: true as const }, appearance(2)]} caption="Shows" anchor="shows-section" />);
+    const [studio, usual] = [...page.querySelectorAll("tbody tr")].map((row) => [...row.querySelectorAll("td")]);
+    expect([...studio[1].querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.textContent])).toEqual([["/places/invented-hall", "Invented Hall, Invented Town, XX"]]);
+    expect(studio[2].textContent).toBe("Invented Band · Studio session");
+    expect(usual[2].textContent).toBe("Invented Band");
+    expect(studio[0].querySelector("[data-has-recording]")).not.toBeNull();
+    expect(usual[0].querySelector("[data-has-recording]")).toBeNull();
   });
 
   it("takes only the fields the table draws and sorts by as the island's props", () => {

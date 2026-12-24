@@ -67,6 +67,30 @@ describe("TimelineCard header", () => {
     expect(band.querySelector("b")?.textContent).toBe("Invented Band");
   });
 
+  // User, 2026-12-23: the whole place line is one link to the show's most specific place.
+  it("draws the place line as one link to the venue, with a doubtful venue's mark inside it", () => {
+    const placeLine = [
+      { name: "Invented Hall", slug: "invented-hall" },
+      { name: "Testville", slug: "testville" },
+    ];
+    const line = draw(card([], { placeLine, placeCertainty: "POSSIBLE" })).querySelector("[data-card-header] > div > p")!;
+    const links = [...line.querySelectorAll("a")];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/places/invented-hall"]);
+    expect(links[0].querySelector("[data-uncertain]")?.getAttribute("title")).toBe("Possible");
+    expect(line.textContent).toBe("Invented Hall?Possible, Testville");
+    cleanup();
+    // No venue page: the line links to the first part that has a page, the town.
+    const town = draw(card([], { placeLine: [{ name: "Invented Hall", slug: null }, placeLine[1]] })).querySelector("[data-card-header] > div > p")!;
+    expect([...town.querySelectorAll("a")].map((link) => [link.getAttribute("href"), link.textContent])).toEqual([["/places/testville", "Invented Hall, Testville"]]);
+  });
+
+  it("marks a doubtful date, and leaves a date with no day unmarked", () => {
+    const noDay = { ...show().date, dateDay: null };
+    expect(draw(card([], { date: noDay })).querySelector("h3 [data-uncertain]")).toBeNull();
+    cleanup();
+    expect(draw(card([], { date: { ...noDay, dateCertainty: "POSSIBLE" } })).querySelector("h3 [data-uncertain]")?.getAttribute("title")).toBe("Possible date");
+  });
+
   it("names a studio session or an interview after the band, and a second show's time after the date", () => {
     expect(draw(card([], { kind: "Studio Session" })).querySelector("[data-card-band]")?.textContent).toBe("Invented Band · Studio session");
     cleanup();

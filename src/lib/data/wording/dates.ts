@@ -113,7 +113,7 @@ export interface PublicDateMark {
   /** The date in words with no doubt note, as `publicDate` builds it. */
   text: string;
   iso: string | null;
-  /** The doubt in plain words ("possible, date not known exactly"), or null when the date is firm. */
+  /** The doubt in plain words ("possible date", `dateDoubt`), or null when the date is firm. */
   doubt: string | null;
 }
 
@@ -122,13 +122,19 @@ export function publicDateMark(date: DateParts): PublicDateMark {
   const shown = publicDate(date);
   const note = publicCertaintyNote(date.dateCertainty);
   const text = note && shown.text.endsWith(note) ? shown.text.slice(0, -note.length) : shown.text;
-  return { text, iso: shown.iso, doubt: publicCertaintyWords(date.dateCertainty) };
+  return { text, iso: shown.iso, doubt: dateDoubt(date) };
 }
 
-/** The doubt of a date in a year list: its certainty and a year-only or month-only date, "possible, date not known exactly". Null when firm. */
-export function dateDoubt(date: DateParts): string | null {
-  const words = [publicCertaintyWords(date.dateCertainty), partialDateNote(date)].filter(Boolean).join(", ");
-  return words || null;
+/**
+ * The doubt of a show's date, for the "?" mark after it (user, 2026-12-23): "possible date", or
+ * "date not known". Null when the date is firm. The words name the fact, because a mark after a
+ * date can also say that the show may not have taken place. A date with no day has no doubt of
+ * its own: "1961-07" already says that the day is not known.
+ */
+export function dateDoubt(date: Pick<DateParts, "dateCertainty">): string | null {
+  const words = publicCertaintyWords(date.dateCertainty);
+  if (!words) return null;
+  return words === "possible" ? "possible date" : `date ${words}`;
 }
 
 /**
@@ -199,10 +205,6 @@ export function storedDateText(value: unknown): string | null {
   return isoOf(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
 }
 
-/** The word beside a date with a known year but no day (a year-only or month-only show); null for a full date or no year. */
-export function partialDateNote(row: Parts): string | null {
-  return row.dateYear !== null && row.dateDay === null ? "date not known exactly" : null;
-}
 
 /** The title and screen-reader text of the "?" mark beside a doubtful fact: the doubt, first letter capital. */
 export function doubtMarkWords(doubt: string): string {

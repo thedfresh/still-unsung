@@ -24,7 +24,7 @@ const FLAGS: ShowFlags[] = [
 const SPAN = { first: 1980, last: 1981 };
 
 function row(id: number): ShowRow {
-  return { id, href: `/shows/invented-${id}`, date: `198${id === 3 ? 1 : 0}-0${id}-01`, time: null, place: `Hall ${id}`, kind: null, status: null, dateDoubt: null, band: "Invented Band", theme: "band-robert-hunter" };
+  return { id, href: `/shows/invented-${id}`, date: `198${id === 3 ? 1 : 0}-0${id}-01`, time: null, place: `Hall ${id}`, placeHref: null, kind: null, status: null, dateDoubt: null, band: "Invented Band", theme: "band-robert-hunter" };
 }
 
 const shownLinks = () => [...document.querySelectorAll('main a[href^="/shows/invented-"]')].map((link) => link.getAttribute("href"));

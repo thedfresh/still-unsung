@@ -4,6 +4,8 @@ import { neighboursOf } from "@/lib/works/neighbours";
 import { workPlaysAndSummary } from "@/lib/data/counting";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
 import { showBandTheme } from "@/lib/band-theme";
+import { showsWithRecording } from "@/lib/data/shows/public-list";
+import { showTypeNote } from "@/lib/data/wording";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { loadPerformanceShows, loadShowSegments, type ShowSegmentRow } from "./work-plays";
 import type { PublicPerformance, PublicPerformances } from "./work-types";
@@ -27,7 +29,8 @@ function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | unde
  */
 export async function getPublicWorkPerformances(workId: number, db: PrismaClient = getPrisma()): Promise<PublicPerformances> {
   const { plays, summary } = await workPlaysAndSummary(db, workId, { anyKind: true });
-  const showRows = await loadPerformanceShows(db, plays.map((play) => play.showId));
+  const showIds = plays.map((play) => play.showId);
+  const [showRows, recorded] = await Promise.all([loadPerformanceShows(db, showIds), showsWithRecording(db, showIds)]);
   const labels = await showLabelsFor(db, showRows);
   const bands = new Map(showRows.map((row) => [row.id, row.band]));
   // The plays come in the show order.
@@ -35,7 +38,8 @@ export async function getPublicWorkPerformances(workId: number, db: PrismaClient
   const dated = plays.flatMap((play) => {
     const show = labels.get(play.showId);
     const kind = play.kind === "uncounted show" ? (play.showType ?? "show").toLowerCase() : play.kind;
-    return show ? [{ ...play, kind, show }] : [];
+    const showKind = play.kind === "uncounted show" && play.showType ? showTypeNote(play.showType) : null;
+    return show ? [{ ...play, kind, showKind, show }] : [];
   });
   const played = dated.filter((play) => play.kind === "played");
   const segments = dated.length > 0 ? await loadShowSegments(db, dated.map((play) => play.showId)) : [];
@@ -48,6 +52,8 @@ export async function getPublicWorkPerformances(workId: number, db: PrismaClient
     after: sides.get(play.segmentId)?.after ?? null,
     gap: play.gap,
     kind: play.kind,
+    showKind: play.showKind,
+    hasRecording: recorded.has(play.showId),
     mark: play.mark,
     ...setFacts(segmentById.get(play.segmentId), bands.get(play.showId)),
     showBand: showBandTheme(bands.get(play.showId)),

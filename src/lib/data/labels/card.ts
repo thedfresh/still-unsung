@@ -15,3 +15,15 @@ export function recordCard(kind: string, record: { label: string | null; slug: s
   if (record.label === null) return { label: fallback, href: null };
   return { label: record.label, href: pathFor(kind, record.slug) };
 }
+
+/**
+ * Where a show's place line links in a list of shows (user, 2026-12-23): the page of the show's
+ * most specific place, which is the first part of the line that has a page (the venue, or the
+ * town when no venue is known). Null when no part has a page, or when that page is the one the
+ * list is on (`currentSlug`).
+ */
+export function placeLineHref(line: readonly { name: string; slug: string | null }[], currentSlug?: string): string | null {
+  const target = line.find((part) => part.slug);
+  if (!target || target.slug === currentSlug) return null;
+  return recordCard("Place", { label: target.name, slug: target.slug }).href;
+}

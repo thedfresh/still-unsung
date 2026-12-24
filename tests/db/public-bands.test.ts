@@ -248,9 +248,9 @@ describe("the person pages: the lineup rules (item 84)", () => {
       }
       // One show and two shows: the same reads. The songs on each row add no query. The "Sang"
       // list reads flat (HSA-620): five reads in place of one nested read.
-      // One read says which of the bands have a page.
+      // One read says which of the bands have a page, and one which shows have a recording.
       expect(counts[0]).toBe(counts[1]);
-      expect(counts[0]).toBeLessThanOrEqual(18);
+      expect(counts[0]).toBeLessThanOrEqual(19);
     } finally {
       await counter.client.$disconnect();
     }
