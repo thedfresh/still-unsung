@@ -173,7 +173,9 @@ export function attributedWords(text: string): string {
 }
 
 function heardWords(text: string, quoted: boolean): string {
-  const words = text.trim().replace(/^["“”]+/, "").replace(/["“”]+$/, "");
+  const trimmed = text.trim();
+  // With no quote marks of our own, only one pair around the whole text goes: a quoted title inside the words keeps both its marks.
+  const words = quoted ? trimmed.replace(/^["“”]+/, "").replace(/["“”]+$/, "") : (/^["“]([^"“”]*)["”]$/.exec(trimmed)?.[1] ?? trimmed);
   const direction = OPENING_DIRECTION.exec(words);
   if (!direction) return quoted ? `“${words}”` : words;
   const said = words.slice(direction[0].length);

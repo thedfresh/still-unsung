@@ -62,6 +62,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     // A segment with no work (an unknown song, talk) is not held back by a work kind.
     workCounts: row.work ? row.work.workKind.tickedByDefault : true,
     delivery: row.delivery,
+    workDefaultDelivery: work?.defaultDelivery ?? null,
     extent: row.extent,
     counting: parts.counted.get(row.id) ?? null,
     portionNote: row.portionNote,
@@ -74,6 +75,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     summary: row.summary,
     deliveredBy: publicName(row.deliveredBy),
     deliveredByHunter: row.deliveredBy !== null && isHunterKey(row.deliveredBy.key),
+    deliveredByHidden: row.deliveredBy !== null && !isShown(row.deliveredBy),
     deliveredByCertainty: row.deliveredByCertainty,
     vocals: vocalsOf(row),
     derivedSingers: parts.singers.get(row.id) ?? [],

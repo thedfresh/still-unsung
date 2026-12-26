@@ -83,6 +83,7 @@ describe("the Complete view's card words", () => {
   it("gives words after a speaker's name with no quote marks", () => {
     expect(attributedWords('"Hello there"')).toBe("Hello there");
     expect(attributedWords("[laughing] Hello there")).toBe("*[laughing]* Hello there");
+    for (const words of ['This is called "Test Song"', '"Test Song" is next', '"Song A" or "Song B"']) expect(attributedWords(words)).toBe(words);
   });
 
   it("says who sings a fragment inside an exchange", () => {

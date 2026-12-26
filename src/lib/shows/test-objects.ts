@@ -140,6 +140,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     workIsHidden: false,
     workCertainty: "CONFIRMED",
     workCounts: true,
+    workDefaultDelivery: null,
     delivery: null,
     extent: "COMPLETE",
     // The counting module's mark: a counted play unless a test says otherwise.
@@ -154,6 +155,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     summary: null,
     deliveredBy: null,
     deliveredByHunter: false,
+    deliveredByHidden: false,
     deliveredByCertainty: "CONFIRMED",
     vocals: [],
     derivedSingers: [],

@@ -112,6 +112,9 @@ describe("stage talk lines", () => {
     expect(drawn([talk("x"), fragment({ deliveredBy: "Jane Doe", deliveredByCertainty: "POSSIBLE" }), talk("y"), b])[0][1]).toBe("[Jane Doe (possible) sings a fragment of Tease]");
     expect(drawn([talk("x"), fragment({ hunterSatOut: true }), talk("y"), b])[0][1]).toBe("[A fragment of Tease]");
     expect(drawn([talk("x"), fragment({ workTitle: null, workSlug: null, workIsHidden: true }), talk("y"), b])[0][1]).toBe("[Hunter sings a fragment of a song whose title is not public]");
+    expect(drawn([talk("x"), fragment({ deliveredByHidden: true }), talk("y"), b])[0][1]).toBe("[A fragment of Tease]");
+    // With no delivery of its own, the work's default counts.
+    expect(drawn([talk("x"), fragment({ delivery: null, workDefaultDelivery: "SPOKEN" }), talk("y"), b])[0][1]).toBe("[Hunter recites a fragment of Tease]");
     // Its words show only when they are public.
     const sung = fragment();
     expect(drawn([talk("x"), sung, talk("y"), b], new Map([[sung.id, "La la"]]))[0][1]).toBe("[Hunter sings a fragment of Tease] La la");

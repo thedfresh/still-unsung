@@ -331,14 +331,14 @@ function fragmentNames(segment: PublicSegment, setSatOut: boolean): string[] {
   if (people.length > 0) return people.flatMap((person) => (person.isHunter ? ["Hunter"] : person.name ? [person.name] : []));
   if (segment.deliveredByHunter) return ["Hunter"];
   if (segment.deliveredBy) return [`${segment.deliveredBy}${publicCertaintyNote(segment.deliveredByCertainty)}`];
-  return setSatOut || segment.hunterSatOut ? [] : ["Hunter"];
+  return segment.deliveredByHidden || setSatOut || segment.hunterSatOut ? [] : ["Hunter"];
 }
 
 /** A fragment as a line of an exchange: "Hunter sings a fragment of A", then the words when they are public. */
 function fragmentLine(segment: PublicSegment, b: Builder): TalkLine {
   const words = b.talkWords.get(segment.id) ?? null;
   const named = segment.workTitle === null ? { title: segment.workIsHidden ? "a song whose title is not public" : "an unknown song" } : markedTitleOf(segment);
-  const lead = talkFragmentLead(fragmentNames(segment, b.setSatOut), segment.delivery);
+  const lead = talkFragmentLead(fragmentNames(segment, b.setSatOut), segment.delivery ?? segment.workDefaultDelivery);
   return { id: segment.id, speaker: null, text: words, isWords: words !== null, fragment: { lead, ...named, href: publicHref("Work", segment.workSlug) } };
 }
 
