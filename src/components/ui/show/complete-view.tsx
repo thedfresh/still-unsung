@@ -8,7 +8,8 @@ import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { AboutShow, Journal, MoreShows, NoSetlist, SourcesBox } from "./complete-sections";
 import { SetlistView } from "./setlist-view";
-import { OnStage, Recordings, StageTalk } from "./show-sections";
+import { OnStage, Recordings } from "./show-sections";
+import { StageTalk } from "./stage-talk";
 import { FirstsAndLasts } from "./show-view-sections";
 
 /**

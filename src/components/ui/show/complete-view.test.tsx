@@ -83,6 +83,15 @@ describe("CompleteView sections", () => {
     expect([...items[0].querySelectorAll("blockquote")].map((quote) => quote.textContent)).toEqual(["Audience: Call", "Hunter: Reply"]);
   });
 
+  it("shows a fragment inside an exchange as a direction in its place, with a link to its song", () => {
+    const fragment = song(2, "Tease", { extent: "FRAGMENT", counting: "fragment", workSlug: "tease" });
+    const page = draw({ sets: [set([talk("Call", { deliveredBy: "Audience" }), fragment, talk("More", { deliveredBy: "Audience" }), song(1, "Alpha")])] });
+    const items = page.querySelectorAll('section[aria-labelledby="stage-talk"] li');
+    expect(items).toHaveLength(1);
+    expect([...items[0].children].map((child) => child.textContent?.trim())).toEqual(["Before Alpha", "Audience: Call", "[Hunter sings a fragment of Tease]", "Audience: More"]);
+    expect(items[0].querySelector("[data-talk-fragment] a")?.getAttribute("href")).toBe("/songs/tease");
+  });
+
   it("says why a setlist is incomplete once, under the set, not again in About this show (HSA-577)", () => {
     const page = draw({ billedAs: "Invented Billing", sets: [set([song(1, "Alpha")], { incompleteReason: "Inferred from tape" })] });
     expect(page.textContent?.match(/Setlist incomplete/g)).toHaveLength(1);
