@@ -25,7 +25,7 @@ import type { SegmentQuote } from "@/lib/data/public/show-details";
 import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, releasedNote, allReleasedNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkLead } from "@/lib/data/wording";
+import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, releasedNote, allReleasedNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkFragmentLead, talkLead } from "@/lib/data/wording";
 import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
 import { numberNotes, setLine, type LineEntry, type LineNote, type PlainTitle } from "./setlist-line";
@@ -55,9 +55,11 @@ export interface TalkLine {
   text: string | null;
   /** The text is the words as heard (shown as a quotation), not the summary. */
   isWords: boolean;
+  /** Set for a fragment of a song inside the exchange, not a turn of talk: its text is the words sung, when they are public. */
+  fragment?: { lead: string; title: string; doubt?: string; href: string | null };
 }
 
-/** Talk with no song or other segment between its lines: one conversation under one lead. */
+/** Talk with no song on the line between its lines: one conversation under one lead. A fragment inside it is a line of its own. */
 export interface StageTalkEntry {
   number: number;
   id: number;
@@ -323,18 +325,39 @@ function nameSpeakers(run: { segment: PublicSegment; line: TalkLine }[]): void {
   }
 }
 
+/** Who sang a fragment, for its line in an exchange: the named singers, else who delivered it, else Hunter unless he sat out. */
+function fragmentNames(segment: PublicSegment, setSatOut: boolean): string[] {
+  const { people } = singersOfItem(segment);
+  if (people.length > 0) return people.flatMap((person) => (person.isHunter ? ["Hunter"] : person.name ? [person.name] : []));
+  if (segment.deliveredByHunter) return ["Hunter"];
+  if (segment.deliveredBy) return [`${segment.deliveredBy}${publicCertaintyNote(segment.deliveredByCertainty)}`];
+  return segment.deliveredByHidden || setSatOut || segment.hunterSatOut ? [] : ["Hunter"];
+}
+
+/** A fragment as a line of an exchange: "Hunter sings a fragment of A", then the words when they are public. */
+function fragmentLine(segment: PublicSegment, b: Builder): TalkLine {
+  const words = b.talkWords.get(segment.id) ?? null;
+  const named = segment.workTitle === null ? { title: segment.workIsHidden ? "a song whose title is not public" : "an unknown song" } : markedTitleOf(segment);
+  const lead = talkFragmentLead(fragmentNames(segment, b.setSatOut), segment.delivery ?? segment.workDefaultDelivery);
+  return { id: segment.id, speaker: null, text: words, isWords: words !== null, fragment: { lead, ...named, href: publicHref("Work", segment.workSlug) } };
+}
+
 /**
- * Adds the set's talk to the Stage talk section, in order. Talk that follows talk, with no other
- * segment between, is one entry; an interview is always its own. A talk with no public words, no
+ * Adds the set's talk to the Stage talk section, in order. Talk that follows talk is one entry,
+ * also across a fragment that is not on the line: the fragment is then a line of the exchange. A
+ * song on the line ends the entry; an interview is always its own. A talk with no public words, no
  * summary and no interview title has nothing to show, so it is left out.
  */
 function addTalk(segments: PublicSegment[], b: Builder): void {
   const shown = onLine(segments);
   const runs: { segment: PublicSegment; line: TalkLine }[][] = [];
   let open: { entry: StageTalkEntry; run: (typeof runs)[number] } | null = null;
+  // The fragments since the last talk: lines of the exchange only when more talk follows.
+  let heard: TalkLine[] = [];
   segments.forEach((segment, at) => {
     if (!isTalk(segment)) {
-      open = null;
+      if (shown(segment)) open = null;
+      heard = open ? [...heard, fragmentLine(segment, b)] : [];
       return;
     }
     const words = b.talkWords.get(segment.id) ?? null;
@@ -342,7 +365,8 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
     if (text === null && segment.workTitle === null) return;
     const line: TalkLine = { id: segment.id, speaker: null, text, isWords: words !== null };
     if (open && segment.workTitle === null) {
-      open.entry.lines.push(line);
+      open.entry.lines.push(...heard, line);
+      heard = [];
       open.run.push({ segment, line });
       return;
     }
@@ -357,6 +381,7 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
     b.talk.push(entry);
     runs.push(run);
     open = segment.workTitle === null ? { entry, run } : null;
+    heard = [];
   });
   runs.forEach(nameSpeakers);
 }

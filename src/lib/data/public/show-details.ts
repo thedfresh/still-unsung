@@ -180,9 +180,11 @@ export async function getPublicSegmentDetails(
   return buildSegmentDetails({ rows, words, wording, references });
 }
 
-/** The IDs of the public talk and interview segments of the sets. */
+/** The IDs of the public talk and interview segments, and of the fragments beside them: Stage talk shows both (`addTalk`). A set with no talk gives none. */
 export function talkIdsOf(sets: PublicSet[]): number[] {
-  return sets.flatMap((set) => set.segments.filter(isTalk).map((segment) => segment.id));
+  return sets
+    .filter((set) => set.segments.some(isTalk))
+    .flatMap((set) => set.segments.filter((segment) => isTalk(segment) || segment.counting === "fragment").map((segment) => segment.id));
 }
 
 /**

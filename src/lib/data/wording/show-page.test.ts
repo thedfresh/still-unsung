@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { doubtRank, guestLine, guestLineParts, leadVocalsNote, performerRole, quotedWords, recordingTypeName, releaseLinkLead, releaseLinkName, releasedNote, allReleasedNote, usualLeadsFact } from "./show-page";
+import { doubtRank, guestLine, guestLineParts, leadVocalsNote, performerRole, attributedWords, quotedWords, talkFragmentLead, recordingTypeName, releaseLinkLead, releaseLinkName, releasedNote, allReleasedNote, usualLeadsFact } from "./show-page";
 
 describe("the lead singers' words (item 157)", () => {
   it("names one singer as before and lists two or more as lead vocals, on the show page and the song page", () => {
@@ -69,6 +69,29 @@ describe("the Complete view's card words", () => {
     expect(quotedWords("Hello there")).toBe("“Hello there”");
     expect(quotedWords(" “Hello there” ")).toBe("“Hello there”");
     expect(quotedWords('"Hello there"')).toBe("“Hello there”");
+  });
+
+  it("puts a direction at the start of the words before the quote, but not a doubtful word, a lost word or a link", () => {
+    expect(quotedWords("[laughing] Hello there")).toBe("*[laughing]* “Hello there”");
+    expect(quotedWords('"[beginning clipped] "...there"')).toBe("*[beginning clipped]* “...there”");
+    expect(quotedWords("[laughs]")).toBe("*[laughs]*");
+    for (const words of ["[?] there", "[Jane?] Hello", "[unintelligible] there", "[Hello](/x) there", "[[Hello]] there", "Hello [laughs] there"]) {
+      expect(quotedWords(words)).toBe(`“${words}”`);
+    }
+  });
+
+  it("gives words after a speaker's name with no quote marks", () => {
+    expect(attributedWords('"Hello there"')).toBe("Hello there");
+    expect(attributedWords("[laughing] Hello there")).toBe("*[laughing]* Hello there");
+    for (const words of ['This is called "Test Song"', '"Test Song" is next', '"Song A" or "Song B"']) expect(attributedWords(words)).toBe(words);
+  });
+
+  it("says who sings a fragment inside an exchange", () => {
+    expect(talkFragmentLead(["Hunter"], null)).toBe("Hunter sings a fragment of");
+    expect(talkFragmentLead(["Jane Doe", "Hunter"], "SUNG")).toBe("Jane Doe and Hunter sing a fragment of");
+    expect(talkFragmentLead(["Hunter"], "SPOKEN")).toBe("Hunter recites a fragment of");
+    expect(talkFragmentLead(["Hunter"], "PLAYED")).toBe("An instrumental fragment of");
+    expect(talkFragmentLead([], null)).toBe("A fragment of");
   });
 
   it("says which releases a song is on, and names a release's link to a listening service (item 213)", () => {

@@ -70,6 +70,8 @@ export interface PublicSegment {
   /** False when the work's kind is not counted by default (an interview, a poem). */
   workCounts: boolean;
   delivery: PublicDelivery | null;
+  /** The work's default delivery, for a segment with none of its own. Null when the work is not public. */
+  workDefaultDelivery: PublicDelivery | null;
   extent: PublicExtent;
   /**
    * How the segment counts, from the counting module: "played" (a counted play), "fragment",
@@ -90,6 +92,8 @@ export interface PublicSegment {
   deliveredBy: string | null;
   /** Hunter himself delivered it: stage talk names him "Hunter". */
   deliveredByHunter: boolean;
+  /** A person who is not public delivered it: no one is named, and Hunter is not assumed. */
+  deliveredByHidden: boolean;
   deliveredByCertainty: PublicCertainty;
   vocals: PublicVocal[];
   /**

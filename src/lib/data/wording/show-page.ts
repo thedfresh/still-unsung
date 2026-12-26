@@ -155,12 +155,39 @@ export function recordingTypeName(type: string): string {
   return RECORDING_TYPE_NAMES[type.trim().toUpperCase()] ?? `${type} recording`;
 }
 
+/** A curator's direction at the start of words as heard: "[laughing] ". A doubtful or lost word ("[?]", "[Jane?]", "[unintelligible]") is part of the words, and "[…](…)" is a link. */
+const OPENING_DIRECTION = /^(\[(?!unintelligible|inaudible)[^[\]?*]+\])(?!\()\s*/i;
+
 /**
  * Words as heard, in curly quotes once: quote marks the text already has at its ends are
- * replaced, never doubled.
+ * replaced, never doubled. A direction at the start is not said aloud, so it stands before the
+ * quote, in italics (Markdown): "*[laughing]* “Hello”".
  */
 export function quotedWords(text: string): string {
-  return `“${text.trim().replace(/^["“”]+/, "").replace(/["“”]+$/, "")}”`;
+  return heardWords(text, true);
+}
+
+/** Words as heard after their speaker's name, which already says that they are speech: as `quotedWords`, with no quote marks. */
+export function attributedWords(text: string): string {
+  return heardWords(text, false);
+}
+
+function heardWords(text: string, quoted: boolean): string {
+  const trimmed = text.trim();
+  // With no quote marks of our own, only one pair around the whole text goes: a quoted title inside the words keeps both its marks.
+  const words = quoted ? trimmed.replace(/^["“”]+/, "").replace(/["“”]+$/, "") : (/^["“]([^"“”]*)["”]$/.exec(trimmed)?.[1] ?? trimmed);
+  const direction = OPENING_DIRECTION.exec(words);
+  if (!direction) return quoted ? `“${words}”` : words;
+  const said = words.slice(direction[0].length);
+  return said ? `*${direction[1]}* ${heardWords(said, quoted)}` : `*${direction[1]}*`;
+}
+
+/** The words before a fragment's title inside an exchange in Stage talk: "Hunter sings a fragment of", or with no one named "A fragment of". */
+export function talkFragmentLead(names: string[], delivery: string | null): string {
+  if (delivery === "PLAYED") return "An instrumental fragment of";
+  if (names.length === 0) return "A fragment of";
+  const verb = delivery === "SPOKEN" ? "recite" : "sing";
+  return `${joinWords(names)} ${verb}${names.length === 1 ? "s" : ""} a fragment of`;
 }
 
 /** The label of the songs that have their first counted play at this show, and are played again. */

@@ -1,73 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PublicText } from "@/components/ui/public-text";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { PerformerRole } from "@/components/ui/performer-role";
-import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, releaseLinkLead, releaseLinkName, publicCertaintyWords, guestLineParts, quotedWords, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, releaseLinkLead, releaseLinkName, publicCertaintyWords, guestLineParts, recordingTypeName, tapedByText } from "@/lib/data/wording";
 import { keyOf, type NoteSong, type PerformanceNotes } from "@/lib/shows/performance-notes";
-import type { StageTalkEntry, TalkLine } from "@/lib/shows/setlist";
 import type { RecordingSources } from "@/lib/shows/sources";
 import { CARD_HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
-import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { SourceMarks } from "./source-marks";
 import { ListenIcon, hasListenIcon } from "./listen-icons";
-
-/** The speaker's name before the words: "Audience: ". */
-function Speaker({ speaker }: { speaker: NonNullable<TalkLine["speaker"]> }) {
-  return (
-    <span data-speaker="">
-      <span className="font-semibold">{speaker.name}</span>
-      <UncertainMark doubt={speaker.doubt} />:{" "}
-    </span>
-  );
-}
-
-/**
- * Stage talk (Complete view, HSA-568): its own section, apart from the setlist line. Each talk is
- * one or more quotes in the page's body text (direction C, HSA-571), under a small grey label that ties it to
- * its song: "Before A", else "After A" (`talkLead`); then the interview in italics. A
- * conversation is one entry, a quote per turn, with its speakers named. A talk shows
- * its words as heard when they are public, in curly quotes, else its summary, always in full (no
- * "read all" control). Both go through the shared text renderer, so a link in them is a link.
- */
-export function StageTalk({ entries }: { entries: StageTalkEntry[] }) {
-  if (entries.length === 0) return null;
-  return (
-    <section aria-labelledby="stage-talk">
-      <SectionHeading id="stage-talk" look="band">
-        {SHOW_SECTION_TITLES.stageTalk}
-      </SectionHeading>
-      <ol role="list" className="flex flex-col gap-3.5">
-        {entries.map((entry) => (
-          <li key={entry.id} id={`talk-${entry.number}`}>
-            <p className="text-small font-semibold text-body">
-              {entry.lead}
-              {entry.interview && (
-                <span className="font-normal">
-                  {" "}
-                  · <em>{entry.interview}</em>
-                </span>
-              )}
-            </p>
-            {entry.lines.map(
-              (line) =>
-                line.text && (
-                  <blockquote key={line.id} className={`max-w-[66ch] text-body not-first-of-type:mt-1.5 ${line.isWords ? "whitespace-pre-line" : ""}`.trim()}>
-                    <PublicText source={line.isWords ? quotedWords(line.text) : line.text} leading={line.speaker ? <Speaker speaker={line.speaker} /> : undefined} />
-                  </blockquote>
-                ),
-            )}
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
 
 /**
  * A part of the show page with its heading: a card with a small heading, as the Verbose and Sources

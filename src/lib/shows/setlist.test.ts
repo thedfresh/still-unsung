@@ -92,9 +92,32 @@ describe("stage talk lines", () => {
     // A speaker who is not known has no name, and a doubt stays beside the name.
     const doubted = buildShowSetlist([set([talk("x"), talk("y", { deliveredBy: "Jane Doe", deliveredByCertainty: "POSSIBLE" })])]).talk[0].lines;
     expect(doubted.map((line) => line.speaker)).toEqual([null, { name: "Jane Doe", doubt: "possible" }]);
-    // A fragment between two talks, and the end of a set, both end a conversation.
-    const fragment = song(2, "Tease", { extent: "FRAGMENT", counting: "fragment" });
-    expect(spoken([set([talk("x"), fragment, talk("y"), song(3, "B")]), set([talk("z")])])).toHaveLength(3);
+    // The end of a set ends a conversation.
+    expect(spoken([set([talk("x"), talk("y")]), set([talk("z")])])).toHaveLength(2);
+  });
+
+  it("keeps an exchange together across a fragment, which is a line in its place", () => {
+    const fragment = (over = {}) => song(2, "Tease", { extent: "FRAGMENT", counting: "fragment", workSlug: "tease", ...over });
+    const drawn = (segments: Parameters<typeof set>[0], words?: Map<number, string>) =>
+      buildShowSetlist([set(segments)], words).talk.map((entry) => entry.lines.map((line) => (line.fragment ? `[${line.fragment.lead} ${line.fragment.title}] ${line.text ?? ""}`.trim() : line.text)));
+    const b = song(3, "B");
+    expect(drawn([talk("x"), fragment(), talk("y"), b])).toEqual([["x", "[Hunter sings a fragment of Tease]", "y"]]);
+    // Only between two talks: at the start or the end of the talk it stays a note of the setlist.
+    expect(drawn([fragment(), talk("x"), fragment(), b, talk("y")])).toEqual([["x"], ["y"]]);
+    expect(drawn([talk("x"), fragment(), b, fragment(), talk("y")])).toEqual([["x"], ["y"]]);
+    // A set of fragments only keeps them on the line, so there they end a conversation.
+    expect(drawn([talk("x"), fragment(), talk("y")])).toEqual([["x"], ["y"]]);
+    // Who sang: the singer, else who delivered it; no one when Hunter sat out. A title that is not public stays hidden.
+    expect(drawn([talk("x"), fragment({ vocals: [vocal("Jane Doe")] }), talk("y"), b])[0][1]).toBe("[Jane Doe sings a fragment of Tease]");
+    expect(drawn([talk("x"), fragment({ deliveredBy: "Jane Doe", deliveredByCertainty: "POSSIBLE" }), talk("y"), b])[0][1]).toBe("[Jane Doe (possible) sings a fragment of Tease]");
+    expect(drawn([talk("x"), fragment({ hunterSatOut: true }), talk("y"), b])[0][1]).toBe("[A fragment of Tease]");
+    expect(drawn([talk("x"), fragment({ workTitle: null, workSlug: null, workIsHidden: true }), talk("y"), b])[0][1]).toBe("[Hunter sings a fragment of a song whose title is not public]");
+    expect(drawn([talk("x"), fragment({ deliveredByHidden: true }), talk("y"), b])[0][1]).toBe("[A fragment of Tease]");
+    // With no delivery of its own, the work's default counts.
+    expect(drawn([talk("x"), fragment({ delivery: null, workDefaultDelivery: "SPOKEN" }), talk("y"), b])[0][1]).toBe("[Hunter recites a fragment of Tease]");
+    // Its words show only when they are public.
+    const sung = fragment();
+    expect(drawn([talk("x"), sung, talk("y"), b], new Map([[sung.id, "La la"]]))[0][1]).toBe("[Hunter sings a fragment of Tease] La la");
   });
 
   it("names a talk by a song on the line, not by a fragment that became a note", () => {
