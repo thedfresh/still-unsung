@@ -1,32 +1,76 @@
-import type { PrismaClient } from "@/generated/prisma/client";
-import type { ChangeLine } from "@/lib/changes/line-text";
-import { getPrisma } from "@/lib/db";
-import { describeChangeEvidence, EVIDENCE_INCLUDE } from "@/lib/data/changes/list";
+import { changeDetailText, shareChars, type ChangeLine } from "@/lib/changes/line-text";
+import { changesetsById, isListed, listChangesets, type AppliedRange, type ChangesetRow } from "@/lib/data/changes/list";
 import { listPendingPreviews } from "@/lib/data/changes/pending";
 import { countsOfSummary } from "@/lib/data/changes/preview";
+import { pageCount } from "@/lib/lists/pages";
 
 /**
- * The short lists of changes that the MCP tool `list_changes` gives (the changes
- * module's `recent` and `pending`). One line for each change: no readout, no items. The Changes
- * page keeps the full readout (`listChangesets`).
+ * What the MCP tool `list_changes` gives (the changes module's `recent` and `pending`): one line
+ * for each change, and the detail of a few changes named by ID. The lines and the detail come
+ * from the same rows as the Changes page (`listChangesets`), so the readout is the same text.
  */
 
 /** The most lines one call gives. */
 export const MAX_CHANGE_LINES = 50;
+/** The most changes one call gives the detail of. */
+export const MAX_DETAIL_CHANGES = 5;
+/** The most characters of readout one call gives, shared by the changes it names (`shareChars`). */
+export const MAX_DETAIL_CHARS = 40_000;
 
-/** The latest applied (and undone) changes, newest first. */
-export async function recentChanges(limit = 20, db: PrismaClient = getPrisma()): Promise<ChangeLine[]> {
-  const take = Math.min(Math.max(limit, 1), MAX_CHANGE_LINES);
-  const rows = await db.changeset.findMany({ where: { status: { in: ["APPLIED", "UNDONE"] } }, take, orderBy: [{ appliedAt: "desc" }, { id: "desc" }], include: { ...EVIDENCE_INCLUDE, user: { select: { email: true } } } });
-  return rows.map((row) => ({
+function lineOf(row: ChangesetRow): ChangeLine {
+  return {
     id: row.id,
     state: row.status === "UNDONE" ? "undone" : "applied",
     counts: countsOfSummary(row.summary),
-    who: row.user.email,
-    evidence: describeChangeEvidence(row),
+    who: row.userEmail,
+    evidence: row.evidence,
     at: row.appliedAt ?? row.createdAt,
     undoes: row.undoesId,
-  }));
+    listed: isListed(row),
+    shows: row.shows.map((show) => show.label),
+  };
+}
+
+export interface ChangeLinePage {
+  lines: ChangeLine[];
+  total: number;
+  page: number;
+  pages: number;
+}
+
+/**
+ * One page of the applied (and undone) changes, newest first. `range` keeps only the changes
+ * applied inside it. A page past the end gives the last page.
+ */
+export async function changeLinePage(options: { limit?: number; page?: number; range?: AppliedRange } = {}): Promise<ChangeLinePage> {
+  const size = Math.min(Math.max(options.limit ?? 20, 1), MAX_CHANGE_LINES);
+  const { changes, total, page } = await listChangesets(options.page ?? 1, size, options.range);
+  return { lines: changes.map(lineOf), total, page, pages: pageCount(total, size) };
+}
+
+/** The latest applied (and undone) changes, newest first. */
+export async function recentChanges(limit = 20): Promise<ChangeLine[]> {
+  return (await changeLinePage({ limit })).lines;
+}
+
+/**
+ * The detail of the changes with these IDs, in the order asked: each one's line and its readout,
+ * the text the Changes page shows. Only an applied or undone change has detail: an open preview
+ * and an unknown ID each get one line that says so.
+ */
+export async function changeDetails(ids: number[]): Promise<string[]> {
+  const asked = [...new Set(ids)].slice(0, MAX_DETAIL_CHANGES);
+  const found = new Map((await changesetsById(asked)).map((row) => [row.id, row]));
+  const applied = asked.flatMap((id) => {
+    const row = found.get(id);
+    return row && row.status !== "PREVIEWED" ? [row] : [];
+  });
+  const shares = shareChars(applied.map((row) => row.readout.length), MAX_DETAIL_CHARS);
+  const detail = new Map(applied.map((row, index) => [row.id, changeDetailText(lineOf(row), row.readout, shares[index])]));
+  return asked.map((id) => {
+    if (!found.has(id)) return `No change ${id}.`;
+    return detail.get(id) ?? `Change ${id} is an open preview, not an applied change. It has no detail here: the user reads it in the admin.`;
+  });
 }
 
 /** The open previews, newest first (the pending list of the admin). */

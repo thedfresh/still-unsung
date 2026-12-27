@@ -8,11 +8,10 @@ import { previewChanges } from "@/lib/data/changes/preview";
 import { previewUndo } from "@/lib/data/changes/undo";
 import { getImportRules } from "@/lib/data/guide-pages";
 import { findRecord, getRecord, reportSearch, searchRecords } from "@/lib/data/records";
-import { changeLineText } from "@/lib/changes/line-text";
-import { MAX_CHANGE_LINES, pendingChanges, recentChanges } from "@/lib/data/changes/recent";
 import { AGENT_APPLY_RULE, MCP_INSTRUCTIONS } from "@/lib/import-rules";
 import { toErrorBody } from "@/lib/errors";
 import { registerActionTool } from "@/lib/mcp/action-tool";
+import { registerChangesTool } from "@/lib/mcp/changes-tool";
 import { formatApplyResult } from "@/lib/mcp/format";
 import { registerLyricsTools } from "@/lib/mcp/lyrics-tools";
 import type { CurrentUser } from "@/lib/roles";
@@ -154,18 +153,7 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
 
   registerActionTool(server, user, run);
 
-  server.registerTool(
-    "list_changes",
-    {
-      description: `List changes, newest first, one line each, with the change ID that preview_undo takes. state "applied" (the default) lists the changes that were applied, and the ones that were undone. state "pending" lists the open previews: they are not applied yet, and the user may apply or discard them in the admin. At most ${MAX_CHANGE_LINES} lines.`,
-      inputSchema: { state: z.enum(["applied", "pending"]).optional(), limit: z.number().int().min(1).max(MAX_CHANGE_LINES).optional() },
-    },
-    ({ state, limit }) =>
-      run(async () => {
-        const lines = state === "pending" ? await pendingChanges(limit) : await recentChanges(limit);
-        return lines.length === 0 ? `No ${state ?? "applied"} changes.` : lines.map(changeLineText).join("\n");
-      }),
-  );
+  registerChangesTool(server, run);
 
   return server;
 }
