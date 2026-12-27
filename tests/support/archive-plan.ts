@@ -9,6 +9,27 @@
  */
 export const LEAK_MARK = "zzleak";
 
+/**
+ * The marks of the seven kinds the curator keeps private (HSA-319, docs/CONVENTIONS.md section 13),
+ * lower case. Each starts with `LEAK_MARK`, so the generic check finds them too; the leak test also
+ * checks each kind on its own, so a leak names its kind. A private show or venue is also found by
+ * its ID.
+ */
+export const ITEM_MARKS = {
+  "private notes": [`${LEAK_MARK} private note`],
+  "whole shows": [`${LEAK_MARK}-show-`],
+  "a private venue": [`${LEAK_MARK} private venue`, `${LEAK_MARK}-venue-`],
+  "private sources": [`${LEAK_MARK} private source`, `${LEAK_MARK}-private-source`, `${LEAK_MARK} stored text`],
+  "guide pages": [`${LEAK_MARK} guide`, `${LEAK_MARK}-guide`],
+  "rights-limited lyrics": [`${LEAK_MARK} words`, `${LEAK_MARK} wording`],
+  "citation notes": [`${LEAK_MARK} citation note`, `${LEAK_MARK} citation excerpt`],
+} as const;
+
+export type PrivateItem = keyof typeof ITEM_MARKS;
+
+/** The public guide page whose text links each private record (`realistic-seed.ts`). */
+export const GUIDE_SLUG = "invented-guide";
+
 export type Certainty = "CONFIRMED" | "PROBABLE" | "POSSIBLE";
 export type Status = "TOOK_PLACE" | "CANCELED" | "SPURIOUS" | "UNKNOWN";
 
@@ -227,6 +248,28 @@ export function privateIndexes(plan: ArchivePlan): { sets: number[]; segments: n
   });
   const indexes = (flags: boolean[]) => flags.flatMap((flag, i) => (flag ? [i] : []));
   return { sets: indexes(privateSet), segments: indexes(privateSegment) };
+}
+
+/** The entries of a count map for the usable indexes, the largest count first. */
+function ranked(map: Map<number, number>, usable: (index: number) => boolean): [number, number][] {
+  return [...map.entries()].filter(([index]) => usable(index)).sort((a, b) => b[1] - a[1]);
+}
+
+/** Each public show with its number of segments, the largest first. */
+export function rankedShows(plan: ArchivePlan): [number, number][] {
+  const perShow = new Map<number, number>();
+  for (const segment of plan.segments) {
+    const show = plan.sets[segment.set].show;
+    perShow.set(show, (perShow.get(show) ?? 0) + 1);
+  }
+  return ranked(perShow, (i) => plan.shows[i].isPublic);
+}
+
+/** Each public work with its number of segments, the most played first. */
+export function rankedWorks(plan: ArchivePlan): [number, number][] {
+  const perWork = new Map<number, number>();
+  for (const segment of plan.segments) if (segment.work !== null) perWork.set(segment.work, (perWork.get(segment.work) ?? 0) + 1);
+  return ranked(perWork, (i) => plan.works[i].isPublic);
 }
 
 /**

@@ -15,7 +15,6 @@ export interface ChangesetRow {
   status: string;
   /** The changeset this one undid, or null. */
   undoesId: number | null;
-  isPublic: boolean;
   summary: string;
   createdAt: Date;
   appliedAt: Date | null;
@@ -34,9 +33,6 @@ export interface ChangesetRow {
   shows: ShowLink[];
   items: Array<{ position: number; tableName: string; label: string; recordId: number; action: string; before: Row | null; after: Row | null }>;
 }
-
-/** Whether a change is marked for the public list of recent changes: the changeset's own mark. */
-export const isListed = (change: ChangesetRow): boolean => change.isPublic;
 
 /** The fields a query needs to name a changeset's evidence in words. */
 export const EVIDENCE_INCLUDE = { source: { select: { title: true } }, contributor: { select: { name: true } } } as const;
@@ -146,7 +142,6 @@ async function withReadouts(rows: StoredChangeset[]): Promise<ChangesetRow[]> {
       path: row.path,
       status: row.status,
       undoesId: row.undoesId,
-      isPublic: row.isPublic,
       summary: row.summary,
       createdAt: row.createdAt,
       appliedAt: row.appliedAt,

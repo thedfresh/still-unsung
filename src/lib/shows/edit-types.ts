@@ -384,7 +384,7 @@ export interface ShowEditData {
   publicHref: string | null;
   /** The old site's data for the show, read-only; null when it has none. */
   legacy: LegacyPart[] | null;
-  /** HSA-628: the show's stored entry for "Tapes we're looking for"; null when it has none (Automatic, no note). */
+  /** HSA-628: the show's stored entry for "Tapes we're looking for"; null when it has none (Automatic, no note, not marked). */
   tapeWant?: EditTapeWant | null;
   /** HSA-628: what the tapes rule reads of the stored show, for the line that says what Automatic does now. */
   tapeWantFacts?: TapeWantShowFacts;
@@ -399,4 +399,6 @@ export interface EditTapeWant {
   reason: string | null;
   /** PUBLIC: Markdown, under the show's row on the tapes page. */
   note: string | null;
+  /** HSA-646: "A tape is known to exist": the show is in the page's section "Tapes we know exist". */
+  tapeKnown: boolean;
 }

@@ -60,6 +60,15 @@ export const publicMarkOf = (record: { isPublic: boolean }): boolean => record.i
 
 export const publicMarkField = (mark: boolean): { isPublic: boolean } => ({ isPublic: mark });
 
+/**
+ * A stored row's own mark, as a change item keeps it (its `before` or `after`): false only when
+ * the row says private. A row with no mark (a detail row), or no row, counts as public.
+ */
+export const storedMarkOf = (row: Record<string, unknown> | null): boolean => row?.isPublic !== false;
+
+/** A stored note row's mark: a note is public only when its row says so. */
+export const storedNoteIsPublic = (row: Record<string, unknown> | null): boolean => row?.isPublic === true;
+
 /** Select the mark and the page text of a record's own `entities` row, for an editor's shared panel (HSA-313). */
 export const PANEL_ENTITY_SELECT = { isPublic: true, pageText: true } as const;
 

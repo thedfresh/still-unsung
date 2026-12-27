@@ -53,7 +53,8 @@ the code deletes its entries. Never add an entry; move the code instead.
   Each foundation asserts that every surface gives the same answer. (test)
 - **Generated archive** (`tests/db/realistic-archive.test.ts`). 850 shows with private records
   at every level. (test)
-  - *Leak test:* no public page load shows a private record or a `PRIVATE` field.
+  - *Leak test:* no public page load, and no page the plain server draws, shows a private record
+    or a `PRIVATE` field (section 13, *What the curator keeps private*).
   - *Speed check:* each page load against its budget (5 ms a record query, 15 ms a whole-archive
     pass, 40 ms and 15 queries a page). It reports only, until `ENFORCE_SPEED_BUDGETS` is set.
   - *Song numbers:* on every show, the numbered rows are the counted plays of `countedIn`.
@@ -77,7 +78,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 
 | Decision | Module | Check |
 |---|---|---|
-| Visibility: is a record public, through its parent too | `src/lib/data/visibility/rules.ts` (`visibleWhere`, `hiddenWhere`, `visibleSql`) | Lint; `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
+| Visibility: is a record public, through its parent too | `src/lib/data/visibility/rules.ts` (`visibleWhere`, `hiddenWhere`, `visibleSql`) | Lint; `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts`; the leak test in `tests/db/realistic-archive.test.ts` |
 | Which people and bands have a page: Hunter, his bands, and those who performed with him or have page text. Any other is plain text, with no search result; a writer's or act's address forwards (`personPageWhere`, `bandPageWhere`) | `src/lib/data/visibility/person-page.ts`, `src/lib/data/visibility/band-page.ts` | `tests/db/person-page.test.ts`; `tests/db/band-page-rule.test.ts` |
 | Private fields: never public, never set by the agent | `src/lib/visibility/private-fields.ts` (the schema's `PRIVATE` and `AGENT-READ-ONLY` marks) | `src/lib/visibility/private-fields.test.ts` |
 | Show order, the show index, previous and next | `src/lib/data/order/show-order.ts`, `show-index.ts`, `show-neighbours.ts` | Lint; `tests/db/show-order.test.ts` |
@@ -101,7 +102,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | The setlist key: the styles a setlist uses and what each means. A style means the same on every show; a fact about one song is a note. A list of cards has one key, above it | `src/lib/shows/setlist-key.ts`; UI `src/components/ui/show/setlist-key.tsx` | `src/lib/shows/setlist-key.test.ts`; `src/components/ui/show/timeline-card.test.tsx` |
 | A show has a setlist: a public segment in at least one set; sets with no segment count as no setlist (`hasSetlist`; the same rule as one query for the show list's "A known setlist" switch, `showsWithSetlist` in `src/lib/data/shows/public-list.ts`) | `src/lib/shows/setlist.ts` | `src/lib/shows/setlist.test.ts`; `src/components/ui/show/complete-view.test.tsx` |
 | Show list: which shows, from which filters; the kinds of show; the `/shows` address and its date span (`parsePeriod`, `listFilterHref`); the pill row, its counts and words. The browser and the server filter by the same rules (`passes`) | `src/lib/data/shows/public-list.ts`; `src/lib/data/public/show-list.ts`; `src/lib/shows/show-kinds.ts`, `src/lib/shows/show-filters.ts`, `src/lib/shows/show-list.ts`, `src/lib/shows/period.ts`; `src/lib/validation/show-list.ts`; UI `src/components/ui/show/pill-bar.tsx`, `src/components/ui/show/filtered-shows.tsx`, `src/components/ui/show/address-filter.ts` | `tests/db/public-show-list.test.ts`; `src/lib/shows/show-kinds.test.ts`; `src/lib/shows/show-filters.test.ts`; `src/lib/shows/period.test.ts`; `src/lib/shows/show-list.test.ts`; `src/components/ui/show/filtered-shows.test.tsx`; `src/components/ui/show/filtered-cards.test.tsx`; `tests/e2e/public-show-list.spec.ts` |
-| Tapes we're looking for: which public shows the tapes page lists, in its setlist list and its dated list. The curator's choice per show wins over the rule (`isTapeWanted`). The private reason is never public | `src/lib/shows/tapes-wanted.ts`; `src/lib/data/public/tapes-wanted.ts`; the editor's entry in `src/lib/shows/draft-tape-want.ts`, `src/lib/data/shows/edit-tape-want.ts` | `src/lib/shows/tapes-wanted.test.ts`; `src/lib/shows/draft-tape-want.test.ts`; `src/components/admin/show-editor/tapes-wanted-section.test.tsx`; `tests/db/tapes-wanted.test.ts`; `tests/db/show-tapes-wanted-editor.test.ts` |
+| Tapes we're looking for: which public shows the tapes page lists, in its setlist list and its dated list, and which go in "Tapes we know exist" (`tapeSectionOf`). The curator's choice per show wins over the rule. The private reason is never public | `src/lib/shows/tapes-wanted.ts`; `src/lib/data/public/tapes-wanted.ts`; the editor's entry in `src/lib/shows/draft-tape-want.ts`, `src/lib/data/shows/edit-tape-want.ts` | `src/lib/shows/tapes-wanted.test.ts`; `src/lib/shows/draft-tape-want.test.ts`; `src/components/admin/show-editor/tapes-wanted-section.test.tsx`; `tests/db/tapes-wanted.test.ts`; `tests/db/show-tapes-wanted-editor.test.ts` |
 | Sources of a show: the citations on the show and on every part of it, public or not (`showCitationCounts`, `showNoSourceWhere`) | `src/lib/data/shows/cited.ts` | `tests/db/admin-list-filters.test.ts` |
 | Hunter's journal entries among a show's notes: a note that opens with its bold credit, "**Robert Hunter, … Journal …**" (`splitJournalNotes`). They have their own section | `src/lib/shows/journal-notes.ts` | `src/lib/shows/journal-notes.test.ts` |
 | The Complete view's Sources box: its lines, each line's credits and their words (`buildSourcesBox`), a source "via" another. A private source gives only its GDSets page and its citation's public person; a private via nothing. A citation's note or excerpt is never read | `src/lib/shows/sources-box.ts` (`buildSourcesBox`); `src/lib/data/public/show-credits-queries.ts`; `getPublicShowEvidence` in `src/lib/data/public/show.ts`; UI `SourcesBox` in `src/components/ui/show/complete-sections.tsx` | `src/lib/shows/sources-box.test.ts`; `tests/db/show-sources-box.test.ts`; `tests/db/plain-show-page.test.ts`; `tests/e2e/public-show.spec.ts` |
@@ -174,6 +175,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | The shared save: preview, apply, undo | `src/lib/data/changes/` (`write-edits.ts`, `preview.ts`, `apply.ts`, `undo-items.ts`, `admin-save.ts`) | `tests/db/admin-save.test.ts`; `tests/db/undo.test.ts` |
 | Hunter's key never changes or moves | `src/lib/people/hunter.ts`; `checkHunterKey` in `src/lib/data/changes/write-edits.ts` | `tests/db/person-band-editors.test.ts` |
 | Change lines and the detail of a change by ID (the readout of the Changes page, from one mapping: `withReadouts`), show history, recently added. A range of days is in UTC | `src/lib/data/changes/recent.ts`, `src/lib/data/changes/list.ts`, `src/lib/changes/line-text.ts`, `src/lib/dates/utc-day.ts`; `src/lib/data/shows/edit-history.ts`, `src/lib/data/changes/added.ts` | `tests/db/mcp-find-and-list.test.ts`; `tests/db/admin-save.test.ts`; `src/lib/changes/line-text.test.ts`; `src/lib/dates/utc-day.test.ts`; `tests/db/show-history.test.ts` |
+| Recent updates: the public facts a change made, by type (five listed, five counted), with their show and line. Stored in the same save; an undo removes them; the type decides, never the changeset's public mark. A deleted record is judged by its delete item | `src/lib/data/updates/` (`eventsOf`, `recordUpdates`, `fillRecentUpdates`); `isNeverPublicField`; lines in `src/lib/data/wording/updates.ts`; `MADE_AFTER_IMPORT` in `src/lib/data/changes/added.ts`; `scripts/fill-recent-updates.ts` | `tests/db/recent-updates.test.ts`; `src/lib/data/wording/updates.test.ts` |
 | What waits for the admin (the Changes count on the top bar's menu) | `src/lib/data/admin-counts/index.ts` | `tests/db/admin-counts.test.ts` |
 | Server drafts and the review step | `src/lib/data/drafts/index.ts`; `src/components/admin/drafts/` | `tests/db/review-step.test.ts`; `tests/db/proposal-copy.test.ts` |
 | One draft for a show and its lyric pages | `src/lib/drafts/joined.ts` | `src/lib/drafts/joined.test.ts` |
@@ -319,6 +321,11 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 - A constraint Prisma cannot express (`DEFERRABLE`) is hand-written SQL in a migration. The schema
   declares the plain `@@unique` with the same `map:` name, so Prisma sees no drift. The migration
   first checks the stored data and stops with a plain message. (test: `tests/db/constraints.test.ts`)
+- The web app's database client (`getPrisma`, used by both servers) has a safety ceiling, not a
+  speed budget: `DB_STATEMENT_TIMEOUT_MS` (default 10000), `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`
+  (120000, never below a save's own limit) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
+  migrations, backups and scripts stay unlimited. A save, preview, undo or merge sets no longer
+  statement limit, as each statement is small. (test: `tests/db/database-limits.test.ts`)
 - After a schema change, run `npm run db:content-model`. (test: `scripts/content-model/content-model.test.ts`)
 
 ## 7. Components, mobile and accessibility
@@ -450,8 +457,10 @@ one exception: a GitHub agent run runs only the specs its prompt names
 - Security headers come from one list, `src/lib/security-headers.ts`: `next.config.ts` sends it
   for every route, and the plain public server on every answer it makes. (test:
   `tests/e2e/admin-auth.spec.ts`; `src/public-server/server.test.ts`)
-- No public page, frame or footer imports a module that reaches the session (`@/lib/current-user`,
-  `@/auth`, `next-auth`). The one exception is the show page's Sources view check. (test:
+- No public route file, frame or footer imports a module that reaches the session
+  (`@/lib/current-user`, `@/auth`, `next-auth`). A public route file is any file under `src/app`
+  outside the admin and the API (the sitemap, robots.txt and the feed too), and the public API
+  routes. The one exception is the show page's Sources view check. (test:
   `src/app/(public)/no-session.test.ts`)
 - `robots.txt` disallows `/admin` and `/api/`, which also send `X-Robots-Tag: noindex`. (unchecked)
 - No secrets in the repository; settings come from the environment. Never set
@@ -539,6 +548,26 @@ Every admin edit goes through the same save as an agent edit.
 
 Every public page reads through `src/lib/data/public/`. A record is public when its own flag is
 true and the record it sits inside is public too.
+
+**What the curator keeps private.** Each kind below is hidden from every public output: the pages
+of both servers, the stored show list, search and suggestions, the menu and the sitemap, wikilinks,
+page metadata and JSON-LD, and the logs. (test: `tests/db/realistic-archive.test.ts`, one leak
+test per kind)
+
+1. **Private notes:** a note with its flag off, on any record.
+2. **Whole shows:** a private show, with its sets and setlist.
+3. **A private venue:** the place itself. A city or region it sits in stays public.
+4. **Private sources:** a private source, and a source's extracted text. The Sources box may credit
+   a private GDSets image, but only by its kind, the fact it gives and its GDSets page: never its
+   title, the image or a note. (test: `tests/db/show-sources-box.test.ts`)
+5. **Guide pages:** a private page, and any link to it.
+6. **Rights-limited lyrics:** words as heard and a version's wording, unless their flag allows them.
+7. **Citation notes:** a citation's note and its excerpt. No public page shows them.
+
+**The generic rule.** Any other kind keeps a working private flag. A private record is hidden
+wherever it would appear by name or link, and it drops out of lists and counts. A wikilink to it
+shows the author's own words, with no link. (test: the leak test's generic case;
+`tests/db/text.test.ts`)
 
 - Visibility is one table in code (`src/lib/data/visibility/rules.ts`). A public read uses only
   its builders and never names `isPublic` itself. A new kind gets a row first. (build; test:

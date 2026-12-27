@@ -1,5 +1,5 @@
 import { changeDetailText, shareChars, type ChangeLine } from "@/lib/changes/line-text";
-import { changesetsById, isListed, listChangesets, type AppliedRange, type ChangesetRow } from "@/lib/data/changes/list";
+import { changesetsById, listChangesets, type AppliedRange, type ChangesetRow } from "@/lib/data/changes/list";
 import { listPendingPreviews } from "@/lib/data/changes/pending";
 import { countsOfSummary } from "@/lib/data/changes/preview";
 import { pageCount } from "@/lib/lists/pages";
@@ -26,7 +26,6 @@ function lineOf(row: ChangesetRow): ChangeLine {
     evidence: row.evidence,
     at: row.appliedAt ?? row.createdAt,
     undoes: row.undoesId,
-    listed: isListed(row),
     shows: row.shows.map((show) => show.label),
   };
 }

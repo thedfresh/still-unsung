@@ -173,6 +173,18 @@
    "SOURCE",
    "SOURCE_WORK",
    "GUIDE_PAGE"
+  ],
+  "UpdateKind": [
+   "NEW_DATE",
+   "NEW_SETLIST",
+   "SETLIST_CORRECTION",
+   "DATE_VENUE_CORRECTION",
+   "RECORDING_ADDED",
+   "START_TIME",
+   "WHO_PLAYED",
+   "SHOW_NOTES",
+   "SONG_CREDITS",
+   "SOURCES"
   ]
  },
  "models": {
@@ -1454,6 +1466,13 @@
      "required": false,
      "list": false,
      "hasDefault": false
+    },
+    "tapeKnown": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
     },
     "rev": {
      "type": "Int",
@@ -4210,6 +4229,82 @@
      "required": false,
      "list": false,
      "hasDefault": false
+    }
+   },
+   "entityKind": null
+  },
+  "RecentUpdate": {
+   "delegate": "recentUpdate",
+   "table": "recent_updates",
+   "fields": {
+    "id": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "isId": true
+    },
+    "changesetId": {
+     "type": "Int",
+     "required": true,
+     "list": false,
+     "hasDefault": false,
+     "fk": "Changeset"
+    },
+    "kind": {
+     "type": "UpdateKind",
+     "required": true,
+     "list": false,
+     "hasDefault": false,
+     "enum": [
+      "NEW_DATE",
+      "NEW_SETLIST",
+      "SETLIST_CORRECTION",
+      "DATE_VENUE_CORRECTION",
+      "RECORDING_ADDED",
+      "START_TIME",
+      "WHO_PLAYED",
+      "SHOW_NOTES",
+      "SONG_CREDITS",
+      "SOURCES"
+     ]
+    },
+    "changedAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": false
+    },
+    "firstShowId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "showId": {
+     "type": "Int",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "line": {
+     "type": "String",
+     "required": false,
+     "list": false,
+     "hasDefault": false
+    },
+    "namedIds": {
+     "type": "Int",
+     "required": false,
+     "list": true,
+     "hasDefault": true,
+     "default": []
+    },
+    "createdAt": {
+     "type": "DateTime",
+     "required": true,
+     "list": false,
+     "hasDefault": true
     }
    },
    "entityKind": null

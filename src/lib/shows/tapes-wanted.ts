@@ -1,3 +1,5 @@
+import { TAPES_KNOWN_HEADING } from "@/lib/data/wording/tapes-wanted";
+
 /**
  * "Tapes we're looking for" (HSA-626; plan log, 2026-12-20): which public shows the archive asks a
  * recording for. Pure functions: no database, no React. The reader
@@ -12,6 +14,10 @@
  *   setlist list.
  * - **A manual choice wins over the rule**, a recording included: ALWAYS lists the show in both
  *   lists, NEVER in neither. The curator grooms manual choices by hand (plan log).
+ * - **"Tapes we know exist"** (HSA-646; plan log, 2026-12-27): a show the curator marks "A tape is
+ *   known to exist" is in the page's top section, in both lists, with or without a setlist, and
+ *   never in the list below it. NEVER still wins. A public recording takes a marked show off the
+ *   page; only ALWAYS keeps it, in the top section.
  */
 
 /** The curator's choice for a show; a show with no stored choice is AUTOMATIC. The schema's `TapeWantChoice`. */
@@ -45,6 +51,8 @@ export function tapesListHref(list: TapesList): string {
 /** What the rule reads of one public show. */
 export interface TapeWantFacts {
   choice: TapeWantChoice;
+  /** The curator marked "A tape is known to exist" (HSA-646). */
+  tapeKnown: boolean;
   /** At least one song in the public setlist (`tapeSongCounts`). */
   hasSongs: boolean;
   /** Every song is known only from someone's memory, such as a review (item 202). */
@@ -55,16 +63,26 @@ export interface TapeWantFacts {
   hasYear: boolean;
 }
 
-/** True when the show is on the list. */
-export function isTapeWanted(list: TapesList, facts: TapeWantFacts): boolean {
-  if (facts.choice === "ALWAYS") return true;
-  if (facts.choice === "NEVER") return false;
-  if (facts.hasRecording) return false;
-  return list === "setlist" ? facts.hasSongs && !facts.allFromMemory : facts.hasSongs || facts.hasYear;
+/** The two sections of the page (HSA-646): "Tapes we know exist" at the top, then the list as before. */
+export type TapesSection = "known" | "list";
+
+/** The page's section that holds the show in a list, or null when the show is not on that list. A show is in one section at most. */
+export function tapeSectionOf(list: TapesList, facts: TapeWantFacts): TapesSection | null {
+  if (facts.choice === "NEVER") return null;
+  if (facts.tapeKnown) return !facts.hasRecording || facts.choice === "ALWAYS" ? "known" : null;
+  if (facts.choice === "ALWAYS") return "list";
+  if (facts.hasRecording) return null;
+  const listed = list === "setlist" ? facts.hasSongs && !facts.allFromMemory : facts.hasSongs || facts.hasYear;
+  return listed ? "list" : null;
 }
 
-/** What the rule reads of a show beside the curator's choice. */
-export type TapeWantShowFacts = Omit<TapeWantFacts, "choice">;
+/** True when the show is on the list, in either section. */
+export function isTapeWanted(list: TapesList, facts: TapeWantFacts): boolean {
+  return tapeSectionOf(list, facts) !== null;
+}
+
+/** What the rule reads of the stored show beside the curator's entry (the choice and the mark). */
+export type TapeWantShowFacts = Omit<TapeWantFacts, "choice" | "tapeKnown">;
 
 /** The three choices, in the order the show editor offers them (HSA-628), with their words. */
 export const TAPE_WANT_CHOICES: ReadonlyArray<readonly [TapeWantChoice, string]> = [
@@ -78,10 +96,12 @@ export const tapeWantChoiceWords = (choice: TapeWantChoice): string => TAPE_WANT
 
 /**
  * What the choice "Automatic" does now for one show, in words (HSA-628): whether the rule lists
- * it, in which list, and why. "Listed: a setlist and no recording."
+ * it, in which list, and why. "Listed: a setlist and no recording." `tapeKnown`: the mark "A tape
+ * is known to exist" as the editor has it now (HSA-646).
  */
-export function automaticWords(facts: TapeWantShowFacts): string {
-  const show: TapeWantFacts = { ...facts, choice: "AUTOMATIC" };
+export function automaticWords(facts: TapeWantShowFacts, tapeKnown = false): string {
+  const show: TapeWantFacts = { ...facts, choice: "AUTOMATIC", tapeKnown };
+  if (tapeKnown) return tapeSectionOf("setlist", show) === "known" ? `Listed under "${TAPES_KNOWN_HEADING}": a tape is known and no recording.` : "Not listed: it has a recording.";
   if (isTapeWanted("setlist", show)) return "Listed: a setlist and no recording.";
   if (isTapeWanted("dated", show) && facts.hasSongs) return "Listed only with all the shows without a recording: every song is known only from someone's memory.";
   if (isTapeWanted("dated", show)) return "Listed only with the dated shows: a year, but no known songs and no recording.";

@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { Prisma } from "@/generated/prisma/client";
-import { defaultPublicMark } from "@/lib/content-access";
 import { getPrisma } from "@/lib/db";
 import { AppError } from "@/lib/errors";
 import { withType } from "@/lib/changes/labels";
@@ -14,7 +13,7 @@ import { describeItems } from "@/lib/data/changes/describe";
 import { expandEdits } from "@/lib/data/compound/expand";
 import { rewriteRenamedLinks } from "@/lib/data/compound/rename-links";
 import type { Tx } from "@/lib/data/changes/rows";
-import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
+import { findRulesPageRefusals } from "@/lib/data/changes/rules-page";
 import { talkNotes } from "@/lib/data/changes/talk-parts";
 import { findConflicts, findMissingListValues, writeEdits } from "@/lib/data/changes/write-edits";
 
@@ -32,7 +31,6 @@ class Rollback extends Error {
 export interface PreviewInput {
   evidence: unknown;
   edits: unknown;
-  isPublic?: boolean;
 }
 
 /** A record that changed since it was read, with its stored values, for a form to show. */
@@ -134,9 +132,7 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
   const { plan, notes: renameNotes, refusals } = await rewriteRenamedLinks(db as unknown as Tx, expanded);
   const edits = parseEdits(plan, path);
   const evidence = parseEvidence(input.evidence);
-  // A change to the import rules page is always private, whatever the caller passes.
-  const isPublic = (await touchesRulesPage(db, edits)) ? false : (input.isPublic ?? defaultPublicMark(edits.map((e) => e.type)));
-  const base = { items: [], isPublic, expiresAt: null, token: null, changesetId: null, conflicts: [] as PreviewConflict[] };
+  const base = { items: [], expiresAt: null, token: null, changesetId: null, conflicts: [] as PreviewConflict[] };
   const live = await db.changeset.count({ where: { userId, previewToken: { not: null }, previewExpiresAt: { gt: new Date() } } });
   if (live >= MAX_LIVE_PREVIEWS) throw new AppError("rate_limited", "Too many open previews. Apply one or wait for them to expire.");
   let evidenceText = "";
@@ -171,7 +167,6 @@ export async function previewChanges(actor: Actor, input: PreviewInput): Promise
       contributorId: evidence.contributorId,
       place: evidence.place,
       ownKnowledge: evidence.ownKnowledge ?? false,
-      isPublic,
       summary: summarize(data.items),
       previewToken: hashToken(token),
       plan: plan as Prisma.InputJsonValue,

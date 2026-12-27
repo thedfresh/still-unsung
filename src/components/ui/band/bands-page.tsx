@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RecordListJsonLd } from "@/components/ui/json-ld-blocks";
 import { PAGE_TITLE } from "@/components/ui/styles";
 import { BandListView } from "@/components/ui/band/band-list-view";
 import { RECORD_KINDS } from "@/components/ui/record/record-kinds";
@@ -32,5 +33,12 @@ export function BandsHeader() {
 
 /** The list, read at request time: the build has no database. */
 export async function BandList() {
-  return <BandListView list={await listPublicBands()} />;
+  const list = await listPublicBands();
+  // The bands the list shows as cards, as an ItemList (SEO rules, "List and browse pages").
+  return (
+    <>
+      <RecordListJsonLd kind="Band" rows={[...list.main, ...list.other, ...list.sitIn].map((band) => ({ title: band.name, slug: band.slug }))} />
+      <BandListView list={list} />
+    </>
+  );
 }

@@ -1,8 +1,18 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { IMPORT_ACTOR_EMAIL } from "@/lib/changes/import-actor";
 import { modelInfo } from "@/lib/content-access";
 import { getPrisma } from "@/lib/db";
 import { showIndex } from "@/lib/data/order";
+
+/**
+ * The changesets made after the import, for a Prisma `where` on a changeset: not on the import's
+ * path, and not by the user the import saves its reviewed actions as. "Recently added" and the
+ * updates page (`src/lib/data/updates/`) both read only these.
+ */
+export const MADE_AFTER_IMPORT: Prisma.ChangesetWhereInput = {
+  path: { not: "IMPORT" },
+  user: { OR: [{ email: null }, { email: { not: IMPORT_ACTOR_EMAIL } }] },
+};
 
 /** How many newest show creations one read looks at before it drops the shows that are not public. */
 const SCAN = 50;
@@ -26,10 +36,9 @@ export async function addedShowIds(limit: number, db: PrismaClient = getPrisma()
         action: "CREATE",
         changeset: {
           status: "APPLIED",
-          path: { not: "IMPORT" },
           // An undo of a delete writes a CREATE item for the same record. It is a restore, not an addition.
           undoesId: null,
-          user: { OR: [{ email: null }, { email: { not: IMPORT_ACTOR_EMAIL } }] },
+          ...MADE_AFTER_IMPORT,
         },
       },
       orderBy: [{ changeset: { appliedAt: "desc" } }, { changesetId: "desc" }, { position: "asc" }],

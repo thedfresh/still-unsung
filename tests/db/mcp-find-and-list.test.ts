@@ -64,7 +64,7 @@ describe("list_changes", () => {
       [first.changesetId, "undone", null],
     ]);
     expect(changeLineText(applied[0])).toContain(`It undid change ${first.changesetId}.`);
-    expect(changeLineText(applied[1])).toMatch(/^Change \d+ \(undone, .* UTC, by agent@example.test\): .* Evidence: own knowledge\. Listed in recent changes: (yes|no)\.$/);
+    expect(changeLineText(applied[1])).toMatch(/^Change \d+ \(undone, .* UTC, by agent@example.test\): .* Evidence: own knowledge\.$/);
     expect(applied.map((line) => line.id)).not.toContain(open.changesetId);
 
     const pending = await pendingChanges();

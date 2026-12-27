@@ -6,7 +6,7 @@ import { AGENT_READ_ONLY_FIELDS } from "@/lib/visibility/private-fields";
 export const MODEL = contentModel as unknown as ContentModel;
 
 /**
- * Tables the editing tools never write: users and sign-in, changesets, editors' drafts, and the
+ * Tables the editing tools never write: users and sign-in, changesets and the updates they made, editors' drafts, and the
  * shared record ID table (the server creates its rows itself). Backlinks and addresses are derived
  * or routing data. The source-of-truth marker is set only by a script.
  */
@@ -20,6 +20,7 @@ export const NEVER_WRITTEN_TYPES = [
   "AgentToken",
   "Changeset",
   "ChangesetItem",
+  "RecentUpdate",
   "Draft",
   "Backlink",
   "Address",
@@ -106,9 +107,6 @@ export const SYSTEM_FIELDS = new Set(["id", "rev", "createdAt", "updatedAt", "le
  */
 export const AGENT_FORBIDDEN_FIELDS = AGENT_READ_ONLY_FIELDS;
 
-/** Types that count as setlist information for the public mark (data-model item 20). */
-const PUBLIC_BY_DEFAULT = new Set(["Show", "Set", "Segment", "Recording"]);
-
 export function isKnownType(type: string): boolean {
   return Object.hasOwn(MODEL.models, type);
 }
@@ -162,11 +160,6 @@ const CHANGED_WITHOUT_REV = new Set(["SourceCreator"]);
 /** A model an `update` edit may name: one with a version number, or a row in `CHANGED_WITHOUT_REV`. */
 export function isChangeable(type: string): boolean {
   return isUpdatable(type) || CHANGED_WITHOUT_REV.has(type);
-}
-
-export function defaultPublicMark(types: Iterable<string>): boolean {
-  for (const type of types) if (PUBLIC_BY_DEFAULT.has(type)) return true;
-  return false;
 }
 
 /** Types the agent may create: the content types and the editable lists. */
