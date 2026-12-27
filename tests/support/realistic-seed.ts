@@ -1,5 +1,5 @@
 import { query } from "./auth-fixtures";
-import { LEAK_MARK, planArchive, type ArchivePlan } from "./archive-plan";
+import { GUIDE_SLUG, LEAK_MARK, planArchive, rankedShows, type ArchivePlan } from "./archive-plan";
 import { listValue, showTypeId, songWorkKind } from "./show-builder";
 
 /**
@@ -26,6 +26,52 @@ async function insert(table: string, columns: Record<string, string>, rows: Reco
   const casts = names.map((name, i) => `$${i + 1}::${columns[name]}[]`).join(", ");
   const target = [...names.map((n) => `"${n}"`), ...(stamp ? ['"updatedAt"'] : [])].join(", ");
   await query(`INSERT INTO ${table} (${target}) SELECT *${stamp ? ", now()" : ""} FROM unnest(${casts})`, arrays);
+}
+
+/**
+ * The private kinds the plan's lists do not hold (HSA-319): a private source, a private guide page,
+ * and a version whose wording is not public. A public guide page links each private record, with
+ * the author's own words as the label: a public page shows those words and no link.
+ */
+async function seedPrivateItems(plan: ArchivePlan, ids: { shows: number[]; works: number[]; segments: number[] }): Promise<void> {
+  // A private source, cited by every public show beside the public one.
+  const [sourceId] = await entities("SOURCE", [false]);
+  await insert("sources", { id: "int", key: "text", title: "text", slug: "text" }, [{ id: sourceId, key: `${LEAK_MARK}-private-source`, title: "Zzleak Private Source", slug: `${LEAK_MARK}-private-source` }]);
+  const citing = plan.shows.flatMap((show, i) => (show.isPublic ? [ids.shows[i]] : []));
+  await insert("citations", { entityId: "int", sourceId: "int", aspect: '"CitationAspect"' }, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST" })));
+
+  // A private guide page, and a public one that links the private records.
+  const venue = plan.places.findIndex((p) => !p.isPublic && p.kind === "hall");
+  const work = plan.works.findIndex((w) => !w.isPublic);
+  const body = [
+    `A [[venue:${plan.places[venue].name}|house concert]], a [[song:${plan.works[work].title}|lost song]],`,
+    `a [[source:Zzleak Private Source|notebook]] and [[guide:${LEAK_MARK}-guide-draft|a draft]].`,
+  ].join(" ");
+  const [draftId, guideId] = await entities("GUIDE_PAGE", [false, true]);
+  await insert("guide_pages", { id: "int", slug: "text", title: "text", body: "text" }, [
+    { id: draftId, slug: `${LEAK_MARK}-guide-draft`, title: "Zzleak Guide Draft", body: `${LEAK_MARK} guide body` },
+    { id: guideId, slug: GUIDE_SLUG, title: "Invented guide", body },
+  ]);
+
+  // Rights-limited words: a version of a public work, with its wording not public, sung on the largest show.
+  const [biggest] = rankedShows(plan)[0];
+  const segment = plan.segments.findIndex(
+    (s) => plan.sets[s.set].show === biggest && plan.sets[s.set].isPublic && s.isPublic && s.work !== null && plan.works[s.work].isPublic && s.delivery === null,
+  );
+  const workId = ids.works[plan.segments[segment].work!];
+  const [versionId, passageId, versionPassageId, portionId] = [
+    ...(await entities("VERSION", [true])),
+    ...(await entities("PASSAGE", [true])),
+    ...(await entities("VERSION_PASSAGE", [true])),
+    ...(await entities("PORTION_ENTRY", [true])),
+  ];
+  await insert("versions", { id: "int", workId: "int", name: "text" }, [{ id: versionId, workId, name: "As sung" }]);
+  await insert("passages", { id: "int", workId: "int", label: "text" }, [{ id: passageId, workId, label: "verse 1" }]);
+  await insert("version_passages", { id: "int", versionId: "int", position: "int", passageId: "int", wording: "text" }, [
+    { id: versionPassageId, versionId, position: 1, passageId, wording: `${LEAK_MARK} wording of the verse` },
+  ]);
+  await query(`UPDATE segments SET "wordsVersionId" = $1 WHERE id = $2`, [versionId, ids.segments[segment]]);
+  await insert("portion_entries", { id: "int", segmentId: "int", position: "int", passageId: "int" }, [{ id: portionId, segmentId: ids.segments[segment], position: 1, passageId }]);
 }
 
 export interface RealisticArchive {
@@ -109,6 +155,8 @@ export async function seedRealisticArchive(): Promise<RealisticArchive> {
   await insert("sources", { id: "int", key: "text", title: "text", extractedText: "text" }, [{ id: sourceId, key: "invented-notebook", title: "Invented notebook", extractedText: `${LEAK_MARK} stored text of the notebook` }]);
   const citing = plan.shows.flatMap((show, i) => (show.isPublic ? [showIds[i]] : []));
   await insert("citations", { entityId: "int", sourceId: "int", aspect: '"CitationAspect"' }, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST" })));
+
+  await seedPrivateItems(plan, { shows: showIds, works: workIds, segments: segmentIds });
 
   // The planner needs statistics on the new rows, or a view can pick a slow plan (the CI speed check).
   await query("ANALYZE");

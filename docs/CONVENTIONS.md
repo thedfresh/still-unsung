@@ -53,7 +53,8 @@ the code deletes its entries. Never add an entry; move the code instead.
   Each foundation asserts that every surface gives the same answer. (test)
 - **Generated archive** (`tests/db/realistic-archive.test.ts`). 850 shows with private records
   at every level. (test)
-  - *Leak test:* no public page load shows a private record or a `PRIVATE` field.
+  - *Leak test:* no public page load, and no page the plain server draws, shows a private record
+    or a `PRIVATE` field (section 13, *What the curator keeps private*).
   - *Speed check:* each page load against its budget (5 ms a record query, 15 ms a whole-archive
     pass, 40 ms and 15 queries a page). It reports only, until `ENFORCE_SPEED_BUDGETS` is set.
   - *Song numbers:* on every show, the numbered rows are the counted plays of `countedIn`.
@@ -77,7 +78,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 
 | Decision | Module | Check |
 |---|---|---|
-| Visibility: is a record public, through its parent too | `src/lib/data/visibility/rules.ts` (`visibleWhere`, `hiddenWhere`, `visibleSql`) | Lint; `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts` |
+| Visibility: is a record public, through its parent too | `src/lib/data/visibility/rules.ts` (`visibleWhere`, `hiddenWhere`, `visibleSql`) | Lint; `tests/db/visibility.test.ts`; `tests/db/agreement.test.ts`; the leak test in `tests/db/realistic-archive.test.ts` |
 | Which people and bands have a page: Hunter, his bands, and those who performed with him or have page text. Any other is plain text, with no search result; a writer's or act's address forwards (`personPageWhere`, `bandPageWhere`) | `src/lib/data/visibility/person-page.ts`, `src/lib/data/visibility/band-page.ts` | `tests/db/person-page.test.ts`; `tests/db/band-page-rule.test.ts` |
 | Private fields: never public, never set by the agent | `src/lib/visibility/private-fields.ts` (the schema's `PRIVATE` and `AGENT-READ-ONLY` marks) | `src/lib/visibility/private-fields.test.ts` |
 | Show order, the show index, previous and next | `src/lib/data/order/show-order.ts`, `show-index.ts`, `show-neighbours.ts` | Lint; `tests/db/show-order.test.ts` |
@@ -449,8 +450,10 @@ one exception: a GitHub agent run runs only the specs its prompt names
 - Security headers come from one list, `src/lib/security-headers.ts`: `next.config.ts` sends it
   for every route, and the plain public server on every answer it makes. (test:
   `tests/e2e/admin-auth.spec.ts`; `src/public-server/server.test.ts`)
-- No public page, frame or footer imports a module that reaches the session (`@/lib/current-user`,
-  `@/auth`, `next-auth`). The one exception is the show page's Sources view check. (test:
+- No public route file, frame or footer imports a module that reaches the session
+  (`@/lib/current-user`, `@/auth`, `next-auth`). A public route file is any file under `src/app`
+  outside the admin and the API (the sitemap, robots.txt and the feed too), and the public API
+  routes. The one exception is the show page's Sources view check. (test:
   `src/app/(public)/no-session.test.ts`)
 - `robots.txt` disallows `/admin` and `/api/`, which also send `X-Robots-Tag: noindex`. (unchecked)
 - No secrets in the repository; settings come from the environment. Never set
@@ -538,6 +541,23 @@ Every admin edit goes through the same save as an agent edit.
 
 Every public page reads through `src/lib/data/public/`. A record is public when its own flag is
 true and the record it sits inside is public too.
+
+**What the curator keeps private.** Each kind below is hidden from every public output: the pages
+of both servers, the stored show list, search and suggestions, the menu and the sitemap, wikilinks,
+page metadata and JSON-LD, and the logs. (test: `tests/db/realistic-archive.test.ts`, one leak
+test per kind)
+
+1. **Private notes:** a note with its flag off, on any record.
+2. **Whole shows:** a private show, with its sets and setlist.
+3. **A private venue:** the place itself. A city or region it sits in stays public.
+4. **Private sources:** a private source, and a source's extracted text.
+5. **Guide pages:** a private page, and any link to it.
+6. **Rights-limited lyrics:** words as heard and a version's wording, unless their flag allows them.
+
+**The generic rule.** Any other kind keeps a working private flag. A private record is hidden
+wherever it would appear by name or link, and it drops out of lists and counts. A wikilink to it
+shows the author's own words, with no link. (test: the leak test's generic case;
+`tests/db/text.test.ts`)
 
 - Visibility is one table in code (`src/lib/data/visibility/rules.ts`). A public read uses only
   its builders and never names `isPublic` itself. A new kind gets a row first. (build; test:

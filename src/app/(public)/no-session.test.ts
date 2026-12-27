@@ -3,8 +3,24 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { sourceFiles } from "@/lib/test-source-files";
 
-/** The folders of the public pages and the frame around them: the routes, the shared UI with the footer, and the plain public server. */
-const FOLDERS = ["src/app/(public)", "src/components/ui", "src/public-server"];
+/** The folders of the frame around the public pages: the shared UI with the footer, and the plain public server. */
+const FOLDERS = ["src/components/ui", "src/public-server"];
+
+/**
+ * The route folders that are not public: the admin, and the API. In the API, only the public
+ * routes below are checked; `/api/viewer` reads the session by design (the "Edit" link's role).
+ */
+const NOT_PUBLIC = /^src\/app\/(?:admin|api)\//;
+const PUBLIC_API = ["src/app/api/search/suggest/route.ts", "src/app/api/health/route.ts"];
+
+/**
+ * Every public route file (HSA-319): each file under `src/app` outside the admin and the API (the
+ * pages, the root layout, the 404 page, the sitemap, robots.txt and the feed), and the public API
+ * routes. A new route file is checked with no change here.
+ */
+function publicRouteFiles(): string[] {
+  return [...sourceFiles("src/app").filter((file) => !NOT_PUBLIC.test(file)), ...PUBLIC_API];
+}
 
 /** The modules that read the signed-in user or the session. */
 const SESSION_MODULES = /^(?:@\/lib\/current-user|@\/auth|next-auth(?:\/.*)?)$/;
@@ -53,7 +69,11 @@ describe("public pages", () => {
         }
       }
     }
-    const offenders = FOLDERS.flatMap(sourceFiles).filter((file) => reaching.has(file));
+    const checked = [...publicRouteFiles(), ...FOLDERS.flatMap(sourceFiles)];
+    // The routes the ticket names are among them.
+    for (const route of ["src/app/sitemap.ts", "src/app/robots.ts", "src/app/rss.xml/route.ts", "src/app/not-found.tsx", "src/app/(public)/layout.tsx"])
+      expect(checked, route).toContain(route);
+    const offenders = checked.filter((file) => reaching.has(file));
     expect(offenders).toEqual([]);
     // The exception is still in use: an allowlist entry for an import that is gone would hide a later one.
     for (const entry of ALLOWED) {

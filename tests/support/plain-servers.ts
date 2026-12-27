@@ -5,6 +5,7 @@ import { expect, vi } from "vitest";
 import { assetTable } from "@/public-server/assets";
 import { PAGES } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
+import { mainNavItems } from "@/lib/data/menu";
 import { getPrisma } from "@/lib/db";
 import { startPageServer, type PageServer } from "./page-server";
 import { addTimelineFacts, seedShowList, type ShowListFixture, type TimelineFacts } from "./public-show-list-seed";
@@ -79,6 +80,35 @@ function plainServer(nextUrl: string): http.Server {
     health: async () => ({ report: {}, httpStatus: 200 }),
     log: () => {},
   });
+}
+
+/**
+ * The plain server alone, in front of a stand-in Next.js that answers 299 (HSA-319): a page the
+ * plain server draws answers 200, and any other address reaches the stand-in. It uses the real
+ * main menu, keeps its stored show list, and writes each log line to `log`.
+ */
+export async function startPlainServerAlone(log: (line: string, error?: unknown) => void): Promise<{ origin: string; stop: () => Promise<void> }> {
+  const standIn = http.createServer((_req, res) => {
+    res.writeHead(299, { "Content-Type": "text/plain" });
+    res.end("from Next.js");
+  });
+  const server = createPublicServer({
+    next: new URL(await listen(standIn)),
+    assets: assetTable(PLAIN_MANIFEST, "/nowhere", "/nowhere", []),
+    pages: PAGES,
+    navItems: mainNavItems,
+    health: async () => ({ report: {}, httpStatus: 200 }),
+    log,
+    storePages: true,
+  });
+  const origin = await listen(server);
+  return {
+    origin,
+    async stop() {
+      await close(server);
+      await close(standIn);
+    },
+  };
 }
 
 /** Two invented years of shows (`seedShowList`, with the timeline's facts on the first) and the servers over them. */
