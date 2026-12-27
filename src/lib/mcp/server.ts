@@ -56,12 +56,11 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
           .record(z.string(), z.unknown())
           .describe('Name the evidence once: { sourceId } or { recordingId } or { contributorId }, with an optional "place" (page, time on the tape); or { ownKnowledge: true }.'),
         edits: z.array(z.record(z.string(), z.unknown())).describe("The edits, in order."),
-        isPublic: z.boolean().optional().describe("Whether the change is listed in the public list of recent changes. Leave out to use the default for the type of change."),
       },
     },
-    ({ evidence, edits, isPublic }) =>
+    ({ evidence, edits }) =>
       run(async () => {
-        const preview = await previewChanges(user, { evidence, edits, isPublic });
+        const preview = await previewChanges(user, { evidence, edits });
         return formatPreview(preview, pendingPreviewUrl(preview.changesetId));
       }),
   );
@@ -72,10 +71,9 @@ export function createContentMcpServer(user: CurrentUser): McpServer {
       description: `Apply one preview by its token. ${AGENT_APPLY_RULE} The token works once and expires after 30 minutes. Some servers refuse this call (the setting AGENT_SELF_APPLY is off): then the user applies the preview in the admin, in the pending changes, by its number. Give the user the preview's number and link.`,
       inputSchema: {
         token: z.string().min(1).max(200),
-        isPublic: z.boolean().optional().describe("Change whether the change is listed in recent changes, as the user chose."),
       },
     },
-    ({ token, isPublic }) => run(async () => formatApplyResult(await applyChanges(user, token, isPublic))),
+    ({ token }) => run(async () => formatApplyResult(await applyChanges(user, token))),
   );
 
   server.registerTool(

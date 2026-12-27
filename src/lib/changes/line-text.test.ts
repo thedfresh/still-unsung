@@ -4,16 +4,16 @@ import { changeDetailText, changeLineText, MAX_SHOWS_ON_LINE, pageNoteText, shar
 const line: ChangeLine = { id: 7, state: "applied", counts: "Changed 1 show.", who: "agent@example.test", evidence: "own knowledge", at: new Date("2026-12-21T03:17:00Z"), undoes: null };
 
 describe("changeLineText", () => {
-  it("says whether an applied change is listed, and names its shows", () => {
-    expect(changeLineText({ ...line, listed: true, shows: ["Show A", "Show B"] })).toBe(
-      "Change 7 (applied, 2026-12-21 03:17 UTC, by agent@example.test): Changed 1 show. Evidence: own knowledge. Listed in recent changes: yes. Shows: Show A; Show B.",
+  it("names the shows of an applied change, and says nothing of a public mark (item 217)", () => {
+    expect(changeLineText({ ...line, shows: ["Show A", "Show B"] })).toBe(
+      "Change 7 (applied, 2026-12-21 03:17 UTC, by agent@example.test): Changed 1 show. Evidence: own knowledge. Shows: Show A; Show B.",
     );
-    expect(changeLineText({ ...line, listed: false, shows: [] })).toMatch(/Listed in recent changes: no\.$/);
+    expect(changeLineText({ ...line, shows: [] })).toMatch(/Evidence: own knowledge\.$/);
   });
 
   it("names the first shows and counts the rest", () => {
     const shows = Array.from({ length: MAX_SHOWS_ON_LINE + 130 }, (_, index) => `Show ${index + 1}`);
-    const text = changeLineText({ ...line, listed: true, shows });
+    const text = changeLineText({ ...line, shows });
     expect(text).toContain(`Show ${MAX_SHOWS_ON_LINE}; and 130 more.`);
     expect(text).not.toContain(`Show ${MAX_SHOWS_ON_LINE + 1};`);
   });

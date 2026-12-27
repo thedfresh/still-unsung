@@ -37,7 +37,6 @@ export interface SaveInput {
   /** Edits in the shape of the MCP tool: `{ op, type, ref?, id?, rev?, fields, before?, after? }`. */
   edits: unknown;
   evidence: unknown;
-  isPublic?: boolean;
   /** The editor's draft that a good save clears. */
   draft?: DraftRef;
   /**
