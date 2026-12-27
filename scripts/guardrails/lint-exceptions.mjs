@@ -2,24 +2,16 @@
 // no longer breaks the rule, delete its entry. Each entry has a one-line reason.
 export const EXCEPTIONS = {
   visibility: [
-    "src/app/admin/save-action.ts", // the changeset's own "listed in recent changes" mark, not a record's
     "src/components/admin/show-review/parts.tsx", // the admin review marks a private note
     "src/lib/changes/labels.ts", // the admin readout marks a private note in its label
-    "src/lib/changes/preview-format.ts", // the changeset's own "listed in recent changes" mark
     "src/lib/changes/readout.ts", // the admin readout words a stored public flag
-    "src/lib/data/changes/admin-save.ts", // the changeset's own "listed in recent changes" mark
-    "src/lib/data/changes/apply.ts", // the changeset's own "listed in recent changes" mark
-    "src/lib/data/changes/list.ts", // the changeset's own "listed in recent changes" mark
-    "src/lib/data/changes/preview.ts", // the changeset's own "listed in recent changes" mark
     "src/lib/data/changes/rows.ts", // the save reads the stored flag as a field of the row
-    "src/lib/data/changes/undo.ts", // the changeset's own "listed in recent changes" mark
     "src/lib/data/changes/write-edits.ts", // the one writer stores the flag on the entities row
     "src/lib/data/records.ts", // the agent's get_record returns the stored flag as a field
     "src/lib/data/shows/edit.ts", // the show editor reads a show's stored flag
     "src/lib/data/shows/list.ts", // the admin show list links the public page of a public show
     "src/lib/data/shows/review-map.ts", // the admin review reads a note's stored flag
     "src/lib/data/shows/review-types.ts", // the admin review's type of a note's stored flag
-    "src/lib/mcp/server.ts", // the changeset's own "listed in recent changes" mark
     "src/lib/validation/content.ts", // the edit checks declare the flag as a field of every record
   ],
   stats: [],

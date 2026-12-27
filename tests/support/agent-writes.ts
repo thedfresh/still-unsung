@@ -8,5 +8,5 @@ import { agentActor } from "./actors";
  * as an agent; a test of another role or of the role rules calls the real functions with an actor.
  */
 export const previewChanges = (agentId: string, input: PreviewInput) => previewAs(agentActor(agentId), input);
-export const applyChanges = (agentId: string, token: string, isPublic?: boolean) => applyAs(agentActor(agentId), token, isPublic);
+export const applyChanges = (agentId: string, token: string) => applyAs(agentActor(agentId), token);
 export const previewUndo = (agentId: string, changesetId: number) => previewUndoAs(agentActor(agentId), changesetId);

@@ -8,7 +8,6 @@ export type PreviewItem = ReadoutItem & { label: string };
 export interface PreviewData {
   items: PreviewItem[];
   evidence: string;
-  isPublic: boolean;
   warnings: string[];
   /** HSA-348: what the save stores differently from what the call sent. They do not block the apply. */
   notes?: string[];
@@ -36,7 +35,6 @@ export function formatPreview(preview: PreviewData, pageUrl?: string | null): st
   if (preview.items.length > 0) {
     lines.push(formatReadout(preview.items));
     lines.push("", `Evidence: ${preview.evidence}`);
-    lines.push(`Listed in recent changes: ${preview.isPublic ? "yes" : "no"}. Change it with apply_changes.`);
   }
   if (preview.token && preview.expiresAt) {
     lines.push("", `Apply token: ${preview.token}`, `It works once and expires at ${preview.expiresAt.toISOString()}.`);

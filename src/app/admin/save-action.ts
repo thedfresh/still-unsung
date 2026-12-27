@@ -10,7 +10,6 @@ import { draftRefSchema, type DraftRef } from "@/lib/validation/drafts";
 const saveInput = z.object({
   edits: z.array(z.unknown()),
   evidence: z.unknown(),
-  isPublic: z.boolean().optional(),
   draft: draftRefSchema.optional(),
   remainder: z.unknown().optional(),
 });

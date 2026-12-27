@@ -52,7 +52,7 @@ export async function previewUndo(actor: Actor, changesetId: number): Promise<Pr
   const userId = actor.id;
   const path = writePathOf(actor);
   const evidence = `undo of change ${changesetId}`;
-  const base = { items: [], isPublic: false, expiresAt: null, token: null, changesetId: null, conflicts: [], evidence };
+  const base = { items: [], expiresAt: null, token: null, changesetId: null, conflicts: [], evidence };
   const live = await db.changeset.count({ where: { userId, previewToken: { not: null }, previewExpiresAt: { gt: new Date() } } });
   if (live >= MAX_LIVE_PREVIEWS) throw new AppError("rate_limited", "Too many open previews. Apply one or wait for them to expire.");
   const { items, messages } = await trial(changesetId, actor);
@@ -67,7 +67,6 @@ export async function previewUndo(actor: Actor, changesetId: number): Promise<Pr
       userId,
       path,
       status: "PREVIEWED",
-      isPublic: false,
       sourceId: original.sourceId,
       recordingId: original.recordingId,
       contributorId: original.contributorId,

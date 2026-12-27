@@ -1749,7 +1749,8 @@ model Changeset {
   place         String?
   ownKnowledge  Boolean    @default(false)
 
-  /// Item 20: changes marked public go in the public list of recent changes.
+  /// Item 20, amended by item 217: no longer read or written. The type of a change decides what
+  /// the updates page lists (`RecentUpdate`). The column stays until a later deploy drops it.
   isPublic Boolean @default(false)
   summary  String
   /// Item 40: preview, then apply with a token. Only the hash of the token is stored.
@@ -1766,7 +1767,8 @@ model Changeset {
   /// Null for every other changeset. Undoing the undo reads it to restore the first changeset.
   undoesId  Int?
 
-  items ChangesetItem[]
+  items         ChangesetItem[]
+  recentUpdates RecentUpdate[]
 
   @@index([undoesId])
   @@index([status, appliedAt])
@@ -1798,6 +1800,52 @@ model ChangesetItem {
   @@unique([changesetId, position])
   @@index([tableName, recordId])
   @@map("changeset_items")
+}
+
+/// Items 217, 218, 220: the kind of a public fact that a change made, for the updates page. The
+/// first five list their shows; the rest are counts. `src/lib/data/updates/` decides the kind.
+enum UpdateKind {
+  NEW_DATE
+  NEW_SETLIST
+  SETLIST_CORRECTION
+  DATE_VENUE_CORRECTION
+  RECORDING_ADDED
+  START_TIME
+  WHO_PLAYED
+  SHOW_NOTES
+  SONG_CREDITS
+  SOURCES
+}
+
+/// HSA-652: one public fact that an applied change made, stored in the same save, so the updates
+/// page never reads the stored before and after values. An undo removes the rows of the change it
+/// undoes; undoing the undo puts them back. `scripts/fill-recent-updates.ts` fills in the changes
+/// stored before this table. Derived data: only `src/lib/data/updates/` writes it.
+model RecentUpdate {
+  id          Int        @id @default(autoincrement())
+  changesetId Int
+  changeset   Changeset  @relation(fields: [changesetId], references: [id], onDelete: Cascade)
+  kind        UpdateKind
+  /// When the change was applied: the updates page reads the rows by this date.
+  changedAt   DateTime
+  /// The show the fact is about, as the change left it: a plain value, no foreign key.
+  firstShowId Int?
+  /// The show to link now: `firstShowId`, or the show it was merged into. Null when the show is
+  /// deleted, and for a fact about no show (a song credit). Never a deleted show.
+  showId      Int?
+  /// The short line beside the show (item 220); null for a type with no line.
+  line        String?
+  /// The records the line names and the record the fact is on (a song, a venue, a recording, a
+  /// source), so the page can leave the row out when one of them is private now.
+  namedIds    Int[]      @default([])
+
+  createdAt DateTime @default(now())
+
+  @@index([changedAt])
+  @@index([changesetId])
+  @@index([showId])
+  @@index([firstShowId])
+  @@map("recent_updates")
 }
 
 /// A person or agent who signs in (PLAN.md: Auth.js with roles; item 89). The tables below

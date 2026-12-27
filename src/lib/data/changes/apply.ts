@@ -10,7 +10,8 @@ import { parseEdits } from "@/lib/validation/content";
 import { withType, type Row } from "@/lib/changes/labels";
 import type { Tx } from "@/lib/data/changes/rows";
 import { describeItems, itemDetail } from "@/lib/data/changes/describe";
-import { findRulesPageRefusals, touchesRulesPage } from "@/lib/data/changes/rules-page";
+import { findRulesPageRefusals } from "@/lib/data/changes/rules-page";
+import { recordUpdates } from "@/lib/data/updates/store";
 import { markUndone, undoItems, undoTargetOf, UndoRefused } from "@/lib/data/changes/undo-items";
 import {
   ConflictAbort,
@@ -54,13 +55,13 @@ async function findOpen(by: { token: string } | { changesetId: number }): Promis
  * the apply then fails: a stale preview is dead and its maker makes a new one. A token works only
  * for its own user; the admin may also claim any open preview by its number (an agent's proposal).
  */
-async function claim(actor: Actor, by: { token: string } | { changesetId: number }, isPublic: boolean | undefined): Promise<Claimed> {
+async function claim(actor: Actor, by: { token: string } | { changesetId: number }): Promise<Claimed> {
   const changeset = await findOpen(by);
   const allowed = "token" in by ? changeset?.userId === actor.id : actor.role === "ADMIN";
   if (!changeset || !allowed) throw new AppError("not_found", GONE);
   const claimed = await getPrisma().changeset.updateMany({
     where: { id: changeset.id, previewToken: changeset.previewToken, status: "PREVIEWED" },
-    data: { previewToken: null, ...(isPublic === undefined ? {} : { isPublic }) },
+    data: { previewToken: null },
   });
   if (claimed.count !== 1) throw new AppError("not_found", GONE);
   return changeset;
@@ -95,15 +96,15 @@ async function report(conflicts: VersionConflict[]): Promise<ConflictReport[]> {
  * Apply a previewed change by its token. Every version is checked again inside the write. If a
  * record changed since the preview, nothing is written and both versions are returned.
  */
-export async function applyChanges(actor: Actor, token: string, isPublic?: boolean): Promise<ApplyResult> {
+export async function applyChanges(actor: Actor, token: string): Promise<ApplyResult> {
   // With the setting off, only the admin applies an agent's preview (`applyPreviewById`).
   if (actor.role === "AGENT" && !agentSelfApplyOn()) throw new AppError("forbidden", SELF_APPLY_OFF_MESSAGE);
-  return applyClaimed(await claim(actor, { token }, isPublic));
+  return applyClaimed(await claim(actor, { token }));
 }
 
 /** The admin applies an open preview by its number: an agent's proposal, reviewed in the admin. */
 export async function applyPreviewById(actor: Actor, changesetId: number): Promise<ApplyResult> {
-  return applyClaimed(await claim(actor, { changesetId }, undefined));
+  return applyClaimed(await claim(actor, { changesetId }));
 }
 
 async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
@@ -111,10 +112,6 @@ async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
   // The plan of an undo names the changeset to undo; any other plan is a list of edits.
   const undoOf = undoTargetOf(changeset.plan);
   const edits = undoOf === null ? parseEdits(changeset.plan, writePathOf(proposer)) : [];
-  // A change to the import rules page is never public, even when the apply call says so.
-  if (await touchesRulesPage(getPrisma(), edits)) {
-    await getPrisma().changeset.update({ where: { id: changeset.id }, data: { isPublic: false } });
-  }
   // The plan is spent with the token, so a failed apply leaves no stored edits behind.
   await getPrisma().changeset.update({ where: { id: changeset.id }, data: { plan: Prisma.DbNull, previewExpiresAt: null } });
   try {
@@ -151,6 +148,8 @@ async function applyClaimed(changeset: Claimed): Promise<ApplyResult> {
         data: { status: "APPLIED", appliedAt: new Date(), plan: Prisma.DbNull, previewExpiresAt: null },
       });
       if (undoOf !== null) await markUndone(tx, changeset.id, undoOf);
+      // The rows of the updates page, in the same save: the type of the change decides them (item 217).
+      await recordUpdates(tx, changeset.id, undoOf);
       const applied = [];
       for (const [position, item] of items.entries()) applied.push({ op: item.op, record: labels[position] });
       return { ok: true as const, changesetId: changeset.id, applied };

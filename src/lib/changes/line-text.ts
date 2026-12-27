@@ -18,8 +18,6 @@ export interface ChangeLine {
   at: Date;
   /** The change this one undid, or null. */
   undoes: number | null;
-  /** Whether the change is marked for the public list of recent changes. Not given for a pending preview. */
-  listed?: boolean;
   /** The names of the shows the change touched. Not given for a pending preview. */
   shows?: string[];
 }
@@ -35,9 +33,8 @@ function showsText(shows: string[]): string {
 }
 
 export function changeLineText(line: ChangeLine): string {
-  const listed = line.listed === undefined ? "" : ` Listed in recent changes: ${line.listed ? "yes" : "no"}.`;
   const undoes = line.undoes === null ? "" : ` It undid change ${line.undoes}.`;
-  return `Change ${line.id} (${line.state}, ${utcMinute(line.at)}, by ${line.who ?? "unknown"}): ${line.counts} Evidence: ${line.evidence}.${listed}${showsText(line.shows ?? [])}${undoes}`;
+  return `Change ${line.id} (${line.state}, ${utcMinute(line.at)}, by ${line.who ?? "unknown"}): ${line.counts} Evidence: ${line.evidence}.${showsText(line.shows ?? [])}${undoes}`;
 }
 
 /**

@@ -19,11 +19,6 @@ async function rulesPageIds(tx: Tx, edits: ParsedEdit[]): Promise<Set<number>> {
   return new Set(pages.map((p) => p.id));
 }
 
-/** True when any edit targets the import rules page, or sets its slug. Such a change is always private. */
-export async function touchesRulesPage(tx: Tx, edits: ParsedEdit[]): Promise<boolean> {
-  return edits.some(setsRulesSlug) || (await rulesPageIds(tx, edits)).size > 0;
-}
-
 /**
  * Messages for edits that would expose, rename or delete the import rules page, or make another
  * page with its slug. Only its title and body may change. Without the page, `get_import_rules`
