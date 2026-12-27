@@ -47,4 +47,28 @@ describe("renderText", () => {
     await db.source.create({ data: { id: entity.id, key: "no-slug", title: "Invented No-Slug Album", slug: null } });
     expect(await renderText("[[album:invented no-slug album]]", db)).toBe("Invented No-Slug Album");
   });
+
+  it("reads a place by its public names only, and labels it with its main public name (HSA-319)", async () => {
+    // A public hall: an old public name, then a later private one (the latest by position).
+    const hall = await db.entity.create({ data: { kind: "PLACE" } });
+    await db.place.create({ data: { id: hall.id, slug: "invented-hall" } });
+    const [oldName, secretName] = [await db.entity.create({ data: { kind: "PLACE_NAME" } }), await db.entity.create({ data: { kind: "PLACE_NAME", isPublic: false } })];
+    await db.placeName.createMany({
+      data: [
+        { id: oldName.id, placeId: hall.id, name: "Invented Hall", position: 1 },
+        { id: secretName.id, placeId: hall.id, name: "Secret Hall", position: 2 },
+      ],
+    });
+    // A private house, with a public name of its own.
+    const house = await db.entity.create({ data: { kind: "PLACE", isPublic: false } });
+    await db.place.create({ data: { id: house.id, slug: "secret-house" } });
+    const houseName = await db.entity.create({ data: { kind: "PLACE_NAME" } });
+    await db.placeName.create({ data: { id: houseName.id, placeId: house.id, name: "Invented House", position: 1 } });
+
+    // The private latest name neither labels the hall nor finds it.
+    expect(await renderText("[[venue:invented hall]]", db)).toBe("[Invented Hall](/places/invented-hall)");
+    expect(await renderText("[[venue:Secret Hall|the hall]]", db)).toBe("the hall");
+    // A private place is plain words, though its own name is public.
+    expect(await renderText("[[place:Invented House|a house concert]]", db)).toBe("a house concert");
+  });
 });

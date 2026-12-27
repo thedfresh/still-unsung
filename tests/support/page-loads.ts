@@ -22,7 +22,10 @@ import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
-import { LEAK_MARK } from "./archive-plan";
+import { find, suggest } from "@/lib/data/search";
+import { renderText } from "@/lib/data/text";
+import { visibleWhere } from "@/lib/data/visibility";
+import { GUIDE_SLUG, LEAK_MARK, rankedShows, rankedWorks } from "./archive-plan";
 import type { RealisticArchive } from "./realistic-seed";
 
 /**
@@ -39,17 +42,7 @@ export interface PageLoad {
 /** The segments of each public show and of each public work, to pick a large page and a typical one. */
 function counts(archive: RealisticArchive) {
   const { plan } = archive;
-  const perShow = new Map<number, number>();
-  const perWork = new Map<number, number>();
-  for (const segment of plan.segments) {
-    const show = plan.sets[segment.set].show;
-    perShow.set(show, (perShow.get(show) ?? 0) + 1);
-    if (segment.work !== null) perWork.set(segment.work, (perWork.get(segment.work) ?? 0) + 1);
-  }
-  const ranked = (map: Map<number, number>, usable: (index: number) => boolean) => [...map.entries()].filter(([index]) => usable(index)).sort((a, b) => b[1] - a[1]);
-  const shows = ranked(perShow, (i) => plan.shows[i].isPublic);
-  const works = ranked(perWork, (i) => plan.works[i].isPublic);
-  return { shows, works };
+  return { shows: rankedShows(plan), works: rankedWorks(plan) };
 }
 
 /** The slugs of the largest public show and of the most played public work: the speed check's large record pages. */
@@ -141,6 +134,19 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
     { name: "Tapes we're looking for, the setlist list (HSA-627)", kind: "pass", load: () => readTapesWanted("setlist", db) },
     { name: "Tapes we're looking for, the dated list (HSA-627)", kind: "pass", load: () => readTapesWanted("dated", db) },
+    // Search and the header box's suggestions (HSA-319): the leak text, and a private venue's name.
+    { name: "Search results, for the leak text", kind: "pass", load: () => find(LEAK_MARK, db) },
+    { name: "Search results, for a private venue's name", kind: "pass", load: () => find("Private Venue", db) },
+    { name: "Search suggestions, for the leak text", kind: "record", load: () => suggest(LEAK_MARK, db) },
+    // A public guide page whose text links private records (HSA-319), and the guide pages the menu and the sitemap list.
+    {
+      name: "Guide page, with links to private records",
+      kind: "record",
+      load: async () => {
+        const page = await db.guidePage.findFirst({ where: { slug: GUIDE_SLUG, ...visibleWhere("guidePage") }, select: { title: true, body: true } });
+        return { title: page?.title, text: page ? await renderText(page.body, db) : null };
+      },
+    },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
     { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, db) },
     { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, db) },
