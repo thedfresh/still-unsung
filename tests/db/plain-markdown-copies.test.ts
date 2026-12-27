@@ -36,6 +36,8 @@ describe("llms.txt", () => {
     expect(text).toContain("CC BY 4.0");
     expect(text).toContain(`${plain.origin}/songs`);
     expect(text).toContain(`${plain.origin}/shows`);
+    expect(text).toContain(`${plain.origin}/tapes-wanted`);
+    for (const secret of fixture.secret) expect(text).not.toContain(secret);
   });
 });
 
@@ -71,6 +73,7 @@ describe("the markdown copy of a show", () => {
     expect(text).toContain("## Setlist");
     expect(text).toContain(fixture.titles.main);
     expect(text).toContain("License:");
+    for (const secret of fixture.secret) expect(text).not.toContain(secret);
     const html = await (await get(`/shows/${fixture.showSlugs[0]}`)).text();
     expect(html).toContain(`rel="alternate" type="text/markdown" href="${plain.origin}/shows/${fixture.showSlugs[0]}.md"`);
   });

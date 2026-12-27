@@ -1,21 +1,27 @@
 import { describe, expect, it } from "vitest";
+import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkPage } from "@/lib/data/public/work-types";
+import type { PublicShow } from "@/lib/data/public/show-types";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { absoluteLinks, markdownPath } from "@/lib/markdown/copy-ends";
 import { LLMS_PAGES, llmsText } from "@/lib/markdown/llms-txt";
 import { showCopy } from "@/lib/markdown/show-copy";
-import { segment, set, show } from "@/lib/shows/test-objects";
+import { songCopy } from "@/lib/markdown/song-copy";
+import { NO_SETLIST_LINE } from "@/lib/data/wording";
+import { segment, set, show, song, talk } from "@/lib/shows/test-objects";
 
 const ORIGIN = "https://example.test";
 const ACCESSED = new Date("2026-12-27T12:00:00Z");
 
-function copyOf(talkFlag: boolean): string {
-  const one = show({ slug: "1980-01-02-test-hall", sets: [set([segment({ id: 1, workTitle: "Test Song" }), segment({ id: 2, workTitle: "Second Song" })])] });
-  return showCopy(one, buildShowSetlist(one.sets, new Map(), new Map(), { talkFlag }), [], ORIGIN, ACCESSED);
+/** The copy of an invented show, with the Complete view's setlist (`talkFlag` as the page decides it). */
+function copyOf(one: PublicShow, talkFlag = true, words = new Map<number, string>()): string {
+  return showCopy(one, buildShowSetlist(one.sets, words, new Map(), { talkFlag }), [], [], [], ORIGIN, ACCESSED);
 }
+
+const plain = () => show({ slug: "1980-01-02-test-hall", sets: [set([segment({ id: 1, workTitle: "Test Song" }), segment({ id: 2, workTitle: "Second Song" })])] });
 
 describe("the markdown copy of a show", () => {
   it("holds the setlist, then the license and the address to cite", () => {
-    const text = copyOf(true);
+    const text = copyOf(plain());
     expect(text).toContain("Test Song");
     expect(text).toContain("Second Song");
     expect(text).toContain("## Setlist");
@@ -25,7 +31,71 @@ describe("the markdown copy of a show", () => {
   });
 
   it("names the Verbose and the Sources view nowhere but the stage talk line", () => {
-    expect(copyOf(true)).not.toContain("view=sources");
+    expect(copyOf(plain())).not.toContain("view=sources");
+  });
+
+  it("keeps the early or late label and the scheduled time", () => {
+    const text = copyOf(show({ timeParts: { label: "Early", clock: "8 PM" }, sets: plain().sets }));
+    expect(text).toContain("(Early)");
+    expect(text.split("\n")[0]).toContain("(Early)");
+    expect(text).toContain("Scheduled Time: 8 PM");
+  });
+
+  it("keeps the doubt that Hunter performed, unless a note explains it", () => {
+    expect(copyOf(show({ hunterCertainty: "POSSIBLE", sets: plain().sets }))).toContain("It is not certain that Hunter performed at this show");
+    expect(copyOf(show({ hunterAbsent: true, sets: plain().sets }))).toContain("Hunter did not perform at this show");
+  });
+
+  it("says a song is reported from someone's memory", () => {
+    const one = show({ sets: [set([song(1, "Remembered", { playedCertainty: "PROBABLE" })])] });
+    expect(copyOf(one)).toContain("Remembered (reported from someone's memory)");
+  });
+
+  it("prints only the talk that is flagged, and the sentence about '>' only when a song runs on", () => {
+    const flagged = talk("flagged", { id: 10 });
+    const quiet = talk("quiet", { id: 11, onShowPage: false });
+    const one = show({ sets: [set([song(1, "A"), flagged, song(2, "B"), quiet])] });
+    const text = copyOf(one, true, new Map([[10, "Words that are flagged"], [11, "Words that are not flagged"]]));
+    expect(text).toContain("Words that are flagged");
+    expect(text).not.toContain("Words that are not flagged");
+    expect(text).not.toContain("runs into the next");
+    const joined = show({ sets: [set([song(1, "A", { joinsNext: true }), song(2, "B")])] });
+    expect(copyOf(joined)).toContain("runs into the next");
+  });
+
+  it("words a show with no song as the page does: the line for a show that took place, nothing for one that did not", () => {
+    expect(copyOf(show({ sets: [set([])] }))).toContain(NO_SETLIST_LINE);
+    const canceled = copyOf(show({ tookPlace: false, statusWords: "Canceled", sets: [] }));
+    expect(canceled).not.toContain("No setlist");
+    expect(canceled).not.toContain("## Setlist");
+  });
+
+  it("says who sang, and adds the page text and the notes it was given, with the show type and 'Billed as'", () => {
+    const one = show({ showType: "Studio session", billedAs: "Hunter and Friends", sets: [set([song(1, "Duet", { vocals: [{ id: 5, name: "Jane Doe", personSlug: null, isHunter: false, role: "LEAD", songLead: true, partWords: null }] })])] });
+    const text = showCopy(one, buildShowSetlist(one.sets), [], [], ["A page text.", "A note."], ORIGIN, ACCESSED);
+    expect(text).toContain("Jane Doe; sang Duet");
+    expect(text).toContain("Type: Studio session");
+    expect(text).toContain("Billed as: Hunter and Friends");
+    expect(text).toContain("## About this show");
+    expect(text).toContain("A page text.");
+    expect(text).toContain("A note.");
+  });
+});
+
+/** An invented song page and its plays, enough for the copy. */
+function songTexts(label: Partial<PublicShowLabel>): string {
+  const base: PublicShowLabel = { id: 1, slug: "s", date: show().date, placeName: "Test Hall", placeLine: [{ name: "Test Hall", slug: null }], placeCertainty: "CONFIRMED", timeText: null, ...label };
+  const row = { show: base, kind: "played", mark: null, set: "Set 1", showKind: null } as unknown as PublicPerformance;
+  const plays = { total: 1, first: base, last: base, longestGap: null, rows: [row] } as unknown as PublicPerformances;
+  const work = { slug: "a-song", title: "A Song", workingTitle: false, alsoKnownAs: [], traditional: false, credits: [] } as unknown as PublicWorkPage;
+  return songCopy(work, plays, [], ORIGIN, ACCESSED);
+}
+
+describe("the markdown copy of a song", () => {
+  it("keeps the doubt about a place and the label of a show", () => {
+    const text = songTexts({ placeCertainty: "POSSIBLE", timeText: "Late" });
+    expect(text).toContain("(Late)");
+    expect(text).toMatch(/Test Hall \(possible\)/);
   });
 });
 
@@ -47,6 +117,11 @@ describe("llms.txt", () => {
     expect(text).toContain("(https://example.test/shows)");
     expect(text).not.toContain("/places");
     expect(text).toContain("`.md`");
+    expect(text).toContain("The site shows no full lyrics");
+  });
+
+  it("always lists the tapes-wanted page, which the list of pages with content never holds", () => {
+    expect(llmsText(ORIGIN, new Set(["/shows"]))).toContain("(https://example.test/tapes-wanted)");
   });
 
   it("gives every page one line", () => {
