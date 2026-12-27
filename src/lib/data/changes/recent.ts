@@ -55,8 +55,8 @@ export async function recentChanges(limit = 20): Promise<ChangeLine[]> {
 
 /**
  * The detail of the changes with these IDs, in the order asked: each one's line and its readout,
- * the text the Changes page shows. Only an applied or undone change has detail: an open preview
- * and an unknown ID each get one line that says so.
+ * the text the Changes page shows. Only an applied or undone change has detail: a preview that
+ * was not applied (open, expired or discarded) and an unknown ID each get one line that says so.
  */
 export async function changeDetails(ids: number[]): Promise<string[]> {
   const asked = [...new Set(ids)].slice(0, MAX_DETAIL_CHANGES);
@@ -69,7 +69,7 @@ export async function changeDetails(ids: number[]): Promise<string[]> {
   const detail = new Map(applied.map((row, index) => [row.id, changeDetailText(lineOf(row), row.readout, shares[index])]));
   return asked.map((id) => {
     if (!found.has(id)) return `No change ${id}.`;
-    return detail.get(id) ?? `Change ${id} is an open preview, not an applied change. It has no detail here: the user reads it in the admin.`;
+    return detail.get(id) ?? `Change ${id} is a preview that was not applied. It has no detail here.`;
   });
 }
 

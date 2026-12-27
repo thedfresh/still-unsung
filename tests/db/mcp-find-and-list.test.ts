@@ -115,8 +115,8 @@ describe("list_changes", () => {
     const row = (await listChangesets()).changes.find((change) => change.id === applied.changesetId)!;
     expect(detail).toBe(`${changeLineText(line)}\n${row.readout}`);
     expect(detail).toContain("Invented years");
-    // An open preview and an unknown ID have no detail.
-    expect(pending).toContain(`Change ${open.changesetId} is an open preview`);
+    // A preview that was not applied and an unknown ID have no detail.
+    expect(pending).toBe(`Change ${open.changesetId} is a preview that was not applied. It has no detail here.`);
     expect(pending).not.toContain("Other years");
     expect(unknown).toBe("No change 999999.");
   });
@@ -131,5 +131,7 @@ describe("list_changes", () => {
     expect(undone).toContain("Invented years");
     const many = Array.from({ length: MAX_DETAIL_CHANGES + 3 }, (_, index) => 900_000 + index);
     expect(await changeDetails(many)).toHaveLength(MAX_DETAIL_CHANGES);
+    // An ID asked twice is answered once.
+    expect(await changeDetails([first.changesetId, first.changesetId])).toHaveLength(1);
   });
 });

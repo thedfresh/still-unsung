@@ -24,11 +24,16 @@ describe("changeLineText", () => {
 });
 
 describe("changeDetailText", () => {
-  it("puts the readout under the line, and cuts a long one with a note", () => {
+  it("puts the readout under the line", () => {
     expect(changeDetailText(line, "Changed 1 show.\nShow A", 100)).toBe(`${changeLineText(line)}\nChanged 1 show.\nShow A`);
-    const cut = changeDetailText(line, "x".repeat(150), 100);
-    expect(cut).toContain(`${"x".repeat(100)}\n(Cut here: 50 more characters.`);
-    expect(cut).not.toContain("x".repeat(101));
+  });
+
+  it("cuts a long readout at the end of a line, with a note that counts what is missing", () => {
+    const readout = ["first line", "second line", "third line that runs past the cut"].join("\n");
+    const cut = changeDetailText(line, readout, 30);
+    expect(cut).toBe(`${changeLineText(line)}\nfirst line\nsecond line\n(Cut here: ${readout.length - 22} more characters. The admin Changes page has the whole readout.)`);
+    // One line longer than the room: only the note.
+    expect(changeDetailText(line, "x".repeat(150), 100)).toBe(`${changeLineText(line)}\n(Cut here: 150 more characters. The admin Changes page has the whole readout.)`);
   });
 });
 

@@ -1,3 +1,4 @@
+import { isCalendarDay } from "@/lib/dates/validity";
 import { AppError } from "@/lib/errors";
 
 /**
@@ -13,10 +14,9 @@ export function utcDayRange(from?: string, to?: string): { from?: Date; to?: Dat
 }
 
 function utcDay(day: string, name: string, time: string): Date {
-  const at = new Date(`${day}${time}`);
-  // `2026-02-31` parses to no date, or to a date in March: neither is the day that was asked.
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(at.getTime()) || at.toISOString().slice(0, 10) !== day) {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!parts || !isCalendarDay(Number(parts[1]), Number(parts[2]), Number(parts[3]))) {
     throw new AppError("invalid_input", `"${name}" must be a date as YYYY-MM-DD: ${day}.`);
   }
-  return at;
+  return new Date(`${day}${time}`);
 }

@@ -41,13 +41,16 @@ export function changeLineText(line: ChangeLine): string {
 }
 
 /**
- * The detail of one change: its line, then its readout, cut at `max` characters. A cut readout
- * ends with a note that says how much is missing.
+ * The detail of one change: its line, then its readout, cut at `max` characters. The cut falls at
+ * the end of a line, so no line and no character is split. A cut readout ends with a note that
+ * says how much is missing.
  */
 export function changeDetailText(line: ChangeLine, readout: string, max: number): string {
-  const cut = readout.length > max;
-  const body = cut ? `${readout.slice(0, max)}\n(Cut here: ${readout.length - max} more characters. The admin Changes page has the whole readout.)` : readout;
-  return `${changeLineText(line)}\n${body}`;
+  if (readout.length <= max) return `${changeLineText(line)}\n${readout}`;
+  const lineEnd = readout.lastIndexOf("\n", max);
+  const kept = readout.slice(0, lineEnd === -1 ? 0 : lineEnd);
+  const note = `(Cut here: ${readout.length - kept.length} more characters. The admin Changes page has the whole readout.)`;
+  return [changeLineText(line), kept, note].filter((part) => part !== "").join("\n");
 }
 
 /**
