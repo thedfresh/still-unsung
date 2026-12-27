@@ -47,8 +47,22 @@ export function kindOfPrefix(prefix: string): WikilinkKind | null {
 
 const DATE_LINK = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(early|late))?$/i;
 
+/** Cut the end of a found address: end punctuation, and a ")" that has no "(" before it. */
+function trimAddress(found: string): string {
+  let url = found;
+  for (;;) {
+    const cut = url.replace(/[.,;]+$/, "");
+    const open = (cut.match(/\(/g) ?? []).length;
+    const close = (cut.match(/\)/g) ?? []).length;
+    const next = cut.endsWith(")") && close > open ? cut.slice(0, -1) : cut;
+    if (next === url) return url;
+    url = next;
+  }
+}
+
+/** The web addresses of a text. Brackets inside an address stay when they balance: `.../Mike_Wilhelm_(musician)`. */
 export function findUrls(text: string): string[] {
-  return [...text.matchAll(/https?:\/\/[^\s<>)\]"']+/gi)].map((m) => m[0].replace(/[.,;]+$/, ""));
+  return [...text.matchAll(/https?:\/\/[^\s<>\]"']+/gi)].map((m) => trimAddress(m[0]));
 }
 
 /** A full date, as a show link names it: `1978-10-14` or `1978-10-14 late`. */

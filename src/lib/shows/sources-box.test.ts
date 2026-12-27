@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSourcesBox, creditText, sourcesBoxNames, type CreditRow, type SourcesBoxLine, type SourcesBoxShow, type ViaSource } from "./sources-box";
+import { buildSourcesBox, creditText, sourcesBoxAddresses, sourcesBoxNames, type CreditRow, type SourcesBoxLine, type SourcesBoxShow, type ViaSource } from "./sources-box";
 
 // Invented sources and people; the rules come from the plan log of 2026-12-21 and item 200.
 
@@ -267,5 +267,29 @@ describe("buildSourcesBox", () => {
   it("gives the JSON-LD the words of each credit once", () => {
     const rows = [cite(1, "Test Poster", "SHOW_DATE"), cite(1, "Test Poster", "SHOW_PLACE"), told(5, "Jane Teller", null)];
     expect(sourcesBoxNames(buildSourcesBox(rows, SHOW))).toEqual(["Test Poster", "From Jane Teller"]);
+  });
+
+  describe("the web addresses the box links (the link check reads them)", () => {
+    it("gives a public citation's place before the source's own address, and the via source's page", () => {
+      const rows = [
+        cite(1, "Test Book", "SHOW_DATE", { place: "https://book.example/page/12", sourceUrl: "https://book.example/" }),
+        cite(1, "Test Book", "SHOW_PLACE"),
+        cite(2, "Test Site", "SHOW_SETLIST", { sourceUrl: "https://site.example/home", via: via(3, "Test Base", { url: "https://base.example/" }) }),
+      ];
+      expect(sourcesBoxAddresses(buildSourcesBox(rows, SHOW))).toEqual(["https://book.example/page/12", "https://site.example/home", "https://base.example/"]);
+    });
+
+    it("gives the GDSets page of a private image, and nothing else of a private source", () => {
+      const rows = [
+        base({ sourceId: 9, sourcePublic: false, sourceKind: "poster", aspect: null, place: "https://gdsets.com/p/123" }),
+        base({ sourceId: 10, sourcePublic: false, sourceKind: "ticket", aspect: null, place: "https://private.example/ticket" }),
+      ];
+      expect(sourcesBoxAddresses(buildSourcesBox(rows, SHOW))).toEqual(["https://gdsets.com/p/123"]);
+    });
+
+    it("leaves out a link to a page of this site", () => {
+      const rows = [cite(1, "Test Book", null, { sourceUrl: "https://book.example/", contributorId: 5, contributorName: "Jane Teller", contributorSlug: "jane-teller" })];
+      expect(sourcesBoxAddresses(buildSourcesBox(rows, SHOW))).toEqual(["https://book.example/"]);
+    });
   });
 });

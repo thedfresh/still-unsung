@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Asker, CLIENT_NAME, DEFAULT_WAIT_MS, SITE_WAIT_MS, type Outside } from "./ask";
+import { Asker, CLIENT_NAME, DEFAULT_WAIT_MS, MAX_CRAWL_DELAY_S, SITE_WAIT_MS, waitFor, type Outside } from "./ask";
+import { checkableAddress } from "./collect";
+import { holderView, uniqueHolders } from "./report";
 import { isBroken, judge, MIN_RUN_GAP_MS, nextFailedRuns, sameAddress } from "./outcome";
 import { isAllowed, parseRobots } from "./robots";
 
@@ -70,6 +72,25 @@ describe("one failure alone does not mark a link broken", () => {
   });
 });
 
+describe("which addresses count", () => {
+  it("refuses local and private network addresses", () => {
+    for (const bad of ["http://localhost/a", "http://127.0.0.1/a", "https://10.1.2.3/a", "http://192.168.1.1/", "http://172.20.0.1/", "http://169.254.169.254/", "http://[::1]/", "http://[fd00::1]/", "http://printer.local/", "http://intranet/", "ftp://a.example/x"]) {
+      expect(checkableAddress(bad), bad).toBeNull();
+    }
+    expect(checkableAddress("https://en.wikipedia.org/wiki/Mike_Wilhelm_(musician)#x")).toBe("https://en.wikipedia.org/wiki/Mike_Wilhelm_(musician)");
+  });
+});
+
+describe("the holders in the admin list", () => {
+  it("shows a note on a set, a segment or a recording as its show, by its date and label", () => {
+    const show = { id: 7, name: "Show 1980-11-14 (Late)" };
+    const views = [holderView("SEGMENT", 1234, undefined, show), holderView("SET", 5, undefined, show), holderView("SHOW", 7, undefined, show)];
+    expect(views.every((view) => view.href === "/admin/shows/7" && view.label === show.name)).toBe(true);
+    expect(uniqueHolders(views)).toHaveLength(1);
+    expect(views[0].label).not.toMatch(/1234/);
+  });
+});
+
 describe("robots rules", () => {
   const text = ["User-agent: *", "Disallow: /images/", "Allow: /images/ok", "Crawl-delay: 7", "", "User-agent: Other", "Disallow: /"].join("\n");
   it("reads the group for all clients, the longest match and the crawl delay", () => {
@@ -135,6 +156,56 @@ describe("the polite asking", () => {
     expect(log.some((entry) => entry.url.endsWith("/images/a.jpg"))).toBe(false);
     const pages = log.filter((entry) => /\/p[12]$/.test(entry.url)).map((entry) => entry.at);
     expect(pages[1] - pages[0]).toBeGreaterThanOrEqual(11_000);
+  });
+
+  it("counts a move only up to the first temporary hop (a mixed chain)", async () => {
+    const { outside } = standIn({
+      "http://mix.example/page": { status: 301, location: "https://mix.example/page" },
+      "https://mix.example/page": { status: 302, location: "https://mix.example/consent?next=page" },
+      "https://mix.example/consent?next=page": { status: 200 },
+      "https://mix.example/old": { status: 301, location: "/new" },
+      "https://mix.example/new": { status: 302, location: "/consent" },
+      "https://mix.example/consent": { status: 200 },
+    });
+    const verdicts = await new Asker(outside).checkAll(["http://mix.example/page", "https://mix.example/old"]);
+    // http to https is no move, and the consent page is not where the link went.
+    expect(verdicts.get("http://mix.example/page")?.outcome).toBe("OK");
+    // A real move for good, then a temporary hop: the link moved to the address before the hop.
+    expect(verdicts.get("https://mix.example/old")).toEqual({ outcome: "MOVED", httpStatus: 200, movedTo: "https://mix.example/new" });
+  });
+
+  it("never asks for a local or private address, or follows a redirect to one", async () => {
+    const { outside, log } = standIn({ "https://out.example/a": { status: 302, location: "http://192.168.0.5/admin" } });
+    const asker = new Asker(outside);
+    const verdicts = await asker.checkAll(["http://localhost/x", "http://10.0.0.1/x", "http://[::1]/x", "http://intranet/x", "https://out.example/a"]);
+    expect(verdicts.size).toBe(0);
+    expect(log.map((entry) => new URL(entry.url).hostname)).not.toContain("192.168.0.5");
+    expect(log.map((entry) => new URL(entry.url).hostname)).not.toContain("localhost");
+    expect(asker.deferred).toBe(5);
+  });
+
+  it("skips a site in this run when its robots.txt gives a server error or no answer", async () => {
+    const { outside, log } = standIn({ "https://sick.example/robots.txt": { status: 503 }, "https://mute.example/robots.txt": "down" });
+    const asker = new Asker(outside);
+    const verdicts = await asker.checkAll(["https://sick.example/a", "https://mute.example/a", "https://fine.example/a"]);
+    expect([...verdicts.keys()]).toEqual(["https://fine.example/a"]);
+    expect(log.some((entry) => entry.url === "https://sick.example/a")).toBe(false);
+    expect(asker.deferred).toBe(2);
+  });
+
+  it("stops asking a site in this run after a 429 answer", async () => {
+    const { outside, log } = standIn({ "https://busy.example/a": { status: 429 } });
+    const asker = new Asker(outside);
+    const verdicts = await asker.checkAll(["https://busy.example/a", "https://busy.example/b", "https://busy.example/c"]);
+    expect(verdicts.get("https://busy.example/a")?.outcome).toBe("REFUSED");
+    expect(verdicts.has("https://busy.example/b")).toBe(false);
+    expect(log.filter((entry) => entry.url.includes("busy.example/") && !entry.url.endsWith("robots.txt"))).toHaveLength(1);
+    expect(asker.deferred).toBe(2);
+  });
+
+  it("limits the wait that a crawl delay may ask for", () => {
+    expect(waitFor("slow.example", { rules: [], crawlDelay: 100_000 })).toBe(MAX_CRAWL_DELAY_S * 1000);
+    expect(waitFor("slow.example", { rules: [], crawlDelay: 11 })).toBe(11_000);
   });
 
   it("sends a generic client name with no personal detail", async () => {

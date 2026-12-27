@@ -6,6 +6,8 @@ export interface RunCounts {
   failed: number;
   skipped: number;
   dropped: number;
+  /** Addresses not asked in this run because their site had trouble (robots.txt unreadable, or a 429 answer). */
+  deferred: number;
 }
 
 /** What a stored row says before a run: only what the next row needs. */

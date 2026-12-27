@@ -15,7 +15,7 @@ export const metadata = { title: "Broken links" };
 export default jobPage(async function BrokenLinks() {
   const report = await getLinkReport();
   const intro = report.lastRunAt
-    ? `The check asked ${report.checked} addresses; the last answer came ${utcMinute(report.lastRunAt)} UTC. A link shows here when it failed in ${RUNS_TO_BREAK} runs in a row. Nothing changes a link: open the record and fix it.`
+    ? `The check asked ${report.checked} addresses; the last answer came ${utcMinute(report.lastRunAt)} UTC. ${report.skipped} were not asked, because the robots rules of their sites forbid it. A link shows here when it failed in ${RUNS_TO_BREAK} runs in a row. Nothing changes a link: open the record and fix it.`
     : "The check has not run yet. It runs once a month, and a link shows here when it failed in two runs in a row.";
   return (
     <SettingsShell href="/admin/links" intro={intro}>

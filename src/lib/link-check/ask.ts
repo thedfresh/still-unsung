@@ -1,4 +1,5 @@
 import { judge, type Answer, type Verdict } from "./outcome.ts";
+import { isPrivateAddress } from "./collect.ts";
 import { isAllowed, NO_RULES, parseRobots, type RobotsRules } from "./robots.ts";
 
 /**
@@ -13,6 +14,8 @@ export const DEFAULT_WAIT_MS = 3_000;
 /** A site that asks for a longer wait than the default. A robots "Crawl-delay" may ask for more still. */
 export const SITE_WAIT_MS: Record<string, number> = { "gdsets.com": 20_000 };
 export const MAX_HOPS = 5;
+/** The longest wait that a robots "Crawl-delay" may ask for, in seconds. A site that asks for more is asked at this pace. */
+export const MAX_CRAWL_DELAY_S = 60;
 export const TIMEOUT_MS = 20_000;
 
 /** What the check needs from outside, so a test can stand in for the network and the clock. */
@@ -34,7 +37,7 @@ export function siteOf(url: string): string {
 }
 
 export function waitFor(site: string, robots: RobotsRules): number {
-  return Math.max(SITE_WAIT_MS[site] ?? DEFAULT_WAIT_MS, (robots.crawlDelay ?? 0) * 1000);
+  return Math.max(SITE_WAIT_MS[site] ?? DEFAULT_WAIT_MS, Math.min(robots.crawlDelay ?? 0, MAX_CRAWL_DELAY_S) * 1000);
 }
 
 /** One site's lane: its requests wait in line, and each waits after the last one. */
@@ -66,7 +69,11 @@ type Reply = { status: number; location: string | null } | { status: null; noSuc
 
 export class Asker {
   private readonly lanes = new Map<string, Lane>();
-  private readonly robots = new Map<string, Promise<RobotsRules>>();
+  private readonly robots = new Map<string, Promise<RobotsRules | null>>();
+  /** The sites that answered 429 ("too many requests"): no more requests to them in this run. */
+  private readonly stopped = new Set<string>();
+  /** The addresses left unasked in this run, because their site had trouble. They keep their last stored result. */
+  deferred = 0;
 
   constructor(private readonly outside: Outside) {}
 
@@ -100,13 +107,18 @@ export class Asker {
     });
   }
 
-  /** The robots rules of a site: asked once per run, and only when one of its addresses needs them. */
-  private rulesOf(url: string): Promise<RobotsRules> {
+  /**
+   * The robots rules of a site: asked once per run, and only when one of its addresses needs them.
+   * Null when the file cannot be read now (a server error or no answer): the check skips the site in
+   * this run, since it does not know what the site allows. A 404 or another client error means no rules.
+   */
+  private rulesOf(url: string): Promise<RobotsRules | null> {
     const origin = new URL(url).origin;
     let rules = this.robots.get(origin);
     if (!rules) {
       rules = (async () => {
         const text = await this.robotsText(`${origin}/robots.txt`);
+        if (text === "TROUBLE") return null;
         const parsed = text === null ? NO_RULES : parseRobots(text, CLIENT_NAME);
         const lane = this.lane(siteOf(url));
         lane.wait = waitFor(siteOf(url), parsed);
@@ -117,48 +129,68 @@ export class Asker {
     return rules;
   }
 
+  /** The text of robots.txt; null when the site has none (4xx); "TROUBLE" for a server error or no answer. */
   private async robotsText(url: string): Promise<string | null> {
     return this.lane(siteOf(url)).run(async () => {
       try {
         const response = await this.get(url, "follow");
         if (!response.ok) {
           await response.body?.cancel().catch(() => undefined);
-          return null;
+          return response.status >= 500 || response.status === 429 ? "TROUBLE" : null;
         }
         return await response.text();
       } catch {
-        return null;
+        return "TROUBLE";
       }
     });
   }
 
-  /** Ask for one address, follow its redirects (each one a polite request), and judge the answer. */
-  async check(url: string): Promise<Verdict> {
+  /**
+   * Ask for one address, follow its redirects (each one a polite request), and judge the answer.
+   * Null when the address is not asked in this run: a private address, a site with no readable
+   * robots rules, or a site that already answered 429.
+   */
+  async check(url: string): Promise<Verdict | null> {
+    if (isPrivateAddress(url)) return null;
     const first = new URL(url);
+    const site = siteOf(url);
+    if (this.stopped.has(site)) return null;
     const rules = await this.rulesOf(url);
+    if (!rules) return null;
     if (!isAllowed(rules, first.pathname + first.search)) return { outcome: "SKIPPED", httpStatus: null, movedTo: null };
     let current = url;
-    let movedForGood = false;
+    // The address after the last permanent hop that comes before any temporary one. A move counts
+    // only when it is a move for good: a 301 to https and then a 302 to a consent page is a move to https.
+    let permanent: string | null = null;
+    let temporaryHop = false;
     for (let hop = 0; hop <= MAX_HOPS; hop++) {
+      if (this.stopped.has(site)) return null;
       const reply = await this.request(current);
-      if (reply.status === null) return judge(url, { status: null, noSuchHost: reply.noSuchHost, finalUrl: current, movedForGood });
+      if (reply.status === 429 && siteOf(current) === site) this.stopped.add(site);
+      if (reply.status === null) return judge(url, { status: null, noSuchHost: reply.noSuchHost, finalUrl: permanent ?? current, movedForGood: permanent !== null });
       const redirects = reply.status >= 300 && reply.status < 400 && reply.location;
       if (!redirects) {
-        const answer: Answer = { status: reply.status, finalUrl: current, movedForGood };
+        const answer: Answer = { status: reply.status, finalUrl: permanent ?? current, movedForGood: permanent !== null };
         return judge(url, answer);
       }
-      if (reply.status === 301 || reply.status === 308) movedForGood = true;
       try {
         current = new URL(reply.location as string, current).toString();
       } catch {
         return { outcome: "TEMPORARY", httpStatus: reply.status, movedTo: null };
+      }
+      // A redirect to this machine or a private network is never followed.
+      if (isPrivateAddress(current)) return null;
+      if (reply.status === 301 || reply.status === 308) {
+        if (!temporaryHop) permanent = current;
+      } else {
+        temporaryHop = true;
       }
     }
     // Too many redirects: the site is at fault, and may mend it.
     return { outcome: "TEMPORARY", httpStatus: null, movedTo: null };
   }
 
-  /** Check addresses. The sites run side by side; the addresses of one site run in turn. */
+  /** Check addresses. The sites run side by side; the addresses of one site run in turn. An address that is not asked is left out of the result. */
   async checkAll(urls: string[], onDone?: (url: string, verdict: Verdict) => Promise<void>): Promise<Map<string, Verdict>> {
     const bySite = new Map<string, string[]>();
     for (const url of urls) {
@@ -170,6 +202,10 @@ export class Asker {
       [...bySite.values()].map(async (list) => {
         for (const url of list) {
           const verdict = await this.check(url);
+          if (!verdict) {
+            this.deferred += 1;
+            continue;
+          }
           out.set(url, verdict);
           await onDone?.(url, verdict);
         }

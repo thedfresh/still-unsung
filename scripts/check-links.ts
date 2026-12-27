@@ -9,5 +9,7 @@ import { withDatabase } from "./with-database.ts";
 // counts only, never an address: a log may be public.
 await withDatabase(async (db) => {
   const counts = await runLinkCheck(db);
-  console.log(`Asked ${counts.asked} addresses: ${counts.failed} failed, ${counts.skipped} skipped by robots rules. Dropped ${counts.dropped} that no page shows.`);
+  console.log(
+    `Asked ${counts.asked} addresses: ${counts.failed} failed, ${counts.skipped} skipped by robots rules, ${counts.deferred} left for the next run (a site had trouble). Dropped ${counts.dropped} that no page shows.`,
+  );
 });

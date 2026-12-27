@@ -3,7 +3,7 @@ import { Asker, realOutside, type Outside } from "@/lib/link-check/ask";
 import { count, nextRow, type RunCounts } from "@/lib/link-check/run";
 import { collectLinks } from "./collect";
 
-type Db = Pick<PrismaClient, "externalId" | "source" | "backlink" | "linkCheck">;
+type Db = PrismaClient;
 
 /**
  * One run of the link check (HSA-657): ask for every outside link the public site shows, and
@@ -14,13 +14,15 @@ type Db = Pick<PrismaClient, "externalId" | "source" | "backlink" | "linkCheck">
 export async function runLinkCheck(db: Db, outside: Outside = realOutside): Promise<RunCounts> {
   const urls = [...(await collectLinks(db)).keys()];
   const before = new Map((await db.linkCheck.findMany()).map((row) => [row.url, row]));
-  const counts: RunCounts = { asked: 0, failed: 0, skipped: 0, dropped: 0 };
+  const counts: RunCounts = { asked: 0, failed: 0, skipped: 0, dropped: 0, deferred: 0 };
 
-  await new Asker(outside).checkAll(urls, async (url, verdict) => {
+  const asker = new Asker(outside);
+  await asker.checkAll(urls, async (url, verdict) => {
     const data = nextRow(before.get(url), verdict, new Date(outside.now()));
     await db.linkCheck.upsert({ where: { url }, create: { url, ...data }, update: data });
     count(counts, verdict);
   });
+  counts.deferred = asker.deferred;
 
   const shown = new Set(urls);
   const gone = [...before.keys()].filter((url) => !shown.has(url));
