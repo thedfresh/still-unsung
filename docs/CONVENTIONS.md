@@ -556,9 +556,12 @@ test per kind)
 1. **Private notes:** a note with its flag off, on any record.
 2. **Whole shows:** a private show, with its sets and setlist.
 3. **A private venue:** the place itself. A city or region it sits in stays public.
-4. **Private sources:** a private source, and a source's extracted text.
+4. **Private sources:** a private source, and a source's extracted text. The Sources box may credit
+   a private GDSets image, but only by its kind, the fact it gives and its GDSets page: never its
+   title, the image or a note. (test: `tests/db/show-sources-box.test.ts`)
 5. **Guide pages:** a private page, and any link to it.
 6. **Rights-limited lyrics:** words as heard and a version's wording, unless their flag allows them.
+7. **Citation notes:** a citation's note and its excerpt. No public page shows them.
 
 **The generic rule.** Any other kind keeps a working private flag. A private record is hidden
 wherever it would appear by name or link, and it drops out of lists and counts. A wikilink to it
