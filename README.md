@@ -79,6 +79,19 @@ npx playwright install chromium
 | `npm run db:create-admin` | Make the curator's ADMIN user from `CURATOR_EMAIL` in `.env`. Safe to run again. See *Admin sign-in and agent edits* |
 | `npm run db:import-legacy` | Rebuild the database from `.env` out of the restored old database. See *Import from the old database* |
 
+## Database limits
+
+The web app's database client (both servers) cancels one statement after 10 seconds. Set these
+variables to change the limits, in milliseconds:
+
+| Variable | Default | What it limits |
+|---|---|---|
+| `DB_STATEMENT_TIMEOUT_MS` | 10000 | One statement. A page whose query hits it shows the error page |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | 60000 | A transaction that sits open with no statement |
+| `DB_CONNECTION_WAIT_MS` | 10000 | A request that waits for a free connection (the pool holds 10) |
+
+The import, the seed, migrations, backups and scripts do not use these limits.
+
 ## Data model
 
 The schema in `prisma/schema.prisma` has one `Entity` row for each fact record, and the record shares its id.
