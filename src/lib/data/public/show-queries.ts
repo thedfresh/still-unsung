@@ -84,6 +84,7 @@ const SEGMENT_OWN = {
   extent: true,
   portionNote: true,
   summary: true,
+  onShowPage: true,
   playedCertainty: true,
   cutAtStart: true,
   cutAtEnd: true,

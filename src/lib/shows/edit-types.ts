@@ -64,6 +64,8 @@ export interface EditSegmentDetails {
   wordsAsHeard: string | null;
   transcribedBy: EditChoice | null;
   wordsPublic: boolean;
+  /** The talk shows in the Complete view's Stage talk (item 216). */
+  onShowPage: boolean;
 }
 
 /** One version of a work, for the opened row's version choices. */

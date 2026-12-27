@@ -788,6 +788,13 @@
      "hasDefault": true,
      "default": false
     },
+    "onShowPage": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
+    },
     "legacyId": {
      "type": "String",
      "required": false,

@@ -4,6 +4,7 @@ import type { MorePublicShows, PublicShow } from "@/lib/data/public/show-types";
 import { SHOW_SECTION_TITLES, showBillWords } from "@/lib/data/wording";
 import { buildPerformanceNotes } from "@/lib/shows/performance-notes";
 import { hasSetlist, type ShowSetlist } from "@/lib/shows/setlist";
+import { showViewHref } from "@/lib/shows/show-views";
 import { whoPlayed } from "@/lib/shows/who-played";
 import type { ShowStatLines } from "@/lib/shows/show-stats";
 import { AboutShow, Journal, MoreShows, NoSetlist, SourcesBox } from "./complete-sections";
@@ -62,7 +63,7 @@ export function CompleteView({
           <Journal show={show} />
         </Slot>
         <Slot order="order-5">
-          <StageTalk entries={setlist.talk} />
+          <StageTalk entries={setlist.talk} moreHref={setlist.talkLeftOut ? showViewHref(show.slug, "verbose") : null} />
         </Slot>
         {/* On a desktop the lineup ends the wide column: it is the tall section, and the side column stays short (user, 2026-12-23). */}
         <Slot order="order-7">

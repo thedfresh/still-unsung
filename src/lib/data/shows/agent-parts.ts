@@ -162,6 +162,7 @@ function storedColumns(segment: EditSegment): Record<string, unknown> {
     wordsAsHeard: d.wordsAsHeard,
     transcribedById: d.transcribedBy?.id ?? null,
     wordsPublic: d.wordsPublic,
+    onShowPage: d.onShowPage,
     pageText: segment.pageText === "" ? null : segment.pageText,
     ...publicMarkField(segment.publicMark),
   };

@@ -300,6 +300,8 @@ function stageTalkData(ctx: Ctx, part: StageTalkSegment, id: number, setId: numb
     wordsAsHeard: part.words,
     // Items 111, 114: stage talk is public by default, and Hunter is the speaker by default.
     wordsPublic: part.words !== null,
+    // Item 216: talk from the old site is flagged for the Complete view, as the migration flags stored talk.
+    onShowPage: !piece?.sung,
     deliveredById: person,
     deliveredByCertainty: typeof speaker === "object" ? speaker.certainty : ("CONFIRMED" as const),
     cutAtStart: piece?.cutAtStart ?? false,

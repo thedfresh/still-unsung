@@ -23,6 +23,7 @@ import { pageMetadata } from "@/lib/seo/page-metadata";
 import { buildDetailsRows } from "@/lib/shows/details";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import { buildShowStats } from "@/lib/shows/show-stats";
+import { talkFlagApplies } from "@/lib/shows/stage-talk";
 import { DEFAULT_SHOW_VIEW, showCrumbs, showViewHref, type ShowView } from "@/lib/shows/show-views";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { sourcesBoxNames } from "@/lib/shows/sources-box";
@@ -97,7 +98,8 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
     // Only the Complete view names the releases that hold songs of the show (item 213).
     complete ? getPublicShowReleases(show.sets) : undefined,
   ]);
-  const setlist = buildShowSetlist(show.sets, talkWords, quotes, { releases: releases?.bySegment });
+  // The Complete view shows only flagged talk, except on an interview (item 216).
+  const setlist = buildShowSetlist(show.sets, talkWords, quotes, { releases: releases?.bySegment, talkFlag: talkFlagApplies(show.showType) });
   const sources = evidence && kinds ? buildShowSources(show, evidence, kinds.citations) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);

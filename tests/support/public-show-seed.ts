@@ -62,9 +62,10 @@ interface SegmentInput {
 
 async function segment(input: SegmentInput): Promise<number> {
   const id = await entity("SEGMENT", input.isPublic ?? true);
+  // Talk is flagged for the Complete view, as the migration flags all stored talk (item 216).
   await query(
-    `INSERT INTO segments (id, "setId", "sortKey", "workId", "joinsNext", delivery, extent, "portionNote", summary, "wordsAsHeard", "updatedAt")
-     VALUES ($1, $2, $3, $4, $5::"Join", $6::"Delivery", $7::"Extent", $8, $9, $10, now())`,
+    `INSERT INTO segments (id, "setId", "sortKey", "workId", "joinsNext", delivery, extent, "portionNote", summary, "wordsAsHeard", "onShowPage", "updatedAt")
+     VALUES ($1, $2, $3, $4, $5::"Join", $6::"Delivery", $7::"Extent", $8, $9, $10, COALESCE($6::"Delivery" = 'SPOKEN', false), now())`,
     [
       id,
       input.setId,

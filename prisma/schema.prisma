@@ -558,6 +558,9 @@ model Segment {
   transcribedBy   Person? @relation("SegmentTranscribedBy", fields: [transcribedById], references: [id], onDelete: Restrict)
   /// Section 2 and section 7, point 5: whether the words may be shown publicly.
   wordsPublic     Boolean @default(false)
+  /// Item 216: talk the Complete view's Stage talk shows ("show on the show page"). It says only
+  /// where the talk shows, not whether its words are public. New talk starts not flagged.
+  onShowPage      Boolean @default(false)
 
   legacyId  String?
   rev       Int      @default(1)

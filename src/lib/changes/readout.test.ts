@@ -42,6 +42,23 @@ describe("formatReadout", () => {
     for (const raw of ["isPublic", "wordsPublic", "sortKey", "rev", "setId: 5"]) expect(text).not.toContain(raw);
     expect(text).not.toContain("true");
   });
+
+  it("says in words whether Stage talk shows new talk, and only for talk (item 216)", () => {
+    expect(text).toContain("show in stage talk on the show page: no");
+    expect(text.match(/show in stage talk/g)).toHaveLength(1);
+    expect(text).not.toContain("onShowPage");
+  });
+
+  it("says in words when the talk flag changes", () => {
+    const flag = (from: boolean, to: boolean): ReadoutItem => ({
+      op: "update", type: "Segment", label: "Hunter talks about Terrapin Station, 1980-11-14",
+      before: { id: 11, rev: 1, delivery: "SPOKEN", onShowPage: from }, after: { id: 11, rev: 2, delivery: "SPOKEN", onShowPage: to },
+      links: none, parent: show,
+    });
+    expect(formatReadout([flag(true, false)])).toContain("show in stage talk on the show page: yes → no");
+    expect(formatReadout([flag(false, true)])).toContain("show in stage talk on the show page: no → yes");
+    expect(formatReadout([flag(true, false)])).not.toMatch(/onShowPage|true|false/);
+  });
 });
 
 /** A show changed in its own group, as the change log stores it: times as ISO strings. */

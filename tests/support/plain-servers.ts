@@ -153,3 +153,36 @@ export async function startPlainServers(): Promise<PlainServers> {
     },
   };
 }
+
+/** The plain server alone, in front of a stand-in Next.js: enough for a page it draws itself, with no Next.js build. */
+export interface PlainAlone {
+  origin: string;
+  /** The HTML of a path; it must answer 200 from the plain server. */
+  html(path: string): Promise<string>;
+  stop(): Promise<void>;
+}
+
+/** Start the plain server alone, after the test has seeded its data. */
+export async function startPlainAlone(): Promise<PlainAlone> {
+  const savedAuthUrl = process.env.AUTH_URL;
+  const standIn = http.createServer((_req, res) => {
+    res.writeHead(299, { "Content-Type": "text/plain" });
+    res.end("from Next.js");
+  });
+  const plain = plainServer(await listen(standIn));
+  const origin = await listen(plain);
+  process.env.AUTH_URL = origin;
+  return {
+    origin,
+    async html(path) {
+      const response = await fetch(`${origin}${path}`, { redirect: "manual" });
+      expect(response.status, path).toBe(200);
+      return response.text();
+    },
+    async stop() {
+      process.env.AUTH_URL = savedAuthUrl;
+      await close(plain);
+      await close(standIn);
+    },
+  };
+}

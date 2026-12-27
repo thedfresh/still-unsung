@@ -49,6 +49,7 @@ export const SEGMENT_SELECT = {
   wordsAsHeard: true,
   transcribedBy: { select: { id: true, name: true } },
   wordsPublic: true,
+  onShowPage: true,
   // HSA-372: the lyric records the opened row edits, each with its own page text and public mark.
   portion: { orderBy: { position: "asc" }, select: { ...PORTION_FIELDS, entity: { select: PANEL_ENTITY_SELECT } } },
   renditions: {
@@ -99,6 +100,7 @@ export type SegmentRow = {
   wordsAsHeard: string | null;
   transcribedBy: Named;
   wordsPublic: boolean;
+  onShowPage: boolean;
   portion: Array<{ id: number; rev: number; position: number; passageId: number; notHeard: boolean; passage: { label: string }; entity?: Parameters<typeof panelFieldsOf>[0] }>;
   renditions: RenditionRow[];
   vocals: Array<{ id: number; rev: number; role: string; delivery: string | null; passageId: number | null; scopeNote: string | null; passage?: { label: string } | null; personId: number | null; person: { name: string } | null; entity?: Parameters<typeof panelFieldsOf>[0] }>;
@@ -178,6 +180,7 @@ function detailsOf(row: SegmentRow): EditSegmentDetails {
     wordsAsHeard: row.wordsAsHeard,
     transcribedBy: named(row.transcribedBy),
     wordsPublic: row.wordsPublic,
+    onShowPage: row.onShowPage,
   };
 }
 
