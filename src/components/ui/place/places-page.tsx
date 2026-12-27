@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { RecordListJsonLd } from "@/components/ui/json-ld-blocks";
 import { PAGE_TITLE } from "@/components/ui/styles";
 import { PlaceListView } from "@/components/ui/place/place-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -47,8 +48,10 @@ export function PlacesHeader() {
  */
 export async function PlaceList() {
   const list = await listPublicPlaces(parseQuery(placeListParamsSchema, {}));
+  // The venues the list shows, as an ItemList (SEO rules, "List and browse pages").
   return (
     <>
+      <RecordListJsonLd kind="Place" rows={list.rows.map((row) => ({ title: row.name, slug: row.slug }))} />
       <p className="text-body">{placeTotalsText(list.totals)}</p>
       <PlaceListView list={list} />
     </>
