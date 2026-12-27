@@ -11,6 +11,7 @@ import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "
 import { listEveryShowCard,listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { readTapesWanted } from "@/lib/data/public/tapes-wanted";
+import { readRecentUpdates } from "@/lib/data/public/recent-updates";
 import { publicBands } from "@/lib/data/shows/public-list-find";
 import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
@@ -134,6 +135,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
     { name: "Tapes we're looking for, the setlist list (HSA-627)", kind: "pass", load: () => readTapesWanted("setlist", db) },
     { name: "Tapes we're looking for, the dated list (HSA-627)", kind: "pass", load: () => readTapesWanted("dated", db) },
+    { name: "Recent updates, the last 90 days (HSA-655)", kind: "pass", load: () => readRecentUpdates({ kind: "all", days: 90 }, db) },
     // Search and the header box's suggestions (HSA-319): the leak text, and a private venue's name.
     { name: "Search results, for the leak text", kind: "pass", load: () => find(LEAK_MARK, db) },
     { name: "Search results, for a private venue's name", kind: "pass", load: () => find("Private Venue", db) },

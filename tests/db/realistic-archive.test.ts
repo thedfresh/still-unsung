@@ -127,7 +127,7 @@ function plainAddresses(): string[] {
     "/places", `/places/${venue.slug}`, `/places/${plan.places[0].slug}`, "/bands", `/bands/${band.slug}`, `/people/${person.slug}`,
     // The results page repeats the text typed, so it searches for the word every private name holds, not the mark.
     "/search?q=Private", "/search?q=Private+Venue", `/guides/${GUIDE_SLUG}`, "/about", "/credits", "/contact",
-    "/shows-that-werent", "/tapes-wanted", "/tapes-wanted?list=dated",
+    "/shows-that-werent", "/tapes-wanted", "/tapes-wanted?list=dated", "/updates?days=90",
   ];
 }
 
