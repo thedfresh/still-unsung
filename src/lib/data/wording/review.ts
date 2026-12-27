@@ -42,6 +42,11 @@ export function showStatusWords(value: string): string {
   return SHOW_STATUS[value] ?? value.toLowerCase();
 }
 
+/** True when the status words a public page shows (`PublicShow.statusWords`) say the show was canceled. */
+export function saysCanceled(statusWords: string | null): boolean {
+  return statusWords !== null && statusWords === showStatusWords("CANCELED");
+}
+
 /** What a row of the admin's Shows index knows of its show, for its tags. */
 export interface ShowIndexFacts {
   /** The date has a year but no day. */

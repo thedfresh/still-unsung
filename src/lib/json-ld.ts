@@ -1,9 +1,10 @@
 import type { PublicBandPage, PublicPersonPage } from "@/lib/data/public/band-types";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
-import type { PublicSet, PublicShow } from "@/lib/data/public/show-types";
+import type { PublicRecording, PublicSet, PublicShow } from "@/lib/data/public/show-types";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
-import { creditedNames, publicDate } from "@/lib/data/wording";
+import { creditedNames, publicDate, recordingTypeName, saysCanceled } from "@/lib/data/wording";
 import { showTitle } from "@/lib/data/labels";
+import type { AddressKind } from "@/lib/data/addresses/paths";
 import { publicHref } from "@/lib/record-links";
 import { LICENSE_URL, SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
 
@@ -13,6 +14,24 @@ import { LICENSE_URL, SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
  */
 export function jsonLdText(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
+/** The fragment of each entity's `@id`. */
+const ID_FRAGMENT = { Show: "show", Work: "song", Place: "place", Band: "band", Person: "person" } as const;
+
+/**
+ * The stable `@id` of a record: its canonical address and a fragment (SEO rules, "Structured
+ * data"). Never a database ID. The record's own builder and every link to it use this one
+ * function, so the two always agree. `url` is the record's absolute address.
+ */
+export function entityId(kind: keyof typeof ID_FRAGMENT, url: string): string {
+  return `${url}#${ID_FRAGMENT[kind]}`;
+}
+
+/** A link to a record by its `@id` (and its name), when the record has a page; else null. */
+function entityRef(kind: keyof typeof ID_FRAGMENT, slug: string | null, origin: string, name: string): { "@id": string; name: string } | null {
+  const path = publicHref(kind, slug);
+  return path ? { "@id": entityId(kind, `${origin}${path}`), name } : null;
 }
 
 /**
@@ -30,24 +49,45 @@ export function sourceJsonLd(source: { title: string }): Record<string, unknown>
  * `sources` are the titles of the public sources the page names: the `citation` list.
  */
 export function showJsonLd(show: PublicShow, url: string, sources: readonly string[] = []): Record<string, unknown> {
-  const performer = show.band?.name ?? "Robert Hunter";
   const startDate = publicDate(show.date).iso;
-  const placeUrl = publicHref("Place", show.placeSlug);
   const origin = new URL(url).origin;
+  const place = show.placeName && show.placeCertainty === "CONFIRMED" ? (entityRef("Place", show.placeSlug, origin, show.placeName) ?? { name: show.placeName }) : null;
+  // Hunter himself is a person with no band page; every other band is a group with a page.
+  const isHunter = !show.band || show.band.slug === "robert-hunter";
+  const band = show.band && !isHunter ? entityRef("Band", show.band.slug, origin, show.band.name) : null;
+  // The header says "canceled"; the markup says it only then, and only when the status is sure.
+  const canceled = !show.tookPlace && show.statusCertainty === "CONFIRMED" && saysCanceled(show.statusWords);
+  const recordings = show.recordings.map((recording, i) => recordingJsonLd(recording, `${url}#recording-${i + 1}`));
   return {
     "@context": "https://schema.org",
     "@type": "MusicEvent",
+    "@id": entityId("Show", url),
     name: `${showTitle(show)}, ${publicDate(show.date).text}`,
     url,
     ...(startDate ? { startDate } : {}),
-    ...(show.placeName && show.placeCertainty === "CONFIRMED"
-      ? { location: { "@type": "Place", name: show.placeName, ...(placeUrl ? { url: `${origin}${placeUrl}` } : {}) } }
-      : {}),
-    // Hunter himself is a person; every other band is a group.
-    performer: { "@type": !show.band || show.band.slug === "robert-hunter" ? "Person" : "MusicGroup", name: performer },
+    ...(canceled ? { eventStatus: "https://schema.org/EventCancelled" } : {}),
+    ...(place ? { location: place } : {}),
+    performer: band ?? { "@type": isHunter ? "Person" : "MusicGroup", name: show.band?.name ?? "Robert Hunter" },
+    ...(recordings.length > 0 ? { recordedIn: recordings } : {}),
     ...(sources.length > 0 ? { citation: sources.map((title) => sourceJsonLd({ title })) } : {}),
     license: LICENSE_URL,
     dateModified: show.updatedAt.toISOString().slice(0, 10),
+  };
+}
+
+/**
+ * A recording the show page lists, as a `MusicRecording` (the show's `recordedIn`). It carries
+ * what the page shows: the type's name, the first outside link and the length. Its `@id` is the
+ * show's address with the recording's place in the list, never a database ID.
+ */
+function recordingJsonLd(recording: PublicRecording, id: string): Record<string, unknown> {
+  const url = recording.links[0]?.url;
+  return {
+    "@type": "MusicRecording",
+    "@id": id,
+    name: recording.type ? recordingTypeName(recording.type) : "Recording",
+    ...(url ? { url } : {}),
+    ...(recording.lengthMinutes !== null ? { duration: `PT${recording.lengthMinutes}M` } : {}),
   };
 }
 
@@ -69,23 +109,32 @@ export function setlistJsonLd(sets: readonly PublicSet[], origin: string): Recor
         name: set.label,
         itemListElement: plays.map((s, i) => {
           const path = publicHref("Work", s.workSlug);
-          return { "@type": "ListItem", position: i + 1, item: { "@type": "MusicComposition", name: s.workTitle, ...(path ? { url: `${origin}${path}` } : {}) } };
+          const url = path ? `${origin}${path}` : null;
+          return { "@type": "ListItem", position: i + 1, item: { "@type": "MusicComposition", ...(url ? { "@id": entityId("Work", url), url } : {}), name: s.workTitle } };
         }),
       },
     ];
   });
 }
 
-/** The song list's page of songs as an `ItemList`: each title as the list shows it, with its song page. */
-export function songListJsonLd(rows: readonly { title: string; slug: string | null }[], origin: string, firstPosition = 1): Record<string, unknown> {
+/**
+ * A list page's records as an `ItemList`: each name as the list shows it, with its page when it
+ * has one. One builder for the song, place and band lists.
+ */
+export function recordListJsonLd(kind: AddressKind, rows: readonly { title: string; slug: string | null }[], origin: string, firstPosition = 1): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
     itemListElement: rows.map((row, i) => {
-      const path = publicHref("Work", row.slug);
+      const path = publicHref(kind, row.slug);
       return { "@type": "ListItem", position: firstPosition + i, name: row.title, ...(path ? { url: `${origin}${path}` } : {}) };
     }),
   };
+}
+
+/** The song list's page of songs as an `ItemList`. */
+export function songListJsonLd(rows: readonly { title: string; slug: string | null }[], origin: string, firstPosition = 1): Record<string, unknown> {
+  return recordListJsonLd("Work", rows, origin, firstPosition);
 }
 
 /**
@@ -99,6 +148,7 @@ export function workJsonLd(work: PublicWorkPage, url: string): Record<string, un
   return {
     "@context": "https://schema.org",
     "@type": "MusicComposition",
+    "@id": entityId("Work", url),
     name: work.title,
     url,
     ...(work.alsoKnownAs.length > 0 ? { alternateName: work.alsoKnownAs } : {}),
@@ -121,10 +171,11 @@ export function placeJsonLd(place: PublicPlacePage, url: string): Record<string,
   return {
     "@context": "https://schema.org",
     "@type": place.isVenue ? "MusicVenue" : "Place",
+    "@id": entityId("Place", url),
     name: place.name,
     url,
     ...(others.length > 0 ? { alternateName: others } : {}),
-    ...(parent ? { containedInPlace: { "@type": "Place", name: parent.name } } : {}),
+    ...(parent ? { containedInPlace: entityRef("Place", parent.slug, new URL(url).origin, parent.name) ?? { "@type": "Place", name: parent.name } } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
     dateModified: place.updatedAt.toISOString().slice(0, 10),
@@ -137,6 +188,7 @@ export function bandJsonLd(band: PublicBandPage, url: string): Record<string, un
   return {
     "@context": "https://schema.org",
     "@type": "MusicGroup",
+    "@id": entityId("Band", url),
     name: band.name,
     url,
     ...(band.members.length > 0 ? { member: band.members.map((member) => ({ "@type": "Person", name: member.person.name })) } : {}),
@@ -152,6 +204,7 @@ export function personJsonLd(person: PublicPersonPage, url: string): Record<stri
   return {
     "@context": "https://schema.org",
     "@type": "Person",
+    "@id": entityId("Person", url),
     name: person.name,
     url,
     ...(sameAs.length > 0 ? { sameAs } : {}),
