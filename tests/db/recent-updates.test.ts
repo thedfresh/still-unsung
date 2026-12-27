@@ -399,6 +399,19 @@ describe("merged and deleted shows", () => {
     expect((await rowsOf(added))[0]).toMatchObject({ firstShowId: loser, showId: loser });
   });
 
+  it("a merge that is undone and then done again points the rows to the show that is left", async () => {
+    const showTypeId = (await db.showType.findFirstOrThrow({ where: { name: "Public performance" } })).id;
+    await db.show.update({ where: { id: ids.show }, data: { orderOnDate: 1 } });
+    // A show with no parts: only the merge itself says where it went.
+    const made = await save([{ op: "create", type: "Show", ref: "s", fields: { dateYear: 1979, dateMonth: 5, dateDay: 6, orderOnDate: 2, showTypeId } }]);
+    const loser = (await rowsOf(made))[0].firstShowId as number;
+    const merge = await save([{ op: "delete", type: "Show", id: loser, rev: await rev("show", loser), mergeInto: ids.show }]);
+    const undone = await undo(merge);
+    expect((await rowsOf(made))[0]).toMatchObject({ firstShowId: loser, showId: loser });
+    await undo(undone);
+    expect((await rowsOf(made))[0]).toMatchObject({ firstShowId: loser, showId: ids.show });
+  });
+
   it("after a delete, the rows of the show point to no show", async () => {
     const showTypeId = (await db.showType.findFirstOrThrow()).id;
     const made = await save([{ op: "create", type: "Show", ref: "s", fields: { dateYear: 1981, dateMonth: 1, dateDay: 2, showTypeId } }]);
