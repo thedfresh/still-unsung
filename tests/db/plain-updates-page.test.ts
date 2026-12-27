@@ -172,7 +172,7 @@ describe("Recent updates with no JavaScript", () => {
 
   it("says so for a period with no changes", async () => {
     const main = (await plainPage("/updates?type=sources")).querySelector("main")!;
-    expect(main.textContent).toContain("No sources in the last 7 days.");
+    expect(main.textContent).toContain("No source changes in the last 7 days.");
     expect(main.querySelectorAll("li.show-row")).toHaveLength(0);
   }, 60_000);
 });

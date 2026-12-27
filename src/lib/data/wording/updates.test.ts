@@ -64,5 +64,8 @@ describe("the words of the Recent updates page (HSA-655)", () => {
     expect([updatesChangeCount(1), updatesChangeCount(12)]).toEqual(["1 change", "12 changes"]);
     expect(updatesNoneWords(null, 7)).toBe("No changes in the last 7 days.");
     expect(updatesNoneWords("SETLIST_CORRECTION", 30)).toBe("No setlist corrections in the last 30 days.");
+    expect(updatesNoneWords("WHO_PLAYED", 7)).toBe("No changes to who played in the last 7 days.");
+    expect(updatesNoneWords("DATE_VENUE_CORRECTION", 7)).toBe("No date or venue corrections in the last 7 days.");
+    expect(updatesNoneWords("START_TIME", 90)).toBe("No start time changes in the last 90 days.");
   });
 });

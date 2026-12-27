@@ -167,8 +167,22 @@ export function updatesChangeCount(count: number): string {
   return `${count} ${count === 1 ? "change" : "changes"}`;
 }
 
-/** A period with no changes: "No changes in the last 7 days.", or of one type: "No setlist corrections in the last 30 days." */
+/** What a period with no change of each type had none of: the words read as a sentence after "No". */
+const UPDATE_KIND_NONE_WORDS: Readonly<Record<UpdateKind, string>> = {
+  NEW_DATE: "new dates",
+  NEW_SETLIST: "new setlists",
+  SETLIST_CORRECTION: "setlist corrections",
+  DATE_VENUE_CORRECTION: "date or venue corrections",
+  RECORDING_ADDED: "recordings added",
+  START_TIME: "start time changes",
+  WHO_PLAYED: "changes to who played",
+  SHOW_NOTES: "show note changes",
+  SONG_CREDITS: "song credit changes",
+  SOURCES: "source changes",
+};
+
+/** A period with no changes: "No changes in the last 7 days.", or of one type: "No changes to who played in the last 30 days." */
 export function updatesNoneWords(kind: UpdateKind | null, days: number): string {
-  const what = kind === null ? "changes" : UPDATE_KIND_WORDS[kind].toLowerCase();
+  const what = kind === null ? "changes" : UPDATE_KIND_NONE_WORDS[kind];
   return `No ${what} in the last ${days} days.`;
 }

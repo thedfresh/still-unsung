@@ -59,7 +59,7 @@ test.describe("Recent updates", () => {
     const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
     const page = await context.newPage();
     await page.goto("/updates?type=sources");
-    await expect(page.locator("body")).toContainText("No sources in the last 7 days.");
+    await expect(page.locator("body")).toContainText("No source changes in the last 7 days.");
     const everything = page.locator('nav[aria-label="Filters"] a', { hasText: "Everything" });
     const href = await everything.getAttribute("href");
     expect(href).toBe("/updates");

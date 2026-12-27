@@ -8,6 +8,9 @@ import { ENTITY_TABLES, publicWhenDeleted, unique } from "./history";
  * numbers). A record that no longer exists is judged as the save judged it: by the mark in its
  * last delete item; with no such item, the row stays out. A row whose show was deleted, with no
  * show left to link, stays out too.
+ *
+ * Known and accepted: a note made private after the change still counts in "Show notes". A note
+ * has no shared ID, so its row cannot name it. Only the number shows, never the note.
  */
 
 /** What the check reads of a stored row. */

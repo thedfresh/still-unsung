@@ -64,7 +64,12 @@ export interface UpdateEvent {
   refs: Ref[];
   /** False when a stored row of the fact was private when the change was made (a deleted record has only that). */
   stored: boolean;
-  /** The records the line names and the record the fact is on. */
+  /**
+   * The records the line names and the record the fact is on, by shared ID: the page shows the fact
+   * only while each one is public. A song names its segment, a relabeled set its set, a lineup or
+   * bill entry and a credit name themselves, and a note's fact names the record the note is on.
+   * A note has no shared ID, so a note made private later still counts. Only a number shows.
+   */
   named: number[];
   song?: SongEvent;
   dateVenue?: { before: Row; after: Row; placeChanged: boolean };
@@ -230,7 +235,7 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
     const kind: UpdateKind = (beforeCounts.get(show) ?? 0) === 0 ? "NEW_SETLIST" : "SETLIST_CORRECTION";
     const works = ids(song.workId, song.oldWorkId);
     const refs: Ref[] = [{ kind: "segment", id: song.segmentId }, ...works.map((id): Ref => ({ kind: "work", id }))];
-    showFact(kind, show, row, { refs, named: works, song });
+    showFact(kind, show, row, { refs, named: [...works, song.segmentId], song });
   };
 
   for (const item of items) {
@@ -260,7 +265,7 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
         const show = num(after, "showId");
         const relabeled = before !== null && after !== null && show !== null && show === num(before, "showId") && num(before, "setTypeId") !== num(after, "setTypeId");
         if (relabeled && (beforeCounts.get(show) ?? 0) > 0) {
-          showFact("SETLIST_CORRECTION", show, after, { refs: [{ kind: "entity", id: item.recordId }], relabel: { setId: item.recordId, from: num(before, "setTypeId"), to: num(after, "setTypeId") } });
+          showFact("SETLIST_CORRECTION", show, after, { refs: [{ kind: "entity", id: item.recordId }], named: [item.recordId], relabel: { setId: item.recordId, from: num(before, "setTypeId"), to: num(after, "setTypeId") } });
         }
         break;
       }
@@ -273,13 +278,13 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
         for (const show of ids(num(before, "showId"), num(after, "showId"))) {
           const act = ids(num(row, "actBandId"), num(row, "actPersonId"));
           const refs: Ref[] = [...ids(num(row, "actBandId")).map((id): Ref => ({ kind: "band", id })), ...ids(num(row, "actPersonId")).map((id): Ref => ({ kind: "person", id }))];
-          showFact("WHO_PLAYED", show, row, { refs, named: act });
+          showFact("WHO_PLAYED", show, row, { refs, named: [...act, item.recordId] });
         }
         break;
       case "LineupEntry":
         for (const show of ids(showOfPart(ctx.before, before), showOfPart(ctx.after, after))) {
           const person = num(row, "personId");
-          showFact("WHO_PLAYED", show, row, { refs: [{ kind: "lineupEntry", id: item.recordId }, ...ids(person).map((id): Ref => ({ kind: "person", id }))], named: ids(person) });
+          showFact("WHO_PLAYED", show, row, { refs: [{ kind: "lineupEntry", id: item.recordId }, ...ids(person).map((id): Ref => ({ kind: "person", id }))], named: ids(person, item.recordId) });
         }
         break;
       case "NoteAttachment": {
@@ -287,21 +292,25 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
         if (note === null || !ctx.notePublic(note)) break;
         const entity = num(row, "entityId");
         if (entity === null) break;
-        showFact("SHOW_NOTES", ctx.showOfEntity(entity), null, { refs: [{ kind: "entity", id: entity }] });
+        showFact("SHOW_NOTES", ctx.showOfEntity(entity), null, { refs: [{ kind: "entity", id: entity }], named: [entity] });
         break;
       }
       case "Note": {
         // A note's own change (its words, its mark) counts on every show it is attached to; a new note counts through its attachment.
         if (!before || !after || !ctx.notePublic(item.recordId)) break;
         if (same(before.body, after.body) && markOf(before) === markOf(after)) break;
-        for (const show of ids(...ctx.attachmentsOf(item.recordId).map((entity) => ctx.showOfEntity(entity)))) showFact("SHOW_NOTES", show, null);
+        const attached = ctx.attachmentsOf(item.recordId);
+        for (const show of ids(...attached.map((entity) => ctx.showOfEntity(entity)))) {
+          const on = attached.filter((entity) => ctx.showOfEntity(entity) === show);
+          showFact("SHOW_NOTES", show, null, { named: on });
+        }
         break;
       }
       case "Credit": {
         const work = num(row, "workId") ?? (num(row, "versionId") === null ? null : ctx.workOfVersion(num(row, "versionId") as number));
         if (work === null) break;
         const person = num(row, "personId");
-        events.push({ kind: "SONG_CREDITS", showId: null, target: work, refs: [{ kind: "work", id: work }, ...ids(person).map((id): Ref => ({ kind: "person", id }))], stored: markOf(row), named: ids(work, person) });
+        events.push({ kind: "SONG_CREDITS", showId: null, target: work, refs: [{ kind: "work", id: work }, ...ids(person).map((id): Ref => ({ kind: "person", id }))], stored: markOf(row), named: ids(work, person, item.recordId) });
         break;
       }
       case "Citation": {

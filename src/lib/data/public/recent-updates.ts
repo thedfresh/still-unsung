@@ -35,9 +35,10 @@ export interface RecentUpdatesPage {
 
 /**
  * The Recent updates page's list: the stored rows of the view's types and range (HSA-652), newest
- * first, with the rows a public reader may not see left out (`rowsPublicNow`). It never reads the
- * stored before and after values. A listed type gives each show once, with its slim row and the
- * lines of its changes; a counted type gives its number of rows. A fixed number of queries.
+ * first, with the rows a public reader may not see left out (`rowsPublicNow`). It reads stored
+ * values in one case only: a named record that no longer exists is judged by the public mark in its
+ * last delete item. A listed type gives each show once, with its slim row and the lines of its
+ * changes; a counted type gives its number of rows. A fixed number of queries.
  */
 export async function readRecentUpdates(view: UpdatesView, db: PrismaClient = getPrisma(), now: Date = new Date()): Promise<RecentUpdatesPage> {
   const kinds = kindsOf(view);
