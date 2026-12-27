@@ -1,7 +1,10 @@
 import { LICENSE_TEXT, LICENSE_URL, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 import { canonicalUrl } from "@/lib/markdown/copy-ends";
 
-/** The key pages of `/llms.txt`, in order, each with its one line. A page with no content is left out. */
+/** The address of the tapes-wanted page: `pagesWithContent` never lists it, so it is never filtered. */
+const TAPES_WANTED_PATH = "/tapes-wanted";
+
+/** The key pages of `/llms.txt`, in order, each with its one line. A page with no content is left out (but `TAPES_WANTED_PATH`). */
 export const LLMS_PAGES: readonly { path: string; label: string; line: string }[] = [
   { path: "/shows", label: "Shows", line: "Every known show, with its date, place and band. Each show page holds the setlist, who played, the recordings and the sources." },
   { path: "/songs", label: "Songs", line: "Every song, with its credits and the list of the shows where it was played." },
@@ -18,13 +21,13 @@ export const LLMS_PAGES: readonly { path: string; label: string; line: string }[
  * the pages that have real content (`pagesWithContent`).
  */
 export function llmsText(origin: string, paths: ReadonlySet<string>): string {
-  const pages = LLMS_PAGES.filter((page) => paths.has(page.path)).map((page) => `- [${page.label}](${canonicalUrl(origin, page.path)}): ${page.line}`);
+  const pages = LLMS_PAGES.filter((page) => page.path === TAPES_WANTED_PATH || paths.has(page.path)).map((page) => `- [${page.label}](${canonicalUrl(origin, page.path)}): ${page.line}`);
   return [
     `# ${SITE_NAME}`,
     "",
     `> ${SITE_DESCRIPTION}: Robert Hunter's shows, setlists and songs, with the sources for each fact. The counts are provisional.`,
     "",
-    `The archive is under [${LICENSE_TEXT}](${LICENSE_URL}). Give credit and cite the page you use. The archive holds no full lyrics.`,
+    `The archive is under [${LICENSE_TEXT}](${LICENSE_URL}). Give credit and cite the page you use. The site shows no full lyrics.`,
     "",
     "Each show page and each song page has a copy in markdown: add `.md` to its address, for example `/songs/ripple.md`. The copy names the page to cite.",
     "",

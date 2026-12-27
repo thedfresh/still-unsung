@@ -1,18 +1,20 @@
 import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkPage } from "@/lib/data/public/work-types";
-import { SONG_FACT_LABELS, WORKING_TITLE_NOTE, creditView, placeLineText, publicDate, showsText, songSummary } from "@/lib/data/wording";
+import { SONG_FACT_LABELS, WORKING_TITLE_NOTE, creditView, dateWithTime, performanceNotes, placeLineText, publicDate, showsText, songSummary } from "@/lib/data/wording";
 import { absoluteLinks, canonicalUrl, copyEnd } from "@/lib/markdown/copy-ends";
 import { publicHref } from "@/lib/record-links";
 
 /** A show as a line of a list: its date and place, linked to its address when it has one. */
 function showText(show: PublicShowLabel): string {
-  const words = [publicDate(show.date).text, placeLineText(show.placeLine)].filter(Boolean).join(", ");
+  const words = [dateWithTime(publicDate(show.date).text, show.timeText), placeLineText(show.placeLine, show.placeCertainty)].filter(Boolean).join(", ");
   const path = show.slug ? publicHref("Show", show.slug) : null;
   return path ? `[${words}](${path})` : words;
 }
 
 /** One performance: the show, then what it was if it did not count as a play, and the set. */
 function performanceLine(play: PublicPerformance): string {
-  const facts = [play.kind === "played" ? null : play.kind, play.set].filter(Boolean);
+  // As the page's table: the type of a show that does not count is said once, after the band; the set and the notes follow.
+  const notes = performanceNotes(play.showKind ? { ...play, kind: "played" } : play);
+  const facts = [play.showKind, play.set, ...notes].filter((fact, at, all): fact is string => Boolean(fact) && all.findIndex((other) => other?.toLowerCase() === fact?.toLowerCase()) === at);
   return `- ${showText(play.show)}${facts.length > 0 ? ` (${facts.join("; ")})` : ""}`;
 }
 

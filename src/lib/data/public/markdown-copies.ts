@@ -1,4 +1,7 @@
 import { getCompleteSetlist } from "@/lib/data/public/show-complete";
+import { getPublicShowGaps } from "@/lib/data/public/show-details";
+import { splitJournalNotes } from "@/lib/shows/journal-notes";
+import { buildShowStats } from "@/lib/shows/show-stats";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
@@ -23,8 +26,11 @@ async function withResolvedText(setlist: ShowSetlist): Promise<ShowSetlist> {
 
 /** The markdown copy of a public show, built from the data the Complete view reads (`getCompleteSetlist`). */
 export async function getShowMarkdown(show: PublicShow, origin: string, accessed = new Date()): Promise<string> {
-  const { setlist, releases } = await getCompleteSetlist(show);
-  return showCopy(show, await withResolvedText(setlist), releases.list, origin, accessed);
+  const [{ setlist, releases }, gaps] = await Promise.all([getCompleteSetlist(show), getPublicShowGaps(show.id)]);
+  // The page text and the notes the page's "About this show" prints; Hunter's journal entries are not under the site's license.
+  const aboutSources = [...(show.pageText ? [show.pageText] : []), ...splitJournalNotes(show.notes).other.map((note) => note.body)];
+  const aboutTexts = await Promise.all(aboutSources.map((source) => renderText(source)));
+  return showCopy(show, await withResolvedText(setlist), releases.list, buildShowStats(setlist.sets, gaps), aboutTexts, origin, accessed);
 }
 
 /** The markdown copy of a public song, built from the data the song page reads. */

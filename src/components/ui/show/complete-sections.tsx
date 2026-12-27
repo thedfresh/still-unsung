@@ -16,15 +16,10 @@ import {
   showFacts,
 } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
-import { splitJournalNotes } from "@/lib/shows/journal-notes";
+import { hunterPartNeedsLine, splitJournalNotes } from "@/lib/shows/journal-notes";
 import { AlsoAt, LinkOrText, hasOtherEventShows } from "./also-at";
 import { ShowPart } from "./show-sections";
 import { NoteTexts } from "./show-view-sections";
-
-/** True when no show note explains a doubt about Hunter's part. A journal entry is not such a note. */
-export function hunterPartNeedsLine(show: Pick<PublicShow, "notes">): boolean {
-  return splitJournalNotes(show.notes).other.length === 0;
-}
 
 /** Which facts `aboutFacts` gives; all of them by default. */
 type FactChoices = { withBill?: boolean; withIncomplete?: boolean; withHunterPart?: boolean };
