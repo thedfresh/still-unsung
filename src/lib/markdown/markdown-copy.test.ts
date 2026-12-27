@@ -46,6 +46,12 @@ describe("the markdown copy of a show", () => {
     expect(copyOf(show({ hunterAbsent: true, sets: plain().sets }))).toContain("Hunter did not perform at this show");
   });
 
+  it("keeps the doubt that a show took place", () => {
+    const doubt = "not certain that this show took place";
+    expect(copyOf(show({ statusDoubt: doubt, sets: plain().sets }))).toContain(`- Status: ${doubt}`);
+    expect(copyOf(plain())).not.toContain("- Status:");
+  });
+
   it("says a song is reported from someone's memory", () => {
     const one = show({ sets: [set([song(1, "Remembered", { playedCertainty: "PROBABLE" })])] });
     expect(copyOf(one)).toContain("Remembered (reported from someone's memory)");

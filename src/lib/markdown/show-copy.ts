@@ -188,6 +188,7 @@ export function showCopy(
     ...(show.band ? [`- Band: ${show.band.name}`] : []),
     ...(type ? [`- Type: ${type}`] : []),
     ...(show.statusWords ? [`- Status: ${show.statusWords}${show.statusDoubt ? ` (${show.statusDoubt})` : ""}`] : []),
+    ...(show.tookPlace && show.statusDoubt ? [`- Status: ${show.statusDoubt}`] : []),
     ...(show.event ? [`- Event: ${show.event}`] : []),
     ...(show.billedAs ? [`- Billed as: ${show.billedAs}`] : []),
     ...[hunterAbsentNote(show.hunterAbsent), hunterPartNeedsLine(show) ? hunterPartNote(show.hunterCertainty) : null].filter((note) => note !== null).map((note) => `- ${note}`),

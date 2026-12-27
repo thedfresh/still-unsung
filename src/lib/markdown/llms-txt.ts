@@ -1,4 +1,5 @@
 import { LICENSE_TEXT, LICENSE_URL, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
+import { TAPES_WANTED_DESCRIPTION, TAPES_WANTED_TITLE } from "@/lib/data/wording/tapes-wanted";
 import { canonicalUrl } from "@/lib/markdown/copy-ends";
 
 /** The address of the tapes-wanted page: `pagesWithContent` never lists it, so it is never filtered. */
@@ -10,7 +11,7 @@ export const LLMS_PAGES: readonly { path: string; label: string; line: string }[
   { path: "/songs", label: "Songs", line: "Every song, with its credits and the list of the shows where it was played." },
   { path: "/places", label: "Places", line: "The places where shows took place, with the shows at each." },
   { path: "/bands", label: "Bands", line: "The bands that played with Robert Hunter, with their shows." },
-  { path: "/tapes-wanted", label: "Tapes we're looking for", line: "The shows with no known recording." },
+  { path: "/tapes-wanted", label: TAPES_WANTED_TITLE, line: TAPES_WANTED_DESCRIPTION },
   { path: "/about", label: "About", line: "What the archive is and how it is made." },
   { path: "/credits", label: "Credits and rights", line: "The license, the credits and how to cite the archive." },
 ];
