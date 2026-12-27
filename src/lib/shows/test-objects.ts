@@ -153,6 +153,7 @@ export function segment(over: Partial<PublicSegment> = {}): PublicSegment {
     tuneFrom: null,
     joinsNext: false,
     summary: null,
+    onShowPage: false,
     deliveredBy: null,
     deliveredByHunter: false,
     deliveredByHidden: false,
@@ -176,9 +177,9 @@ export function vocal(name: string | null, over: Partial<PublicVocal> = {}): Pub
   return { id: (nextId += 1), name, personSlug: null, isHunter: false, role: "LEAD", songLead: true, partWords: null, ...over };
 }
 
-/** Spoken talk with no work. */
+/** Spoken talk with no work, flagged for the Complete view unless a test says otherwise. */
 export function talk(summary: string | null, over: Partial<PublicSegment> = {}): PublicSegment {
-  return segment({ workId: null, workTitle: null, delivery: "SPOKEN", counting: null, summary, ...over });
+  return segment({ workId: null, workTitle: null, delivery: "SPOKEN", counting: null, summary, onShowPage: true, ...over });
 }
 
 /** A passage of a work: a label and an optional role. */

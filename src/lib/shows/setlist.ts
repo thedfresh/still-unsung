@@ -29,6 +29,7 @@ import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, releasedNote, allReleasedNot
 import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
 import { numberNotes, setLine, type LineEntry, type LineNote, type PlainTitle } from "./setlist-line";
+import { shownTalk, type StageTalkEntry, type TalkLine } from "./stage-talk";
 
 export interface SetlistSet {
   id: number;
@@ -46,29 +47,7 @@ export interface SetlistSet {
   line: LineEntry[];
 }
 
-/** One speaker's turn in a talk. */
-export interface TalkLine {
-  id: number;
-  /** Who speaks, only in a talk where someone other than Hunter speaks. */
-  speaker: { name: string; doubt: string | null } | null;
-  /** The words as heard when they are public, else the summary; null with neither. */
-  text: string | null;
-  /** The text is the words as heard (shown as a quotation), not the summary. */
-  isWords: boolean;
-  /** Set for a fragment of a song inside the exchange, not a turn of talk: its text is the words sung, when they are public. */
-  fragment?: { lead: string; title: string; doubt?: string; href: string | null };
-}
-
-/** Talk with no song on the line between its lines: one conversation under one lead. A fragment inside it is a line of its own. */
-export interface StageTalkEntry {
-  number: number;
-  id: number;
-  /** Where the talk fell, named by a song beside it (`talkLead`): "Before A", else "After A". */
-  lead: string;
-  /** The interview's title, for an interview segment, in words. */
-  interview: string | null;
-  lines: TalkLine[];
-}
+export type { StageTalkEntry, TalkLine };
 
 export interface ShowSetlist {
   sets: SetlistSet[];
@@ -77,6 +56,8 @@ export interface ShowSetlist {
   /** The note of a show whose every song is on a release, with no number; null with no such release. */
   allReleased: LineNote | null;
   talk: StageTalkEntry[];
+  /** The flag left talk out of `talk`: the Stage talk section links to the Verbose view. */
+  talkLeftOut: boolean;
 }
 
 /**
@@ -366,6 +347,7 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
     const line: TalkLine = { id: segment.id, speaker: null, text, isWords: words !== null };
     if (open && segment.workTitle === null) {
       open.entry.lines.push(...heard, line);
+      open.entry.flagged ||= segment.onShowPage;
       heard = [];
       open.run.push({ segment, line });
       return;
@@ -376,6 +358,7 @@ function addTalk(segments: PublicSegment[], b: Builder): void {
       lead: talkLead(neighbourTitle(segments, at, -1, shown), neighbourTitle(segments, at, 1, shown), b.setLabel),
       interview: segment.workTitle === null ? null : interviewNote(segment.workTitle),
       lines: [line],
+      flagged: segment.onShowPage,
     };
     const run = [{ segment, line }];
     b.talk.push(entry);
@@ -407,10 +390,12 @@ export function hasSetlist(sets: PublicSet[]): boolean {
 
 /**
  * What `buildShowSetlist` may leave out or add. A show card draws no stage talk (`stageTalk: false`,
- * HSA-601). The show page gives the releases each segment is on (`releases`, item 213).
+ * HSA-601). The Complete view keeps only flagged talk where the flag applies (`talkFlag`, item 216;
+ * `talkFlagApplies`). The show page gives the releases each segment is on (`releases`, item 213).
  */
 export interface SetlistOptions {
   stageTalk?: boolean;
+  talkFlag?: boolean;
   releases?: ReadonlyMap<number, readonly PublicRelease[]>;
 }
 
@@ -440,5 +425,6 @@ export function buildShowSetlist(
     };
   });
   const notes = numberNotes(out.map((set) => set.line));
-  return { sets: out, notes, allReleased: releaseLineNote(whole, allReleasedNote), talk };
+  const shown = shownTalk(talk, options.talkFlag === true);
+  return { sets: out, notes, allReleased: releaseLineNote(whole, allReleasedNote), talk: shown.entries, talkLeftOut: shown.leftOut };
 }

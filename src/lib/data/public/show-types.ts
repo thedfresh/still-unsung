@@ -89,6 +89,8 @@ export interface PublicSegment {
   joinsNext: boolean;
   /** The public one-line summary. */
   summary: string | null;
+  /** The talk shows in the Complete view's Stage talk (item 216; `shownTalk`). */
+  onShowPage: boolean;
   deliveredBy: string | null;
   /** Hunter himself delivered it: stage talk names him "Hunter". */
   deliveredByHunter: boolean;

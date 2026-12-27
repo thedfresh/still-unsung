@@ -1,6 +1,7 @@
 import type { ChangeLine } from "./draft";
 import { pageRows, word, yesNo } from "@/lib/changes/draft-change";
 import { BLANK_SEGMENT, isTalk, segmentValues, textOrNull, type SegmentDraft } from "./edit-edits";
+import { SHOW_ON_PAGE_LABEL } from "./stage-talk";
 
 /**
  * The lines of a segment in the review, and the fields of a new segment. Every field of the
@@ -38,6 +39,7 @@ export function segmentRows(values: SegmentDraft, label: string | null, newWork 
     ["Words as heard (private)", textOrNull(values.wordsAsHeard)],
     ["Transcribed by", values.transcribedBy?.label ?? null],
     ["Words may be shown publicly", yesNo(values.wordsPublic)],
+    [SHOW_ON_PAGE_LABEL, yesNo(values.onShowPage)],
     ...pageRows(values),
   ];
 }

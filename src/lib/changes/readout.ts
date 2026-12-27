@@ -4,6 +4,7 @@ import { fieldLink, groupHref, hrefPart, linksOf, pushAddress, recordHref, targe
 import { renameNotesOf } from "@/lib/changes/rename-notes";
 import { compareNames } from "@/lib/order/names";
 import { evidenceCountWords } from "@/lib/data/wording/record-merge";
+import { SHOW_ON_PAGE_LABEL } from "@/lib/shows/stage-talk";
 
 /**
  * The readout: one plain-words view of what a set of changes adds and changes. The MCP preview
@@ -102,7 +103,7 @@ export const EARLIER: ParentInfo = { key: EARLIER_KEY, type: "Earlier change", l
 /** New records of these types are listed first, so the user can catch a duplicate. */
 const NEW_RECORD_TYPES = new Set<string>(["Person", "Place", "Work", "Band", "Subject", "Source", ...LIST_TABLES]);
 /** Fields that are not worth a line: system values, and flags that the readout words itself. */
-const SKIPPED_FIELDS = new Set(["sortKey", "legacyId", "isPublic", "wordsPublic"]);
+const SKIPPED_FIELDS = new Set(["sortKey", "legacyId", "isPublic", "wordsPublic", "onShowPage"]);
 /** Fields that say where a record sits: its parent and its order. */
 const MOVE_FIELDS = new Set(["segmentId", "parentId", "setId", "showId", "entityId", "lineupEntryId", "fromId", "sortKey", "position"]);
 const MAX_UNUSUAL = 25;
@@ -176,6 +177,13 @@ function visibility(type: string, row: Row | null): string | null {
   return row.isPublic === false ? "not public" : "public";
 }
 
+/** The talk flag (item 216) in words: its name, and "yes" or "no". */
+const SHOWN_TALK_NAME = SHOW_ON_PAGE_LABEL.toLowerCase();
+const flagWord = (value: unknown) => (value === true ? "yes" : "no");
+
+/** The talk flag of a segment row in words. Null for another type, or a row that is neither talk nor flagged. */
+const shownTalkWord = (type: string, row: Row | null): string | null => (type === "Segment" && row && (row.delivery === "SPOKEN" || row.onShowPage === true) ? flagWord(row.onShowPage) : null);
+
 /**
  * Sort entries in the order of the model's columns. A stored JSON column does not keep the order
  * of its keys, and the preview and the Changes page must print the same lines.
@@ -199,7 +207,9 @@ function fillFields(item: ReadoutItem, skip: Set<string>): ReadoutField[] {
   const seen = visibility(item.type, item.after);
   // A public record is the usual case: only a note and a segment always say who sees them.
   if (seen && (item.type === "Note" || item.type === "Segment" || seen === "not public")) fields.push({ name: "who can see it", value: seen });
-  return fields;
+  // New talk always says whether Stage talk shows it: it starts not flagged.
+  const shown = shownTalkWord(item.type, item.after);
+  return shown ? [...fields, { name: SHOWN_TALK_NAME, value: shown }] : fields;
 }
 
 /** The field name, with "(private)" after it for a field that the schema marks private. */
@@ -228,6 +238,8 @@ function changeFields(item: ReadoutItem): ReadoutField[] {
   const was = visibility(item.type, item.before);
   const now = visibility(item.type, item.after);
   if (was !== now && was !== null && now !== null) fields.push({ name: "who can see it", value: `${was} → ${now}`, overwrite: true });
+  const flagChanged = item.type === "Segment" && "onShowPage" in item.after && before.onShowPage !== item.after.onShowPage;
+  if (flagChanged) fields.push({ name: SHOWN_TALK_NAME, value: `${flagWord(before.onShowPage)} → ${flagWord(item.after.onShowPage)}`, overwrite: true });
   return fields;
 }
 

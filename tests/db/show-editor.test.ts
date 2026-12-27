@@ -713,6 +713,23 @@ describe("the opened row (HSA-229)", () => {
     expect((await db.segment.findFirstOrThrow()).deliveredById).toBeNull();
   });
 
+  it("stores new talk not flagged for Stage talk, and the check box flags it and clears it (item 216)", async () => {
+    await change((d) => addSegment(addSet(d, 1), "set-new1", { kind: "end" }, { ...BLANK_SEGMENT, delivery: "SPOKEN", summary: "Hunter tunes up." }, null));
+    expect((await db.segment.findFirstOrThrow()).onShowPage).toBe(false);
+    const base = await open();
+    const [setKey, key] = [base.sets[0].key, base.sets[0].segments[0].key];
+    expect(base.sets[0].segments[0].values.onShowPage).toBe(false);
+    const flagged = patchValues(base, setKey, key, { onShowPage: true });
+    expect(buildChanges(base, flagged, await setTypes(), null, [], (await load()).instruments)).toHaveLength(1);
+    await save(base, flagged);
+    expect((await db.segment.findFirstOrThrow()).onShowPage).toBe(true);
+    const saved = await open();
+    expect(saved.sets[0].segments[0].values.onShowPage).toBe(true);
+    expect(buildChanges(saved, saved, await setTypes(), null, [], (await load()).instruments)).toEqual([]);
+    await save(saved, patchValues(saved, setKey, key, { onShowPage: false }));
+    expect((await db.segment.findFirstOrThrow()).onShowPage).toBe(false);
+  });
+
   it("reads the versions of the row's works, words and tune, in the name sort", async () => {
     await version(workId, "The second", "WORDS");
     await version(workId, "A first", "TUNE");

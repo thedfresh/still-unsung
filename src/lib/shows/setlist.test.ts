@@ -139,6 +139,38 @@ describe("stage talk lines", () => {
   });
 });
 
+describe("stage talk the Complete view shows (item 216)", () => {
+  const flagged = (summary: string) => talk(summary);
+  const dull = (summary: string) => talk(summary, { onShowPage: false });
+  const texts = (built: ReturnType<typeof buildShowSetlist>) => built.talk.map((entry) => entry.lines.map((line) => line.text ?? `[${line.fragment?.title}]`));
+
+  it("keeps only flagged talk, numbered from 1, and says that talk was left out", () => {
+    const built = buildShowSetlist([set([dull("x"), song(1, "A"), flagged("y"), song(2, "B")])], undefined, undefined, { talkFlag: true });
+    expect(texts(built)).toEqual([["y"]]);
+    expect(built.talk[0]).toMatchObject({ number: 1, lead: "Before B" });
+    expect(built.talkLeftOut).toBe(true);
+  });
+
+  it("shows a whole exchange, with the fragment inside it, when one part of it is flagged", () => {
+    const tease = song(3, "Tease", { extent: "FRAGMENT", counting: "fragment" });
+    const built = buildShowSetlist([set([song(1, "A"), dull("x"), tease, flagged("y"), dull("z"), song(2, "B")])], undefined, undefined, { talkFlag: true });
+    expect(texts(built)).toEqual([["x", "[Tease]", "y", "z"]]);
+    expect(built.talkLeftOut).toBe(false);
+  });
+
+  it("says that talk was left out when none of it is flagged", () => {
+    const built = buildShowSetlist([set([song(1, "A"), dull("x")])], undefined, undefined, { talkFlag: true });
+    expect(built.talk).toEqual([]);
+    expect(built.talkLeftOut).toBe(true);
+  });
+
+  it("keeps all talk where the flag does not apply (an interview), and leaves nothing out", () => {
+    const built = buildShowSetlist([set([dull("x"), song(1, "A"), flagged("y")])]);
+    expect(texts(built)).toEqual([["x"], ["y"]]);
+    expect(built.talkLeftOut).toBe(false);
+  });
+});
+
 describe("songNotes", () => {
   it("says partial, cuts, gaps, doubt that it was played, who sang and the guests", () => {
     const notes = songNotes(

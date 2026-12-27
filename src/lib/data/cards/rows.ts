@@ -71,10 +71,10 @@ function vocalOf(row: CardVocalSql): Vocal {
 }
 
 /**
- * What the segment page reads and a card never draws: the summary (stage talk), who delivered it,
- * and the gaps in the recording (the Verbose view). A vocal entry's passage words likewise.
+ * What the segment page reads and a card never draws: the summary and the flag of stage talk, who
+ * delivered it, and the gaps in the recording (the Verbose view). A vocal entry's passage words likewise.
  */
-const NOT_ON_A_CARD = { summary: null, hasGaps: false, deliveredBy: null, deliveredByCertainty: "CONFIRMED" } as const;
+const NOT_ON_A_CARD = { summary: null, onShowPage: false, hasGaps: false, deliveredBy: null, deliveredByCertainty: "CONFIRMED" } as const;
 
 type SegmentWork = NonNullable<PublicSegmentRow["work"]>;
 

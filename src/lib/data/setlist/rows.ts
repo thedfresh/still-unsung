@@ -73,6 +73,7 @@ function segmentOf(row: PublicSegmentRow, joinsNext: boolean, parts: SegmentPart
     tuneFrom: tune ? { title: isShown(tune) ? tune.title : null, certainty: row.tuneFromCertainty } : null,
     joinsNext,
     summary: row.summary,
+    onShowPage: row.onShowPage,
     deliveredBy: publicName(row.deliveredBy),
     deliveredByHunter: row.deliveredBy !== null && isHunterKey(row.deliveredBy.key),
     deliveredByHidden: row.deliveredBy !== null && !isShown(row.deliveredBy),

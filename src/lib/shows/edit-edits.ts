@@ -140,6 +140,8 @@ export const BLANK_DETAILS: EditSegmentDetails = {
   wordsAsHeard: null,
   transcribedBy: null,
   wordsPublic: false,
+  // New talk starts not flagged (item 216).
+  onShowPage: false,
 };
 
 export const BLANK_SEGMENT: SegmentDraft = {
@@ -187,6 +189,7 @@ export function segmentValues(draft: SegmentDraft, newWork = false): Record<stri
     wordsAsHeard: draft.wordsAsHeard.trim() === "" ? null : draft.wordsAsHeard,
     transcribedById: draft.transcribedBy?.id ?? null,
     wordsPublic: draft.wordsPublic,
+    onShowPage: draft.onShowPage,
     // The page text and the public mark, named as the shared panel names them.
     ...panelValues(draft),
   };

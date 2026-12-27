@@ -199,6 +199,13 @@ export const ONLY_LABEL = "Only documented performance";
 /** The label of the songs that have their last counted play at this show, after earlier plays. */
 export const FINAL_LABEL = "Last documented performance";
 
+/**
+ * The line at the end of Stage talk when the Complete view leaves talk out (item 216): the words
+ * before the link, the link's text, then the words after it. "All the stage talk of this show is
+ * in the Verbose view."
+ */
+export const MORE_TALK_WORDS = { before: "All the stage talk of this show is in the", link: "Verbose view", after: "." } as const;
+
 /** The note after a talk's lead when it comes from an interview. */
 export function interviewNote(title: string): string {
   return `from the interview ${title}`;
