@@ -42,8 +42,8 @@ describe("showJsonLd", () => {
       name: expect.stringContaining("Test Hall"),
       url: "https://example.test/shows/s",
       startDate: "1980-11-14",
-      location: { "@id": "https://example.test/places/test-hall#place", name: "Test Hall" },
-      performer: { "@type": "Person", name: "Robert Hunter" },
+      location: { "@type": "Place", "@id": "https://example.test/places/test-hall#place", name: "Test Hall" },
+      performer: { "@type": "Person", "@id": "https://example.test/people/robert-hunter#person", name: "Robert Hunter" },
       license: expect.stringContaining("creativecommons.org"),
       dateModified: "2026-11-27",
     });
@@ -76,7 +76,7 @@ describe("showJsonLd", () => {
     ] satisfies PublicCitationKind[];
     const banded = show({ band: { name: "Test Band", slug: "test-band", isHunterBand: true } });
     const out = showJsonLd(banded, URL_OF, sourceTitles(citations));
-    expect(out.performer).toEqual({ "@id": "https://example.test/bands/test-band#band", name: "Test Band" });
+    expect(out.performer).toEqual({ "@type": "MusicGroup", "@id": "https://example.test/bands/test-band#band", name: "Test Band" });
     // A band with no page is named as a MusicGroup.
     expect(showJsonLd(show({ band: { name: "No Page", slug: null, isHunterBand: false } }), URL_OF).performer).toEqual({ "@type": "MusicGroup", name: "No Page" });
     expect(out.citation).toEqual([{ "@type": "CreativeWork", name: "Test Notebook" }]);
@@ -86,15 +86,18 @@ describe("showJsonLd", () => {
     const origin = "https://example.test";
     const linked = show({ placeSlug: "test-hall", band: { name: "Test Band", slug: "test-band", isHunterBand: false } });
     const out = showJsonLd(linked, `${origin}/shows/s`);
-    expect(out.performer).toEqual({ "@id": "https://example.test/bands/test-band#band", name: "Test Band" });
+    expect(out.performer).toEqual({ "@type": "MusicGroup", "@id": "https://example.test/bands/test-band#band", name: "Test Band" });
     const bandPage = bandJsonLd(record<PublicBandPage>({ name: "Test Band", members: [] }), `${origin}/bands/test-band`);
     expect((out.performer as { "@id": string })["@id"]).toBe(bandPage["@id"]);
     const placePage = placeJsonLd(record<PublicPlacePage>({ name: "Test Hall", isVenue: true, names: [], chain: [] }), `${origin}/places/test-hall`);
     expect((out.location as { "@id": string })["@id"]).toBe(placePage["@id"]);
-    // Hunter is a person with no band page: no @id to point to.
-    expect(showJsonLd(show({ band: { name: "Robert Hunter", slug: "robert-hunter", isHunterBand: true } }), URL_OF).performer).toEqual({ "@type": "Person", name: "Robert Hunter" });
+    // Hunter's own shows point to his person page, by the @id that page writes.
+    const solo = showJsonLd(show({ band: { name: "Robert Hunter", slug: "robert-hunter", isHunterBand: true } }), `${origin}/shows/s`).performer as { "@id": string };
+    const personPage = personJsonLd(record<PublicPersonPage>({ name: "Robert Hunter" }), `${origin}/people/robert-hunter`);
+    expect(solo).toEqual({ "@type": "Person", "@id": "https://example.test/people/robert-hunter#person", name: "Robert Hunter" });
+    expect(solo["@id"]).toBe(personPage["@id"]);
     // A place with no page keeps its name only.
-    expect(showJsonLd(show({ placeSlug: null }), URL_OF).location).toEqual({ name: "Test Hall" });
+    expect(showJsonLd(show({ placeSlug: null }), URL_OF).location).toEqual({ "@type": "Place", name: "Test Hall" });
   });
 
   it("says eventStatus only for a sure, canceled show", () => {
@@ -114,7 +117,7 @@ describe("showJsonLd", () => {
     });
     const out = showJsonLd(recorded, "https://example.test/shows/s").recordedIn as Record<string, unknown>[];
     expect(out).toEqual([
-      { "@type": "MusicRecording", "@id": "https://example.test/shows/s#recording-1", name: expect.any(String), url: "https://archive.example.test/x", duration: "PT62M" },
+      { "@type": "MusicRecording", "@id": "https://example.test/shows/s#recording-1", name: expect.any(String), url: "https://archive.example.test/x" },
       { "@type": "MusicRecording", "@id": "https://example.test/shows/s#recording-2", name: "Recording" },
     ]);
     expect(JSON.stringify(out)).not.toMatch(/77|78|Jane/);
@@ -136,6 +139,7 @@ describe("setlistJsonLd", () => {
       { label: "Set 1" },
     );
     const empty = set([talk("Only talk")], { label: "Encore" });
+    expect(setlistJsonLd([set([song(6, "Gamma")], { label: "" })], "https://example.test")[0]).not.toHaveProperty("name");
     expect(setlistJsonLd([first, empty], "https://example.test")).toEqual([
       {
         "@context": "https://schema.org",

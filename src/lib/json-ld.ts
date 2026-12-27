@@ -29,10 +29,13 @@ export function entityId(kind: keyof typeof ID_FRAGMENT, url: string): string {
 }
 
 /** A link to a record by its `@id` (and its name), when the record has a page; else null. */
-function entityRef(kind: keyof typeof ID_FRAGMENT, slug: string | null, origin: string, name: string): { "@id": string; name: string } | null {
+function entityRef(kind: keyof typeof ID_FRAGMENT, slug: string | null, origin: string, name: string): { "@type": string; "@id": string; name: string } | null {
   const path = publicHref(kind, slug);
-  return path ? { "@id": entityId(kind, `${origin}${path}`), name } : null;
+  return path ? { "@type": SCHEMA_TYPE[kind], "@id": entityId(kind, `${origin}${path}`), name } : null;
 }
+
+/** The schema.org type of each linked entity, so a tool that reads one page knows what a link is. */
+const SCHEMA_TYPE = { Show: "MusicEvent", Work: "MusicComposition", Place: "Place", Band: "MusicGroup", Person: "Person" } as const;
 
 /**
  * A source as a `CreativeWork`: its title only. A source has no public page yet, so it has no
@@ -51,10 +54,10 @@ export function sourceJsonLd(source: { title: string }): Record<string, unknown>
 export function showJsonLd(show: PublicShow, url: string, sources: readonly string[] = []): Record<string, unknown> {
   const startDate = publicDate(show.date).iso;
   const origin = new URL(url).origin;
-  const place = show.placeName && show.placeCertainty === "CONFIRMED" ? (entityRef("Place", show.placeSlug, origin, show.placeName) ?? { name: show.placeName }) : null;
-  // Hunter himself is a person with no band page; every other band is a group with a page.
+  const place = show.placeName && show.placeCertainty === "CONFIRMED" ? (entityRef("Place", show.placeSlug, origin, show.placeName) ?? { "@type": "Place", name: show.placeName }) : null;
+  // Hunter's own shows name him as a person, by his person page. Every other band is a group.
   const isHunter = !show.band || show.band.slug === "robert-hunter";
-  const band = show.band && !isHunter ? entityRef("Band", show.band.slug, origin, show.band.name) : null;
+  const band = isHunter ? entityRef("Person", "robert-hunter", origin, show.band?.name ?? "Robert Hunter") : entityRef("Band", show.band!.slug, origin, show.band!.name);
   // The header says "canceled"; the markup says it only then, and only when the status is sure.
   const canceled = !show.tookPlace && show.statusCertainty === "CONFIRMED" && saysCanceled(show.statusWords);
   const recordings = show.recordings.map((recording, i) => recordingJsonLd(recording, `${url}#recording-${i + 1}`));
@@ -77,7 +80,7 @@ export function showJsonLd(show: PublicShow, url: string, sources: readonly stri
 
 /**
  * A recording the show page lists, as a `MusicRecording` (the show's `recordedIn`). It carries
- * what the page shows: the type's name, the first outside link and the length. Its `@id` is the
+ * what the page shows: the type's name and the first outside link. Its `@id` is the
  * show's address with the recording's place in the list, never a database ID.
  */
 function recordingJsonLd(recording: PublicRecording, id: string): Record<string, unknown> {
@@ -87,7 +90,6 @@ function recordingJsonLd(recording: PublicRecording, id: string): Record<string,
     "@id": id,
     name: recording.type ? recordingTypeName(recording.type) : "Recording",
     ...(url ? { url } : {}),
-    ...(recording.lengthMinutes !== null ? { duration: `PT${recording.lengthMinutes}M` } : {}),
   };
 }
 
@@ -106,7 +108,7 @@ export function setlistJsonLd(sets: readonly PublicSet[], origin: string): Recor
       {
         "@context": "https://schema.org",
         "@type": "ItemList",
-        name: set.label,
+        ...(set.label.trim() ? { name: set.label } : {}),
         itemListElement: plays.map((s, i) => {
           const path = publicHref("Work", s.workSlug);
           const url = path ? `${origin}${path}` : null;
