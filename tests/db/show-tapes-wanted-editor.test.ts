@@ -113,6 +113,29 @@ describe("the tapes entry saved from the show editor", () => {
     expect(await stored(showId)).toEqual({ choice: "NEVER", reason: SECRET, note: "Invented note." });
   });
 
+  it("saves the check box \"A tape is known to exist\", reads it back, and Undo restores it (HSA-646)", async () => {
+    const showId = await showWith("1972-04-05", 1972);
+    await edit(showId, { tapeKnown: true });
+    expect(await db.showTapeWant.findUnique({ where: { showId }, select: { choice: true, note: true, tapeKnown: true } })).toEqual({ choice: "AUTOMATIC", note: null, tapeKnown: true });
+    expect((await load(showId)).tapeWant).toMatchObject({ tapeKnown: true });
+    // Marked, with a setlist and no recording: in the section, not in the list below.
+    expect((await listTapesWanted("setlist", db)).map((one) => one.section)).toEqual(["known"]);
+
+    await edit(showId, { choice: "NEVER", reason: SECRET });
+    const cleared = await edit(showId, { tapeKnown: false });
+    expect(await db.showTapeWant.findUnique({ where: { showId }, select: { tapeKnown: true, choice: true } })).toEqual({ tapeKnown: false, choice: "NEVER" });
+    expect((await undoAsAdmin(users.admin, cleared)).status).toBe("undone");
+    expect(await db.showTapeWant.findUnique({ where: { showId }, select: { tapeKnown: true } })).toEqual({ tapeKnown: true });
+
+    // Only the mark is left: clearing it deletes the entry, and Undo brings it back marked.
+    const showId2 = await showWith("1972-04-06", 1972);
+    await edit(showId2, { tapeKnown: true });
+    const removal = await edit(showId2, { tapeKnown: false });
+    expect(await stored(showId2)).toBeNull();
+    expect((await undoAsAdmin(users.admin, removal)).status).toBe("undone");
+    expect(await db.showTapeWant.findUnique({ where: { showId: showId2 }, select: { tapeKnown: true } })).toEqual({ tapeKnown: true });
+  });
+
   it("saves nothing for a new entry that is Automatic with no note", async () => {
     const showId = await showWith("1972-04-05", 1972);
     const base = draftOfData(await load(showId));
@@ -138,7 +161,7 @@ describe("the tapes entry on the agent server", () => {
     const result = await applyChanges(users.agent.id,preview.token);
     if (!result.ok) throw new Error(`not applied: ${JSON.stringify(result)}`);
   }
-  const tapeWantOf = async (showId: number) => ((await getRecord("Show", { id: showId })) as { tapeWant: { id: number; rev: number; choice: string; reason: string | null; note: string | null } | null }).tapeWant;
+  const tapeWantOf = async (showId: number) => ((await getRecord("Show", { id: showId })) as { tapeWant: { id: number; rev: number; choice: string; reason: string | null; note: string | null; tapeKnown: boolean } | null }).tapeWant;
 
   it("sets the choice, the reason and the note through preview and apply, and get_record on the show returns them", async () => {
     const showId = await showWith("1972-04-05", 1972);
@@ -155,5 +178,18 @@ describe("the tapes entry on the agent server", () => {
 
     await apply([{ op: "delete", type: "ShowTapeWant", id: read!.id, rev: 2 }]);
     expect(await tapeWantOf(showId)).toBeNull();
+  });
+
+  it("sets and clears \"tapeKnown\" through preview and apply; get_record and the editor read it (HSA-646)", async () => {
+    const showId = await showWith("1972-04-05", 1972);
+    await apply([{ op: "create", type: "ShowTapeWant", fields: { showId, tapeKnown: true } }]);
+    const read = await tapeWantOf(showId);
+    expect(read).toMatchObject({ choice: "AUTOMATIC", tapeKnown: true, rev: 1 });
+    expect(draftOfData(await load(showId)).tapeWants).toEqual([expect.objectContaining({ tapeKnown: true })]);
+    expect((await listTapesWanted("dated", db)).map((one) => one.section)).toEqual(["known"]);
+
+    await apply([{ op: "update", type: "ShowTapeWant", id: read!.id, rev: 1, fields: { tapeKnown: false, note: "Invented note." } }]);
+    expect(await tapeWantOf(showId)).toMatchObject({ tapeKnown: false, rev: 2 });
+    expect((await listTapesWanted("dated", db)).map((one) => one.section)).toEqual(["list"]);
   });
 });

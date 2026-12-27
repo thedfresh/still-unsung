@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
-import { listTapesWanted } from "@/lib/data/public/tapes-wanted";
+import { listTapesWanted, readTapesWanted } from "@/lib/data/public/tapes-wanted";
 import { tapesSetlistWords } from "@/lib/data/wording/tapes-wanted";
 import { deleteShow, showDeletePlan } from "@/lib/data/shows/delete-show";
 import { getPrisma } from "@/lib/db";
@@ -174,6 +174,61 @@ describe("the tapes-wanted reader (HSA-626)", () => {
     const { wanted } = await seedCases();
     await recording(wanted);
     expect(slugsOf(await listTapesWanted("setlist", db))).not.toContain("1971-01-02");
+  });
+});
+
+describe("the section \"Tapes we know exist\" (HSA-646)", () => {
+  async function seedMarked() {
+    const kind = await songWorkKind();
+    const setType = await testSetType("known");
+    const alpha = await work("Alpha Song", kind);
+    const show = (slug: string, year: number | null) => addShow({ slug, year, month: year === null ? null : 3, day: year === null ? null : 3 });
+    const mark = (showId: number, choice: "AUTOMATIC" | "ALWAYS" | "NEVER" = "AUTOMATIC") => db.showTapeWant.create({ data: { showId, choice, tapeKnown: true, reason: SECRET } });
+    // Marked, no setlist, no year: in the section.
+    await mark(await show("unknown-known", null));
+    // Marked, with a setlist and no recording: in the section, not in the list below.
+    const withSetlist = await show("1980-03-03", 1980);
+    await addSetlist(withSetlist, setType, [{ workId: alpha }]);
+    await mark(withSetlist);
+    // Marked, with a public recording: off the page.
+    const taped = await show("1981-03-03", 1981);
+    await recording(taped);
+    await mark(taped);
+    // Marked, with a public recording, and ALWAYS: in the section.
+    const always = await show("1982-03-03", 1982);
+    await recording(always);
+    await mark(always, "ALWAYS");
+    // Marked and NEVER: off the page.
+    const never = await show("1983-03-03", 1983);
+    await addSetlist(never, setType, [{ workId: alpha }]);
+    await mark(never, "NEVER");
+    // Not marked: the list below, as before.
+    const plain = await show("1984-03-03", 1984);
+    await addSetlist(plain, setType, [{ workId: alpha }]);
+    return { withSetlist };
+  }
+
+  it("puts each marked show in the section by the rule, in both lists, and no show twice", async () => {
+    await seedMarked();
+    for (const list of ["setlist", "dated"] as const) {
+      const { rows, counts } = await readTapesWanted(list, db);
+      const known = rows.filter((one) => one.section === "known");
+      expect(slugsOf(known)).toEqual(["unknown-known", "1980-03-03", "1982-03-03"]);
+      expect(slugsOf(rows.filter((one) => one.section === "list"))).toEqual(["1984-03-03"]);
+      expect(new Set(rows.map((one) => one.id)).size).toBe(rows.length);
+      // The count line and the toggle count only the list below the section.
+      expect(counts).toEqual({ setlist: 1, dated: 1 });
+      expect(JSON.stringify(rows)).not.toContain(SECRET);
+    }
+  });
+
+  it("starts every stored entry unmarked, and the mark moves a show from the list into the section", async () => {
+    const { withSetlist } = await seedMarked();
+    await db.showTapeWant.update({ where: { showId: withSetlist }, data: { tapeKnown: false } });
+    const plainEntry = await db.showTapeWant.create({ data: { showId: await addShow({ slug: "1985-03-03", year: 1985, month: 3, day: 3 }), choice: "AUTOMATIC", note: "Invented note." } });
+    expect(plainEntry.tapeKnown).toBe(false);
+    const { rows } = await readTapesWanted("setlist", db);
+    expect(rows.find((one) => one.id === withSetlist)?.section).toBe("list");
   });
 });
 

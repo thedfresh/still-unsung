@@ -1,4 +1,5 @@
 import { diffLines, type Change } from "@/lib/changes/draft-change";
+import { TAPE_KNOWN_LABEL } from "@/lib/data/wording/tapes-wanted";
 import { changedFields, orNull } from "@/lib/records/edit-values";
 import { newKey, type DraftDoc } from "./draft";
 import type { EditTapeWant } from "./edit-types";
@@ -8,8 +9,8 @@ import { tapeWantChoiceWords, type TapeWantChoice } from "./tapes-wanted";
  * HSA-628: the show's entry for "Tapes we're looking for" in the show draft. The draft holds a
  * list of at most one entry, so the draft's list machinery (the rebase after a save, an agent's
  * proposal copied in) takes it as it takes a recording. The entry is the curator's choice
- * (Automatic, Always list it, Never list it), a private reason and a public note. An empty entry
- * (Automatic, no note) is not stored: a new one saves nothing, and a stored one is deleted. Pure:
+ * (Automatic, Always list it, Never list it), the mark "A tape is known to exist" (HSA-646), a
+ * private reason and a public note. An empty entry (Automatic, no note, not marked) is not stored: a new one saves nothing, and a stored one is deleted. Pure:
  * no database, no React.
  */
 
@@ -23,6 +24,8 @@ export interface DraftTapeWant {
   reason: string;
   /** PUBLIC: Markdown, under the show's row on the tapes page. */
   note: string;
+  /** HSA-646: "A tape is known to exist". */
+  tapeKnown: boolean;
   /** Set by an agent's proposal that deletes the entry (`draft-proposal.ts`). */
   removed?: boolean;
 }
@@ -30,23 +33,27 @@ export interface DraftTapeWant {
 /** The draft's list of the stored entry: empty when the show has none. */
 export function draftOfTapeWant(row: EditTapeWant | null | undefined): DraftTapeWant[] {
   if (!row) return [];
-  return [{ key: `tape-${row.id}`, id: row.id, rev: row.rev, choice: row.choice, reason: row.reason ?? "", note: row.note ?? "", removed: false }];
+  return [{ key: `tape-${row.id}`, id: row.id, rev: row.rev, choice: row.choice, reason: row.reason ?? "", note: row.note ?? "", tapeKnown: row.tapeKnown, removed: false }];
 }
 
-const entriesOf = (doc: DraftDoc): DraftTapeWant[] => doc.tapeWants ?? [];
+/** An entry kept in a draft before the mark existed (HSA-646) reads as not marked. */
+const entriesOf = (doc: DraftDoc): DraftTapeWant[] => (doc.tapeWants ?? []).map((t) => (typeof t.tapeKnown === "boolean" ? t : { ...t, tapeKnown: false }));
 
-/** The values the editor shows: the entry's, or Automatic with no reason and no note. */
-export function tapeWantOf(doc: DraftDoc): Pick<DraftTapeWant, "choice" | "reason" | "note"> {
+/** The values the editor can change. */
+type TapeWantValues = Pick<DraftTapeWant, "choice" | "reason" | "note" | "tapeKnown">;
+
+/** The values the editor shows: the entry's, or Automatic with no reason, no note and no mark. */
+export function tapeWantOf(doc: DraftDoc): TapeWantValues {
   const entry = entriesOf(doc).find((t) => !t.removed);
-  return entry ?? { choice: "AUTOMATIC", reason: "", note: "" };
+  return entry ?? { choice: "AUTOMATIC", reason: "", note: "", tapeKnown: false };
 }
 
 /** Change the entry. A show with no entry gets a new one; one an agent's proposal removed comes back. */
-export function setTapeWant(doc: DraftDoc, patch: Partial<Pick<DraftTapeWant, "choice" | "reason" | "note">>): DraftDoc {
+export function setTapeWant(doc: DraftDoc, patch: Partial<TapeWantValues>): DraftDoc {
   const list = entriesOf(doc);
   if (list.length > 0) return { ...doc, tapeWants: list.map((t, i) => (i === 0 ? { ...t, ...patch, removed: false } : t)) };
   const { key, seq } = newKey(doc, "tape");
-  return { ...doc, seq, tapeWants: [{ key, id: null, rev: 0, choice: "AUTOMATIC", reason: "", note: "", removed: false, ...patch }] };
+  return { ...doc, seq, tapeWants: [{ key, id: null, rev: 0, choice: "AUTOMATIC", reason: "", note: "", tapeKnown: false, removed: false, ...patch }] };
 }
 
 /**
@@ -73,21 +80,23 @@ export function rebaseTapeWants(next: { base: DraftDoc; work: DraftDoc }, oldBas
 export const fillTapeWants = (doc: DraftDoc, stored: DraftDoc): DraftDoc => (doc.tapeWants ? doc : { ...doc, tapeWants: stored.tapeWants });
 
 /** The stored columns of an entry. The reason is kept only with a manual choice: the editor hides it for Automatic. */
-function tapeWantValues(t: Pick<DraftTapeWant, "choice" | "reason" | "note">): { choice: TapeWantChoice; reason: string | null; note: string | null } {
-  return { choice: t.choice, reason: t.choice === "AUTOMATIC" ? null : orNull(t.reason), note: orNull(t.note) };
+function tapeWantValues(t: TapeWantValues): { choice: TapeWantChoice; reason: string | null; note: string | null; tapeKnown: boolean } {
+  return { choice: t.choice, reason: t.choice === "AUTOMATIC" ? null : orNull(t.reason), note: orNull(t.note), tapeKnown: t.tapeKnown === true };
 }
 
-/** True when the entry says nothing the rule does not: Automatic and no note. Such an entry is not stored. */
-export const isEmptyTapeWant = (t: Pick<DraftTapeWant, "choice" | "reason" | "note">): boolean => {
+/** True when the entry says nothing the rule does not: Automatic, no note and not marked. Such an entry is not stored. */
+export const isEmptyTapeWant = (t: TapeWantValues): boolean => {
   const values = tapeWantValues(t);
-  return values.choice === "AUTOMATIC" && values.note === null;
+  return values.choice === "AUTOMATIC" && values.note === null && !values.tapeKnown;
 };
 
 /** The review lines of an entry, in the order of its form. The reason is marked private. */
-function tapeWantRows(t: Pick<DraftTapeWant, "choice" | "reason" | "note"> | null): Array<[string, string | null]> {
+function tapeWantRows(t: TapeWantValues | null): Array<[string, string | null]> {
   const values = t ? tapeWantValues(t) : null;
   return [
     ["Tapes page", values ? tapeWantChoiceWords(values.choice) : null],
+    // Only a marked entry has the line, as an empty field has none.
+    [TAPE_KNOWN_LABEL, values?.tapeKnown ? "yes" : null],
     ["Reason (private)", values?.reason ?? null],
     ["Note on the tapes page", values?.note ?? null],
   ];
