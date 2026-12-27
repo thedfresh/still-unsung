@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { pageCount, pageWithin } from "@/lib/lists/pages";
 import { getPrisma } from "@/lib/db";
 import { describeRecord, withType, type Row } from "@/lib/changes/labels";
@@ -34,6 +35,9 @@ export interface ChangesetRow {
   items: Array<{ position: number; tableName: string; label: string; recordId: number; action: string; before: Row | null; after: Row | null }>;
 }
 
+/** Whether a change is marked for the public list of recent changes: the changeset's own mark. */
+export const isListed = (change: ChangesetRow): boolean => change.isPublic;
+
 /** The fields a query needs to name a changeset's evidence in words. */
 export const EVIDENCE_INCLUDE = { source: { select: { title: true } }, contributor: { select: { name: true } } } as const;
 
@@ -42,17 +46,36 @@ export const describeChangeEvidence = evidenceWords;
 
 export const CHANGES_PAGE_SIZE = 50;
 
+/** Bounds on the time a change was applied. Both ends are included. */
+export interface AppliedRange {
+  from?: Date;
+  to?: Date;
+}
+
+const ROW_INCLUDE = {
+  user: { select: { email: true, role: true } },
+  ...EVIDENCE_INCLUDE,
+  items: { orderBy: { position: "asc" } },
+} as const;
+
+type StoredChangeset = Prisma.ChangesetGetPayload<{ include: typeof ROW_INCLUDE }>;
+
 /**
  * One page of applied changesets, newest first, with who made each one, their evidence, every
  * stored change and the readout of those changes (the same text as the preview). A page past
- * the end gives the last page; `page` is the page that this call returns.
+ * the end gives the last page; `page` is the page that this call returns. `range` keeps only the
+ * changes applied inside it.
  */
 export async function listChangesets(
   requestedPage = 1,
   pageSize = CHANGES_PAGE_SIZE,
+  range: AppliedRange = {},
 ): Promise<{ changes: ChangesetRow[]; total: number; page: number }> {
   // Applied and undone changes: unapplied previews must not push the log off the page.
-  const where = { status: { in: ["APPLIED", "UNDONE"] as Array<"APPLIED" | "UNDONE"> } };
+  const where = {
+    status: { in: ["APPLIED", "UNDONE"] as Array<"APPLIED" | "UNDONE"> },
+    ...(range.from || range.to ? { appliedAt: { gte: range.from, lte: range.to } } : {}),
+  };
   const total = await getPrisma().changeset.count({ where });
   const page = pageWithin(requestedPage, pageCount(total, pageSize));
   const rows = await getPrisma().changeset.findMany({
@@ -60,12 +83,20 @@ export async function listChangesets(
     orderBy: [{ appliedAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * pageSize,
     take: pageSize,
-    include: {
-      user: { select: { email: true, role: true } },
-      ...EVIDENCE_INCLUDE,
-      items: { orderBy: { position: "asc" } },
-    },
+    include: ROW_INCLUDE,
   });
+  return { changes: await withReadouts(rows), total, page };
+}
+
+/** The changesets with these IDs, in any state, in the order asked. An ID with no changeset is left out. */
+export async function changesetsById(ids: number[]): Promise<ChangesetRow[]> {
+  const rows = await getPrisma().changeset.findMany({ where: { id: { in: ids } }, include: ROW_INCLUDE });
+  const found = new Map((await withReadouts(rows)).map((row) => [row.id, row]));
+  return ids.flatMap((id) => found.get(id) ?? []);
+}
+
+/** Each stored changeset with its readout: the one mapping for the Changes page and the MCP tool. */
+async function withReadouts(rows: StoredChangeset[]): Promise<ChangesetRow[]> {
   // An item stored before the apply step saved its names has only IDs. Look the names up for
   // the whole page at once: one query per type.
   const old = rows.flatMap((row) => row.items.filter((item) => !item.detail));
@@ -94,7 +125,7 @@ export async function listChangesets(
       })),
     ),
   );
-  const changes = rows.map((row) => {
+  return rows.map((row) => {
     const items = row.items.map((item) => ({
       position: item.position,
       tableName: item.tableName,
@@ -129,5 +160,4 @@ export async function listChangesets(
       items,
     };
   });
-  return { changes, total, page };
 }

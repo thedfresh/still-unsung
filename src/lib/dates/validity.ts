@@ -32,7 +32,7 @@ export function partWords(part: Part): string {
 const inRange = (value: number, part: Part) => Number.isInteger(value) && value >= LIMITS[part].min && value <= LIMITS[part].max;
 
 /** True when the day exists in that month of that year: no 30 February, a 29 February only in a leap year. */
-function isCalendarDay(year: number, month: number, day: number): boolean {
+export function isCalendarDay(year: number, month: number, day: number): boolean {
   const check = new Date(Date.UTC(2000, month - 1, day));
   check.setUTCFullYear(year);
   return check.getUTCMonth() === month - 1 && check.getUTCDate() === day;
