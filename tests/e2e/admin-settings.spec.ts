@@ -9,6 +9,7 @@ import { expect, test } from "../support/e2e";
 const SETTINGS = [
   { name: "Users", path: "/admin/users" },
   { name: "Agent tokens", path: "/admin/tokens" },
+  { name: "Broken links", path: "/admin/links" },
   { name: "Import rules", path: "/admin/import-rules" },
   { name: "Design", path: "/admin/design" },
   { name: "Your account", path: "/admin/account" },

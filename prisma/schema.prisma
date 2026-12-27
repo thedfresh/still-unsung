@@ -1686,6 +1686,38 @@ model Backlink {
   @@map("backlinks")
 }
 
+/// HSA-657: what the link-rot check found at one outside address. Admin only, never public.
+enum LinkOutcome {
+  OK
+  /// The page answers "not found" or "gone", or the site does not exist.
+  GONE
+  /// The address forwards for good to another address.
+  MOVED
+  /// The site refuses an automatic check (sign-in, "forbidden", "too many requests").
+  REFUSED
+  /// A server error, a timeout or no answer. Often a short fault.
+  TEMPORARY
+  /// Not asked: the site's robots rules exclude the address.
+  SKIPPED
+}
+
+/// HSA-657: one row for each outside address the public site shows. The check writes it; it
+/// changes no link. `failedRuns` counts the runs in a row that did not find the page; an address
+/// counts as broken from the second run. Derived: the check keeps the rows to the current addresses.
+model LinkCheck {
+  id            Int         @id @default(autoincrement())
+  url           String      @unique
+  outcome       LinkOutcome
+  httpStatus    Int?
+  /// Where a MOVED address now forwards.
+  movedTo       String?
+  failedRuns    Int         @default(0)
+  firstFailedAt DateTime?
+  checkedAt     DateTime
+
+  @@map("link_checks")
+}
+
 /// Items 50, 54: a record's ID in an outside system. Only verified IDs are stored.
 model ExternalId {
   id           Int        @id @default(autoincrement())

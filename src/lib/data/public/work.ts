@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { externalAddress } from "@/lib/external-address";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { buildMentions, buildWrittenAbout } from "./show-more";
@@ -86,7 +87,7 @@ function buildSources(rows: SourceContentRow[]): PublicSourceContent[] {
 /** Outside links from verified IDs. A place page uses it too (HSA-253). */
 export function buildLinks(rows: WorkLinkRow[]): PublicOuterLink[] {
   return rows.flatMap((row) => {
-    const url = (row.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(row.value));
+    const url = externalAddress(row.linkSystem.urlTemplate, row.value);
     // Only a secure web address becomes a link.
     return url.startsWith("https://")
       ? [{ label: row.linkSystem.name, url, identifies: row.linkSystem.purpose === "IDENTIFY", forReading: row.linkSystem.purpose === "READ" }]

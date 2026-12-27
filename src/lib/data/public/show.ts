@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { externalAddress } from "@/lib/external-address";
 import { publicDateMark, showStatusWords, statusDoubtWords, timeParts, tookPlace } from "@/lib/data/wording";
 import { neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
@@ -43,7 +44,7 @@ function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): Public
 /** The links of one recording, labelled by `recordingLinkLabels`. Only a secure web address becomes a link. */
 function recordingLinks(rows: RecordingLinkRow[]): PublicRecording["links"] {
   const secure = rows.flatMap((link) => {
-    const url = (link.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(link.value));
+    const url = externalAddress(link.linkSystem.urlTemplate, link.value);
     return url.startsWith("https://") ? [{ system: link.linkSystem.name, value: link.value, url }] : [];
   });
   const labels = recordingLinkLabels(secure);

@@ -1,0 +1,180 @@
+import { judge, type Answer, type Verdict } from "./outcome.ts";
+import { isAllowed, NO_RULES, parseRobots, type RobotsRules } from "./robots.ts";
+
+/**
+ * The polite asking of the link check (HSA-657). One request at a time to each site, a wait
+ * between two requests to the same site, the site's robots rules, and a generic client name
+ * with no personal details. Sites are asked side by side.
+ */
+
+/** The client name: generic, with no contact detail of a person. */
+export const CLIENT_NAME = "StillUnsungLinkCheck/1.0";
+export const DEFAULT_WAIT_MS = 3_000;
+/** A site that asks for a longer wait than the default. A robots "Crawl-delay" may ask for more still. */
+export const SITE_WAIT_MS: Record<string, number> = { "gdsets.com": 20_000 };
+export const MAX_HOPS = 5;
+export const TIMEOUT_MS = 20_000;
+
+/** What the check needs from outside, so a test can stand in for the network and the clock. */
+export interface Outside {
+  fetch: (url: string, init: RequestInit) => Promise<Response>;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+}
+
+export const realOutside: Outside = {
+  fetch: (url, init) => fetch(url, init),
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now: () => Date.now(),
+};
+
+/** The site of an address, without "www.", as the wait table names it. */
+export function siteOf(url: string): string {
+  return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+}
+
+export function waitFor(site: string, robots: RobotsRules): number {
+  return Math.max(SITE_WAIT_MS[site] ?? DEFAULT_WAIT_MS, (robots.crawlDelay ?? 0) * 1000);
+}
+
+/** One site's lane: its requests wait in line, and each waits after the last one. */
+class Lane {
+  private tail: Promise<unknown> = Promise.resolve();
+  private lastAt: number | null = null;
+  wait = DEFAULT_WAIT_MS;
+
+  constructor(private readonly outside: Outside) {}
+
+  run<T>(job: () => Promise<T>): Promise<T> {
+    const result = this.tail.then(async () => {
+      if (this.lastAt !== null) {
+        const idle = this.outside.now() - this.lastAt;
+        if (idle < this.wait) await this.outside.sleep(this.wait - idle);
+      }
+      try {
+        return await job();
+      } finally {
+        this.lastAt = this.outside.now();
+      }
+    });
+    this.tail = result.catch(() => undefined);
+    return result;
+  }
+}
+
+type Reply = { status: number; location: string | null } | { status: null; noSuchHost: boolean };
+
+export class Asker {
+  private readonly lanes = new Map<string, Lane>();
+  private readonly robots = new Map<string, Promise<RobotsRules>>();
+
+  constructor(private readonly outside: Outside) {}
+
+  private lane(site: string): Lane {
+    let lane = this.lanes.get(site);
+    if (!lane) {
+      lane = new Lane(this.outside);
+      lane.wait = SITE_WAIT_MS[site] ?? DEFAULT_WAIT_MS;
+      this.lanes.set(site, lane);
+    }
+    return lane;
+  }
+
+  /** The one GET of the check: the generic client name, a time limit, and no page read here. */
+  private get(url: string, redirect: "manual" | "follow"): Promise<Response> {
+    return this.outside.fetch(url, { method: "GET", redirect, headers: { "user-agent": CLIENT_NAME }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  }
+
+  /** One request, no redirect followed. A failure to answer is a reply with no status. */
+  private request(url: string): Promise<Reply> {
+    return this.lane(siteOf(url)).run(async () => {
+      try {
+        const response = await this.get(url, "manual");
+        // Read no page: the status says enough.
+        await response.body?.cancel().catch(() => undefined);
+        return { status: response.status, location: response.headers.get("location") };
+      } catch (error) {
+        const code = (error as { cause?: { code?: string } } | null)?.cause?.code;
+        return { status: null, noSuchHost: code === "ENOTFOUND" };
+      }
+    });
+  }
+
+  /** The robots rules of a site: asked once per run, and only when one of its addresses needs them. */
+  private rulesOf(url: string): Promise<RobotsRules> {
+    const origin = new URL(url).origin;
+    let rules = this.robots.get(origin);
+    if (!rules) {
+      rules = (async () => {
+        const text = await this.robotsText(`${origin}/robots.txt`);
+        const parsed = text === null ? NO_RULES : parseRobots(text, CLIENT_NAME);
+        const lane = this.lane(siteOf(url));
+        lane.wait = waitFor(siteOf(url), parsed);
+        return parsed;
+      })();
+      this.robots.set(origin, rules);
+    }
+    return rules;
+  }
+
+  private async robotsText(url: string): Promise<string | null> {
+    return this.lane(siteOf(url)).run(async () => {
+      try {
+        const response = await this.get(url, "follow");
+        if (!response.ok) {
+          await response.body?.cancel().catch(() => undefined);
+          return null;
+        }
+        return await response.text();
+      } catch {
+        return null;
+      }
+    });
+  }
+
+  /** Ask for one address, follow its redirects (each one a polite request), and judge the answer. */
+  async check(url: string): Promise<Verdict> {
+    const first = new URL(url);
+    const rules = await this.rulesOf(url);
+    if (!isAllowed(rules, first.pathname + first.search)) return { outcome: "SKIPPED", httpStatus: null, movedTo: null };
+    let current = url;
+    let movedForGood = false;
+    for (let hop = 0; hop <= MAX_HOPS; hop++) {
+      const reply = await this.request(current);
+      if (reply.status === null) return judge(url, { status: null, noSuchHost: reply.noSuchHost, finalUrl: current, movedForGood });
+      const redirects = reply.status >= 300 && reply.status < 400 && reply.location;
+      if (!redirects) {
+        const answer: Answer = { status: reply.status, finalUrl: current, movedForGood };
+        return judge(url, answer);
+      }
+      if (reply.status === 301 || reply.status === 308) movedForGood = true;
+      try {
+        current = new URL(reply.location as string, current).toString();
+      } catch {
+        return { outcome: "TEMPORARY", httpStatus: reply.status, movedTo: null };
+      }
+    }
+    // Too many redirects: the site is at fault, and may mend it.
+    return { outcome: "TEMPORARY", httpStatus: null, movedTo: null };
+  }
+
+  /** Check addresses. The sites run side by side; the addresses of one site run in turn. */
+  async checkAll(urls: string[], onDone?: (url: string, verdict: Verdict) => Promise<void>): Promise<Map<string, Verdict>> {
+    const bySite = new Map<string, string[]>();
+    for (const url of urls) {
+      const site = siteOf(url);
+      bySite.set(site, [...(bySite.get(site) ?? []), url]);
+    }
+    const out = new Map<string, Verdict>();
+    await Promise.all(
+      [...bySite.values()].map(async (list) => {
+        for (const url of list) {
+          const verdict = await this.check(url);
+          out.set(url, verdict);
+          await onDone?.(url, verdict);
+        }
+      }),
+    );
+    return out;
+  }
+}
