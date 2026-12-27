@@ -25,6 +25,14 @@ describe("the lines of the updates page (item 220)", () => {
     expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "", set: "Encore" }])).toBe("The set is now the Encore");
   });
 
+  it("counts a set's new label apart from the songs", () => {
+    const songs = Array.from({ length: 4 }, () => ({ action: "added" as const, title: "A", set: "" }));
+    const label = { action: "relabeled" as const, oldSet: "", set: "Encore" };
+    expect(setlistCorrectionLine([...songs, label])).toBe("4 songs changed; 1 set relabeled");
+    expect(setlistCorrectionLine([{ ...label, set: null }])).toBe("1 set relabeled");
+    expect(setlistCorrectionLine([label, label, label, label])).toBe("4 sets relabeled");
+  });
+
   it("gives the old and the new date and venue, and a canceled show", () => {
     const at = (day: number, place: string | null, status = "TOOK_PLACE") => ({ date: date(day), place, status });
     expect(dateVenueLine(at(6, "A"), at(7, "A"), false)).toBe("Date moved from May 6, 1979 to May 7, 1979");
@@ -40,6 +48,14 @@ describe("the lines of the updates page (item 220)", () => {
     const at = (town: string | null) => ({ date: date(6), place: "Keystone", town, status: "TOOK_PLACE" });
     expect(dateVenueLine(at("Berkeley"), at("Palo Alto"), true)).toBe("Venue changed from Keystone, Berkeley to Keystone, Palo Alto");
     expect(dateVenueLine({ ...at("Berkeley"), place: "A" }, at("Palo Alto"), true)).toBe("Venue changed from A to Keystone");
+  });
+
+  it("says only that the venue changed when a name is lost, or the two read the same", () => {
+    const at = (place: string | null, placeUnknown = false) => ({ date: date(6), place, placeUnknown, status: "TOOK_PLACE" });
+    expect(dateVenueLine(at("A"), at(null, true), true)).toBe("Venue changed");
+    expect(dateVenueLine(at(null, true), at("A"), true)).toBe("Venue changed");
+    expect(dateVenueLine(at("A"), at("A"), true)).toBe("Venue changed");
+    expect(dateVenueLine(at("A"), at(null), true)).toBe("Venue removed");
   });
 
   it("does not move a date when only its certainty changed", () => {

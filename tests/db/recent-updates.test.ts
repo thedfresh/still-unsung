@@ -186,6 +186,28 @@ describe("the listed types", () => {
     expect((await rowsOf(two))[0].line).toBe("Added “Invented Tune A” to Encore; Changed “Invented Tune A” to “Invented Tune B”");
   });
 
+  it("a segue changed elsewhere in a set still shows beside an added song", async () => {
+    const segment = async (after: number, workId: number) => {
+      const change = await save([addSong(ids.set, workId, after)]);
+      return (await db.changesetItem.findFirstOrThrow({ where: { changesetId: change, tableName: "segments", action: "CREATE" } })).recordId;
+    };
+    const second = await segment(ids.song, ids.tuneB);
+    const third = await segment(second, ids.tuneA);
+    // The first song's segue is its own change; the added song goes after the last one.
+    const change = await save([
+      { op: "update", type: "Segment", id: ids.song, rev: await rev("segment", ids.song), fields: { joinsNext: "RUNS_INTO" } },
+      addSong(ids.set, ids.tuneB, third),
+    ]);
+    const line = (await rowsOf(change))[0].line as string;
+    expect(line.split("; ").sort()).toEqual(["Added “Invented Tune B”", "Changed the segue after “Invented Tune A”"]);
+    // A removed song takes its segue along: not a second change.
+    const removed = await save([
+      { op: "update", type: "Segment", id: ids.song, rev: await rev("segment", ids.song), fields: { joinsNext: "STOPS" } },
+      { op: "delete", type: "Segment", id: second, rev: await rev("segment", second) },
+    ]);
+    expect((await rowsOf(removed))[0].line).toBe("Removed “Invented Tune B”");
+  });
+
   it("talk that becomes a song is an added song", async () => {
     const talk = await save([{ op: "create", type: "Segment", after: ids.song, fields: { setId: ids.set, delivery: "SPOKEN" } }]);
     const talkId = (await db.changesetItem.findFirstOrThrow({ where: { changesetId: talk, tableName: "segments" } })).recordId;
@@ -421,6 +443,19 @@ describe("merged and deleted shows", () => {
     expect((await rowsOf(added))[0]).toMatchObject({ firstShowId: loser, showId: loser });
   });
 
+  it("a merge that is undone and then done again points the rows to the show that is left", async () => {
+    const showTypeId = (await db.showType.findFirstOrThrow({ where: { name: "Public performance" } })).id;
+    await db.show.update({ where: { id: ids.show }, data: { orderOnDate: 1 } });
+    // A show with no parts: only the merge itself says where it went.
+    const made = await save([{ op: "create", type: "Show", ref: "s", fields: { dateYear: 1979, dateMonth: 5, dateDay: 6, orderOnDate: 2, showTypeId } }]);
+    const loser = (await rowsOf(made))[0].firstShowId as number;
+    const merge = await save([{ op: "delete", type: "Show", id: loser, rev: await rev("show", loser), mergeInto: ids.show }]);
+    const undone = await undo(merge);
+    expect((await rowsOf(made))[0]).toMatchObject({ firstShowId: loser, showId: loser });
+    await undo(undone);
+    expect((await rowsOf(made))[0]).toMatchObject({ firstShowId: loser, showId: ids.show });
+  });
+
   it("after a delete, the rows of the show point to no show", async () => {
     const showTypeId = (await db.showType.findFirstOrThrow()).id;
     const made = await save([{ op: "create", type: "Show", ref: "s", fields: { dateYear: 1981, dateMonth: 1, dateDay: 2, showTypeId } }]);
@@ -450,6 +485,15 @@ describe("the fill-in of past changes", () => {
     const second = await fillRecentUpdates(db as unknown as Tx);
     expect(second.rows).toBe(0);
     expect(await db.recentUpdate.findMany({ orderBy: { id: "asc" } })).toEqual(snapshot);
+  });
+
+  it("a venue that a later change merged away is not read as removed", async () => {
+    const change = await save([{ op: "update", type: "Show", id: ids.show, rev: await rev("show", ids.show), fields: { placeId: ids.otherHall, placeNameId: ids.otherHallName } }]);
+    const place = await db.place.findUniqueOrThrow({ where: { id: ids.otherHall } });
+    await save([{ op: "delete", type: "Place", id: ids.otherHall, rev: place.rev, mergeInto: ids.hall }]);
+    await db.recentUpdate.deleteMany();
+    await fillRecentUpdates(db as unknown as Tx);
+    expect((await rowsOf(change)).map((row) => row.line)).toEqual(["Venue changed"]);
   });
 
   it("after a merge, the citations and notes of the show that went follow the show that is left", async () => {

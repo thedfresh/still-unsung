@@ -64,11 +64,11 @@ export async function loadState(db: Tx, items: readonly StoredItem[]): Promise<S
 
 /** The setlist state of the sets that `where` picks, with their segments; no `where` reads every set. */
 export async function readState(db: Tx, where: Prisma.SetWhereInput = {}): Promise<SetlistState> {
-  const all = await db.set.findMany({ where, select: { id: true, showId: true, segments: { select: { id: true, workId: true, delivery: true } } } });
+  const all = await db.set.findMany({ where, select: { id: true, showId: true, segments: { select: { id: true, sortKey: true, workId: true, delivery: true } } } });
   const state: SetlistState = { sets: new Map(), segments: new Map() };
   for (const set of all) {
     state.sets.set(set.id, set.showId);
-    for (const segment of set.segments) state.segments.set(segment.id, { setId: set.id, workId: segment.workId, delivery: segment.delivery });
+    for (const segment of set.segments) state.segments.set(segment.id, { setId: set.id, sortKey: segment.sortKey, workId: segment.workId, delivery: segment.delivery });
   }
   return state;
 }
@@ -213,9 +213,7 @@ type Names = Awaited<ReturnType<typeof readNames>>;
 function songWords(event: UpdateEvent, names: Names): SongChange | null {
   if (event.relabel) {
     const label = (id: number | null) => (id === null ? "" : (names.setType.get(id) ?? null));
-    const oldSet = label(event.relabel.from);
-    const set = label(event.relabel.to);
-    return oldSet === null || set === null ? null : { action: "relabeled", oldSet, set };
+    return { action: "relabeled", oldSet: label(event.relabel.from), set: label(event.relabel.to) };
   }
   const song = event.song!;
   const title = (id: number | null) => (id === null ? UNKNOWN_SONG : (names.work.get(id) ?? null));
@@ -244,7 +242,8 @@ function lineOf(kind: UpdateKind, events: readonly UpdateEvent[], names: Names):
     const last = events[events.length - 1].dateVenue!;
     const parts = (row: Record<string, unknown>) => {
       const place = num(row, "placeId");
-      return { date: row as unknown as DateParts, place: place === null ? null : (names.place.get(place) ?? null), town: place === null ? null : (names.town.get(place) ?? null), status: String(row.status) };
+      const name = place === null ? null : (names.place.get(place) ?? null);
+      return { date: row as unknown as DateParts, place: name, placeUnknown: place !== null && name === null, town: place === null ? null : (names.town.get(place) ?? null), status: String(row.status) };
     };
     return dateVenueLine(parts(first.before), parts(last.after), events.some((event) => event.dateVenue!.placeChanged));
   }

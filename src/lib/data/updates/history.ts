@@ -86,13 +86,15 @@ export async function showsOfLostRecords(db: Tx, recordIds: readonly number[]): 
 async function liveShowOf(db: Tx, showId: number, depth = 0): Promise<number | null> {
   if (await db.show.findUnique({ where: { id: showId }, select: { id: true } })) return showId;
   if (depth > 10) return null;
-  const deleted = await db.changesetItem.findFirst({
+  const deletes = await db.changesetItem.findMany({
     where: { tableName: SHOWS, recordId: showId, action: "DELETE", changeset: { status: "APPLIED" } },
     orderBy: [{ changeset: { appliedAt: "desc" } }, { changesetId: "desc" }],
     select: { changesetId: true, detail: true },
   });
+  const deleted = deletes[0];
   if (!deleted) return null;
-  const merged = derivedOf(deleted.detail)?.mergedInto;
+  // A merge undone and done again has two applied deletes, and only the first names the show that is left.
+  const merged = deletes.map((item) => derivedOf(item.detail)?.mergedInto).find((id) => id !== undefined);
   if (merged !== undefined) return liveShowOf(db, merged, depth + 1);
   const parts = ["Set", "Recording", "BillEntry", "LineupEntry"].map((type) => modelInfo(type).table);
   const moved = await db.changesetItem.findMany({ where: { changesetId: deleted.changesetId, action: "UPDATE", tableName: { in: parts } }, select: { before: true, after: true } });

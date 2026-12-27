@@ -799,6 +799,9 @@ model ShowTapeWant {
   reason String?
   /// PUBLIC. Markdown, shown under the show's row on the tapes page.
   note   String?
+  /// HSA-646: the curator knows that a tape of the show exists ("A tape is known to exist"). A
+  /// marked show is in the page's section "Tapes we know exist" (`tapeSectionOf`).
+  tapeKnown Boolean @default(false)
 
   rev       Int      @default(1)
   createdAt DateTime @default(now())

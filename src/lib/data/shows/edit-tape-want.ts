@@ -11,7 +11,7 @@ import { showsWithRecording } from "./public-list";
  */
 export async function readTapeWant(db: PrismaClient, showId: number, year: number | null): Promise<{ tapeWant: EditTapeWant | null; tapeWantFacts: TapeWantShowFacts }> {
   const [row, recorded, songs] = await Promise.all([
-    db.showTapeWant.findUnique({ where: { showId }, select: { id: true, rev: true, choice: true, reason: true, note: true } }),
+    db.showTapeWant.findUnique({ where: { showId }, select: { id: true, rev: true, choice: true, reason: true, note: true, tapeKnown: true } }),
     showsWithRecording(db, [showId]),
     tapeSongCounts(db, [showId]),
   ]);

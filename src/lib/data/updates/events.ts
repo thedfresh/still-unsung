@@ -28,6 +28,7 @@ export interface StoredItem {
 /** A segment as the setlist state keeps it. */
 export interface SegmentState {
   setId: number;
+  sortKey: string;
   workId: number | null;
   delivery: string | null;
 }
@@ -102,7 +103,7 @@ const markOf = storedMarkOf;
 /** The type of a stored item's table: "Segment" for `segments`. */
 export const typeOf = (item: StoredItem): string => typeOfTable(item.tableName) ?? item.tableName;
 
-const segmentOf = (row: Row): SegmentState => ({ setId: row.setId as number, workId: num(row, "workId"), delivery: (row.delivery as string | null) ?? null });
+const segmentOf = (row: Row): SegmentState => ({ setId: row.setId as number, sortKey: String(row.sortKey), workId: num(row, "workId"), delivery: (row.delivery as string | null) ?? null });
 
 /** A copy of the state, as it was before the change: each item's `before` written back, last item first. */
 export function rollBack(state: SetlistState, items: readonly StoredItem[]): SetlistState {
@@ -208,13 +209,33 @@ function setMoves(item: StoredItem, ctx: EventContext): Array<{ show: number; so
   return out;
 }
 
+/** The song right after a segment in its set, past any talk; null at the end of the set. */
+function nextSong(state: SetlistState, segmentId: number): number | null {
+  const at = state.segments.get(segmentId);
+  if (!at) return null;
+  let next: [number, SegmentState] | null = null;
+  for (const [id, segment] of state.segments) {
+    if (segment.setId !== at.setId || segment.sortKey <= at.sortKey || isTalkSegment(segment)) continue;
+    if (next === null || segment.sortKey < next[1].sortKey) next = [id, segment];
+  }
+  return next?.[0] ?? null;
+}
+
 /**
- * The segue changes that only follow a song added or removed in the same set: a save that adds a
- * song beside a segue moves the segue. They are not a second change.
+ * The segue changes that only follow a song added or removed right after them: a save that adds a
+ * song beside a segue moves the segue. They are not a second change. A segue changed elsewhere in
+ * the set is one.
  */
-function withoutFollowingSegues(events: UpdateEvent[]): UpdateEvent[] {
-  const setsWithNewSongs = new Set(events.filter((event) => event.song?.action === "added" || event.song?.action === "removed").map((event) => event.song?.setId));
-  return events.filter((event) => event.song?.action !== "segue" || !setsWithNewSongs.has(event.song.setId));
+function withoutFollowingSegues(events: UpdateEvent[], ctx: EventContext): UpdateEvent[] {
+  const songsOf = (action: SongEvent["action"]) => new Set(events.flatMap((event) => (event.song?.action === action ? [event.song.segmentId] : [])));
+  const added = songsOf("added");
+  const removed = songsOf("removed");
+  if (added.size === 0 && removed.size === 0) return events;
+  return events.filter(({ song }) => {
+    if (song?.action !== "segue") return true;
+    const [was, is] = [nextSong(ctx.before, song.segmentId), nextSong(ctx.after, song.segmentId)];
+    return !(was !== null && removed.has(was)) && !(is !== null && added.has(is));
+  });
 }
 
 /**
@@ -326,5 +347,5 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
       }
     }
   }
-  return withoutFollowingSegues(events);
+  return withoutFollowingSegues(events, ctx);
 }

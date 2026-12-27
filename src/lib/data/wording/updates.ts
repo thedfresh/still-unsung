@@ -18,7 +18,8 @@ export type SongChange =
   | { action: "reordered"; title: string; set: string }
   | { action: "segue"; title: string; set: string }
   | { action: "corrected"; title: string; set: string }
-  | { action: "relabeled"; oldSet: string; set: string };
+  /** A set with a new label; null for a label that is not known any more. It is not a song. */
+  | { action: "relabeled"; oldSet: string | null; set: string | null };
 
 /** The title of a song with no known work. */
 export const UNKNOWN_SONG = "an unknown song";
@@ -56,12 +57,16 @@ function songLine(change: SongChange): string {
 /**
  * The line of a setlist correction: up to three songs by name, in order ("Added “Doin' That Rag”
  * to Second set; Removed “Sugaree”"), or a count for a larger rework ("9 songs changed"). A
- * change whose names are not known any more (null) makes the line a count.
+ * change whose names are not known any more (a song is null) makes the line a count. A set's new
+ * label is counted apart, never as a song: "9 songs changed; 1 set relabeled".
  */
 export function setlistCorrectionLine(changes: ReadonlyArray<SongChange | null>): string {
-  const named = changes.filter((change): change is SongChange => change !== null);
+  const named = changes.filter((change): change is SongChange => change !== null && !(change.action === "relabeled" && (change.oldSet === null || change.set === null)));
   if (named.length === changes.length && named.length > 0 && named.length <= MOST_NAMED) return named.map(songLine).join("; ");
-  return changes.length === 1 ? "1 song changed" : `${changes.length} songs changed`;
+  const sets = changes.filter((change) => change?.action === "relabeled").length;
+  const songs = changes.length - sets;
+  const parts = [songs > 0 ? `${songs} ${songs === 1 ? "song" : "songs"} changed` : null, sets > 0 ? `${sets} ${sets === 1 ? "set" : "sets"} relabeled` : null];
+  return parts.filter((part) => part !== null).join("; ");
 }
 
 /** The parts of a show that a date and venue correction reads. */
@@ -69,6 +74,8 @@ export interface DateVenueParts {
   date: DateParts;
   /** The venue's name; null for no venue. */
   place: string | null;
+  /** The show has a venue, but its name is not known any more: a later change merged it away. */
+  placeUnknown?: boolean;
   /** The town above the venue, to tell two venues of one name apart ("Keystone, Berkeley"); null for none. */
   town?: string | null;
   status: string;
@@ -99,13 +106,15 @@ function venueWords(parts: DateVenueParts, other: DateVenueParts): string {
  * The line of a date and venue correction, from the parts that changed: "Date moved from May 6,
  * 1979 to May 7, 1979; Venue changed from A to B". `placeChanged` says the venue changed. Two
  * venues of one name are told apart by their towns: "Venue changed from Keystone, Berkeley to
- * Keystone, Palo Alto".
+ * Keystone, Palo Alto". "Venue changed" alone, when a name is not known any more or the two read the same.
  */
 export function dateVenueLine(before: DateVenueParts, after: DateVenueParts, placeChanged: boolean): string | null {
   const parts: string[] = [];
   if (dateMoved(before.date, after.date)) parts.push(`Date moved from ${publicDate(before.date).text} to ${publicDate(after.date).text}`);
   if (placeChanged) {
-    if (before.place && after.place) parts.push(`Venue changed from ${venueWords(before, after)} to ${venueWords(after, before)}`);
+    const [from, to] = [venueWords(before, after), venueWords(after, before)];
+    if (before.placeUnknown || after.placeUnknown || (from === to && from !== "")) parts.push("Venue changed");
+    else if (before.place && after.place) parts.push(`Venue changed from ${from} to ${to}`);
     else if (after.place) parts.push(`Venue added: ${after.place}`);
     else parts.push("Venue removed");
   }

@@ -8,7 +8,7 @@ import { showRowCells } from "@/components/ui/show/show-rows";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicGuidePage } from "@/lib/data/guide-pages";
 import { readTapesWanted, type TapeWantedRow } from "@/lib/data/public/tapes-wanted";
-import { TAPES_NONE, TAPES_WANTED_DESCRIPTION, TAPES_WANTED_TITLE, tapesCountWords, tapesSetlistWords, tapesToggleWords } from "@/lib/data/wording/tapes-wanted";
+import { TAPES_KNOWN_HEADING, TAPES_NONE, TAPES_WANTED_DESCRIPTION, TAPES_WANTED_TITLE, tapesCountWords, tapesKnownCountWords, tapesSetlistWords, tapesToggleWords } from "@/lib/data/wording/tapes-wanted";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { TAPES_WANTED_GUIDE, tapesListHref, type TapesList } from "@/lib/shows/tapes-wanted";
@@ -85,13 +85,29 @@ function ListHeader({ list, counts }: { list: TapesList; counts: Record<TapesLis
   );
 }
 
-/** The list: the header, then one section per year, its heading the link to the year page with the year's count. */
+/** "Tapes we know exist" (HSA-646): the shows the curator marked, above the list, in the show order. No heading when it is empty. */
+function KnownSection({ rows }: { rows: readonly TapeWantedRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="tapes-known">
+      <h2 id="tapes-known" className="flex flex-wrap items-baseline gap-x-3 font-display text-section font-semibold text-ink">
+        {TAPES_KNOWN_HEADING}
+        <span className="font-sans text-small font-normal text-muted tabular-nums">{tapesKnownCountWords(rows.length)}</span>
+      </h2>
+      <ol className="flex flex-col rounded-card border border-line bg-paper">{rows.map(tapeRow)}</ol>
+    </section>
+  );
+}
+
+/** The list: "Tapes we know exist", the header, then one section per year, its heading the link to the year page with the year's count. */
 async function WantedList({ of }: { of: TapesList | Promise<TapesList> }) {
   await connection();
   const list = await of;
-  const { rows, counts } = await readTapesWanted(list);
+  const { rows: all, counts } = await readTapesWanted(list);
+  const rows = all.filter((row) => row.section === "list");
   return (
     <>
+      <KnownSection rows={all.filter((row) => row.section === "known")} />
       <ListHeader list={list} counts={counts} />
       {rows.length === 0 && <p className="text-body">{TAPES_NONE}</p>}
       {byYear(rows).map(([year, group]) => (
@@ -114,8 +130,8 @@ async function WantedList({ of }: { of: TapesList | Promise<TapesList> }) {
 }
 
 /**
- * "Tapes we're looking for": the title, the introduction, the count line with the toggle, and the
- * shows by year. Next.js gives the list as a promise of its query, read inside the Suspense.
+ * "Tapes we're looking for": the title, the introduction, "Tapes we know exist", the count line
+ * with the toggle, and the shows by year. Next.js gives the list as a promise of its query, read inside the Suspense.
  */
 export function TapesWantedArticle({ list }: { list: TapesList | Promise<TapesList> }) {
   return (

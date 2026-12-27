@@ -28,17 +28,21 @@ async function insert(table: string, columns: Record<string, string>, rows: Reco
   await query(`INSERT INTO ${table} (${target}) SELECT *${stamp ? ", now()" : ""} FROM unnest(${casts})`, arrays);
 }
 
+/** Every citation has a working note and an excerpt: both are private, whatever its source. */
+const CITATION_COLUMNS = { entityId: "int", sourceId: "int", aspect: '"CitationAspect"', note: "text", excerpt: "text" };
+const PRIVATE_CITATION_TEXT = { note: `${LEAK_MARK} citation note`, excerpt: `${LEAK_MARK} citation excerpt` };
+
 /**
  * The private kinds the plan's lists do not hold (HSA-319): a private source, a private guide page,
  * and a version whose wording is not public. A public guide page links each private record, with
  * the author's own words as the label: a public page shows those words and no link.
  */
-async function seedPrivateItems(plan: ArchivePlan, ids: { shows: number[]; works: number[]; segments: number[] }): Promise<void> {
+async function seedPrivateItems(plan: ArchivePlan, ids: { shows: number[]; works: number[]; sets: number[]; segments: number[] }): Promise<void> {
   // A private source, cited by every public show beside the public one.
   const [sourceId] = await entities("SOURCE", [false]);
   await insert("sources", { id: "int", key: "text", title: "text", slug: "text" }, [{ id: sourceId, key: `${LEAK_MARK}-private-source`, title: "Zzleak Private Source", slug: `${LEAK_MARK}-private-source` }]);
   const citing = plan.shows.flatMap((show, i) => (show.isPublic ? [ids.shows[i]] : []));
-  await insert("citations", { entityId: "int", sourceId: "int", aspect: '"CitationAspect"' }, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST" })));
+  await insert("citations", CITATION_COLUMNS, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST", ...PRIVATE_CITATION_TEXT })));
 
   // A private guide page, and a public one that links the private records.
   const venue = plan.places.findIndex((p) => !p.isPublic && p.kind === "hall");
@@ -72,6 +76,14 @@ async function seedPrivateItems(plan: ArchivePlan, ids: { shows: number[]; works
   ]);
   await query(`UPDATE segments SET "wordsVersionId" = $1 WHERE id = $2`, [versionId, ids.segments[segment]]);
   await insert("portion_entries", { id: "int", segmentId: "int", position: "int", passageId: "int" }, [{ id: portionId, segmentId: ids.segments[segment], position: 1, passageId }]);
+
+  // Words as heard with no flag, on the same show, which the leak test draws in each view: of the
+  // song above, and of stage talk marked for the show page.
+  await query(`UPDATE segments SET "wordsAsHeard" = $1 WHERE id = $2`, [`${LEAK_MARK} words sung`, ids.segments[segment]]);
+  const [talkId] = await entities("SEGMENT", [true]);
+  await insert("segments", { id: "int", setId: "int", sortKey: "text", delivery: '"Delivery"', wordsAsHeard: "text", summary: "text", onShowPage: "boolean" }, [
+    { id: talkId, setId: ids.sets[plan.segments[segment].set], sortKey: "zz", delivery: "SPOKEN", wordsAsHeard: `${LEAK_MARK} words spoken`, summary: "Invented talk to the audience.", onShowPage: true },
+  ]);
 }
 
 export interface RealisticArchive {
@@ -154,9 +166,9 @@ export async function seedRealisticArchive(): Promise<RealisticArchive> {
   const [sourceId] = await entities("SOURCE", [true]);
   await insert("sources", { id: "int", key: "text", title: "text", extractedText: "text" }, [{ id: sourceId, key: "invented-notebook", title: "Invented notebook", extractedText: `${LEAK_MARK} stored text of the notebook` }]);
   const citing = plan.shows.flatMap((show, i) => (show.isPublic ? [showIds[i]] : []));
-  await insert("citations", { entityId: "int", sourceId: "int", aspect: '"CitationAspect"' }, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST" })));
+  await insert("citations", CITATION_COLUMNS, citing.map((entityId) => ({ entityId, sourceId, aspect: "SHOW_SETLIST", ...PRIVATE_CITATION_TEXT })));
 
-  await seedPrivateItems(plan, { shows: showIds, works: workIds, segments: segmentIds });
+  await seedPrivateItems(plan, { shows: showIds, works: workIds, sets: setIds, segments: segmentIds });
 
   // The planner needs statistics on the new rows, or a view can pick a slow plan (the CI speed check).
   await query("ANALYZE");
