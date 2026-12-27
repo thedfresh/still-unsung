@@ -10,8 +10,8 @@ import { SourcesView } from "@/components/ui/show/sources-view";
 import { VerboseView } from "@/components/ui/show/verbose-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getAdjacentPublicShows, getMorePublicShows, getPublicShowEvidence } from "@/lib/data/public/show";
-import { getPublicSegmentDetails, getPublicSegmentQuotes, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { getPublicShowReleases } from "@/lib/data/public/show-releases";
+import { getCompleteSetlist } from "@/lib/data/public/show-complete";
+import { getPublicSegmentDetails, getPublicShowGaps } from "@/lib/data/public/show-details";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import { sameEvent } from "@/lib/data/shows/same-event";
@@ -19,11 +19,10 @@ import { showTitle } from "@/lib/data/labels";
 import { headingDate, publicDate, showSummary } from "@/lib/data/wording";
 import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
 import { breadcrumbJsonLd, setlistJsonLd, showJsonLd } from "@/lib/json-ld";
+import { markdownPath } from "@/lib/markdown/copy-ends";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { buildDetailsRows } from "@/lib/shows/details";
-import { buildShowSetlist } from "@/lib/shows/setlist";
 import { buildShowStats } from "@/lib/shows/show-stats";
-import { talkFlagApplies } from "@/lib/shows/stage-talk";
 import { DEFAULT_SHOW_VIEW, showCrumbs, showViewHref, type ShowView } from "@/lib/shows/show-views";
 import { buildShowSources, withSourceMarks } from "@/lib/shows/sources";
 import { sourcesBoxNames } from "@/lib/shows/sources-box";
@@ -44,6 +43,7 @@ export async function showPageMetadata(show: PublicShow | null): Promise<Metadat
     title: `${showTitle(show)}, ${publicDate(show.date).text} – shows – ${SITE_NAME}`,
     description: showSummary(show),
     path: showViewHref(show.slug, DEFAULT_SHOW_VIEW),
+    markdown: markdownPath(showViewHref(show.slug, DEFAULT_SHOW_VIEW)),
   });
 }
 
@@ -75,7 +75,7 @@ function ShowJsonLd({ show, url, origin }: { show: PublicShow; url: string; orig
  */
 export async function ShowArticle({ show, view }: { show: PublicShow; view: ShowView }) {
   const complete = view === "complete";
-  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, kinds, talkWords, quotes, releases] = await Promise.all([
+  const [{ prev, next }, more, event, requestHeaders, details, gaps, evidence, kinds, completeSetlist] = await Promise.all([
     getAdjacentPublicShows(show.id),
     // Only the Complete view has More shows' date, place and band links (HSA-568).
     complete ? getMorePublicShows(show.id) : null,
@@ -91,15 +91,9 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
     view === "sources" ? getPublicShowSources(show) : null,
     // Only the Verbose and Sources views read the kinds of evidence of the show's parts, "Written about" and "Mentioned in" (HSA-634).
     complete ? null : getPublicShowEvidence(show),
-    // Only the Complete view has a Stage talk section; it shows the public words of each talk.
-    complete ? getPublicTalkWords(show.sets) : undefined,
-    // Only the Complete view's footnotes name the works a song quotes (HSA-579).
-    complete ? getPublicSegmentQuotes(show.sets) : undefined,
-    // Only the Complete view names the releases that hold songs of the show (item 213).
-    complete ? getPublicShowReleases(show.sets) : undefined,
+    // Only the Complete view has the setlist with its Stage talk (only flagged talk, except on an interview: item 216), its quotes (HSA-579) and its releases (item 213).
+    complete ? getCompleteSetlist(show) : null,
   ]);
-  // The Complete view shows only flagged talk, except on an interview (item 216).
-  const setlist = buildShowSetlist(show.sets, talkWords, quotes, { releases: releases?.bySegment, talkFlag: talkFlagApplies(show.showType) });
   const sources = evidence && kinds ? buildShowSources(show, evidence, kinds.citations) : null;
   const rows = details ? buildDetailsRows(show.sets, details, gaps) : null;
   const origin = siteOriginFromHeaders(requestHeaders);
@@ -120,9 +114,9 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
             <SourcesView show={show} sets={withSourceMarks(rows, sources.segments)} sources={sources} evidence={kinds} />
           ) : rows && kinds ? (
             <VerboseView show={show} sets={rows} evidence={kinds} />
-          ) : (
-            <CompleteView show={show} setlist={setlist} stats={buildShowStats(setlist.sets, gaps)} more={more} releases={releases?.list ?? []} />
-          )}
+          ) : completeSetlist ? (
+            <CompleteView show={show} setlist={completeSetlist.setlist} stats={buildShowStats(completeSetlist.setlist.sets, gaps)} more={more} releases={completeSetlist.releases.list} />
+          ) : null}
           {/* The Complete view's header pills are its only previous and next links (direction C, HSA-570). */}
           {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
         </div>
