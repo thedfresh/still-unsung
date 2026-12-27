@@ -131,6 +131,8 @@ function plainAddresses(): string[] {
     // The results page repeats the text typed, so it searches for the word every private name holds, not the mark.
     "/search?q=Private", "/search?q=Private+Venue", `/guides/${GUIDE_SLUG}`, "/about", "/credits", "/contact",
     "/shows-that-werent", "/tapes-wanted", "/tapes-wanted?list=dated",
+    // The markdown copies of the largest show and song, and the index that names them.
+    `/shows/${show}.md`, `/songs/${work}.md`, "/llms.txt",
   ];
 }
 

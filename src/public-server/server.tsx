@@ -3,6 +3,7 @@ import type { NavItem } from "@/components/ui/site-nav-parts";
 import { SECURITY_HEADERS } from "@/lib/security-headers";
 import { sendAsset, type AssetTable } from "@/public-server/assets";
 import { forwardToNext } from "@/public-server/forward";
+import { answerMarkdown } from "@/public-server/markdown-routes";
 import type { PageRoute, StoredHtml } from "@/public-server/pages";
 import { PlainDocument } from "@/public-server/plain-document";
 import { errorPageHtml, renderPage, sendHtml, sendPageHtml } from "@/public-server/render";
@@ -153,6 +154,8 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
       return true;
     }
     if (await sendAsset(options.assets, path, req, res, OWN_HEADERS)) return true;
+    // `/llms.txt` and the markdown copies of a show or a song (HSA-654).
+    if (await answerMarkdown(path, req, res, OWN_HEADERS)) return true;
     // The routes in order: when one does not serve the address, the next that matches may (HSA-603:
     // `/shows/<slug>` is a show, else a period).
     for (const route of options.pages) {

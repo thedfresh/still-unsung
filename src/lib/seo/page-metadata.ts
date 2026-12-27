@@ -18,6 +18,8 @@ export interface PageFacts {
   path: string;
   /** False for a page that search engines must not index (a filtered list, a month list). It still follows the links. */
   index?: boolean;
+  /** The path of the page's markdown copy (`markdownPath`): the page names it with `rel="alternate" type="text/markdown"`. */
+  markdown?: string;
 }
 
 /**
@@ -30,7 +32,7 @@ export function metadataFor(origin: string, page: PageFacts): Metadata {
   return {
     title: page.title,
     description: page.description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, ...(page.markdown ? { types: { "text/markdown": `${origin}${page.markdown}` } } : {}) },
     openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url, title: page.title, description: page.description },
     twitter: { card: "summary", title: page.title, description: page.description },
     ...(page.index === false ? { robots: { index: false, follow: true } } : {}),

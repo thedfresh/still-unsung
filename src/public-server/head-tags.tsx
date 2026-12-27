@@ -44,6 +44,8 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
   const og = metadata.openGraph;
   const twitter = metadata.twitter;
   const canonical = addressText(metadata.alternates?.canonical);
+  const copy = metadata.alternates?.types?.["text/markdown"];
+  const markdown = typeof copy === "string" || copy instanceof URL ? addressText(copy) : null;
   return (
     <>
       <meta charSet="utf-8" />
@@ -54,6 +56,7 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
         ["robots", robotsText(metadata.robots)],
       ])}
       {canonical && <link rel="canonical" href={canonical} />}
+      {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
       {og &&
         metaLines("property", [
           ["og:title", titleText(og.title)],
