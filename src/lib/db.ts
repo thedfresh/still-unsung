@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { SAVE_TRANSACTION_TIMEOUT_MS } from "@/lib/data/changes/limits";
 
 /**
  * The safety ceiling of the web app's database client (HSA-461). It stops one runaway query, for
@@ -18,8 +19,9 @@ export interface DatabaseLimits {
   statementTimeoutMs: number;
   /**
    * `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`: the database ends a session that sits in an open
-   * transaction with no statement this long. A save runs its own code between statements, so the
-   * value is far above that work.
+   * transaction with no statement this long. A save runs its own code between statements, and in a
+   * very large delete that work alone passes a minute. So the default is the whole save's limit:
+   * this one never ends a save that its own limit still allows.
    */
   idleInTransactionTimeoutMs: number;
   /** `DB_CONNECTION_WAIT_MS`: how long a request waits for a free connection (the pool holds 10). */
@@ -28,7 +30,7 @@ export interface DatabaseLimits {
 
 export const DEFAULT_DATABASE_LIMITS: DatabaseLimits = {
   statementTimeoutMs: 10_000,
-  idleInTransactionTimeoutMs: 60_000,
+  idleInTransactionTimeoutMs: SAVE_TRANSACTION_TIMEOUT_MS,
   connectionWaitMs: 10_000,
 };
 

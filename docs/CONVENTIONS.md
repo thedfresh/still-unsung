@@ -322,7 +322,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   first checks the stored data and stops with a plain message. (test: `tests/db/constraints.test.ts`)
 - The web app's database client (`getPrisma`, used by both servers) has a safety ceiling, not a
   speed budget: `DB_STATEMENT_TIMEOUT_MS` (default 10000), `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`
-  (60000) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
+  (120000, never below a save's own limit) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
   migrations, backups and scripts stay unlimited. A save, preview, undo or merge sets no longer
   statement limit, as each statement is small. (test: `tests/db/database-limits.test.ts`)
 - After a schema change, run `npm run db:content-model`. (test: `scripts/content-model/content-model.test.ts`)
