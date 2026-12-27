@@ -2,13 +2,13 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { UpdateKind } from "@/generated/prisma/enums";
 import { modelInfo } from "@/lib/content-access";
 import { MADE_AFTER_IMPORT } from "@/lib/data/changes/added";
-import { derivedOf } from "@/lib/data/changes/derived";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { setLabelOf } from "@/lib/data/labels";
 import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
-import { NOTE_FLAG, isPublicNote, storedNoteIsPublic, visibleEntityWhere, visibleWhere, type VisibleKind } from "@/lib/data/visibility";
-import { dateVenueLine, recordingsLine, setlistCorrectionLine, UNKNOWN_SONG, type DateParts, type SongChange } from "@/lib/data/wording";
+import { ENTITY_FLAG, NOTE_FLAG, isPublicNote, isShown, storedMarkOf, storedNoteIsPublic, visibleEntityWhere, visibleWhere, type VisibleKind } from "@/lib/data/visibility";
+import { dateVenueLine, isTownKind, recordingsLine, setlistCorrectionLine, UNKNOWN_SONG, type DateParts, type SongChange } from "@/lib/data/wording";
 import { asRow, eventsOf, num, rollBack, typeOf, type EventContext, type Ref, type SetlistState, type StoredItem, type UpdateEvent } from "./events";
+import { ENTITY_TABLES, deleteItemsOf, repointShows, showsOfLostRecords, unique } from "./history";
 
 /**
  * The rows of the updates page (HSA-652; data-model items 217, 218 and 220). Every applied save
@@ -32,7 +32,6 @@ export interface UpdateRow {
 const SHOWS = modelInfo("Show").table;
 const rowsOfType = (items: readonly StoredItem[], type: string) => items.filter((item) => typeOf(item) === type);
 const both = (item: StoredItem) => [asRow(item.before), asRow(item.after)];
-const unique = (values: Iterable<number | null>): number[] => [...new Set([...values].filter((value): value is number => value !== null))];
 
 /** The changesets that get rows: applied, not an undo, and made after the import. */
 export const LISTED_CHANGESET: Prisma.ChangesetWhereInput = { status: "APPLIED", undoesId: null, ...MADE_AFTER_IMPORT };
@@ -109,6 +108,8 @@ export async function loadContext(db: Tx, items: readonly StoredItem[], before: 
   // A note the change deleted has only its stored row.
   for (const item of noteRows) if (!noteMark.has(item.recordId)) noteMark.set(item.recordId, storedNoteIsPublic(asRow(item.before)));
   const workOf = new Map(versions.map((version) => [version.id, version.workId]));
+  // A record a later change merged away or deleted: its show as its delete item names it, so its rows follow that show.
+  const lost = await showsOfLostRecords(db, entityIds.filter((id) => !showOf.has(id)));
   return {
     before,
     after,
@@ -117,7 +118,7 @@ export async function loadContext(db: Tx, items: readonly StoredItem[], before: 
       if (found !== undefined) return found;
       // A set or segment the change deleted: its show as it was before the change.
       const set = before.sets.get(id) ?? before.sets.get(before.segments.get(id)?.setId ?? -1);
-      return set ?? null;
+      return set ?? lost.get(id) ?? null;
     },
     notePublic: (id) => noteMark.get(id) === true,
     attachmentsOf: (id) => attachments.filter((a) => a.noteId === id).map((a) => a.entityId),
@@ -149,24 +150,60 @@ async function readVisibility(db: Tx, events: readonly UpdateEvent[]): Promise<(
     for (const row of all) existing.add(`${kind}:${row.id}`);
     for (const row of open) visible.add(`${kind}:${row.id}`);
   }
-  // A record that no longer exists is judged by its stored mark (`UpdateEvent.stored`); a later page check covers the rest.
-  return (ref) => !existing.has(`${ref.kind}:${ref.id}`) || visible.has(`${ref.kind}:${ref.id}`);
+  // A record that no longer exists is judged by the mark in its stored delete item. With no such item, the fact stays out.
+  const tablesOf = (kind: Ref["kind"]): readonly string[] => (kind === "entity" ? ENTITY_TABLES : [modelInfo(KIND_TYPES[kind]).table]);
+  const missing = [...byKind].flatMap(([kind, idSet]) => [...idSet].filter((id) => !existing.has(`${kind}:${id}`)).map((id) => ({ kind, id })));
+  const deleted = await deleteItemsOf(db, unique(missing.map((ref) => ref.id)), [...new Set(missing.flatMap((ref) => tablesOf(ref.kind)))]);
+  for (const ref of missing) {
+    const item = deleted.find((row) => row.recordId === ref.id && tablesOf(ref.kind).includes(row.tableName));
+    if (item && storedMarkOf(asRow(item.before))) visible.add(`${ref.kind}:${ref.id}`);
+  }
+  return (ref) => visible.has(`${ref.kind}:${ref.id}`);
 }
 
-/** The names a line needs: song titles, set labels, venues and recording types, from public records. */
+/**
+ * The public town above a place ("Berkeley" for the Keystone there), read through the save's own
+ * transaction: the save never reads the shared place tree (rule 19). Null for none.
+ */
+async function townOf(db: Tx, placeId: number): Promise<string | null> {
+  let at = (await db.place.findUnique({ where: { id: placeId }, select: { parentId: true } }))?.parentId ?? null;
+  for (let depth = 0; at !== null && depth < 10; depth += 1) {
+    const place = await db.place.findUnique({ where: { id: at }, select: { parentId: true, placeKind: { select: { name: true } }, ...ENTITY_FLAG, ...PUBLIC_MAIN_PLACE_NAME } });
+    if (!place) return null;
+    const name = isShown(place) ? mainNameOf(place) : null;
+    if (name !== null && isTownKind(place.placeKind?.name ?? null)) return name;
+    at = place.parentId;
+  }
+  return null;
+}
+
+/** The names a line needs: song titles, set labels, venues and their towns, recording types, from public records. */
 async function readNames(db: Tx, events: readonly UpdateEvent[]) {
   const works = unique(events.flatMap((event) => (event.song ? [event.song.workId, event.song.oldWorkId] : [])));
   const sets = unique(events.map((event) => event.song?.setId ?? null));
+  const setTypes = unique(events.flatMap((event) => (event.relabel ? [event.relabel.from, event.relabel.to] : [])));
   const places = unique(events.flatMap((event) => (event.dateVenue ? [num(event.dateVenue.before, "placeId"), num(event.dateVenue.after, "placeId")] : [])));
   const types = unique(events.map((event) => event.recordingTypeId ?? null));
   const workRows = works.length > 0 ? await db.work.findMany({ where: { id: { in: works } }, select: { id: true, title: true } }) : [];
   const setRows = sets.length > 0 ? await db.set.findMany({ where: { id: { in: sets } }, select: { id: true, setType: { select: { name: true, displayName: true } } } }) : [];
+  const setTypeRows = setTypes.length > 0 ? await db.setType.findMany({ where: { id: { in: setTypes } }, select: { id: true, name: true, displayName: true } }) : [];
   const placeRows = places.length > 0 ? await db.place.findMany({ where: { id: { in: places } }, select: { id: true, ...PUBLIC_MAIN_PLACE_NAME } }) : [];
   const typeRows = types.length > 0 ? await db.recordingType.findMany({ where: { id: { in: types } }, select: { id: true, name: true } }) : [];
+  const place = new Map(placeRows.map((row) => [row.id, mainNameOf(row)]));
+  // Two venues of one name are told apart by their towns ("Keystone, Berkeley"): read a town only then.
+  const town = new Map<number, string | null>();
+  for (const event of events) {
+    const from = num(event.dateVenue?.before ?? null, "placeId");
+    const to = num(event.dateVenue?.after ?? null, "placeId");
+    if (from === null || to === null || from === to || place.get(from) == null || place.get(from) !== place.get(to)) continue;
+    for (const id of [from, to]) if (!town.has(id)) town.set(id, await townOf(db, id));
+  }
   return {
     work: new Map(workRows.map((row) => [row.id, row.title])),
     set: new Map(setRows.map((row) => [row.id, setLabelOf(row.setType)])),
-    place: new Map(placeRows.map((row) => [row.id, mainNameOf(row)])),
+    setType: new Map(setTypeRows.map((row) => [row.id, setLabelOf(row)])),
+    place,
+    town,
     type: new Map(typeRows.map((row) => [row.id, row.name])),
   };
 }
@@ -175,6 +212,12 @@ type Names = Awaited<ReturnType<typeof readNames>>;
 
 /** One song change in words; null when a name it needs is not known any more. */
 function songWords(event: UpdateEvent, names: Names): SongChange | null {
+  if (event.relabel) {
+    const label = (id: number | null) => (id === null ? "" : (names.setType.get(id) ?? null));
+    const oldSet = label(event.relabel.from);
+    const set = label(event.relabel.to);
+    return oldSet === null || set === null ? null : { action: "relabeled", oldSet, set };
+  }
   const song = event.song!;
   const title = (id: number | null) => (id === null ? UNKNOWN_SONG : (names.work.get(id) ?? null));
   const now = title(song.workId);
@@ -192,7 +235,7 @@ function lineOf(kind: UpdateKind, events: readonly UpdateEvent[], names: Names):
   if (kind === "SETLIST_CORRECTION") {
     const seen = new Set<string>();
     const songs = events.filter((event) => {
-      const key = `${event.song!.segmentId}:${event.song!.action}`;
+      const key = event.relabel ? `set ${event.relabel.setId}` : `${event.song!.segmentId}:${event.song!.action}`;
       return !seen.has(key) && seen.add(key);
     });
     return setlistCorrectionLine(songs.map((event) => songWords(event, names)));
@@ -202,7 +245,7 @@ function lineOf(kind: UpdateKind, events: readonly UpdateEvent[], names: Names):
     const last = events[events.length - 1].dateVenue!;
     const parts = (row: Record<string, unknown>) => {
       const place = num(row, "placeId");
-      return { date: row as unknown as DateParts, place: place === null ? null : (names.place.get(place) ?? null), status: String(row.status) };
+      return { date: row as unknown as DateParts, place: place === null ? null : (names.place.get(place) ?? null), town: place === null ? null : (names.town.get(place) ?? null), status: String(row.status) };
     };
     return dateVenueLine(parts(first.before), parts(last.after), events.some((event) => event.dateVenue!.placeChanged));
   }
@@ -248,47 +291,6 @@ async function storeRowsOf(tx: Tx, changesetId: number): Promise<void> {
   const events = eventsOf(changeset.items, await loadContext(tx, changeset.items, before, after));
   const rows = await rowsOf(tx, { id: changeset.id, appliedAt: changeset.appliedAt }, events);
   if (rows.length > 0) await tx.recentUpdate.createMany({ data: rows });
-}
-
-/**
- * The show to link for a show the archive may have lost: the show itself, the show a merge moved
- * it into, the show the same change moved its parts to, or null when it was deleted.
- */
-async function liveShowOf(db: Tx, showId: number, depth = 0): Promise<number | null> {
-  if (await db.show.findUnique({ where: { id: showId }, select: { id: true } })) return showId;
-  if (depth > 10) return null;
-  const deleted = await db.changesetItem.findFirst({
-    where: { tableName: SHOWS, recordId: showId, action: "DELETE", changeset: { status: "APPLIED" } },
-    orderBy: [{ changeset: { appliedAt: "desc" } }, { changesetId: "desc" }],
-    select: { changesetId: true, detail: true },
-  });
-  if (!deleted) return null;
-  const merged = derivedOf(deleted.detail)?.mergedInto;
-  if (merged !== undefined) return liveShowOf(db, merged, depth + 1);
-  const parts = ["Set", "Recording", "BillEntry", "LineupEntry"].map((type) => modelInfo(type).table);
-  const moved = await db.changesetItem.findMany({ where: { changesetId: deleted.changesetId, action: "UPDATE", tableName: { in: parts } }, select: { before: true, after: true } });
-  for (const item of moved) {
-    const to = num(asRow(item.after), "showId");
-    if (num(asRow(item.before), "showId") === showId && to !== null && to !== showId) return liveShowOf(db, to, depth + 1);
-  }
-  return null;
-}
-
-/**
- * Point the rows of the `touched` shows at a show that exists: after a merge, the show that is
- * left; after a delete, none. A row is checked again when its first show or its show now is
- * touched, so the undo of a merge, which moves the parts back, points the rows back too.
- */
-export async function repointShows(db: Tx, touched: readonly number[]): Promise<void> {
-  if (touched.length === 0) return;
-  const rows = await db.recentUpdate.findMany({
-    where: { firstShowId: { not: null }, OR: [{ firstShowId: { in: [...touched] } }, { showId: { in: [...touched] } }] },
-    select: { firstShowId: true },
-    distinct: ["firstShowId"],
-  });
-  for (const { firstShowId } of rows) {
-    await db.recentUpdate.updateMany({ where: { firstShowId }, data: { showId: await liveShowOf(db, firstShowId as number) } });
-  }
 }
 
 /**

@@ -1,7 +1,8 @@
 import type { UpdateKind } from "@/generated/prisma/enums";
 import type { Row } from "@/lib/changes/labels";
 import { isTalkSegment } from "@/lib/counting/talk";
-import { typeOfTable } from "@/lib/content-access";
+import { SYSTEM_FIELDS, typeOfTable } from "@/lib/content-access";
+import { isNeverPublicField } from "@/lib/visibility/private-fields";
 import { same } from "@/lib/same-value";
 import { storedMarkOf, type VisibleKind } from "@/lib/data/visibility";
 import { canceledWords, dateMoved, type DateParts } from "@/lib/data/wording";
@@ -68,6 +69,8 @@ export interface UpdateEvent {
   song?: SongEvent;
   dateVenue?: { before: Row; after: Row; placeChanged: boolean };
   recordingTypeId?: number | null;
+  /** A set with a new label: its set types before and after. */
+  relabel?: { setId: number; from: number | null; to: number | null };
 }
 
 /** What `eventsOf` needs from the database, besides the setlist state. */
@@ -144,6 +147,19 @@ const CORRECTED_FIELDS = ["extent", "playedCertainty", "workCertainty", "deliver
 /** The fields of a show that make its start time. */
 const TIME_FIELDS = ["timeLabel", "scheduledTime", "scheduledTimeCertainty"];
 
+/**
+ * True when an update changed no field that a public reader can show: only private fields (a
+ * citation's excerpt or note, words as heard), or nothing but its `rev`. Such a change stores no row.
+ */
+function changesNoPublicField(item: StoredItem): boolean {
+  const before = asRow(item.before);
+  const after = asRow(item.after);
+  if (!before || !after) return false;
+  const type = typeOf(item);
+  const fields = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...fields].every((field) => SYSTEM_FIELDS.has(field) || same(before[field], after[field]) || isNeverPublicField(type, field));
+}
+
 /** The song changes of one segment item, each with its show. */
 function songChanges(item: StoredItem, ctx: EventContext): Array<{ show: number; song: SongEvent; row: Row }> {
   const before = asRow(item.before);
@@ -155,9 +171,12 @@ function songChanges(item: StoredItem, ctx: EventContext): Array<{ show: number;
   const afterShow = after ? (ctx.after.sets.get(after.setId as number) ?? null) : null;
   const song = (row: Row, action: SongEvent["action"], oldWorkId: number | null = null): SongEvent => ({ segmentId: item.recordId, action, workId: num(row, "workId"), oldWorkId, setId: num(row, "setId") });
   const out: Array<{ show: number; song: SongEvent; row: Row }> = [];
-  if (after && afterShow !== null && (before === null || beforeShow !== afterShow) && !talk(after)) out.push({ show: afterShow, song: song(after, "added"), row: after });
-  if (before && beforeShow !== null && (after === null || beforeShow !== afterShow) && !talk(before)) out.push({ show: beforeShow, song: song(before, "removed"), row: before });
-  if (!before || !after || beforeShow !== afterShow || afterShow === null) return out;
+  // Talk that becomes a song is an added song; a song that becomes talk is a removed one.
+  const wasSong = before !== null && beforeShow !== null && !talk(before);
+  const isSong = after !== null && afterShow !== null && !talk(after);
+  if (after && afterShow !== null && isSong && (!wasSong || beforeShow !== afterShow)) out.push({ show: afterShow, song: song(after, "added"), row: after });
+  if (before && beforeShow !== null && wasSong && (!isSong || beforeShow !== afterShow)) out.push({ show: beforeShow, song: song(before, "removed"), row: before });
+  if (!before || !after || !wasSong || !isSong || beforeShow !== afterShow || afterShow === null) return out;
   let action: SongEvent["action"] | null = null;
   if (num(before, "workId") !== num(after, "workId")) action = "replaced";
   else if (before.setId !== after.setId) action = "moved";
@@ -185,15 +204,24 @@ function setMoves(item: StoredItem, ctx: EventContext): Array<{ show: number; so
 }
 
 /**
+ * The segue changes that only follow a song added or removed in the same set: a save that adds a
+ * song beside a segue moves the segue. They are not a second change.
+ */
+function withoutFollowingSegues(events: UpdateEvent[]): UpdateEvent[] {
+  const setsWithNewSongs = new Set(events.filter((event) => event.song?.action === "added" || event.song?.action === "removed").map((event) => event.song?.setId));
+  return events.filter((event) => event.song?.action !== "segue" || !setsWithNewSongs.has(event.song.setId));
+}
+
+/**
  * The public facts of one change. `items` are the change's stored items. A fact on a show that the
  * same change deleted is left out: its show is gone, and the show that takes its parts has facts
- * of its own.
+ * of its own. An update that changed only private fields has no fact.
  */
 export function eventsOf(items: readonly StoredItem[], ctx: EventContext): UpdateEvent[] {
   const events: UpdateEvent[] = [];
   const beforeCounts = segmentCounts(ctx.before);
   const deletedShows = new Set(items.filter((item) => typeOf(item) === "Show" && item.after === null).map((item) => item.recordId));
-  const showFact = (kind: UpdateKind, show: number | null, row: Row | null, more: Pick<Partial<UpdateEvent>, "refs" | "named" | "song" | "dateVenue" | "recordingTypeId"> = {}) => {
+  const showFact = (kind: UpdateKind, show: number | null, row: Row | null, more: Pick<Partial<UpdateEvent>, "refs" | "named" | "song" | "dateVenue" | "recordingTypeId" | "relabel"> = {}) => {
     if (show === null || deletedShows.has(show)) return;
     const { refs = [], named = [], ...rest } = more;
     events.push({ kind, showId: show, target: null, refs: [{ kind: "show", id: show }, ...refs], stored: markOf(row), named, ...rest });
@@ -206,6 +234,7 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
   };
 
   for (const item of items) {
+    if (changesNoPublicField(item)) continue;
     const before = asRow(item.before);
     const after = asRow(item.after);
     const row = after ?? before;
@@ -225,9 +254,16 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
       case "Segment":
         for (const change of songChanges(item, ctx)) songFact(change.show, change.song, change.row);
         break;
-      case "Set":
+      case "Set": {
         for (const change of setMoves(item, ctx)) songFact(change.show, change.song, change.row);
+        // A set with a new label on the same show: "Set 2 is now the Encore". A show with no songs has no setlist to correct.
+        const show = num(after, "showId");
+        const relabeled = before !== null && after !== null && show !== null && show === num(before, "showId") && num(before, "setTypeId") !== num(after, "setTypeId");
+        if (relabeled && (beforeCounts.get(show) ?? 0) > 0) {
+          showFact("SETLIST_CORRECTION", show, after, { refs: [{ kind: "entity", id: item.recordId }], relabel: { setId: item.recordId, from: num(before, "setTypeId"), to: num(after, "setTypeId") } });
+        }
         break;
+      }
       case "Recording":
         if (before === null && after) {
           showFact("RECORDING_ADDED", num(after, "showId"), after, { refs: [{ kind: "recording", id: item.recordId }], named: [item.recordId], recordingTypeId: num(after, "recordingTypeId") });
@@ -276,10 +312,10 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
         const refs: Ref[] = [{ kind: "entity", id: entity }, ...ids(source).map((id): Ref => ({ kind: "source", id })), ...ids(recording).map((id): Ref => ({ kind: "recording", id }))];
         const show = ctx.showOfEntity(entity);
         if (show !== null && deletedShows.has(show)) break;
-        events.push({ kind: "SOURCES", showId: show, target: show === null ? entity : null, refs: show === null ? refs : [{ kind: "show", id: show }, ...refs], stored: true, named: ids(source, recording, entity) });
+        events.push({ kind: "SOURCES", showId: show, target: show === null ? entity : null, refs: show === null ? refs : [{ kind: "show", id: show }, ...refs], stored: markOf(row), named: ids(source, recording, entity) });
         break;
       }
     }
   }
-  return events;
+  return withoutFollowingSegues(events);
 }

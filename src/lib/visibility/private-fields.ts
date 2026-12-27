@@ -30,6 +30,18 @@ export function isPrivateField(type: string, field: string): boolean {
 }
 
 /**
+ * Fields that are never public but carry no `PRIVATE` mark in the schema. The public-read check
+ * reads field names, so a mark on a common name (`note`) would catch the public fields of that
+ * name on other types. A citation's note is always private (decision of 2026-12-21).
+ */
+const UNMARKED_PRIVATE_FIELDS: Readonly<Record<string, readonly string[]>> = { Citation: ["note"] };
+
+/** True for a field no public reader ever shows: a `PRIVATE` field, or one of `UNMARKED_PRIVATE_FIELDS`. */
+export function isNeverPublicField(type: string, field: string): boolean {
+  return isPrivateField(type, field) || (UNMARKED_PRIVATE_FIELDS[type]?.includes(field) ?? false);
+}
+
+/**
  * Private text that a public read may select only behind a flag, in its `where` (item 88): the
  * field, and the flag that allows it. `src/lib/data/public/show-details-queries.ts` is the one
  * reader; a test checks that no other public read selects a private field.

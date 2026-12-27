@@ -4,7 +4,7 @@ import { addUser } from "@/lib/data/users";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { previewChanges } from "@/lib/data/changes/preview";
 import { previewUndo, undoAsAdmin } from "@/lib/data/changes/undo";
-import { applyChanges } from "@/lib/data/changes/apply";
+import { applyChanges, applyPreviewById } from "@/lib/data/changes/apply";
 import type { Tx } from "@/lib/data/changes/rows";
 import { fillRecentUpdates } from "@/lib/data/updates/fill";
 import { getPrisma } from "@/lib/db";
@@ -145,8 +145,8 @@ describe("the listed types", () => {
     const replaced = await save([{ op: "update", type: "Segment", id: ids.song, rev: await rev("segment", ids.song), fields: { workId: ids.tuneB } }]);
     expect((await rowsOf(replaced))[0]).toMatchObject({ kind: "SETLIST_CORRECTION", line: "Changed “Invented Tune A” to “Invented Tune B”" });
     expect((await rowsOf(replaced))[0].namedIds.sort()).toEqual([ids.tuneA, ids.tuneB].sort());
-    const many = await save([addSong(ids.set, ids.tuneA, ids.song), addSong(ids.set, ids.tuneA, ids.song), addSong(ids.set, ids.tuneB, ids.song)]);
-    expect((await rowsOf(many))[0]).toMatchObject({ kind: "SETLIST_CORRECTION", line: "3 songs changed" });
+    const many = await save([addSong(ids.set, ids.tuneA, ids.song), addSong(ids.set, ids.tuneA, ids.song), addSong(ids.set, ids.tuneB, ids.song), addSong(ids.set, ids.tuneB, ids.song)]);
+    expect((await rowsOf(many))[0]).toMatchObject({ kind: "SETLIST_CORRECTION", line: "4 songs changed" });
     const removed = await save([{ op: "delete", type: "Segment", id: ids.song, rev: await rev("segment", ids.song) }]);
     expect((await rowsOf(removed))[0]).toMatchObject({ kind: "SETLIST_CORRECTION", line: "Removed “Invented Tune B”" });
   });
@@ -163,7 +163,54 @@ describe("the listed types", () => {
   it("a recording added names the recording", async () => {
     const change = await save([{ op: "create", type: "Recording", ref: "r", fields: { showId: ids.show, recordingTypeId: ids.aud } }]);
     const recording = await db.recording.findFirstOrThrow();
-    expect(await rowsOf(change)).toEqual([{ kind: "RECORDING_ADDED", firstShowId: ids.show, showId: ids.show, line: "AUD recording", namedIds: [recording.id] }]);
+    expect(await rowsOf(change)).toEqual([{ kind: "RECORDING_ADDED", firstShowId: ids.show, showId: ids.show, line: "Audience recording", namedIds: [recording.id] }]);
+  });
+
+  it("a small correction names its songs, and a segue moved by an added song is not a second change", async () => {
+    // Adding a song after a segue: the save moves the segue to the new song.
+    const beside = await save([
+      { op: "update", type: "Segment", id: ids.song, rev: await rev("segment", ids.song), fields: { joinsNext: "RUNS_INTO" } },
+      addSong(ids.set, ids.tuneB, ids.song),
+    ]);
+    expect((await rowsOf(beside))[0].line).toBe("Added “Invented Tune B”");
+    const two = await save([addSong(ids.encore, ids.tuneA), { op: "update", type: "Segment", id: ids.song, rev: await rev("segment", ids.song), fields: { workId: ids.tuneB } }]);
+    expect((await rowsOf(two))[0].line).toBe("Added “Invented Tune A” to Encore; Changed “Invented Tune A” to “Invented Tune B”");
+  });
+
+  it("talk that becomes a song is an added song", async () => {
+    const talk = await save([{ op: "create", type: "Segment", after: ids.song, fields: { setId: ids.set, delivery: "SPOKEN" } }]);
+    const talkId = (await db.changesetItem.findFirstOrThrow({ where: { changesetId: talk, tableName: "segments" } })).recordId;
+    const sung = await save([{ op: "update", type: "Segment", id: talkId, rev: await rev("segment", talkId), fields: { delivery: "SUNG", workId: ids.tuneB } }]);
+    expect((await rowsOf(sung))[0]).toMatchObject({ kind: "SETLIST_CORRECTION", line: "Added “Invented Tune B”" });
+  });
+
+  it("a set with a new label is a setlist correction", async () => {
+    const secondId = (await db.setType.findFirstOrThrow({ where: { name: "Second set" } })).id;
+    const set = await db.set.findUniqueOrThrow({ where: { id: ids.encore } });
+    const change = await save([{ op: "update", type: "Set", id: ids.encore, rev: set.rev, fields: { setTypeId: secondId } }]);
+    expect(await rowsOf(change)).toEqual([{ kind: "SETLIST_CORRECTION", firstShowId: ids.show, showId: ids.show, line: "Encore is now the Second set", namedIds: [] }]);
+  });
+
+  it("a change of the date's certainty alone stores no date row", async () => {
+    const change = await save([{ op: "update", type: "Show", id: ids.show, rev: await rev("show", ids.show), fields: { dateCertainty: "POSSIBLE" } }]);
+    expect(await rowsOf(change)).toEqual([]);
+  });
+
+  it("two venues of one name are told apart by their towns", async () => {
+    const cityKindId = (await db.placeKind.findFirstOrThrow({ where: { name: "city" } })).id;
+    const hallKindId = (await db.placeKind.findFirstOrThrow({ where: { name: "hall" } })).id;
+    const place = async (name: string, placeKindId: number, parentId: number | null = null) => {
+      const id = await entity("PLACE");
+      await db.place.create({ data: { id, placeKindId, parentId } });
+      const nameId = await entity("PLACE_NAME");
+      await db.placeName.create({ data: { id: nameId, placeId: id, name, position: 1 } });
+      return { id, nameId };
+    };
+    const first = await place("Invented Club", hallKindId, (await place("Inventedtown", cityKindId)).id);
+    const second = await place("Invented Club", hallKindId, (await place("Othertown", cityKindId)).id);
+    await save([{ op: "update", type: "Show", id: ids.show, rev: await rev("show", ids.show), fields: { placeId: first.id, placeNameId: first.nameId } }]);
+    const change = await save([{ op: "update", type: "Show", id: ids.show, rev: await rev("show", ids.show), fields: { placeId: second.id, placeNameId: second.nameId } }]);
+    expect((await rowsOf(change))[0].line).toBe("Venue changed from Invented Club, Inventedtown to Invented Club, Othertown");
   });
 });
 
@@ -203,6 +250,11 @@ describe("who gets rows", () => {
     const applied = await applyChanges(agent, own1.token!);
     if (!applied.ok) throw new Error("apply failed");
     expect((await rowsOf(applied.changesetId)).map((row) => row.kind)).toEqual(["SETLIST_CORRECTION"]);
+    // The agent previews; the admin reviews the preview and applies it by its number.
+    const proposal = await previewChanges(agent, { evidence: own, edits: [{ op: "create", type: "Recording", fields: { showId: ids.show, recordingTypeId: ids.aud } }] });
+    const reviewed = await applyPreviewById(admin, proposal.changesetId as number);
+    if (!reviewed.ok) throw new Error("the admin's apply failed");
+    expect((await rowsOf(reviewed.changesetId)).map((row) => [row.kind, row.line])).toEqual([["RECORDING_ADDED", "Audience recording"]]);
   });
 
   it("a preview and a trial run store nothing", async () => {
@@ -246,6 +298,42 @@ describe("private records", () => {
     const all = await db.recentUpdate.findMany();
     expect(JSON.stringify(all)).not.toContain("Zzprivate");
     expect(JSON.stringify(all)).not.toContain("Secret Tune");
+  });
+
+  it("a deleted record is judged by its mark when it was deleted, in a save and in the fill-in", async () => {
+    const secretSource = await entity("SOURCE", false);
+    await db.source.create({ data: { id: secretSource, key: "invented-secret", title: "Zzprivate source" } });
+    const sourceRev = async (id: number) => (await db.source.findUniqueOrThrow({ where: { id } })).rev;
+    // A citation of a private source, then a change that deletes the citation and the source.
+    const cited = await save([{ op: "create", type: "Citation", fields: { entityId: ids.song, sourceId: secretSource } }]);
+    expect(await rowsOf(cited)).toEqual([]);
+    const citation = await db.citation.findFirstOrThrow({ where: { sourceId: secretSource } });
+    const gone = await save([
+      { op: "delete", type: "Citation", id: citation.id, rev: citation.rev },
+      { op: "delete", type: "Source", id: secretSource, rev: await sourceRev(secretSource) },
+    ]);
+    expect(await rowsOf(gone)).toEqual([]);
+    // A citation of a public source that a later change deletes keeps its row.
+    const openCited = await save([{ op: "create", type: "Citation", fields: { entityId: ids.song, sourceId: ids.source } }]);
+    const openCitation = await db.citation.findFirstOrThrow({ where: { sourceId: ids.source } });
+    await save([
+      { op: "delete", type: "Citation", id: openCitation.id, rev: openCitation.rev },
+      { op: "delete", type: "Source", id: ids.source, rev: await sourceRev(ids.source) },
+    ]);
+    await db.recentUpdate.deleteMany();
+    await fillRecentUpdates(db as unknown as Tx);
+    expect(await rowsOf(cited)).toEqual([]);
+    expect((await rowsOf(openCited)).map((row) => row.kind)).toEqual(["SOURCES"]);
+    for (const row of await db.recentUpdate.findMany()) expect(row.namedIds).not.toContain(secretSource);
+  });
+
+  it("an edit of only a citation's private fields stores no row", async () => {
+    await save([{ op: "create", type: "Citation", fields: { entityId: ids.song, sourceId: ids.source } }]);
+    const citation = async () => db.citation.findFirstOrThrow({ where: { sourceId: ids.source } });
+    const excerpt = await save([{ op: "update", type: "Citation", id: (await citation()).id, rev: (await citation()).rev, fields: { excerpt: "Zzprivate excerpt." } }]);
+    expect(await rowsOf(excerpt)).toEqual([]);
+    const note = await save([{ op: "update", type: "Citation", id: (await citation()).id, rev: (await citation()).rev, fields: { note: "Zzprivate working note." } }]);
+    expect(await rowsOf(note)).toEqual([]);
   });
 
   it("each row holds the records its line names", async () => {
@@ -318,5 +406,37 @@ describe("the fill-in of past changes", () => {
     const second = await fillRecentUpdates(db as unknown as Tx);
     expect(second.rows).toBe(0);
     expect(await db.recentUpdate.findMany({ orderBy: { id: "asc" } })).toEqual(snapshot);
+  });
+
+  it("after a merge, the citations and notes of the show that went follow the show that is left", async () => {
+    const showTypeId = (await db.showType.findFirstOrThrow({ where: { name: "Public performance" } })).id;
+    const loser = await entity("SHOW");
+    await db.show.create({ data: { id: loser, dateYear: 1979, dateMonth: 5, dateDay: 6, orderOnDate: 2, showTypeId } });
+    await db.show.update({ where: { id: ids.show }, data: { orderOnDate: 1 } });
+    const cited = await save([{ op: "create", type: "Citation", fields: { entityId: loser, sourceId: ids.source } }]);
+    const noted = await save([
+      { op: "create", type: "Note", ref: "n", fields: { body: "An invented public note.", isPublic: true } },
+      { op: "create", type: "NoteAttachment", fields: { noteId: { ref: "n" }, entityId: loser } },
+    ]);
+    await save([{ op: "delete", type: "Show", id: loser, rev: await rev("show", loser), mergeInto: ids.show }]);
+    const live = [...(await rowsOf(cited)), ...(await rowsOf(noted))];
+    expect(live.map((row) => [row.kind, row.showId])).toEqual([
+      ["SOURCES", ids.show],
+      ["SHOW_NOTES", ids.show],
+    ]);
+    await db.recentUpdate.deleteMany();
+    await fillRecentUpdates(db as unknown as Tx);
+    expect([...(await rowsOf(cited)), ...(await rowsOf(noted))]).toEqual(live);
+  });
+
+  it("a run that stopped before its last step is finished by the next run", async () => {
+    const showTypeId = (await db.showType.findFirstOrThrow()).id;
+    const made = await save([{ op: "create", type: "Show", ref: "s", fields: { dateYear: 1981, dateMonth: 1, dateDay: 2, showTypeId } }]);
+    const id = (await rowsOf(made))[0].firstShowId as number;
+    await save([{ op: "delete", type: "Show", id, rev: await rev("show", id), withParts: true }]);
+    // The rows of a run that stopped before it pointed them: they still name the lost show.
+    await db.recentUpdate.updateMany({ where: { changesetId: made }, data: { showId: id } });
+    await fillRecentUpdates(db as unknown as Tx);
+    expect((await rowsOf(made))[0]).toMatchObject({ firstShowId: id, showId: null });
   });
 });
