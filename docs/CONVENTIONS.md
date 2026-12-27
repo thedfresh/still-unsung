@@ -322,7 +322,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   first checks the stored data and stops with a plain message. (test: `tests/db/constraints.test.ts`)
 - The web app's database client (`getPrisma`, used by both servers) has a safety ceiling, not a
   speed budget: `DB_STATEMENT_TIMEOUT_MS` (default 10000), `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`
-  (60000) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
+  (120000, never below a save's own limit) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
   migrations, backups and scripts stay unlimited. A save, preview, undo or merge sets no longer
   statement limit, as each statement is small. (test: `tests/db/database-limits.test.ts`)
 - After a schema change, run `npm run db:content-model`. (test: `scripts/content-model/content-model.test.ts`)
@@ -556,9 +556,12 @@ test per kind)
 1. **Private notes:** a note with its flag off, on any record.
 2. **Whole shows:** a private show, with its sets and setlist.
 3. **A private venue:** the place itself. A city or region it sits in stays public.
-4. **Private sources:** a private source, and a source's extracted text.
+4. **Private sources:** a private source, and a source's extracted text. The Sources box may credit
+   a private GDSets image, but only by its kind, the fact it gives and its GDSets page: never its
+   title, the image or a note. (test: `tests/db/show-sources-box.test.ts`)
 5. **Guide pages:** a private page, and any link to it.
 6. **Rights-limited lyrics:** words as heard and a version's wording, unless their flag allows them.
+7. **Citation notes:** a citation's note and its excerpt. No public page shows them.
 
 **The generic rule.** Any other kind keeps a working private flag. A private record is hidden
 wherever it would appear by name or link, and it drops out of lists and counts. A wikilink to it

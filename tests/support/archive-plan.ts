@@ -10,7 +10,7 @@
 export const LEAK_MARK = "zzleak";
 
 /**
- * The marks of the six kinds the curator keeps private (HSA-319, docs/CONVENTIONS.md section 13),
+ * The marks of the seven kinds the curator keeps private (HSA-319, docs/CONVENTIONS.md section 13),
  * lower case. Each starts with `LEAK_MARK`, so the generic check finds them too; the leak test also
  * checks each kind on its own, so a leak names its kind. A private show or venue is also found by
  * its ID.
@@ -22,6 +22,7 @@ export const ITEM_MARKS = {
   "private sources": [`${LEAK_MARK} private source`, `${LEAK_MARK}-private-source`, `${LEAK_MARK} stored text`],
   "guide pages": [`${LEAK_MARK} guide`, `${LEAK_MARK}-guide`],
   "rights-limited lyrics": [`${LEAK_MARK} words`, `${LEAK_MARK} wording`],
+  "citation notes": [`${LEAK_MARK} citation note`, `${LEAK_MARK} citation excerpt`],
 } as const;
 
 export type PrivateItem = keyof typeof ITEM_MARKS;

@@ -1,6 +1,7 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
 import { startPlainAlone, type PlainAlone } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SAVE_TRANSACTION_TIMEOUT_MS } from "@/lib/data/changes/limits";
 import { createPrismaClient, DEFAULT_DATABASE_LIMITS, getPrisma, readDatabaseLimits } from "@/lib/db";
 import { seedShowList } from "../support/public-show-list-seed";
 import { resetDatabase } from "../support/reset-database";
@@ -25,6 +26,8 @@ describe("the limits of the web app's client", () => {
   it("has the defaults, and the environment overrides them", () => {
     expect(readDatabaseLimits({})).toEqual(DEFAULT_DATABASE_LIMITS);
     expect(DEFAULT_DATABASE_LIMITS.statementTimeoutMs).toBe(10_000);
+    // The idle limit never ends a save that its own limit still allows.
+    expect(DEFAULT_DATABASE_LIMITS.idleInTransactionTimeoutMs).toBeGreaterThanOrEqual(SAVE_TRANSACTION_TIMEOUT_MS);
     expect(readDatabaseLimits({ DB_STATEMENT_TIMEOUT_MS: "2500", DB_CONNECTION_WAIT_MS: "" })).toEqual({
       ...DEFAULT_DATABASE_LIMITS,
       statementTimeoutMs: 2500,
@@ -35,7 +38,7 @@ describe("the limits of the web app's client", () => {
   it("sets the limits on the shared client's sessions", async () => {
     const [row] = await getPrisma().$queryRaw<{ s: string; i: string }[]>`
       select current_setting('statement_timeout') as s, current_setting('idle_in_transaction_session_timeout') as i`;
-    expect(row).toEqual({ s: "10s", i: "1min" });
+    expect(row).toEqual({ s: "10s", i: "2min" });
   });
 
   it("cancels a statement that runs over the limit", async () => {

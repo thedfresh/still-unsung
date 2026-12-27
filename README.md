@@ -87,7 +87,7 @@ variables to change the limits, in milliseconds:
 | Variable | Default | What it limits |
 |---|---|---|
 | `DB_STATEMENT_TIMEOUT_MS` | 10000 | One statement. A page whose query hits it shows the error page |
-| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | 60000 | A transaction that sits open with no statement |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` | 120000 | A transaction that sits open with no statement |
 | `DB_CONNECTION_WAIT_MS` | 10000 | A request that waits for a free connection (the pool holds 10) |
 
 The import, the seed, migrations, backups and scripts do not use these limits.

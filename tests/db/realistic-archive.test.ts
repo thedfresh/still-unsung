@@ -19,7 +19,7 @@ import { createTimingClient, ENFORCE_SPEED_BUDGETS, measurePage, publishReport, 
 // The realistic archive, the leak test and the speed check (HSA-289).
 // One generated archive is seeded once for the file. The leak test searches every public page
 // data load, and every page the plain public server draws, for a private record or a private
-// field: once for each of the six kinds the curator keeps private, and once for the generic rule
+// field: once for each of the seven kinds the curator keeps private, and once for the generic rule
 // (HSA-319). The speed check times the same loads against the design's budgets, and only reports
 // until `ENFORCE_SPEED_BUDGETS` is set.
 
@@ -107,6 +107,9 @@ interface Output {
   ids: Set<number>;
 }
 
+/** The one page load that only a signed-in admin gets. */
+const ADMIN_VIEW = "Show page, Sources view";
+
 let outputs: Output[] | null = null;
 const logLines: string[] = [];
 
@@ -137,7 +140,10 @@ async function everyOutput(): Promise<Output[]> {
   const found: Output[] = [];
   for (const page of pageLoads(timing.db, archive)) {
     const result = await page.load();
-    found.push({ name: page.name, text: textOf(result).toLowerCase(), ids: idsOf(result) });
+    const text = textOf(result).toLowerCase();
+    // The Sources view is for a signed-in admin: its data holds a citation's note, and never its excerpt.
+    const shown = page.name === ADMIN_VIEW ? text.replaceAll(ITEM_MARKS["citation notes"][0], "") : text;
+    found.push({ name: page.name, text: shown, ids: idsOf(result) });
   }
   const server = await startPlainServerAlone((line, error) => logLines.push(`${line} ${String(error ?? "")}`));
   try {
@@ -173,12 +179,14 @@ const SEEDED: Record<PrivateItem, () => Promise<number>> = {
     (await db.citation.count({ where: { source: { entity: { isPublic: false } } } })) * (await db.source.count({ where: { extractedText: { not: null } } })),
   "guide pages": () => db.guidePage.count({ where: { entity: { isPublic: false } } }),
   "rights-limited lyrics": async () =>
-    (await db.segment.count({ where: { wordsPublic: false, wordsAsHeard: { not: null } } })) *
+    (await db.segment.count({ where: { wordsPublic: false, wordsAsHeard: `${LEAK_MARK} words sung` } })) *
+    (await db.segment.count({ where: { wordsPublic: false, wordsAsHeard: `${LEAK_MARK} words spoken`, onShowPage: true } })) *
     (await db.versionPassage.count({ where: { version: { wordingPublic: false }, wording: { not: null } } })),
+  "citation notes": () => db.citation.count({ where: { note: { not: null }, excerpt: { not: null }, source: { entity: { isPublic: true } } } }),
 };
 
 describe("the leak test", () => {
-  // HSA-319: the six kinds the curator keeps private, each on its own (docs/CONVENTIONS.md, section 13).
+  // HSA-319: the seven kinds the curator keeps private, each on its own (docs/CONVENTIONS.md, section 13).
   it.each(Object.keys(ITEM_MARKS) as PrivateItem[])("never shows %s on a public page or in its data", async (item) => {
     expect(await SEEDED[item](), `the archive holds ${item}`).toBeGreaterThan(0);
     const hidden = privateIds();
