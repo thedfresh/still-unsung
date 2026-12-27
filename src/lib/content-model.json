@@ -1467,6 +1467,13 @@
      "list": false,
      "hasDefault": false
     },
+    "tapeKnown": {
+     "type": "Boolean",
+     "required": true,
+     "list": false,
+     "hasDefault": true,
+     "default": false
+    },
     "rev": {
      "type": "Int",
      "required": true,

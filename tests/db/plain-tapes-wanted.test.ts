@@ -83,6 +83,8 @@ describe("the tapes page with no JavaScript", () => {
     expect(text).not.toContain("1978-06-02");
     expect(text).not.toContain("1979");
     expect(text).not.toContain("Invented private reason");
+    // No show is marked "A tape is known to exist": no section heading (HSA-646).
+    expect(text).not.toContain("Tapes we know exist");
     expect(main.querySelector("strong")?.textContent).toBe("1 show");
     expect(main.querySelector("li strong")?.textContent).toBe("Invented Taper");
     const toggle = [...main.querySelectorAll("a")].find((a) => a.getAttribute("href") === "/tapes-wanted?list=dated");
@@ -110,6 +112,26 @@ describe("the tapes page with no JavaScript", () => {
     expect(main.textContent).toContain("Invented introduction.");
     expect(main.querySelectorAll("h1")).toHaveLength(1);
     await expectNextAnswers(servers, [["/guides/tapes-wanted", 301]], "/tapes-wanted");
+  }, 60_000);
+
+  it("draws \"Tapes we know exist\" above the list for a marked show, on both servers, in both lists, without the private reason (HSA-646)", async () => {
+    const known = await addShow({ slug: "1977-01-02", year: 1977, month: 1, day: 2 });
+    await db.showTapeWant.create({ data: { showId: known, choice: "AUTOMATIC", tapeKnown: true, note: "Invented public note of a known tape.", reason: "Invented private reason of a known tape" } });
+    for (const path of PATHS) {
+      const [fromNext, fromPlain] = await Promise.all([servers.html(servers.next.origin, path), servers.html(servers.plainOrigin, path)]);
+      expect(mainHtml(pageDocument(fromPlain))).toBe(mainHtml(pageDocument(fromNext)));
+      const main = pageDocument(fromPlain).querySelector("main")!;
+      const section = main.querySelector("section[aria-labelledby='tapes-known']")!;
+      expect(section.querySelector("h2")?.textContent).toBe("Tapes we know exist1 show");
+      expect(section.textContent).toContain("Invented public note of a known tape.");
+      expect(section.textContent).toContain("No setlist known");
+      // The section is first, and the show is in it only.
+      expect(main.querySelector("section")).toBe(section);
+      expect(main.querySelectorAll("a[href='/shows/1977-01-02']")).toHaveLength(1);
+      expect(main.textContent).not.toContain("Invented private reason of a known tape");
+    }
+    // The count line still counts only the list below the section.
+    expect((await plainMain("/tapes-wanted")).textContent).toContain("1 show has a known setlist but no recording we know of.");
   }, 60_000);
 });
 

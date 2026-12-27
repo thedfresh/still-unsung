@@ -6,7 +6,8 @@ import type { ShowEditData } from "@/lib/shows/edit-types";
 import { countLine, openShow } from "./show-editor-screen";
 
 // HSA-628: the "Tapes we're looking for" card of "About this show": the three choices, the line
-// that says what Automatic does now, the private reason and the public note. Invented data only.
+// that says what Automatic does now, the check box "A tape is known to exist" (HSA-646), the
+// private reason and the public note. Invented data only.
 
 afterEach(cleanup);
 beforeAll(() => {
@@ -56,9 +57,22 @@ describe("the Tapes we're looking for card", () => {
     expect(countLine()).toBe("No unsaved changes");
   });
 
+  it("has the check box \"A tape is known to exist\", not ticked; ticking it is one change, and what Automatic does follows it (HSA-646)", () => {
+    open();
+    const box = card().getByRole("checkbox", { name: "A tape is known to exist" }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    expect(countLine()).toBe("1 unsaved change");
+    expect(card().getByText('Automatic now: Listed under "Tapes we know exist": a tape is known and no recording.')).toBeTruthy();
+    fireEvent.click(box);
+    expect(countLine()).toBe("No unsaved changes");
+  });
+
   it("opens with the stored choice, reason and note", () => {
-    open({ tapeWant: { id: 70, rev: 1, choice: "ALWAYS", reason: "Partial tape known", note: "Ask the taper." } });
+    open({ tapeWant: { id: 70, rev: 1, choice: "ALWAYS", reason: "Partial tape known", note: "Ask the taper.", tapeKnown: true } });
     expect((screen.getByRole("radio", { name: "Always list it" }) as HTMLInputElement).checked).toBe(true);
+    expect((card().getByRole("checkbox", { name: "A tape is known to exist" }) as HTMLInputElement).checked).toBe(true);
     expect((card().getByLabelText("Reason") as HTMLInputElement).value).toBe("Partial tape known");
     expect((card().getByLabelText(/Note on the tapes page/) as HTMLTextAreaElement).value).toBe("Ask the taper.");
   });
