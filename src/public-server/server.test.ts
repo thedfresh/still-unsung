@@ -16,6 +16,7 @@ import { notFound } from "@/public-server/stubs/next-navigation";
 vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
 vi.mock("next/image", () => import("@/public-server/stubs/next-image"));
 vi.mock("next/navigation", () => import("@/public-server/stubs/next-navigation"));
+vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
 
 /** What the stand-in Next.js server saw of each request. */
 interface Seen {

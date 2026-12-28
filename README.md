@@ -235,6 +235,22 @@ when the database is unreachable. `version` is the `version` in `package.json`. 
 `release` field also gives the live release: `{"tag":"release-2026-12-10","commit":"<40 characters>"}`.
 Deploys use the check to decide when to switch traffic.
 
+## Traffic counting (Umami)
+
+Visits are counted with Umami, with no cookie. Two settings turn it on, for the Next.js server
+and the plain public server alike:
+
+| Setting | Meaning |
+|---|---|
+| `UMAMI_WEBSITE_ID` | The website ID from the Umami account (a UUID). With none, or a value that is not a UUID, no page holds the script. |
+| `UMAMI_SCRIPT_URL` | The script address. It must be https. Default: `https://cloud.umami.is/script.js`. |
+
+The script loads with `defer` on the public pages only. It is never on the admin or sign-in pages.
+It leaves out the query string, so the words typed in the search box are never sent, and it
+respects the browser's "do not track" setting. The credits page says that visits are counted
+only when the ID is set. The content security policy has no `script-src` or `connect-src` yet, so
+it blocks nothing; add the Umami address there if that changes.
+
 ## Rules
 
 Test layers, the mock rule and test data: [docs/TESTING.md](docs/TESTING.md).
