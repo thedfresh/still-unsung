@@ -153,6 +153,7 @@ function Chapter({ chapter, number, facts, preview }: { chapter: GuideChapter; n
         </div>
       ))}
       <DeeperStrip lines={chapter.deeper} facts={facts} preview={preview} />
+      {preview ? chapter.unread.map((line, i) => <Missing key={i} words={`Readers do not see this line of further study: "${line}". Start it with Deadcast, Album, Read or Watch and a colon.`} />) : null}
     </section>
   );
 }

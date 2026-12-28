@@ -8,6 +8,7 @@ import { TextEditor } from "@/components/admin/ui/text-editor";
 import { VisibilitySwitch } from "@/components/admin/ui/visibility-switch";
 import type { RecentEvidence } from "@/lib/data/changes/admin-save";
 import { guidePreviewHref } from "@/lib/record-links";
+import { takesGuideBlocks } from "@/lib/guide-pages/blocks";
 import { buildGuidePageEdits, type GuidePageDraft, type GuidePageEditData } from "@/lib/guide-pages/edits";
 
 /** The body's hint, in the words of the page text's hint. */
@@ -18,6 +19,7 @@ function Form({ data, recent, kept }: { data: GuidePageEditData; recent: RecentE
   const fieldBox = useFieldBox();
   const set = (patch: Partial<GuidePageDraft>) => draft.setWork((d) => ({ ...d, ...patch }));
   const { work } = draft;
+  const takesBlocks = takesGuideBlocks(data.publicHref);
   // The preview reads the kept draft, so keep it first. A failed keep shows its own message.
   const previewPage = async () => {
     if (await draft.flush()) window.open(guidePreviewHref(data.id), "guide-preview");
@@ -37,10 +39,10 @@ function Form({ data, recent, kept }: { data: GuidePageEditData; recent: RecentE
       <Section id="guide-body" title="Text" kind="notes">
         <TextEditor
           toolbar
-          {...(data.rulesPage ? {} : { tools: (insert: (text: string) => void) => <GuideBlockTools insert={insert} />, previewPage })}
+          {...(!takesBlocks ? {} : { tools: (insert: (text: string) => void) => <GuideBlockTools insert={insert} />, previewPage })}
           label="Text"
           rows={16}
-          hint={data.rulesPage ? BODY_HINT : `${BODY_HINT} Preview opens a new tab with your unsaved text, as readers will see it.`}
+          hint={!takesBlocks ? BODY_HINT : `${BODY_HINT} Preview opens a new tab with your unsaved text, as readers will see it.`}
           value={work.body}
           onChange={(body) => set({ body })}
         />

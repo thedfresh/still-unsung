@@ -3,6 +3,7 @@ import { jobPage } from "@/components/admin/job-page";
 import { GuideBody } from "@/components/ui/guide-page";
 import { loadDraft } from "@/lib/data/drafts";
 import { getGuidePageEditData } from "@/lib/data/guide-pages";
+import { takesGuideBlocks } from "@/lib/guide-pages/blocks";
 import { keptGuideText } from "@/lib/guide-pages/edits";
 import { parseId } from "@/lib/ids";
 import { recordDraftKey } from "@/lib/validation/drafts";
@@ -18,7 +19,7 @@ export default jobPage(async function GuidePreview({ params }: PageProps<"/admin
   const id = parseId((await params).id);
   if (id === null) notFound();
   const [data, kept] = await Promise.all([getGuidePageEditData(id), loadDraft(user, { kind: "guide", key: recordDraftKey(id) })]);
-  if (!data || data.rulesPage) notFound();
+  if (!data || !takesGuideBlocks(data.publicHref)) notFound();
   const text = keptGuideText(kept) ?? data.draft;
   return (
     <main>

@@ -374,7 +374,8 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   - The one exception: colour alone marks a song that someone other than Hunter sang, with
     "(sung by …)" for screen readers and the setlist key on screen. (test: `tests/e2e/public-show.spec.ts`)
 - Colours and fonts come only from the tokens in `src/app/globals.css`. Text reaches 4.5:1, bars
-  and borders 3:1. The serif is for headings only. The one other font is the quote's on the 404 page
+  and borders 3:1. The serif is for headings, and for the text of a guide
+  with blocks. The one other font is the quote's on the 404 page
   (`src/app/quote-font.ts`). (test: `src/app/band-colors.test.ts`)
 - A new public page gets e2e tests at phone, tablet and desktop widths, with `checkPage`
   (`tests/support/public-page.ts`). (test)

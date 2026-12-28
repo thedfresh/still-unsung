@@ -61,6 +61,8 @@ export interface GuideChapter {
   years: string | null;
   units: GuideUnit[];
   deeper: DeeperLine[];
+  /** The Go deeper lines with no known first word. Readers do not see them; the preview says so. */
+  unread: string[];
 }
 
 export interface Guide {
@@ -71,11 +73,15 @@ export interface Guide {
   chapters: GuideChapter[];
 }
 
-const BLOCK = /^```(listen|deeper)[ \t]*\n([\s\S]*?)^```[ \t]*$/gm;
+// No line inside a block starts a fence, so an unclosed block stays text that everyone sees: it never takes the prose after it.
+const BLOCK = /^```(listen|deeper)[ \t]*\n((?:(?!```).*\n)*)^```[ \t]*$/gm;
 const HEADING = /^##[ \t]+(.+?)[ \t]*$/gm;
 const HEADING_YEARS = /^(.*\S)\s*\((\d{4})\s*[-–]\s*(\d{4}|\d{2})\)$/;
 
 const unix = (body: string) => body.replace(/\r\n?/g, "\n");
+
+/** True for a page at `/guides/…`. The pages with an address of their own (About, the home page's welcome) are plain text, with no blocks. */
+export const takesGuideBlocks = (publicHref: string | null): boolean => publicHref?.startsWith("/guides/") ?? false;
 
 /** True for a guide that takes the textbook layout: its text has a Listen or a Go deeper block. */
 export function hasGuideBlocks(body: string): boolean {
@@ -99,13 +105,17 @@ export function parseListen(inner: string): ListenBlock {
   return { show: named ? show : null, item: named ? item : null, why: why.join("\n").trim(), also };
 }
 
-/** Read the inside of a Go deeper block. A line with no known first word is left out. */
-export function parseDeeper(inner: string): DeeperLine[] {
-  return inner.split("\n").flatMap((line): DeeperLine[] => {
+/** Read the inside of a Go deeper block. A line with no known first word is unread. */
+export function parseDeeper(inner: string): { lines: DeeperLine[]; unread: string[] } {
+  const lines: DeeperLine[] = [];
+  const unread: string[] = [];
+  for (const line of inner.split("\n")) {
     const found = /^\s*(?:[-*]\s+)?(\w+):\s*(.+?)\s*$/.exec(line);
     const kind = DEEPER_KINDS.find((one) => one === found?.[1].toLowerCase());
-    return found && kind ? [{ kind, text: found[2] }] : [];
-  });
+    if (found && kind) lines.push({ kind, text: found[2] });
+    else if (line.trim() !== "") unread.push(line.trim());
+  }
+  return { lines, unread };
 }
 
 /** The title an album line names: the target of its first source link, with straight apostrophes as the archive writes them. */
@@ -134,6 +144,7 @@ function chapterOf(heading: string, body: string, taken: Set<string>): GuideChap
 
   const units: GuideUnit[] = [];
   const deeper: DeeperLine[] = [];
+  const unread: string[] = [];
   const addText = (text: string) => {
     if (text.trim() !== "") units.push({ text: text.trim(), listen: [] });
   };
@@ -143,7 +154,9 @@ function chapterOf(heading: string, body: string, taken: Set<string>): GuideChap
     from = match.index + match[0].length;
     if (match[1] === "deeper") {
       addText(text);
-      deeper.push(...parseDeeper(match[2]));
+      const inside = parseDeeper(match[2]);
+      deeper.push(...inside.lines);
+      unread.push(...inside.unread);
       continue;
     }
     if (text.trim() !== "") for (const part of beforeLastParagraph(text)) addText(part);
@@ -152,7 +165,7 @@ function chapterOf(heading: string, body: string, taken: Set<string>): GuideChap
   }
   addText(body.slice(from));
   const end = years ? (years[2].slice(0, 2) === years[3].slice(0, 2) && years[3].length === 4 ? years[3].slice(2) : years[3]) : "";
-  return { title, id, years: years ? `${years[2]}–${end}` : null, units, deeper };
+  return { title, id, years: years ? `${years[2]}–${end}` : null, units, deeper, unread };
 }
 
 /** Read a guide's text into its opening and its chapters. A block in the opening is left out: a recording belongs to a chapter. */
