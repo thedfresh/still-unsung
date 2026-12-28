@@ -1,6 +1,6 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { RECORD_FACT_LABELS, listedShowsLead, notCountedNote, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, listedShowsLead, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
@@ -15,7 +15,7 @@ import { HEADING } from "@/components/ui/styles";
  * and last show. The page gives no member count.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows), note: notCountedNote(band.totalShows, band.listedShows) }];
+  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows) }];
   const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
   return <FactTiles tiles={tiles} />;
@@ -87,9 +87,9 @@ export function BandShows({ band }: { band: PublicBandPage }) {
     <ListSection
       id="shows-section"
       title="Shows"
-      total={band.listedShows}
+      total={band.totalShows}
       empty="The archive records no show by this band yet."
-      intro={`${listedShowsLead(band.totalShows, band.listedShows, `by ${band.name}`)} ${UNCOUNTED_SHOWS}`}
+      intro={`${listedShowsLead(band.totalShows, `by ${band.name}`)} ${UNCOUNTED_SHOWS}`}
       table={<ShowsByYear cards={band.shows.rows} />}
     />
   );

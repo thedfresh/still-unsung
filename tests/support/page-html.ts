@@ -104,15 +104,16 @@ export function withoutReactIds(html: string): string {
   });
 }
 
-/** What the head says to a search engine and a shared link: the title and each `<meta>` and canonical line, and the page's JSON-LD blocks. */
+/** What the head says to a search engine and a shared link: the title, each `<meta>` line, the canonical link and the other forms of the page (the feed, the markdown copy), and the page's JSON-LD blocks. */
 export function headFacts(document: Document): { title: string | undefined; lines: string[]; jsonLd: string[] } {
   const meta = [...document.querySelectorAll("head meta[name], head meta[property]")]
     .map((tag) => `${tag.getAttribute("name") ?? tag.getAttribute("property")}=${tag.getAttribute("content")}`)
     .filter((line) => /^(description|robots|og:|twitter:)/.test(line));
   const canonical = [...document.querySelectorAll('head link[rel="canonical"]')].map((tag) => `canonical=${tag.getAttribute("href")}`);
+  const others = [...document.querySelectorAll('head link[rel="alternate"][type]')].map((tag) => `${tag.getAttribute("type")}=${tag.getAttribute("href")}`);
   return {
     title: document.querySelector("head title")?.textContent ?? undefined,
-    lines: [...meta, ...canonical].sort(),
+    lines: [...meta, ...canonical, ...others].sort(),
     jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map((script) => script.textContent ?? ""),
   };
 }

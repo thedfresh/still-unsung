@@ -1,4 +1,4 @@
-import { dateWithTime, headingDate, placeLineText, placeText, publicCertaintyWords, publicDate, shortDate } from "@/lib/data/wording";
+import { dateWithTime, headingDate, listDateText, placeLineText, placeText, publicCertaintyWords, publicDate, shortDate } from "@/lib/data/wording";
 import type { DateParts } from "@/lib/data/wording";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { chosenPlaceName, type ShowPlaceChoice } from "./place-name";
@@ -67,6 +67,15 @@ export function showTitle(show: { band: { name: string } | null; placeLine: read
 }
 
 /**
+ * The title of a show's page with its date: "Robert Hunter at Fillmore, May 17, 1963 (Early)". The
+ * label tells two shows of one day apart (item 225). The one text of the page title, the citation,
+ * the structured data and the markdown copy.
+ */
+export function showPageTitle(show: { band: { name: string } | null; placeLine: readonly { name: string }[]; date: DateParts; timeParts: { label: string | null } }): string {
+  return `${showTitle(show)}, ${dateWithTime(publicDate(show.date).text, show.timeParts.label)}`;
+}
+
+/**
  * A show in a line, for a list or a heading: "November 14, 1980, Test Radio (possible)". The date
  * is in words, then the name the show used for its place. The one text for a show that a line names.
  */
@@ -91,7 +100,8 @@ export function neighbourName(show: { date: DateParts; placeName: string | null;
 } {
   const place = show.placeName;
   // The doubt is not in the words: the link draws it as the "?" mark.
-  const date = dateWithTime(headingDate({ ...show.date, dateCertainty: "CONFIRMED" }), show.timeText);
+  // One list style (`YYYY-MM-DD`), never the date as written; with no year, the words of `headingDate`.
+  const date = dateWithTime(listDateText(show.date) ?? headingDate({ ...show.date, dateCertainty: "CONFIRMED" }), show.timeText);
   return {
     label: place ? `${date}, ${place}` : date,
     date,

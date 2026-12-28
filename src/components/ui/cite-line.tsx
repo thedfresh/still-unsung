@@ -32,12 +32,6 @@ export function CiteLine({ url, title }: { url: string; title: string }) {
           </summary>
           <div className="mt-2 flex flex-col gap-2">
             <CopyButton title={title} url={url} siteName={SITE_NAME} serverDay={serverDay} />
-            <p className="break-all">
-              Permanent address:{" "}
-              <a href={url} className={LINK}>
-                {url}
-              </a>
-            </p>
             <p className="break-words">
               License:{" "}
               <a href={LICENSE_URL} className={LINK}>

@@ -152,14 +152,30 @@ function peopleNotes(segment: PublicSegment): string[] {
   return [...out, ...songLineupLines(segment).map((line) => `${line}.`)];
 }
 
-/** A song's own lineup lines, with no full stop: "With Jane Doe on bass", "Without John Roe (bass)". Hunter sitting out is said apart. */
+/** "A, B or C": a list of people who sat out (item 225). */
+function joinOr(parts: readonly string[]): string {
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} or ${parts[parts.length - 1]}`;
+}
+
+/** A person who sat out, as the song's line names them: the name and the instrument, "A (bass)"; the doubt is added apart. */
+const sitterText = (line: PublicLineupLine): string => lineupText({ ...line, role: "member", certainty: "CONFIRMED" });
+
+/**
+ * A song's own lineup lines, with no full stop: "With Jane Doe on bass", "Without John Roe (bass)
+ * or Sam Poe". Everyone who sat out is in one "Without" line, at the place of the first; a person
+ * whose absence is in doubt keeps their own line, so the doubt stays with them (item 225). Hunter
+ * sitting out is said apart.
+ */
 function songLineupLines(segment: PublicSegment): string[] {
-  return segment.lineup
-    .filter((line) => !(line.isHunter && line.role === "absent"))
-    .map((line) => {
-      if (line.role === "absent") return `Without ${lineupText({ ...line, role: "member" })}`;
-      return line.role === "guest" ? capitalFirst(lineupText(line)) : `With ${lineupText(line)}`;
-    });
+  const lines = segment.lineup.filter((line) => !(line.isHunter && line.role === "absent"));
+  const sure = lines.filter((line) => line.role === "absent" && publicCertaintyWords(line.certainty) === null);
+  const out: string[] = [];
+  for (const line of lines) {
+    if (line.role !== "absent") out.push(line.role === "guest" ? capitalFirst(lineupText(line)) : `With ${lineupText(line)}`);
+    else if (!sure.includes(line)) out.push(`Without ${lineupText({ ...line, role: "member" })}`);
+    else if (line === sure[0]) out.push(`Without ${joinOr(sure.map(sitterText))}`);
+  }
+  return out;
 }
 
 /**
@@ -171,11 +187,13 @@ function songLineupLines(segment: PublicSegment): string[] {
 function songLineupNote(segment: PublicSegment): string | null {
   const joined: string[] = [];
   const apart: string[] = [];
+  const sat: string[] = [];
   // By name, so the same people on two songs read the same and share one note.
   const lines = sortByName(segment.lineup, (line) => line.name ?? "");
   for (const line of lines) {
     if (line.isHunter && line.role === "absent") continue;
-    if (line.role === "absent") apart.push(`without ${lineupText({ ...line, role: "member" })}`);
+    // Everyone who sat out shares one clause; a doubtful absence keeps its own words (item 225).
+    if (line.role === "absent") (publicCertaintyWords(line.certainty) === null ? sat : apart).push(publicCertaintyWords(line.certainty) === null ? sitterText(line) : `without ${lineupText({ ...line, role: "member" })}`);
     else if (line.role !== "guest") joined.push(lineupText(line));
     else {
       const text = lineupText(line);
@@ -183,7 +201,7 @@ function songLineupNote(segment: PublicSegment): string | null {
       else apart.push(text);
     }
   }
-  const clauses = [...(joined.length > 0 ? [`with ${joinWords(joined)}`] : []), ...apart];
+  const clauses = [...(joined.length > 0 ? [`with ${joinWords(joined)}`] : []), ...(sat.length > 0 ? [`without ${joinOr(sat)}`] : []), ...apart];
   return clauses.length > 0 ? capitalFirst(clauses.join("; ")) : null;
 }
 

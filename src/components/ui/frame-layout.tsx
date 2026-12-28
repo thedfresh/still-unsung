@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { island } from "@/components/ui/island";
 import { SearchBox } from "@/components/ui/search-box";
 import { SiteFooter } from "@/components/ui/site-footer";
+import { TrafficScript } from "@/components/ui/traffic-script";
 import { SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
 
 /** The header search box: an island on the plain public server (HSA-607). */
@@ -15,7 +16,7 @@ const HeaderSearchBox = island("search-box", SearchBox);
  * box. Next.js (`SiteFrame`) and the plain public server (`PlainFrame`) both draw it; each passes
  * its own menu, and each gives `next/link` and `next/image` their own meaning.
  */
-export function FrameLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
+export function FrameLayout({ nav, children, counted = true }: { nav: ReactNode; children: ReactNode; counted?: boolean }) {
   return (
     <>
       <a
@@ -40,6 +41,11 @@ export function FrameLayout({ nav, children }: { nav: ReactNode; children: React
         {children}
       </main>
       <SiteFooter />
+      {counted && (
+        <Suspense fallback={null}>
+          <TrafficScript />
+        </Suspense>
+      )}
     </>
   );
 }

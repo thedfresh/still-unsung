@@ -18,6 +18,14 @@ function addressText(address: Address): string | null {
   return address instanceof URL ? address.href : addressText(address.url);
 }
 
+/** The picture of a link card: the first of a list. Our pages set one, with an address, a size and an alt text. */
+function pictureOf(images: NonNullable<Metadata["openGraph"]>["images"] | NonNullable<Metadata["twitter"]>["images"]) {
+  const first = Array.isArray(images) ? images[0] : images;
+  if (!first) return null;
+  if (typeof first === "string" || first instanceof URL) return { url: addressText(first), width: null, height: null, alt: null };
+  return { url: addressText(first.url), width: first.width?.toString(), height: first.height?.toString(), alt: first.alt };
+}
+
 /** The robots line: "noindex, follow" for `{ index: false, follow: true }`, as Next.js writes it. */
 function robotsText(robots: Metadata["robots"]): string | null {
   if (!robots) return null;
@@ -43,9 +51,13 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
   const title = titleText(metadata.title);
   const og = metadata.openGraph;
   const twitter = metadata.twitter;
+  const picture = pictureOf(og?.images);
+  const twitterPicture = pictureOf(twitter?.images);
   const canonical = addressText(metadata.alternates?.canonical);
   const copy = metadata.alternates?.types?.["text/markdown"];
   const markdown = typeof copy === "string" || copy instanceof URL ? addressText(copy) : null;
+  const feedCopy = metadata.alternates?.types?.["application/rss+xml"];
+  const feed = typeof feedCopy === "string" || feedCopy instanceof URL ? addressText(feedCopy) : null;
   return (
     <>
       <meta charSet="utf-8" />
@@ -56,6 +68,7 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
         ["robots", robotsText(metadata.robots)],
       ])}
       {canonical && <link rel="canonical" href={canonical} />}
+      {feed && <link rel="alternate" type="application/rss+xml" href={feed} />}
       {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
       {og &&
         metaLines("property", [
@@ -64,6 +77,10 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
           ["og:url", addressText(og.url)],
           ["og:site_name", og.siteName],
           ["og:locale", og.locale],
+          ["og:image", picture?.url],
+          ["og:image:width", picture?.width],
+          ["og:image:height", picture?.height],
+          ["og:image:alt", picture?.alt],
           ["og:type", "type" in og ? og.type : null],
         ])}
       {twitter &&
@@ -71,6 +88,8 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
           ["twitter:card", "card" in twitter ? twitter.card : null],
           ["twitter:title", titleText(twitter.title)],
           ["twitter:description", twitter.description],
+          ["twitter:image", twitterPicture?.url],
+          ["twitter:image:alt", twitterPicture?.alt],
         ])}
       {APP_ICONS.map((icon) => (
         <link key={icon.file} rel={icon.rel} href={`/${icon.file}`} type={icon.type} sizes={icon.sizes} />

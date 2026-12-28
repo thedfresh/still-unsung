@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { GuidePage } from "@/components/ui/guide-page";
 import { siteCitation } from "@/lib/cite";
+import { TrafficNote } from "@/components/ui/traffic-script";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
@@ -51,6 +52,10 @@ function CreditsText() {
         {SITE_NAME} is made and kept by its curator, with help from the people who share tapes, dates and memories. Thank you to all of
         them.
       </p>
+
+      <Suspense fallback={null}>
+        <TrafficNote />
+      </Suspense>
 
       <h2 className={H2}>License</h2>
       <p className="text-body">

@@ -90,12 +90,10 @@ export interface PublicPlacePage {
   names: PublicPlaceName[];
   /** The place's page text (Markdown with wikilinks), or null (item 144). */
   pageText: string | null;
-  /** Counted shows at the place itself. */
+  /** Listed shows at the place itself (items 189, 224). */
   directShows: number;
-  /** Counted shows at the place and at every place inside it. */
+  /** Listed shows at the place and at every place inside it: the rows of the shows list. */
   totalShows: number;
-  /** Listed shows there (item 189): the counted ones and the studio sessions and interviews. The rows of the shows list. */
-  listedShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   /** The number of venues in a town (its places inside that have shows); 0 for any other place. */

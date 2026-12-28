@@ -102,6 +102,10 @@ describe("the song page's summary", () => {
     expect(summary).toContain("The archive documents “Test Song” in 2 setlists, from ");
     expect(summary).not.toContain(" is a ");
     expect(songSummary({ title: "Test Song" }, { total: 1, first: show(1), last: show(1) })).toContain("in one setlist, on ");
+    const summer = { id: 1, slug: null, date: { dateYear: 1963, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: "Summer 1963", dateCertainty: "CONFIRMED" } } as never;
+    expect(songSummary({ title: "Test Song" }, { total: 1, first: summer, last: summer })).toContain("in one setlist, in Summer 1963.");
+    const possible = { id: 1, slug: null, date: { dateYear: 1961, dateMonth: 7, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null, dateCertainty: "POSSIBLE" } } as never;
+    expect(songSummary({ title: "Test Song" }, { total: 1, first: possible, last: possible })).toContain("in one setlist, possibly in July 1961.");
     expect(songSummary({ title: "Test Song" }, { total: 0, first: null, last: null })).toBe("The archive documents no performance of “Test Song” yet.");
   });
 });

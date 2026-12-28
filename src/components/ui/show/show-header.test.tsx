@@ -26,7 +26,7 @@ describe("ShowHeader eyebrow", () => {
 describe("ShowHeader identity", () => {
   it("says the label beside the date, the place, the scheduled time on its own line, then the event name, and no facts, bill or notes", () => {
     const page = draw({
-      timeParts: { label: "Late", clock: "10 PM" },
+      timeParts: { label: "Late", clock: "10 pm" },
       event: "Test Fest",
       billedAs: "Invented Billing",
       bill: [{ id: 1, role: "opener", name: "Invented Act", certainty: "CONFIRMED" }],
@@ -35,7 +35,7 @@ describe("ShowHeader identity", () => {
     });
     expect(page.querySelector("[data-show-place]")?.textContent).toBe("Test Hall");
     expect(page.querySelector("h1")?.textContent).toMatch(/1980 \(Late\)$/);
-    expect(page.querySelector("[data-show-time]")?.textContent).toBe("Scheduled Time: 10 PM");
+    expect(page.querySelector("[data-show-time]")?.textContent).toBe("Scheduled time: 10 pm");
     expect(draw().querySelector("[data-show-time]")).toBeNull();
     // The name as billed: no year and no kind (user, 2026-12-22).
     expect(page.querySelector("[data-show-event]")?.textContent).toBe("Test Fest");

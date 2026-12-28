@@ -73,7 +73,7 @@ test("the show's end date is typed as a year, month and day and saved to the dat
   await form.getByRole("textbox", { name: "End year" }).fill(String(year));
   await form.getByRole("textbox", { name: "End month" }).fill("2");
   await day.fill("6");
-  await expect(form.getByText(`On the page: February 4, ${year} to February 6, ${year}`)).toBeVisible();
+  await expect(form.getByText(`On the page: February 4–6, ${year}`)).toBeVisible();
   await saveAll(page);
 
   const [show] = await query<{ dateEndYear: number; dateEndMonth: number; dateEndDay: number }>(`SELECT "dateEndYear", "dateEndMonth", "dateEndDay" FROM shows WHERE id = $1`, [showId]);

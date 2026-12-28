@@ -57,7 +57,8 @@ export function listedShowWhere(): Prisma.ShowWhereInput {
 
 /**
  * A counted show: a listed show whose show type counts (item 30). Every stat (times played, gaps,
- * debuts, a person's or a place's shows) reads this rule.
+ * debuts) reads this rule. The shows of a person, a band or a place read `listedShowWhere`: a
+ * studio session or an interview counts there.
  */
 export function countedShowWhere(): Prisma.ShowWhereInput {
   return allOf(listedShowWhere(), { showType: { includeInStats: true } });
@@ -66,7 +67,7 @@ export function countedShowWhere(): Prisma.ShowWhereInput {
 /**
  * A show that wasn't (item 149): visible, and canceled, spurious, or a show-level entry says
  * Hunter was absent. None of these counts. The "Shows that weren't" page lists exactly these. A
- * show of unknown status or a studio session does not count either, but it is not one of them.
+ * show of unknown status is not listed either, but it is not one of them.
  */
 export function showThatWasNotWhere(): Prisma.ShowWhereInput {
   return allOf(visibleWhere("show"), {

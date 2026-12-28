@@ -8,14 +8,14 @@ export interface ShowTime {
 
 const MINUTES_IN_DAY = 1440;
 
-/** A clock time in words: "8 PM", "10:30 PM", "midnight" for 24:00 (the end of the show's own date). */
+/** A clock time in words: "8 pm", "10:30 pm", "midnight" for 24:00 (the end of the show's own date). */
 function clockWords(time: Date): string {
   const minutes = Math.round(time.getTime() / 60000);
   if (minutes === MINUTES_IN_DAY) return "midnight";
   const hour = Math.floor(minutes / 60) % 24;
   const minute = minutes % 60;
   const twelve = hour % 12 === 0 ? 12 : hour % 12;
-  return `${twelve}${minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`} ${hour < 12 ? "AM" : "PM"}`;
+  return `${twelve}${minute === 0 ? "" : `:${String(minute).padStart(2, "0")}`} ${hour < 12 ? "am" : "pm"}`;
 }
 
 /** A stored time as the show editor's box shows it: "20:30", and "24:00" for midnight at the end of the date. */

@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { useGoTo } from "@/components/ui/page-address";
 import { SearchField } from "@/components/ui/search-field";
+import { SETTLE_MS, trackSearch } from "@/lib/search-event";
 
 interface Suggestions {
-  date: { words: string; href: string } | null;
+  date: { words: string; href: string; on: boolean } | null;
   items: { kindWord: string; label: string; href: string }[];
 }
 
@@ -31,6 +32,8 @@ export interface SearchBoxProps {
   name?: string;
   large?: boolean;
   initial?: string;
+  /** Set by the results page only: whether the searched text found anything. It records that search once. */
+  result?: "found" | "none";
 }
 
 const keyOf = (row: Row) =>`${row.kindWord}-${row.href}-${row.label}`;
@@ -46,7 +49,7 @@ const keyOf = (row: Row) =>`${row.kindWord}-${row.href}-${row.label}`;
  * screens (HSA-390); the search is the same. `initial` is the text the box starts with: the
  * results page shows the searched text (HSA-421).
  */
-export function SearchBox({ name = "Site", large = false, initial = "" }: SearchBoxProps = {}) {
+export function SearchBox({ name = "Site", large = false, initial = "", result }: SearchBoxProps = {}) {
   const id = useId();
   const goTo = useGoTo();
   const [text, setText] = useState(initial);
@@ -54,8 +57,22 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: Search
   const [touched, setTouched] = useState(initial === "");
   const { items } = useSuggestions(touched ? text : "", fetchSuggestions);
   const found = items?.[0];
-  const rows: Row[] | null = found ? [...(found.date ? [{ kindWord: "Date", label: `Shows in ${found.date.words}`, href: found.date.href }] : []), ...found.items] : null;
+  const rows: Row[] | null = found ? [...(found.date ? [{ kindWord: "Date", label: `Shows ${found.date.on ? "on" : "in"} ${found.date.words}`, href: found.date.href }] : []), ...found.items] : null;
   const options: ComboOption[] | null = rows ? rows.map((row) => ({ key: keyOf(row), label: row.label, detail: row.kindWord })) : null;
+
+  const noSuggestion = rows !== null && rows.length === 0;
+
+  // The results page records its own search, once (HSA-54).
+  useEffect(() => {
+    if (result) trackSearch({ words: initial, found: result === "found", how: "results" });
+  }, [initial, result]);
+
+  // A typed text with no suggestion that stays as it is for a pause counts as one search that found nothing.
+  useEffect(() => {
+    if (!touched || !noSuggestion || text === initial) return;
+    const timer = setTimeout(() => trackSearch({ words: text, found: false, how: "typing" }), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [touched, noSuggestion, text, initial]);
 
   return (
     <form action="/search" method="get" role="search" aria-label={name} className="w-full" onFocus={() => setTouched(true)}>
@@ -67,7 +84,10 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: Search
         listLabel="Suggestions"
         onSelect={(option) => {
           const row = rows?.find((r) => keyOf(r) === option.key);
-          if (row) goTo(row.href);
+          if (!row) return;
+          // A row that leads to the results page (an event) is recorded there. A date may have no show, so its event does not say.
+          if (!row.href.startsWith("/search?")) trackSearch({ words: text, found: row.href === found?.date?.href ? undefined : true, how: "suggestion" });
+          goTo(row.href);
         }}
         placeholder={SEARCH_PLACEHOLDER}
         inputClassName={`w-full min-w-0 text-ellipsis rounded-full border border-tan bg-paper text-ink placeholder:text-muted [&::-webkit-search-cancel-button]:hidden ${

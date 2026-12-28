@@ -3,7 +3,7 @@ import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import type { PublicRecording, PublicSet, PublicShow } from "@/lib/data/public/show-types";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { creditedNames, publicDate, recordingTypeName, saysCanceled } from "@/lib/data/wording";
-import { showTitle } from "@/lib/data/labels";
+import { showPageTitle } from "@/lib/data/labels";
 import type { AddressKind } from "@/lib/data/addresses/paths";
 import { publicHref } from "@/lib/record-links";
 import { LICENSE_URL, SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
@@ -65,7 +65,7 @@ export function showJsonLd(show: PublicShow, url: string, sources: readonly stri
     "@context": "https://schema.org",
     "@type": "MusicEvent",
     "@id": entityId("Show", url),
-    name: `${showTitle(show)}, ${publicDate(show.date).text}`,
+    name: showPageTitle(show),
     url,
     ...(startDate ? { startDate } : {}),
     ...(canceled ? { eventStatus: "https://schema.org/EventCancelled" } : {}),

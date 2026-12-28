@@ -235,6 +235,65 @@ when the database is unreachable. `version` is the `version` in `package.json`. 
 `release` field also gives the live release: `{"tag":"release-2026-12-10","commit":"<40 characters>"}`.
 Deploys use the check to decide when to switch traffic.
 
+## Traffic counting (Umami)
+
+Visits are counted with Umami, with no cookie. Two settings turn it on, for the Next.js server
+and the plain public server alike:
+
+| Setting | Meaning |
+|---|---|
+| `UMAMI_WEBSITE_ID` | The website ID from the Umami account (a UUID). With none, or a value that is not a UUID, no page holds the script. |
+| `UMAMI_SCRIPT_URL` | The script address. It must be https. Default: `https://cloud.umami.is/script.js`. |
+
+The script loads with `defer` on the public pages only. It is never on the admin or sign-in pages.
+The page views leave out the query string. The public search sends one custom event, `search`,
+with the words (trimmed, at most 100 characters), whether anything was found, and how the visitor
+searched (`results` page, `suggestion` picked, or `typing` with no suggestion, after a pause of two
+seconds). A repeat of the same words within a minute counts once. The admin search and the list
+filters send nothing. The script respects the browser's "do not track" setting, and nothing is
+sent when the ID is unset or the script is blocked. The 404 page holds no script, because an
+admin's bad address ends there. The credits page names the count, and the words, only when the ID
+is set.
+
+The script loads from `cloud.umami.is` and posts to `gateway.umami.is`. The content security
+policy has no `script-src` or `connect-src` yet, so it blocks nothing; add both hosts there if that
+changes.
+
+## Logs and error reports
+
+Both servers (Next.js and the plain public server) write one JSON line per event: on standard
+output for info, on standard error for warnings and errors. A line holds a fixed message, plain
+fields and, for an error, its name, code, first message line and stack frames. Never the whole
+error object, a query string or record text.
+
+Next.js prints the raw error itself, before our line. That output is not ours to filter; the
+structured line and the report are the ones we control.
+
+Uncaught errors go to Sentry when a key is set. With no key, nothing starts and nothing is sent.
+Add these two settings to the server's environment on staging and prod, then restart the
+servers (`.env.example` lists them):
+
+| Setting | What it is |
+|---|---|
+| `SENTRY_DSN` | The project's key |
+| `SENTRY_ENVIRONMENT` | `staging` or `production` |
+
+The servers read both at run time, so a package built elsewhere needs no build setting. The
+browser gets its key from the server (`GET /api/reporting-config`, empty when no key is set) on
+its first error, and loads the reporter only then. A page loads no reporter code until an error
+happens, and none with no key. The release name is the live release tag, when the server has a
+`.release` file.
+
+Errors that the code catches and answers as "internal" (API routes, admin saves, MCP tools) are
+logged and reported too. An expected error (a not found, a bad input) is not. The same error is
+reported once, and the same error at most three times a minute for each process, so an outage
+does not use up the monthly quota. Reports hold no IP address, cookie, header, request body,
+query string, user detail, local variable or record text, and no replay or tracing runs. A
+database library error sends its type and stack, never its message (`src/lib/reporting/`).
+
+On the plain server an unhandled rejection still ends the process with code 1, as Node does, so
+PM2 restarts it. The report goes out first. One failing section still fails its page there.
+
 ## Rules
 
 Test layers, the mock rule and test data: [docs/TESTING.md](docs/TESTING.md).

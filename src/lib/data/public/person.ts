@@ -86,14 +86,13 @@ async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<Pub
     loadMentions(db, person.id),
     loadWorkLinks(db, person.id),
   ]);
-  // The page lists every listed show (item 189); its totals, first and last count only the counted ones.
+  // The page lists every listed show (item 189); its totals count every one (item 224); a studio session or an interview is marked by its type.
   const listed = new Set(shows.map((show) => show.id));
-  const counted = new Set(shows.flatMap((show) => (show.counted ? [show.id] : [])));
-  const kindOf = new Map(shows.flatMap((show) => (show.counted ? [] : [[show.id, showTypeNote(show.showType)] as const])));
+  const kindOf = new Map(shows.flatMap((show) => (show.inStats ? [] : [[show.id, showTypeNote(show.showType)] as const])));
   // Every listed show is one Hunter played at: the counting module's rule (data-model items 127 and 189).
   const found = withHunterShows(person, appearancesOf(entries, showsByBand(shows), listed), shows);
   const appearances = index.sort(found, (a) => a.showId);
-  const countedRows = appearances.filter((row) => counted.has(row.showId));
+  const countedRows = appearances;
   // A guest has no band of their own on a row: the row shows the band of the show (one batch, no extra query).
   const showBand = new Map(shows.map((show) => [show.id, show.bandId]));
   const bandIdOf = (row: Appearance): number | null => row.bandId ?? showBand.get(row.showId) ?? null;
@@ -131,7 +130,6 @@ async function readPublicPersonPage(slug: string, db: PrismaClient): Promise<Pub
     ]),
     bands: memberOf,
     totalShows: countedRows.length,
-    listedShows: appearances.length,
     asMember: countedRows.filter((row) => row.role === "member").length,
     asGuest: countedRows.filter((row) => row.role === "guest").length,
     bandCount: new Set(countedRows.flatMap((row) => { const band = bandLink(bands.get(bandIdOf(row) ?? -1)); return band ? [band.id] : []; })).size,

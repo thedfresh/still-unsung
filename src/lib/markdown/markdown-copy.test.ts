@@ -35,10 +35,10 @@ describe("the markdown copy of a show", () => {
   });
 
   it("keeps the early or late label and the scheduled time", () => {
-    const text = copyOf(show({ timeParts: { label: "Early", clock: "8 PM" }, sets: plain().sets }));
+    const text = copyOf(show({ timeParts: { label: "Early", clock: "8 pm" }, sets: plain().sets }));
     expect(text).toContain("(Early)");
     expect(text.split("\n")[0]).toContain("(Early)");
-    expect(text).toContain("Scheduled Time: 8 PM");
+    expect(text).toContain("Scheduled time: 8 pm");
   });
 
   it("keeps the doubt that Hunter performed, unless a note explains it", () => {

@@ -6,7 +6,7 @@ import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import type { ShowRule, ShowSpan } from "./shows";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
-import { atUncountedShowWhere, countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
+import { atUncountedShowWhere, countedPlayWhere, heardWhere, performedAtListedShowWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
 /**
  * The counts of works (HSA-292; the design's module 2.11), on the rules of `where.ts`:
@@ -294,11 +294,18 @@ export async function workPageSummaries(db: PrismaClient): Promise<Map<number, W
 
 /** The summaries of the works of the segments that pass `where`: two queries and the show index. */
 async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): Promise<Map<number, WorkPlaysSummary>> {
-  const [index, pairs, sets] = await Promise.all([
-    showIndex(db),
-    db.segment.groupBy({ by: ["workId", "setId"], where }),
-    db.set.findMany({ select: { id: true, showId: true } }),
-  ]);
+  const [index, showsOf] = await Promise.all([showIndex(db), showsByWork(db, where)]);
+  const out = new Map<number, WorkPlaysSummary>();
+  for (const [workId, shows] of showsOf) {
+    const span = showSpanOf(index, shows);
+    out.set(workId, { workId, timesPlayed: span.showIds.length, ...span });
+  }
+  return out;
+}
+
+/** The shows of each work among the segments that pass `where`. Two queries. */
+async function showsByWork(db: PrismaClient, where: Prisma.SegmentWhereInput): Promise<Map<number, Set<number>>> {
+  const [pairs, sets] = await Promise.all([db.segment.groupBy({ by: ["workId", "setId"], where }), db.set.findMany({ select: { id: true, showId: true } })]);
   const showOf = new Map(sets.map((set) => [set.id, set.showId]));
   const showsOf = new Map<number, Set<number>>();
   for (const pair of pairs) {
@@ -306,12 +313,7 @@ async function summariesOf(db: PrismaClient, where: Prisma.SegmentWhereInput): P
     if (pair.workId === null || showId === undefined) continue;
     showsOf.set(pair.workId, (showsOf.get(pair.workId) ?? new Set()).add(showId));
   }
-  const out = new Map<number, WorkPlaysSummary>();
-  for (const [workId, shows] of showsOf) {
-    const span = showSpanOf(index, shows);
-    out.set(workId, { workId, timesPlayed: span.showIds.length, ...span });
-  }
-  return out;
+  return showsOf;
 }
 
 /** A work's shows in the show order, with the first and the last and their places in the index (for a sort). */
@@ -378,6 +380,15 @@ export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, W
     out.set(workId, { workId, kinds: [...heardKinds, ...[...kinds].filter((kind) => !heardKinds.includes(kind)).sort()], ...showSpanOf(index, shows) });
   }
   return out;
+}
+
+/**
+ * The listed shows where each public song was performed, of any show type, any extent and any set
+ * type (items 189, 222): a studio session or a fragment counts here. It decides which "Played
+ * with" names find a song, never a count (`allWorkSummaries` counts). Two queries.
+ */
+export async function performedShowsByWork(db: PrismaClient): Promise<Map<number, Set<number>>> {
+  return showsByWork(db, allOf(performedAtListedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }));
 }
 
 /** Why the song's "Played at N shows" leaves a row of its performance list out (HSA-535). */

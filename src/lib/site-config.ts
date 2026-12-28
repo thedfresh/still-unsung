@@ -8,6 +8,14 @@ export const SITE_DESCRIPTION = "The Robert Hunter Performance Archive";
 /** The site's logo, as a path in `public/` (the header draws it; the home page's `Organization` data names it). */
 export const SITE_LOGO_PATH = "/images/still-unsung-logo.png";
 
+/** The picture that a shared link to any public page shows (HSA-53): its path in `public/`, its size and its alt text. */
+export const SHARE_IMAGE = {
+  path: "/images/share-image.png",
+  width: 1200,
+  height: 630,
+  alt: "Still Unsung: The Robert Hunter Performance Archive, 1961-2015. Setlists, stats and more.",
+} as const;
+
 /** The home page's description in search results and link cards (its description meta tag). */
 export const HOME_DESCRIPTION = "Robert Hunter's shows, setlists and songs, with the sources for each fact.";
 

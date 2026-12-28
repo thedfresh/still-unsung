@@ -16,3 +16,21 @@ export const SECURITY_HEADERS: readonly { key: string; value: string }[] = [
     value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
   },
 ];
+
+/**
+ * The admin's own referrer rule: a page opened from the admin learns only the site's address, never
+ * the admin path. Otherwise the traffic script on that page would send the path to Umami (HSA-54).
+ * Not `no-referrer`: it can empty the `Origin` header that the admin's saves are checked by.
+ */
+const ADMIN_REFERRER_POLICY = { key: "Referrer-Policy", value: "strict-origin" } as const;
+
+/** The admin and the API are never indexed, whatever the page says. */
+const NOINDEX = { key: "X-Robots-Tag", value: "noindex" } as const;
+
+/** The header rules of Next.js (`next.config.ts`), in order: for one key, the last rule that matches a path wins. */
+export const HEADER_RULES = [
+  { source: "/:path*", headers: [...SECURITY_HEADERS] },
+  { source: "/admin", headers: [NOINDEX, ADMIN_REFERRER_POLICY] },
+  { source: "/admin/:path*", headers: [NOINDEX, ADMIN_REFERRER_POLICY] },
+  { source: "/api/:path*", headers: [NOINDEX] },
+];
