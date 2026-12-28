@@ -184,13 +184,29 @@ describe("the polite asking", () => {
     expect(asker.deferred).toBe(5);
   });
 
-  it("skips a site in this run when its robots.txt gives a server error or no answer", async () => {
-    const { outside, log } = standIn({ "https://sick.example/robots.txt": { status: 503 }, "https://mute.example/robots.txt": "down" });
+  it("asks for no page when robots.txt cannot be read, and stores that failure, so a site that is gone reaches the list", async () => {
+    const { outside, log } = standIn({
+      "https://dead.example/robots.txt": "nohost",
+      "https://dead.example/a": "nohost",
+      "https://sick.example/robots.txt": { status: 503 },
+      "https://mute.example/robots.txt": "down",
+    });
     const asker = new Asker(outside);
-    const verdicts = await asker.checkAll(["https://sick.example/a", "https://mute.example/a", "https://fine.example/a"]);
-    expect([...verdicts.keys()]).toEqual(["https://fine.example/a"]);
-    expect(log.some((entry) => entry.url === "https://sick.example/a")).toBe(false);
-    expect(asker.deferred).toBe(2);
+    const verdicts = await asker.checkAll(["https://dead.example/a", "https://dead.example/b", "https://sick.example/a", "https://mute.example/a"]);
+    expect(verdicts.get("https://dead.example/a")?.outcome).toBe("GONE");
+    expect(verdicts.get("https://dead.example/b")?.outcome).toBe("GONE");
+    expect(verdicts.get("https://sick.example/a")).toEqual({ outcome: "TEMPORARY", httpStatus: 503, movedTo: null });
+    expect(verdicts.get("https://mute.example/a")?.outcome).toBe("TEMPORARY");
+    expect(log.every((entry) => entry.url.endsWith("/robots.txt"))).toBe(true);
+    expect(asker.deferred).toBe(0);
+  });
+
+  it("leaves a site for the next run when its robots.txt answers 429", async () => {
+    const { outside, log } = standIn({ "https://busy.example/robots.txt": { status: 429 } });
+    const asker = new Asker(outside);
+    expect((await asker.checkAll(["https://busy.example/a"])).size).toBe(0);
+    expect(log).toHaveLength(1);
+    expect(asker.deferred).toBe(1);
   });
 
   it("stops asking a site in this run after a 429 answer", async () => {

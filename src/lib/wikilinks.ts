@@ -47,17 +47,18 @@ export function kindOfPrefix(prefix: string): WikilinkKind | null {
 
 const DATE_LINK = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(early|late))?$/i;
 
-/** Cut the end of a found address: end punctuation, and a ")" that has no "(" before it. */
+/** Cut a found address at the first ")" that has no "(" before it (the end of a markdown link), then drop end punctuation. */
 function trimAddress(found: string): string {
-  let url = found;
-  for (;;) {
-    const cut = url.replace(/[.,;]+$/, "");
-    const open = (cut.match(/\(/g) ?? []).length;
-    const close = (cut.match(/\)/g) ?? []).length;
-    const next = cut.endsWith(")") && close > open ? cut.slice(0, -1) : cut;
-    if (next === url) return url;
-    url = next;
+  let open = 0;
+  let end = found.length;
+  for (let at = 0; at < found.length; at++) {
+    if (found[at] === "(") open += 1;
+    else if (found[at] === ")" && --open < 0) {
+      end = at;
+      break;
+    }
   }
+  return found.slice(0, end).replace(/[.,;]+$/, "");
 }
 
 /** The web addresses of a text. Brackets inside an address stay when they balance: `.../Mike_Wilhelm_(musician)`. */

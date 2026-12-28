@@ -67,9 +67,14 @@ class Lane {
 
 type Reply = { status: number; location: string | null } | { status: null; noSuchHost: boolean };
 
+/** True when a request failed because the site's name does not exist. */
+function isNoSuchHost(error: unknown): boolean {
+  return (error as { cause?: { code?: string } } | null)?.cause?.code === "ENOTFOUND";
+}
+
 export class Asker {
   private readonly lanes = new Map<string, Lane>();
-  private readonly robots = new Map<string, Promise<RobotsRules | null>>();
+  private readonly robots = new Map<string, Promise<RobotsRules | Verdict | null>>();
   /** The sites that answered 429 ("too many requests"): no more requests to them in this run. */
   private readonly stopped = new Set<string>();
   /** The addresses left unasked in this run, because their site had trouble. They keep their last stored result. */
@@ -101,24 +106,26 @@ export class Asker {
         await response.body?.cancel().catch(() => undefined);
         return { status: response.status, location: response.headers.get("location") };
       } catch (error) {
-        const code = (error as { cause?: { code?: string } } | null)?.cause?.code;
-        return { status: null, noSuchHost: code === "ENOTFOUND" };
+        return { status: null, noSuchHost: isNoSuchHost(error) };
       }
     });
   }
 
   /**
    * The robots rules of a site: asked once per run, and only when one of its addresses needs them.
-   * Null when the file cannot be read now (a server error or no answer): the check skips the site in
-   * this run, since it does not know what the site allows. A 404 or another client error means no rules.
+   * When the file cannot be read (no such host, no answer, a server error), the check does not know
+   * what the site allows, so it asks for no page there. That failure is the answer for each of the
+   * site's addresses: a site that is gone must reach the list. Null for a 429: the site is only busy,
+   * and waits for the next run. A 404 or another client error means no rules.
    */
-  private rulesOf(url: string): Promise<RobotsRules | null> {
+  private rulesOf(url: string): Promise<RobotsRules | Verdict | null> {
     const origin = new URL(url).origin;
     let rules = this.robots.get(origin);
     if (!rules) {
       rules = (async () => {
         const text = await this.robotsText(`${origin}/robots.txt`);
-        if (text === "TROUBLE") return null;
+        if (text === "BUSY") return null;
+        if (typeof text === "object" && text !== null) return judge(url, { ...text, finalUrl: url, movedForGood: false });
         const parsed = text === null ? NO_RULES : parseRobots(text, CLIENT_NAME);
         const lane = this.lane(siteOf(url));
         lane.wait = waitFor(siteOf(url), parsed);
@@ -129,26 +136,26 @@ export class Asker {
     return rules;
   }
 
-  /** The text of robots.txt; null when the site has none (4xx); "TROUBLE" for a server error or no answer. */
-  private async robotsText(url: string): Promise<string | null> {
+  /** The text of robots.txt; null when the site has none (4xx); "BUSY" for a 429; the failure for a server error or no answer. */
+  private async robotsText(url: string): Promise<string | null | { status: number | null; noSuchHost: boolean }> {
     return this.lane(siteOf(url)).run(async () => {
       try {
         const response = await this.get(url, "follow");
         if (!response.ok) {
           await response.body?.cancel().catch(() => undefined);
-          return response.status >= 500 || response.status === 429 ? "TROUBLE" : null;
+          if (response.status === 429) return "BUSY";
+          return response.status >= 500 ? { status: response.status, noSuchHost: false } : null;
         }
         return await response.text();
-      } catch {
-        return "TROUBLE";
+      } catch (error) {
+        return { status: null, noSuchHost: isNoSuchHost(error) };
       }
     });
   }
 
   /**
    * Ask for one address, follow its redirects (each one a polite request), and judge the answer.
-   * Null when the address is not asked in this run: a private address, a site with no readable
-   * robots rules, or a site that already answered 429.
+   * Null when the address is not asked in this run: a private address, or a site that answered 429.
    */
   async check(url: string): Promise<Verdict | null> {
     if (isPrivateAddress(url)) return null;
@@ -157,6 +164,7 @@ export class Asker {
     if (this.stopped.has(site)) return null;
     const rules = await this.rulesOf(url);
     if (!rules) return null;
+    if ("outcome" in rules) return rules;
     if (!isAllowed(rules, first.pathname + first.search)) return { outcome: "SKIPPED", httpStatus: null, movedTo: null };
     let current = url;
     // The address after the last permanent hop that comes before any temporary one. A move counts

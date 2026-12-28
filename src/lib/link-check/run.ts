@@ -6,7 +6,7 @@ export interface RunCounts {
   failed: number;
   skipped: number;
   dropped: number;
-  /** Addresses not asked in this run because their site had trouble (robots.txt unreadable, or a 429 answer). */
+  /** Addresses not asked in this run because their site answered 429, or because they are private. */
   deferred: number;
 }
 

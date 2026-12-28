@@ -8,7 +8,7 @@ import { buildLinkReport } from "@/lib/data/link-check/report";
 import { runLinkCheck } from "@/lib/data/link-check/run";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
-import { addNote, entity, listValue, row } from "../support/show-builder";
+import { addNote, addSegment, addSet, addShow, entity, listValue, row, testSetType } from "../support/show-builder";
 
 // The link-rot check (HSA-657), on invented data: which outside links the public site shows, how
 // a run stores what it finds, which links the admin list names, and that no link changes.
@@ -130,5 +130,40 @@ describe("a run of the check", () => {
     expect(counts.dropped).toBe(1);
     expect((await buildLinkReport(db)).broken).toEqual([]);
     expect(await db.linkCheck.count({ where: { url: url("note") } })).toBe(0);
+  });
+});
+
+// Last in the file: these records add links, and the counts above do not expect them.
+describe("the links of a show", () => {
+  it("finds a citation's page and a private image's GDSets page, and names the show, never the private source", async () => {
+    const show = await addShow({ slug: `linktest-show-${tag}`, year: 1931, month: 2, day: 3 });
+    const setId = await addSet(show, await testSetType(tag));
+    const segment = await addSegment(setId, "a", { workId: null });
+    const kind = await listValue("source_kinds", "name", "poster");
+    const cite = async (isPublic: boolean, title: string, place: string) => {
+      const id = await entity("SOURCE", isPublic);
+      await row("sources", ["id", "key", "title", "sourceKindId"], [id, `key-${id}-${tag}`, title, kind]);
+      await query(`INSERT INTO citations ("entityId", "sourceId", aspect, place, "updatedAt") VALUES ($1, $2, 'SHOW_DATE'::"CitationAspect", $3, now())`, [show, id, place]);
+    };
+    const gdsets = `https://www.gdsets.com/1931-02-03-${tag}.htm`;
+    await cite(true, "Linktest Cited", url("cited-page"));
+    await cite(false, "Linktest Secret Image", gdsets);
+    await cite(false, "Linktest Secret Letter", url("secret-page"));
+    await noteWith(url("segment-note"), true, segment);
+
+    const links = await collectLinks(db);
+    expect(links.get(url("cited-page"))).toEqual([{ entityId: show, kind: "SHOW" }]);
+    expect(links.get(gdsets)).toEqual([{ entityId: show, kind: "SHOW" }]);
+    expect(links.has(url("secret-page"))).toBe(false);
+
+    const state = { clock: Date.now() + 10 * MIN_RUN_GAP_MS };
+    const answers = { [gdsets]: 404, [url("segment-note")]: 404 };
+    await runLinkCheck(db, standIn(answers, state));
+    state.clock += MIN_RUN_GAP_MS;
+    await runLinkCheck(db, standIn(answers, state));
+    const { broken } = await buildLinkReport(db);
+    expect(broken.map((link) => link.url).sort()).toEqual([gdsets, url("segment-note")].sort());
+    for (const link of broken) expect(link.holders.map((holder) => holder.href)).toEqual([`/admin/shows/${show}`]);
+    expect(JSON.stringify(broken)).not.toContain("Secret");
   });
 });
