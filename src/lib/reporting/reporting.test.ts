@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorFields, logText } from "@/lib/reporting/log";
 import { reportingSettings } from "@/lib/reporting/options";
 import { flushReports, reportError, startServerReporting, stopServerReporting } from "@/lib/reporting/server";
-import { MAX_SAME_ERROR, WINDOW_MS, createReportLimiter } from "@/lib/reporting/limit";
+import { MAX_ALL_ERRORS, MAX_SAME_ERROR, WINDOW_MS, createReportLimiter } from "@/lib/reporting/limit";
 import { isDatabaseError, safeMessage, scrubEvent } from "@/lib/reporting/scrub";
 
 type Envelope = Parameters<ReturnType<NonNullable<NodeOptions["transport"]>>["send"]>[0];
@@ -165,6 +165,16 @@ describe("what a report holds", () => {
     expect(isDatabaseError(Object.assign(new Error("x"), { code: "E_SAVE" }))).toBe(false);
   });
 
+  it("sends no message of a raw Postgres error when the original is only a rejected promise", () => {
+    const event = { type: undefined, exception: { values: [{ type: "error", value: "Key (name)=(private words) exists" }, { type: "Error", value: "Save failed: private words" }] } } as ErrorEvent;
+    expect(scrubEvent(event, Promise.resolve()).exception?.values?.map((value) => value.value)).toEqual(["", ""]);
+  });
+
+  it("logs no message of an error whose cause is a database error", () => {
+    const cause = Object.assign(new Error("Key (name)=(private words) exists"), { name: "DriverAdapterError" });
+    expect(errorFields(new Error("Save failed: private words", { cause })).message).toBe("");
+  });
+
   it("logs no message of a database error", () => {
     const error = Object.assign(new Error("duplicate (PRIVATE-NOTE-TEXT)"), { severity: "ERROR", code: "23505", detail: "d" });
     expect(logText("error", "Request failed", {}, error)).not.toContain("PRIVATE-NOTE-TEXT");
@@ -210,9 +220,21 @@ describe("the report limit", () => {
     time += WINDOW_MS;
     expect(limiter.allow(event("outage"))).toBe(true);
   });
+
+  it("limits all errors together, also when each message differs", () => {
+    const limiter = createReportLimiter(() => 0);
+    const sent = Array.from({ length: MAX_ALL_ERRORS + 10 }, (_, n) => limiter.allow(event(`record ${n}`))).filter(Boolean);
+    expect(sent).toHaveLength(MAX_ALL_ERRORS);
+  });
 });
 
 describe("safeMessage", () => {
+  it("cuts a whole query string and a fragment, also on the home page's address", () => {
+    expect(safeMessage("Error", "Failed at /shows?q=(live)+o'clock now")).toBe("Failed at /shows now");
+    expect(safeMessage("Error", "Failed at https://example.test/?q=words")).toBe("Failed at https://example.test/");
+    expect(safeMessage("Error", "Failed at /shows#typed")).toBe("Failed at /shows");
+  });
+
   it("keeps the first line, cut at 200 characters", () => {
     expect(safeMessage("Error", "first\nsecond")).toBe("first");
     expect(safeMessage("Error", "x".repeat(300))).toHaveLength(201);

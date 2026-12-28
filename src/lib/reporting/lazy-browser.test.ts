@@ -54,6 +54,8 @@ describe("lazy browser reporting", () => {
     window.dispatchEvent(new ErrorEvent("error", { error, message: "An island failed" }));
     await vi.waitFor(() => expect(reported).toEqual([error]));
     expect(fetchSpy.mock.calls[0][0]).toBe("/api/reporting-config");
+    // The site's password goes with the request: without it, a protected site answers 401.
+    expect(fetchSpy.mock.calls[0][1]).toMatchObject({ credentials: "same-origin" });
     expect(started).toEqual([[DSN, "staging", "release-2026-12-10"]]);
     // The listeners are gone: the loaded reporter handles later errors itself.
     expect(remove.mock.calls.map(([type]) => type)).toEqual(["error", "unhandledrejection"]);
@@ -83,5 +85,27 @@ describe("lazy browser reporting", () => {
     reportCaughtErrorLazily(Object.assign(new Error("Server render failed"), { digest: "123" }));
     await vi.waitFor(() => expect(reported).toEqual([error]));
     expect(started).toHaveLength(1);
+  });
+
+  it("does not report an uncaught error that the server reported, and still hears the next one", async () => {
+    serverConfig({ dsn: DSN });
+    reportBrowserErrorsLazily();
+    window.dispatchEvent(new ErrorEvent("error", { error: Object.assign(new Error("Server render failed"), { digest: "123" }) }));
+    const error = new Error("An island failed");
+    window.dispatchEvent(new ErrorEvent("error", { error }));
+    await vi.waitFor(() => expect(reported).toEqual([error]));
+  });
+
+  it("asks again at the next error when the server did not answer, three times at most", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("", { status: 502 }));
+    reportBrowserErrorsLazily();
+    // The test runner counts an error that no listener hears as its own failure.
+    window.addEventListener("error", () => {});
+    for (let n = 1; n <= 5; n += 1) {
+      window.dispatchEvent(new ErrorEvent("error", { error: new Error(`Error ${n}`) }));
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+    expect(started).toEqual([]);
   });
 });

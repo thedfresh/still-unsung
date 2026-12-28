@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/browser";
 import type { BrowserOptions } from "@sentry/browser";
+import { isServerReported } from "@/lib/reporting/lazy-browser";
 import { commonOptions, reportingSettings } from "@/lib/reporting/options";
 
 /**
@@ -15,8 +16,11 @@ export function startBrowserReporting(
 ): boolean {
   const settings = reportingSettings(dsn, environment, release);
   if (!settings) return false;
+  const options = commonOptions(settings);
   Sentry.init({
-    ...commonOptions(settings),
+    ...options,
+    // The server reported an error with a digest already.
+    beforeSend: (event, hint) => (isServerReported(hint.originalException) ? null : options.beforeSend(event, hint)),
     integrations: [Sentry.globalHandlersIntegration(), Sentry.dedupeIntegration(), Sentry.linkedErrorsIntegration()],
     ...(transport ? { transport } : {}),
   });

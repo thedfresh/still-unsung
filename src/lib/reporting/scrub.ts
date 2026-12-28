@@ -10,11 +10,16 @@ import type { ErrorEvent } from "@sentry/node";
 /** The longest message line a report or a log line keeps. */
 const MAX_MESSAGE = 200;
 
-/** A query string after a path or an address. */
-const QUERY_AFTER_PATH = /((?:https?:\/\/|\/)[^\s?#"'`)]+)\?[^\s"'`)]*/g;
+/** A query string or a fragment after a path or an address, to the next space or double quote. */
+const QUERY_AFTER_PATH = /((?:https?:\/\/|\/)[^\s?#"'`)]*)[?#][^\s"]*/g;
 
 /** The names of the database libraries' errors: Prisma, its driver adapters and `pg`. */
 const DATABASE_ERROR_NAME = /^(Prisma|DriverAdapterError|DatabaseError|PostgresError)/i;
+
+/** True for the name of a database error. A raw `pg` error is named "error", in small letters. */
+function isDatabaseName(name: string): boolean {
+  return name === "error" || DATABASE_ERROR_NAME.test(name);
+}
 
 /** A Postgres error code: five characters, as `pg` puts it in `code`. */
 const POSTGRES_CODE = /^[0-9A-Z]{5}$/;
@@ -28,7 +33,7 @@ export function isDatabaseError(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
   const fields = value as Record<string, unknown>;
   const className = (value as { constructor?: { name?: unknown } }).constructor?.name;
-  if (typeof fields.name === "string" && DATABASE_ERROR_NAME.test(fields.name)) return true;
+  if (typeof fields.name === "string" && isDatabaseName(fields.name)) return true;
   if (typeof className === "string" && DATABASE_ERROR_NAME.test(className)) return true;
   if (typeof fields.clientVersion === "string") return true;
   return typeof fields.severity === "string" && typeof fields.code === "string" && POSTGRES_CODE.test(fields.code) && ("routine" in fields || "detail" in fields);
@@ -48,7 +53,7 @@ export function hasDatabaseError(error: unknown, depth = 0): boolean {
  * a record.
  */
 export function safeMessage(name: string | undefined, message: string | undefined): string {
-  if (!message || (name && DATABASE_ERROR_NAME.test(name))) return "";
+  if (!message || (name && isDatabaseName(name))) return "";
   const firstLine = message.split(/\r?\n/, 1)[0].replace(QUERY_AFTER_PATH, "$1");
   return firstLine.length > MAX_MESSAGE ? `${firstLine.slice(0, MAX_MESSAGE)}…` : firstLine;
 }
@@ -72,7 +77,8 @@ function cutAddress(value: string | undefined): string | undefined {
  */
 export function scrubEvent(event: ErrorEvent, original?: unknown): ErrorEvent {
   // A database error anywhere in the chain: no message at all, however the error is named.
-  const noMessages = hasDatabaseError(original);
+  // For an unhandled rejection the original can be the promise, so the reported names count too.
+  const noMessages = hasDatabaseError(original) || (event.exception?.values ?? []).some((value) => value.type !== undefined && isDatabaseName(value.type));
   const values = event.exception?.values?.map((value) => ({
     type: value.type,
     value: noMessages ? "" : safeMessage(value.type, value.value),
