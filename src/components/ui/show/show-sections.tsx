@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import type { PublicRelease } from "@/lib/data/public/show-releases";
@@ -173,8 +173,18 @@ function TypeBadge({ type, href }: { type: string | null; href?: string }) {
   );
 }
 
-/** A recording's name longer than this is set in the smaller size, so that it fits on one line. */
+/** A recording's name longer than this is set in the smaller size, so that most names fit on one line. */
 const LONG_NAME = 36;
+
+/** A recording's name, whole. A name too long for its line breaks after a dot, never in the middle of a part that fits. */
+function WholeName({ name }: { name: string }) {
+  return name.split(/(?<=\.)/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ));
+}
 
 function RecordingLine({ recording, sources, brief, player }: { recording: PublicRecording; sources: RecordingSources | undefined; brief: boolean; player?: ReactNode }) {
   // The Complete view's brief line names only the taper (HSA-568); the other views keep the length and circulation.
@@ -190,53 +200,56 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
   const shown = facts.filter(Boolean);
   // The type, then the archive item's name as a link, then any facts.
   return (
-    // One wrapping line: the badge, the name, the facts. A name with no room beside the badge takes the next line, whole.
-    <li className="col-span-2 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line py-2 text-ink first:border-t-0 first:pt-0">
+    // Two columns: the badge, then the name with every fact under or beside it, so the badges line up down the list.
+    <li className="col-span-2 grid grid-cols-subgrid items-baseline border-t border-line py-2 text-ink first:border-t-0 first:pt-0">
       <TypeBadge type={recording.type} href={recording.links[0]?.url} />
-      {recording.links.map((link) => (
-        // The name and its icon share one line and never wrap: researchers know a recording by its name. A long name is
-        // set smaller; as a last resort it ends in "…", with the whole name in the tooltip and for a screen reader.
-        <a
-          key={link.url}
-          href={link.url}
-          title={link.label}
-          rel="noopener noreferrer"
-          data-recording-link
-          className={`flex max-w-full min-w-0 gap-1 text-gold-darker ${link.label === YOUTUBE_LINK_SYSTEM ? "min-h-6 items-center self-center" : "items-baseline"} ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
-        >
-          {link.label === YOUTUBE_LINK_SYSTEM ? (
-            // A video on YouTube shows the site's icon in place of its name (item 230).
-            <>
-              <ServiceIcon service={YOUTUBE_LINK_SYSTEM} />
-              <span className="sr-only">{link.label}</span>
-            </>
-          ) : (
-            <span className="min-w-0 truncate underline underline-offset-3">{link.label}</span>
-          )}
-          <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-          {link.label !== YOUTUBE_LINK_SYSTEM && <span aria-hidden="true" data-no-copy="" className="shrink-0">↗</span>}
-        </a>
-      ))}
-      {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}
-      {sources && <SourceMarks notes={sources.notes} />}
-    {/* The player's place, under its recording's links (2026-12-16): the player is built after the launch. */}
-      {player && (
-        <div data-recording-player className="w-full pt-1">
-          {player}
-        </div>
-      )}
-      {sources && sources.supports.length > 0 && (
-        <span className="w-full text-small text-body">
-          Supports:{" "}
-          {sources.supports.map((item, i) => (
-            <span key={item.note}>
-              {i > 0 && "; "}
-              {item.claim}
-              <SourceMarks notes={[item.note]} />
-            </span>
-          ))}
-        </span>
-      )}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        {recording.links.map((link) => (
+          // Researchers know a recording by its name, so the name is never cut: a long one is set smaller and may take a
+          // second line in its column (user, 2026-12-28). No space before the arrow, so it never stands alone on a line.
+          <a
+            key={link.url}
+            href={link.url}
+            rel="noopener noreferrer"
+            data-recording-link
+            className={`max-w-full min-w-0 text-gold-darker ${link.label === YOUTUBE_LINK_SYSTEM ? "flex min-h-6 items-center gap-1 self-center" : "wrap-break-word"} ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
+          >
+            {link.label === YOUTUBE_LINK_SYSTEM ? (
+              // A video on YouTube shows the site's icon in place of its name (item 230).
+              <>
+                <ServiceIcon service={YOUTUBE_LINK_SYSTEM} />
+                <span className="sr-only">{link.label}</span>
+              </>
+            ) : (
+              <span className="underline underline-offset-3">
+                <WholeName name={link.label} />
+              </span>
+            )}
+            {link.label !== YOUTUBE_LINK_SYSTEM && <span aria-hidden="true" data-no-copy="">{"\u00a0↗"}</span>}
+            <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+          </a>
+        ))}
+        {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}
+        {sources && <SourceMarks notes={sources.notes} />}
+        {/* The player's place, under its recording's links (2026-12-16): the player is built after the launch. */}
+        {player && (
+          <div data-recording-player className="w-full pt-1">
+            {player}
+          </div>
+        )}
+        {sources && sources.supports.length > 0 && (
+          <span className="w-full text-small text-body">
+            Supports:{" "}
+            {sources.supports.map((item, i) => (
+              <span key={item.note}>
+                {i > 0 && "; "}
+                {item.claim}
+                <SourceMarks notes={[item.note]} />
+              </span>
+            ))}
+          </span>
+        )}
+      </div>
     </li>
   );
 }

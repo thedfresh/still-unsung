@@ -194,6 +194,16 @@ describe("CompleteView sections", () => {
     expect(vimeo.textContent).toContain("Vimeo");
   });
 
+  it("gives a recording's whole name, which breaks only after a dot, with the taper beside it and the type apart", () => {
+    const label = "xx1978-03-12.fob.invented.taper.148332.flac1648";
+    const page = draw({ recordings: [{ id: 9, type: "AUD", taper: "Invented Taper", lengthMinutes: null, inCirculation: true, links: [{ label, url: "https://example.org/x" }] }] });
+    const link = page.querySelector("[data-recording-link]")!;
+    expect(link.textContent).toBe(`${label}\u00a0↗ (opens another site)`);
+    expect(link.querySelectorAll("wbr")).toHaveLength(5);
+    expect(link.parentElement?.textContent).toContain("taped by Invented Taper");
+    expect(link.parentElement?.textContent).not.toContain("AUD");
+  });
+
   it("puts a release after the show's recordings, and links an album to its page", () => {
     const page = draw(
       { recordings: [{ id: 9, type: "SBD", taper: null, lengthMinutes: null, inCirculation: true, links: [{ label: "Invented item", url: "https://example.org/x" }] }] },
