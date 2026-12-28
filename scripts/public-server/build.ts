@@ -19,7 +19,8 @@ import path from "node:path";
 import { compile, optimize } from "@tailwindcss/node";
 import { Scanner } from "@tailwindcss/oxide";
 import sharp from "sharp";
-import { build, type LogLevel, type RollupLog } from "rolldown";
+import { build } from "rolldown";
+import { isPackage, quietLog } from "../bundle-helpers.ts";
 import { ISLAND_KINDS } from "../../src/components/ui/island.ts";
 import { islandFiles } from "../../src/public-server/island-files.ts";
 import { APP_ICONS, DISPLAY_FONT, OWN_PREFIX, RESIZED_IMAGES, copyWidths, displayFontCss, type AssetManifest, type ImageCopy, type StaticFile } from "../../src/public-server/static-files.ts";
@@ -53,13 +54,6 @@ const BROWSER_STUBS: Record<string, string> = {
   "@/components/ui/page-address": "page-address.ts",
   "next/link": "next-link.tsx",
 };
-
-/** Drop React's "use client" notes; fail on a module that is not found. */
-function quietLog(level: LogLevel, log: RollupLog, handler: (level: LogLevel, log: RollupLog) => void): void {
-  if (log.code === "MODULE_LEVEL_DIRECTIVE") return;
-  if (log.code === "UNRESOLVED_IMPORT") throw new Error(log.message);
-  handler(level, log);
-}
 
 /**
  * The islands' browser bundles (HSA-606) and the loading bar's script (HSA-619): one entry per
@@ -156,8 +150,7 @@ async function bundle(): Promise<void> {
             throw new Error(`The plain public server has no stand-in for "${id}" (imported by ${importer}). Add one in src/public-server/stubs/ and in STUBS here.`);
           }
           // A package (not a path, not an `@/` module) loads from node_modules at run time.
-          const bare = !id.startsWith(".") && !id.startsWith("@/") && !id.startsWith("\0") && !path.isAbsolute(id);
-          return bare ? { id, external: true } : null;
+          return isPackage(id) ? { id, external: true } : null;
         },
       },
     ],

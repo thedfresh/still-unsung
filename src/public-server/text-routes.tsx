@@ -5,8 +5,10 @@ import { GONE_METADATA, GoneBody } from "@/components/ui/text-pages/gone-page";
 import { GuideArticle, guidePageMetadata } from "@/components/ui/text-pages/guide-route";
 import { ShowsThatWerentArticle, showsThatWerentMetadata } from "@/components/ui/text-pages/shows-that-werent-page";
 import { TapesWantedArticle, tapesWantedMetadata } from "@/components/ui/text-pages/tapes-wanted-page";
+import { UpdatesArticle, updatesMetadata } from "@/components/ui/text-pages/updates-page";
 import { resolve } from "@/lib/data/addresses";
 import { tapesListOf } from "@/lib/shows/tapes-wanted";
+import { updatesViewOf } from "@/lib/updates/updates-view";
 import type { PageRoute } from "@/public-server/pages";
 
 /**
@@ -33,6 +35,18 @@ export const TAPES_WANTED_ROUTE: PageRoute = {
   async load(_match, url) {
     const list = tapesListOf(url.searchParams);
     return { metadata: await tapesWantedMetadata(list), body: <TapesWantedArticle list={list} /> };
+  },
+};
+
+/**
+ * Recent updates on the plain server (HSA-655): `/updates`, drawn by the component the Next.js
+ * route draws, for the view the address asks for (`updatesViewOf`). Any other key is allowed.
+ */
+export const UPDATES_ROUTE: PageRoute = {
+  pattern: /^\/updates$/,
+  async load(_match, url) {
+    const view = updatesViewOf(url.searchParams);
+    return { metadata: await updatesMetadata(view), body: <UpdatesArticle view={view} /> };
   },
 };
 

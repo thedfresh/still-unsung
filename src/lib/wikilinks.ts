@@ -47,8 +47,23 @@ export function kindOfPrefix(prefix: string): WikilinkKind | null {
 
 const DATE_LINK = /^(\d{4})-(\d{2})-(\d{2})(?:\s+(early|late))?$/i;
 
+/** Cut a found address at the first ")" that has no "(" before it (the end of a markdown link), then drop end punctuation. */
+function trimAddress(found: string): string {
+  let open = 0;
+  let end = found.length;
+  for (let at = 0; at < found.length; at++) {
+    if (found[at] === "(") open += 1;
+    else if (found[at] === ")" && --open < 0) {
+      end = at;
+      break;
+    }
+  }
+  return found.slice(0, end).replace(/[.,;]+$/, "");
+}
+
+/** The web addresses of a text. Brackets inside an address stay when they balance: `.../Mike_Wilhelm_(musician)`. */
 export function findUrls(text: string): string[] {
-  return [...text.matchAll(/https?:\/\/[^\s<>)\]"']+/gi)].map((m) => m[0].replace(/[.,;]+$/, ""));
+  return [...text.matchAll(/https?:\/\/[^\s<>\]"']+/gi)].map((m) => trimAddress(m[0]));
 }
 
 /** A full date, as a show link names it: `1978-10-14` or `1978-10-14 late`. */

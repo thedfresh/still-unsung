@@ -49,6 +49,8 @@ export const FOOTER_NAV: readonly { href: string; label: string }[] = [
   { href: "/credits", label: "Credits and rights" },
   { href: "/credits#citing", label: "Citing the archive" },
   { href: "/shows-that-werent", label: "Shows that weren't" },
+  // HSA-655: proposed place; the user confirms it on staging.
+  { href: "/updates", label: "Recent updates" },
   { href: "/rss.xml", label: "RSS feed" },
   { href: "/contact", label: "Contact" },
 ];

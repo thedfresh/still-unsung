@@ -21,6 +21,7 @@ export const NEVER_WRITTEN_TYPES = [
   "Changeset",
   "ChangesetItem",
   "RecentUpdate",
+  "LinkCheck",
   "Draft",
   "Backlink",
   "Address",

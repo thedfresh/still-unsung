@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { PREFIX_KIND, findWikilinks, kindOfPrefix } from "@/lib/wikilinks";
+import { PREFIX_KIND, findUrls, findWikilinks, kindOfPrefix } from "@/lib/wikilinks";
+
+describe("web addresses in a text", () => {
+  it("keeps balanced brackets inside an address", () => {
+    expect(findUrls("See https://en.wikipedia.org/wiki/Mike_Wilhelm_(musician).")).toEqual(["https://en.wikipedia.org/wiki/Mike_Wilhelm_(musician)"]);
+    expect(findUrls("(see https://example.org/a)")).toEqual(["https://example.org/a"]);
+    expect(findUrls("(https://en.wikipedia.org/wiki/X_(y))")).toEqual(["https://en.wikipedia.org/wiki/X_(y)"]);
+  });
+
+  it("ends an address where its markdown link ends", () => {
+    expect(findUrls("[Site](https://a.example/x): text")).toEqual(["https://a.example/x"]);
+    expect(findUrls("**[Site](https://a.example/x)**")).toEqual(["https://a.example/x"]);
+    expect(findUrls("[A](https://a.example/1)/[B](https://b.example/2)")).toEqual(["https://a.example/1", "https://b.example/2"]);
+    expect(findUrls("[M](https://en.wikipedia.org/wiki/X_(y)), and more")).toEqual(["https://en.wikipedia.org/wiki/X_(y)"]);
+  });
+});
 
 describe("wikilinks", () => {
   it("reads dates, typed links and link text", () => {
