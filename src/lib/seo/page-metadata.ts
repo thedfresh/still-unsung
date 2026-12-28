@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
+import { SHARE_IMAGE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
 /** The metadata of every page, which a page's own metadata overrides: the root layout's. */
@@ -24,17 +24,19 @@ export interface PageFacts {
 
 /**
  * The metadata of a public page (SEO rules, "Changes for HSA-39", item 5): the title, the
- * description, the canonical link and the Open Graph card, each built from the one site origin.
+ * description, the canonical link and the link card with the archive's picture, each built from the one site origin.
  * A page that is not indexed says `noindex, follow`. Pure: the origin is given.
  */
 export function metadataFor(origin: string, page: PageFacts): Metadata {
   const url = `${origin}${page.path}`;
+  const { path, width, height, alt } = SHARE_IMAGE;
+  const picture = `${origin}${path}`;
   return {
     title: page.title,
     description: page.description,
     alternates: { canonical: url, ...(page.markdown ? { types: { "text/markdown": `${origin}${page.markdown}` } } : {}) },
-    openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url, title: page.title, description: page.description },
-    twitter: { card: "summary", title: page.title, description: page.description },
+    openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url, title: page.title, description: page.description, images: [{ url: picture, width, height, alt }] },
+    twitter: { card: "summary_large_image", title: page.title, description: page.description, images: [{ url: picture, alt }] },
     ...(page.index === false ? { robots: { index: false, follow: true } } : {}),
   };
 }
