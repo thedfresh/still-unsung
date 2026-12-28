@@ -7,7 +7,7 @@
 export const UMAMI_DEFAULT_SCRIPT_URL = "https://cloud.umami.is/script.js";
 
 /** The sentence of the credits page. It shows only when the script is on. */
-export const TRAFFIC_COUNT_NOTE = "We count visits with Umami, without cookies.";
+export const TRAFFIC_COUNT_NOTE = "We count visits, and the words typed in the search box, with Umami, an outside service. It sets no cookies.";
 
 export interface TrafficScript {
   src: string;

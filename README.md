@@ -246,10 +246,18 @@ and the plain public server alike:
 | `UMAMI_SCRIPT_URL` | The script address. It must be https. Default: `https://cloud.umami.is/script.js`. |
 
 The script loads with `defer` on the public pages only. It is never on the admin or sign-in pages.
-It leaves out the query string, so the words typed in the search box are never sent, and it
-respects the browser's "do not track" setting. The credits page says that visits are counted
-only when the ID is set. The content security policy has no `script-src` or `connect-src` yet, so
-it blocks nothing; add the Umami address there if that changes.
+The page views leave out the query string. The public search sends one custom event, `search`,
+with the words (trimmed, at most 100 characters), whether anything was found, and how the visitor
+searched (`results` page, `suggestion` picked, or `typing` with no suggestion, after a pause of two
+seconds). A repeat of the same words within a minute counts once. The admin search and the list
+filters send nothing. The script respects the browser's "do not track" setting, and nothing is
+sent when the ID is unset or the script is blocked. The 404 page holds no script, because an
+admin's bad address ends there. The credits page names the count, and the words, only when the ID
+is set.
+
+The script loads from `cloud.umami.is` and posts to `gateway.umami.is`. The content security
+policy has no `script-src` or `connect-src` yet, so it blocks nothing; add both hosts there if that
+changes.
 
 ## Rules
 

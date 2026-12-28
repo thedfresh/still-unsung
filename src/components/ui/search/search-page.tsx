@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { island } from "@/components/ui/island";
 import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
-import { SearchResults } from "@/components/ui/search/search-results";
+import { isEmptyFound, SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
-import { find } from "@/lib/data/search";
+import { find, type Found } from "@/lib/data/search";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 
@@ -30,15 +30,27 @@ export function searchText(raw: string | readonly string[] | null | undefined): 
   return first?.slice(0, MAX_SEARCH) ?? "";
 }
 
+/** The box (which records the search) and the results of a search that has text. */
+function ResultsFor({ searched, found }: { searched: string; found: Found }) {
+  return (
+    <>
+      <AgainBox key={searched} name="Search again" initial={searched} result={isEmptyFound(found) ? "none" : "found"} />
+      <SearchResults text={searched} found={found} />
+    </>
+  );
+}
+
 async function Results({ text }: { text: Promise<string> }) {
   const searched = await text;
   return (
     <>
-      <AgainBox key={searched} name="Search again" initial={searched} />
       {searched.trim() === "" ? (
-        <p className="text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
+        <>
+          <AgainBox key={searched} name="Search again" initial={searched} />
+          <p className="text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
+        </>
       ) : (
-        <SearchResults text={searched} found={await find(searched)} />
+        <ResultsFor searched={searched} found={await find(searched)} />
       )}
     </>
   );

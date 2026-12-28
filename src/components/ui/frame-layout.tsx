@@ -16,7 +16,7 @@ const HeaderSearchBox = island("search-box", SearchBox);
  * box. Next.js (`SiteFrame`) and the plain public server (`PlainFrame`) both draw it; each passes
  * its own menu, and each gives `next/link` and `next/image` their own meaning.
  */
-export function FrameLayout({ nav, children }: { nav: ReactNode; children: ReactNode }) {
+export function FrameLayout({ nav, children, counted = true }: { nav: ReactNode; children: ReactNode; counted?: boolean }) {
   return (
     <>
       <a
@@ -41,9 +41,11 @@ export function FrameLayout({ nav, children }: { nav: ReactNode; children: React
         {children}
       </main>
       <SiteFooter />
-      <Suspense fallback={null}>
-        <TrafficScript />
-      </Suspense>
+      {counted && (
+        <Suspense fallback={null}>
+          <TrafficScript />
+        </Suspense>
+      )}
     </>
   );
 }

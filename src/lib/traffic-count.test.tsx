@@ -53,7 +53,7 @@ describe("the public frame of both servers", () => {
       const script = scripts[0]!;
       expect(script.getAttribute("src")).toBe(UMAMI_DEFAULT_SCRIPT_URL);
       expect(script.hasAttribute("defer")).toBe(true);
-      // No search text is sent: the query string is left out. The browser's "do not track" is kept.
+      // The page views leave the query string out. The browser's "do not track" is kept.
       expect(script.getAttribute("data-exclude-search")).toBe("true");
       expect(script.getAttribute("data-do-not-track")).toBe("true");
 
@@ -62,6 +62,14 @@ describe("the public frame of both servers", () => {
       expect(off.querySelectorAll("script")).toHaveLength(0);
     });
   }
+
+  it("the drawn 404 page holds no script, even with an ID (an admin's bad address ends there)", async () => {
+    vi.stubEnv("UMAMI_WEBSITE_ID", ID);
+    const { default: NotFound } = await import("@/app/not-found");
+    const page = new DOMParser().parseFromString(await htmlOf(<NotFound />), "text/html");
+    expect(page.body.textContent).toContain("Page not found");
+    expect(page.querySelectorAll("script[data-website-id]")).toHaveLength(0);
+  });
 
   it("the credits sentence shows only when the script is on", async () => {
     vi.stubEnv("UMAMI_WEBSITE_ID", ID);
