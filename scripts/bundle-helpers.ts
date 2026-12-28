@@ -1,4 +1,4 @@
-// What the two node bundles share (the plain public server and the link check, HSA-657).
+// What the node bundles share (the plain public server and the server jobs).
 import path from "node:path";
 import type { LogLevel, RollupLog } from "rolldown";
 

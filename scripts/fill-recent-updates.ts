@@ -3,6 +3,7 @@ import { fillRecentUpdates } from "../src/lib/data/updates/fill.ts";
 import { withDatabase } from "./with-database.ts";
 
 // Usage: npm run db:fill-recent-updates
+// On the server, in the release folder: node --env-file=.env build/recent-updates/fill-recent-updates.mjs
 // Fills in the rows of the updates page (HSA-652) for the changes saved before the
 // `recent_updates` table existed. A save stores its own rows; this is only for older changes.
 // It is safe to run again: a change that has rows is left as it is. It writes only
