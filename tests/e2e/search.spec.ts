@@ -30,7 +30,7 @@ test.describe("search (HSA-303)", () => {
 
     // A date: the day's list, with no query.
     await box.fill(`${fixture.year}-${fixture.on}`);
-    await expect(suggestions.getByRole("option", { name: /^Shows in / })).toBeVisible();
+    await expect(suggestions.getByRole("option", { name: /^Shows on / })).toBeVisible();
 
     // Enter submits the plain form to the results page.
     await box.fill(fixture.names.alpha);

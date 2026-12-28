@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { performedShowsByWork, allWorkSummaries } from "@/lib/data/counting";
+import { getPublicBandPage } from "@/lib/data/public/band";
+import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { listPublicSongs } from "@/lib/data/public/work-list";
@@ -62,7 +64,7 @@ describe("places and show totals", () => {
     expect(named(`Mixed Hall ${tag}`)?.shows).toBe(3);
     const page = await getPublicPlacePage(`mixed-${tag}`, db);
     expect(page?.totalShows).toBe(3);
-    expect(page?.listedShows).toBe(3);
+    expect(page?.shows.rows).toHaveLength(3);
   });
 });
 
@@ -92,5 +94,47 @@ describe("a song's counts and its 'Played with' names", () => {
     const songs = await listPublicSongs(songListParamsSchema.parse({}), db);
     expect(songs.names.with.map((name) => name.label)).toContain(`Session Band ${tag}`);
     expect(songs.rows.find((one) => one.slug === `clementine-${tag}`)?.plays).toBe(1);
+  });
+
+  it("keeps gaps, the debut and the last play on the counted shows only", async () => {
+    const kind = await songWorkKind();
+    const setType = await testSetType(tag);
+    const song = await entity("WORK");
+    await row("works", ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"], [song, `Gap Song ${tag}`, `gap-song-${tag}`, kind, [], [], []]);
+    const first = await addShow({ slug: `g-first-${tag}`, year: 1970, month: 1, day: 1 });
+    const studio = await addShow({ slug: `g-studio-${tag}`, year: 1969, month: 1, day: 1 });
+    await typed(studio, "Studio Session", false);
+    const last = await addShow({ slug: `g-last-${tag}`, year: 1971, month: 1, day: 1 });
+    for (const showId of [first, studio, last]) await addSet(showId, setType).then((setId) => addSegment(setId, "a", { workId: song }));
+    const summary = (await allWorkSummaries(db)).get(song);
+    expect(summary?.timesPlayed).toBe(2);
+    expect(summary?.showIds).toEqual([first, last]);
+  });
+});
+
+describe("band and person totals", () => {
+  it("count every show that took place with Hunter, and leave out a canceled, a spurious and a Hunter-less date", async () => {
+    const band = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [band, `Totals Band ${tag}`, `totals-band-${tag}`, true]);
+    const show = (name: string, day: number, extra: Record<string, unknown> = {}) => addShow({ slug: `t-${name}-${tag}`, year: 1971, month: 2, day, bandId: band, ...extra });
+    await show("concert", 1);
+    const session = await show("session", 2);
+    await typed(session, "Studio Session", false);
+    await show("canceled", 3, { status: "CANCELED" });
+    await show("spurious", 4, { status: "SPURIOUS" });
+    const without = await show("without", 5);
+    const hunter = await row("people", ["id", "name", "key"], [await entity("PERSON"), "Robert Hunter", "robert-hunter"]);
+    await row("lineup_entries", ["id", "personId", "showId", "absent"], [await entity("LINEUP_ENTRY"), hunter, without, true]);
+
+    const person = await entity("PERSON");
+    await row("people", ["id", "name", "slug", "key"], [person, `Totals Person ${tag}`, `totals-person-${tag}`, `totals-person-${tag}`]);
+    await query(`INSERT INTO lineup_entries (id, "personId", "bandId", "dateYear", "updatedAt") VALUES ($1, $2, $3, 1971, now())`, [await entity("LINEUP_ENTRY"), person, band]);
+
+    const bandPage = await getPublicBandPage(`totals-band-${tag}`, db);
+    expect(bandPage?.totalShows).toBe(2);
+    expect(bandPage?.shows.rows).toHaveLength(2);
+    const personPage = await getPublicPersonPage(`totals-person-${tag}`, db);
+    expect(personPage?.totalShows).toBe(2);
+    expect(personPage?.shows.rows).toHaveLength(2);
   });
 });

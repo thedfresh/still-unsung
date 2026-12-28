@@ -47,6 +47,17 @@ describe("how dates read on the public pages (HSA-650, item 225)", () => {
     expect(publicDate(range([1964, null, null], [1963, null, null])).text).toBe("1963–1964");
   });
 
+  it("keeps a day that only one end has, and does not repeat the year", () => {
+    expect(publicDate(range([1963, 6, null])).text).toBe("May 17, 1963 – June 1963");
+    expect(publicDate(range([1963, 6, 2], [1963, 5, null])).text).toBe("May 1963 – June 2, 1963");
+    expect(publicDate(range([1963, 5, null], [1963, null, null])).text).toBe("1963");
+    expect(publicDate(range([1963, null, null], [1963, 5, null])).text).toBe("1963");
+  });
+
+  it("uses the site's own words for a date of unknown certainty", () => {
+    expect(dateInSentence({ ...base, dateYear: 1961, dateMonth: 7, dateDay: null, dateCertainty: "UNKNOWN" })).toBe("in July 1961, date not known");
+  });
+
   it("puts a date in a sentence with its preposition and its doubt", () => {
     expect(dateInSentence({ ...base, dateYear: 1963, dateMonth: 5, dateDay: 17 })).toBe("on May 17, 1963");
     expect(dateInSentence({ ...base, dateYear: 1963, dateMonth: null, dateDay: null, dateAsWritten: "Summer 1963" })).toBe("in Summer 1963");

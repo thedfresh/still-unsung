@@ -46,14 +46,14 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
   it("lists the studio date, marked by its type, and counts it in the totals (items 189, 224)", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     expect(hall.totalShows).toBe(5);
-    expect(hall.listedShows).toBe(5);
+    expect(hall.shows.rows).toHaveLength(5);
     const studio = hall.shows.rows.find((card) => card.slug === `1982-01-01-place-studio-${fixture.tag}`);
     expect(studio?.kind).toBe(`studio ${fixture.tag}`);
     // First and last include it too.
     expect(hall.last?.slug).toBe(`1982-01-01-place-studio-${fixture.tag}`);
     const city = await pageOf(fixture.slugs.city);
     expect(city.totalShows).toBe(7);
-    expect(city.listedShows).toBe(7);
+    expect(city.shows.rows).toHaveLength(7);
   });
 
   it("gives the chain from the outermost place to the nearest", async () => {

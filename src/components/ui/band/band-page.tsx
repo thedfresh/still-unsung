@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
-import { bandLabel, bandSummary, publicDate } from "@/lib/data/wording";
+import { bandLabel, bandSummary } from "@/lib/data/wording";
 import { bandJsonLd } from "@/lib/json-ld";
 import { BandMembers, BandSetOnlyShows, BandShows, BandTiles, BandWorks } from "./band-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
@@ -19,9 +19,8 @@ function summaryOf(band: PublicBandPage): string {
     isHunterBand: band.isHunterBand,
     billAct: band.billAct,
     totalShows: band.totalShows,
-    notCounted: band.listedShows - band.totalShows,
-    first: band.first ? publicDate(band.first.date).text : null,
-    last: band.last ? publicDate(band.last.date).text : null,
+    first: band.first?.date ?? null,
+    last: band.last?.date ?? null,
   });
 }
 

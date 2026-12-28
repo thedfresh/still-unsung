@@ -596,8 +596,10 @@ shows the author's own words, with no link. (test: the leak test's generic case;
   takes the counted shows from `countedShowIds`. (build; test: `tests/db/counting.test.ts`)
 - A count of plays counts shows, not segments. (unchecked)
 - A list of shows reads the listed-show rule (`listedShowWhere`: any show type), and its numbers
-  count results. A stat reads the counted-show rule. A studio session or an interview is listed,
-  marked by type, and counted in no stat. (test: `tests/db/public-show-list.test.ts`)
+  count results. A play stat (times played, gaps, debuts) reads the counted-show rule. The show
+  totals of a place, a band and a person, and every filter, read the listed-show rule. A studio
+  session or an interview is listed, marked by type, counted in those totals, and counted in no
+  play stat. (test: `tests/db/public-show-list.test.ts`; `tests/db/shown-and-totals.test.ts`)
 - A public page never shows or matches a work's match spelling; it matches the title and the
   shown names. (test: `tests/db/public-show-list.test.ts`)
 - A show's sources on the public page: the Complete view's Sources box names its public credits

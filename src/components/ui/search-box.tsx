@@ -6,7 +6,7 @@ import { useGoTo } from "@/components/ui/page-address";
 import { SearchField } from "@/components/ui/search-field";
 
 interface Suggestions {
-  date: { words: string; href: string } | null;
+  date: { words: string; href: string; on: boolean } | null;
   items: { kindWord: string; label: string; href: string }[];
 }
 
@@ -54,7 +54,7 @@ export function SearchBox({ name = "Site", large = false, initial = "" }: Search
   const [touched, setTouched] = useState(initial === "");
   const { items } = useSuggestions(touched ? text : "", fetchSuggestions);
   const found = items?.[0];
-  const rows: Row[] | null = found ? [...(found.date ? [{ kindWord: "Date", label: `Shows in ${found.date.words}`, href: found.date.href }] : []), ...found.items] : null;
+  const rows: Row[] | null = found ? [...(found.date ? [{ kindWord: "Date", label: `Shows ${found.date.on ? "on" : "in"} ${found.date.words}`, href: found.date.href }] : []), ...found.items] : null;
   const options: ComboOption[] | null = rows ? rows.map((row) => ({ key: keyOf(row), label: row.label, detail: row.kindWord })) : null;
 
   return (

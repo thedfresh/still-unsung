@@ -123,6 +123,13 @@ describe("showSummary", () => {
       "The archive records a show by Robert Hunter at Test Hall on November 14, 1980. The archive holds no setlist for it yet.",
     );
   });
+
+  it("puts the label (Early, Late) after the date, so two shows of one day differ", () => {
+    for (const label of ["Early", "Late"]) {
+      const labeled = show({ timeParts: { ...show().timeParts, label } });
+      expect(showSummary(labeled)).toContain(`on November 14, 1980 (${label}).`);
+    }
+  });
 });
 
 describe("show JSON-LD", () => {

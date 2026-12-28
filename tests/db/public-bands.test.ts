@@ -172,7 +172,7 @@ describe("the sections of the band list", () => {
   it("counts a band's studio session in its total (item 224)", async () => {
     const slug = await bandWithShow("session", true, 1973, false);
     const card = (await listPublicBands(db)).other.find((band) => band.slug === slug);
-    expect(card).toMatchObject({ shows: 1, uncountedTypes: [], first: 1973, last: 1973 });
+    expect(card).toMatchObject({ shows: 1, first: 1973, last: 1973 });
   });
 });
 
@@ -186,10 +186,10 @@ describe("studio sessions and interviews on the band and person pages (item 189)
 
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.totalShows).toBe(5);
-    expect(a.listedShows).toBe(5);
+    expect(a.shows.rows).toHaveLength(5);
     // The band list counts the session too.
     const card = (await listPublicBands(db)).other.find((band) => band.slug === fixture.slugs.bandA);
-    expect(card).toMatchObject({ shows: 5, uncountedTypes: [], first: 1977, last: 1979 });
+    expect(card).toMatchObject({ shows: 5, first: 1977, last: 1979 });
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
     expect(a.shows.rows.find((card) => card.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
 
@@ -197,7 +197,7 @@ describe("studio sessions and interviews on the band and person pages (item 189)
     const jane = await personPage(fixture.slugs.jane);
     expect(jane.totalShows).toBe(3);
     expect(jane.asMember).toBe(3);
-    expect(jane.listedShows).toBe(3);
+    expect(jane.shows.rows).toHaveLength(3);
     expect(jane.shows.rows.find((row) => row.show.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
     expect(jane.shows.rows.find((row) => row.show.slug === fixture.showSlugs.first)?.kind).toBeNull();
   });

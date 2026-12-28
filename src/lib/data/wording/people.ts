@@ -1,21 +1,10 @@
 /**
  * Plain words for the public band and people pages (HSA-254). Pure: no database, no React.
  */
+import { dateInSentence, publicDate, type DateParts } from "./dates";
 import { capitalize } from "./review";
-import { showsText } from "./places";
 import { performerRole } from "./show-page";
 import { joinWords } from "./shows";
-
-/**
- * A band's shows on its card: "3 shows". With no counted show, the listed ones by type
- * ("1 studio session"), or together when their types differ.
- */
-export function bandShowsText(counted: number, uncountedTypes: readonly string[]): string {
-  if (counted > 0 || uncountedTypes.length === 0) return showsText(counted);
-  const many = uncountedTypes.length;
-  if (new Set(uncountedTypes).size > 1) return `${many} studio sessions and interviews`;
-  return `${many} ${uncountedTypes[0].toLowerCase()}${many === 1 ? "" : "s"}`;
-}
 
 /** The words of the band list. */
 export const BAND_LIST_WORDS = {
@@ -29,32 +18,17 @@ export const BAND_LIST_WORDS = {
 
 interface Span {
   totalShows: number;
-  /** Listed shows that do not count: studio sessions and interviews (item 189). */
-  notCounted?: number;
-  /** The first and last show date in words. */
-  first: string | null;
-  last: string | null;
+  /** The first and last show date, as parts: a sentence words them with `dateInSentence`. */
+  first: DateParts | null;
+  last: DateParts | null;
 }
 
+/** The sentence on the shows: "The archive records 3 shows at it, from … to …." */
 function span(facts: Span, verb: string): string {
-  return countedSpan(facts.totalShows, facts.first, facts.last, verb) + notCountedSentence(facts.totalShows, facts.notCounted ?? 0, verb);
-}
-
-/** The sentence on the counted shows: "The archive records 3 shows at it, from … to …." */
-function countedSpan(total: number, first: string | null, last: string | null, verb: string): string {
+  const { totalShows: total, first, last } = facts;
   if (total === 0 || !first || !last) return `The archive records no show ${verb} yet.`;
-  if (total === 1) return `The archive records one show ${verb}, on ${first}.`;
-  return `The archive records ${total} shows ${verb}, from ${first} to ${last}.`;
-}
-
-/**
- * The listed shows that do not count (item 189), after the counted span. With no counted show it
- * says the archive counts none yet: " It also lists 1 studio session or interview, not counted."
- */
-export function notCountedSentence(total: number, notCounted: number, verb: string): string {
-  if (notCounted === 0) return "";
-  const what = notCounted === 1 ? "1 studio session or interview" : `${notCounted} studio sessions and interviews`;
-  return total === 0 ? ` It lists ${what} ${verb}, not counted.` : ` It also lists ${what}, not counted.`;
+  if (total === 1) return `The archive records one show ${verb}, ${dateInSentence(first)}.`;
+  return `The archive records ${total} shows ${verb}, from ${publicDate(first).text} to ${publicDate(last).text}.`;
 }
 
 /** What a band is to Hunter. */
@@ -148,5 +122,5 @@ export function billLineText(lines: { shared: number; openedFor: number }): stri
 export function roleShowTagNote(tag: "private" | "not counted"): string {
   return tag === "private"
     ? "Not in the count: readers do not see this show, or this record or its entry is not public."
-    : "Not in the count: the show does not count (canceled, Hunter absent, a soundcheck or a studio session).";
+    : "Not in the count: the show is not listed (canceled, spurious, or Hunter did not play).";
 }

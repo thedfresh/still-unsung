@@ -74,9 +74,9 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     loadMentions(db, place.id),
     loadWorkLinks(db, place.id),
   ]);
-  // The page lists every listed show (item 189); its totals, first and last, and names count only the counted ones.
+  // The page lists every listed show (item 189); its totals, first and last, and names count every one (item 224).
   const listed = await listedShowsAtPlaces(db, insideOf(places.children, place.id));
-  const order: PlaceShowRow[] = listed.filter((row) => row.counted).map((row) => ({ showId: row.showId, placeId: row.placeId as number, placeNameId: row.placeNameId }));
+  const order: PlaceShowRow[] = listed.map((row) => ({ showId: row.showId, placeId: row.placeId as number, placeNameId: row.placeNameId }));
   const counts = new Map([...countRows].map(([id, count]) => [id, count.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
@@ -111,7 +111,6 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     names: buildNames(place, direct, labelByShow, notes),
     directShows: direct.length,
     totalShows: order.length,
-    listedShows: listed.length,
     first: labelByShow.get(order[0]?.showId ?? -1) ?? null,
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
     venueCount: isTownKind(kind) ? inside.length : 0,

@@ -98,7 +98,10 @@ export function rangeWords(date: RangeParts): string | null {
   const start = dateWords(sy, sm, sd) ?? "";
   const apart = `${start} – ${dateWords(ey, em, ed) ?? ""}`;
   if (sy !== ey) return sm === null && em === null ? `${sy}–${ey}` : apart;
-  if (sm === null || em === null) return apart;
+  // The same year, and one end has no month: the year alone says all that is known.
+  if (sm === null || em === null) return String(sy);
+  // A day at one end only: say both ends, so the day is not lost.
+  if ((sd === null) !== (ed === null)) return apart;
   if (sd === null || ed === null) return sm === em ? start : `${monthName(sm)}–${monthName(em)} ${sy}`;
   if (sm === em) return sd === ed ? start : `${monthName(sm)} ${sd}–${ed}, ${sy}`;
   return `${monthName(sm)} ${sd} – ${monthName(em)} ${ed}, ${sy}`;
@@ -138,7 +141,9 @@ export function dateInSentence(date: DateParts): string {
   const text = publicDateMark(date).text;
   if (date.dateYear === null) return text;
   const where = `${date.dateDay !== null || date.dateEndDay !== null ? "on" : "in"} ${text}`;
-  return publicCertaintyWords(date.dateCertainty) ? `possibly ${where}` : where;
+  const words = publicCertaintyWords(date.dateCertainty);
+  if (words === null) return where;
+  return words === "possible" ? `possibly ${where}` : `${where}, ${dateDoubt(date)}`;
 }
 
 /** A show date with its doubt apart from it: the words of the date, and the words of the doubt for a "?" mark (HSA-554). */

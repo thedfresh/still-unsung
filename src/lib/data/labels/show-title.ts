@@ -1,4 +1,4 @@
-import { dateWithTime, headingDate, placeLineText, placeText, publicCertaintyWords, publicDate, shortDate } from "@/lib/data/wording";
+import { dateWithTime, headingDate, listDateText, placeLineText, placeText, publicCertaintyWords, publicDate, shortDate } from "@/lib/data/wording";
 import type { DateParts } from "@/lib/data/wording";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
 import { chosenPlaceName, type ShowPlaceChoice } from "./place-name";
@@ -100,7 +100,8 @@ export function neighbourName(show: { date: DateParts; placeName: string | null;
 } {
   const place = show.placeName;
   // The doubt is not in the words: the link draws it as the "?" mark.
-  const date = dateWithTime(headingDate({ ...show.date, dateCertainty: "CONFIRMED" }), show.timeText);
+  // One list style (`YYYY-MM-DD`), never the date as written; with no year, the words of `headingDate`.
+  const date = dateWithTime(listDateText(show.date) ?? headingDate({ ...show.date, dateCertainty: "CONFIRMED" }), show.timeText);
   return {
     label: place ? `${date}, ${place}` : date,
     date,
