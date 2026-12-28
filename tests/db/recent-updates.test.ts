@@ -219,7 +219,7 @@ describe("the listed types", () => {
     const secondId = (await db.setType.findFirstOrThrow({ where: { name: "Second set" } })).id;
     const set = await db.set.findUniqueOrThrow({ where: { id: ids.encore } });
     const change = await save([{ op: "update", type: "Set", id: ids.encore, rev: set.rev, fields: { setTypeId: secondId } }]);
-    expect(await rowsOf(change)).toEqual([{ kind: "SETLIST_CORRECTION", firstShowId: ids.show, showId: ids.show, line: "Encore is now the Second set", namedIds: [ids.encore] }]);
+    expect(await rowsOf(change)).toEqual([{ kind: "SETLIST_CORRECTION", firstShowId: ids.show, showId: ids.show, line: "Encore is now Second set", namedIds: [ids.encore] }]);
   });
 
   it("a change of the date's certainty alone stores no date row", async () => {

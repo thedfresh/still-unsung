@@ -21,8 +21,10 @@ describe("the lines of the updates page (item 220)", () => {
   });
 
   it("says a set's new label", () => {
-    expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "Second set", set: "Encore" }])).toBe("Second set is now the Encore");
-    expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "", set: "Encore" }])).toBe("The set is now the Encore");
+    expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "Second set", set: "Encore" }])).toBe("Second set is now Encore");
+    expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "", set: "Encore" }])).toBe("Set is now labeled Encore");
+    expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "Encore", set: "Encore 2" }])).toBe("Encore is now Encore 2");
+    expect(setlistCorrectionLine([{ action: "relabeled", oldSet: "Second set", set: "" }])).toBe("Second set is now a plain set");
   });
 
   it("counts a set's new label apart from the songs", () => {

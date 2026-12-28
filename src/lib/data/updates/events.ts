@@ -282,7 +282,7 @@ export function eventsOf(items: readonly StoredItem[], ctx: EventContext): Updat
         break;
       case "Set": {
         for (const change of setMoves(item, ctx)) songFact(change.show, change.song, change.row);
-        // A set with a new label on the same show: "Set 2 is now the Encore". A show with no songs has no setlist to correct.
+        // A set with a new label on the same show: "Set 2 is now Encore". A show with no songs has no setlist to correct.
         const show = num(after, "showId");
         const relabeled = before !== null && after !== null && show !== null && show === num(before, "showId") && num(before, "setTypeId") !== num(after, "setTypeId");
         if (relabeled && (beforeCounts.get(show) ?? 0) > 0) {
