@@ -7,10 +7,12 @@
 - The app serves the font itself, from the npm package `@fontsource-variable/source-serif-4`.
   The full licence text ships in that package as `LICENSE`.
 
-## Simple Icons (marks of the listening services)
+## Service icons (Apple Music, Spotify, YouTube)
 
-- The marks of Spotify, Apple Music, YouTube Music and Tidal in
-  `src/components/ui/show/listen-icons.tsx` are path data from Simple Icons 16.41.0,
-  https://simpleicons.org.
-- Licence: CC0 1.0 Universal. Each mark is a trademark of its owner; the site uses a mark only
-  to link to a release on that service.
+- The files in `public/images/services/` are each company's own artwork, unchanged except for size:
+  Apple's marketing toolbox (https://toolbox.marketingtools.apple.com, the black Music app icon),
+  Spotify's design guidelines (https://developer.spotify.com/documentation/design, the green icon) and
+  YouTube's branding guidelines (https://developers.google.com/youtube/terms/branding-guidelines, the
+  red small-use icon).
+- They are not open source. Each icon is a trademark of its owner, used under that owner's rules, and
+  only to link to a release or a video on that service. Do not recolour or redraw them.
