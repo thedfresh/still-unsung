@@ -12,6 +12,8 @@ vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
 vi.mock("next/image", () => import("@/public-server/stubs/next-image"));
 vi.mock("next/navigation", () => import("@/public-server/stubs/next-navigation"));
 vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
+// `next/font` works only in a Next.js build.
+vi.mock("@/app/quote-font", () => ({ quoteFont: { className: "quote" } }));
 vi.mock("@/lib/data/menu", () => ({ mainNavItems: async () => [{ href: "/shows", label: "Shows" }] }));
 
 const ID = "94db1cb1-74f4-4a40-ad6c-962362670409";
@@ -65,9 +67,10 @@ describe("the public frame of both servers", () => {
 
   it("the drawn 404 page holds no script, even with an ID (an admin's bad address ends there)", async () => {
     vi.stubEnv("UMAMI_WEBSITE_ID", ID);
-    const { default: NotFound } = await import("@/app/not-found");
+    const { default: NotFound, metadata } = await import("@/app/not-found");
+    expect(metadata.robots).toEqual({ index: false });
     const page = new DOMParser().parseFromString(await htmlOf(<NotFound />), "text/html");
-    expect(page.body.textContent).toContain("Page not found");
+    expect(page.querySelector("h1 img")?.getAttribute("alt")).toBe("Page not found");
     expect(page.querySelectorAll("script[data-website-id]")).toHaveLength(0);
   });
 

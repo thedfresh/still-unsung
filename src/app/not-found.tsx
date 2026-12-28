@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { ErrorBody } from "@/components/ui/error-body";
+import { NotFoundBody } from "@/components/ui/not-found-body";
 import { SiteFrame } from "@/components/ui/site-frame";
 import { SITE_NAME } from "@/lib/site-config";
+import { quoteFont } from "./quote-font";
 
 export const metadata: Metadata = { title: `Page not found – ${SITE_NAME}`, robots: { index: false } };
 
@@ -13,9 +14,7 @@ export const metadata: Metadata = { title: `Page not found – ${SITE_NAME}`, ro
 export default function NotFound() {
   return (
     <SiteFrame counted={false}>
-      <ErrorBody title="Page not found">
-        <p className="text-body">There is no page at this address. The record may be private, or the address may be mistyped.</p>
-      </ErrorBody>
+      <NotFoundBody quoteClass={quoteFont.className} />
     </SiteFrame>
   );
 }
