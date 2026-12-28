@@ -52,7 +52,8 @@ function songLine(change: SongChange): string {
     case "corrected":
       return `Corrected ${quoted(change.title)}${inSet(change.set)}`;
     case "relabeled":
-      return `${change.oldSet || "The set"} is now ${change.set ? `the ${change.set}` : "a plain set"}`;
+      if (!change.set) return `${change.oldSet || "The set"} is now a plain set`;
+      return change.oldSet ? `${change.oldSet} is now ${change.set}` : `Set is now labeled ${change.set}`;
   }
 }
 
