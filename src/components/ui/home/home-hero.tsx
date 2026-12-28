@@ -53,7 +53,7 @@ export function HomeHero() {
           {/* The file is 496 by 744 pixels. It is cut to the box around the face; the box takes the
               column's height on a wide screen and a fixed height on a phone. */}
           <div className="relative h-95 overflow-hidden rounded-card shadow-raised md:h-auto md:min-h-52 md:flex-1">
-            <Image src="/images/hunter-1980s.png" alt={HOME_PHOTO_ALT} fill sizes="(min-width: 768px) 340px, 100vw" className="object-cover object-[50%_12%]" />
+            <Image src="/images/hunter-1980s.png" alt={HOME_PHOTO_ALT} fill loading="eager" sizes="(min-width: 768px) 340px, 100vw" className="object-cover object-[50%_12%]" />
           </div>
           <figcaption className="text-small text-body">
             Photo: David Saddler, CC BY 2.0.{" "}

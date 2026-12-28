@@ -105,7 +105,7 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
       <article data-show-view={view} className={`${bandThemeClass(show.band)} w-full bg-paper${complete ? " text-show" : ""}`}>
         <ShowJsonLd show={show} url={url} origin={origin} />
         <ShowHeader show={show} prev={prev} next={next} view={view} />
-        <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pt-8 sm:px-6 lg:px-10">
+        <div data-show-body className="mx-auto flex w-full max-w-page flex-col gap-4 px-4 pb-6 pt-8 sm:px-6 lg:px-10">
           {/* The Complete view puts the facts, the page text and the event's other shows in its own sections. */}
           {/* The Sources view prints no show notes, so it always keeps the doubt about Hunter's part. */}
           {!complete && <AboutFacts show={show} withHunterPart={Boolean(sources) || hunterPartNeedsLine(show)} />}

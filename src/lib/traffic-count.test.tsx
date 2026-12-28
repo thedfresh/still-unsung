@@ -70,7 +70,7 @@ describe("the public frame of both servers", () => {
     const { default: NotFound, metadata } = await import("@/app/not-found");
     expect(metadata.robots).toEqual({ index: false });
     const page = new DOMParser().parseFromString(await htmlOf(<NotFound />), "text/html");
-    expect(page.querySelector("h1 img")?.getAttribute("alt")).toBe("Page not found");
+    expect(page.querySelector("h1")?.textContent).toBe("Error code 404: no page found at this address");
     expect(page.querySelectorAll("script[data-website-id]")).toHaveLength(0);
   });
 
