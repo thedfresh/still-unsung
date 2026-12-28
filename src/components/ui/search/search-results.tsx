@@ -37,7 +37,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           </h2>
           <p>
             <Link href={found.date.href} className={LINK}>
-              All the shows the archive counts in {found.date.words}
+              All the shows {found.date.on ? "on" : "in"} {found.date.words}
             </Link>
           </p>
           {found.shows.length === 0 ? (

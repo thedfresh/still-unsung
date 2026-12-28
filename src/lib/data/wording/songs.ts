@@ -3,7 +3,7 @@
  * sentence is built from the data, never by a model (SEO rules).
  */
 import type { PublicCredit, PublicPerformances, PublicWorkPage } from "@/lib/data/public/work-types";
-import { publicCertaintyNote, publicDate } from "./dates";
+import { dateInSentence, publicCertaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
 import { FINAL_LABEL, FIRST_LABEL, ONLY_LABEL } from "./show-page";
 import type { PlayMark } from "@/lib/counting";
@@ -82,9 +82,8 @@ export function songLead(work: Pick<PublicWorkPage, "title" | "kind" | "credits"
 export function songSummary(work: Pick<PublicWorkPage, "title">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
   const title = `“${work.title}”`;
   if (plays.total === 0 || !plays.first || !plays.last) return `The archive documents no performance of ${title} yet.`;
-  const first = publicDate(plays.first.date).text;
-  if (plays.total === 1) return `The archive documents ${title} in one setlist, on ${first}.`;
-  return `The archive documents ${title} in ${plays.total} setlists, from ${first} to ${publicDate(plays.last.date).text}.`;
+  if (plays.total === 1) return `The archive documents ${title} in one setlist, ${dateInSentence(plays.first.date)}.`;
+  return `The archive documents ${title} in ${plays.total} setlists, from ${publicDate(plays.first.date).text} to ${publicDate(plays.last.date).text}.`;
 }
 
 /** The gap before a performance as a table cell: the number alone, because the column heading says "Gap". */

@@ -32,28 +32,28 @@ async function pageOf(slug: string) {
 
 describe("the place tree: one counting rule at each level (item 80, HSA-185)", () => {
   it("counts a venue's counted shows, and a town, region and country the shows inside them", async () => {
-    // The hall: four counted shows. A spurious show, a studio date and a private show do not count.
-    expect((await pageOf(fixture.slugs.hall)).totalShows).toBe(4);
+    // The hall: five shows, the studio date too (item 224). A spurious show and a private show do not count.
+    expect((await pageOf(fixture.slugs.hall)).totalShows).toBe(5);
     expect((await pageOf(fixture.slugs.club)).totalShows).toBe(1);
-    // The city: 4 + 1 at its venues, 1 at the city. The show at a private venue counts nowhere (HSA-269).
+    // The city: 5 + 1 at its venues, 1 at the city. The show at a private venue counts nowhere (HSA-269).
     const city = await pageOf(fixture.slugs.city);
-    expect(city.totalShows).toBe(6);
+    expect(city.totalShows).toBe(7);
     expect(city.directShows).toBe(1);
-    expect((await pageOf(fixture.slugs.region)).totalShows).toBe(6);
-    expect((await pageOf(fixture.slugs.country)).totalShows).toBe(6);
+    expect((await pageOf(fixture.slugs.region)).totalShows).toBe(7);
+    expect((await pageOf(fixture.slugs.country)).totalShows).toBe(7);
   });
 
-  it("lists the studio date, marked by its type, and keeps it out of the totals (item 189)", async () => {
+  it("lists the studio date, marked by its type, and counts it in the totals (items 189, 224)", async () => {
     const hall = await pageOf(fixture.slugs.hall);
-    expect(hall.totalShows).toBe(4);
-    expect(hall.listedShows).toBe(5);
+    expect(hall.totalShows).toBe(5);
+    expect(hall.shows.rows).toHaveLength(5);
     const studio = hall.shows.rows.find((card) => card.slug === `1982-01-01-place-studio-${fixture.tag}`);
     expect(studio?.kind).toBe(`studio ${fixture.tag}`);
-    // First and last still count only the counted shows.
-    expect(hall.last?.slug).toBe(fixture.showSlugs.hallDefault);
+    // First and last include it too.
+    expect(hall.last?.slug).toBe(`1982-01-01-place-studio-${fixture.tag}`);
     const city = await pageOf(fixture.slugs.city);
-    expect(city.totalShows).toBe(6);
-    expect(city.listedShows).toBe(7);
+    expect(city.totalShows).toBe(7);
+    expect(city.shows.rows).toHaveLength(7);
   });
 
   it("gives the chain from the outermost place to the nearest", async () => {
@@ -70,14 +70,15 @@ describe("a place's names in order, with use derived from the shows (item 81)", 
     const [old, current] = hall.names;
     expect([old.name, old.main, old.shows]).toEqual([fixture.names.hallOld, false, 2]);
     expect([old.first?.slug, old.last?.slug]).toEqual([fixture.showSlugs.hallOld1, fixture.showSlugs.hallOld2]);
-    expect([current.name, current.main, current.shows]).toEqual([fixture.names.hallNew, true, 2]);
-    expect([current.first?.slug, current.last?.slug]).toEqual([fixture.showSlugs.hallNew, fixture.showSlugs.hallDefault]);
+    expect([current.name, current.main, current.shows]).toEqual([fixture.names.hallNew, true, 3]);
+    // The studio date of 1982 has no name of its own, so it uses the main name too.
+    expect([current.first?.slug, current.last?.slug]).toEqual([fixture.showSlugs.hallNew, `1982-01-01-place-studio-${fixture.tag}`]);
   });
 
   it("gives the date range of the place and a public note on a name, never a private one", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     expect(publicDate(hall.first!.date).text).toBe("January 1, 1977");
-    expect(publicDate(hall.last!.date).text).toBe("January 1, 1980");
+    expect(publicDate(hall.last!.date).text).toBe("January 1, 1982");
     expect(hall.names[1].notes.map((item) => item.body)).toEqual([`The hall was sold in 1978 ${fixture.tag}`]);
     expect(hall.names[0].notes).toEqual([]);
     expect(hall.notes.map((item) => item.body)).toEqual([`Public place note ${fixture.tag}`]);
@@ -88,7 +89,7 @@ describe("a town page in the round 3 style", () => {
   it("lists both venues of an invented town, and every show at them and at the town, as lines", async () => {
     const city = await pageOf(fixture.slugs.city);
     expect(city.children.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());
-    expect(city.children.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(4);
+    expect(city.children.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(5);
     expect(city.shows.rows.map((card) => card.slug)).toEqual([
       fixture.showSlugs.hallOld1,
       fixture.showSlugs.hallOld2,

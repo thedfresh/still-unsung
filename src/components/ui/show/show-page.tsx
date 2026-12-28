@@ -16,8 +16,8 @@ import { getPublicSegmentDetails, getPublicShowGaps } from "@/lib/data/public/sh
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import type { PublicShow } from "@/lib/data/public/show-types";
 import { sameEvent } from "@/lib/data/shows/same-event";
-import { showTitle } from "@/lib/data/labels";
-import { headingDate, publicDate, showSummary } from "@/lib/data/wording";
+import { showPageTitle } from "@/lib/data/labels";
+import { headingDate, showSummary } from "@/lib/data/wording";
 import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
 import { breadcrumbJsonLd, setlistJsonLd, showJsonLd } from "@/lib/json-ld";
 import { markdownPath } from "@/lib/markdown/copy-ends";
@@ -41,7 +41,7 @@ import { siteOriginFromHeaders } from "@/lib/site-url";
 export async function showPageMetadata(show: PublicShow | null): Promise<Metadata> {
   if (!show) return { title: "Show not found" };
   return pageMetadata({
-    title: `${showTitle(show)}, ${publicDate(show.date).text} – shows – ${SITE_NAME}`,
+    title: `${showPageTitle(show)} – shows – ${SITE_NAME}`,
     description: showSummary(show),
     path: showViewHref(show.slug, DEFAULT_SHOW_VIEW),
     markdown: markdownPath(showViewHref(show.slug, DEFAULT_SHOW_VIEW)),
@@ -122,7 +122,7 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
           {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
         </div>
       </article>
-      <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} />
+      <CiteLine url={url} title={showPageTitle(show)} />
     </>
   );
 }

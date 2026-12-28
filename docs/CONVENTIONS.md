@@ -90,6 +90,10 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Positions and moves in an ordered list; which rows are new, moved or changed. One move is one change, though the save renumbers the rows around it (`moveKept`, `rowChanges`, `countedChanges`) | `src/lib/order/list-positions.ts`, `src/lib/order/move-item.ts`, `src/lib/order/row-changes.ts`; UI `src/components/admin/ui/list-row.tsx`, `src/components/admin/ui/pointer-drag.ts` | `src/lib/order/move-item.test.ts`; `src/lib/order/row-changes.test.ts`; `src/components/admin/ui/list-row.test.tsx`; `tests/e2e/admin-reorder.spec.ts` |
 | Equal values, whatever the key order | `src/lib/same-value.ts` | `src/lib/same-value.test.ts` |
 | Counting: a play, a show, a gap, a debut; every count; a card's mark of a segment (`cardMarkOf`, `cardMarkedSegments`) | `src/lib/data/counting/where.ts` and its folder (`card-marks.ts`); `src/lib/counting/play-marks.ts` | Lint; `tests/db/counting.test.ts`; `tests/db/agreement.test.ts`; `tests/db/timeline-cards.test.ts` |
+| Show totals ("N shows" on place, band, person): every listed show, any type (`listedShowWhere`). Only a song's gaps and times played use `countedShowWhere` | `src/lib/data/counting/shows.ts`, `where.ts` | `tests/db/shown-and-totals.test.ts` |
+| Where a song was performed, for the song list's "Played with" names: every listed show, any type, extent or set (`performedShowsByWork`) | `src/lib/data/counting/plays.ts` | `tests/db/shown-and-totals.test.ts` |
+| How dates and times read on public pages: a range says each part once (`rangeWords`), a date in a sentence (`dateInSentence`: "on", "in", "possibly in"), lowercase am and pm, the page title with its label (`showPageTitle`) | `src/lib/data/wording/dates.ts`, `src/lib/data/wording/times.ts`, `src/lib/data/labels/show-title.ts` | `src/lib/data/wording/dates.test.ts`; `src/lib/data/wording/times.test.ts` |
+| A song's note when people sat out: one "without" clause with commas and "or"; a doubtful absence keeps its own clause | `songLineupNote`, `songLineupLines` in `src/lib/shows/setlist.ts` | `src/lib/shows/setlist-line.test.ts` |
 | Words sung and work left: a passage is sung, not heard or not sung (`passageState`); "N of M" documented per show and song; the filters "Words not done" and "Lyrics not groomed"; the segment panel's switch | `src/lib/data/progress/` (`rules.ts`; the list forms in `where.ts` and `lists.ts`); `playWhere` in `src/lib/data/counting/where.ts`; the switch's words in `src/lib/data/wording/passages.ts` (`PASSAGE_STATE_WORDS`); `src/lib/shows/draft-words-switch.ts` | `src/lib/data/progress/rules.test.ts`; `src/lib/shows/draft-words-switch.test.ts`; `tests/db/progress.test.ts`; `tests/db/words-switch.test.ts` |
 | Place tree: the chain, what is inside, rolled-up counts and first and last shows | `src/lib/places/tree.ts`, `src/lib/data/places/tree.ts` | `src/lib/places/tree.test.ts`; `tests/db/public-places.test.ts` |
 | Name use: which shows use a name of a place; a show with no name of its own counts under the main name | `src/lib/places/name-use.ts`, `src/lib/data/places/name-use.ts` | `src/lib/places/name-use.test.ts` |
@@ -595,8 +599,10 @@ shows the author's own words, with no link. (test: the leak test's generic case;
   takes the counted shows from `countedShowIds`. (build; test: `tests/db/counting.test.ts`)
 - A count of plays counts shows, not segments. (unchecked)
 - A list of shows reads the listed-show rule (`listedShowWhere`: any show type), and its numbers
-  count results. A stat reads the counted-show rule. A studio session or an interview is listed,
-  marked by type, and counted in no stat. (test: `tests/db/public-show-list.test.ts`)
+  count results. A play stat (times played, gaps, debuts) reads the counted-show rule. The show
+  totals of a place, a band and a person, and every filter, read the listed-show rule. A studio
+  session or an interview is listed, marked by type, counted in those totals, and counted in no
+  play stat. (test: `tests/db/public-show-list.test.ts`; `tests/db/shown-and-totals.test.ts`)
 - A public page never shows or matches a work's match spelling; it matches the title and the
   shown names. (test: `tests/db/public-show-list.test.ts`)
 - A show's sources on the public page: the Complete view's Sources box names its public credits

@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { actsOnBills, billLinesOf, showBillOf, type ActRef, type BillLines, type BillRole, type BillShow, type ShowBill } from "@/lib/bills/lines";
-import { countedShowWhere } from "@/lib/data/counting";
+import { listedShowWhere } from "@/lib/data/counting";
 import { allOf, ENTITY_FLAG, publicName, visibleWhere, type Shown } from "@/lib/data/visibility";
 import { isHunterKey } from "@/lib/people/hunter";
 
@@ -70,7 +70,7 @@ async function loadBills(db: PrismaClient, act: ActRef | null): Promise<BillShow
   const actWhere = act === null ? null : "bandId" in act ? { actBandId: act.bandId } : { actPersonId: act.personId };
   const mine = actWhere === null ? {} : { show: { bill: { some: allOf(visibleWhere("billEntry"), actWhere) } } };
   const rows = await db.billEntry.findMany({
-    where: allOf(visibleWhere("billEntry"), { show: countedShowWhere() }, mine),
+    where: allOf(visibleWhere("billEntry"), { show: listedShowWhere() }, mine),
     orderBy: [{ showId: "asc" }, { position: "asc" }],
     select: ENTRY,
   });

@@ -36,5 +36,6 @@ describe("the address and the title of a period", () => {
     expect(periodTitle(yearPeriod(1978))).toBe("Shows in 1978");
     expect(periodTitle(monthPeriod(1978, 5))).toBe("Shows in May 1978");
     expect(periodTitle(yearsPeriod(1977, 1979))).toBe("Shows from 1977 to 1979");
+    expect(periodTitle(parsePeriod("1978-05-13")!)).toBe("Shows on May 13, 1978");
   });
 });

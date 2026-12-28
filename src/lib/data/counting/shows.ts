@@ -16,7 +16,7 @@ import { countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhe
 /** Every counted show with its band and date: the base of a person's appearances and of the show list's filters. */
 export async function countedShowFacts(db: PrismaClient, rule: ShowRule = "counted"): Promise<ShowFact[]> {
   const rows = await db.show.findMany({
-    where: rule === "counted" ? countedShowWhere() : {},
+    where: rule === "counted" ? listedShowWhere() : {},
     select: { id: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } } },
   });
   return rows.map(({ band, ...show }) => ({ ...show, isHunterBand: band?.isHunterBand ?? false }));
@@ -37,35 +37,31 @@ export async function listedShowsWithWorks(db: PrismaClient, workIds: number[]):
   return (await db.show.findMany({ where: listedShowWithPlayWhere({ workId: { in: workIds } }), select: { id: true } })).map((row) => row.id);
 }
 
-/** A listed show (item 189) and whether it counts: a page lists every listed show and counts only the counted ones. */
+/** A listed show (item 189): a page lists every one and counts every one (item 224). */
 export interface ListedShowRow {
   showId: number;
   placeId: number | null;
   placeNameId: number | null;
-  /** True for a counted show (`countedShowWhere`): a listed show whose show type counts. */
-  counted: boolean;
-  /** The show type's name, for the mark on a row that does not count ("Studio Session"). */
+  /** The show type's name, for the mark on a studio session or an interview ("Studio Session"). */
   showType: string;
 }
 
 /**
- * The listed shows that also match `where`, in the show order, each marked counted or not. The
- * counted ones are exactly what `countedShowWhere` gives, so a page reads its rows and its totals
- * from this one query. One query and the show index.
+ * The listed shows that also match `where`, in the show order, whatever their type. A page reads
+ * its rows and its totals from this one query. One query and the show index.
  */
 async function listedShowsInOrder(db: PrismaClient, where: Prisma.ShowWhereInput): Promise<ListedShowRow[]> {
   const [index, rows] = await Promise.all([
     showIndex(db),
     db.show.findMany({
       where: allOf(listedShowWhere(), where),
-      select: { id: true, placeId: true, placeNameId: true, showType: { select: { name: true, includeInStats: true } } },
+      select: { id: true, placeId: true, placeNameId: true, showType: { select: { name: true } } },
     }),
   ]);
   return index.sort(rows, (row) => row.id).map((row) => ({
     showId: row.id,
     placeId: row.placeId,
     placeNameId: row.placeNameId,
-    counted: row.showType.includeInStats,
     showType: row.showType.name,
   }));
 }
@@ -89,16 +85,16 @@ export async function bandSetOnlyListedShowIds(db: PrismaClient, bandId: number)
   return rows.map((row) => row.showId);
 }
 
-/** A listed show's facts for the lineup rules, with whether it counts and its show type. */
-export type ListedShowFact = ShowFact & { counted: boolean; showType: string };
+/** A listed show's facts for the lineup rules, with its show type. */
+export type ListedShowFact = ShowFact & { showType: string; /** True when the show type counts for gaps and times played; false for a studio session or an interview, which a row marks by its type. */ inStats: boolean };
 
-/** Every listed show with its band and date: a person page's rows. The counted ones give its totals. One query. */
+/** Every listed show with its band and date: a person page's rows and totals. One query. */
 export async function listedShowFacts(db: PrismaClient): Promise<ListedShowFact[]> {
   const rows = await db.show.findMany({
     where: listedShowWhere(),
     select: { id: true, bandId: true, dateYear: true, dateMonth: true, dateDay: true, band: { select: { isHunterBand: true } }, showType: { select: { name: true, includeInStats: true } } },
   });
-  return rows.map(({ band, showType, ...show }) => ({ ...show, isHunterBand: band?.isHunterBand ?? false, counted: showType.includeInStats, showType: showType.name }));
+  return rows.map(({ band, showType, ...show }) => ({ ...show, isHunterBand: band?.isHunterBand ?? false, showType: showType.name, inStats: showType.includeInStats }));
 }
 
 /** Why a show does not count: its status and whether Hunter was absent. Words come from `showNotice` (wording). */
@@ -167,7 +163,7 @@ export type ShowRule = "counted" | "every";
 
 /** The shows attached to each place, not rolled up, by place ID. One query. */
 export async function showsAttachedToPlaces(db: PrismaClient, rule: ShowRule): Promise<Map<number, number>> {
-  const where = rule === "counted" ? allOf(countedShowWhere(), { place: visibleWhere("place") }) : {};
+  const where = rule === "counted" ? allOf(listedShowWhere(), { place: visibleWhere("place") }) : {};
   const rows = await db.show.groupBy({ by: ["placeId"], where, _count: { _all: true } });
   return new Map(rows.flatMap((row) => (row.placeId === null ? [] : [[row.placeId, row._count._all] as const])));
 }
@@ -185,17 +181,8 @@ export interface PlaceShowRow {
  * the show index.
  */
 export async function countedShowsAtPlaces(db: PrismaClient, placeIds?: readonly number[]): Promise<PlaceShowRow[]> {
-  const rows = await countedShowsInOrder(db, { ...(placeIds ? { placeId: { in: [...placeIds] } } : {}), place: visibleWhere("place") });
-  return rows.map((row) => ({ showId: row.id, placeId: row.placeId as number, placeNameId: row.placeNameId }));
-}
-
-/** The counted shows that also match `where`, in the show order. One query and the show index. */
-async function countedShowsInOrder(db: PrismaClient, where: Prisma.ShowWhereInput) {
-  const [index, rows] = await Promise.all([
-    showIndex(db),
-    db.show.findMany({ where: allOf(countedShowWhere(), where), select: { id: true, placeId: true, placeNameId: true } }),
-  ]);
-  return index.sort(rows, (row) => row.id);
+  const rows = await listedShowsInOrder(db, { ...(placeIds ? { placeId: { in: [...placeIds] } } : {}), place: visibleWhere("place") });
+  return rows.map((row) => ({ showId: row.showId, placeId: row.placeId as number, placeNameId: row.placeNameId }));
 }
 
 export interface BandCountRow {
@@ -244,7 +231,7 @@ export async function billShows(db: PrismaClient, act: { personId: number } | { 
   const actSeen: Prisma.BillEntryWhereInput = "personId" in act ? { actPerson: visibleWhere("person") } : { actBand: visibleWhere("band") };
   return listedFrom(
     db.billEntry.findMany({ where: own, select: { showId: true } }),
-    db.billEntry.findMany({ where: allOf(own, visibleWhere("billEntry"), actSeen, { show: countedShowWhere() }), select: { showId: true } }),
+    db.billEntry.findMany({ where: allOf(own, visibleWhere("billEntry"), actSeen, { show: listedShowWhere() }), select: { showId: true } }),
   );
 }
 
@@ -258,7 +245,7 @@ export async function placeShows(db: PrismaClient, placeIds: readonly number[]):
   const at: Prisma.ShowWhereInput = { placeId: { in: [...placeIds] } };
   const [every, counted] = await Promise.all([
     db.show.findMany({ where: at, select: { id: true } }),
-    db.show.findMany({ where: allOf(countedShowWhere(), at, { place: visibleWhere("place") }), select: { id: true } }),
+    db.show.findMany({ where: allOf(listedShowWhere(), at, { place: visibleWhere("place") }), select: { id: true } }),
   ]);
   return { ids: idsOf(every), counted: new Set(idsOf(counted)) };
 }
@@ -271,15 +258,15 @@ export async function listedFrom(every: Promise<Array<{ showId: number }>>, coun
 
 /**
  * The tag of each show of `shows` that its count leaves out (HSA-536), as the song screen's list
- * tags its rows (HSA-535). "private": readers do not see the show, or the show counts but the record
- * or entry that lists it is private. "not counted": readers see the show, but it does not count
- * (canceled, Hunter absent, a studio session). One query.
+ * tags its rows (HSA-535). "private": readers do not see the show, or the show is listed but the
+ * record or entry that lists it is private. "not counted": readers see the show, but it is not
+ * listed (canceled, spurious, or Hunter absent). A studio session or an interview is listed. One query.
  */
 export async function showTags(db: PrismaClient, shows: ListedShows): Promise<Map<number, ShowTag>> {
   const leftOut = [...new Set(shows.ids)].filter((id) => !shows.counted.has(id));
   if (leftOut.length === 0) return new Map();
   const hidden = await db.show.findMany({
-    where: { id: { in: leftOut }, OR: [countedShowWhere(), hiddenWhere("show") as Prisma.ShowWhereInput] },
+    where: { id: { in: leftOut }, OR: [listedShowWhere(), hiddenWhere("show") as Prisma.ShowWhereInput] },
     select: { id: true },
   });
   const isPrivate = new Set(idsOf(hidden));
@@ -288,7 +275,7 @@ export async function showTags(db: PrismaClient, shows: ListedShows): Promise<Ma
 
 /** The shows that count for their band, on the rule of `showsByBand`. */
 function bandShowWhere(rule: ShowRule): Prisma.ShowWhereInput {
-  return rule === "counted" ? allOf(countedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }) : { bandId: { not: null } };
+  return rule === "counted" ? allOf(listedShowWhere(), { bandId: { not: null }, band: visibleWhere("band") }) : { bandId: { not: null } };
 }
 
 /** A record's shows and the years of the first and last of them that have a year (HSA-532). */
@@ -344,14 +331,12 @@ export async function countedIn(db: PrismaClient, showIds: number[]): Promise<Ma
   return new Map(rows.map((row) => [row.id, playedOrHeardMark(row)]));
 }
 
-/** A band's listed shows in short: the counted ones, the types of the others, and the years. */
+/** A band's listed shows in short: how many, and the years of the first and last. */
 export interface BandShowFacts {
   bandId: number;
-  /** Counted shows. */
-  counted: number;
-  /** The show type of each listed show that does not count, in the show order. */
-  uncountedTypes: string[];
-  /** The years of the first and last counted show; of the listed shows when none counts. */
+  /** Listed shows, of any type (item 224). */
+  shows: number;
+  /** The years of the first and last listed show. */
   first: number | null;
   last: number | null;
 }
@@ -363,9 +348,5 @@ export async function bandShowFacts(db: PrismaClient): Promise<BandShowFacts[]> 
   for (const show of index.sort(facts, (fact) => fact.id)) {
     if (show.bandId !== null) showsOf.set(show.bandId, [...(showsOf.get(show.bandId) ?? []), show]);
   }
-  return [...showsOf].map(([bandId, shows]) => {
-    const counted = shows.filter((show) => show.counted);
-    const span = index.yearSpan((counted.length > 0 ? counted : shows).map((show) => show.id));
-    return { bandId, counted: counted.length, uncountedTypes: shows.filter((show) => !show.counted).map((show) => show.showType), ...span };
-  });
+  return [...showsOf].map(([bandId, shows]) => ({ bandId, shows: shows.length, ...index.yearSpan(shows.map((show) => show.id)) }));
 }

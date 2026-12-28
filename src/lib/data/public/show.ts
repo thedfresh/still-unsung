@@ -25,7 +25,7 @@ import {
 import { FLAC_24_LABEL, recordingLinkLabels } from "@/lib/recordings/archive-links";
 import { groupNotes } from "@/lib/data/setlist";
 import type { MorePublicShows, PublicDateParts, PublicRecording, PublicShow, PublicShowEvidence, PublicShowLink } from "./show-types";
-import { bandListedShows, countedIn, hunterSatOutIds, listedShowsAtPlaces, uncountedShowFacts, type ListedShowRow } from "@/lib/data/counting";
+import { bandListedShows, countedIn, hunterSatOutIds, listedShowsAtPlaces, uncountedShowFacts } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { moreShowIds } from "@/lib/data/shows/more-shows";
 import { isShown, publicName, visibleWhere } from "@/lib/data/visibility";
@@ -226,7 +226,6 @@ export async function getMorePublicShows(id: number, db: PrismaClient = getPrism
   const more = await moreShowIds(id, db);
   if (!more) return null;
   const index = await showIndex(db);
-  const counted = (rows: ListedShowRow[]) => rows.filter((row) => row.counted).length;
   const [lines, atPlace, byBand] = await Promise.all([
     more.sameDate.length > 0 ? loadShowLines(db, more.sameDate) : [],
     more.placeId === null ? null : listedShowsAtPlaces(db, [more.placeId]),
@@ -240,7 +239,7 @@ export async function getMorePublicShows(id: number, db: PrismaClient = getPrism
   };
   return {
     sameDate: more.sameDate.map(link).filter((one): one is PublicShowLink => one !== null),
-    placeShows: atPlace ? counted(atPlace) : null,
-    bandShows: byBand ? counted(byBand) : null,
+    placeShows: atPlace ? atPlace.length : null,
+    bandShows: byBand ? byBand.length : null,
   };
 }

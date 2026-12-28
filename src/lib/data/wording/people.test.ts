@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { bandShowsText, appearanceRoleText, bandLabel, bandSummary, bandsText, instrumentsText, personRolesText, personSummary } from "@/lib/data/wording";
+import { appearanceRoleText, bandLabel, bandSummary, bandsText, instrumentsText, personRolesText, personSummary, placeSummary, nameUseText } from "@/lib/data/wording";
+
+const day = (year: number, month: number | null, dayOfMonth: number | null, extra: Partial<{ dateAsWritten: string | null; dateCertainty: string }> = {}) => ({
+  dateYear: year,
+  dateMonth: month,
+  dateDay: dayOfMonth,
+  dateEndYear: null,
+  dateEndMonth: null,
+  dateEndDay: null,
+  dateAsWritten: null,
+  dateCertainty: "CONFIRMED",
+  ...extra,
+});
 
 describe("the person page's words (HSA-388)", () => {
   it("words a part on an appearances row, with the certainty after it", () => {
@@ -20,7 +32,7 @@ describe("the person page's words (HSA-388)", () => {
   });
 
   it("leaves a zero part out of the summary and uses one instrument list", () => {
-    const base = { name: "Test Person", instruments: ["guitar", "vocals", "bass", "mandolin"], first: "May 1977", last: "June 1978" };
+    const base = { name: "Test Person", instruments: ["guitar", "vocals", "bass", "mandolin"], first: day(1977, 5, null), last: day(1978, 6, null) };
     const both = personSummary({ ...base, totalShows: 10, asMember: 8, asGuest: 2 });
     expect(both).toContain("plays guitar, vocals, bass and mandolin.");
     expect(both).toContain("Of those, 8 as a member of a band and 2 as a guest.");
@@ -48,11 +60,24 @@ describe("what a band is to Hunter", () => {
   });
 });
 
-describe("the shows on a band's card", () => {
-  it("counts the shows, and names the sessions of a band with no counted show", () => {
-    expect(bandShowsText(3, ["Studio Session"])).toBe("3 shows");
-    expect(bandShowsText(0, ["Studio Session"])).toBe("1 studio session");
-    expect(bandShowsText(0, ["Interview", "Interview"])).toBe("2 interviews");
-    expect(bandShowsText(0, ["Interview", "Studio Session"])).toBe("2 studio sessions and interviews");
+describe("a date in the summary sentence of a person, a band and a place (item 225)", () => {
+  const person = { name: "Test Person", instruments: [], asMember: 1, asGuest: 0 };
+  const band = { name: "Test Band", isHunterBand: true, billAct: false };
+  const place = { name: "Test Hall", kind: "hall", isVenue: true, parent: null };
+
+  it("says 'on' only before a full day", () => {
+    const one = (date: ReturnType<typeof day>) => ({ totalShows: 1, first: date, last: date });
+    expect(personSummary({ ...person, ...one(day(1963, 5, 17)) })).toContain("one show with them, on May 17, 1963.");
+    expect(personSummary({ ...person, ...one(day(1963, null, null, { dateAsWritten: "Summer 1963" })) })).toContain("one show with them, in Summer 1963.");
+    expect(personSummary({ ...person, ...one(day(1961, 7, null, { dateCertainty: "POSSIBLE" })) })).toContain("one show with them, possibly in July 1961.");
+    expect(bandSummary({ ...band, ...one(day(1963, 5, null)) })).toContain("one show by the band, in May 1963.");
+    expect(placeSummary({ ...place, ...one(day(1963, null, null, { dateAsWritten: "Summer 1963" })) })).toContain("one show at it, in Summer 1963.");
+    expect(placeSummary({ ...place, ...one(day(1961, 7, 4, { dateCertainty: "POSSIBLE" })) })).toContain("one show at it, possibly on July 4, 1961.");
+  });
+
+  it("words the span of many shows, and the name use of a place", () => {
+    expect(bandSummary({ ...band, totalShows: 3, first: day(1977, 5, 1), last: day(1978, 6, 2) })).toContain("3 shows by the band, from May 1, 1977 to June 2, 1978.");
+    expect(nameUseText({ name: "Hall", main: true, shows: 1, first: day(1963, 5, null), last: day(1963, 5, null) })).toBe("Used at one show, in May 1963.");
+    expect(nameUseText({ name: "Hall", main: true, shows: 2, first: day(1963, 5, 1), last: day(1964, 5, 1) })).toBe("Used at 2 shows, from May 1, 1963 to May 1, 1964.");
   });
 });

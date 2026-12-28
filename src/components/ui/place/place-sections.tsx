@@ -14,11 +14,8 @@ import {
   listedShowsLead,
   MAIN_NAME_MARK,
   nameUseText,
-  notCountedNote,
   placeChildrenHeading,
   placeShowsCaption,
-  dateWithTime,
-  publicDateMark,
   showsText,
   yearSpanText,
 } from "@/lib/data/wording";
@@ -28,8 +25,8 @@ import { PlaceShowTable } from "./place-show-table";
 const ShowTable = island("place-show-table", PlaceShowTable);
 
 function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
-  const first = name.first ? dateWithTime(publicDateMark(name.first.date).text, name.first.timeText) : null;
-  const last = name.last ? dateWithTime(publicDateMark(name.last.date).text, name.last.timeText) : null;
+  const first = name.first?.date ?? null;
+  const last = name.last?.date ?? null;
   return (
     <li className="flex flex-col gap-1">
       <span>
@@ -113,7 +110,7 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
  * years of the first and last show, and for a town the number of its venues.
  */
 export function PlaceTiles({ place }: { place: PublicPlacePage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows), note: notCountedNote(place.totalShows, place.listedShows) }];
+  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows) }];
   const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
   if (place.venueCount > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.venueCount) });
@@ -131,9 +128,9 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
     <ListSection
       id="shows-section"
       title="Shows"
-      total={place.listedShows}
+      total={place.totalShows}
       empty="The archive records no show here yet."
-      intro={`${listedShowsLead(place.totalShows, place.listedShows, `at ${place.name}${inside}`)} ${UNCOUNTED_SHOWS}`}
+      intro={`${listedShowsLead(place.totalShows, `at ${place.name}${inside}`)} ${UNCOUNTED_SHOWS}`}
       table={<ShowTable rows={place.shows.rows} slug={place.slug} caption={placeShowsCaption(place.name)} venueColumn={!place.isVenue} anchor="shows-section" />}
     />
   );

@@ -6,8 +6,9 @@ import { singersOfCountedSegments } from "./segment-singers";
 
 /**
  * Who sang each work, for the song list's "who sang it" filter. It runs the one
- * singer rule (`singersOf`) over every counted segment of a public work, the same rule and the same
- * whole-archive path as `sangAt`, so the filter and a person's "sang" list give one answer. A
+ * singer rule (`singersOf`) over every performed segment of a public work at a listed show, a
+ * studio session or an interview too (item 222: a filter lists them; no count changes), by the
+ * same path as `sangAt`. A
  * person's own harmony or backing entry counts as singing too. Four queries, whatever the number of
  * works.
  */
@@ -23,6 +24,7 @@ export async function singersByWork(db: PrismaClient): Promise<Map<number, Set<n
     hunterId: hunter?.id ?? null,
     lineup: entries,
     ownEntry: () => true,
+    performed: true,
   });
   const out = new Map<number, Set<number>>();
   for (const hit of hits) out.set(hit.work.id, (out.get(hit.work.id) ?? new Set<number>()).add(hit.personId));

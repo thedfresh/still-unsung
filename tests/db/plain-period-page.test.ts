@@ -90,7 +90,7 @@ describe("the head follows the address (HSA-631)", () => {
     const cases: [string, string, string][] = [
       [`/shows/${YEAR}`, `Shows in ${YEAR}`, `/shows/${YEAR}`],
       [`/shows/${YEAR}-05`, `Shows in May ${YEAR}`, `/shows/${YEAR}-05`],
-      [`/shows/${YEAR}-05-20`, `Shows in May 20, ${YEAR}`, `/shows/${YEAR}-05-20`],
+      [`/shows/${YEAR}-05-20`, `Shows on May 20, ${YEAR}`, `/shows/${YEAR}-05-20`],
       [`/shows/${YEAR}-${LATER}?rec=1`, `Shows from ${YEAR} to ${LATER}`, `/shows/${YEAR}-${LATER}`],
     ];
     for (const [path, title, canonical] of cases) {

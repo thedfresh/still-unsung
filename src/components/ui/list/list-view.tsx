@@ -7,5 +7,5 @@ export const LISTED_SHOWS = "Studio sessions and interviews are listed and marke
 /** The words of a year page's intro after the count: which shows it leaves out. */
 export const SHOWS_LEFT_OUT = "Spurious and canceled shows, and shows Hunter did not play, are not listed.";
 
-/** The words after a count of shows: which shows do not count. */
-export const UNCOUNTED_SHOWS = "Studio sessions and interviews are listed and marked, but not counted. Spurious and canceled shows are not listed.";
+/** The words after a count of shows: which shows it includes, and which it leaves out. */
+export const UNCOUNTED_SHOWS = "Studio sessions and interviews are included. Spurious and canceled shows, and shows Hunter did not play, are not listed.";

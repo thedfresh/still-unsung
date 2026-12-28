@@ -5,7 +5,7 @@ import { BillSection } from "@/components/ui/record/bill-section";
 import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicPersonPage } from "@/lib/data/public/band-types";
-import { personSummary, publicDate } from "@/lib/data/wording";
+import { personSummary } from "@/lib/data/wording";
 import { personJsonLd } from "@/lib/json-ld";
 
 // The person page, as one module that both servers draw (HSA-611): the Next.js route
@@ -20,9 +20,8 @@ function summaryOf(person: PublicPersonPage): string {
     asMember: person.asMember,
     asGuest: person.asGuest,
     totalShows: person.totalShows,
-    notCounted: person.listedShows - person.totalShows,
-    first: person.first ? publicDate(person.first.date).text : null,
-    last: person.last ? publicDate(person.last.date).text : null,
+    first: person.first?.date ?? null,
+    last: person.last?.date ?? null,
   });
 }
 
