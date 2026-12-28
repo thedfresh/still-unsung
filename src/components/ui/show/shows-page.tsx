@@ -10,7 +10,7 @@ import type { EveryShowCard } from "@/lib/data/public/show-list-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
-import { isSingle, isWholeYears, periodPath, periodWords, type Period } from "@/lib/shows/period";
+import { isSingle, isWholeYears, periodInSentence, periodPath, type Period } from "@/lib/shows/period";
 import { listTitle, packFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { siteOriginFromHeaders } from "@/lib/site-url";
@@ -43,10 +43,9 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
       index: plain,
     });
   }
-  const span = `${isSingle(period) ? "in" : "from"} ${periodWords(period)}`;
   return pageMetadata({
     title: listTitle(period),
-    description: `Every show the archive records ${span}, in date order, with its setlist.`,
+    description: `Every show the archive records ${periodInSentence(period)}, in date order, with its setlist.`,
     path: periodPath(period),
     index: plain && isSingle(period) && isWholeYears(period),
   });

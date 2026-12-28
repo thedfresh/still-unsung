@@ -96,6 +96,31 @@ describe("a song's counts and its 'Played with' names", () => {
     expect(songs.rows.find((one) => one.slug === `clementine-${tag}`)?.plays).toBe(1);
   });
 
+  it("lists a singer heard only at a studio session, and no singer of a canceled date", async () => {
+    const kind = await songWorkKind();
+    const setType = await testSetType(tag);
+    const sungAt = async (name: string, day: number, extra: Record<string, unknown> = {}) => {
+      const person = await entity("PERSON");
+      await row("people", ["id", "name", "slug", "key"], [person, `${name} ${tag}`, `${name}-${tag}`, `${name}-${tag}`]);
+      const song = await entity("WORK");
+      await row("works", ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"], [song, `${name} Tune ${tag}`, `${name}-tune-${tag}`, kind, [], [], []]);
+      await row("work_singers", ["id", "workId", "personId"], [await entity("WORK_SINGER"), song, person]);
+      const show = await addShow({ slug: `v-${name}-${tag}`, year: 1972, month: 3, day, ...extra });
+      await row("lineup_entries", ["id", "personId", "showId"], [await entity("LINEUP_ENTRY"), person, show]);
+      await addSet(show, setType).then((setId) => addSegment(setId, "a", { workId: song }));
+      return show;
+    };
+    await typed(await sungAt("studio-singer", 1), "Studio Session", false);
+    await sungAt("canceled-singer", 2, { status: "CANCELED" });
+
+    const all = await listPublicSongs(songListParamsSchema.parse({}), db);
+    const sang = all.names.sang.map((name) => name.label);
+    expect(sang).toContain(`studio-singer ${tag}`);
+    expect(sang).not.toContain(`canceled-singer ${tag}`);
+    // The session is not a play: only the filter's names changed.
+    expect(all.rows.find((one) => one.slug === `studio-singer-tune-${tag}`)?.plays ?? 0).toBe(0);
+  });
+
   it("keeps gaps, the debut and the last play on the counted shows only", async () => {
     const kind = await songWorkKind();
     const setType = await testSetType(tag);

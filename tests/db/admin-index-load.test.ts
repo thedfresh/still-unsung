@@ -68,6 +68,8 @@ beforeAll(async () => {
             (SELECT id FROM works ORDER BY id OFFSET e.n % ${WORKS} LIMIT 1), 'COMPLETE', 'STOPS', now()
      FROM e JOIN (SELECT id, row_number() OVER (ORDER BY id)::int AS n FROM sets) t ON t.n = (e.n - 1) / ${SEGMENTS_PER_SHOW} + 1`,
   );
+  // Without fresh statistics the planner can pick a plan that runs into the statement time limit.
+  await query("ANALYZE");
 }, 300_000);
 
 async function timed<T>(read: () => Promise<T>): Promise<{ value: T; ms: number }> {
