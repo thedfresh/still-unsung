@@ -116,7 +116,7 @@ describe("the plain people and band pages need no JavaScript", () => {
 describe("the plain people and band pages load only the needed islands", () => {
   it("a person page: the search box, the curator's Edit link and the shows table", async () => {
     const page = await plainPage(personPath(fixture.slugs.jane));
-    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "person-show-table", PLAIN_ISLANDS["person-show-table"]]);
+    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "person-show-table", PLAIN_ISLANDS["person-show-table"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
     // The table's props are the appearances, never a private fact.
     const props = page.querySelector('script[data-island-props="person-show-table"]')?.textContent ?? "";
     expect((JSON.parse(props) as { rows: unknown[] }).rows.length).toBeGreaterThan(0);
@@ -124,12 +124,12 @@ describe("the plain people and band pages load only the needed islands", () => {
   }, 60_000);
 
   it("a person with no shows: no shows table, so no table island", async () => {
-    expect(islandScripts(await plainPage(personPath(fixture.slugs.tim)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"]]);
+    expect(islandScripts(await plainPage(personPath(fixture.slugs.tim)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 
   it("the band list: only the search box; a band page: the search box and the Edit link", async () => {
     expect(islandScripts(await plainPage("/bands"))).toEqual(["search-box", PLAIN_ISLANDS["search-box"]]);
-    expect(islandScripts(await plainPage(bandPath(fixture.slugs.bandA)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"]]);
+    expect(islandScripts(await plainPage(bandPath(fixture.slugs.bandA)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 });
 

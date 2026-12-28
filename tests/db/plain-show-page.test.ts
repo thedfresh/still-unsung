@@ -114,7 +114,7 @@ describe("each view reads only its own source data (HSA-634)", () => {
 describe("the plain show page needs no JavaScript", () => {
   it("sends no script but JSON-LD and the islands' (props and bundle), and the page holds every section of the Complete view", async () => {
     const page = pageDocument(await html(servers.plainOrigin, `/shows/${fixture.slug}`));
-    const kindsOnPage = ["curator-view-hint", "curator-view-tab", "edit-link", "search-box"];
+    const kindsOnPage = ["cite-copy", "curator-view-hint", "curator-view-tab", "edit-link", "search-box"];
     // The head lists every file of the page's island bundles, each once (HSA-619), and the loading bar's script.
     const head = headScripts(page);
     expect(head.preloads).toHaveLength(new Set(head.preloads).size);

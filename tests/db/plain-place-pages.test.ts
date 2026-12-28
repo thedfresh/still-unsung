@@ -117,7 +117,7 @@ describe("the plain place pages load only the needed islands", () => {
 
   it("a place page: the search box, the curator's Edit link and the shows table", async () => {
     const page = await plainPage(placePath(fixture.slugs.hall));
-    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "place-show-table", PLAIN_ISLANDS["place-show-table"]]);
+    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "place-show-table", PLAIN_ISLANDS["place-show-table"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
     // The table's props are the show lines, never a private fact.
     const props = page.querySelector('script[data-island-props="place-show-table"]')?.textContent ?? "";
     expect((JSON.parse(props) as { rows: unknown[] }).rows.length).toBeGreaterThan(0);
@@ -125,7 +125,7 @@ describe("the plain place pages load only the needed islands", () => {
   }, 60_000);
 
   it("a place with no shows: no shows table, so no table island", async () => {
-    expect(islandScripts(await plainPage(placePath(emptySlug)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"]]);
+    expect(islandScripts(await plainPage(placePath(emptySlug)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 });
 

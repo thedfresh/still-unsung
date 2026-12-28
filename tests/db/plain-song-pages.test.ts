@@ -100,7 +100,7 @@ describe("the plain song pages load only the needed islands", () => {
 
   it("the song page: the search box, the curator's Edit link and the performances table", async () => {
     const page = await plainPage(songPath());
-    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "performance-table", PLAIN_ISLANDS["performance-table"]]);
+    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "performance-table", PLAIN_ISLANDS["performance-table"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
     // The table's props are the performances' facts, never the private ones.
     const props = page.querySelector('script[data-island-props="performance-table"]')?.textContent ?? "";
     expect((JSON.parse(props) as { rows: unknown[] }).rows.length).toBeGreaterThan(0);
@@ -109,7 +109,7 @@ describe("the plain song pages load only the needed islands", () => {
 
   it("a song never played: no performances table, so no table island", async () => {
     const page = await plainPage(`/songs/${fixture.slugs.never}`);
-    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"]]);
+    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 });
 

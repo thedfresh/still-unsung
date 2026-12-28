@@ -7,7 +7,7 @@ const FOOTER_LINK = "inline-flex min-h-6 items-center text-body underline-offset
 /**
  * The footer (round 3): the footer links and the license line on the left, the small newsletter
  * form on the right; one column on a phone. It reads no session, so every reader gets the same
- * HTML. On a record page the cite line (`CiteLine`) is the band above it, so the top edge goes.
+ * HTML. On a record page the "Cite this page" block (`CiteLine`) is the band above it, so the top edge goes.
  */
 export function SiteFooter() {
   return (

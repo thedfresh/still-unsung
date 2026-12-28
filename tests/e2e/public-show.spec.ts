@@ -172,7 +172,7 @@ test.describe("public show page", () => {
     await viewer;
     await expect(page.getByRole("link", { name: "Where each fact comes from" })).toHaveCount(0);
     // The cite line is not a card (HSA-416); the tests below check its words.
-    await expect(cards.getByRole("heading", { name: "How to cite this page" })).toHaveCount(0);
+    await expect(cards.getByRole("heading", { name: "Cite this page" })).toHaveCount(0);
     for (const secret of fixture.secret) expect(await page.content()).not.toContain(secret);
   });
 
@@ -281,22 +281,28 @@ test.describe("public show page", () => {
     // On the Sources view the cited address is the plain show address, not `?view=sources`, and the title has no site suffix.
     await page.goto(`/shows/${fixture.slug}?view=sources`);
     const cite = page.getByTestId("cite-line");
-    await expect(cite).toContainText("How to cite this page:");
-    await expect(cite.getByRole("link")).toHaveAttribute("href", `${baseURL}/shows/${fixture.slug}`);
+    // Folded: only the summary shows. A click opens it, with no script needed.
+    await expect(cite.getByText("Cite this page", { exact: true })).toBeVisible();
+    await expect(cite.getByTestId("cite-citation")).toBeHidden();
+    await cite.getByText("Cite this page", { exact: true }).click();
+    await expect(cite.getByTestId("cite-citation")).toContainText("Last changed");
+    await expect(cite.getByRole("link", { name: `${baseURL}/shows/${fixture.slug}` })).toHaveAttribute("href", `${baseURL}/shows/${fixture.slug}`);
+    await expect(cite.getByRole("link", { name: "Citing the archive" })).toHaveAttribute("href", "/credits#citing");
     await expect(cite).not.toContainText("view=sources");
     await expect(cite).not.toContainText("\u2013");
-    const quoted = (await cite.textContent())!.match(/\u201c(.+)\u201d/)![1];
+    const quoted = (await cite.getByTestId("cite-citation").textContent())!.match(/\u201c(.+)\u201d/)![1];
     expect(quoted).toBe((await page.title()).split(" \u2013 ")[0]);
     expect(await page.getByTestId("cite-line").count()).toBe(1);
     // The words are in the HTML the server sends, with no script run.
     const html = await (await page.request.get(`/shows/${fixture.slug}`)).text();
-    expect(html).toContain("How to cite this page:");
+    expect(html).toContain("Cite this page");
+    expect(html).toContain("Last changed");
     expect(html).toContain(`${baseURL}/shows/${fixture.slug}`);
     // Home has no cite line.
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByTestId("cite-line")).toHaveCount(0);
-    expect(await (await page.request.get("/")).text()).not.toContain("How to cite this page");
+    expect(await (await page.request.get("/")).text()).not.toContain("Cite this page");
   });
 
   test("signed out: no Sources tab and no link to it, and ?view=sources shows the Complete view", async ({ page }) => {

@@ -18,7 +18,7 @@ export function absoluteLinks(markdown: string, origin: string): string {
 
 /**
  * The end every copy has: the license (`LICENSE_TEXT`) and the address to cite, in the words of the
- * page's "How to cite this page" line.
+ * page's citation (it adds the access date).
  */
 export function copyEnd(page: { title: string; url: string; accessed: Date }): string[] {
   const words = citeWords(page);
