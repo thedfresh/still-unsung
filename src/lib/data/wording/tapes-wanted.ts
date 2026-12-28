@@ -32,5 +32,14 @@ export function tapesSetlistWords(hasSetlist: boolean, songs: number): string {
   return `${songs} ${songs === 1 ? "song" : "songs"}`;
 }
 
+/** The heading of the page's top section (HSA-646; plan log, 2026-12-27): the shows the curator marked "A tape is known to exist". */
+export const TAPES_KNOWN_HEADING = "Tapes we know exist";
+
+/** The words of the top section's count: "1 show", "3 shows". */
+export const tapesKnownCountWords = (count: number): string => shows(count);
+
+/** The show editor's checkbox for the mark (HSA-646). */
+export const TAPE_KNOWN_LABEL = "A tape is known to exist";
+
 /** The empty list. */
 export const TAPES_NONE = "No show is on this list now.";

@@ -11,7 +11,7 @@ import { editShowData } from "./test-objects";
 // HSA-628: the show's entry for "Tapes we're looking for" in the show editor's draft. Invented
 // data only: show 1, entry 70.
 
-const entry = (over: Partial<EditTapeWant> = {}): EditTapeWant => ({ id: 70, rev: 2, choice: "NEVER", reason: "Invented reason", note: null, ...over });
+const entry = (over: Partial<EditTapeWant> = {}): EditTapeWant => ({ id: 70, rev: 2, choice: "NEVER", reason: "Invented reason", note: null, tapeKnown: false, ...over });
 const show = (over: Partial<ShowEditData> = {}): ShowEditData => editShowData({ status: "TOOK_PLACE", ...over });
 const build = (base: DraftDoc, work: DraftDoc) => buildChanges(base, work, []);
 
@@ -19,7 +19,7 @@ describe("the tapes page entry in the show draft", () => {
   it("opens a show with no entry as Automatic with no reason and no note, and changes nothing", () => {
     const doc = draftOfData(show());
     expect(doc.tapeWants).toEqual([]);
-    expect(tapeWantOf(doc)).toEqual({ choice: "AUTOMATIC", reason: "", note: "" });
+    expect(tapeWantOf(doc)).toEqual({ choice: "AUTOMATIC", reason: "", note: "", tapeKnown: false });
     expect(build(doc, doc)).toEqual([]);
   });
 
@@ -33,7 +33,7 @@ describe("the tapes page entry in the show draft", () => {
         key: "tape-new1",
         kind: "new",
         title: "Tapes we're looking for",
-        edits: [{ op: "create", type: "ShowTapeWant", fields: { showId: 1, choice: "ALWAYS", reason: "Partial tape known", note: "Ask the taper." } }],
+        edits: [{ op: "create", type: "ShowTapeWant", fields: { showId: 1, choice: "ALWAYS", reason: "Partial tape known", note: "Ask the taper.", tapeKnown: false } }],
       }),
     ]);
     expect(changes[0].lines).toEqual([
@@ -53,7 +53,36 @@ describe("the tapes page entry in the show draft", () => {
   it("stores Automatic with a note, and drops the reason: the editor hides it for Automatic", () => {
     const base = draftOfData(show());
     const work = setTapeWant(base, { choice: "AUTOMATIC", reason: "Hidden", note: "A public note." });
-    expect(build(base, work)[0].edits).toEqual([{ op: "create", type: "ShowTapeWant", fields: { showId: 1, choice: "AUTOMATIC", reason: null, note: "A public note." } }]);
+    expect(build(base, work)[0].edits).toEqual([{ op: "create", type: "ShowTapeWant", fields: { showId: 1, choice: "AUTOMATIC", reason: null, note: "A public note.", tapeKnown: false } }]);
+  });
+
+  it("stores a new entry that is only marked \"A tape is known to exist\", Automatic with no note (HSA-646)", () => {
+    const base = draftOfData(show());
+    const work = setTapeWant(base, { tapeKnown: true });
+    expect(isEmptyTapeWant(tapeWantOf(work))).toBe(false);
+    const changes = build(base, work);
+    expect(changes[0].edits).toEqual([{ op: "create", type: "ShowTapeWant", fields: { showId: 1, choice: "AUTOMATIC", reason: null, note: null, tapeKnown: true } }]);
+    expect(changes[0].lines).toEqual([
+      { field: "Tapes page", before: null, after: "Automatic" },
+      { field: "A tape is known to exist", before: null, after: "yes" },
+    ]);
+  });
+
+  it("updates the mark alone on a stored entry, and deletes an entry whose mark is cleared when nothing else is left (HSA-646)", () => {
+    const base = draftOfData(show({ tapeWant: entry() }));
+    expect(build(base, setTapeWant(base, { tapeKnown: true }))).toEqual([
+      expect.objectContaining({ kind: "changed", edits: [{ op: "update", type: "ShowTapeWant", id: 70, rev: 2, fields: { tapeKnown: true } }], lines: [{ field: "A tape is known to exist", before: null, after: "yes" }] }),
+    ]);
+    const marked = draftOfData(show({ tapeWant: entry({ choice: "AUTOMATIC", reason: null, tapeKnown: true }) }));
+    expect(tapeWantOf(marked).tapeKnown).toBe(true);
+    expect(build(marked, setTapeWant(marked, { tapeKnown: false }))).toEqual([expect.objectContaining({ kind: "removed", edits: [{ op: "delete", type: "ShowTapeWant", id: 70, rev: 2 }] })]);
+  });
+
+  it("reads an entry kept in a draft before the mark existed as not marked (HSA-646)", () => {
+    const base = draftOfData(show({ tapeWant: entry() }));
+    const old: DraftDoc = { ...base, tapeWants: base.tapeWants!.map((t) => ({ ...t, tapeKnown: undefined }) as never) };
+    expect(tapeWantOf(old).tapeKnown).toBe(false);
+    expect(build(old, old)).toEqual([]);
   });
 
   it("updates only the columns of the stored entry that differ, with the version it read", () => {

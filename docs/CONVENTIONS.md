@@ -102,7 +102,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | The setlist key: the styles a setlist uses and what each means. A style means the same on every show; a fact about one song is a note. A list of cards has one key, above it | `src/lib/shows/setlist-key.ts`; UI `src/components/ui/show/setlist-key.tsx` | `src/lib/shows/setlist-key.test.ts`; `src/components/ui/show/timeline-card.test.tsx` |
 | A show has a setlist: a public segment in at least one set; sets with no segment count as no setlist (`hasSetlist`; the same rule as one query for the show list's "A known setlist" switch, `showsWithSetlist` in `src/lib/data/shows/public-list.ts`) | `src/lib/shows/setlist.ts` | `src/lib/shows/setlist.test.ts`; `src/components/ui/show/complete-view.test.tsx` |
 | Show list: which shows, from which filters; the kinds of show; the `/shows` address and its date span (`parsePeriod`, `listFilterHref`); the pill row, its counts and words. The browser and the server filter by the same rules (`passes`) | `src/lib/data/shows/public-list.ts`; `src/lib/data/public/show-list.ts`; `src/lib/shows/show-kinds.ts`, `src/lib/shows/show-filters.ts`, `src/lib/shows/show-list.ts`, `src/lib/shows/period.ts`; `src/lib/validation/show-list.ts`; UI `src/components/ui/show/pill-bar.tsx`, `src/components/ui/show/filtered-shows.tsx`, `src/components/ui/show/address-filter.ts` | `tests/db/public-show-list.test.ts`; `src/lib/shows/show-kinds.test.ts`; `src/lib/shows/show-filters.test.ts`; `src/lib/shows/period.test.ts`; `src/lib/shows/show-list.test.ts`; `src/components/ui/show/filtered-shows.test.tsx`; `src/components/ui/show/filtered-cards.test.tsx`; `tests/e2e/public-show-list.spec.ts` |
-| Tapes we're looking for: which public shows the tapes page lists, in its setlist list and its dated list. The curator's choice per show wins over the rule (`isTapeWanted`). The private reason is never public | `src/lib/shows/tapes-wanted.ts`; `src/lib/data/public/tapes-wanted.ts`; the editor's entry in `src/lib/shows/draft-tape-want.ts`, `src/lib/data/shows/edit-tape-want.ts` | `src/lib/shows/tapes-wanted.test.ts`; `src/lib/shows/draft-tape-want.test.ts`; `src/components/admin/show-editor/tapes-wanted-section.test.tsx`; `tests/db/tapes-wanted.test.ts`; `tests/db/show-tapes-wanted-editor.test.ts` |
+| Tapes we're looking for: which public shows the tapes page lists, in its setlist list and its dated list, and which go in "Tapes we know exist" (`tapeSectionOf`). The curator's choice per show wins over the rule. The private reason is never public | `src/lib/shows/tapes-wanted.ts`; `src/lib/data/public/tapes-wanted.ts`; the editor's entry in `src/lib/shows/draft-tape-want.ts`, `src/lib/data/shows/edit-tape-want.ts` | `src/lib/shows/tapes-wanted.test.ts`; `src/lib/shows/draft-tape-want.test.ts`; `src/components/admin/show-editor/tapes-wanted-section.test.tsx`; `tests/db/tapes-wanted.test.ts`; `tests/db/show-tapes-wanted-editor.test.ts` |
 | Sources of a show: the citations on the show and on every part of it, public or not (`showCitationCounts`, `showNoSourceWhere`) | `src/lib/data/shows/cited.ts` | `tests/db/admin-list-filters.test.ts` |
 | Hunter's journal entries among a show's notes: a note that opens with its bold credit, "**Robert Hunter, … Journal …**" (`splitJournalNotes`). They have their own section | `src/lib/shows/journal-notes.ts` | `src/lib/shows/journal-notes.test.ts` |
 | The Complete view's Sources box: its lines, each line's credits and their words (`buildSourcesBox`), a source "via" another. A private source gives only its GDSets page and its citation's public person; a private via nothing. A citation's note or excerpt is never read | `src/lib/shows/sources-box.ts` (`buildSourcesBox`); `src/lib/data/public/show-credits-queries.ts`; `getPublicShowEvidence` in `src/lib/data/public/show.ts`; UI `SourcesBox` in `src/components/ui/show/complete-sections.tsx` | `src/lib/shows/sources-box.test.ts`; `tests/db/show-sources-box.test.ts`; `tests/db/plain-show-page.test.ts`; `tests/e2e/public-show.spec.ts` |
@@ -166,6 +166,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Guide pages in the admin: the list, a new page, the editor. A save is one update with only the changed fields; the import rules page never sends its public mark | `src/lib/guide-pages/edits.ts`; `src/lib/data/guide-pages.ts`, `src/lib/data/guide-page-create.ts`; UI `src/components/admin/guide-page-editor.tsx`, `src/components/admin/new-guide-page-form.tsx` | `src/lib/guide-pages/edits.test.ts`; `tests/db/guide-page-editor.test.ts` |
 | Pages with real content: the menu and the sitemap | `src/lib/data/menu/index.ts` | `tests/db/menu.test.ts` |
 | Page metadata and structured data | `src/lib/seo/page-metadata.ts`, `src/lib/json-ld.ts`, `src/components/ui/json-ld-blocks.tsx` | `src/lib/seo/page-metadata.test.ts`; `src/lib/json-ld.test.ts` |
+| Markdown copies and `llms.txt`: a show's copy holds what the Complete view shows, a song's what its page shows, each ending with the license and the address to cite. Not in the sitemap: `noindex`, canonical `Link` header | `src/lib/markdown/`; `getCompleteSetlist` in `src/lib/data/public/show-complete.ts`; `src/lib/data/public/markdown-copies.ts`; `src/public-server/markdown-routes.ts` | `src/lib/markdown/markdown-copy.test.ts`; `tests/db/plain-markdown-copies.test.ts` |
 | Public records: one read per kind, once per request | `src/lib/data/public/` | `tests/db/membership.test.ts` |
 | Save rules: each rule once, which records break it | `src/lib/data/rules/index.ts` (`SAVE_RULES`, `checkRules`, `ruleReport`) | `tests/db/save-rules.test.ts` |
 | Vocal entries: the same person, role and part twice is refused (save rule 37), and the same default singer twice on a work (rule 38); any number of leads is allowed | `src/lib/data/rules/vocal-rules.ts` (`duplicateVocals`, `duplicateWorkSingers`, `sameVocalEntry`) | `tests/db/save-rules.test.ts`; `src/lib/shows/draft-vocals.test.ts` |
@@ -323,7 +324,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   first checks the stored data and stops with a plain message. (test: `tests/db/constraints.test.ts`)
 - The web app's database client (`getPrisma`, used by both servers) has a safety ceiling, not a
   speed budget: `DB_STATEMENT_TIMEOUT_MS` (default 10000), `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`
-  (60000) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
+  (120000, never below a save's own limit) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
   migrations, backups and scripts stay unlimited. A save, preview, undo or merge sets no longer
   statement limit, as each statement is small. (test: `tests/db/database-limits.test.ts`)
 - After a schema change, run `npm run db:content-model`. (test: `scripts/content-model/content-model.test.ts`)
@@ -557,9 +558,12 @@ test per kind)
 1. **Private notes:** a note with its flag off, on any record.
 2. **Whole shows:** a private show, with its sets and setlist.
 3. **A private venue:** the place itself. A city or region it sits in stays public.
-4. **Private sources:** a private source, and a source's extracted text.
+4. **Private sources:** a private source, and a source's extracted text. The Sources box may credit
+   a private GDSets image, but only by its kind, the fact it gives and its GDSets page: never its
+   title, the image or a note. (test: `tests/db/show-sources-box.test.ts`)
 5. **Guide pages:** a private page, and any link to it.
 6. **Rights-limited lyrics:** words as heard and a version's wording, unless their flag allows them.
+7. **Citation notes:** a citation's note and its excerpt. No public page shows them.
 
 **The generic rule.** Any other kind keeps a working private flag. A private record is hidden
 wherever it would appear by name or link, and it drops out of lists and counts. A wikilink to it

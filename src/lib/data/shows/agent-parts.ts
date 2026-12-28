@@ -93,7 +93,8 @@ export interface AgentShowParts {
   sets: AgentSetParts[];
   /**
    * HSA-628: the show's entry for "Tapes we're looking for" (`ShowTapeWant`): the choice, the
-   * private reason and the public note, with its id and rev; null when the show has none (Automatic, no note).
+   * private reason, the public note and the mark "A tape is known to exist" (HSA-646), with its id
+   * and rev; null when the show has none (Automatic, no note, not marked).
    */
   tapeWant: EditTapeWant | null;
 }

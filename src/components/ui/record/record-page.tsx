@@ -10,6 +10,7 @@ import { SMALL_LABEL } from "@/components/ui/styles";
 import { WrittenAbout } from "./written-about";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
+import { markdownPath } from "@/lib/markdown/copy-ends";
 import { publicHref } from "@/lib/record-links";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
@@ -129,7 +130,7 @@ export async function recordMetadata(kind: RecordKind, record: { name: string; s
   const { noun, titleWord } = RECORD_KINDS[kind];
   const path = record && publicHref(kind, record.slug);
   if (!record || !path) return { title: `${noun} not found` };
-  return pageMetadata({ title: `${record.name} – ${titleWord} – ${SITE_NAME}`, description: record.summary, path });
+  return pageMetadata({ title: `${record.name} – ${titleWord} – ${SITE_NAME}`, description: record.summary, path, ...(kind === "Work" ? { markdown: markdownPath(path) } : {}) });
 }
 
 /** Two sections side by side on wide screens: the facts and a short list next to them. */

@@ -10,3 +10,8 @@ export function splitJournalNotes<N extends { body: string }>(notes: readonly N[
   const isJournal = (note: N) => JOURNAL_CREDIT.test(note.body);
   return { journal: notes.filter(isJournal), other: notes.filter((note) => !isJournal(note)) };
 }
+
+/** True when no show note explains a doubt about Hunter's part. A journal entry is not such a note. */
+export function hunterPartNeedsLine(show: { notes: readonly { body: string }[] }): boolean {
+  return splitJournalNotes(show.notes).other.length === 0;
+}
