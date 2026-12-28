@@ -1,6 +1,7 @@
 import { MODEL, modelInfo } from "@/lib/content-access";
 import { derivedOf } from "@/lib/data/changes/derived";
 import type { Tx } from "@/lib/data/changes/rows";
+import { storedMarkOf } from "@/lib/data/visibility";
 import { asRow, num, typeOf, type StoredItem } from "./events";
 
 /**
@@ -28,6 +29,22 @@ export async function deleteItemsOf(db: Tx, recordIds: readonly number[], tables
     orderBy: [{ changeset: { appliedAt: "desc" } }, { changesetId: "desc" }],
     select: { tableName: true, recordId: true, before: true },
   });
+}
+
+/**
+ * Of these records that no longer exist, those that were public when they were deleted: the mark
+ * in the last applied delete item of the record, in one of `tables`. A record with no such item
+ * is not in the set.
+ */
+export async function publicWhenDeleted(db: Tx, recordIds: readonly number[], tables: readonly string[]): Promise<Set<number>> {
+  const judged = new Set<number>();
+  const open = new Set<number>();
+  for (const item of await deleteItemsOf(db, recordIds, tables)) {
+    if (judged.has(item.recordId)) continue;
+    judged.add(item.recordId);
+    if (storedMarkOf(asRow(item.before))) open.add(item.recordId);
+  }
+  return open;
 }
 
 /**

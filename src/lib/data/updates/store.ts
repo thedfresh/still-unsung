@@ -5,10 +5,10 @@ import { MADE_AFTER_IMPORT } from "@/lib/data/changes/added";
 import { delegateOf, type Tx } from "@/lib/data/changes/rows";
 import { setLabelOf } from "@/lib/data/labels";
 import { PUBLIC_MAIN_PLACE_NAME, mainNameOf } from "@/lib/data/places/main-name";
-import { ENTITY_FLAG, NOTE_FLAG, isPublicNote, isShown, storedMarkOf, storedNoteIsPublic, visibleEntityWhere, visibleWhere, type VisibleKind } from "@/lib/data/visibility";
+import { ENTITY_FLAG, NOTE_FLAG, isPublicNote, isShown, storedNoteIsPublic, visibleEntityWhere, visibleWhere, type VisibleKind } from "@/lib/data/visibility";
 import { dateVenueLine, isTownKind, recordingsLine, setlistCorrectionLine, UNKNOWN_SONG, type DateParts, type SongChange } from "@/lib/data/wording";
 import { asRow, eventsOf, num, rollBack, typeOf, type EventContext, type Ref, type SetlistState, type StoredItem, type UpdateEvent } from "./events";
-import { ENTITY_TABLES, deleteItemsOf, repointShows, showsOfLostRecords, unique } from "./history";
+import { ENTITY_TABLES, publicWhenDeleted, repointShows, showsOfLostRecords, unique } from "./history";
 
 /**
  * The rows of the updates page (HSA-652; data-model items 217, 218 and 220). Every applied save
@@ -152,11 +152,10 @@ async function readVisibility(db: Tx, events: readonly UpdateEvent[]): Promise<(
   }
   // A record that no longer exists is judged by the mark in its stored delete item. With no such item, the fact stays out.
   const tablesOf = (kind: Ref["kind"]): readonly string[] => (kind === "entity" ? ENTITY_TABLES : [modelInfo(KIND_TYPES[kind]).table]);
-  const missing = [...byKind].flatMap(([kind, idSet]) => [...idSet].filter((id) => !existing.has(`${kind}:${id}`)).map((id) => ({ kind, id })));
-  const deleted = await deleteItemsOf(db, unique(missing.map((ref) => ref.id)), [...new Set(missing.flatMap((ref) => tablesOf(ref.kind)))]);
-  for (const ref of missing) {
-    const item = deleted.find((row) => row.recordId === ref.id && tablesOf(ref.kind).includes(row.tableName));
-    if (item && storedMarkOf(asRow(item.before))) visible.add(`${ref.kind}:${ref.id}`);
+  for (const [kind, idSet] of byKind) {
+    const missing = [...idSet].filter((id) => !existing.has(`${kind}:${id}`));
+    if (missing.length === 0) continue;
+    for (const id of await publicWhenDeleted(db, missing, tablesOf(kind))) visible.add(`${kind}:${id}`);
   }
   return (ref) => visible.has(`${ref.kind}:${ref.id}`);
 }

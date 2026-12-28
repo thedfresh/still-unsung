@@ -7,6 +7,7 @@
 import { publicDate, type DateParts } from "./dates";
 import { capitalize } from "./review";
 import { recordingTypeName } from "./show-page";
+import type { UpdateKind } from "@/lib/updates/updates-view";
 
 /** What happened to one song of a setlist, or to the label of a set. */
 export type SongChange =
@@ -129,4 +130,68 @@ export function dateVenueLine(before: DateVenueParts, after: DateVenueParts, pla
 export function recordingsLine(types: ReadonlyArray<string | null>): string {
   if (types.length !== 1) return `${types.length} recordings`;
   return types[0] ? capitalize(recordingTypeName(types[0])) : "Recording";
+}
+
+/** The Recent updates page's title (HSA-655). */
+export const UPDATES_TITLE = "Recent updates";
+
+/** The page's description for search engines and shared links. */
+export const UPDATES_DESCRIPTION = "What changed in the Robert Hunter archive lately: new shows and setlists, corrections and recordings, newest first.";
+
+/** The line under the title. */
+export const UPDATES_INTRO = "Corrections and additions to the archive, newest first. Each show links to its page.";
+
+/** The heading of the counted types. */
+export const UPDATES_COUNTED_HEADING = "Other changes";
+
+/** The words of each type of change: its heading on the page and its choice in the contents filter. */
+export const UPDATE_KIND_WORDS: Readonly<Record<UpdateKind, string>> = {
+  NEW_DATE: "New dates",
+  NEW_SETLIST: "New setlists",
+  SETLIST_CORRECTION: "Setlist corrections",
+  DATE_VENUE_CORRECTION: "Date and venue corrections",
+  RECORDING_ADDED: "Recordings added",
+  START_TIME: "Start times",
+  WHO_PLAYED: "Who played",
+  SHOW_NOTES: "Show notes",
+  SONG_CREDITS: "Song credits",
+  SOURCES: "Sources",
+};
+
+/** The labels of the two filters, and the contents filter's choice of every type. */
+export const UPDATES_FILTER_WORDS = { contents: "Contents", range: "Period", all: "Everything" } as const;
+
+/** A date range in words: "Last 7 days". */
+export function updatesRangeWords(days: number): string {
+  return `Last ${days} days`;
+}
+
+/** "1 show", "4 shows": the size of a listed type. */
+export function updatesShowCount(count: number): string {
+  return `${count} ${count === 1 ? "show" : "shows"}`;
+}
+
+/** "1 change", "12 changes": a counted type. A change to one show, or to one record on no show, counts once. */
+export function updatesChangeCount(count: number): string {
+  return `${count} ${count === 1 ? "change" : "changes"}`;
+}
+
+/** What a period with no change of each type had none of: the words read as a sentence after "No". */
+const UPDATE_KIND_NONE_WORDS: Readonly<Record<UpdateKind, string>> = {
+  NEW_DATE: "new dates",
+  NEW_SETLIST: "new setlists",
+  SETLIST_CORRECTION: "setlist corrections",
+  DATE_VENUE_CORRECTION: "date or venue corrections",
+  RECORDING_ADDED: "recordings added",
+  START_TIME: "start time changes",
+  WHO_PLAYED: "changes to who played",
+  SHOW_NOTES: "show note changes",
+  SONG_CREDITS: "song credit changes",
+  SOURCES: "source changes",
+};
+
+/** A period with no changes: "No changes in the last 7 days.", or of one type: "No changes to who played in the last 30 days." */
+export function updatesNoneWords(kind: UpdateKind | null, days: number): string {
+  const what = kind === null ? "changes" : UPDATE_KIND_NONE_WORDS[kind];
+  return `No ${what} in the last ${days} days.`;
 }
