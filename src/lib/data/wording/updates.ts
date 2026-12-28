@@ -209,8 +209,13 @@ export function updatesFeedTitle(day: string): string {
   return `Updates for ${name} ${date}, ${year}`;
 }
 
-/** The words of a show in the feed, as the page's row has them: the date, a second show's time, then the place. */
-export function updatesShowWords(row: Pick<ShowRow, "date" | "time" | "place">): string {
+/**
+ * The words of a show in the feed, as the page's row has them: the date, a second show's time,
+ * the place, then an unusual kind or status. The feed has no "?" marks, so a doubt is in words.
+ */
+export function updatesShowWords(row: Pick<ShowRow, "date" | "time" | "place" | "dateDoubt" | "placeDoubt" | "kind" | "status">): string {
   const date = dateWithTime(row.date ?? "Date not known", null);
-  return `${date}${row.time ? ` (${row.time})` : ""}, ${row.place || "Place not known"}`;
+  const doubt = (words: string | null | undefined) => (words ? ` (${words})` : "");
+  const facts = [row.kind, row.status].filter(Boolean).map((words) => ` · ${words}`).join("");
+  return `${date}${row.time ? ` (${row.time})` : ""}${doubt(row.dateDoubt)}, ${row.place || "Place not known"}${doubt(row.placeDoubt?.words)}${facts}`;
 }

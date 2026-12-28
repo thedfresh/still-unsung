@@ -45,6 +45,12 @@ describe("feedItems and buildFeed", () => {
     expect(items[0].html).toContain('<a href="https://example.test/shows/1979-05-06-early">1979-05-06 (Early), Invented Hall, Testville</a>');
   });
 
+  it("keeps a show's doubts, kind and status, in words", () => {
+    const doubtful = row({ time: null, dateDoubt: "possible date", placeDoubt: { venue: "Invented Hall", words: "possible" }, kind: "Radio interview", status: "Canceled" });
+    const [item] = feedItems("https://example.test", [{ day: "2026-12-27", groups: [group("NEW_DATE", [{ row: doubtful, lines: [] }])] }]);
+    expect(item.html).toContain(">1979-05-06 (possible date), Invented Hall, Testville (possible) · Radio interview · Canceled</a>");
+  });
+
   it("escapes text, and writes a show with no page without a link", () => {
     const xml = buildFeed("https://example.test", feedItems("https://example.test", days));
     expect(xml).toContain("<pubDate>Mon, 28 Dec 2026 05:00:00 GMT</pubDate>");
