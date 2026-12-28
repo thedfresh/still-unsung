@@ -6,7 +6,6 @@ import { creditedNames, publicDate, recordingTypeName, saysCanceled } from "@/li
 import { showTitle } from "@/lib/data/labels";
 import type { AddressKind } from "@/lib/data/addresses/paths";
 import { publicHref } from "@/lib/record-links";
-import { lastChanged } from "@/lib/cite";
 import { LICENSE_URL, SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
 
 /**
@@ -75,7 +74,7 @@ export function showJsonLd(show: PublicShow, url: string, sources: readonly stri
     ...(recordings.length > 0 ? { recordedIn: recordings } : {}),
     ...(sources.length > 0 ? { citation: sources.map((title) => sourceJsonLd({ title })) } : {}),
     license: LICENSE_URL,
-    dateModified: lastChanged(show.updatedAt).iso,
+    dateModified: show.updatedAt.toISOString().slice(0, 10),
   };
 }
 
@@ -158,7 +157,7 @@ export function workJsonLd(work: PublicWorkPage, url: string): Record<string, un
     ...(names.length > 0 ? { creator: names.map((name) => ({ "@type": "Person", name })) } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
-    dateModified: lastChanged(work.updatedAt).iso,
+    dateModified: work.updatedAt.toISOString().slice(0, 10),
   };
 }
 
@@ -181,7 +180,7 @@ export function placeJsonLd(place: PublicPlacePage, url: string): Record<string,
     ...(parent ? { containedInPlace: entityRef("Place", parent.slug, new URL(url).origin, parent.name) ?? { "@type": "Place", name: parent.name } } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
-    dateModified: lastChanged(place.updatedAt).iso,
+    dateModified: place.updatedAt.toISOString().slice(0, 10),
   };
 }
 
@@ -197,7 +196,7 @@ export function bandJsonLd(band: PublicBandPage, url: string): Record<string, un
     ...(band.members.length > 0 ? { member: band.members.map((member) => ({ "@type": "Person", name: member.person.name })) } : {}),
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
-    dateModified: lastChanged(band.updatedAt).iso,
+    dateModified: band.updatedAt.toISOString().slice(0, 10),
   };
 }
 
@@ -212,7 +211,7 @@ export function personJsonLd(person: PublicPersonPage, url: string): Record<stri
     url,
     ...(sameAs.length > 0 ? { sameAs } : {}),
     license: LICENSE_URL,
-    dateModified: lastChanged(person.updatedAt).iso,
+    dateModified: person.updatedAt.toISOString().slice(0, 10),
   };
 }
 

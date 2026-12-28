@@ -282,21 +282,28 @@ test.describe("public show page", () => {
     await page.goto(`/shows/${fixture.slug}?view=sources`);
     const cite = page.getByTestId("cite-line");
     // Folded: only the summary shows. A click opens it, with no script needed.
-    await expect(cite.getByText("Cite this page", { exact: true })).toBeVisible();
+    await expect(cite.locator("summary")).toBeVisible();
     await expect(cite.getByTestId("cite-citation")).toBeHidden();
-    await cite.getByText("Cite this page", { exact: true }).click();
-    await expect(cite.getByTestId("cite-citation")).toContainText("Last changed");
+    await cite.locator("summary").click();
+    await expect(cite.getByTestId("cite-citation")).toContainText("Accessed");
+    await expect(cite).not.toContainText("Last changed");
+    await expect(cite.getByRole("button", { name: "Copy the citation" })).toBeVisible();
     await expect(cite.getByRole("link", { name: `${baseURL}/shows/${fixture.slug}` })).toHaveAttribute("href", `${baseURL}/shows/${fixture.slug}`);
     await expect(cite.getByRole("link", { name: "Citing the archive" })).toHaveAttribute("href", "/credits#citing");
     await expect(cite).not.toContainText("view=sources");
     await expect(cite).not.toContainText("\u2013");
-    const quoted = (await cite.getByTestId("cite-citation").textContent())!.match(/\u201c(.+)\u201d/)![1];
+    const citation = (await cite.getByTestId("cite-citation").textContent())!;
+    const quoted = citation.match(/^"(.+)\." /)![1];
     expect(quoted).toBe((await page.title()).split(" \u2013 ")[0]);
+    // The title and the address are the structured data's.
+    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent())!) as { name: string; url: string };
+    expect(citation).toContain(`"${ld.name.replace(/"/g, "'")}." StillUnsung. ${ld.url}. Accessed `);
     expect(await page.getByTestId("cite-line").count()).toBe(1);
     // The words are in the HTML the server sends, with no script run.
     const html = await (await page.request.get(`/shows/${fixture.slug}`)).text();
     expect(html).toContain("Cite this page");
-    expect(html).toContain("Last changed");
+    expect(html).toContain("Accessed ");
+    expect(html).not.toContain("Last changed");
     expect(html).toContain(`${baseURL}/shows/${fixture.slug}`);
     // Home has no cite line.
     await page.goto("/");

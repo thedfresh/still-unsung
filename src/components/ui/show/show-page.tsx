@@ -122,7 +122,7 @@ export async function ShowArticle({ show, view }: { show: PublicShow; view: Show
           {!complete && <ShowNeighbours prev={prev} next={next} where="bottom" />}
         </div>
       </article>
-      <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} updatedAt={show.updatedAt} />
+      <CiteLine url={url} title={`${showTitle(show)}, ${publicDate(show.date).text}`} />
     </>
   );
 }

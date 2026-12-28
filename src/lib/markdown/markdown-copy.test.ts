@@ -27,7 +27,7 @@ describe("the markdown copy of a show", () => {
     expect(text).toContain("## Setlist");
     expect(text).toContain("License: [CC BY 4.0, except where noted]");
     expect(text).toContain("https://example.test/shows/1980-01-02-test-hall");
-    expect(text).toContain("accessed 2026-12-27");
+    expect(text).toContain('Cite as: "Robert Hunter at Test Hall, November 14, 1980." StillUnsung. https://example.test/shows/1980-01-02-test-hall. Accessed December 27, 2026.');
   });
 
   it("names the Verbose and the Sources view nowhere but the stage talk line", () => {

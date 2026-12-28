@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GuidePage } from "@/components/ui/guide-page";
+import { siteCitation } from "@/lib/cite";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
@@ -31,7 +32,7 @@ async function CitationExample() {
   const origin = siteOriginFromHeaders(await headers());
   return (
     <p className="rounded-card border border-line bg-surface p-3 text-body">
-      {SITE_NAME}, &quot;Page title&quot;, {SITE_NAME}, {origin}/shows, accessed 1 December 2026.
+      {siteCitation({ title: "Page title", url: `${origin}/shows`, siteName: SITE_NAME, accessedIso: "2026-12-01" })}
     </p>
   );
 }
@@ -89,7 +90,7 @@ function CreditsText() {
         Every page has an address that stays the same. If a page moves, the old address redirects to the new one. We do not use a DOI or
         any other identifier.
       </p>
-      <p className="text-body">To cite a page, give the site name, the page title, the address and the date you read it. For example:</p>
+      <p className="text-body">To cite a page, give the page title, the site name, the address and the date you read it. For example:</p>
       <Suspense fallback={null}>
         <CitationExample />
       </Suspense>

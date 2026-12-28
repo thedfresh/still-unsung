@@ -1,4 +1,4 @@
-import { citeWords } from "@/lib/cite";
+import { dayIso, SERVER_ZONE, siteCitation } from "@/lib/cite";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 
 /** Where a markdown copy points: the plain address of the page it copies (`/shows/ripple-1`), whole. */
@@ -18,13 +18,13 @@ export function absoluteLinks(markdown: string, origin: string): string {
 
 /**
  * The end every copy has: the license (`LICENSE_TEXT`) and the address to cite, in the words of the
- * page's citation (it adds the access date).
+ * page's citation: the site's one form (`siteCitation`), with the day of the copy in US Eastern.
  */
 export function copyEnd(page: { title: string; url: string; accessed: Date }): string[] {
-  const words = citeWords(page);
+  const accessedIso = dayIso(page.accessed, SERVER_ZONE);
   return [
     "---",
     `License: [${LICENSE_TEXT}](${LICENSE_URL}).`,
-    `Cite as: ${SITE_NAME}, “${words.title}”, ${words.url}, accessed ${words.accessed}.`,
+    `Cite as: ${siteCitation({ title: page.title, url: page.url, siteName: SITE_NAME, accessedIso })}`,
   ];
 }

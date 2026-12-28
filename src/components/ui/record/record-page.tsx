@@ -25,8 +25,6 @@ const RecordEditLink = island("edit-link", EditLink);
 export interface FramedRecord {
   id: number;
   slug: string;
-  /** The last change, for the cite block and the structured data's `dateModified`. */
-  updatedAt: Date;
   /** The record's page text, shown at the top of the card (item 144). */
   pageText: string | null;
   writtenAbout: PublicWrittenAbout[];
@@ -118,7 +116,7 @@ export async function RecordPage({
           {columns.end}
         </div>
       </article>
-      <CiteLine url={url} title={name} updatedAt={record.updatedAt} />
+      <CiteLine url={url} title={name} />
     </>
   );
 }
