@@ -235,6 +235,28 @@ when the database is unreachable. `version` is the `version` in `package.json`. 
 `release` field also gives the live release: `{"tag":"release-2026-12-10","commit":"<40 characters>"}`.
 Deploys use the check to decide when to switch traffic.
 
+## Logs and error reports
+
+Both servers (Next.js and the plain public server) write one JSON line per event: on standard
+output for info, on standard error for warnings and errors. A line holds a fixed message, plain
+fields and, for an error, its name, code, first message line and stack frames. Never the whole
+error object, a query string or record text.
+
+Uncaught errors go to Sentry when a key is set. With no key, nothing starts and nothing is sent.
+Add these settings on staging and prod (`.env.example` lists them):
+
+| Setting | Where it is read | What it is |
+|---|---|---|
+| `SENTRY_DSN` | Next.js server, plain public server (run time) | The project's key |
+| `SENTRY_ENVIRONMENT` | the same | `staging` or `production` |
+| `NEXT_PUBLIC_SENTRY_DSN` | the browser (build time) | The same key. Set it when you run `npm run build` |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | the browser (build time) | The same name as above |
+
+The browser settings go into the built files, so set them before `npm run build`. A public page
+reports browser errors only when it loads an island bundle; a page with none loads no reporter.
+Reports hold no IP address, cookie, header, request body, query string, user detail or local
+variable, and no replay or tracing runs (`src/lib/reporting/`).
+
 ## Rules
 
 Test layers, the mock rule and test data: [docs/TESTING.md](docs/TESTING.md).

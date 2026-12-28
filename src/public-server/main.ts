@@ -4,6 +4,8 @@
 import path from "node:path";
 import { checkHealth } from "@/lib/data/health";
 import { mainNavItems } from "@/lib/data/menu";
+import { log } from "@/lib/reporting/log";
+import { startServerReporting } from "@/lib/reporting/server";
 import { loadAssets } from "@/public-server/assets";
 import { PAGES } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
@@ -15,12 +17,14 @@ function settingsOrExit(): PublicServerSettings {
   try {
     return readSettings(process.env);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    log("error", "The settings are not valid", { reason: error instanceof Error ? error.message : String(error) });
     process.exit(1);
   }
 }
 
 const settings = settingsOrExit();
+// Error reporting is on only when SENTRY_DSN is set (HSA-27).
+const reporting = startServerReporting(process.env);
 
 // The bundle is `build/public-server/server.mjs`; `public/` is at the repository's root.
 const buildDir = import.meta.dirname;
@@ -29,7 +33,7 @@ setImageCopies(assets.images);
 const server = createPublicServer({ next: settings.next, assets, pages: PAGES, navItems: mainNavItems, health: checkHealth, storePages: settings.storePages });
 
 server.listen(settings.port, settings.host, () => {
-  console.log(`[public-server] Listening on http://${settings.host}:${settings.port}; every other request goes to ${settings.next.origin}; stored show list ${settings.storePages ? "on" : "off"}.`);
+  log("info", "[public-server] Listening", { host: settings.host, port: settings.port, next: settings.next.origin, storePages: settings.storePages, reporting });
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

@@ -3,6 +3,8 @@ import { SECURITY_HEADERS } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The error reporter loads from node_modules at run time, not from the bundle (HSA-27).
+  serverExternalPackages: ["@sentry/node"],
   async headers() {
     // The admin and the API are never indexed, whatever the page says.
     const noindex = [{ key: "X-Robots-Tag", value: "noindex" }];
