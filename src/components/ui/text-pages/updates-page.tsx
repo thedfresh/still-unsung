@@ -6,8 +6,8 @@ import { showRowCells } from "@/components/ui/show/show-rows";
 import { PAGE_TITLE, SMALL_HEADING } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { readRecentUpdates, type UpdatedShow, type UpdateGroup } from "@/lib/data/public/recent-updates";
-import { UPDATE_KIND_WORDS, UPDATES_DESCRIPTION, UPDATES_COUNTED_HEADING, UPDATES_FILTER_WORDS, UPDATES_INTRO, UPDATES_TITLE, updatesChangeCount, updatesNoneWords, updatesRangeWords, updatesShowCount } from "@/lib/data/wording/updates";
-import { pageMetadata } from "@/lib/seo/page-metadata";
+import { UPDATE_KIND_WORDS, UPDATES_DESCRIPTION, UPDATES_COUNTED_HEADING, UPDATES_FEED_LINK, UPDATES_FEED_NOTE, UPDATES_FILTER_WORDS, UPDATES_INTRO, UPDATES_TITLE, updatesChangeCount, updatesNoneWords, updatesRangeWords, updatesShowCount } from "@/lib/data/wording/updates";
+import { FEED_PATH, pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 import { UPDATE_KINDS, UPDATE_RANGES, isDefaultView, updatesHref, type UpdatesView } from "@/lib/updates/updates-view";
 
@@ -131,6 +131,12 @@ export function UpdatesArticle({ view }: { view: UpdatesView | Promise<UpdatesVi
     <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-6`}>
       <h1 className={PAGE_TITLE}>{UPDATES_TITLE}</h1>
       <p className="text-body">{UPDATES_INTRO}</p>
+      <p className="text-body">
+        <a href={FEED_PATH} className="text-gold-darker underline">
+          {UPDATES_FEED_LINK}
+        </a>
+        {UPDATES_FEED_NOTE}
+      </p>
       <Suspense fallback={<p>Loading…</p>}>
         <UpdatesList of={view} />
       </Suspense>

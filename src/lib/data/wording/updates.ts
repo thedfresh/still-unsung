@@ -7,6 +7,8 @@
 import { publicDate, type DateParts } from "./dates";
 import { capitalize } from "./review";
 import { recordingTypeName } from "./show-page";
+import type { ShowRow } from "@/lib/data/public/show-list-types";
+import { dateWithTime } from "./times";
 import type { UpdateKind } from "@/lib/updates/updates-view";
 
 /** What happened to one song of a setlist, or to the label of a set. */
@@ -141,6 +143,10 @@ export const UPDATES_DESCRIPTION = "What changed in the Robert Hunter archive la
 /** The line under the title. */
 export const UPDATES_INTRO = "Corrections and additions to the archive, newest first. Each show links to its page.";
 
+/** The link to the feed, and what follows it (item 227: one entry for each day with a change). */
+export const UPDATES_FEED_LINK = "RSS feed";
+export const UPDATES_FEED_NOTE = " of these updates, one entry for each finished day.";
+
 /** The heading of the counted types. */
 export const UPDATES_COUNTED_HEADING = "Other changes";
 
@@ -194,4 +200,17 @@ const UPDATE_KIND_NONE_WORDS: Readonly<Record<UpdateKind, string>> = {
 export function updatesNoneWords(kind: UpdateKind | null, days: number): string {
   const what = kind === null ? "changes" : UPDATE_KIND_NONE_WORDS[kind];
   return `No ${what} in the last ${days} days.`;
+}
+
+/** The feed's entry title (data-model item 227): "Updates for December 27, 2026". `day` is yyyy-mm-dd. */
+export function updatesFeedTitle(day: string): string {
+  const [year, month, date] = day.split("-").map(Number);
+  const name = new Date(Date.UTC(year, month - 1, date)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  return `Updates for ${name} ${date}, ${year}`;
+}
+
+/** The words of a show in the feed, as the page's row has them: the date, a second show's time, then the place. */
+export function updatesShowWords(row: Pick<ShowRow, "date" | "time" | "place">): string {
+  const date = dateWithTime(row.date ?? "Date not known", null);
+  return `${date}${row.time ? ` (${row.time})` : ""}, ${row.place || "Place not known"}`;
 }

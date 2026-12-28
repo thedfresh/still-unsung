@@ -3,6 +3,9 @@ import { headers } from "next/headers";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 
+/** The feed's address. */
+export const FEED_PATH = "/rss.xml";
+
 /** The metadata of every page, which a page's own metadata overrides: the root layout's. */
 export const ROOT_METADATA: Metadata = {
   title: SITE_NAME,
@@ -32,7 +35,8 @@ export function metadataFor(origin: string, page: PageFacts): Metadata {
   return {
     title: page.title,
     description: page.description,
-    alternates: { canonical: url, ...(page.markdown ? { types: { "text/markdown": `${origin}${page.markdown}` } } : {}) },
+    // The feed's address is in every page's head, so a news reader app finds it (HSA-659).
+    alternates: { canonical: url, types: { "application/rss+xml": `${origin}${FEED_PATH}`, ...(page.markdown ? { "text/markdown": `${origin}${page.markdown}` } : {}) } },
     openGraph: { type: "website", siteName: SITE_NAME, locale: "en_US", url, title: page.title, description: page.description },
     twitter: { card: "summary", title: page.title, description: page.description },
     ...(page.index === false ? { robots: { index: false, follow: true } } : {}),

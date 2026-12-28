@@ -10,6 +10,7 @@ import { headFacts, pageDocument } from "../support/page-html";
 import { expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
 import { resetDatabase } from "../support/reset-database";
 import { addShow, entity, row, songWorkKind } from "../support/show-builder";
+import { storedUpdate, type StoredAt } from "../support/stored-updates";
 
 // Recent updates (HSA-655) on invented data: the reader of the stored rows, then the page on the
 // plain public server and on Next.js (the same HTML inside <main> and the same head), with no
@@ -22,15 +23,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const ids = { early: 0, late: 0, hidden: 0, laterSecret: 0, tune: 0 };
 
 /** A stored row of one change, `daysAgo` days ago. */
-async function stored(kind: UpdateKind, daysAgo: number, at: { show?: number | null; first?: number | null; line?: string; named?: number[] } = {}) {
-  const user = await db.user.findFirstOrThrow({ select: { id: true } });
-  const changedAt = new Date(Date.now() - daysAgo * DAY);
-  const changeset = await db.changeset.create({ data: { userId: user.id, path: "ADMIN", status: "APPLIED", ownKnowledge: true, summary: "Invented change", appliedAt: changedAt } });
-  const show = at.show === undefined ? null : at.show;
-  await db.recentUpdate.create({
-    data: { changesetId: changeset.id, kind, changedAt, firstShowId: at.first === undefined ? show : at.first, showId: show, line: at.line ?? null, namedIds: at.named ?? [] },
-  });
-}
+const stored = (kind: UpdateKind, daysAgo: number, at: StoredAt = {}) => storedUpdate(kind, new Date(Date.now() - daysAgo * DAY), at);
 
 beforeAll(async () => {
   await resetDatabase(db);
