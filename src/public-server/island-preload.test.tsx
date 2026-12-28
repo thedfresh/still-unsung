@@ -11,6 +11,7 @@ import { island } from "@/public-server/stubs/island";
 vi.mock("@/components/ui/island", () => import("@/public-server/stubs/island"));
 vi.mock("@/components/ui/page-address", () => import("@/public-server/browser/page-address"));
 vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
+vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
 
 const FILES = {
   "search-box": ["/_public/islands/search-box.a.js", "/_public/islands/hydrate.c.js", "/_public/islands/react.d.js"],

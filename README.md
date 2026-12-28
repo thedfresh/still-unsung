@@ -235,6 +235,30 @@ when the database is unreachable. `version` is the `version` in `package.json`. 
 `release` field also gives the live release: `{"tag":"release-2026-12-10","commit":"<40 characters>"}`.
 Deploys use the check to decide when to switch traffic.
 
+## Traffic counting (Umami)
+
+Visits are counted with Umami, with no cookie. Two settings turn it on, for the Next.js server
+and the plain public server alike:
+
+| Setting | Meaning |
+|---|---|
+| `UMAMI_WEBSITE_ID` | The website ID from the Umami account (a UUID). With none, or a value that is not a UUID, no page holds the script. |
+| `UMAMI_SCRIPT_URL` | The script address. It must be https. Default: `https://cloud.umami.is/script.js`. |
+
+The script loads with `defer` on the public pages only. It is never on the admin or sign-in pages.
+The page views leave out the query string. The public search sends one custom event, `search`,
+with the words (trimmed, at most 100 characters), whether anything was found, and how the visitor
+searched (`results` page, `suggestion` picked, or `typing` with no suggestion, after a pause of two
+seconds). A repeat of the same words within a minute counts once. The admin search and the list
+filters send nothing. The script respects the browser's "do not track" setting, and nothing is
+sent when the ID is unset or the script is blocked. The 404 page holds no script, because an
+admin's bad address ends there. The credits page names the count, and the words, only when the ID
+is set.
+
+The script loads from `cloud.umami.is` and posts to `gateway.umami.is`. The content security
+policy has no `script-src` or `connect-src` yet, so it blocks nothing; add both hosts there if that
+changes.
+
 ## Logs and error reports
 
 Both servers (Next.js and the plain public server) write one JSON line per event: on standard
