@@ -15,7 +15,6 @@ import {
   publicCertaintyWords,
   instrumentsText,
   membershipText,
-  notCountedNote,
   personRolesText,
   personShowsIntro,
   setlistsText,
@@ -33,10 +32,8 @@ const ShowTable = island("person-show-table", PersonShowTable);
  */
 export function PersonTiles({ person }: { person: PublicPersonPage }) {
   const tiles: FactTile[] = [];
-  if (person.totalShows === 0 && person.listedShows > 0) tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(0), note: notCountedNote(0, person.listedShows) });
   if (person.totalShows > 0 && person.first && person.last) {
-    const notCounted = notCountedNote(person.totalShows, person.listedShows);
-    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: [personRolesText(person.asMember, person.asGuest), notCounted].filter(Boolean).join("; ") });
+    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
     if (person.totalShows === 1) tiles.push({ label: PERSON_FACT_LABELS.only, value: <ShowDateLink show={person.first} /> });
     else tiles.push({ label: PERSON_FACT_LABELS.first, value: <ShowDateLink show={person.first} /> }, { label: PERSON_FACT_LABELS.last, value: <ShowDateLink show={person.last} /> });
   }
@@ -81,7 +78,7 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
     <ListSection
       id="shows-section"
       title={PERSON_SHOWS_TITLE}
-      total={person.listedShows}
+      total={person.totalShows}
       empty="The archive records no show with this person yet."
       intro={personShowsIntro(UNCOUNTED_SHOWS)}
       table={<ShowTable rows={person.shows.rows} caption={PERSON_SHOWS_TITLE} anchor="shows-section" />}

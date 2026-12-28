@@ -46,8 +46,8 @@ async function listBillActs(db: PrismaClient, bands: BandLineRow[]): Promise<Pub
 
 /**
  * The band list: every public band with a listed show, as cards in the sections of `bandSection`,
- * and every act that shared a bill with Hunter's act. A band whose shows do not count (a studio
- * session) is listed too; a band that only played a set at another band's show is not. The main
+ * and every act that shared a bill with Hunter's act. A band whose only show is a studio
+ * session is listed too; a band that only played a set at another band's show is not. The main
  * bands are in order of their shows, the other cards in the order of their first show. A fixed
  * number of queries, whatever the number of bands.
  */
@@ -55,12 +55,12 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
   const [bands, facts] = await Promise.all([loadAllBands(db), loadBandShowFacts(db)]);
   const shown = new Map(bands.filter(isShown).map((band) => [band.id, band]));
   const list: PublicBandList = { main: [], other: [], sitIn: [], acts: await listBillActs(db, bands) };
-  for (const { bandId, counted, uncountedTypes, first, last } of facts) {
+  for (const { bandId, shows, first, last } of facts) {
     const band = shown.get(bandId);
     if (!band) continue;
     const { id, slug, name, isHunterBand } = band;
     const section = bandSection({ slug, isHunterBand, first });
-    list[section === "sit-in" ? "sitIn" : section].push({ id, slug, name, isHunterBand, shows: counted, uncountedTypes, first, last });
+    list[section === "sit-in" ? "sitIn" : section].push({ id, slug, name, isHunterBand, shows, first, last });
   }
   list.main.sort((a, b) => b.shows - a.shows);
   return list;
@@ -86,8 +86,8 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
     loadWorkLinks(db, band.id),
   ]);
   // The shows that need a label: the first and last, and the shared bills. The page's shows are cards.
-  // The page lists every listed show (item 189); its total, first and last count only the counted ones.
-  const order = listed.filter((row) => row.counted);
+  // The page lists every listed show (item 189); its total, first and last count every one (item 224).
+  const order = listed;
   const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
   const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(listed.map((row) => row.showId), db)]);
   const labels = await showLabelsFor(db, labelRows);
@@ -107,7 +107,6 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
       certainty: row.dateCertainty,
     })),
     totalShows: order.length,
-    listedShows: listed.length,
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
     shows: { rows: shows },

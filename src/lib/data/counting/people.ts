@@ -4,7 +4,7 @@ import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
 import { allOf, visibleOrNoneSql, visibleSql, visibleWhere } from "@/lib/data/visibility";
 import { showIndex } from "@/lib/data/order";
 import { countedShowFacts, listedFrom, type ListedShows, type ShowRule, type ShowSpan } from "./shows";
-import { countedShowWhere } from "./where";
+import { listedShowWhere } from "./where";
 
 /**
  * The counts of a person (HSA-265, HSA-292): appearances, on the counting rules ("sang at" is in the membership module). The lineup
@@ -122,7 +122,7 @@ export async function taperShows(db: PrismaClient, personId: number): Promise<Li
   const own = { taperId: personId };
   return listedFrom(
     db.recording.findMany({ where: own, distinct: ["showId"], select: { showId: true } }),
-    db.recording.findMany({ where: allOf(own, visibleWhere("recording"), { taper: visibleWhere("person"), show: countedShowWhere() }), distinct: ["showId"], select: { showId: true } }),
+    db.recording.findMany({ where: allOf(own, visibleWhere("recording"), { taper: visibleWhere("person"), show: listedShowWhere() }), distinct: ["showId"], select: { showId: true } }),
   );
 }
 

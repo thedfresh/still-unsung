@@ -9,10 +9,19 @@ import { LINK } from "@/components/ui/styles";
 /** The found shows and their pill row: an island on the plain public server (HSA-613), so the pills filter the rows in place. */
 const ShowsFound = island("found-shows", FoundShows);
 
+/** Whether a search found nothing at all. */
+export function isEmptyFound(found: Found): boolean {
+  return found.groups.length === 0 && found.events.length === 0 && found.shows.length === 0 && !found.date;
+}
+
+/** Whether the archive has a record or a show for a search. A date with no show has its page, but it found nothing (HSA-54). */
+export function foundSomething(found: Found): boolean {
+  return found.groups.length > 0 || found.events.length > 0 || found.shows.length > 0;
+}
+
 /** The results of a search: the date page, the records by kind and the shows of each event. Every list is plain links. */
 export function SearchResults({ text, found }: { text: string; found: Found }) {
-  const empty = found.groups.length === 0 && found.events.length === 0 && found.shows.length === 0 && !found.date;
-  if (empty) {
+  if (isEmptyFound(found)) {
     return (
       <p className="text-body" role="status">
         Nothing found for “{text}”. The search looks at names and dates only. Try part of a song, person, band, place or event name, or a date such as 1978-07-15.
@@ -28,7 +37,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           </h2>
           <p>
             <Link href={found.date.href} className={LINK}>
-              All the shows the archive counts in {found.date.words}
+              All the shows {found.date.on ? "on" : "in"} {found.date.words}
             </Link>
           </p>
           {found.shows.length === 0 ? (

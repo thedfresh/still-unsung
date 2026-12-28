@@ -5,7 +5,7 @@ import { RecordNotes } from "@/components/ui/record-notes";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
-import { kindText, placeSummary, publicDate } from "@/lib/data/wording";
+import { kindText, placeSummary } from "@/lib/data/wording";
 import { placeJsonLd } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
 
@@ -21,9 +21,8 @@ function summaryOf(place: PublicPlacePage): string {
     isVenue: place.isVenue,
     parent: place.chain.at(-1)?.name ?? null,
     totalShows: place.totalShows,
-    notCounted: place.listedShows - place.totalShows,
-    first: place.first ? publicDate(place.first.date).text : null,
-    last: place.last ? publicDate(place.last.date).text : null,
+    first: place.first?.date ?? null,
+    last: place.last?.date ?? null,
   });
 }
 

@@ -27,10 +27,10 @@ describe("timeParts", () => {
     timeParts({ timeLabel, scheduledTime, scheduledTimeCertainty }, date);
 
   it("keeps the label and a confirmed time apart, and never says a time that is not confirmed", () => {
-    expect(parts("Late", at(22))).toEqual({ label: "Late", clock: "10 PM" });
+    expect(parts("Late", at(22))).toEqual({ label: "Late", clock: "10 pm" });
     expect(parts("Early", at(20), "POSSIBLE")).toEqual({ label: "Early", clock: null });
-    expect(parts(null, at(20))).toEqual({ label: null, clock: "8 PM" });
-    expect(parts(null, at(22, 30))).toEqual({ label: null, clock: "10:30 PM" });
+    expect(parts(null, at(20))).toEqual({ label: null, clock: "8 pm" });
+    expect(parts(null, at(22, 30))).toEqual({ label: null, clock: "10:30 pm" });
     expect(parts(null, at(20), "PROBABLE")).toEqual({ label: null, clock: null });
   });
 

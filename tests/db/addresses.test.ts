@@ -116,6 +116,39 @@ describe("resolve: the old site's other addresses", () => {
   });
 });
 
+describe("resolve: old records folded into another (HSA-482)", () => {
+  async function makePlace(slug: string, legacyId: string | null): Promise<number> {
+    const { id } = await db.entity.create({ data: { kind: "PLACE" } });
+    await db.place.create({ data: { id, slug, legacyId } });
+    return id;
+  }
+
+  it("forwards to the record that holds the old one, by its old id, also where the address says gone", async () => {
+    await makePlace("invented-club", "venues:40");
+    const show = await makeShow("1979-09-24", 1979, 9, 24);
+    await db.show.update({ where: { id: show }, data: { legacyId: "events:148" } });
+    await db.address.create({ data: { path: "/venue/the-door-washington-dc", entityId: null } });
+    expect(await resolve("/venue/the-door-washington-dc", db)).toEqual({ type: "redirect", status: 301, to: "/places/invented-club" });
+    expect(await resolve("/event/1979-09-24-late", db)).toEqual({ type: "redirect", status: 301, to: "/shows/1979-09-24" });
+  });
+
+  it("follows a record named by its address in one hop, before and after a rename", async () => {
+    const id = await makePlace("o-t-price-s-music-hall", null);
+    const old = "/venue/ot-price-s-cleveland-oh";
+    expect(await resolve(old, db)).toEqual({ type: "redirect", status: 301, to: "/places/o-t-price-s-music-hall" });
+    await db.place.update({ where: { id }, data: { slug: "ot-prices-music-hall" } });
+    await db.address.create({ data: { path: "/places/o-t-price-s-music-hall", entityId: id } });
+    expect(await resolve(old, db)).toEqual({ type: "redirect", status: 301, to: "/places/ot-prices-music-hall" });
+  });
+
+  it("is not found when the record is private or missing", async () => {
+    const id = await makePlace("invented-club", "venues:7");
+    await db.entity.update({ where: { id }, data: { isPublic: false } });
+    expect(await resolve("/venue/main-point-ardmore-pa", db)).toEqual({ type: "not-found" });
+    expect(await resolve("/song/murder-ballads-medley", db)).toEqual({ type: "not-found" });
+  });
+});
+
 describe("the proxy: the show page's views (HSA-381)", () => {
   it("answers ?view=details with one 301 to ?view=verbose, the old compact and complete with one 301 to the plain address, and lets ?view=verbose and ?view=sources through", async () => {
     await makeShow("1981-03-04-test", 1981, 3, 4);
@@ -144,6 +177,11 @@ describe("resolve: guide pages", () => {
     await db.guidePage.create({ data: { id, title: `Invented ${slug}`, body: "Invented text.", slug } });
     return id;
   }
+
+  it("sends the old getting-started guide to the about page until a public page has that address", async () => {
+    await makeGuidePage("getting-started", false);
+    expect(await resolve("/guides/getting-started", db)).toEqual({ type: "redirect", status: 302, to: "/about" });
+  });
 
   it("answers a public guide page at its address, sends about to its fixed address, and hides a private page", async () => {
     const id = await makeGuidePage("getting-started");

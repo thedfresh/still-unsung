@@ -26,7 +26,7 @@ test("/robots.txt keeps crawlers out of the admin and the API, and every admin r
   expect((await request.get("/about")).headers()["x-robots-tag"]).toBeUndefined();
 });
 
-test("/rss.xml answers with a valid empty RSS feed", async ({ request }) => {
+test("/rss.xml answers with a valid RSS feed", async ({ request }) => {
   const res = await request.get("/rss.xml");
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("application/rss+xml");
@@ -34,5 +34,4 @@ test("/rss.xml answers with a valid empty RSS feed", async ({ request }) => {
   expect(xml).toContain('<rss version="2.0"');
   expect(xml).toContain("<title>StillUnsung</title>");
   expect(xml).toContain("<description>The Robert Hunter Performance Archive</description>");
-  expect(xml).not.toContain("<item>");
 });

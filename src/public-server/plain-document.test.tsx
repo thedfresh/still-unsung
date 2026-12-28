@@ -84,6 +84,7 @@ describe("HeadTags", () => {
     expect(meta("name", "twitter:card")).toBe("summary_large_image");
     expect(meta("name", "twitter:image")).toBe("https://example.org/images/share-image.png");
     expect(meta("name", "twitter:image:alt")).toMatch(/^Still Unsung/);
+    expect(head.querySelector('link[rel="alternate"][type="application/rss+xml"]')?.getAttribute("href")).toBe("https://example.org/rss.xml");
     expect(head.querySelector('link[rel="icon"][href="/icon.svg"]')).not.toBeNull();
   });
 

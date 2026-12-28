@@ -11,6 +11,8 @@ import { fetchHeaders, inRequest } from "@/public-server/request-context";
 import { HEALTH_PATH } from "@/public-server/static-files";
 import { createPartStore, type PartStore } from "@/public-server/stored-parts";
 import { hasSessionCookie } from "@/lib/session-cookie";
+import { log as writeLog } from "@/lib/reporting/log";
+import { reportError } from "@/lib/reporting/server";
 import { isBearerHeader } from "@/lib/tokens";
 import { ForwardToNext } from "@/public-server/stubs/next-navigation";
 
@@ -23,8 +25,10 @@ export interface PublicServerOptions {
   navItems: () => Promise<readonly NavItem[]>;
   /** The health report and its status (`checkHealth`). */
   health: () => Promise<{ report: unknown; httpStatus: number }>;
-  /** Where errors are written: standard error, by default. */
+  /** Where errors are written: one structured line on standard error, by default. */
   log?: (line: string, error?: unknown) => void;
+  /** Where the error of a failed request is reported: Sentry when a key is set, by default. */
+  report?: (error: unknown) => void;
   /** Keep the pages' shared parts and use them again (`PUBLIC_SERVER_STORE_PAGES`): off, by default. */
   storePages?: boolean;
   /** The clock of the stored parts (`stored-parts.ts`): `Date.now`, by default. */
@@ -35,7 +39,12 @@ export interface PublicServerOptions {
 const OWN_HEADERS: Record<string, string> = Object.fromEntries(SECURITY_HEADERS.map((header) => [header.key, header.value]));
 
 function defaultLog(line: string, error?: unknown): void {
-  console.error(`[public-server] ${line}`, ...(error === undefined ? [] : [error]));
+  writeLog("error", `[public-server] ${line}`, {}, error);
+}
+
+/** The request's path without its query string: a log line never holds the query. */
+function pathOf(raw: string | undefined): string {
+  return (raw ?? "").split(/[?#]/, 1)[0];
 }
 
 /**
@@ -102,6 +111,7 @@ function decodedPath(url: URL): string | null {
  */
 export function createPublicServer(options: PublicServerOptions): http.Server {
   const log = options.log ?? defaultLog;
+  const report = options.report ?? reportError;
   const errorHtml = errorPageHtml(options.assets.stylesheet);
 
   const store = createPartStore(options.now);
@@ -170,14 +180,20 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
       .then((answered) => {
         if (answered) return;
         forwardToNext(req, res, options.next, (error) => {
-          log(`502 ${req.method} ${req.url}: Next.js at ${options.next.origin} did not answer (${error.message}).`);
+          log(`502 ${req.method} ${pathOf(req.url)}: Next.js at ${options.next.origin} did not answer (${error.message}).`);
           sendHtml(res, 502, errorHtml, OWN_HEADERS);
         });
       })
       .catch((error: unknown) => {
-        log(`500 ${req.method} ${req.url}:`, error);
+        // Answer first: a fault in the log or the reporter must never keep a visitor waiting.
         if (res.headersSent) res.destroy();
         else sendHtml(res, 500, errorHtml, OWN_HEADERS);
+        try {
+          log(`500 ${req.method} ${pathOf(req.url)}:`, error);
+          report(error);
+        } catch {
+          // The answer is sent; nothing more to do.
+        }
       });
   });
 }

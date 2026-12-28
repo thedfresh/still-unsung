@@ -55,7 +55,7 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
               <VenueLine line={show.placeLine} certainty={show.placeCertainty} quietLinks />
             </p>
           )}
-          {clock && <p className="text-body" data-show-time>{`Scheduled Time: ${clock}`}</p>}
+          {clock && <p className="text-body" data-show-time>{`Scheduled time: ${clock}`}</p>}
           {/* An event has no page of its own (item 147), so the line is plain text (CONVENTIONS section 14). */}
           {show.event && <p className="text-body" data-show-event>{show.event}</p>}
         </div>

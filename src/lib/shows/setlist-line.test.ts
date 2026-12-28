@@ -104,7 +104,7 @@ describe("setLine: what the Complete line holds (HSA-491)", () => {
     expect(text).toEqual(["Alpha[1], Beta[1], Gamma[2][3]"]);
     expect(setlist.notes.map((note) => note.text)).toEqual([
       "With Jane Doe on harmonica and Sam Poe on drums",
-      "With Jane Doe on harmonica; possibly with Ann Moe on piano; without John Roe (bass)",
+      "With Jane Doe on harmonica; without John Roe (bass); possibly with Ann Moe on piano",
       "Slow *and* sad.",
     ]);
     expect(setlist.notes[2].markdown).toBe(true);
@@ -143,5 +143,25 @@ describe("setLine: tape cuts (HSA-569)", () => {
     expect(cuts([song(1, "Alpha", joined), frag(9, "Tease", { cutAtEnd: true }), song(2, "Beta")])).toBe("Alpha, | Beta");
     expect(cuts([song(1, "Alpha"), talk("hello", { cutAtStart: true }), song(2, "Beta")])).toBe("Alpha, | Beta");
     expect(cuts([talk("hello", { cutAtStart: true }), song(1, "Alpha")])).toBe("| Alpha");
+  });
+});
+
+describe("a song's note names everyone who sat out once (HSA-650)", () => {
+  const out = (id: number, name: string, instruments: string[] = [], certainty: "CONFIRMED" | "POSSIBLE" = "CONFIRMED") => ({ id, name, instruments, role: "absent" as const, certainty });
+  const guest = { id: 9, name: "Jane Doe", instruments: ["bass"], role: "guest" as const, certainty: "CONFIRMED" as const };
+  const noteOf = (lineup: PublicSegment["lineup"]) => lines([song(1, "Alpha", { lineup })]).setlist.notes.map((note) => note.text);
+
+  it("says one, two and four people in one clause", () => {
+    expect(noteOf([out(1, "Ann Moe")])).toEqual(["Without Ann Moe"]);
+    expect(noteOf([out(1, "Ann Moe"), out(2, "Bob Roe")])).toEqual(["Without Ann Moe or Bob Roe"]);
+    expect(noteOf([out(1, "Barry Melton"), out(2, "John Cipollina"), out(3, "Peter Albin"), out(4, "Spencer Dryden")])).toEqual(["Without Barry Melton, John Cipollina, Peter Albin or Spencer Dryden"]);
+  });
+
+  it("keeps an instrument with its person, and the guests before the clause", () => {
+    expect(noteOf([guest, out(1, "Ann Moe", ["bass"]), out(2, "Bob Roe", ["drums"])])).toEqual(["With Jane Doe on bass; without Ann Moe (bass) or Bob Roe (drums)"]);
+  });
+
+  it("keeps a doubtful absence in its own words", () => {
+    expect(noteOf([out(1, "Ann Moe"), out(2, "Bob Roe", [], "POSSIBLE"), out(3, "Cy Poe")])).toEqual(["Without Ann Moe or Cy Poe; without Bob Roe, possible"]);
   });
 });

@@ -6,8 +6,7 @@
  * item 36).
  */
 
-import { publicCertaintyNote } from "./dates";
-import { notCountedSentence } from "./people";
+import { dateInSentence, publicCertaintyNote, publicDate, type DateParts } from "./dates";
 
 /** Why the site shows the name it shows: the curator chose it; no name is chosen; or the chosen name is private. */
 export type ShownNameReason = "chosen" | "latest" | "chosen-private";
@@ -83,17 +82,11 @@ export function showsText(count: number): string {
 }
 
 /**
- * The first sentence of a record's shows list (item 189): the listed shows and, when some do not
- * count, how many do. "3 shows by Comfort." "14 shows at Rolling Thunder; 2 counted."
+ * The first sentence of a record's shows list (items 189, 224): every show that took place,
+ * whatever its type. "3 shows by Comfort."
  */
-export function listedShowsLead(counted: number, listed: number, where: string): string {
-  if (listed <= counted) return `${showsText(counted)} ${where}.`;
-  return `${showsText(listed)} ${where}; ${counted === 0 ? "none" : counted} counted.`;
-}
-
-/** The note under a show total when the list also holds shows that do not count: "1 more listed, not counted". */
-export function notCountedNote(counted: number, listed: number): string | undefined {
-  return listed > counted ? `${listed - counted} more listed, not counted` : undefined;
+export function listedShowsLead(shows: number, where: string): string {
+  return `${showsText(shows)} ${where}.`;
 }
 
 /**
@@ -115,9 +108,9 @@ interface UseFacts {
   /** True for the main name (item 194). */
   main: boolean;
   shows: number;
-  /** The dates, already in words. */
-  first: string | null;
-  last: string | null;
+  /** The first and last show date, as parts. */
+  first: DateParts | null;
+  last: DateParts | null;
 }
 
 /**
@@ -128,7 +121,9 @@ export function nameUseText(use: UseFacts): string {
   if (use.shows === 0 || !use.first || !use.last) {
     return use.main ? "No show uses it yet. It is the main name, so a new show gets it by default." : "No show uses it yet.";
   }
-  const when = use.shows === 1 || use.first === use.last ? `on ${use.first}` : `from ${use.first} to ${use.last}`;
+  const firstText = publicDate(use.first).text;
+  const lastText = publicDate(use.last).text;
+  const when = use.shows === 1 || firstText === lastText ? dateInSentence(use.first) : `from ${firstText} to ${lastText}`;
   return `Used at ${use.shows === 1 ? "one show" : `${use.shows} shows`}, ${when}.`;
 }
 
@@ -206,11 +201,9 @@ interface SummaryFacts {
   isVenue: boolean;
   parent: string | null;
   totalShows: number;
-  /** Listed shows that do not count: studio sessions and interviews (item 189). */
-  notCounted?: number;
-  /** The first and last show date in words. */
-  first: string | null;
-  last: string | null;
+  /** The first and last show date, as parts: a sentence words them with `dateInSentence`. */
+  first: DateParts | null;
+  last: DateParts | null;
 }
 
 /** The summary paragraph at the top of a place page, built from the data (SEO rules, section 7). */
@@ -220,10 +213,9 @@ export function placeSummary(facts: SummaryFacts): string {
   const inside = facts.parent ? ` in ${facts.parent}` : "";
   const what = `${facts.name} is ${article} ${kind}${inside}.`;
   const here = facts.isVenue ? "at it" : "there";
-  const extra = notCountedSentence(facts.totalShows, facts.notCounted ?? 0, here);
-  if (facts.totalShows === 0 || !facts.first || !facts.last) return `${what} The archive records no show ${here} yet.${extra}`;
-  if (facts.totalShows === 1) return `${what} The archive records one show ${here}, on ${facts.first}.${extra}`;
-  return `${what} The archive records ${facts.totalShows} shows ${here}, from ${facts.first} to ${facts.last}.${extra}`;
+  if (facts.totalShows === 0 || !facts.first || !facts.last) return `${what} The archive records no show ${here} yet.`;
+  if (facts.totalShows === 1) return `${what} The archive records one show ${here}, ${dateInSentence(facts.first)}.`;
+  return `${what} The archive records ${facts.totalShows} shows ${here}, from ${publicDate(facts.first).text} to ${publicDate(facts.last).text}.`;
 }
 
 /** The place list's words (HSA-443): its table's name, its search box and its column headings. */

@@ -6,7 +6,7 @@ import { LIST_HEADING } from "@/components/ui/styles";
 import { BAND_GROUP_LABELS, bandGroup, type BandGroup } from "@/lib/band-group";
 import { groupThemeClass } from "@/lib/band-theme";
 import type { PublicBandCard, PublicBandList, PublicBillAct } from "@/lib/data/public/band-types";
-import { BAND_LIST_WORDS as WORDS, bandShowsText, showsText, yearSpanText } from "@/lib/data/wording";
+import { BAND_LIST_WORDS as WORDS, showsText, yearSpanText } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 
 /** A card's name: a link that covers the whole card. The count above it (`COUNT`) keeps its own link. */
@@ -41,8 +41,8 @@ function CardName({ band }: { band: PublicBandCard }) {
 function CardShows({ band }: { band: PublicBandCard }) {
   return (
     <CountLink
-      count={band.shows + band.uncountedTypes.length}
-      text={bandShowsText(band.shows, band.uncountedTypes)}
+      count={band.shows}
+      text={showsText(band.shows)}
       path={publicHref("Band", band.slug)}
       section="shows-section"
       opens={`the list of shows by ${band.name}`}

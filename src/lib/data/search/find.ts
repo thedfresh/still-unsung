@@ -32,7 +32,7 @@ export interface FoundEvent {
 
 export interface Found {
   /** Set when the text is a date: the link to its page. The shows of that date are in `shows`. */
-  date: { words: string; href: string } | null;
+  date: { words: string; href: string; on: boolean } | null;
   /** Records by kind, best first (events are in `events`). */
   groups: FoundGroup[];
   /** Each event whose name matched, with its shows. */

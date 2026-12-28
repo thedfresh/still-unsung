@@ -101,6 +101,8 @@ describe("the time qualifier in a show's date line (HSA-490)", () => {
     expect(named({ ...row(null), ...timed }).date).toBe("1976-06-15");
     // A doubt is the "?" mark, never words in the link.
     expect(named({ ...row("Late"), dateCertainty: "POSSIBLE" })).toMatchObject({ date: "1976-06-15 (Late)", dateDoubt: "possible" });
+    // A date as written never shows here: the link keeps the list style.
+    expect(named({ ...row("Late"), dateAsWritten: "Summer 1976" }).date).toBe("1976-06-15 (Late)");
     const yearOnly = showLabelOf({ ...row(null), dateMonth: null, dateDay: null });
     expect(neighbourName({ ...yearOnly, placeName: "Test Barn" })).toEqual({ label: "1976, Test Barn", date: "1976", dateDoubt: null, place: "Test Barn", placeDoubt: null });
   });

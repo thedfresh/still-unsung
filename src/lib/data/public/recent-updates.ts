@@ -45,12 +45,44 @@ export async function readRecentUpdates(view: UpdatesView, db: PrismaClient = ge
   const stored = await db.recentUpdate.findMany({
     where: { changedAt: { gte: rangeStart(view, now), lte: now }, kind: { in: [...kinds] } },
     orderBy: [{ changedAt: "desc" }, { id: "desc" }],
-    select: { id: true, kind: true, firstShowId: true, showId: true, line: true, namedIds: true },
+    select: STORED_UPDATE_SELECT,
   });
+  return { groups: groupUpdates(await publicUpdatesOf(stored, db), kinds) };
+}
+
+/** The stored fields that the page and the feed read of one change. */
+export const STORED_UPDATE_SELECT = { id: true, kind: true, firstShowId: true, showId: true, line: true, namedIds: true } as const;
+
+/** One stored change, with the fields in `STORED_UPDATE_SELECT`. */
+export interface StoredUpdate {
+  id: number;
+  kind: StoredKind;
+  firstShowId: number | null;
+  showId: number | null;
+  line: string | null;
+  namedIds: number[];
+}
+
+/** The stored rows a public reader may see now, with the slim row of each show of a listed type. */
+export interface PublicUpdates {
+  rows: StoredUpdate[];
+  showRows: Map<number, ShowRow>;
+}
+
+/**
+ * Keep the stored rows (newest first) that a public reader may see (`rowsPublicNow`) and load the
+ * shows of the listed types. A fixed number of queries. The page and the feed both use this, so a
+ * rule has one copy.
+ */
+export async function publicUpdatesOf(stored: readonly StoredUpdate[], db: PrismaClient): Promise<PublicUpdates> {
   const rows = await rowsPublicNow(db, stored);
   const listedShows = [...new Set(rows.filter((row) => isListedKind(row.kind) && row.showId !== null).map((row) => row.showId as number))];
   const lines = await getShowLines(listedShows.map((showId) => ({ showId })), db);
-  const showRows = new Map(lines.map((line) => [line.id, showRowOf(line)]));
+  return { rows, showRows: new Map(lines.map((line) => [line.id, showRowOf(line)])) };
+}
+
+/** Group public rows by the given types, in their order: a listed type gives each show once, a counted type its number of rows. */
+export function groupUpdates({ rows, showRows }: PublicUpdates, kinds: readonly UpdateKind[]): UpdateGroup[] {
   const groups: UpdateGroup[] = [];
   for (const kind of kinds) {
     const ofKind = rows.filter((row) => row.kind === kind);
@@ -69,5 +101,5 @@ export async function readRecentUpdates(view: UpdatesView, db: PrismaClient = ge
     }
     if (byShow.size > 0) groups.push({ kind, listed: true, count: byShow.size, shows: [...byShow.values()] });
   }
-  return { groups };
+  return groups;
 }

@@ -5,7 +5,7 @@ import type { SongListQuery } from "@/lib/validation/song-list";
 import { songsByTitle } from "@/lib/works/song-list";
 import { personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { listTitles, showLabelOf, writerKind } from "@/lib/data/labels";
-import { allHeardSummaries, allWorkSummaries } from "@/lib/data/counting";
+import { allHeardSummaries, allWorkSummaries, performedShowsByWork } from "@/lib/data/counting";
 import { singersByWork } from "@/lib/data/membership";
 import { filterShows, showsByWho } from "@/lib/data/shows/public-list";
 import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
@@ -33,7 +33,7 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * `otherNames` and `wrote` (HSA-443). The list is a few hundred works, in title order, with no pages.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
-  const [works, stats, heardStats, singers, people] = await Promise.all([
+  const [works, stats, heardStats, performed, singers, people] = await Promise.all([
     db.work.findMany({
       // Every public work, of any kind: a title is shared with any other public work.
       where: visibleWhere("work"),
@@ -53,6 +53,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     }),
     allWorkSummaries(db),
     allHeardSummaries(db),
+    performedShowsByWork(db),
     singersByWork(db),
     pagePeople(db),
   ]);
@@ -62,8 +63,9 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, name: credit.person.name, lastName: credit.person.lastName, isHunter: isHunterKey(credit.person.key) })),
   }));
   const titles = listTitles(withCredits);
-  // The shows of the listed songs: a name of "Played with" must have one of them.
-  const songShows = new Set(withCredits.flatMap((work) => (work.workKind.tickedByDefault ? [...((stats.get(work.id) ?? heardStats.get(work.id))?.showIds ?? [])] : [])));
+  // The shows where a listed song was performed, a studio session or a fragment too: a name of "Played with" must have one of them (HSA-650).
+  const showsOfWork = (workId: number) => [...(performed.get(workId) ?? []), ...((stats.get(workId) ?? heardStats.get(workId))?.showIds ?? [])];
+  const songShows = new Set(withCredits.flatMap((work) => (work.workKind.tickedByDefault ? showsOfWork(work.id) : [])));
   const picks = songListNames(singers, people, await showsByWho(db, people.filter((person) => person.played).map((person) => person.id)), songShows);
   const sang = picks.sang.find((name) => name.value === query.sang);
   const withPick = picks.with.find((name) => name.value === query.with);
@@ -78,7 +80,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     if (!span || !work.workKind.tickedByDefault || !holdsName([work.title, ...work.shownOtherNames], query.q)) return false;
     if (query.wrote && writerKind(work) !== query.wrote) return false;
     if (sang && !singers.get(work.id)?.has(sang.personId)) return false;
-    return !withShows || (span?.showIds ?? []).some((id) => withShows.has(id));
+    return !withShows || showsOfWork(work.id).some((id) => withShows.has(id));
   });
   const showIds = [...new Set(matching.flatMap((work) => {
     const span = spanOf(work.id);

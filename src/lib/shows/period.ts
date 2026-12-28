@@ -111,9 +111,15 @@ export function periodWords(period: Period): string {
   return isSingle(period) ? words(period.from) : `${words(period.from)} to ${words(period.to)}`;
 }
 
-/** The show list's title for a period: "Shows in 1978", "Shows in May 1978", "Shows from 1977 to 1979". */
+/** A period inside a sentence: "in 1978", "in May 1978", "on May 13, 1978", "from 1977 to 1979". */
+export function periodInSentence(period: Period): string {
+  if (!isSingle(period)) return `from ${periodWords(period)}`;
+  return `${period.from.day === null ? "in" : "on"} ${periodWords(period)}`;
+}
+
+/** The show list's title for a period: "Shows in 1978", "Shows on May 13, 1978", "Shows from 1977 to 1979". */
 export function periodTitle(period: Period): string {
-  return `Shows ${isSingle(period) ? "in" : "from"} ${periodWords(period)}`;
+  return `Shows ${periodInSentence(period)}`;
 }
 
 /** The period one step before or after a single year, month or date. Null for a range. */

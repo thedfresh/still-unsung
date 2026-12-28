@@ -167,10 +167,10 @@ describe("About this show", () => {
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "1981-03-04" } });
     fireEvent.change(screen.getByRole("textbox", { name: "End day" }), { target: { value: "6" } });
     expect((screen.getByLabelText("Date") as HTMLInputElement).value).toBe("1981-03-04");
-    expect(screen.getByText("On the page: March 4, 1981 to March 6, 1981")).toBeTruthy();
+    expect(screen.getByText("On the page: March 4–6, 1981")).toBeTruthy();
     fireEvent.change(screen.getByRole("textbox", { name: "End year" }), { target: { value: "1981" } });
     fireEvent.change(screen.getByRole("textbox", { name: "End month" }), { target: { value: "4" } });
-    expect(screen.getByText("On the page: March 4, 1981 to April 6, 1981")).toBeTruthy();
+    expect(screen.getByText("On the page: March 4 – April 6, 1981")).toBeTruthy();
   });
 
   it("places the History drawer in the panel body's box: under the header and above the save bar (HSA-541)", () => {

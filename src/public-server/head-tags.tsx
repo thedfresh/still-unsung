@@ -56,6 +56,8 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
   const canonical = addressText(metadata.alternates?.canonical);
   const copy = metadata.alternates?.types?.["text/markdown"];
   const markdown = typeof copy === "string" || copy instanceof URL ? addressText(copy) : null;
+  const feedCopy = metadata.alternates?.types?.["application/rss+xml"];
+  const feed = typeof feedCopy === "string" || feedCopy instanceof URL ? addressText(feedCopy) : null;
   return (
     <>
       <meta charSet="utf-8" />
@@ -66,6 +68,7 @@ export function HeadTags({ metadata }: { metadata: Metadata }) {
         ["robots", robotsText(metadata.robots)],
       ])}
       {canonical && <link rel="canonical" href={canonical} />}
+      {feed && <link rel="alternate" type="application/rss+xml" href={feed} />}
       {markdown && <link rel="alternate" type="text/markdown" href={markdown} />}
       {og &&
         metaLines("property", [

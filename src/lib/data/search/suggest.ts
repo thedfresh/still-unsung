@@ -43,16 +43,16 @@ export function suggestionOf(hit: NameHit): Suggestion {
 
 export interface Suggestions {
   /** Set when the text is a date: the page of that year, month or day. No query runs. */
-  date: { words: string; href: string } | null;
+  date: { words: string; href: string; on: boolean } | null;
   items: Suggestion[];
 }
 
-/** The date target of a text, or null when the text is not a date. */
-export function dateTarget(text: string): { words: string; href: string } | null {
+/** The date target of a text, or null when the text is not a date. `on` is true for a full day ("on May 17, 1963"), false for a month or a year ("in May 1963"). */
+export function dateTarget(text: string): { words: string; href: string; on: boolean } | null {
   const date = parseDate(text);
   if (!date) return null;
   const period = { from: date, to: date };
-  return { words: dateWords(date.year, date.month, date.day) ?? "", href: pathFor("Show", periodText(period)) ?? "" };
+  return { words: dateWords(date.year, date.month, date.day) ?? "", on: date.day !== null, href: pathFor("Show", periodText(period)) ?? "" };
 }
 
 /**

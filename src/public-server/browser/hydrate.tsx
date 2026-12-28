@@ -2,6 +2,19 @@
 import type { ComponentType } from "react";
 import { hydrateRoot } from "react-dom/client";
 import type { IslandKind } from "@/components/ui/island";
+import { reportBrowserErrorsLazily } from "@/lib/reporting/lazy-browser";
+
+/**
+ * Report uncaught errors of the browser from the pages that load an island bundle (HSA-27). A page
+ * with no island loads only the loading bar's script and reports nothing, so it stays light. The
+ * reporter loads on the first error, and only when the server hands out a key.
+ */
+let reportingStarted = false;
+function startReporting(): void {
+  if (reportingStarted) return;
+  reportingStarted = true;
+  reportBrowserErrorsLazily();
+}
 
 /**
  * Hydrate every island of `kind` on the page: each element the plain server marked
@@ -9,6 +22,7 @@ import type { IslandKind } from "@/components/ui/island";
  * the page stays the server's HTML. Returns the number of islands started.
  */
 export function hydrateIslands<P extends object>(kind: IslandKind, Component: ComponentType<P>): number {
+  startReporting();
   let started = 0;
   for (const root of document.querySelectorAll(`[data-island="${kind}"]`)) {
     const json = root.nextElementSibling;

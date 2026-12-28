@@ -18,10 +18,8 @@ export interface PublicBandLink {
 
 /** A band's card in the band list: its shows and its years. */
 export interface PublicBandCard extends PublicBandLink {
-  /** Counted shows of the band. */
+  /** Every listed show of the band (item 224): a studio session or an interview counts. */
   shows: number;
-  /** The show types of its listed shows that do not count ("Studio Session"). */
-  uncountedTypes: string[];
   first: number | null;
   last: number | null;
 }
@@ -81,9 +79,8 @@ export interface PublicBandPage extends PublicRecordTail {
   name: string;
   isHunterBand: boolean;
   members: PublicBandMember[];
+  /** Every listed show (items 189, 224): a studio session or an interview counts. The rows of the shows list. */
   totalShows: number;
-  /** Listed shows (item 189): the counted ones and the studio sessions and interviews. The rows of the shows list. */
-  listedShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
   /** Every listed show as a timeline card (`getTimelineCards`, as the year list), in show order. */
@@ -159,10 +156,8 @@ export interface PublicPersonPage extends PublicRecordTail {
   name: string;
   instruments: string[];
   bands: PublicPersonBand[];
-  /** Counted shows the person played at: the totals, first and last. */
+  /** Every listed show the person played at (items 189, 224): the totals, first and last, and the rows of the shows list. */
   totalShows: number;
-  /** Listed shows the person played at (item 189): the rows of the shows list. */
-  listedShows: number;
   asMember: number;
   asGuest: number;
   /** The number of public bands across the person's appearances, as member or guest (each band once). */

@@ -42,9 +42,12 @@
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
     "@fontsource-variable/source-serif-4": "5.3.1",
+    "@fontsource/special-elite": "5.3.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@sentry/browser": "^11.29.0",
+    "@sentry/node": "^11.29.0",
     "@simplewebauthn/browser": "^9.0.1",
     "@simplewebauthn/server": "^9.0.3",
     "next": "16.4.6",

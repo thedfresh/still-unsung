@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logUnexpected } from "@/lib/reporting/unexpected";
 
 /**
  * The one error shape for every API route and Server Action (see docs/CONVENTIONS.md → Errors).
@@ -59,11 +60,12 @@ export class AppError extends Error {
 
 /**
  * Turn any thrown value into the error body and HTTP status.
- * Unknown errors are logged on the server and reported as "internal", with no details.
+ * An unknown error gets one structured log line and one report (never the error object), and the
+ * answer is "internal", with no details. An `AppError` or a `ZodError` is expected: not reported.
  */
 export function toErrorBody(
   err: unknown,
-  log: (...args: unknown[]) => void = console.error,
+  log: (message: string, error: unknown) => void = logUnexpected,
 ): { body: ErrorBody; status: number } {
   if (err instanceof AppError) {
     const body: ErrorBody = { error: { code: err.code, message: err.message } };
@@ -82,7 +84,7 @@ export function toErrorBody(
       status: HTTP_STATUS.invalid_input,
     };
   }
-  log("Unexpected error:", err);
+  log("Unexpected error", err);
   return {
     body: { error: { code: "internal", message: DEFAULT_MESSAGE.internal } },
     status: HTTP_STATUS.internal,

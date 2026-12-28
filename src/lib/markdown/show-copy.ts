@@ -1,6 +1,6 @@
 import type { PublicRecording, PublicShow } from "@/lib/data/public/show-types";
 import type { PublicRelease } from "@/lib/data/public/show-releases";
-import { showTitle } from "@/lib/data/labels";
+import { showPageTitle } from "@/lib/data/labels";
 import {
   FRAGMENT_OF,
   HUNTER_SAT_OUT_LEAD,
@@ -22,7 +22,6 @@ import {
   hunterAbsentNote,
   hunterPartNote,
   placeLineText,
-  publicDate,
   quotedWords,
   setLabelOf,
   showBillWords,
@@ -176,14 +175,14 @@ export function showCopy(
   accessed: Date,
 ): string {
   const { label, clock } = show.timeParts;
-  const title = `${showTitle(show)}, ${dateWithTime(publicDate(show.date).text, label)}`;
+  const title = showPageTitle(show);
   const url = canonicalUrl(origin, showViewHref(show.slug, "complete"));
   const place = placeLineText(show.placeLine, show.placeCertainty);
   const sources = sourcesBoxNames(show.sourcesBox);
   const type = showTypeNote(show.showType);
   const facts = [
     `- Date: ${dateWithTime(headingDate(show.date), label)}`,
-    ...(clock ? [`- Scheduled Time: ${clock}`] : []),
+    ...(clock ? [`- Scheduled time: ${clock}`] : []),
     ...(place ? [`- Place: ${place}`] : []),
     ...(show.band ? [`- Band: ${show.band.name}`] : []),
     ...(type ? [`- Type: ${type}`] : []),

@@ -5,6 +5,7 @@ import { SourceInHandProvider, SourceStrip } from "@/components/admin/citations/
 import { requireAdminPage } from "@/components/admin/admin-shell";
 import { getCurrentUser } from "@/lib/current-user";
 import { adminCounts } from "@/lib/data/admin-counts";
+import { log } from "@/lib/reporting/log";
 
 /** The signed-in account in the top bar's menu. It checks the sign-in, so a visitor leaves the frame. Sign out is in Your account. */
 async function Account() {
@@ -26,7 +27,7 @@ async function TopBar() {
     // Next's own signals (a prerender that waits for the request) go on; only a real failure becomes 0.
     unstable_rethrow(err);
     // A count fails to 0: a failing count must not take down the top bar on every admin page.
-    console.error("The Changes count failed", err);
+    log("error", "The Changes count failed", {}, err);
     count = 0;
   }
   return (
