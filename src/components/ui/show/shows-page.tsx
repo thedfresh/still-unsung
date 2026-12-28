@@ -10,7 +10,7 @@ import type { EveryShowCard } from "@/lib/data/public/show-list-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
-import { isSingle, isWholeYears, periodInSentence, periodPath, type Period } from "@/lib/shows/period";
+import { isSingle, isWholeYears, periodInSentence, periodPath, periodWords, type Period } from "@/lib/shows/period";
 import { listTitle, packFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { siteOriginFromHeaders } from "@/lib/site-url";
