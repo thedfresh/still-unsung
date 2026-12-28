@@ -153,6 +153,8 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | The person page, the band list and the band page, the same on both servers | `src/components/ui/person/person-page.tsx`, `src/components/ui/person/person-show-table.tsx`; `src/components/ui/band/bands-page.tsx`, `src/components/ui/band/band-page.tsx`; `src/public-server/person-routes.tsx`, `src/public-server/band-routes.tsx` | `tests/db/plain-people-band-pages.test.ts`; `src/public-server/browser/person-islands.test.tsx` |
 | The text pages (about, credits, contact, guides, the shows that weren't, gone), the same on both servers | `src/components/ui/text-pages/`; `src/public-server/text-routes.tsx` | `tests/db/plain-text-pages.test.ts` |
 | The tapes page, the same on both servers. Its title and introduction are the guide page `tapes-wanted`; only the setlist list is indexed | `src/components/ui/text-pages/tapes-wanted-page.tsx`; `src/lib/data/wording/tapes-wanted.ts`; `src/public-server/text-routes.tsx` | `tests/db/plain-tapes-wanted.test.ts`; `src/lib/data/wording/tapes-wanted.test.ts` |
+| Whether a page counts its visits with Umami, and the script tag. Public frame only, never admin or the 404 page; page views carry no query string | `src/lib/traffic-count.ts`; `src/components/ui/traffic-script.tsx` | `src/lib/traffic-count.test.tsx` |
+| The `search` event of the public search: the words, found or not, how. One search counts once; sends only with the script and no "do not track" | `src/lib/search-event.ts` | `src/lib/search-event.test.tsx` |
 | The home page and the search page, the same on both servers | `src/components/ui/home/home-page.tsx`; `src/components/ui/search/search-page.tsx`; `src/public-server/home-routes.tsx` | `tests/db/plain-home-search.test.ts`; `src/public-server/browser/home-search-islands.test.tsx` |
 | The song list and the song page, the same on both servers | `src/components/ui/song/songs-page.tsx`, `src/components/ui/song/song-page.tsx`, `src/components/ui/song/performance-table.tsx`; `src/public-server/song-routes.tsx` | `tests/db/plain-song-pages.test.ts`; `src/public-server/browser/song-islands.test.tsx` |
 | The show page, the same on both servers. The plain server draws the Complete and the Verbose view and leaves the rest to Next.js (`plainShowView`) | `src/components/ui/show/show-page.tsx` (`ShowArticle`, `showPageMetadata`); `src/public-server/show-route.tsx` | `tests/db/plain-show-page.test.ts` |
@@ -198,6 +200,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Close button of every pop-up box: place, size and label | `src/components/admin/ui/close-button.tsx` | `src/components/admin/ui/close-button.test.tsx` |
 | The way out of every add or edit box: Cancel and an × side by side (`CancelClose`), which close the box without saving and drop what it added | `src/components/admin/ui/cancel-close.tsx`; `src/components/admin/ui/picker-line.tsx`; `src/components/admin/ui/list-row.tsx`; `src/components/admin/ui/added-rows.ts` | `src/components/admin/ui/list-row.test.tsx`; `src/components/admin/record-picker.test.tsx` |
 | The text editor of page text and notes, its toolbar and `[[` suggestions, the check of links that match no record, the Public/Private switch | `src/components/admin/ui/text-editor.tsx`, `src/components/admin/ui/visibility-switch.tsx`; `src/lib/records/wikilink-text.ts`, `src/lib/records/text-marks.ts`; `src/components/admin/record-editor/panel-text.tsx`; `src/lib/data/text/suggest.ts`, `src/lib/data/text/render.ts` | `src/components/admin/ui/text-editor.test.tsx`; `src/lib/records/wikilink-text.test.ts`; `src/lib/records/text-marks.test.ts`; `src/components/admin/person-editor/person-editor.test.tsx`; `tests/db/text-links.test.ts` |
+| What leaves the site in an error report or a log line: error type, first message line, stack frames. No request, user, cookie, header, body, query string, local variable or record text. Reporting is off with no key | `src/lib/reporting/` (`scrub.ts`, `options.ts`, `limit.ts`, `log.ts`, `unexpected.ts`, `server.ts`, `browser.ts`, `lazy-browser.ts`) | `src/lib/reporting/reporting.test.ts`; `src/lib/reporting/browser-reporting.test.tsx`; `src/lib/reporting/lazy-browser.test.ts` |
 
 ## 1. Where code goes
 
@@ -360,7 +363,8 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   - The one exception: colour alone marks a song that someone other than Hunter sang, with
     "(sung by …)" for screen readers and the setlist key on screen. (test: `tests/e2e/public-show.spec.ts`)
 - Colours and fonts come only from the tokens in `src/app/globals.css`. Text reaches 4.5:1, bars
-  and borders 3:1. The serif is for headings only. (test: `src/app/band-colors.test.ts`)
+  and borders 3:1. The serif is for headings only. The one other font is the quote's on the 404 page
+  (`src/app/quote-font.ts`). (test: `src/app/band-colors.test.ts`)
 - A new public page gets e2e tests at phone, tablet and desktop widths, with `checkPage`
   (`tests/support/public-page.ts`). (test)
 - Public pages use the shared parts in `src/components/ui/` (`Card`, `Pill`, `DataTable`,

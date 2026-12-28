@@ -16,6 +16,7 @@ import { notFound } from "@/public-server/stubs/next-navigation";
 vi.mock("next/link", () => import("@/public-server/stubs/next-link"));
 vi.mock("next/image", () => import("@/public-server/stubs/next-image"));
 vi.mock("next/navigation", () => import("@/public-server/stubs/next-navigation"));
+vi.mock("next/server", () => import("@/public-server/stubs/next-server"));
 
 /** What the stand-in Next.js server saw of each request. */
 interface Seen {
@@ -66,6 +67,8 @@ let plain: http.Server;
 let base = "";
 let assetDir = "";
 const logged: string[] = [];
+const reported: unknown[] = [];
+let reportHook: (error: unknown) => void = (error) => void reported.push(error);
 
 /** Pages for the test: one that draws, one that gives null, one that calls `notFound()`, one that fails. */
 /** The stored part's state: each building counts, and the test sets when the data last changed. */
@@ -144,6 +147,7 @@ beforeAll(async () => {
     navItems: async () => [{ href: "/shows", label: "Shows" }],
     health: async () => ({ report: { status: "ok" }, httpStatus: 200 }),
     log: (line) => logged.push(line),
+    report: (error) => reportHook(error),
     storePages: true,
   });
   await new Promise<void>((resolve) => plain.listen(0, "127.0.0.1", resolve));
@@ -412,5 +416,19 @@ describe("the plain public server's own answers", () => {
     expect(html).toContain("The page could not be shown.");
     expect(html).not.toContain("the database is down");
     expect(logged.at(-1)).toBe("500 GET /broken:");
+    expect(reported.at(-1)).toBeInstanceOf(Error);
+  });
+
+  it("answers the 500 page even when the reporter itself fails", async () => {
+    reportHook = () => {
+      throw new Error("the reporter is down");
+    };
+    try {
+      const response = await ask("/broken");
+      expect(response.status).toBe(500);
+      expect(await response.text()).toContain("Something went wrong");
+    } finally {
+      reportHook = (error) => void reported.push(error);
+    }
   });
 });

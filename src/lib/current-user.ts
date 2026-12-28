@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { auth } from "@/auth";
 import { AppError } from "@/lib/errors";
 import { clientKey } from "@/lib/rate-limit";
+import { log } from "@/lib/reporting/log";
 import { resolveUser } from "@/lib/resolve-user";
 import { assertRole, type CurrentUser, type Role } from "@/lib/roles";
 import { isBearerHeader } from "@/lib/tokens";
@@ -32,7 +33,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     // Next.js signals pass through. A refusal by us (`AppError`) is for the caller to read.
     // Anything else is a fault: log it and fail the request. Never read it as "signed out".
     unstable_rethrow(err);
-    if (!(err instanceof AppError)) console.error("getCurrentUser failed:", err);
+    if (!(err instanceof AppError)) log("error", "getCurrentUser failed", {}, err);
     throw err;
   }
 }

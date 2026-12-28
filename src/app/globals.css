@@ -398,7 +398,8 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.2) 55%, rgb(0 0 0 / 0) 75%);
+  /* Darker on a phone, where the quote is small: white on the sky reaches 4.5:1. */
+  background: linear-gradient(rgb(0 0 0 / 0.44), rgb(0 0 0 / 0.36) 30%, rgb(0 0 0 / 0.2) 55%, rgb(0 0 0 / 0) 75%);
 }
 .dusk-photo {
   position: absolute;
@@ -422,6 +423,9 @@ body {
 @media (width >= 40rem) {
   .dusk-box {
     aspect-ratio: 13 / 10;
+  }
+  .dusk-box::after {
+    background: linear-gradient(rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.2) 55%, rgb(0 0 0 / 0) 75%);
   }
   .dusk-photo {
     top: -49%;

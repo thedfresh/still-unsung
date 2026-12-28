@@ -1,18 +1,11 @@
 import type { NextConfig } from "next";
-import { SECURITY_HEADERS } from "./src/lib/security-headers";
+import { HEADER_RULES } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  async headers() {
-    // The admin and the API are never indexed, whatever the page says.
-    const noindex = [{ key: "X-Robots-Tag", value: "noindex" }];
-    return [
-      { source: "/:path*", headers: [...SECURITY_HEADERS] },
-      { source: "/admin", headers: noindex },
-      { source: "/admin/:path*", headers: noindex },
-      { source: "/api/:path*", headers: noindex },
-    ];
-  },
+  // The error reporter loads from node_modules at run time, not from the bundle (HSA-27).
+  serverExternalPackages: ["@sentry/node"],
+  headers: async () => HEADER_RULES,
   async redirects() {
     // The editor of a record lives at its bare address; the old `/edit` address answers with one permanent redirect.
     return [
