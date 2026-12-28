@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { GuidePage } from "@/components/ui/guide-page";
+import { GuideArticlePage } from "@/components/ui/guide-page";
 import { pathFor } from "@/lib/data/addresses/paths";
 import { getPublicGuidePage } from "@/lib/data/guide-pages";
 import { noteLead } from "@/lib/data/text";
@@ -19,5 +19,5 @@ export async function guidePageMetadata(slug: string): Promise<Metadata> {
 
 /** The article of the guide page at `/guides/<slug>`. */
 export function GuideArticle({ slug }: { slug: string | Promise<string> }) {
-  return <GuidePage slug={slug} />;
+  return <GuideArticlePage slug={slug} />;
 }

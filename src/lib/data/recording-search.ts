@@ -1,9 +1,10 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { compareShows, SHOW_ORDER_SELECT, showsInYearWhere, UNDATED_SHOWS_WHERE } from "@/lib/data/order";
-import { certaintyNote } from "@/lib/data/wording/dates";
+import { certaintyNote, isoDateText } from "@/lib/data/wording/dates";
 import { recordingRef } from "@/lib/data/wording/review";
 import { dateTextOf, spanOfColumns } from "@/lib/partial-date";
+import { ARCHIVE_LINK_SYSTEM } from "@/lib/recordings/archive-links";
 import { dateMatchRank, isUndatedQuery, RECORDING_LIMIT, showDateQuery, showIsOnDate, type RecordingChoice } from "@/lib/recordings/show-date-query";
 
 export type { RecordingChoice };
@@ -40,4 +41,24 @@ export async function searchRecordings(text: string, db: PrismaClient = getPrism
       const when = dateTextOf(spanOfColumns(row.show));
       return { id: row.id, label: `${recordingRef(row.recordingType?.name ?? null, row.id)} of ${when === "" ? "an undated show" : when}${certaintyNote(row.show.dateCertainty)}` };
     });
+}
+
+/**
+ * How a guide's Listen block names this recording (`parseListen`): the date link of its show and
+ * its archive item. Null when the show has no year or the recording is not on the archive: the
+ * block could not play it.
+ */
+export async function listenChoice(recordingId: number, db: PrismaClient = getPrisma()): Promise<{ show: string; item: string } | null> {
+  const row = await db.recording.findUnique({
+    where: { id: recordingId },
+    select: {
+      show: { select: { dateYear: true, dateMonth: true, dateDay: true, timeLabel: true } },
+      entity: { select: { externalIds: { where: { isActive: true, linkSystem: { name: ARCHIVE_LINK_SYSTEM } }, orderBy: { id: "asc" }, take: 1, select: { value: true } } } },
+    },
+  });
+  const date = row ? isoDateText(row.show) : null;
+  const item = row?.entity.externalIds[0]?.value;
+  if (!row || !date || !item) return null;
+  const label = row.show.timeLabel?.trim().toLowerCase();
+  return { show: label === "early" || label === "late" ? `${date} ${label}` : date, item };
 }

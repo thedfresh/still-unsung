@@ -173,6 +173,8 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | The router parts of an island: the address's query and path, going to another page, reading the page again. An island imports these, never `next/navigation` | `src/components/ui/page-address.ts`; browser version `src/public-server/browser/page-address.ts` | `src/public-server/browser/island-start.test.tsx`; `src/public-server/browser/song-islands.test.tsx`; `src/components/ui/show/filtered-cards.test.tsx` |
 | The fields of an address as a page's `searchParams` (`paramsOf`): every key with all its values | `src/lib/lists/query.ts` | `tests/db/plain-period-page.test.ts`; `src/components/ui/show/filtered-cards.test.tsx` |
 | Guide pages in the admin: the list, a new page, the editor. A save is one update with only the changed fields; the import rules page never sends its public mark | `src/lib/guide-pages/edits.ts`; `src/lib/data/guide-pages.ts`, `src/lib/data/guide-page-create.ts`; UI `src/components/admin/guide-page-editor.tsx`, `src/components/admin/new-guide-page-form.tsx` | `src/lib/guide-pages/edits.test.ts`; `tests/db/guide-page-editor.test.ts` |
+| A guide's blocks and its textbook layout: a fenced `listen` or `deeper` block in the text (`parseGuide`), the public records they name, the layout, the editor's buttons. The body text is the heading serif, only here. The archive's player loads when a reader opens it | `src/lib/guide-pages/blocks.ts`; `src/lib/data/public/guide-blocks.ts`; `src/components/ui/guide/textbook-guide.tsx`; `src/components/admin/guide-block-tools.tsx` | `src/lib/guide-pages/blocks.test.ts`; `tests/db/guide-blocks.test.ts`; `src/components/admin/guide-block-tools.test.tsx` |
+| Where a reader can hear a release or an album: the services shown, their order, and the unofficial stream when no service has it | `src/lib/data/sources/listening.ts`; `src/lib/listening-services.ts`; `src/components/ui/service-icon.tsx` | `tests/db/show-releases.test.ts`; `tests/db/guide-blocks.test.ts` |
 | Pages with real content: the menu and the sitemap | `src/lib/data/menu/index.ts` | `tests/db/menu.test.ts` |
 | Page metadata and structured data | `src/lib/seo/page-metadata.ts`, `src/lib/json-ld.ts`, `src/components/ui/json-ld-blocks.tsx` | `src/lib/seo/page-metadata.test.ts`; `src/lib/json-ld.test.ts` |
 | The site's one citation form (`"Title." StillUnsung. address. Accessed December 27, 2026.`) with the day the reader opened the page: the "Cite this page" block, its Copy button, the markdown copies, the credits example | `src/lib/cite.ts` (`siteCitation`); UI `src/components/ui/cite-line.tsx`, `src/components/ui/cite-copy-button.tsx`; `src/lib/markdown/copy-ends.ts` | `src/lib/cite.test.ts`; `src/components/ui/cite-copy-button.test.tsx`; `tests/e2e/public-show.spec.ts` |
@@ -372,7 +374,8 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   - The one exception: colour alone marks a song that someone other than Hunter sang, with
     "(sung by …)" for screen readers and the setlist key on screen. (test: `tests/e2e/public-show.spec.ts`)
 - Colours and fonts come only from the tokens in `src/app/globals.css`. Text reaches 4.5:1, bars
-  and borders 3:1. The serif is for headings only. The one other font is the quote's on the 404 page
+  and borders 3:1. The serif is for headings, and for the text of a guide
+  with blocks. The one other font is the quote's on the 404 page
   (`src/app/quote-font.ts`). (test: `src/app/band-colors.test.ts`)
 - A new public page gets e2e tests at phone, tablet and desktop widths, with `checkPage`
   (`tests/support/public-page.ts`). (test)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type RefObject } from "react";
+import { useState, type ReactNode, type RefObject } from "react";
 import { insertAt, MARKS, wrapSelection, type TextEdit } from "@/lib/records/text-marks";
 import { Modal } from "./modal";
 import { BUTTON_CLASS, FIELD_CLASS, INPUT_CLASS } from "./styles";
@@ -21,7 +21,14 @@ interface Props {
   onPreview: (preview: boolean) => void;
   /** The text's name in lower case: "page text". */
   lower: string;
+  /** More buttons, for the one kind of text that has them (a guide's blocks). Each puts its text in at the caret. */
+  tools?: (insert: (text: string) => void) => ReactNode;
+  /** Opens the whole page as readers see it, for a text whose page is more than its Markdown. Preview then does this. */
+  previewPage?: () => void;
 }
+
+/** A toolbar button's look, for a caller's `tools`. */
+export const TOOLBAR_BUTTON = TOOL;
 
 /** The selection of the box, or the end of the text when the box was never used. */
 function selectionOf(box: HTMLTextAreaElement | null, value: string): [number, number] {
@@ -34,7 +41,7 @@ function selectionOf(box: HTMLTextAreaElement | null, value: string): [number, n
  * "Paste long text" opens a box for a long text that goes in at the caret, and Preview shows the
  * text as readers see it.
  */
-export function TextEditorToolbar({ box, value, disabled, onEdit, onPaste, preview, onPreview, lower }: Props) {
+export function TextEditorToolbar({ box, value, disabled, onEdit, onPaste, preview, onPreview, lower, tools, previewPage }: Props) {
   const [pasting, setPasting] = useState(false);
   const [long, setLong] = useState("");
   const edit = (make: (start: number, end: number) => TextEdit) => {
@@ -57,8 +64,9 @@ export function TextEditorToolbar({ box, value, disabled, onEdit, onPaste, previ
         <button type="button" className={TOOL} disabled={disabled} onClick={() => setPasting(true)}>
           Paste long text
         </button>
+        {tools?.((text) => edit((s, e) => insertAt(value, s, e, text)))}
         <span className="flex-1" />
-        <button type="button" className={`${TOOL} border-0 bg-kind-facts-tint`} aria-pressed={preview} onClick={() => onPreview(!preview)}>
+        <button type="button" className={`${TOOL} border-0 bg-kind-facts-tint`} aria-pressed={previewPage ? undefined : preview} onClick={previewPage ?? (() => onPreview(!preview))}>
           Preview
         </button>
       </div>

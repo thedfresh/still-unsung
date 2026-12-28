@@ -27,3 +27,8 @@ export function recordingLinkLabels(links: ReadonlyArray<{ system: string; value
     return label;
   });
 }
+
+/** The Live Music Archive's own player for an item, with its track list, to show inside a page. */
+export function archivePlayerAddress(item: string): string {
+  return `https://archive.org/embed/${encodeURIComponent(item)}?playlist=1`;
+}

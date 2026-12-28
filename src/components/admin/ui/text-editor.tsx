@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useDeferredValue, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MarkdownBody } from "@/components/ui/markdown-body";
 import { insertLink, openLink } from "@/lib/records/wikilink-text";
 import { BUTTON_CLASS, FIELD_CLASS, HINT_CLASS, INPUT_CLASS } from "./styles";
@@ -23,6 +23,10 @@ interface Props {
    * page text's (HSA-536). Preview then takes the box's place at every width.
    */
   toolbar?: boolean;
+  /** More buttons in the toolbar (`TextEditorToolbar`). Such a text is a long page: the box scrolls, so its toolbar stays in reach. */
+  tools?: (insert: (text: string) => void) => ReactNode;
+  /** What the toolbar's Preview opens in place of the Markdown preview (`TextEditorToolbar`). */
+  previewPage?: () => void;
 }
 
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
@@ -49,7 +53,7 @@ function useGrowingBox(value: string, mode: string) {
  * record, as the public page reads it, after a paste and before a save, with a button that selects
  * it in the text. Who sees a note is the `VisibilitySwitch`, not part of this box.
  */
-export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = false, links = true, toolbar = false }: Props) {
+export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = false, links = true, toolbar = false, tools, previewPage }: Props) {
   const listId = useId();
   const [mode, setMode] = useState<"write" | "preview">("write");
   const box = useGrowingBox(value, mode);
@@ -124,6 +128,8 @@ export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = 
           preview={mode === "preview"}
           onPreview={(on) => setMode(on ? "preview" : "write")}
           onPaste={paste}
+          tools={tools}
+          previewPage={previewPage}
           onEdit={(edit) => {
             nextCaret.current = [edit.start, edit.end];
             setCaret(edit.end);
@@ -157,7 +163,7 @@ export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = 
               onKeyUp={(event) => setCaret(event.currentTarget.selectionStart)}
               onClick={(event) => setCaret(event.currentTarget.selectionStart)}
               onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-              className={`${INPUT_CLASS} resize-none overflow-hidden`}
+              className={`${INPUT_CLASS} resize-none ${tools ? "max-h-[65dvh] overflow-y-auto" : "overflow-hidden"}`}
             />
             {hint ? <span className="text-small font-normal text-muted">{hint}</span> : null}
           </label>

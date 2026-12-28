@@ -7,7 +7,7 @@ import { PICKER_KINDS, searchPicker, sourceExists, versionLyrics, workPassages, 
 import type { EditVersion, EditVersionLyrics, EditWorkPassages } from "@/lib/shows/edit-types";
 import { searchWorkSuggestions, type WorkSuggestion } from "@/lib/data/work-suggestions";
 import { findNotes } from "@/lib/data/shows/note-search";
-import { searchRecordings, type RecordingChoice } from "@/lib/data/recording-search";
+import { listenChoice, searchRecordings, type RecordingChoice } from "@/lib/data/recording-search";
 import type { FoundNote } from "@/lib/records/record-panel";
 import { linkSuggestions, unmatchedLinks } from "@/lib/data/text";
 import type { LinkSuggestion } from "@/lib/records/wikilink-text";
@@ -88,6 +88,17 @@ const recordings = defineAction({
 /** The recordings of the shows on a date (`1978`, `1978-05` or `1978-05-23`), for a cite form off the show editor (HSA-454). Read-only; ADMIN only. */
 export async function searchRecordingsAction(input: { q: string }): Promise<ActionResult<RecordingChoice[]>> {
   return recordings(input);
+}
+
+const listen = defineAction({
+  input: z.object({ recordingId: idSchema }),
+  roles: ["ADMIN"],
+  run: (input) => listenChoice(input.recordingId),
+});
+
+/** How a guide's Listen block names a picked recording; null when it cannot be played (HSA-57). Read-only; ADMIN only. */
+export async function listenChoiceAction(input: { recordingId: number }): Promise<ActionResult<{ show: string; item: string } | null>> {
+  return listen(input);
 }
 
 const searchWorks = defineAction({

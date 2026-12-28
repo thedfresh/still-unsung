@@ -373,6 +373,10 @@ export function allReleasedNote(titles: readonly string[]): string {
 /** The label of a release in the Recordings card, where a recording has its type. */
 export const RELEASE_LABEL = "Release";
 
+/** What an album's line says when only someone else's upload has it (item 229), and when nothing does. */
+export const UNOFFICIAL_STREAM = "Unofficial stream";
+export const NOT_STREAMING = "Not streaming";
+
 /** The name of a release's link to a listening service: "Live '85 on Spotify". */
 export function releaseLinkName(title: string, service: string): string {
   return `${title} on ${service}`;

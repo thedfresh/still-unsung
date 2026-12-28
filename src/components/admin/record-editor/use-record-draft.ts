@@ -22,6 +22,11 @@ function keptOf<D>(kept: unknown): KeptRecordDraft<D> | null {
   return value.v === 2 && typeof value.rev === "number" && value.base !== undefined && value.work !== undefined && value.evidence ? (value as KeptRecordDraft<D>) : null;
 }
 
+/** The same record, whatever the order of its fields: the database gives a kept draft back with its fields in its own order. */
+const inOrder = (_key: string, value: unknown) =>
+  value !== null && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value;
+const sameRecord = (a: unknown, b: unknown) => JSON.stringify(a, inOrder) === JSON.stringify(b, inOrder);
+
 export interface RecordDraft<D> {
   ref: DraftRef;
   /** What the form shows. */
@@ -77,7 +82,7 @@ export function useRecordDraft<D>(kind: DraftKind, data: { id: number; rev: numb
     unsaved: !empty,
     restored: restored && !empty,
     // A part of the record (a name, a member) has its own `rev`: compare the whole read too.
-    stale: read.rev !== data.rev || JSON.stringify(read.base) !== JSON.stringify(data.draft),
+    stale: read.rev !== data.rev || !sameRecord(read.base, data.draft),
     flush: keeper.flush,
     problem: keeper.problem,
     discard: () => {
