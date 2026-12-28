@@ -3,6 +3,8 @@ import { HEADER_RULES } from "./src/lib/security-headers";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The error reporter loads from node_modules at run time, not from the bundle (HSA-27).
+  serverExternalPackages: ["@sentry/node"],
   headers: async () => HEADER_RULES,
   async redirects() {
     // The editor of a record lives at its bare address; the old `/edit` address answers with one permanent redirect.

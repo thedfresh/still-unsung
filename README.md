@@ -259,6 +259,41 @@ The script loads from `cloud.umami.is` and posts to `gateway.umami.is`. The cont
 policy has no `script-src` or `connect-src` yet, so it blocks nothing; add both hosts there if that
 changes.
 
+## Logs and error reports
+
+Both servers (Next.js and the plain public server) write one JSON line per event: on standard
+output for info, on standard error for warnings and errors. A line holds a fixed message, plain
+fields and, for an error, its name, code, first message line and stack frames. Never the whole
+error object, a query string or record text.
+
+Next.js prints the raw error itself, before our line. That output is not ours to filter; the
+structured line and the report are the ones we control.
+
+Uncaught errors go to Sentry when a key is set. With no key, nothing starts and nothing is sent.
+Add these two settings to the server's environment on staging and prod, then restart the
+servers (`.env.example` lists them):
+
+| Setting | What it is |
+|---|---|
+| `SENTRY_DSN` | The project's key |
+| `SENTRY_ENVIRONMENT` | `staging` or `production` |
+
+The servers read both at run time, so a package built elsewhere needs no build setting. The
+browser gets its key from the server (`GET /api/reporting-config`, empty when no key is set) on
+its first error, and loads the reporter only then. A page loads no reporter code until an error
+happens, and none with no key. The release name is the live release tag, when the server has a
+`.release` file.
+
+Errors that the code catches and answers as "internal" (API routes, admin saves, MCP tools) are
+logged and reported too. An expected error (a not found, a bad input) is not. The same error is
+reported once, and the same error at most three times a minute for each process, so an outage
+does not use up the monthly quota. Reports hold no IP address, cookie, header, request body,
+query string, user detail, local variable or record text, and no replay or tracing runs. A
+database library error sends its type and stack, never its message (`src/lib/reporting/`).
+
+On the plain server an unhandled rejection still ends the process with code 1, as Node does, so
+PM2 restarts it. The report goes out first. One failing section still fails its page there.
+
 ## Rules
 
 Test layers, the mock rule and test data: [docs/TESTING.md](docs/TESTING.md).
