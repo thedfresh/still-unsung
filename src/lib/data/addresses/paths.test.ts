@@ -11,6 +11,7 @@ describe("pathFor", () => {
     expect(pathFor("GuidePage", "getting-started")).toBe("/guides/getting-started");
     expect(pathFor("GuidePage", "about")).toBe("/about");
     expect(pathFor("GuidePage", "credits")).toBe("/credits");
+    expect(pathFor("GuidePage", "home")).toBe("/");
     expect(pathFor("GuidePage", "tapes-wanted")).toBe("/tapes-wanted");
   });
 

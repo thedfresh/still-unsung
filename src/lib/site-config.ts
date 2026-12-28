@@ -17,18 +17,16 @@ export const SHARE_IMAGE = {
 } as const;
 
 /** The home page's description in search results and link cards (its description meta tag). */
-export const HOME_DESCRIPTION = "Robert Hunter's shows, setlists and songs, with the sources for each fact.";
+export const HOME_DESCRIPTION = "Every known date and setlist of Robert Hunter's performing career, with the songs, the places and links to recordings.";
 
 /**
- * The homepage's second paragraph under the welcome (HSA-390): the archive is a work in
- * progress, and readers can send information, recordings and corrections. The link text leads
- * to the contact page.
+ * The welcome at the top of the home page, in Markdown. It shows until a public guide page with
+ * the slug `home` has a text; the curator edits that page in the admin. The first paragraph is
+ * the large one.
  */
-export const HOME_INVITATION = {
-  before: "The archive is a work in progress. There is still a lot to add and check. If you have information, recordings or corrections to share, please",
-  link: { href: "/contact", label: "get in touch" },
-  after: ".",
-} as const;
+export const HOME_WELCOME = `Robert Hunter was a prolific songwriter responsible for some of the most iconic lyrics in rock history. He also spent fifty years working as a performing musician. ${SITE_NAME} documents every known date and setlist in his performing career.
+
+Search by date, song or place to find setlists and show info. Listen to recordings, and even read Hunter's own notes on many of his performances from 1997 on. The archive is still growing: if you were at a show, have a tape or spot an error, please [get in touch](/contact). [More about the archive](/about).`;
 
 /** The license line in the footer. */
 export const LICENSE_TEXT = "CC BY 4.0, except where noted";

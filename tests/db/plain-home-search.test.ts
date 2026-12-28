@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { todayMonthDay } from "@/lib/shows/show-list";
 import { headFacts, mainHtml, pageDocument, withoutReactIds } from "../support/page-html";
-import { expectRouterRequestsForwarded, expectSameHead, islandScripts } from "../support/plain-record-pages";
+import { expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, islandScripts } from "../support/plain-record-pages";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 import { resetDatabase } from "../support/reset-database";
 
@@ -50,6 +50,37 @@ describe("the plain server draws the home and search pages as Next.js does", () 
     const robots = (lines: string[]) => lines.find((line) => line.startsWith("robots=")) ?? "";
     expect(robots(headFacts(await plainPage("/")).lines)).not.toContain("noindex");
     expect(robots(headFacts(await plainPage("/search?q=x")).lines)).toContain("noindex");
+  }, 120_000);
+});
+
+describe("the welcome is the guide page `home`", () => {
+  const welcomes = async () => {
+    const pages = await Promise.all([servers.html(servers.next.origin, "/"), servers.html(servers.plainOrigin, "/")]);
+    const [fromNext, fromPlain] = pages.map((html) => pageDocument(html));
+    expect(withoutReactIds(mainHtml(fromPlain))).toBe(withoutReactIds(mainHtml(fromNext)));
+    return fromPlain.querySelector("[data-hero-text]")!;
+  };
+
+  it("shows the plain first text while the page is missing, private or blank, then the page's own text; /guides/home forwards to the home page", async () => {
+    const first = "every known date and setlist";
+    const missing = await welcomes();
+    expect(missing.textContent).toContain(first);
+    expect([...missing.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toEqual(["/contact", "/about"]);
+
+    const { id } = await db.entity.create({ data: { kind: "GUIDE_PAGE", isPublic: false } });
+    await db.guidePage.create({ data: { id, title: "Invented title", body: "Invented welcome.\n\nSee [the shows](/shows).", slug: "home" } });
+    const hidden = await welcomes();
+    expect(hidden.textContent).toContain(first);
+    expect(hidden.textContent).not.toContain("Invented");
+
+    await db.entity.update({ where: { id }, data: { isPublic: true } });
+    const shown = await welcomes();
+    expect([...shown.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["Invented welcome.", "See the shows."]);
+    expect(shown.textContent).not.toContain("Invented title");
+    await expectNextAnswers(servers, [["/guides/home", 301]], "/");
+
+    await db.guidePage.update({ where: { id }, data: { body: "  " } });
+    expect((await welcomes()).textContent).toContain(first);
   }, 120_000);
 });
 
