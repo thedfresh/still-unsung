@@ -188,9 +188,10 @@ A merge into `main` deploys nothing. Staging and prod change only when the user 
 planning repository.
 
 **Staging.** `.github/workflows/deploy.yml` (Actions → Deploy → Run workflow), by hand only. It
-takes a commit on `main` with a green CI run (empty: the head of `main`) and runs
-`/srv/staging/refresh.sh <commit>` on the droplet (`scripts/deploy/staging-refresh.sh`). That
-builds the commit, then restores the newest prod backup into staging, with staging's own
+takes a commit on `main` with a green CI run (empty: the head of `main`) and sends the build CI
+tested for it to `/srv/staging/refresh.sh` on the droplet (`scripts/deploy/staging-refresh.sh`).
+When GitHub no longer keeps that build, the workflow builds the commit again. The droplet never
+builds: new prod runs on it too. The script unpacks the build and restores the newest prod backup into staging, with staging's own
 sign-ins. It uses the GitHub environment `staging` and its own key. For quick checks of page
 changes, use `npm run dev` on the Mac.
 

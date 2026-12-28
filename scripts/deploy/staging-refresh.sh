@@ -3,13 +3,15 @@
 # shellcheck disable=SC2024,SC2129
 # Staging deploy and data refresh (HSA-430). Installed on the droplet as /srv/staging/refresh.sh.
 #
-#   refresh.sh                     code (the head of main), then fresh prod data
+#   GitHub (the staging key's forced command): SSH_ORIGINAL_COMMAND="refresh <commit>" < release.tgz
+#                                  the tested build of that commit, then fresh prod data
 #   refresh.sh data [folder/file]  fresh prod data only; staging keeps its code (a rehearsal)
-#   GitHub (the staging key's forced command): SSH_ORIGINAL_COMMAND="refresh <commit>"
-#                                  code at that commit, then fresh prod data
+#
+# The server never builds. New prod runs on it too, and a build there took all its memory and
+# stopped prod from answering (2026-12-28). The build comes from GitHub, as for a release.
 #
 # Staging's data comes from prod (still-unsung-private docs/source-of-truth-switch.md, D7):
-#   1. build the code into the copy of the app that is not live (app-a or app-b);
+#   1. unpack the tested build into the copy of the app that is not live (app-a or app-b);
 #   2. download the newest prod backup (hourly/ or manual/) from the Dropbox app folder;
 #   3. restore it into a new database, still_unsung_staging_next;
 #   4. check that every table holds as many rows as the backup file;
@@ -47,9 +49,9 @@ log() { echo "$(date -u +%FT%TZ) $*" >> "$LOG"; }
 fail() { echo "error: $* (details: $LOG on the server)"; log "FAILED: $*"; exit 1; }
 trap 'fail "the refresh stopped at line $LINENO"' ERR
 
-# What to do. By hand: the head of main, or "data". From GitHub: "refresh <full commit id>".
+# What to do. By hand: "data". From GitHub: "refresh <full commit id>", with the build on stdin.
 MODE=deploy
-COMMIT=origin/main
+COMMIT=""
 WANT=""
 if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
   read -r ACTION SHA EXTRA <<< "$SSH_ORIGINAL_COMMAND"
@@ -60,13 +62,31 @@ if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
 elif [ "${1:-}" = data ]; then
   MODE=data
   WANT="${2:-}"
-elif [ -n "${1:-}" ]; then
-  echo "usage: refresh.sh [data [folder/file]]"; exit 1
+else
+  echo "usage: refresh.sh data [folder/file]. New code comes from GitHub only: Actions, Deploy."; exit 1
 fi
-log "start: mode $MODE, commit $COMMIT"
+log "start: mode $MODE, commit ${COMMIT:-none}"
+
+TMP="$(mktemp -d "$STATE/refresh.XXXXXX")"
+cleanup() {
+  rm -rf "$TMP"
+  # The swap renames both databases in one transaction, so a database still called _next is
+  # never staging's only copy.
+  sudo -u postgres dropdb --if-exists --force "$NEXT_NAME" >> "$LOG" 2>&1 || true
+}
+trap cleanup EXIT
+
+# The whole build arrives before anything changes: a cut connection or a wrong file stops here.
+if [ "$MODE" = deploy ]; then
+  cat > "$TMP/release.tgz"
+  tar -tzf "$TMP/release.tgz" > "$TMP/files.txt" 2>> "$LOG" || fail "no complete build arrived. Staging is unchanged"
+  for needed in .next/BUILD_ID build/public-server/server.mjs package-lock.json prisma.config.ts; do
+    grep -qx "$needed" "$TMP/files.txt" || fail "the build holds no $needed. Staging is unchanged"
+  done
+fi
 
 # Secrets from the env files only. The Dropbox settings are read only for each rclone call, so
-# npm and the build never see them.
+# npm never sees them.
 set -a
 # shellcheck disable=SC1091
 . "$STAGING/env"
@@ -96,25 +116,22 @@ case "$LIVE" in
 esac
 if [ "$MODE" = data ]; then APP=$LIVE; else APP=$OTHER; fi
 if [ "$MODE" = deploy ]; then
-  echo "Building $(basename "$APP") (live is $(basename "$LIVE"))"
+  echo "Unpacking the build of ${COMMIT:0:8} into $(basename "$APP") (live is $(basename "$LIVE"))"
+  # $APP is app-a or app-b (the case above), and never the live one. It holds nothing of its own.
+  rm -rf "${APP:?}"
+  mkdir "$APP"
+  tar -xzf "$TMP/release.tgz" -C "$APP"
+  rm -f "$TMP/release.tgz"
+  ln -s "$STAGING/env" "$APP/.env"
+  # The health check and the error reports read it, as on prod (release.sh).
+  printf '{"tag":"staging","commit":"%s"}\n' "$COMMIT" > "$APP/.release"
   cd "$APP"
-  { git fetch -q origin && git checkout -q main && git reset -q --hard "$COMMIT"; } >> "$LOG" 2>&1
+  # Packages only, as for a release.
   npm ci --no-audit --no-fund --silent >> "$LOG" 2>&1
-  npx prisma generate >> "$LOG" 2>&1
-  # Pages read the database at request time (no "use cache"), so the build needs no data.
-  NODE_OPTIONS=--max-old-space-size=1536 npm run -s build >> "$LOG" 2>&1
-  echo "built $(git -C "$APP" log --oneline -1 | cut -c1-80)"
+  echo "unpacked, packages installed"
 fi
 
 # 2. The backup: a named one, or the newest in hourly/ and manual/ (by the time in its name).
-TMP="$(mktemp -d "$STATE/refresh.XXXXXX")"
-cleanup() {
-  rm -rf "$TMP"
-  # The swap renames both databases in one transaction, so a database still called _next is
-  # never staging's only copy.
-  sudo -u postgres dropdb --if-exists --force "$NEXT_NAME" >> "$LOG" 2>&1 || true
-}
-trap cleanup EXIT
 if [ -z "$WANT" ]; then
   LISTED=""
   for folder in hourly manual; do
@@ -271,7 +288,7 @@ for _ in $(seq 1 15); do
 done
 [ "${UP:-0}" = 1 ] || fail "staging does not answer after the swap. Roll back: see docs/runbooks/new-droplet.md"
 # The plain public server (HSA-604): nginx sends it the show pages; it hands the rest to Next.js
-# on 127.0.0.1:3001. It runs from the same app copy (`npm run build` builds it), so it starts
+# on 127.0.0.1:3001. It runs from the same app copy (the build holds it), so it starts
 # after the link moves. `startOrRestart` also creates it on the first deploy.
 pm2 startOrRestart "$STAGING/ecosystem.config.cjs" --only staging-public >> "$LOG" 2>&1 9>&-
 for _ in $(seq 1 15); do
@@ -280,4 +297,4 @@ for _ in $(seq 1 15); do
 done
 [ "${PUBLIC_UP:-0}" = 1 ] || fail "the plain public server does not answer (Next.js staging is up). See docs/runbooks/new-droplet.md"
 log "OK: $WANT, $TABLES tables, $ROWS rows, $(basename "$APP")"
-echo "staging is up ($(basename "$APP"), $(git -C "$APP" log --oneline -1 | cut -c1-80)), data from $WANT"
+echo "staging is up ($(basename "$APP")${COMMIT:+, ${COMMIT:0:8}}), data from $WANT"
