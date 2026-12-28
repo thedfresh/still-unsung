@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
+import { externalAddress } from "@/lib/external-address";
 import { RELEASE_KINDS } from "@/lib/data/sources/release";
 import { visibleWhere } from "@/lib/data/visibility";
 import { compareNames } from "@/lib/order/names";
@@ -70,7 +71,7 @@ function releaseOf(source: ReleaseRow): PublicRelease {
   for (const row of source.entity.externalIds) {
     const service = row.linkSystem.name;
     // One link per service: the first stored ID.
-    if (!links.has(service)) links.set(service, { service, url: (row.linkSystem.urlTemplate ?? "").replace("{value}", encodeURIComponent(row.value)) });
+    if (!links.has(service)) links.set(service, { service, url: externalAddress(row.linkSystem.urlTemplate, row.value) });
   }
   return { id: source.id, title: source.title, year: source.dateYear, href: publicHref("Source", source.slug), links: [...links.values()] };
 }

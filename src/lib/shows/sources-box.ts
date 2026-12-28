@@ -367,6 +367,17 @@ function oneSourceForAll(lines: SourcesBoxLine[], units: Unit[]): SourcesBoxLine
   return unit?.wholeShow ? [{ label: null, credits: lines[0].credits }] : null;
 }
 
+/**
+ * Every web address that the box links, once each, in order (HSA-657). The link check reads it, so
+ * the check and the box cannot differ. The box links a public citation's place before the source's
+ * own address, and the GDSets page of a private image; it never links a private source's own address.
+ * A link to a page of this site is not a web address and is left out.
+ */
+export function sourcesBoxAddresses(lines: SourcesBoxLine[]): string[] {
+  const hrefs = lines.flatMap((line) => line.credits.flatMap((credit) => credit.parts.flatMap((part) => (part.href ? [part.href] : []))));
+  return [...new Set(hrefs.filter((href) => /^https?:\/\//i.test(href)))];
+}
+
 /** The words of a credit, without its links: the JSON-LD's source list and the tests read it. */
 export function creditText(credit: SourceCredit): string {
   return credit.parts.map((part) => part.text).join("");

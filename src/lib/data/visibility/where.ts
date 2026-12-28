@@ -44,9 +44,19 @@ export function visibleEntityWhere(viewer: Viewer = "public"): object {
   return {
     OR: [
       { isPublic: true, kind: { notIn: KINDS_WITH_PARENTS.map(entityKindOf) } },
-      ...KINDS_WITH_PARENTS.map((kind) => ({ kind: entityKindOf(kind), [kind]: { is: visibleWhere(kind) } })),
+      ...KINDS_WITH_PARENTS.map((kind) => visibleEntityOfKindWhere(entityKindOf(kind))),
     ],
   };
+}
+
+/**
+ * The same rule for `Entity` rows of one kind (an `EntityKind` value). To test a long list of
+ * records, ask once per kind with this: `visibleEntityWhere` joins the tables of every kind, and a
+ * statement that holds it several times costs the database seconds to prepare, on any data.
+ */
+export function visibleEntityOfKindWhere(entityKind: string): object {
+  const kind = KINDS_WITH_PARENTS.find((one) => entityKindOf(one) === entityKind);
+  return kind ? { kind: entityKind, [kind]: { is: visibleWhere(kind) } } : { kind: entityKind, isPublic: true };
 }
 
 /**
