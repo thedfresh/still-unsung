@@ -40,7 +40,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/` },
     ...lists,
     ...years.map((year) => ({ url: `${origin}${periodPath(yearPeriod(year))}` })),
-    ...present.guides.map((guide) => ({ url: `${origin}${guide.path}`, lastModified: guide.updatedAt })),
+    // The home page's text is a guide page too (`home`); the home page is listed once, above.
+    ...present.guides.filter((guide) => guide.path !== "/").map((guide) => ({ url: `${origin}${guide.path}`, lastModified: guide.updatedAt })),
     { url: `${origin}/contact` },
     // The tapes page always has its list; its guide page, when it has a body, is listed above at the same address.
     ...(present.guides.some((guide) => guide.path === TAPES_WANTED_PATH) ? [] : [{ url: `${origin}${TAPES_WANTED_PATH}` }]),

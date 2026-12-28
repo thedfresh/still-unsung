@@ -33,8 +33,12 @@ export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits"
  */
 export const BUILT_KINDS: readonly AddressKind[] = ["Show", "Work", "Place", "Band", "Person", "GuidePage"];
 
+/** The guide page whose text is the welcome at the top of the home page: its address is the home page. */
+const HOME_GUIDE_SLUG = "home";
+
 /** The address of a record of any type with a path family, built or not; null with no family or no slug. For old paths and redirects only: a link uses `pathFor`. */
 export function addressOf(kind: string, slug: string | null | undefined): string | null {
+  if (kind === "GuidePage" && slug === HOME_GUIDE_SLUG) return "/";
   if (kind === "GuidePage" && slug && ROOT_GUIDE_SLUGS.has(slug)) return `/${slug}`;
   return hasFamily(kind) && slug ? `${FAMILIES[kind]}/${slug}` : null;
 }
