@@ -5,17 +5,22 @@ import { BillSection } from "@/components/ui/record/bill-section";
 import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/record-page";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicPersonPage } from "@/lib/data/public/band-types";
-import { personSummary } from "@/lib/data/wording";
+import Link from "next/link";
+import { TITLE_LINK } from "@/components/ui/styles";
+import { HUNTER_BAND } from "@/lib/data/addresses/slugs";
+import { HUNTER_SOLO_WORDS, isHunterPerson, personSummary } from "@/lib/data/wording";
+import { publicHref } from "@/lib/record-links";
 import { personJsonLd } from "@/lib/json-ld";
 
 // The person page, as one module that both servers draw (HSA-611): the Next.js route
 // (`src/app/(public)/people/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
 // Each server reads the person; everything after that is here.
 
-/** The page's summary: under the header, and the description of its metadata. */
+/** The description of the page's metadata. The page itself does not repeat it: the tiles and the header say the same. */
 function summaryOf(person: PublicPersonPage): string {
   return personSummary({
     name: person.name,
+    slug: person.slug,
     instruments: person.instruments,
     asMember: person.asMember,
     asGuest: person.asGuest,
@@ -23,6 +28,19 @@ function summaryOf(person: PublicPersonPage): string {
     first: person.first?.date ?? null,
     last: person.last?.date ?? null,
   });
+}
+
+/** On Hunter's own page: the link to his solo page, which holds the shows under his own name. */
+function SoloLink({ person }: { person: PublicPersonPage }) {
+  if (!isHunterPerson(person)) return null;
+  const href = publicHref("Band", HUNTER_BAND);
+  return href ? (
+    <p className="text-body">
+      <Link href={href} className={TITLE_LINK}>
+        {HUNTER_SOLO_WORDS.toSolo}
+      </Link>
+    </p>
+  ) : null;
 }
 
 /** The page's metadata: every sort of the shows table carries a canonical link to the plain address. */
@@ -42,11 +60,15 @@ export function PersonArticle({ person }: { person: PublicPersonPage }) {
       kind="Person"
       record={person}
       name={person.name}
-      summary={summaryOf(person)}
       jsonLd={(url) => personJsonLd(person, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the person"
-      header={<PersonInstruments person={person} />}
+      header={
+        <>
+          <PersonInstruments person={person} />
+          <SoloLink person={person} />
+        </>
+      }
       facts={<PersonTiles person={person} />}
     >
       <PersonShows person={person} />

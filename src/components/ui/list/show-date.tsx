@@ -43,11 +43,13 @@ export function showDateText(show: Pick<ShowDateFacts, "date" | "timeText">): st
  * The date cell of a show in a table (user, 2026-12-23): the date and its "?" mark, then the
  * headphones mark of a show with a public recording, as on a show card.
  */
-export function ShowDateCell({ show, hasRecording }: { show: ShowDateFacts; hasRecording: boolean }) {
+export function ShowDateCell({ show, hasRecording, label }: { show: ShowDateFacts; hasRecording: boolean; label?: string | null }) {
   return (
     <span className="inline-flex items-center whitespace-nowrap">
       <ShowDateLink show={show} />
       {hasRecording && <RecordingMark />}
+      {/* What a muted row was, in words, so the row does not depend on its color. */}
+      {label && <span className="ml-2 text-label text-body" data-row-label>{label}</span>}
     </span>
   );
 }

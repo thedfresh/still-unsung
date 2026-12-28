@@ -1,6 +1,6 @@
 import type { PublicPlaceList } from "@/lib/data/public/place-types";
 import { PLACE_LIST_WORDS, showsText } from "@/lib/data/wording";
-import { NAME_KEY, nameRanks, type InstantColumn, type InstantGroup, type InstantRow } from "@/lib/lists/instant";
+import { NAME_KEY, nameRanks, phoneDates, type InstantColumn, type InstantGroup, type InstantPhonePart, type InstantRow } from "@/lib/lists/instant";
 import { compareNames } from "@/lib/order/names";
 import { PLACES_LIST } from "@/lib/places/place-list";
 import { publicHref } from "@/lib/record-links";
@@ -12,12 +12,22 @@ import { showCell } from "@/components/ui/list/show-cell";
 const PlaceTable = island("instant-table", InstantTable);
 
 const COLUMNS: InstantColumn[] = [
-  { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: "min-w-36 sm:min-w-48" },
-  { key: "town", label: PLACE_LIST_WORDS.colTown, firstDir: "asc" },
-  { key: "shows", label: PLACE_LIST_WORDS.colShows, firstDir: "desc", align: "end" },
-  { key: "first", label: PLACE_LIST_WORDS.colFirst, firstDir: "asc", className: "whitespace-nowrap" },
-  { key: "last", label: PLACE_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap" },
+  { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: "sm:min-w-48", phone: "name" },
+  { key: "town", label: PLACE_LIST_WORDS.colTown, firstDir: "asc", phone: "hidden" },
+  { key: "shows", label: PLACE_LIST_WORDS.colShows, firstDir: "desc", align: "end", phone: "count" },
+  { key: "first", label: PLACE_LIST_WORDS.colFirst, firstDir: "asc", className: "whitespace-nowrap", phone: "hidden" },
+  { key: "last", label: PLACE_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap", phone: "hidden" },
 ];
+
+/** What each date of a phone row is, for a screen reader. */
+const PHONE_DATE_LEADS = { first: "First show", last: "Last show", only: "Show" };
+
+/** A place's second line on a phone: its town and region, then its first and last show (one date for one show). */
+function phoneLine(row: PublicPlaceList["rows"][number], towns: { name: string; slug: string | null }[]): InstantPhonePart[] {
+  const dates = phoneDates(showCell(row.first)[0], showCell(row.last)[0], row.first?.id === row.last?.id, PHONE_DATE_LEADS);
+  const where: InstantPhonePart[] = towns.flatMap((town, i): InstantPhonePart[] => [...(i > 0 ? [{ text: ", ", sep: true }] : []), { text: town.name, href: publicHref("Place", town.slug) ?? undefined }]);
+  return where.length > 0 && dates.length > 0 ? [...where, { text: " · ", sep: true }, ...dates] : [...where, ...dates];
+}
 
 /** The place list's rows for the instant table: the venue, its town and region, its count of shows and its first and last show. */
 function placeRows(list: PublicPlaceList): InstantRow[] {
@@ -37,6 +47,7 @@ function placeRows(list: PublicPlaceList): InstantRow[] {
     },
     values: { [NAME_KEY]: ranks.get(row) ?? 0, town: townRanks.get(row) ?? null, shows: row.shows, first: row.firstAt, last: row.lastAt },
     group: String(row.rootId),
+    phone: { unit: row.shows === 1 ? "show" : "shows", line: phoneLine(row, where(row)) },
   }));
 }
 

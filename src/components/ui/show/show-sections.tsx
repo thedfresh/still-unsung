@@ -104,7 +104,7 @@ function Sang({ songs }: { songs: NoteSong[] }) {
 export function Lineup({ lineup, notes, card = false }: { lineup: PublicLineupLine[]; notes?: Map<number, number[]>; card?: boolean }) {
   if (lineup.length === 0) return null;
   return (
-    <ShowPart id="lineup" title={SHOW_SECTION_TITLES.whoPlayed} card={card}>
+    <ShowPart id="lineup" title={SHOW_SECTION_TITLES.onStage} card={card}>
       <ul role="list" className="flex flex-col">
         {lineup.map((line) => (
           <LineupLine key={line.id} line={line} notes={notes?.get(line.id) ?? []} />
@@ -191,10 +191,11 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
       <TypeBadge type={recording.type} href={recording.links[0]?.url} />
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-ink">
         {recording.links.map((link) => (
-          <a key={link.url} href={link.url} rel="noopener noreferrer" className="break-all text-small text-gold-darker underline underline-offset-3">
-            {link.label}
+          // The name and its icon share one line and never wrap. On a phone the name gets smaller and, as a last resort, ends in "…". The icon stays, and a screen reader reads the whole name.
+          <a key={link.url} href={link.url} rel="noopener noreferrer" data-recording-link className="flex w-full min-w-0 items-baseline gap-1 text-label text-gold-darker sm:text-small">
+            <span className="min-w-0 truncate underline underline-offset-3">{link.label}</span>
             <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-            <span aria-hidden="true" data-no-copy=""> ↗</span>
+            <span aria-hidden="true" data-no-copy="" className="shrink-0">↗</span>
           </a>
         ))}
         {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}

@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
-import { bandLabel, bandSummary } from "@/lib/data/wording";
+import Link from "next/link";
+import { TITLE_LINK } from "@/components/ui/styles";
+import { HUNTER_SOLO_WORDS, bandLabel, bandSummary, bandTitle, isHunterSolo } from "@/lib/data/wording";
+import { HUNTER_KEY } from "@/lib/people/hunter";
+import { publicHref } from "@/lib/record-links";
 import { bandJsonLd } from "@/lib/json-ld";
 import { BandMembers, BandSetOnlyShows, BandShows, BandTiles, BandWorks } from "./band-sections";
 import { RecordNotes } from "@/components/ui/record-notes";
@@ -16,6 +20,7 @@ import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/r
 function summaryOf(band: PublicBandPage): string {
   return bandSummary({
     name: band.name,
+    slug: band.slug,
     isHunterBand: band.isHunterBand,
     billAct: band.billAct,
     totalShows: band.totalShows,
@@ -26,7 +31,20 @@ function summaryOf(band: PublicBandPage): string {
 
 /** The page's metadata. */
 export function bandPageMetadata(band: PublicBandPage | null): Promise<Metadata> {
-  return recordMetadata("Band", band && { name: band.name, slug: band.slug, summary: summaryOf(band) });
+  return recordMetadata("Band", band && { name: bandTitle(band), slug: band.slug, summary: summaryOf(band) });
+}
+
+/** On Hunter's solo page: the link to his person page, which holds every show. */
+function HunterLink({ band }: { band: PublicBandPage }) {
+  if (!isHunterSolo(band)) return null;
+  const href = publicHref("Person", HUNTER_KEY);
+  return href ? (
+    <p className="text-body">
+      <Link href={href} className={TITLE_LINK}>
+        {HUNTER_SOLO_WORDS.toPerson}
+      </Link>
+    </p>
+  ) : null;
 }
 
 /**
@@ -39,10 +57,11 @@ export function BandArticle({ band }: { band: PublicBandPage }) {
     <RecordPage
       kind="Band"
       record={band}
-      name={band.name}
+      name={bandTitle(band)}
       label={bandLabel(band)}
+      header={<HunterLink band={band} />}
       summary={summaryOf(band)}
-      jsonLd={(url) => bandJsonLd(band, url)}
+      jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
       theme={bandThemeClass(band)}
       about="the band"
       facts={<BandTiles band={band} />}

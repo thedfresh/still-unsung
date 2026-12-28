@@ -20,6 +20,39 @@ export interface InstantCellPart {
 /** A cell: plain text or a number, or pieces joined by ", " (a town and its region). */
 export type InstantCell = string | number | InstantCellPart[];
 
+/**
+ * A piece of a row's second line under 640 px: a date or a town (`text`, a link with `href`), or a
+ * separator ("–", "·"). `lead` is words only a screen reader hears before the piece, so a date says
+ * what it is ("First documented").
+ */
+export interface InstantPhonePart extends InstantCellPart {
+  lead?: string;
+  /** The piece only separates the others: it is hidden from a screen reader. */
+  sep?: boolean;
+}
+
+/**
+ * A row's phone layout (under 640 px): the count's unit for a screen reader ("setlists"), and the
+ * second line. From 640 px the columns show and this is not drawn.
+ */
+export interface InstantPhone {
+  unit: string;
+  line: InstantPhonePart[];
+}
+
+/**
+ * The second line of a row on a phone, from the first and last show: both dates joined by "–", or
+ * one date when the two are the same show or only one exists. `lead` says what a lone date is.
+ */
+export function phoneDates(first: InstantCellPart | undefined, last: InstantCellPart | undefined, sameShow: boolean, leads: { first: string; last: string; only: string }): InstantPhonePart[] {
+  if (!first || !last) {
+    const one = first ?? last;
+    return one ? [{ ...one, lead: leads.only }] : [];
+  }
+  if (sameShow) return [{ ...first, lead: leads.only }];
+  return [{ ...first, lead: leads.first }, { text: " – ", sep: true }, { ...last, lead: leads.last }];
+}
+
 /** A row: what it shows, what it sorts by, and the names the search box matches. */
 export interface InstantRow {
   key: string;
@@ -36,6 +69,8 @@ export interface InstantRow {
   uncounted?: boolean;
   /** Draw the row in the muted grey, links too: a song only heard, never played (HSA-581). */
   muted?: boolean;
+  /** The row's phone layout, for a list whose columns have a `phone` role. */
+  phone?: InstantPhone;
 }
 
 /** The count beside an instant list's box: the rows that count, and those of them that show. */
@@ -65,6 +100,8 @@ export interface InstantColumn {
   align?: "start" | "end";
   className?: string;
   firstDir?: SortDir;
+  /** Under 640 px (a list with a phone layout): "name" is the first line's left, "count" its right, "hidden" is drawn in the second line instead. */
+  phone?: "name" | "count" | "hidden";
 }
 
 /** A tab above the table: its value in the address ("" for All) and its label. */
