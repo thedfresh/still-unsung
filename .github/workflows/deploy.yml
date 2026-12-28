@@ -1,10 +1,11 @@
 # Staging deploy, by hand only (HSA-430, user 2026-12-13): Actions → Deploy → Run workflow.
 #
 # A merge into `main` no longer refreshes staging; the user picks the builds staging gets, as with
-# prod releases. The run checks the commit, then runs /srv/staging/refresh.sh on the droplet: it
-# builds that commit, restores the newest prod backup, and switches staging to both (about
-# 8½ minutes). refresh.sh reads the commit from the second word of SSH_ORIGINAL_COMMAND
-# ("refresh <commit>").
+# prod releases. The run checks the commit, gets the build that CI tested (or builds it here when
+# GitHub no longer keeps it), and sends it to /srv/staging/refresh.sh on the droplet, which unpacks
+# it, restores the newest prod backup, and switches staging to both. The droplet never builds: new
+# prod runs on it too. refresh.sh reads the commit from the second word of SSH_ORIGINAL_COMMAND
+# ("refresh <commit>") and the build from stdin.
 #
 # The run is named "Refresh staging <commit>". release.yml reads that name as the default release
 # commit, so keep the full commit id in it.
@@ -43,10 +44,10 @@ jobs:
     env:
       SSH_TARGET: ${{ vars.STAGING_SSH_TARGET }}
       COMMIT: ${{ inputs.commit || github.sha }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Check the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check the commit and find its build
+        id: plan
         run: |
           if ! [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then echo "::error::The commit must be a full 40-character id."; exit 1; fi
           status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...main" --jq .status 2>/dev/null || true)
@@ -54,7 +55,36 @@ jobs:
           # CI must have passed for this exact commit, as for a release.
           run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&status=success" --jq '.workflow_runs[0].id // empty')
           if [ -z "$run_id" ]; then echo "::error::No green CI run of a push to main for commit $COMMIT."; exit 1; fi
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/artifacts" --jq "[.artifacts[] | select(.name == \"release-$COMMIT\" and .expired == false)] | length")
+          echo "build_run=$run_id" >> "$GITHUB_OUTPUT"
+          echo "rebuild=$([ "$found" = 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           echo "Deploying $COMMIT to staging (CI run $run_id)"
+
+      - name: Get the tested build
+        if: steps.plan.outputs.rebuild == 'false'
+        run: gh run download "${{ steps.plan.outputs.build_run }}" --repo "$GITHUB_REPOSITORY" --name "release-$COMMIT" --dir .
+
+      # A docs-only change has no build, and GitHub keeps a build for two weeks: build it here.
+      - uses: actions/checkout@v7
+        if: steps.plan.outputs.rebuild == 'true'
+        with:
+          ref: ${{ env.COMMIT }}
+
+      - uses: actions/setup-node@v6
+        if: steps.plan.outputs.rebuild == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Build again (type check, lint, Next build)
+        if: steps.plan.outputs.rebuild == 'true'
+        run: |
+          npm ci --prefer-offline --no-audit --no-fund
+          npm run build
+          scripts/deploy/pack.sh release.tgz
+        env:
+          # Fails on any connection, so a page that reads the database at build time breaks the build.
+          DATABASE_URL: postgresql://nobody:nobody@127.0.0.1:1/none
 
       - name: Set up the staging key
         env:
@@ -67,4 +97,4 @@ jobs:
           printf '%s\n' "$STAGING_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Refresh staging
-        run: ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes "$SSH_TARGET" "refresh $COMMIT"
+        run: ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -o ServerAliveInterval=30 "$SSH_TARGET" "refresh $COMMIT" < release.tgz
