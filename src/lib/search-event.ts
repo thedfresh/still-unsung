@@ -10,7 +10,8 @@ export type SearchHow = "results" | "suggestion" | "typing";
 
 export interface SearchEvent {
   words: string;
-  found: boolean;
+  /** Whether the archive has anything for the words. Left out when the box does not know (a suggested date may have no show). */
+  found?: boolean;
   how: SearchHow;
 }
 
@@ -57,7 +58,7 @@ function send(event: SearchEvent): void {
   try {
     const umami = (window as { umami?: UmamiTracker }).umami;
     if (!umami || typeof umami.track !== "function" || doNotTrack()) return;
-    umami.track(SEARCH_EVENT_NAME, { words: event.words, found: event.found, how: event.how });
+    umami.track(SEARCH_EVENT_NAME, { words: event.words, ...(event.found === undefined ? {} : { found: event.found }), how: event.how });
   } catch {
     // A tracker that fails must never break the page.
   }

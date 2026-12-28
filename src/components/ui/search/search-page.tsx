@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { island } from "@/components/ui/island";
 import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
-import { isEmptyFound, SearchResults } from "@/components/ui/search/search-results";
+import { foundSomething, SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
 import { find, type Found } from "@/lib/data/search";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -34,7 +34,7 @@ export function searchText(raw: string | readonly string[] | null | undefined): 
 function ResultsFor({ searched, found }: { searched: string; found: Found }) {
   return (
     <>
-      <AgainBox key={searched} name="Search again" initial={searched} result={isEmptyFound(found) ? "none" : "found"} />
+      <AgainBox key={searched} name="Search again" initial={searched} result={foundSomething(found) ? "found" : "none"} />
       <SearchResults text={searched} found={found} />
     </>
   );

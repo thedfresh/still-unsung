@@ -69,10 +69,10 @@ export function SearchBox({ name = "Site", large = false, initial = "", result }
 
   // A typed text with no suggestion that stays as it is for a pause counts as one search that found nothing.
   useEffect(() => {
-    if (!touched || !noSuggestion || result || text === initial) return;
+    if (!touched || !noSuggestion || text === initial) return;
     const timer = setTimeout(() => trackSearch({ words: text, found: false, how: "typing" }), SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [touched, noSuggestion, result, text, initial]);
+  }, [touched, noSuggestion, text, initial]);
 
   return (
     <form action="/search" method="get" role="search" aria-label={name} className="w-full" onFocus={() => setTouched(true)}>
@@ -85,7 +85,8 @@ export function SearchBox({ name = "Site", large = false, initial = "", result }
         onSelect={(option) => {
           const row = rows?.find((r) => keyOf(r) === option.key);
           if (!row) return;
-          trackSearch({ words: text, found: true, how: "suggestion" });
+          // A row that leads to the results page (an event) is recorded there. A date may have no show, so its event does not say.
+          if (!row.href.startsWith("/search?")) trackSearch({ words: text, found: row.href === found?.date?.href ? undefined : true, how: "suggestion" });
           goTo(row.href);
         }}
         placeholder={SEARCH_PLACEHOLDER}

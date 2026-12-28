@@ -69,6 +69,26 @@ describe("the search box", () => {
     render(<SearchBox name="Search again" initial="zzzz" result="none" />);
     expect(track).toHaveBeenCalledExactlyOnceWith("search", { words: "zzzz", found: false, how: "results" });
   });
+  it.each([
+    ["a record: found", { kindWord: "Song", label: "Invented Ripple", href: "/songs/invented-ripple" }, null, { words: "inv", found: true, how: "suggestion" }],
+    ["a date: does not say, because it may have no show", null, { words: "July 1978", href: "/shows/1978-07" }, { words: "inv", how: "suggestion" }],
+    ["an event: nothing, because the results page records it", { kindWord: "Event", label: "Invented Fest", href: "/search?q=Invented%20Fest" }, null, null],
+  ])("records a picked suggestion that is %s", async (_name, item, date, sent) => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ date, items: item ? [item] : [] }))));
+    const { getByRole } = render(<SearchBox />);
+    const input = getByRole("combobox");
+    await act(async () => {
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "inv" } });
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+    await act(async () => {
+      fireEvent.click(getByRole("option"));
+    });
+    if (sent) expect(track).toHaveBeenCalledExactlyOnceWith("search", sent);
+    else expect(track).not.toHaveBeenCalled();
+  });
   it("records nothing for a plain box that has not been used", () => {
     render(<SearchBox />);
     expect(track).not.toHaveBeenCalled();
