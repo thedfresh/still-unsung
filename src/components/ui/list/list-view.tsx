@@ -8,4 +8,4 @@ export const LISTED_SHOWS = "Studio sessions and interviews are listed and marke
 export const SHOWS_LEFT_OUT = "Spurious and canceled shows, and shows Hunter did not play, are not listed.";
 
 /** The words after a count of shows: which shows do not count. */
-export const UNCOUNTED_SHOWS = "Studio sessions and interviews are listed and marked, but not counted. Spurious and canceled shows are not listed.";
+export const UNCOUNTED_SHOWS = "Studio sessions and interviews are included. Spurious and canceled shows are not listed.";

@@ -83,12 +83,12 @@ export function showsText(count: number): string {
 }
 
 /**
- * The first sentence of a record's shows list (item 189): the listed shows and, when some do not
- * count, how many do. "3 shows by Comfort." "14 shows at Rolling Thunder; 2 counted."
+ * The first sentence of a record's shows list (items 189, 224): the listed shows, whatever their
+ * type. "3 shows by Comfort."
  */
 export function listedShowsLead(counted: number, listed: number, where: string): string {
   if (listed <= counted) return `${showsText(counted)} ${where}.`;
-  return `${showsText(listed)} ${where}; ${counted === 0 ? "none" : counted} counted.`;
+  return `${showsText(listed)} ${where}.`;
 }
 
 /** The note under a show total when the list also holds shows that do not count: "1 more listed, not counted". */

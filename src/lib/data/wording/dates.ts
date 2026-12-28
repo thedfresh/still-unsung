@@ -83,6 +83,27 @@ export function monthDayWords(month: number | null, day: number | null): string 
   return day === null ? name : `${name} ${day}`;
 }
 
+type RangeParts = Pick<DateParts, "dateYear" | "dateMonth" | "dateDay" | "dateEndYear" | "dateEndMonth" | "dateEndDay">;
+
+const monthName = (month: number): string => MONTHS[month - 1] ?? String(month);
+
+/**
+ * A range in words, each part said once (item 225): "May 17–19, 1963"; over two months "May 17 –
+ * June 2, 1963"; over two years "December 30, 1962 – January 2, 1963". A range of months is
+ * "May–July 1963", of years "1962–1963". Null when the date has no year or no end.
+ */
+export function rangeWords(date: RangeParts): string | null {
+  const { dateYear: sy, dateMonth: sm, dateDay: sd, dateEndYear: ey, dateEndMonth: em, dateEndDay: ed } = date;
+  if (sy === null || ey === null) return null;
+  const start = dateWords(sy, sm, sd) ?? "";
+  const apart = `${start} – ${dateWords(ey, em, ed) ?? ""}`;
+  if (sy !== ey) return sm === null && em === null ? `${sy}–${ey}` : apart;
+  if (sm === null || em === null) return apart;
+  if (sd === null || ed === null) return sm === em ? start : `${monthName(sm)}–${monthName(em)} ${sy}`;
+  if (sm === em) return sd === ed ? start : `${monthName(sm)} ${sd}–${ed}, ${sy}`;
+  return `${monthName(sm)} ${sd} – ${monthName(em)} ${ed}, ${sy}`;
+}
+
 export interface PublicDate {
   /** The date as far as it is known, in words. Never a made-up month or day. */
   text: string;
@@ -102,10 +123,22 @@ export function publicDate(date: DateParts): PublicDate {
   }
   const end = dateWords(date.dateEndYear, date.dateEndMonth, date.dateEndDay);
   // The date as written replaces the built date: "October–December 1974", not "October 1974".
-  const built = writtenDate(date) ?? (end ? `${start} to ${end}` : start);
+  const built = writtenDate(date) ?? (end ? (rangeWords(date) ?? `${start} – ${end}`) : start);
   const text = `${built}${publicCertaintyNote(date.dateCertainty)}`;
   const confirmed = date.dateCertainty === "CONFIRMED";
   return { text, iso: confirmed && !end ? isoOf(date.dateYear, date.dateMonth, date.dateDay) : null };
+}
+
+/**
+ * A show date inside a sentence (item 225), with its preposition and its doubt before it: "on May
+ * 17, 1963", "in Summer 1963", "possibly in July 1961". A date with a known day takes "on", any
+ * other "in". A date with no year has no preposition. The doubt is a word, never a bracket.
+ */
+export function dateInSentence(date: DateParts): string {
+  const text = publicDateMark(date).text;
+  if (date.dateYear === null) return text;
+  const where = `${date.dateDay !== null || date.dateEndDay !== null ? "on" : "in"} ${text}`;
+  return publicCertaintyWords(date.dateCertainty) ? `possibly ${where}` : where;
 }
 
 /** A show date with its doubt apart from it: the words of the date, and the words of the doubt for a "?" mark (HSA-554). */

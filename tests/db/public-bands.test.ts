@@ -169,15 +169,15 @@ describe("the sections of the band list", () => {
     expect(slugs(list.sitIn)).toContain(guest);
   });
 
-  it("lists a band whose only show does not count, with the show's type and year", async () => {
+  it("counts a band's studio session in its total (item 224)", async () => {
     const slug = await bandWithShow("session", true, 1973, false);
     const card = (await listPublicBands(db)).other.find((band) => band.slug === slug);
-    expect(card).toMatchObject({ shows: 0, uncountedTypes: [`Studio Session ${fixture.tag}`], first: 1973, last: 1973 });
+    expect(card).toMatchObject({ shows: 1, uncountedTypes: [], first: 1973, last: 1973 });
   });
 });
 
 describe("studio sessions and interviews on the band and person pages (item 189)", () => {
-  it("lists a studio session of the band and its member, marked by type, and counts it in no total", async () => {
+  it("lists a studio session of the band and its member, marked by type, and counts it in the totals (item 224)", async () => {
     const bandA = (await db.band.findFirstOrThrow({ where: { slug: fixture.slugs.bandA } })).id;
     const slug = `1977-06-01-studio-${fixture.tag}`;
     const id = await addShow({ slug, year: 1977, month: 6, day: 1, bandId: bandA });
@@ -185,18 +185,18 @@ describe("studio sessions and interviews on the band and person pages (item 189)
     await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [type, id]);
 
     const a = await bandPage(fixture.slugs.bandA);
-    expect(a.totalShows).toBe(4);
+    expect(a.totalShows).toBe(5);
     expect(a.listedShows).toBe(5);
-    // The band list gives the counted shows, and keeps the session's type apart.
+    // The band list counts the session too.
     const card = (await listPublicBands(db)).other.find((band) => band.slug === fixture.slugs.bandA);
-    expect(card).toMatchObject({ shows: 4, uncountedTypes: [`Studio Session ${fixture.tag}`], first: 1977, last: 1979 });
+    expect(card).toMatchObject({ shows: 5, uncountedTypes: [], first: 1977, last: 1979 });
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
     expect(a.shows.rows.find((card) => card.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
 
-    // Jane was a member on that date: the row is hers, marked, and her totals do not change.
+    // Jane was a member on that date: the row is hers, marked, and her totals include it.
     const jane = await personPage(fixture.slugs.jane);
-    expect(jane.totalShows).toBe(2);
-    expect(jane.asMember).toBe(2);
+    expect(jane.totalShows).toBe(3);
+    expect(jane.asMember).toBe(3);
     expect(jane.listedShows).toBe(3);
     expect(jane.shows.rows.find((row) => row.show.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
     expect(jane.shows.rows.find((row) => row.show.slug === fixture.showSlugs.first)?.kind).toBeNull();
