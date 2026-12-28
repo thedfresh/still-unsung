@@ -60,3 +60,9 @@ it("the editor's new blocks read back", () => {
     deeper: [{ kind: "deadcast" }, { kind: "album" }, { kind: "read" }],
   });
 });
+
+it("counts the blocks before the first chapter, which readers do not see", () => {
+  const guide = parseGuide("```listen\n[[1961-05-02]] invented.item\nWhy.\n```\n\nThe opening.\n\n## One\nText.");
+  expect(guide).toMatchObject({ opening: "The opening.", misplaced: 1 });
+  expect(parseGuide("The opening.\n\n## One\nText.").misplaced).toBe(0);
+});

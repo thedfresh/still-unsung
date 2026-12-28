@@ -66,6 +66,8 @@ export interface GuideChapter {
 export interface Guide {
   /** The text before the first chapter. */
   opening: string;
+  /** How many blocks stand before the first chapter. Readers do not see them; the preview says so. */
+  misplaced: number;
   chapters: GuideChapter[];
 }
 
@@ -158,9 +160,11 @@ export function parseGuide(source: string): Guide {
   const body = unix(source);
   const headings = [...body.matchAll(HEADING)];
   const taken = new Set<string>();
-  const opening = body.slice(0, headings[0]?.index ?? body.length).replace(BLOCK, "").trim();
+  const before = body.slice(0, headings[0]?.index ?? body.length);
+  const opening = before.replace(BLOCK, "").trim();
+  const misplaced = [...before.matchAll(BLOCK)].length;
   const chapters = headings.map((heading, i) => chapterOf(heading[1], body.slice(heading.index + heading[0].length, headings[i + 1]?.index ?? body.length), taken));
-  return { opening, chapters };
+  return { opening, misplaced, chapters };
 }
 
 /** A new Listen block for the editor, on lines of its own. */

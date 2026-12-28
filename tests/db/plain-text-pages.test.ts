@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { headFacts, mainHtml, pageDocument } from "../support/page-html";
 import { expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, islandScripts } from "../support/plain-record-pages";
+import { ARCHIVE_LINK_SYSTEM } from "@/lib/recordings/archive-links";
 import { resetDatabase } from "../support/reset-database";
 import { addNote, addShow } from "../support/show-builder";
 
@@ -25,6 +26,13 @@ async function addGuidePage(slug: string, body: string, isPublic = true): Promis
 beforeAll(async () => {
   await resetDatabase(db);
   await addGuidePage("getting-started", "Start here. See [the shows](/shows) too.\n\nA second paragraph.");
+  // A guide with blocks (HSA-57): the textbook layout, a recording that is public and further study.
+  const textbookShow = await addShow({ slug: "1981-06-02", year: 1981, month: 6, day: 2 });
+  const recordingId = (await db.entity.create({ data: { kind: "RECORDING" } })).id;
+  await db.recording.create({ data: { id: recordingId, showId: textbookShow } });
+  const archive = await db.linkSystem.upsert({ where: { name: ARCHIVE_LINK_SYSTEM }, update: {}, create: { name: ARCHIVE_LINK_SYSTEM, purpose: "LISTEN", urlTemplate: "https://archive.org/details/{value}" } });
+  await db.externalId.create({ data: { entityId: recordingId, linkSystemId: archive.id, value: "invented.item" } });
+  await addGuidePage("textbook", "Opening.\n\n## First Years (1981-1984)\n\nInvented prose.\n\n```listen\n[[1981-06-02]] invented.item\nInvented reason.\n```\n\n```deeper\nRead: [An essay](https://example.org/essay), a site\n```\n");
   await addGuidePage("credits", "Thanks to Invented Helper.");
   await addGuidePage("private-guide", "Invented private text.", false);
   const canceled = await addShow({ slug: "1980-03-01", year: 1980, month: 3, day: 1, status: "CANCELED" });
@@ -43,7 +51,7 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
-const PATHS = ["/about", "/credits", "/contact", "/guides/getting-started", "/shows-that-werent", "/gone"];
+const PATHS = ["/about", "/credits", "/contact", "/guides/getting-started", "/guides/textbook", "/shows-that-werent", "/gone"];
 
 describe("the plain server draws the text pages as Next.js does", () => {
   it("the same HTML inside <main>, and the same status", async () => {
@@ -87,6 +95,10 @@ describe("the text pages need no JavaScript", () => {
     const guide = (await plainPage("/guides/getting-started")).querySelector("main")!;
     expect(guide.textContent).toContain("A second paragraph.");
     expect([...guide.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain("/shows");
+    const textbook = (await plainPage("/guides/textbook")).querySelector("main")!;
+    expect(textbook.textContent).toContain("Invented reason.");
+    // The player loads only when a reader opens it.
+    expect(textbook.querySelector("details:not([open]) iframe[loading=lazy]")?.getAttribute("src")).toContain("archive.org/embed/invented.item");
     const werent = (await plainPage("/shows-that-werent")).querySelector("main")!;
     expect(werent.textContent).toContain("Called off for rain.");
     expect(werent.textContent).toContain("Spurious");

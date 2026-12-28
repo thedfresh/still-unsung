@@ -172,6 +172,7 @@ export async function TextbookGuide({ title, body, preview = false }: { title: s
         <div>
           <h1>{title}</h1>
           <PublicText source={guide.opening} />
+          {preview && guide.misplaced > 0 ? <Missing words="Readers do not see a recording or further study placed before the first chapter. Move it below a chapter heading." /> : null}
         </div>
         <nav aria-label="Contents">
           <h2>Contents</h2>

@@ -51,7 +51,7 @@ export function TextEditorToolbar({ box, value, disabled, onEdit, onPaste, previ
   };
   return (
     <>
-      <div role="toolbar" aria-label={`Tools for the ${lower}`} className="flex flex-wrap items-center gap-1.5">
+      <div role="toolbar" aria-label={`Tools for the ${lower}`} className={`flex flex-wrap items-center gap-1.5 ${tools ? "sticky top-0 z-20 bg-editing py-2" : ""}`}>
         <button type="button" className={`${TOOL} font-bold`} disabled={disabled} aria-label="Bold" onClick={() => edit((s, e) => wrapSelection(value, s, e, MARKS.bold))}>
           B
         </button>

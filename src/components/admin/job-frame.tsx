@@ -51,7 +51,7 @@ export function JobFrame({ title, intro, error, children, ...job }: JobProps) {
 /** A white card of a job page: a title, then its content. */
 export function JobCard({ title, children, id }: { title: string; children: ReactNode; id: string }) {
   return (
-    <section aria-labelledby={id} className="flex min-w-0 shrink-0 flex-col gap-3 overflow-hidden rounded-admin-card bg-editing px-5 py-4 shadow-soft">
+    <section aria-labelledby={id} className="flex min-w-0 shrink-0 flex-col gap-3 overflow-clip rounded-admin-card bg-editing px-5 py-4 shadow-soft">
       <h2 id={id} className="text-lead font-semibold text-ink">
         {title}
       </h2>
