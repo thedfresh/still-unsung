@@ -9,7 +9,7 @@ export const ERROR_PAGE_WORDS = {
 } as const;
 
 /**
- * The body of every error page: the not-found page, the removed page (410) and
+ * The body of the plain error pages: the removed page (410) and
  * the error page. One heading, plain words and the ways on. It shows no record data and no error
  * details.
  */
