@@ -375,12 +375,7 @@ export const RELEASE_LABEL = "Release";
 
 /** The name of a release's link to a listening service: "Live '85 on Spotify". */
 export function releaseLinkName(title: string, service: string): string {
-  return `${releaseLinkLead(title)}${service}`;
-}
-
-/** The words before the service in that name, for a link that shows only the service: "Live '85 on ". */
-export function releaseLinkLead(title: string): string {
-  return `${title} on `;
+  return `${title} on ${service}`;
 }
 
 /** The note of a fragment in a set with no other piece, where it keeps its place: "A fragment", "A tease". */

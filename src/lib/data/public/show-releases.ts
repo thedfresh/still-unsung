@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { externalAddress } from "@/lib/external-address";
+import { LISTENING_SERVICES, type ListeningService } from "@/lib/listening-services";
 import { RELEASE_KINDS } from "@/lib/data/sources/release";
 import { visibleWhere } from "@/lib/data/visibility";
 import { compareNames } from "@/lib/order/names";
@@ -11,7 +12,7 @@ import type { PublicSet } from "./show-types";
 
 /** A link to a release on a listening service: the service's name and the address. */
 export interface ReleaseLink {
-  service: string;
+  service: ListeningService;
   url: string;
 }
 
@@ -22,7 +23,7 @@ export interface PublicRelease {
   year: number | null;
   /** The release's own page: only Hunter's albums can have one, and null until the album pages are built (`pathFor`). */
   href: string | null;
-  /** One link per listening service that has an outside ID stored on the release, in the services' order. */
+  /** One link per service in `LISTENING_SERVICES` that has an outside ID stored on the release, in that order. */
   links: ReleaseLink[];
 }
 
@@ -34,7 +35,7 @@ export interface ShowReleases {
 
 /**
  * The citations of these segments to a public release, oldest first, each with the release's
- * active outside IDs on a listening service that has a secure address. One query.
+ * active outside IDs on the services in `LISTENING_SERVICES` that have a secure address. One query.
  */
 function loadSegmentReleases(db: PrismaClient, segmentIds: number[]) {
   return db.citation.findMany({
@@ -52,8 +53,8 @@ function loadSegmentReleases(db: PrismaClient, segmentIds: number[]) {
           entity: {
             select: {
               externalIds: {
-                where: { isActive: true, linkSystem: { purpose: "LISTEN", urlTemplate: { startsWith: "https://" } } },
-                orderBy: [{ linkSystem: { position: "asc" } }, { id: "asc" }],
+                where: { isActive: true, linkSystem: { name: { in: [...LISTENING_SERVICES] }, urlTemplate: { startsWith: "https://" } } },
+                orderBy: { id: "asc" },
                 select: { value: true, linkSystem: { select: { name: true, urlTemplate: true } } },
               },
             },
@@ -67,13 +68,12 @@ function loadSegmentReleases(db: PrismaClient, segmentIds: number[]) {
 type ReleaseRow = NonNullable<Awaited<ReturnType<typeof loadSegmentReleases>>[number]["source"]>;
 
 function releaseOf(source: ReleaseRow): PublicRelease {
-  const links = new Map<string, ReleaseLink>();
-  for (const row of source.entity.externalIds) {
-    const service = row.linkSystem.name;
+  const links = LISTENING_SERVICES.flatMap((service): ReleaseLink[] => {
     // One link per service: the first stored ID.
-    if (!links.has(service)) links.set(service, { service, url: externalAddress(row.linkSystem.urlTemplate, row.value) });
-  }
-  return { id: source.id, title: source.title, year: source.dateYear, href: publicHref("Source", source.slug), links: [...links.values()] };
+    const row = source.entity.externalIds.find((one) => one.linkSystem.name === service);
+    return row ? [{ service, url: externalAddress(row.linkSystem.urlTemplate, row.value) }] : [];
+  });
+  return { id: source.id, title: source.title, year: source.dateYear, href: publicHref("Source", source.slug), links };
 }
 
 /**

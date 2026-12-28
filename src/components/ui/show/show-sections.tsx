@@ -5,14 +5,15 @@ import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-t
 import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { PerformerRole } from "@/components/ui/performer-role";
-import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, releaseLinkLead, releaseLinkName, publicCertaintyWords, guestLineParts, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, releaseLinkName, publicCertaintyWords, guestLineParts, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { YOUTUBE_LINK_SYSTEM } from "@/lib/recordings/archive-links";
 import { keyOf, type NoteSong, type PerformanceNotes } from "@/lib/shows/performance-notes";
 import type { RecordingSources } from "@/lib/shows/sources";
+import { ServiceIcon } from "@/components/ui/service-icon";
 import { CARD_HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
 import { SourceMarks } from "./source-marks";
-import { ListenIcon, hasListenIcon } from "./listen-icons";
 
 /**
  * A part of the show page with its heading: a card with a small heading, as the Verbose and Sources
@@ -201,11 +202,19 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
           title={link.label}
           rel="noopener noreferrer"
           data-recording-link
-          className={`flex max-w-full min-w-0 items-baseline gap-1 text-gold-darker ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
+          className={`flex max-w-full min-w-0 gap-1 text-gold-darker ${link.label === YOUTUBE_LINK_SYSTEM ? "min-h-6 items-center self-center" : "items-baseline"} ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
         >
-          <span className="min-w-0 truncate underline underline-offset-3">{link.label}</span>
+          {link.label === YOUTUBE_LINK_SYSTEM ? (
+            // A video on YouTube shows the site's icon in place of its name (item 230).
+            <>
+              <ServiceIcon service={YOUTUBE_LINK_SYSTEM} />
+              <span className="sr-only">{link.label}</span>
+            </>
+          ) : (
+            <span className="min-w-0 truncate underline underline-offset-3">{link.label}</span>
+          )}
           <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-          <span aria-hidden="true" data-no-copy="" className="shrink-0">↗</span>
+          {link.label !== YOUTUBE_LINK_SYSTEM && <span aria-hidden="true" data-no-copy="" className="shrink-0">↗</span>}
         </a>
       ))}
       {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}
@@ -235,8 +244,8 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
 /**
  * One release that holds songs of the show (items 211 and 213): the "Release" label, the release's
  * name (a link when it has a page) and year, then one link per listening service that has the
- * release. A service shows as its mark, or as its name when it has no mark; the link's accessible
- * name is "Live '85 on Spotify". No song titles: each released song has a note in the setlist.
+ * release. A service shows as its official icon; the link's accessible name is "Live '85 on
+ * Spotify". No song titles: each released song has a note in the setlist.
  */
 function ReleaseLine({ release }: { release: PublicRelease }) {
   return (
@@ -253,26 +262,22 @@ function ReleaseLine({ release }: { release: PublicRelease }) {
           )}
           {release.year !== null && <span className="text-body"> ({release.year})</span>}
         </span>
-        {/* The services with a mark first, so the marks sit in one row. */}
-        {[...release.links.filter((link) => hasListenIcon(link.service)), ...release.links.filter((link) => !hasListenIcon(link.service))].map((link) => {
-          const marked = hasListenIcon(link.service);
-          // The link's name is "Live '85 on Spotify": said in full to a screen reader, and the tooltip of a mark.
-          return (
-            <a
-              key={link.service}
-              href={link.url}
-              rel="noopener noreferrer"
-              title={releaseLinkName(release.title, link.service)}
-              data-listen={link.service}
-              className="inline-flex min-h-6 min-w-6 items-center justify-center text-body underline-offset-3 hover:text-gold-darker"
-            >
-              <ListenIcon service={link.service} />
-              <span className="sr-only">{releaseLinkLead(release.title)}</span>
-              <span className={marked ? "sr-only" : "underline"}>{link.service}</span>
-              <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-            </a>
-          );
-        })}
+        {release.links.map((link) => (
+          // The link's name is "Live '85 on Spotify": said in full to a screen reader, and the icon's tooltip.
+          <a
+            key={link.service}
+            href={link.url}
+            rel="noopener noreferrer"
+            title={releaseLinkName(release.title, link.service)}
+            data-listen={link.service}
+            className="inline-flex min-h-6 min-w-6 items-center justify-center"
+          >
+            <ServiceIcon service={link.service} />
+            <span className="sr-only">
+              {releaseLinkName(release.title, link.service)} {OUTSIDE_LINK_NOTE}
+            </span>
+          </a>
+        ))}
       </span>
     </li>
   );

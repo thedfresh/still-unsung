@@ -46,7 +46,7 @@ async function seedShow() {
 }
 
 describe("the releases of a show (HSA-643)", () => {
-  it("names each release once, oldest first, with one link per listening service that has a stored ID", async () => {
+  it("names each release once, oldest first, with one link per shown listening service that has a stored ID", async () => {
     const { alphaRow, betaRow, show } = await seedShow();
     const box = await source("Invented Box", "compilation", { year: 2018 });
     const best = await source("Invented Best Of", "compilation", { year: 2006 });
@@ -55,8 +55,9 @@ describe("the releases of a show (HSA-643)", () => {
     await cite(betaRow, best);
     await outsideId(box, "Tidal", "111");
     await outsideId(box, "Spotify", "abc123");
-    // Not links: an ID that is no longer active, an ID that only identifies the release, and a watch link.
-    await outsideId(box, "Apple Music", "999", false);
+    await outsideId(box, "Apple Music", "222");
+    // Not links: a service we do not show (Tidal), an ID that is no longer active, an ID that only identifies the release, and a watch link.
+    await outsideId(best, "Apple Music", "999", false);
     await outsideId(box, "Wikipedia", "Invented_Box");
     await outsideId(box, "YouTube", "xyz");
 
@@ -68,10 +69,10 @@ describe("the releases of a show (HSA-643)", () => {
         title: "Invented Box",
         year: 2018,
         href: null,
-        // In the services' own order, not the order the IDs were stored in.
+        // Apple Music first (item 230), not the order the IDs were stored in.
         links: [
+          { service: "Apple Music", url: "https://music.apple.com/album/222" },
           { service: "Spotify", url: "https://open.spotify.com/album/abc123" },
-          { service: "Tidal", url: "https://tidal.com/album/111" },
         ],
       },
     ]);

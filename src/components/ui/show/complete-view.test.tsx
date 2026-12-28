@@ -157,7 +157,7 @@ describe("CompleteView sections", () => {
     year: 2018,
     href: null,
     links: [
-      { service: "Amazon Music", url: "https://music.amazon.com/albums/B0" },
+      { service: "Apple Music", url: "https://music.apple.com/album/9" },
       { service: "Spotify", url: "https://open.spotify.com/album/abc" },
     ],
   };
@@ -172,18 +172,26 @@ describe("CompleteView sections", () => {
     expect(line?.querySelector("a:not([data-listen])")).toBeNull();
   });
 
-  it("links each listening service: a mark with the full name for a screen reader, or the service's name when it has no mark", () => {
+  it("links each listening service by its official icon, with the full name for a screen reader", () => {
     const page = draw({}, { releases: [box] });
-    const spotify = page.querySelector('[data-listen="Spotify"]');
-    expect(spotify?.getAttribute("href")).toBe("https://open.spotify.com/album/abc");
-    expect(spotify?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    expect(spotify?.textContent).toBe("Invented Box on Spotify (opens another site)");
-    const amazon = page.querySelector('[data-listen="Amazon Music"]');
-    expect(amazon?.querySelector("svg")).toBeNull();
-    expect(amazon?.querySelector(".underline")?.textContent).toBe("Amazon Music");
-    expect(amazon?.textContent).toBe("Invented Box on Amazon Music (opens another site)");
-    // The services with a mark come first.
-    expect([...page.querySelectorAll("[data-listen]")].map((link) => link.getAttribute("data-listen"))).toEqual(["Spotify", "Amazon Music"]);
+    const links = [...page.querySelectorAll("[data-listen]")];
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["https://music.apple.com/album/9", "https://open.spotify.com/album/abc"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Invented Box on Apple Music (opens another site)", "Invented Box on Spotify (opens another site)"]);
+    expect(links.map((link) => link.querySelector("img")?.getAttribute("src"))).toEqual(["/images/services/apple-music.png", "/images/services/spotify.svg"]);
+    expect(links.every((link) => link.querySelector("img")?.getAttribute("alt") === "")).toBe(true);
+  });
+
+  it("shows a YouTube link of a recording as the site's icon, and any other link by its name", () => {
+    const links = [
+      { label: "YouTube", url: "https://www.youtube.com/watch?v=abc" },
+      { label: "Vimeo", url: "https://vimeo.com/1" },
+    ];
+    const page = draw({ recordings: [{ id: 9, type: "Video", taper: null, lengthMinutes: null, inCirculation: true, links }] });
+    const [youtube, vimeo] = page.querySelectorAll("[data-recording-link]");
+    expect(youtube.querySelector("img")?.getAttribute("src")).toBe("/images/services/youtube.svg");
+    expect(youtube.textContent).toBe("YouTube (opens another site)");
+    expect(vimeo.querySelector("img")).toBeNull();
+    expect(vimeo.textContent).toContain("Vimeo");
   });
 
   it("puts a release after the show's recordings, and links an album to its page", () => {
