@@ -23,7 +23,7 @@ interface Props {
    * page text's (HSA-536). Preview then takes the box's place at every width.
    */
   toolbar?: boolean;
-  /** More buttons in the toolbar (`TextEditorToolbar`). */
+  /** More buttons in the toolbar (`TextEditorToolbar`). Such a text is a long page: the box scrolls, so its toolbar stays in reach. */
   tools?: (insert: (text: string) => void) => ReactNode;
   /** What the toolbar's Preview opens in place of the Markdown preview (`TextEditorToolbar`). */
   previewPage?: () => void;
@@ -163,7 +163,7 @@ export function TextEditor({ label, value, onChange, rows = 6, hint, disabled = 
               onKeyUp={(event) => setCaret(event.currentTarget.selectionStart)}
               onClick={(event) => setCaret(event.currentTarget.selectionStart)}
               onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
-              className={`${INPUT_CLASS} resize-none overflow-hidden`}
+              className={`${INPUT_CLASS} resize-none ${tools ? "max-h-[65dvh] overflow-y-auto" : "overflow-hidden"}`}
             />
             {hint ? <span className="text-small font-normal text-muted">{hint}</span> : null}
           </label>
