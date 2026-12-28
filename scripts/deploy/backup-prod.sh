@@ -8,7 +8,8 @@
 #   manual   the default: the release gate (ci-gate.sh) and a backup by hand before a bulk
 #            change. Kept 90 days.
 #
-# After each checked upload it writes the time to <root>/state/last-backup (HSA-509).
+# After each checked upload it writes the time to <root>/state/last-backup (HSA-509). After a
+# checked hourly upload it also tells Sentry, which emails the user when that message is late.
 # Reads the database from <root>/env and the Dropbox settings (RCLONE_CONFIG_DROPBOX_*) from
 # <root>/backup.env. Holds no secrets. A release run shows this output in public, so it prints
 # only file names, sizes and results; error details go to <root>/state/backup.log.
@@ -30,6 +31,16 @@ log() { echo "$(date -u +%FT%TZ) $KIND $*" | tee -a "$LOG"; }
 trap 'log "FAILED at line $LINENO (details above in $LOG)"' ERR
 # rclone's own messages go to the private log only.
 rc() { rclone -q "$@" 2>>"$LOG"; }
+
+# Tell Sentry that the hourly backup is good (HSA-509): the monitor "prod-backup" expects this
+# message every hour. The address comes from SENTRY_DSN in <root>/env; with no key, nothing is
+# sent. A fault here never fails the backup, and the message holds no data of the archive.
+check_in() {
+  [[ "${SENTRY_DSN:-}" =~ ^https://([0-9a-f]+)@([^/]+)/([0-9]+)$ ]] || return 0
+  curl -fsS -m 10 --retry 2 -o /dev/null 2>>"$LOG" \
+    "https://${BASH_REMATCH[2]}/api/${BASH_REMATCH[3]}/cron/prod-backup/${BASH_REMATCH[1]}/?status=ok&environment=${SENTRY_ENVIRONMENT:-production}" \
+    || log "WARNING: the message to Sentry did not go out; the backup is good"
+}
 
 exec 9>/run/lock/still-unsung-backup.lock
 flock -w 600 9 || { log "FAILED: another backup is still running"; exit 1; }
@@ -67,6 +78,7 @@ log "OK $KIND/$NAME, $SIZE bytes, $TABLES tables"
 STAMP="$ROOT/state/last-backup"
 date -u +%FT%TZ > "$STAMP.tmp"
 mv -f "$STAMP.tmp" "$STAMP"
+[ "$KIND" != hourly ] || check_in
 
 # 3. Keep the first hourly copy of each UTC day as the daily copy.
 if [ "$KIND" = hourly ]; then
