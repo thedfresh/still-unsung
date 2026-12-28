@@ -37,6 +37,27 @@ const OLD_INDEXES: ReadonlyMap<string, string> = new Map([
   ["/people", "/bands"],
 ]);
 
+/**
+ * Old-site records that the import folded into another record, or that a later edit removed: each
+ * address answers one 301 to the record that holds the same thing today (HSA-482). A record is
+ * named by the old id it came from (`legacyId`), so a rename never breaks the forward; one made
+ * after the import has no old id, and is named by an address it has had. Read before `Address`,
+ * where some of these paths say "gone".
+ */
+const OLD_RECORDS: ReadonlyMap<string, { kind: "Show" | "Place"; legacyId: string } | { path: string }> = new Map([
+  // The late show is one show with the early one now.
+  ["/event/1979-09-24-late", { kind: "Show", legacyId: "events:148" }],
+  // The medley is four songs of the one show that had it.
+  ["/song/murder-ballads-medley", { kind: "Show", legacyId: "events:484" }],
+  // "The Door" is a later name of the Cellar Door.
+  ["/venue/the-door-washington-dc", { kind: "Place", legacyId: "venues:40" }],
+  ["/venue/main-point-ardmore-pa", { kind: "Place", legacyId: "venues:7" }],
+  ["/venue/ot-price-s-cleveland-oh", { path: "/places/o-t-price-s-music-hall" }],
+]);
+
+/** The old site's guide for new visitors. Until a public guide page has this address, it answers 302 to the about page. */
+const GETTING_STARTED = "/guides/getting-started";
+
 /** The family of each `Entity.kind` that has a path. */
 const KIND_OF_ENTITY: Record<string, AddressKind> = {
   SHOW: "Show",
@@ -134,6 +155,17 @@ async function resolveOldId(db: PrismaClient, oldId: string): Promise<Resolved> 
   return target ? { type: "redirect", status: 301, to: target } : NOT_FOUND;
 }
 
+/** The answer for a path in `OLD_RECORDS`: one 301 to the record's address today, or not found when that record is not public. */
+async function resolveFolded(db: PrismaClient, to: { kind: "Show" | "Place"; legacyId: string } | { path: string }): Promise<Resolved> {
+  if ("path" in to) {
+    const now = await resolve(to.path, db);
+    return now.type === "record" ? { type: "redirect", status: 301, to: now.path } : now;
+  }
+  const record = await findRecord(db, to.kind, { legacyId: to.legacyId });
+  const target = record && addressOf(to.kind, record.slug);
+  return target ? { type: "redirect", status: 301, to: target } : NOT_FOUND;
+}
+
 /**
  * Resolve a public path: the record, a 301 to its address today, a 410 for a
  * deleted record, a date range (`/shows/1978-07`) or not found. The proxy calls it before any
@@ -143,6 +175,8 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
   if (PLACEHOLDERS.has(path)) return { type: "redirect", status: 302, to: "/" };
   const oldPage = OLD_PAGES.get(path);
   if (oldPage) return oldPage;
+  const folded = OLD_RECORDS.get(path);
+  if (folded) return resolveFolded(db, folded);
   const index = OLD_INDEXES.get(path);
   if (index) return { type: "redirect", status: 301, to: index };
   const parts = partsOf(path);
@@ -157,6 +191,7 @@ export async function resolve(path: string, db: PrismaClient = getPrisma()): Pro
   }
   const old = await resolveOld(db, path);
   if (old.type === "not-found" && (kind === "Band" || kind === "Person")) return resolveNoPage(db, kind, { slug: parts.slug });
+  if (old.type === "not-found" && path === GETTING_STARTED) return { type: "redirect", status: 302, to: "/about" };
   if (old.type !== "not-found" || kind !== "Show") return old;
   // `/shows/<path>` is a show when a slug says so, otherwise a period: a day, a month, a year or a
   // range (HSA-631). One address per period: another way to write it ("1977--1979", "1978--1978")
