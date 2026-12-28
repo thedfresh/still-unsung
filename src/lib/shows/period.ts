@@ -197,3 +197,18 @@ export const KNOWN_TOP_LEVEL_PATHS = [
   "robots.txt",
   "favicon.ico",
 ] as const;
+
+/**
+ * The year inside a show's date in words, as the link back to its year (HSA-658): "May 17, 1963"
+ * gives "1963" and `/shows/1963`. A date over two years ("1962–1963") gives both, and the address
+ * of the two years, because no single year's page lists the show. Null when the date has no year.
+ */
+export function yearInDate(text: string, year: number | null): { before: string; text: string; after: string; href: string } | null {
+  if (year === null) return null;
+  const found = [...text.matchAll(/(?<!\d)\d{4}(?!\d)/g)].filter((match) => Number(match[0]) >= year);
+  const first = found[0];
+  const last = found.at(-1);
+  if (!first || !last || Number(first[0]) !== year) return null;
+  const end = last.index + last[0].length;
+  return { before: text.slice(0, first.index), text: text.slice(first.index, end), after: text.slice(end), href: periodPath(yearsPeriod(year, Number(last[0]))) };
+}

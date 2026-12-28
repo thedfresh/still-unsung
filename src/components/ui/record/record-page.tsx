@@ -64,7 +64,8 @@ export async function RecordPage({
   label?: ReactNode;
   /** More lines in the header, under the name. */
   header?: ReactNode;
-  summary: string;
+  /** A line under the header. A page whose header and tiles say it all has none: its description is in its metadata. */
+  summary?: string;
   /** The JSON-LD of the record, from the page's address. */
   jsonLd: (url: string) => Record<string, unknown>;
   /** The band theme class of the page. */
@@ -108,7 +109,7 @@ export async function RecordPage({
         {facts ? <div className="mt-5">{facts}</div> : null}
         <div className="mt-6 flex flex-col gap-6">
           {record.pageText ? <PublicText source={record.pageText} /> : null}
-          <p className="text-body">{summary}</p>
+          {summary ? <p className="text-body">{summary}</p> : null}
           {children}
         </div>
         <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">

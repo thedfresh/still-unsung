@@ -5,6 +5,8 @@ import { dateInSentence, publicDate, type DateParts } from "./dates";
 import { capitalize } from "./review";
 import { performerRole } from "./show-page";
 import { joinWords } from "./shows";
+import { HUNTER_BAND } from "@/lib/data/addresses/slugs";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 
 /** The words of the band list. */
 export const BAND_LIST_WORDS = {
@@ -44,15 +46,45 @@ export function bandLabel(band: BandRelation): string | undefined {
   return band.billAct ? "Act on the same bill" : "Band he sat in with";
 }
 
+/**
+ * The words of Hunter's two pages (data-model item 226): his band page holds the shows he played
+ * under his own name; his person page holds all of his shows, and the two link to each other. The
+ * band page is never "a band" or "one of his own bands" in any text.
+ */
+export const HUNTER_SOLO_WORDS = {
+  title: "Robert Hunter, solo",
+  lead: "Shows Robert Hunter played under his own name, alone or with guests.",
+  toPerson: "All his shows, with every band",
+  toSolo: "His solo shows",
+  personLead: "Every show Robert Hunter played in the archive, with every band and on his own.",
+} as const;
+
+/** True for the band page of Hunter's solo shows. */
+export function isHunterSolo(band: { slug?: string | null }): boolean {
+  return band.slug === HUNTER_BAND;
+}
+
+/** True for Hunter's own person page. */
+export function isHunterPerson(person: { slug?: string | null }): boolean {
+  return person.slug === HUNTER_KEY;
+}
+
+/** A band page's title: its name, except Hunter's solo page, which says what it is. */
+export function bandTitle(band: { name: string; slug?: string | null }): string {
+  return isHunterSolo(band) ? HUNTER_SOLO_WORDS.title : band.name;
+}
+
 /** The summary paragraph at the top of a band page, built from the data (SEO rules, section 7). */
-export function bandSummary(facts: Span & BandRelation & { name: string }): string {
+export function bandSummary(facts: Span & BandRelation & { name: string; slug?: string | null }): string {
+  if (isHunterSolo(facts)) return `${HUNTER_SOLO_WORDS.lead} ${span(facts, "under his own name")}`;
   if (facts.billAct) return `${facts.name} shared a bill with Robert Hunter. The archive records no show where he played with them.`;
   const what = facts.isHunterBand ? `${facts.name} is one of Robert Hunter's own bands.` : `${facts.name} is a band that Robert Hunter sat in with.`;
   return `${what} ${span(facts, "by the band")}`;
 }
 
 /** The summary paragraph at the top of a person page. It says what the archive records, never more. */
-export function personSummary(facts: Span & { name: string; instruments: string[]; asMember: number; asGuest: number }): string {
+export function personSummary(facts: Span & { name: string; slug?: string | null; instruments: string[]; asMember: number; asGuest: number }): string {
+  if (isHunterPerson(facts)) return `${HUNTER_SOLO_WORDS.personLead} ${span(facts, "with every band")}`;
   const plays = facts.instruments.length > 0 ? ` plays ${instrumentsText(facts.instruments)}` : " appears in the archive";
   return `${facts.name}${plays}. ${span(facts, "with them")}${rolesSentence(facts)}`;
 }

@@ -15,7 +15,7 @@ export function ShowNotes({ notes }: { notes: PublicNote[] }) {
   return (
     <section aria-labelledby="show-notes" className="flex flex-col gap-3">
       <SectionHeading id="show-notes" look="band">
-        {SHOW_SECTION_TITLES.notes}
+        {SHOW_SECTION_TITLES.about}
       </SectionHeading>
       <NoteTexts notes={notes} />
     </section>

@@ -11,6 +11,13 @@ export interface DataColumn {
   /** Extra classes for the column's cells, such as a width or `whitespace-nowrap`. */
   className?: string;
   /**
+   * The phone layout of a "scroll" table (under 640 px). A table where a column has this puts each
+   * row on two lines with no labels: "name" at the left of the first line, "count" at its right.
+   * A "hidden" column is left out; the row's `phoneLine` is the second line. The headings stay, as
+   * the sort controls, in one wrapped line.
+   */
+  phone?: "name" | "count" | "hidden";
+  /**
    * The heading sorts by the column: a link to the sorted view (`href`), or a button that sorts in
    * the page (`onSort`, an instant list). `sorted` is the column's state now.
    */
@@ -23,6 +30,8 @@ export interface DataRow {
   cells: Record<string, ReactNode>;
   /** The row's element id, such as an anchor a link points at. */
   id?: string;
+  /** The second line of a phone layout (`DataColumn.phone`): shown under 640 px only. */
+  phoneLine?: ReactNode;
   /** A full-width line under the row's cells, such as a reading view; it belongs to the row. */
   detail?: ReactNode;
   /** Draw the row in the muted grey, such as a song Hunter sat out (item 153). */
@@ -40,21 +49,30 @@ export interface DataRow {
 const SCROLL_CELLS =
   "[&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-body [&_tr[data-muted]_td]:text-muted [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0";
 
-/** A row of a "scroll" table: native table markup with no extra attributes, so a long list stays small. */
-function LeanRow({ row, columns }: { row: DataRow; columns: readonly DataColumn[] }) {
+/** A row of a "scroll" table: native table markup, so a long list stays small. Only a phone layout adds roles: its grid would drop the table semantics (Safari). */
+function LeanRow({ row, columns, phone }: { row: DataRow; columns: readonly DataColumn[]; phone: boolean }) {
   return (
-    <tr id={row.id} hidden={row.hidden} data-muted={row.muted || undefined}>
+    <tr id={row.id} role={phone ? "row" : undefined} hidden={row.hidden} data-muted={row.muted || undefined} className={phone ? PHONE_ROW : undefined}>
       {columns.map((column) => {
-        const className = [column.align === "end" ? "text-right" : "", column.className ?? ""].join(" ").trim();
+        const className = [column.align === "end" ? "text-right" : "", phone ? PHONE_CELLS[column.phone ?? "hidden"] : "", column.className ?? ""].filter(Boolean).join(" ");
         return (
-          <td key={column.key} className={className || undefined}>
+          <td key={column.key} role={phone ? "cell" : undefined} className={className || undefined}>
             {row.cells[column.key]}
           </td>
         );
       })}
+      {phone && row.phoneLine ? <td role="cell" className="col-span-2 text-label sm:hidden max-sm:py-0!">{row.phoneLine}</td> : null}
     </tr>
   );
 }
+
+/** A phone row: two columns (the name, the count), the second line across both. The cells' own padding goes. */
+const PHONE_ROW = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:px-3 max-sm:py-2 [&_td]:max-sm:p-0!";
+const PHONE_CELLS = {
+  name: "max-sm:col-start-1 max-sm:min-w-0 max-sm:break-words",
+  count: "max-sm:col-start-2 max-sm:text-right max-sm:tabular-nums",
+  hidden: "max-sm:hidden",
+} as const;
 
 /**
  * A row of a "stack" table (HSA-620): the table styles its rows and cells (`.stack-table` in
@@ -117,19 +135,22 @@ export function DataTable({
   layout?: "stack" | "scroll";
 }) {
   const stack = layout === "stack";
+  // A "scroll" table with a phone layout: two lines a row under 640 px, the headings as one wrapped line of sort controls.
+  const phone = !stack && columns.some((column) => column.phone);
   const sm = (classes: string) => (stack ? classes : "");
+  const phoneOnly = (classes: string) => (phone ? classes : "");
   const table = (
-    <table role="table" className={`w-full border-collapse text-small ${stack ? "stack-table max-sm:block" : SCROLL_CELLS}`}>
+    <table role="table" className={`w-full border-collapse text-small ${stack ? "stack-table max-sm:block" : SCROLL_CELLS} ${phoneOnly("max-sm:block")}`}>
       <caption className="sr-only">{caption}</caption>
-      <thead role="rowgroup" className={`bg-surface ${sm("max-sm:sr-only")}`}>
-        <tr role="row">
+      <thead role="rowgroup" className={`bg-surface ${sm("max-sm:sr-only")} ${phoneOnly("max-sm:block")}`}>
+        <tr role="row" className={phoneOnly("max-sm:flex max-sm:flex-wrap max-sm:border-b max-sm:border-line")}>
           {columns.map((column) => (
             <th
               key={column.key}
               role="columnheader"
               scope="col"
               aria-sort={column.sort ? (column.sort.sorted ?? "none") : undefined}
-              className={`border-b border-line px-3 py-2 text-label font-semibold uppercase tracking-wider text-muted ${column.align === "end" ? "text-right" : "text-left"}`}
+              className={`border-b border-line px-3 py-2 ${phoneOnly("max-sm:border-b-0")} text-label font-semibold uppercase tracking-wider text-muted ${column.align === "end" ? "text-right" : "text-left"}`}
             >
               {column.sort?.onSort ? (
                 <button type="button" onClick={column.sort.onSort} className="inline-flex min-h-6 items-center gap-1 uppercase tracking-wider underline-offset-3 hover:underline">
@@ -148,8 +169,8 @@ export function DataTable({
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup" className={sm("max-sm:block")}>
-        {!stack && rows.map((row) => <LeanRow key={row.key} row={row} columns={columns} />)}
+      <tbody role="rowgroup" className={`${sm("max-sm:block")} ${phoneOnly("max-sm:block")}`.trim()}>
+        {!stack && rows.map((row) => <LeanRow key={row.key} row={row} columns={columns} phone={phone} />)}
         {stack && rows.map((row) => <StackRow key={row.key} row={row} columns={columns} />)}
       </tbody>
     </table>

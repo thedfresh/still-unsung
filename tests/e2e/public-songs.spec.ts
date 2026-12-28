@@ -12,8 +12,8 @@ test.describe("public song pages", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await checkPage(page, `/songs/${fixture.slugs.main}`);
     // Every instance is in the list: the fragment and the soundcheck show with their kind word.
-    await expect(page.getByRole("cell", { name: "fragment", exact: true })).toBeVisible();
-    await expect(page.getByRole("cell", { name: "soundcheck", exact: true })).toBeVisible();
+    await expect(page.locator("[data-row-label]", { hasText: /^fragment$/ })).toBeVisible();
+    await expect(page.locator("[data-row-label]", { hasText: /^soundcheck$/ })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
   });
 
@@ -27,11 +27,11 @@ test.describe("public song pages", () => {
     const fragment = table.locator("tbody tr").filter({ hasText: "fragment" });
     await expect(fragment.locator("td").nth(6)).toHaveText("—");
     await expect(fragment).toHaveAttribute("data-muted", "true");
-    expect((await columnText(table, 7))[1]).toContain("fragment");
+    await expect(table.locator("tbody tr").nth(1).locator("[data-row-label]")).toHaveText("fragment");
     await sortTableBy(page, table, "Date", "desktop");
     await expect(page).toHaveURL(/dir=desc/);
     await expect(table.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
-    expect((await columnText(table, 7))[0]).toContain("soundcheck");
+    await expect(table.locator("tbody tr").first().locator("[data-row-label]")).toHaveText("soundcheck");
     await sortTableBy(page, table, "Gap", "desktop");
     await expect(page).toHaveURL(/sort=gap&dir=desc/);
     // The only counted play with a gap comes first; the rows with a dash follow, and the fragment stays muted.
@@ -82,7 +82,7 @@ test.describe("public song pages", () => {
     // The form a reader sends: a sort select with every column, an order select, back to the section.
     const form = page.locator("#performances-section form");
     await expect(form).toHaveAttribute("action", `${path}#performances-section`);
-    await expect(form.locator('select[name="sort"] option')).toHaveText(["Date", "Band", "Venue", "Set", "Previous song", "Next song", "Gap", "Notes"]);
+    await expect(form.locator('select[name="sort"] option')).toHaveText(["Date", "Venue", "Band", "Set", "Previous song", "Next song", "Gap"]);
     await expect(form.locator('select[name="dir"] option')).toHaveCount(2);
     // What the form sends comes back as the page's sort: the form shows it chosen. (A shared link's order is checked above.)
     await page.goto(`${path}?sort=after&dir=desc`);
@@ -119,7 +119,8 @@ test.describe("public song pages", () => {
     expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
     expect(await table.locator("tbody tr").first().evaluate((row) => getComputedStyle(row).display)).toBe("table-row");
     await expect(table.getByRole("cell", { name: "Only documented performance" })).toHaveCount(0);
-    await expect(table.getByRole("cell", { name: "Last documented performance" })).toBeVisible();
+    // The table has no Notes column (HSA-658): the last play is named by its tile.
+    await expect(page.getByText("Last documented performance").first()).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);

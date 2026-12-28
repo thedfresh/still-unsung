@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import type { PublicPerformance } from "@/lib/data/public/work-types";
-import { PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, gapCellText, performanceNotes } from "@/lib/data/wording";
+import { PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, gapCellText, mutedRowLabel } from "@/lib/data/wording";
 import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
 import { ShowBandCell, ShowDateCell } from "@/components/ui/list/show-date";
 import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
@@ -34,28 +34,26 @@ const COLUMNS: SortColumn[] = [
   { key: "before", label: PERFORMANCE_COLUMNS.before, firstDir: "asc" },
   { key: "after", label: PERFORMANCE_COLUMNS.after, firstDir: "asc" },
   { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", firstDir: "desc" },
-  { key: "notes", label: PERFORMANCE_COLUMNS.notes, firstDir: "asc" },
 ];
 
 /** The table's own order: the show order, oldest first. */
 const DEFAULTS = { sort: "date", dir: "asc" } as const;
 
-/** The notes of a row. The type of a show that does not count is after the band, so the notes do not say it again. */
-function notesOf(row: PublicPerformance): string {
-  return performanceNotes(row.showKind ? { ...row, kind: "played" } : row).join("; ");
+/** What a muted row was, in a small label by its date. The type of a show that does not count is after the band, so the label does not say it again. */
+function labelOf(row: PublicPerformance): string | null {
+  return row.showKind ? null : mutedRowLabel(row);
 }
 
 /** One performance as the cells of a table row. */
 function cellsOf(row: PublicPerformance) {
   return {
-    date: <ShowDateCell show={row.show} hasRecording={row.hasRecording} />,
+    date: <ShowDateCell show={row.show} hasRecording={row.hasRecording} label={labelOf(row)} />,
     venue: <PlaceLineLink line={row.show.placeLine} certainty={row.show.placeCertainty} />,
     band: <ShowBandCell band={row.band} kind={row.showKind} />,
     set: row.set || "—",
     before: <Side side={row.before} />,
     after: <Side side={row.after} />,
     gap: gapCellText(row.gap),
-    notes: notesOf(row),
   };
 }
 
@@ -70,7 +68,6 @@ export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
     before: (row) => row.before?.title ?? null,
     after: (row) => row.after?.title ?? null,
     gap: (row) => row.gap,
-    notes: (row) => notesOf(row),
   };
   return sortTableRows(rows, columns, (row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }));
 }

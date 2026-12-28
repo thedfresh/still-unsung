@@ -1,12 +1,12 @@
 "use client";
 
 import { useAddressQuery, useReloadAt } from "@/components/ui/page-address";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { LIST_HEADING } from "@/components/ui/styles";
 import { countedShown, holdsSearch, inTab, instantHref, nextDir, searchKey, shownGroups, sortRows, type InstantColumn, type InstantGroup, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
 import { FilterBar } from "./filter-bar";
-import { Cell, Groups, NoScriptForm, useAddressState, type PickField, type TabSet } from "./instant-parts";
+import { Cell, Groups, NoScriptForm, PhoneLine, useAddressState, type PickField, type TabSet } from "./instant-parts";
 
 export { RESET_FILTERS } from "./filter-bar";
 
@@ -108,7 +108,17 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     key: row.key,
     hidden: !shown.has(row.key),
     muted: row.muted,
-    cells: Object.fromEntries(columns.map((column) => [column.key, <Cell key={column.key} cell={row.cells[column.key] ?? ""} muted={row.muted} />])),
+    cells: Object.fromEntries(
+      columns.map((column) => [
+        column.key,
+        <Fragment key={column.key}>
+          <Cell cell={row.cells[column.key] ?? ""} muted={row.muted} />
+          {/* The number's unit, for a screen reader on a phone, where the column heading is not beside it. */}
+          {row.phone && column.phone === "count" && <span className="sr-only sm:hidden"> {row.phone.unit}</span>}
+        </Fragment>,
+      ]),
+    ),
+    phoneLine: row.phone && row.phone.line.length > 0 ? <PhoneLine line={row.phone.line} muted={row.muted} /> : undefined,
   }));
   const id = `${path.slice(1)}-search`;
   const formId = `${id}-form`;

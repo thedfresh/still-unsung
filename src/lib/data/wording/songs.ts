@@ -74,10 +74,20 @@ export function songLead(work: Pick<PublicWorkPage, "title" | "kind" | "credits"
 }
 
 /**
- * The summary paragraph at the top of the song page: how many shows the archive records for the
+ * The song page's description for search engines (the page itself has no such paragraph; the
+ * tiles show the facts): who wrote it, then how many setlists hold it and its first and last dates.
+ */
+export function songDescription(work: Pick<PublicWorkPage, "title" | "kind" | "credits" | "traditional">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
+  const lead = songLead(work);
+  if (plays.total === 0 || !plays.first || !plays.last) return lead;
+  if (plays.total === 1) return `${lead} The archive documents it in one setlist, ${dateInSentence(plays.first.date)}.`;
+  return `${lead} The archive documents it in ${plays.total} setlists, from ${publicDate(plays.first.date).text} to ${publicDate(plays.last.date).text}.`;
+}
+
+/**
+ * The summary paragraph of the song's Markdown copy: how many shows the archive records for the
  * song (SEO rules: "the summary says how many performances"). It has no "is a song by" sentence,
- * as the show page has none: the credits line says who wrote the song. `songLead` still words
- * the page's metadata description.
+ * as the show page has none: the credits line says who wrote the song.
  */
 export function songSummary(work: Pick<PublicWorkPage, "title">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
   const title = `“${work.title}”`;
@@ -123,7 +133,6 @@ export const PERFORMANCE_COLUMNS = {
   before: "Previous song",
   after: "Next song",
   gap: "Gap",
-  notes: "Notes",
 } as const;
 
 /** The heading of the song page's list of every instance, and the table's caption. */
@@ -131,7 +140,7 @@ export const PERFORMANCES_TITLE = "Every documented performance";
 
 /** The line under that heading: what a row that does not count is, and what the gap counts. */
 export const PERFORMANCES_INTRO =
-  "Every instance of the song, one line each. A muted line is not a documented performance: it says what it was and has no gap. Gap: the number of shows with a documented setlist since the last documented performance.";
+  "Every instance of the song, one line each. A muted line is not a documented performance: a small label by its date or band says what it was, and it has no gap. Gap: the number of shows with a documented setlist since the last documented performance.";
 
 /** The empty line of the song page's table of performances. */
 export const NO_PERFORMANCE_LINE = "The archive documents no performance of this song yet.";
@@ -199,6 +208,11 @@ export function performanceKindText(row: { kind: string }): string | null {
 /** The notes of a row of the performance table: its mark, then how it was heard. Empty for a plain play. */
 export function performanceNotes(row: { kind: string; mark: PlayMark }): string[] {
   return [playMarkText(row.mark), performanceKindText(row)].filter((note): note is string => note !== null);
+}
+
+/** The small label by the date of a muted row of the table: "fragment", "quote", "aborted start". Null for a counted play. */
+export function mutedRowLabel(row: { kind: string }): string | null {
+  return performanceKindText(row);
 }
 
 /** A gap in the table's Gap column: the number of shows, or a dash when the row has none (a debut, a heard row). */

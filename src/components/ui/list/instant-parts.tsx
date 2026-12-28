@@ -7,7 +7,7 @@ import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { BUTTON, CONTROL, FIELD, LIST_HEADING, MUTED_SMALL_LINK, PILL, SMALL_LINK } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { INSTANT_SORT_WORDS, PICK_WORDS } from "@/lib/data/wording/lists";
-import { holdsSearch, searchKey, stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
+import { holdsSearch, searchKey, stateOf, type InstantCell, type InstantColumn, type InstantGroup, type InstantPhonePart, type InstantState, type InstantTab, type SortDir } from "@/lib/lists/instant";
 
 /** A filter the server applies: a pill that picks one name from a list (user, 2026-12-23). The address holds the name's `value`. */
 export interface PickField {
@@ -57,6 +57,38 @@ export function Cell({ cell, muted = false }: { cell: InstantCell; muted?: boole
         </Fragment>
       ))}
     </>
+  );
+}
+
+/**
+ * A row's second line under 640 px: its pieces one after another (dates, a town, separators).
+ * A piece's `lead` is read by a screen reader only, so each date says what it is; a separator is
+ * silent. No labels show.
+ */
+export function PhoneLine({ line, muted = false }: { line: InstantPhonePart[]; muted?: boolean }) {
+  return (
+    <span className="text-body">
+      {line.map((part, i) => (
+        <Fragment key={i}>
+          {part.sep ? (
+            <span aria-hidden="true">{part.text}</span>
+          ) : (
+            <>
+              {part.lead && <span className="sr-only">{part.lead} </span>}
+              {part.href ? (
+                <Link href={part.href} prefetch={false} className={muted ? MUTED_SMALL_LINK : SMALL_LINK}>
+                  {part.text}
+                  {part.sr && <span className="sr-only">{part.sr}</span>}
+                </Link>
+              ) : (
+                part.text
+              )}
+              <UncertainMark doubt={part.doubt} />
+            </>
+          )}
+        </Fragment>
+      ))}
+    </span>
   );
 }
 

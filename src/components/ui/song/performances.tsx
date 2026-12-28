@@ -63,7 +63,7 @@ export function PlaySummary({ plays }: { plays: PublicPerformances }) {
 /**
  * Every time the song was played: every instance in one full-width table, the counted
  * plays and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts).
- * A row that does not count is muted, says its kind in Notes and has no gap; it sorts with the
+ * A row that does not count is muted, says its kind in a small label by its date and has no gap; it sorts with the
  * others and stays muted. Every column sorts in the browser (`PerformanceTable`, HSA-557).
  */
 export function Performances({ plays }: { plays: PublicPerformances }) {

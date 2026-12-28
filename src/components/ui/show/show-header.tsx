@@ -1,11 +1,14 @@
+import Link from "next/link";
 import { BandHero } from "@/components/ui/band-hero";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { EditLink } from "@/components/ui/edit-link";
 import { island } from "@/components/ui/island";
+import { QUIET_LINK } from "@/components/ui/styles";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicShow, PublicShowLink } from "@/lib/data/public/show-types";
 import { publicHref } from "@/lib/record-links";
+import { yearInDate } from "@/lib/shows/period";
 import type { ShowView } from "@/lib/shows/show-views";
 import { dateMarkWords, dateWithTime, publicDateMark, showTypeNote } from "@/lib/data/wording";
 import { ShowNeighbours } from "./show-neighbours";
@@ -26,6 +29,18 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
   const { label, clock } = show.timeParts;
   // A clock time that an imported date ends with goes: the time has a line of its own.
   const dateText = dateWithTime(date.text, null);
+  const inYear = yearInDate(dateText, show.date.dateYear);
+  const linkedDate = inYear ? (
+    <>
+      {inYear.before}
+      <Link href={inYear.href} className={QUIET_LINK} data-show-year-link>
+        {inYear.text}
+      </Link>
+      {inYear.after}
+    </>
+  ) : (
+    dateText
+  );
   return (
     <BandHero
       theme={bandThemeClass(show.band)}
@@ -46,7 +61,8 @@ export function ShowHeader({ show, prev, next, view }: { show: PublicShow; prev:
             </p>
           )}
           <h1 className="font-display text-hero-phone font-semibold tracking-tight text-ink tabular-nums sm:text-hero">
-            {date.iso ? <time dateTime={date.iso}>{dateText}</time> : dateText}
+            {/* The year is the link back to the year's page: no new row or button. */}
+            {date.iso ? <time dateTime={date.iso}>{linkedDate}</time> : linkedDate}
             {label && <span className="font-normal text-body">{` (${label})`}</span>}
             <UncertainMark doubt={dateMarkWords(date.doubt, show)} />
           </h1>

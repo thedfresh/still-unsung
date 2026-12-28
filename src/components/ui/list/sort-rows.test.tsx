@@ -64,11 +64,9 @@ describe("the song page's table: every column sorts, next song too", () => {
     expect(by("after", "desc")).toEqual(["2", "1", "3"]);
   });
 
-  it("sorts by gap and notes, an empty value last", () => {
+  it("sorts by gap, an empty value last; the table has no Notes sort (HSA-658), so an old sort falls to the date", () => {
     expect(by("gap", "desc")).toEqual(["3", "1", "2"]);
-    // Notes: "First known performance" and "soundcheck"; the plain play has none.
-    expect(by("notes", "asc")).toEqual(["1", "2", "3"]);
-    expect(by("notes", "desc")).toEqual(["2", "1", "3"]);
+    expect(by("notes", "desc")).toEqual(["1", "2", "3"]);
   });
 
   it("keeps the soundcheck muted and each row's band stripe", () => {

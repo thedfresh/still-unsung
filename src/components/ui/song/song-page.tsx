@@ -8,7 +8,7 @@ import { CreditsLine, Releases, SongFacts, SuiteParts, songFactRows, Versions } 
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
-import { WORKING_TITLE_NOTE, songLead, songSummary } from "@/lib/data/wording";
+import { WORKING_TITLE_NOTE, songDescription } from "@/lib/data/wording";
 import { workJsonLd } from "@/lib/json-ld";
 
 // The song page, as one module that both servers draw (HSA-609): the Next.js route
@@ -16,8 +16,9 @@ import { workJsonLd } from "@/lib/json-ld";
 // Each server reads the song; everything after that is here.
 
 /** The page's metadata. Every sort of the performances table (and an old `?page=` address) carries a canonical link to the plain address. */
-export function songPageMetadata(work: PublicWorkPage | null): Promise<Metadata> {
-  return recordMetadata("Work", work && { name: work.title, slug: work.slug, summary: songLead(work) });
+export async function songPageMetadata(work: PublicWorkPage | null): Promise<Metadata> {
+  const plays = work ? await getPublicWorkPerformances(work.id) : null;
+  return recordMetadata("Work", work && plays && { name: work.title, slug: work.slug, summary: songDescription(work, plays) });
 }
 
 /**
@@ -54,7 +55,6 @@ export async function SongArticle({ work }: { work: PublicWorkPage }) {
         </>
       }
       facts={<SongTiles plays={plays} />}
-      summary={songSummary(work, plays)}
       jsonLd={(url) => workJsonLd(work, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the song"

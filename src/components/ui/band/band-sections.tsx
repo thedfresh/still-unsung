@@ -1,6 +1,6 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { RECORD_FACT_LABELS, listedShowsLead, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, isHunterSolo, listedShowsLead, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
 import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
@@ -45,7 +45,7 @@ export function BandSetOnlyShows({ band }: { band: PublicBandPage }) {
       <h2 id="band-set-only" className={HEADING}>
         Also played a set at
       </h2>
-      <p>These shows belong to another band. They do not count in the totals above.</p>
+      <p>{isHunterSolo(band) ? "He played a set of his own at these shows of another band." : "These shows belong to another band."} They do not count in the totals above.</p>
       <ul role="list">
         {band.setOnlyShows.map((show) => (
           <ShowLine key={show.id} show={show} />
