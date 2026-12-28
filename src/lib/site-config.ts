@@ -32,7 +32,7 @@ Search by date, song or place to find setlists and show info. Listen to recordin
 export const LICENSE_TEXT = "CC BY 4.0, except where noted";
 export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
-/** The second sentence of the footer's license line. */
+/** The sentence under the home page's chart of shows by year. */
 export const COUNTS_NOTE = "The counts are provisional.";
 
 /**
