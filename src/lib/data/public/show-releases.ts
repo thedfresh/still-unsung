@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { externalAddress } from "@/lib/external-address";
-import { LISTENING_SERVICES, type ListeningService } from "@/lib/listening-services";
+import { LISTENING_SERVICES } from "@/lib/listening-services";
+import { listeningLinksOf, outsideIdsOn, type ReleaseLink } from "@/lib/data/sources/listening";
 import { RELEASE_KINDS } from "@/lib/data/sources/release";
 import { visibleWhere } from "@/lib/data/visibility";
 import { compareNames } from "@/lib/order/names";
@@ -9,12 +9,6 @@ import { publicHref } from "@/lib/record-links";
 import { segmentIdsOf } from "./show-details";
 import { JOIN } from "./selects";
 import type { PublicSet } from "./show-types";
-
-/** A link to a release on a listening service: the service's name and the address. */
-export interface ReleaseLink {
-  service: ListeningService;
-  url: string;
-}
 
 /** A release that holds songs of a show (`RELEASE_KINDS`), as the Recordings card names it. */
 export interface PublicRelease {
@@ -52,11 +46,7 @@ function loadSegmentReleases(db: PrismaClient, segmentIds: number[]) {
           dateYear: true,
           entity: {
             select: {
-              externalIds: {
-                where: { isActive: true, linkSystem: { name: { in: [...LISTENING_SERVICES] }, urlTemplate: { startsWith: "https://" } } },
-                orderBy: { id: "asc" },
-                select: { value: true, linkSystem: { select: { name: true, urlTemplate: true } } },
-              },
+              externalIds: outsideIdsOn(LISTENING_SERVICES),
             },
           },
         },
@@ -68,12 +58,7 @@ function loadSegmentReleases(db: PrismaClient, segmentIds: number[]) {
 type ReleaseRow = NonNullable<Awaited<ReturnType<typeof loadSegmentReleases>>[number]["source"]>;
 
 function releaseOf(source: ReleaseRow): PublicRelease {
-  const links = LISTENING_SERVICES.flatMap((service): ReleaseLink[] => {
-    // One link per service: the first stored ID.
-    const row = source.entity.externalIds.find((one) => one.linkSystem.name === service);
-    return row ? [{ service, url: externalAddress(row.linkSystem.urlTemplate, row.value) }] : [];
-  });
-  return { id: source.id, title: source.title, year: source.dateYear, href: publicHref("Source", source.slug), links };
+  return { id: source.id, title: source.title, year: source.dateYear, href: publicHref("Source", source.slug), links: listeningLinksOf(source.entity.externalIds) };
 }
 
 /**

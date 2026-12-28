@@ -81,3 +81,9 @@ export const NEW_GUIDE_PAGE_REF = "new-guide-page";
 export function newGuidePageEdits(title: string, slug: string): Edit[] {
   return [{ op: "create", type: "GuidePage", ref: NEW_GUIDE_PAGE_REF, fields: { title, slug, body: "", ...publicMarkField(false) } }];
 }
+
+/** The title and text of a kept draft of the guide editor (`useRecordDraft`), or null when there is none that reads. */
+export function keptGuideText(kept: unknown): Pick<GuidePageDraft, "title" | "body"> | null {
+  const work = (kept as { work?: Partial<GuidePageDraft> } | null)?.work;
+  return typeof work?.title === "string" && typeof work.body === "string" ? { title: work.title, body: work.body } : null;
+}

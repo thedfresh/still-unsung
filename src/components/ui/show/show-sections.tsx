@@ -5,11 +5,11 @@ import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-t
 import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { PerformerRole } from "@/components/ui/performer-role";
-import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, releaseLinkName, publicCertaintyWords, guestLineParts, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, recordingTypeName, tapedByText } from "@/lib/data/wording";
 import { YOUTUBE_LINK_SYSTEM } from "@/lib/recordings/archive-links";
 import { keyOf, type NoteSong, type PerformanceNotes } from "@/lib/shows/performance-notes";
 import type { RecordingSources } from "@/lib/shows/sources";
-import { ServiceIcon } from "@/components/ui/service-icon";
+import { ServiceIcon, ServiceLinks } from "@/components/ui/service-icon";
 import { CARD_HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
@@ -262,22 +262,7 @@ function ReleaseLine({ release }: { release: PublicRelease }) {
           )}
           {release.year !== null && <span className="text-body"> ({release.year})</span>}
         </span>
-        {release.links.map((link) => (
-          // The link's name is "Live '85 on Spotify": said in full to a screen reader, and the icon's tooltip.
-          <a
-            key={link.service}
-            href={link.url}
-            rel="noopener noreferrer"
-            title={releaseLinkName(release.title, link.service)}
-            data-listen={link.service}
-            className="inline-flex min-h-6 min-w-6 items-center justify-center"
-          >
-            <ServiceIcon service={link.service} />
-            <span className="sr-only">
-              {releaseLinkName(release.title, link.service)} {OUTSIDE_LINK_NOTE}
-            </span>
-          </a>
-        ))}
+        <ServiceLinks title={release.title} links={release.links} />
       </span>
     </li>
   );

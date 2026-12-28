@@ -20,6 +20,8 @@ const ADMIN_PATH: Record<string, string> = {
 
 /** The admin list of guide pages (HSA-629). A page's editor is `adminHref("GuidePage", id)`. */
 export const GUIDE_PAGES_PATH = "/admin/guide-pages";
+/** The admin's own view of a guide page as readers will see it, from the kept draft (HSA-57). */
+export const guidePreviewHref = (id: number): string => `${GUIDE_PAGES_PATH}/${id}/preview`;
 
 /**
  * The public path of a record. It is `pathFor` of the addresses module (`src/lib/data/addresses/`),
