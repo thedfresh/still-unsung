@@ -385,13 +385,11 @@ body {
  * the quote, and the quote on it. Every size is a part of the box, so nothing moves apart as the
  * box grows: the quote never reaches the telephone pole or the edge.
  */
-.dusk-lettering {
-  filter: drop-shadow(0 4px 4px rgb(0 0 0 / 0.3));
-}
 .dusk-box {
   position: relative;
   aspect-ratio: 35 / 43;
   overflow: hidden;
+  border: 3px solid black;
   container-type: inline-size;
 }
 .dusk-box::after {
@@ -428,9 +426,9 @@ body {
     background: linear-gradient(rgb(0 0 0 / 0.34), rgb(0 0 0 / 0.2) 55%, rgb(0 0 0 / 0) 75%);
   }
   .dusk-photo {
-    top: -49%;
-    left: -17.5%;
-    width: 124%;
+    top: -39.5%;
+    left: -2.5%;
+    width: 104.8%;
   }
   .dusk-quote {
     top: 9.3%;
