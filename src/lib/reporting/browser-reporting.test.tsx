@@ -25,7 +25,7 @@ afterEach(async () => {
 describe("browser reporting", () => {
   it("starts nothing with no key", () => {
     const { sent, transport } = fakeTransport();
-    expect(startBrowserReporting(undefined, "staging", transport)).toBe(false);
+    expect(startBrowserReporting(undefined, "staging", undefined, transport)).toBe(false);
     reportBrowserError(new Error("boom"));
     expect(sent).toHaveLength(0);
   });
@@ -34,7 +34,7 @@ describe("browser reporting", () => {
     const { sent, transport } = fakeTransport();
     window.history.pushState({}, "", "/songs/x?q=PRIVATE-QUERY");
     document.cookie = "session=PRIVATE-COOKIE";
-    expect(startBrowserReporting(DSN, "staging", transport)).toBe(true);
+    expect(startBrowserReporting(DSN, "staging", undefined, transport)).toBe(true);
     reportBrowserError(new Error("A section failed"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     const text = JSON.stringify(sent);

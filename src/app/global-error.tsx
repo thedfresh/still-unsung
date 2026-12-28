@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { reportBrowserError } from "@/lib/reporting/browser";
+import { reportCaughtErrorLazily } from "@/lib/reporting/lazy-browser";
 
 /**
  * The page for an error in the root layout: it replaces the whole document, so it brings its own
@@ -9,7 +9,7 @@ import { reportBrowserError } from "@/lib/reporting/browser";
  * trace (HSA-27).
  */
 export default function GlobalError({ error, retry }: { error: unknown; retry: () => void }) {
-  useEffect(() => reportBrowserError(error), [error]);
+  useEffect(() => reportCaughtErrorLazily(error), [error]);
   return (
     <html lang="en">
       <body style={{ fontFamily: "system-ui, sans-serif", margin: "0 auto", maxWidth: "40rem", padding: "1.5rem" }}>

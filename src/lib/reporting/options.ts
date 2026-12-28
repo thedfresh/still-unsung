@@ -1,4 +1,5 @@
-import type { ErrorEvent, ExhaustiveDataCollection } from "@sentry/node";
+import type { ErrorEvent, EventHint, ExhaustiveDataCollection } from "@sentry/node";
+import { createReportLimiter } from "@/lib/reporting/limit";
 import { scrubEvent } from "@/lib/reporting/scrub";
 
 /**
@@ -25,20 +26,25 @@ const NO_DATA = {
 export interface ReportingSettings {
   dsn: string;
   environment: string;
+  /** The live release tag, when the server knows it. */
+  release?: string;
 }
 
 /** The settings from a key and an environment name; null when there is no key. */
-export function reportingSettings(dsn: string | undefined, environment: string | undefined): ReportingSettings | null {
+export function reportingSettings(dsn: string | undefined, environment: string | undefined, release?: string): ReportingSettings | null {
   const key = dsn?.trim();
   if (!key) return null;
-  return { dsn: key, environment: environment?.trim() || "production" };
+  const tag = release?.trim();
+  return { dsn: key, environment: environment?.trim() || "production", ...(tag ? { release: tag } : {}) };
 }
 
 /** The options both SDKs take. No tracing, no replay, no breadcrumbs, no personal data. */
 export function commonOptions(settings: ReportingSettings) {
+  const limiter = createReportLimiter();
   return {
     dsn: settings.dsn,
     environment: settings.environment,
+    ...(settings.release ? { release: settings.release } : {}),
     sendDefaultPii: false,
     dataCollection: NO_DATA,
     tracesSampleRate: 0,
@@ -46,6 +52,10 @@ export function commonOptions(settings: ReportingSettings) {
     attachStacktrace: false,
     // Only the integrations listed in each starter run: the defaults add requests, headers and breadcrumbs.
     defaultIntegrations: false as const,
-    beforeSend: (event: ErrorEvent) => scrubEvent(event),
+    // Filter first, then count: the limiter sees only what may leave the site.
+    beforeSend: (event: ErrorEvent, hint: EventHint) => {
+      const clean = scrubEvent(event, hint.originalException);
+      return limiter.allow(clean) ? clean : null;
+    },
   };
 }

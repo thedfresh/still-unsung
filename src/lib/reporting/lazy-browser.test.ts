@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const started: unknown[][] = [];
 const reported: unknown[] = [];
@@ -8,30 +8,80 @@ vi.mock("@/lib/reporting/browser", () => ({
   reportBrowserError: (error: unknown) => reported.push(error),
 }));
 
-import { reportBrowserErrorsLazily } from "@/lib/reporting/lazy-browser";
+import { reportBrowserErrorsLazily, reportCaughtErrorLazily, resetLazyReporting } from "@/lib/reporting/lazy-browser";
+
+const DSN = "https://publickey@o0.ingest.example.invalid/1";
+
+/** Make the server answer `/api/reporting-config` with this object. */
+function serverConfig(config: object, ok = true) {
+  return vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify(config), { status: ok ? 200 : 500 }));
+}
+
+/** The listeners a test adds to the window: removed after it, so one test does not hear another's error. */
+const added: [string, EventListenerOrEventListenerObject][] = [];
+
+beforeEach(() => {
+  resetLazyReporting();
+  const original = window.addEventListener.bind(window);
+  vi.spyOn(window, "addEventListener").mockImplementation((type: string, listener: EventListenerOrEventListenerObject) => {
+    added.push([type, listener]);
+    original(type, listener);
+  });
+});
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
   started.length = 0;
   reported.length = 0;
   vi.restoreAllMocks();
 });
 
 describe("lazy browser reporting", () => {
-  it("adds no listener with no key", () => {
-    const add = vi.spyOn(window, "addEventListener");
-    reportBrowserErrorsLazily(undefined, "staging");
-    reportBrowserErrorsLazily(" ", "staging");
-    expect(add).not.toHaveBeenCalled();
+  it("adds only two small listeners and loads nothing at the start", () => {
+    const fetchSpy = serverConfig({ dsn: DSN });
+    reportBrowserErrorsLazily();
+    expect(added.map(([type]) => type)).toEqual(["error", "unhandledrejection"]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(started).toEqual([]);
   });
 
-  it("starts the reporter and reports on the first uncaught error only", async () => {
+  it("reads the key from the server on the first error, then starts the reporter and reports it", async () => {
+    const fetchSpy = serverConfig({ dsn: DSN, environment: "staging", release: "release-2026-12-10" });
     const remove = vi.spyOn(window, "removeEventListener");
-    reportBrowserErrorsLazily("https://publickey@o0.ingest.example.invalid/1", "staging");
+    reportBrowserErrorsLazily();
     const error = new Error("An island failed");
     window.dispatchEvent(new ErrorEvent("error", { error, message: "An island failed" }));
     await vi.waitFor(() => expect(reported).toEqual([error]));
-    expect(started).toEqual([["https://publickey@o0.ingest.example.invalid/1", "staging"]]);
+    expect(fetchSpy.mock.calls[0][0]).toBe("/api/reporting-config");
+    expect(started).toEqual([[DSN, "staging", "release-2026-12-10"]]);
     // The listeners are gone: the loaded reporter handles later errors itself.
     expect(remove.mock.calls.map(([type]) => type)).toEqual(["error", "unhandledrejection"]);
+  });
+
+  it("loads no reporter when the server has no key", async () => {
+    const fetchSpy = serverConfig({});
+    reportBrowserErrorsLazily();
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("x"), message: "x" }));
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(started).toEqual([]);
+    expect(reported).toEqual([]);
+  });
+
+  it("does nothing when the server cannot be asked", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
+    reportCaughtErrorLazily(new Error("x"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(started).toEqual([]);
+  });
+
+  it("reports a caught render error once, and not one the server reported (it has a digest)", async () => {
+    serverConfig({ dsn: DSN });
+    const error = new Error("A section failed");
+    reportCaughtErrorLazily(error);
+    reportCaughtErrorLazily(Object.assign(new Error("Server render failed"), { digest: "123" }));
+    await vi.waitFor(() => expect(reported).toEqual([error]));
+    expect(started).toHaveLength(1);
   });
 });

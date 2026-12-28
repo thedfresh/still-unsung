@@ -185,10 +185,15 @@ export function createPublicServer(options: PublicServerOptions): http.Server {
         });
       })
       .catch((error: unknown) => {
-        log(`500 ${req.method} ${pathOf(req.url)}:`, error);
-        report(error);
+        // Answer first: a fault in the log or the reporter must never keep a visitor waiting.
         if (res.headersSent) res.destroy();
         else sendHtml(res, 500, errorHtml, OWN_HEADERS);
+        try {
+          log(`500 ${req.method} ${pathOf(req.url)}:`, error);
+          report(error);
+        } catch {
+          // The answer is sent; nothing more to do.
+        }
       });
   });
 }

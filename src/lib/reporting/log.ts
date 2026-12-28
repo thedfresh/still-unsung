@@ -1,4 +1,4 @@
-import { safeMessage } from "@/lib/reporting/scrub";
+import { isDatabaseError, safeMessage } from "@/lib/reporting/scrub";
 
 /**
  * Structured logs of both servers (HSA-27): one JSON object per line, on standard output (info) or
@@ -21,7 +21,7 @@ export function errorFields(error: unknown): Record<string, unknown> {
   return {
     name: error.name,
     ...(typeof code === "string" || typeof code === "number" ? { code } : {}),
-    message: safeMessage(error.name, error.message),
+    message: isDatabaseError(error) ? "" : safeMessage(error.name, error.message),
     stack: frames,
   };
 }

@@ -73,14 +73,7 @@ async function bundleBrowser(): Promise<{ islands: Record<string, string[]>; loa
     input: { ...input, [LOADING_BAR]: path.join(browserDir, "loading-bar-start.ts") },
     platform: "browser",
     tsconfig: path.join(root, "tsconfig.json"),
-    // The browser's error reporting reads its key and environment name here, at build time (HSA-27).
-    transform: {
-      define: {
-        "process.env.NODE_ENV": JSON.stringify("production"),
-        "process.env.NEXT_PUBLIC_SENTRY_DSN": JSON.stringify(process.env.NEXT_PUBLIC_SENTRY_DSN ?? ""),
-        "process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT": JSON.stringify(process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? ""),
-      },
-    },
+    transform: { define: { "process.env.NODE_ENV": JSON.stringify("production") } },
     plugins: [
       {
         name: "plain-public-islands",

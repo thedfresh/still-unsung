@@ -4,12 +4,16 @@ import { commonOptions, reportingSettings } from "@/lib/reporting/options";
 
 /**
  * Report uncaught errors of the browser (HSA-27). Only the handlers for uncaught errors and
- * unhandled promise rejections run: no replay, no tracing, no breadcrumbs. `dsn` and `environment`
- * come from the build (`NEXT_PUBLIC_SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_ENVIRONMENT`). `transport` is
- * for tests.
+ * unhandled promise rejections run: no replay, no tracing, no breadcrumbs. The key, environment
+ * and release come from the server at run time (`lazy-browser.ts`). `transport` is for tests.
  */
-export function startBrowserReporting(dsn: string | undefined, environment: string | undefined, transport?: BrowserOptions["transport"]): boolean {
-  const settings = reportingSettings(dsn, environment);
+export function startBrowserReporting(
+  dsn: string | undefined,
+  environment: string | undefined,
+  release?: string,
+  transport?: BrowserOptions["transport"],
+): boolean {
+  const settings = reportingSettings(dsn, environment, release);
   if (!settings) return false;
   Sentry.init({
     ...commonOptions(settings),

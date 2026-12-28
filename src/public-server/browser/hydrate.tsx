@@ -7,13 +7,13 @@ import { reportBrowserErrorsLazily } from "@/lib/reporting/lazy-browser";
 /**
  * Report uncaught errors of the browser from the pages that load an island bundle (HSA-27). A page
  * with no island loads only the loading bar's script and reports nothing, so it stays light. The
- * reporter itself loads on the first error. With no key in the build, this adds nothing.
+ * reporter loads on the first error, and only when the server hands out a key.
  */
 let reportingStarted = false;
 function startReporting(): void {
   if (reportingStarted) return;
   reportingStarted = true;
-  reportBrowserErrorsLazily(process.env.NEXT_PUBLIC_SENTRY_DSN, process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT);
+  reportBrowserErrorsLazily();
 }
 
 /**

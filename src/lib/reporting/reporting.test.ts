@@ -1,10 +1,14 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as Sentry from "@sentry/node";
-import type { NodeOptions } from "@sentry/node";
+import type { ErrorEvent, NodeOptions } from "@sentry/node";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { errorFields, logText } from "@/lib/reporting/log";
 import { reportingSettings } from "@/lib/reporting/options";
 import { flushReports, reportError, startServerReporting, stopServerReporting } from "@/lib/reporting/server";
-import { safeMessage } from "@/lib/reporting/scrub";
+import { MAX_SAME_ERROR, WINDOW_MS, createReportLimiter } from "@/lib/reporting/limit";
+import { isDatabaseError, safeMessage, scrubEvent } from "@/lib/reporting/scrub";
 
 type Envelope = Parameters<ReturnType<NonNullable<NodeOptions["transport"]>>["send"]>[0];
 
@@ -113,6 +117,98 @@ describe("server reporting", () => {
     const [text] = eventTexts(sent);
     expect(text).toContain("/shows");
     expect(text).not.toContain("hunter-secret");
+  });
+});
+
+describe("what a report holds", () => {
+  it("cuts the search text and fragment from a file name that is the page's address", async () => {
+    const { sent, transport } = fakeTransport();
+    startServerReporting({ SENTRY_DSN: DSN }, transport);
+    // An error with no stack: the SDK may name the page itself as the file.
+    const error = new Error("An inline script failed");
+    error.stack = "Error: An inline script failed\n    at https://example.invalid/songs/x?q=PRIVATE-QUERY#PRIVATE-HASH:1:2";
+    reportError(error);
+    await flushReports();
+    const [text] = eventTexts(sent);
+    expect(text).toContain("/songs/x");
+    expect(text).not.toContain("PRIVATE-QUERY");
+    expect(text).not.toContain("PRIVATE-HASH");
+  });
+
+  it("cuts the address in a frame's filename, module and function", () => {
+    const event = {
+      exception: { values: [{ type: "Error", value: "x", stacktrace: { frames: [{ filename: "https://e.invalid/a?q=S1", module: "https://e.invalid/b#S2", function: "https://e.invalid/c?q=S3" }] } }] },
+    } as ErrorEvent;
+    const text = JSON.stringify(scrubEvent(event));
+    for (const secret of ["S1", "S2", "S3"]) expect(text).not.toContain(secret);
+  });
+
+  it("sends no message of any database-library error, also as a cause", async () => {
+    const { sent, transport } = fakeTransport();
+    startServerReporting({ SENTRY_DSN: DSN }, transport);
+    const secret = "PRIVATE-NOTE-TEXT";
+    const adapter = Object.assign(new Error(`value (${secret})`), { name: "DriverAdapterError" });
+    const raw = Object.assign(new Error(`duplicate key value (${secret})`), { severity: "ERROR", code: "23505", detail: `Key (note)=(${secret})`, routine: "_bt_check_unique" });
+    const wrapped = new Error(`Save failed (${secret})`, { cause: raw });
+    for (const error of [adapter, raw, wrapped]) reportError(error);
+    await flushReports();
+    const texts = eventTexts(sent);
+    expect(texts).toHaveLength(3);
+    for (const text of texts) expect(text).not.toContain(secret);
+  });
+
+  it("recognizes a database error by name, class or fields", () => {
+    expect(isDatabaseError(Object.assign(new Error("x"), { name: "DriverAdapterError" }))).toBe(true);
+    expect(isDatabaseError(Object.assign(new Error("x"), { clientVersion: "7.0.0" }))).toBe(true);
+    expect(isDatabaseError(Object.assign(new Error("x"), { severity: "ERROR", code: "23505", detail: "d" }))).toBe(true);
+    expect(isDatabaseError(new Error("x"))).toBe(false);
+    expect(isDatabaseError(Object.assign(new Error("x"), { code: "E_SAVE" }))).toBe(false);
+  });
+
+  it("logs no message of a database error", () => {
+    const error = Object.assign(new Error("duplicate (PRIVATE-NOTE-TEXT)"), { severity: "ERROR", code: "23505", detail: "d" });
+    expect(logText("error", "Request failed", {}, error)).not.toContain("PRIVATE-NOTE-TEXT");
+  });
+
+  it("reports the same error object once", async () => {
+    const { sent, transport } = fakeTransport();
+    startServerReporting({ SENTRY_DSN: DSN }, transport);
+    const error = new Error("Seen twice");
+    reportError(error);
+    reportError(error);
+    await flushReports();
+    expect(eventTexts(sent)).toHaveLength(1);
+  });
+
+  it("sets the release name from the server's release file", async () => {
+    const { sent, transport } = fakeTransport();
+    const dir = mkdtempSync(join(tmpdir(), "release-"));
+    writeFileSync(join(dir, ".release"), JSON.stringify({ tag: "release-2026-12-10", commit: "a".repeat(40) }));
+    const before = process.cwd();
+    process.chdir(dir);
+    try {
+      startServerReporting({ SENTRY_DSN: DSN }, transport);
+    } finally {
+      process.chdir(before);
+    }
+    reportError(new Error("With a release"));
+    await flushReports();
+    expect(eventTexts(sent)[0]).toContain("release-2026-12-10");
+    rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("the report limit", () => {
+  const event = (value: string) => ({ exception: { values: [{ type: "Error", value }] } }) as ErrorEvent;
+
+  it("lets the same error go out a few times a minute, then drops it", () => {
+    let time = 0;
+    const limiter = createReportLimiter(() => time);
+    const results = Array.from({ length: MAX_SAME_ERROR + 2 }, () => limiter.allow(event("outage")));
+    expect(results).toEqual([true, true, true, false, false]);
+    expect(limiter.allow(event("another error"))).toBe(true);
+    time += WINDOW_MS;
+    expect(limiter.allow(event("outage"))).toBe(true);
   });
 });
 

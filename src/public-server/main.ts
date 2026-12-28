@@ -5,8 +5,10 @@ import path from "node:path";
 import { checkHealth } from "@/lib/data/health";
 import { mainNavItems } from "@/lib/data/menu";
 import { log } from "@/lib/reporting/log";
-import { startServerReporting } from "@/lib/reporting/server";
+import { reportError, startServerReporting } from "@/lib/reporting/server";
+import { registerReporter } from "@/lib/reporting/unexpected";
 import { loadAssets } from "@/public-server/assets";
+import { exitOnUnhandledRejection } from "@/public-server/rejections";
 import { PAGES } from "@/public-server/pages";
 import { createPublicServer } from "@/public-server/server";
 import { setImageCopies } from "@/public-server/stubs/next-image";
@@ -24,7 +26,10 @@ function settingsOrExit(): PublicServerSettings {
 
 const settings = settingsOrExit();
 // Error reporting is on only when SENTRY_DSN is set (HSA-27).
-const reporting = startServerReporting(process.env);
+const reporting = startServerReporting(process.env, undefined, "none");
+registerReporter(reportError);
+// An unhandled rejection exits the process, as in Node, after its report is sent.
+exitOnUnhandledRejection();
 
 // The bundle is `build/public-server/server.mjs`; `public/` is at the repository's root.
 const buildDir = import.meta.dirname;
