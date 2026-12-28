@@ -77,7 +77,13 @@ describe("HeadTags", () => {
     expect(meta("property", "og:site_name")).toBe("StillUnsung");
     expect(meta("property", "og:locale")).toBe("en_US");
     expect(meta("property", "og:type")).toBe("website");
-    expect(meta("name", "twitter:card")).toBe("summary");
+    expect(meta("property", "og:image")).toBe("https://example.org/images/share-image.png");
+    expect(meta("property", "og:image:width")).toBe("1200");
+    expect(meta("property", "og:image:height")).toBe("630");
+    expect(meta("property", "og:image:alt")).toMatch(/^Still Unsung: The Robert Hunter Performance Archive/);
+    expect(meta("name", "twitter:card")).toBe("summary_large_image");
+    expect(meta("name", "twitter:image")).toBe("https://example.org/images/share-image.png");
+    expect(meta("name", "twitter:image:alt")).toMatch(/^Still Unsung/);
     expect(head.querySelector('link[rel="alternate"][type="application/rss+xml"]')?.getAttribute("href")).toBe("https://example.org/rss.xml");
     expect(head.querySelector('link[rel="icon"][href="/icon.svg"]')).not.toBeNull();
   });
