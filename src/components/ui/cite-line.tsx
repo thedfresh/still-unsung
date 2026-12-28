@@ -21,9 +21,9 @@ const LINK = "underline underline-offset-3 hover:text-gold-darker";
 export function CiteLine({ url, title }: { url: string; title: string }) {
   const serverDay = dayIso(new Date(), SERVER_ZONE);
   return (
-    <div data-cite-band="" className="mt-auto pt-8">
+    <div data-cite-band="" className="mt-auto">
       <div className="border-t border-line bg-surface">
-        <details data-testid="cite-line" className="group mx-auto w-full max-w-site px-4 py-4 text-small text-muted sm:px-6 print:[&:not([open])]:hidden">
+        <details data-testid="cite-line" className="group mx-auto w-full max-w-site px-4 py-2 text-small text-muted sm:px-6 print:[&:not([open])]:hidden">
           <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">
               ▸

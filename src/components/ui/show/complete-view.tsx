@@ -48,7 +48,7 @@ export function CompleteView({
   const listed = hasSetlist(show.sets);
   const column = "contents lg:flex lg:min-w-0 lg:flex-col lg:gap-10";
   return (
-    <div data-complete-view className="flex flex-col gap-10 pb-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-x-14">
+    <div data-complete-view className="flex flex-col gap-10 lg:grid lg:grid-cols-[minmax(0,1fr)_21.25rem] lg:items-start lg:gap-x-14">
       <div data-show-column="main" className={column}>
         <Slot order="order-1">
           <section aria-labelledby="setlist" className="flex flex-col">

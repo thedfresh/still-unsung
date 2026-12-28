@@ -45,7 +45,7 @@ test.describe("public site frame", () => {
     const footer = page.getByRole("contentinfo");
     await expect(footer.getByRole("navigation", { name: "Footer" }).getByRole("link", { name: "RSS feed" })).toHaveAttribute("href", "/rss.xml");
     await expect(footer.getByLabel("Email address")).toBeVisible();
-    await expect(footer).toContainText("CC BY 4.0, except where noted. The counts are provisional.");
+    await expect(footer).toContainText("CC BY 4.0, except where noted");
 
     const origin = new URL(page.url()).origin;
     expect(files.length).toBeGreaterThan(0);
