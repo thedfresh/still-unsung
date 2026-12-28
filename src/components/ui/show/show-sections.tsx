@@ -19,9 +19,9 @@ import { ListenIcon, hasListenIcon } from "./listen-icons";
  * views show it below the table (`card`), else a plain section with the show page's section
  * heading, a rule to the column's edge (the Complete view, HSA-567).
  */
-export function ShowPart({ id, title, card, children }: { id: string; title: string; card: boolean; children: ReactNode }) {
+export function ShowPart({ id, title, card, className, children }: { id: string; title: string; card: boolean; className?: string; children: ReactNode }) {
   return card ? (
-    <Card as="section" aria-labelledby={id}>
+    <Card as="section" aria-labelledby={id} className={className}>
       <h2 id={id} className={CARD_HEADING}>
         {title}
       </h2>
@@ -172,6 +172,9 @@ function TypeBadge({ type, href }: { type: string | null; href?: string }) {
   );
 }
 
+/** A recording's name longer than this is set in the smaller size, so that it fits on one line. */
+const LONG_NAME = 36;
+
 function RecordingLine({ recording, sources, brief, player }: { recording: PublicRecording; sources: RecordingSources | undefined; brief: boolean; player?: ReactNode }) {
   // The Complete view's brief line names only the taper (HSA-568); the other views keep the length and circulation.
   const facts = brief
@@ -186,29 +189,35 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
   const shown = facts.filter(Boolean);
   // The type, then the archive item's name as a link, then any facts.
   return (
-    // The list's grid sets the badge column, so every badge lines up (subgrid).
-    <li className="col-span-2 grid grid-cols-subgrid items-baseline gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
+    // One wrapping line: the badge, the name, the facts. A name with no room beside the badge takes the next line, whole.
+    <li className="col-span-2 flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line py-2 text-ink first:border-t-0 first:pt-0">
       <TypeBadge type={recording.type} href={recording.links[0]?.url} />
-      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-ink">
-        {recording.links.map((link) => (
-          // The name and its icon share one line and never wrap. On a phone the name gets smaller and, as a last resort, ends in "…". The icon stays, and a screen reader reads the whole name.
-          <a key={link.url} href={link.url} rel="noopener noreferrer" data-recording-link className="flex w-full min-w-0 items-baseline gap-1 text-label text-gold-darker sm:text-small">
-            <span className="min-w-0 truncate underline underline-offset-3">{link.label}</span>
-            <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
-            <span aria-hidden="true" data-no-copy="" className="shrink-0">↗</span>
-          </a>
-        ))}
-        {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}
-        {sources && <SourceMarks notes={sources.notes} />}
-      </span>
-      {/* The player's place, under its recording's links (2026-12-16): the player is built after the launch. */}
+      {recording.links.map((link) => (
+        // The name and its icon share one line and never wrap: researchers know a recording by its name. A long name is
+        // set smaller; as a last resort it ends in "…", with the whole name in the tooltip and for a screen reader.
+        <a
+          key={link.url}
+          href={link.url}
+          title={link.label}
+          rel="noopener noreferrer"
+          data-recording-link
+          className={`flex max-w-full min-w-0 items-baseline gap-1 text-gold-darker ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
+        >
+          <span className="min-w-0 truncate underline underline-offset-3">{link.label}</span>
+          <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
+          <span aria-hidden="true" data-no-copy="" className="shrink-0">↗</span>
+        </a>
+      ))}
+      {shown.length > 0 && <span className="text-small text-body">{shown.join("; ")}</span>}
+      {sources && <SourceMarks notes={sources.notes} />}
+    {/* The player's place, under its recording's links (2026-12-16): the player is built after the launch. */}
       {player && (
-        <div data-recording-player className="col-span-2 pt-1">
+        <div data-recording-player className="w-full pt-1">
           {player}
         </div>
       )}
       {sources && sources.supports.length > 0 && (
-        <span className="col-start-2 text-small text-body">
+        <span className="w-full text-small text-body">
           Supports:{" "}
           {sources.supports.map((item, i) => (
             <span key={item.note}>
@@ -297,7 +306,8 @@ export function Recordings({
 }) {
   if (recordings.length === 0 && releases.length === 0) return null;
   return (
-    <ShowPart id="recordings" title={SHOW_SECTION_TITLES.recordings} card={card}>
+    // In a row of cards it takes two places, so a recording's name fits whole.
+    <ShowPart id="recordings" title={SHOW_SECTION_TITLES.recordings} card={card} className="md:col-span-2">
       <ul role="list" className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3">
         {recordings.map((recording) => (
           <RecordingLine

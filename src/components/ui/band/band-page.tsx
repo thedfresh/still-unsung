@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
 import Link from "next/link";
-import { TITLE_LINK } from "@/components/ui/styles";
+import { QUIET_LINK } from "@/components/ui/styles";
 import { HUNTER_SOLO_WORDS, bandLabel, bandSummary, bandTitle, isHunterSolo } from "@/lib/data/wording";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { publicHref } from "@/lib/record-links";
@@ -40,7 +40,7 @@ function HunterLink({ band }: { band: PublicBandPage }) {
   const href = publicHref("Person", HUNTER_KEY);
   return href ? (
     <p className="text-body">
-      <Link href={href} className={TITLE_LINK}>
+      <Link href={href} className={QUIET_LINK}>
         {HUNTER_SOLO_WORDS.toPerson}
       </Link>
     </p>
@@ -63,7 +63,7 @@ export function BandArticle({ band }: { band: PublicBandPage }) {
       summary={summaryOf(band)}
       jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
       theme={bandThemeClass(band)}
-      about="the band"
+      about={isHunterSolo(band) ? "his solo shows" : "the band"}
       facts={<BandTiles band={band} />}
       bandRule
     >

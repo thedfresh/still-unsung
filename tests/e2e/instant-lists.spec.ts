@@ -35,7 +35,7 @@ async function namesInView(page: Page): Promise<string[]> {
 /** The numbers of a column in the rows in view, top to bottom. */
 async function numbersInView(page: Page, column: number): Promise<number[]> {
   const texts = await listTable(page).locator(`tbody tr:not([hidden]) td:nth-child(${column})`).allInnerTexts();
-  return texts.map((text) => Number(text));
+  return texts.map((text) => Number.parseInt(text, 10));
 }
 
 const descending = (values: number[]) => values.every((value, i) => i === 0 || values[i - 1] >= value);

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { neighboursOf } from "@/lib/works/neighbours";
@@ -27,7 +28,7 @@ function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | unde
  * no effect on the gap of the next counted play. A fixed number of queries, whatever the number
  * of shows.
  */
-export async function getPublicWorkPerformances(workId: number, db: PrismaClient = getPrisma()): Promise<PublicPerformances> {
+async function readPublicWorkPerformances(workId: number, db: PrismaClient): Promise<PublicPerformances> {
   const { plays, summary } = await workPlaysAndSummary(db, workId, { anyKind: true });
   const showIds = plays.map((play) => play.showId);
   const [showRows, recorded] = await Promise.all([loadPerformanceShows(db, showIds), showsWithRecording(db, showIds)]);
@@ -71,4 +72,11 @@ export async function getPublicWorkPerformances(workId: number, db: PrismaClient
     longestGap: summary.longestGap && gapShow && gapFrom ? { gap: summary.longestGap.gap, from: gapFrom, show: gapShow } : null,
     rows: everyRow,
   };
+}
+
+const performancesOnce = cache(readPublicWorkPerformances);
+
+/** Every time the work was played, read once per request: `generateMetadata` and the page share the one read. */
+export function getPublicWorkPerformances(workId: number, db: PrismaClient = getPrisma()): Promise<PublicPerformances> {
+  return performancesOnce(workId, db);
 }

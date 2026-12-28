@@ -6,7 +6,7 @@ import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/r
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicPersonPage } from "@/lib/data/public/band-types";
 import Link from "next/link";
-import { TITLE_LINK } from "@/components/ui/styles";
+import { QUIET_LINK } from "@/components/ui/styles";
 import { HUNTER_BAND } from "@/lib/data/addresses/slugs";
 import { HUNTER_SOLO_WORDS, isHunterPerson, personSummary } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
@@ -36,7 +36,7 @@ function SoloLink({ person }: { person: PublicPersonPage }) {
   const href = publicHref("Band", HUNTER_BAND);
   return href ? (
     <p className="text-body">
-      <Link href={href} className={TITLE_LINK}>
+      <Link href={href} className={QUIET_LINK}>
         {HUNTER_SOLO_WORDS.toSolo}
       </Link>
     </p>

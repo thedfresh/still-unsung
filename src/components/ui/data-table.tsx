@@ -49,19 +49,19 @@ export interface DataRow {
 const SCROLL_CELLS =
   "[&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-body [&_tr[data-muted]_td]:text-muted [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0";
 
-/** A row of a "scroll" table: native table markup with no extra attributes, so a long list stays small. */
+/** A row of a "scroll" table: native table markup, so a long list stays small. Only a phone layout adds roles: its grid would drop the table semantics (Safari). */
 function LeanRow({ row, columns, phone }: { row: DataRow; columns: readonly DataColumn[]; phone: boolean }) {
   return (
-    <tr id={row.id} hidden={row.hidden} data-muted={row.muted || undefined} className={phone ? PHONE_ROW : undefined}>
+    <tr id={row.id} role={phone ? "row" : undefined} hidden={row.hidden} data-muted={row.muted || undefined} className={phone ? PHONE_ROW : undefined}>
       {columns.map((column) => {
         const className = [column.align === "end" ? "text-right" : "", phone ? PHONE_CELLS[column.phone ?? "hidden"] : "", column.className ?? ""].filter(Boolean).join(" ");
         return (
-          <td key={column.key} className={className || undefined}>
+          <td key={column.key} role={phone ? "cell" : undefined} className={className || undefined}>
             {row.cells[column.key]}
           </td>
         );
       })}
-      {phone && row.phoneLine ? <td className="col-span-2 text-label sm:hidden max-sm:py-0!">{row.phoneLine}</td> : null}
+      {phone && row.phoneLine ? <td role="cell" className="col-span-2 text-label sm:hidden max-sm:py-0!">{row.phoneLine}</td> : null}
     </tr>
   );
 }

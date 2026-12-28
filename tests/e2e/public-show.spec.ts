@@ -235,8 +235,8 @@ test.describe("public show page", () => {
     // The table's card border takes one pixel on each side.
     expect(Math.abs(box.width - column)).toBeLessThanOrEqual(2);
     // The cards sit below the table, not beside it.
-    const whoPlayed = (await page.getByRole("heading", { level: 2, name: "Who played", exact: true }).boundingBox())!;
-    expect(whoPlayed.y).toBeGreaterThan(box.y + box.height);
+    const onStage = (await page.getByRole("heading", { level: 2, name: "On stage", exact: true }).boundingBox())!;
+    expect(onStage.y).toBeGreaterThan(box.y + box.height);
 
     await page.setViewportSize({ width: 390, height: 900 });
     await page.goto(path);
@@ -256,7 +256,7 @@ test.describe("public show page", () => {
     for (const text of words) expect(text).toMatch(/^(\d+|First documented performance|Only documented performance|Last documented performance|Comeback)$/);
   });
 
-  test("Sources: the claims card with the evidence comes first, then the source notes; no Who played heading", async ({ page, context, baseURL }) => {
+  test("Sources: the claims card with the evidence comes first, then the source notes; no On stage heading", async ({ page, context, baseURL }) => {
     await signInAsCurator(context, baseURL);
     const fixture = await seedPublicShow();
     await page.goto(`/shows/${fixture.slug}?view=sources`);
@@ -265,7 +265,7 @@ test.describe("public show page", () => {
     await expect(claims.locator("dt").first()).toHaveText("Date");
     await expect(claims).toContainText("Evidence:");
     await expect(page.getByRole("heading", { name: "Sources", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Who played" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "On stage" })).toHaveCount(0);
     const [top, notes] = [(await claims.boundingBox())!, (await page.locator('section[aria-labelledby="sources"]').boundingBox())!];
     expect(top.y).toBeLessThan(notes.y);
     // Every footnote has a mark on the page (HSA-384).

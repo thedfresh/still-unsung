@@ -87,8 +87,7 @@ export function songDescription(work: Pick<PublicWorkPage, "title" | "kind" | "c
 /**
  * The summary paragraph of the song's Markdown copy: how many shows the archive records for the
  * song (SEO rules: "the summary says how many performances"). It has no "is a song by" sentence,
- * as the show page has none: the credits line says who wrote the song. `songLead` still words
- * the page's metadata description.
+ * as the show page has none: the credits line says who wrote the song.
  */
 export function songSummary(work: Pick<PublicWorkPage, "title">, plays: Pick<PublicPerformances, "total" | "first" | "last">): string {
   const title = `“${work.title}”`;
@@ -141,7 +140,7 @@ export const PERFORMANCES_TITLE = "Every documented performance";
 
 /** The line under that heading: what a row that does not count is, and what the gap counts. */
 export const PERFORMANCES_INTRO =
-  "Every instance of the song, one line each. A muted line is not a documented performance: a small label by its date says what it was, and it has no gap. Gap: the number of shows with a documented setlist since the last documented performance.";
+  "Every instance of the song, one line each. A muted line is not a documented performance: a small label by its date or band says what it was, and it has no gap. Gap: the number of shows with a documented setlist since the last documented performance.";
 
 /** The empty line of the song page's table of performances. */
 export const NO_PERFORMANCE_LINE = "The archive documents no performance of this song yet.";
