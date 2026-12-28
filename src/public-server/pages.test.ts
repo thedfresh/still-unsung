@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { PAGES } from "@/public-server/pages";
 
 // Every public page is drawn by the plain server. A page with no route here would come from
-// Next.js, without what the plain server does for each page, such as Back keeping the place.
+// Next.js, whose `no-store` header stops the browser from keeping the page for Back.
 
 /** Internal routes with no address of their own. `/years/<period>` is what `/shows/<period>` is drawn from. */
 const INTERNAL = ["/years/a-name"];
