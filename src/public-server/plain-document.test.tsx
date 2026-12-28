@@ -78,6 +78,7 @@ describe("HeadTags", () => {
     expect(meta("property", "og:locale")).toBe("en_US");
     expect(meta("property", "og:type")).toBe("website");
     expect(meta("name", "twitter:card")).toBe("summary");
+    expect(head.querySelector('link[rel="alternate"][type="application/rss+xml"]')?.getAttribute("href")).toBe("https://example.org/rss.xml");
     expect(head.querySelector('link[rel="icon"][href="/icon.svg"]')).not.toBeNull();
   });
 
