@@ -19,12 +19,12 @@ export function FactTiles({ tiles }: { tiles: readonly FactTile[] }) {
   return (
     <dl className="flex flex-wrap gap-x-10 gap-y-3 sm:gap-x-14" data-key-facts>
       {tiles.map((tile) => (
-        <div key={tile.label} className="flex min-w-0 flex-col-reverse gap-0.5">
+        <div key={tile.label} className="flex min-w-0 flex-col-reverse justify-end gap-0.5">
           <dt className="text-small text-body">
             {tile.label}
             {tile.note && <span>, {tile.note}</span>}
           </dt>
-          <dd className="break-words font-display text-lead font-semibold text-ink sm:text-2xl">{tile.value}</dd>
+          <dd className="break-words font-display text-lead font-semibold text-ink sm:text-2xl [&_a]:font-semibold">{tile.value}</dd>
         </div>
       ))}
     </dl>
