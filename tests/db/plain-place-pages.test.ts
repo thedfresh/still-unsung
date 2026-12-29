@@ -121,7 +121,7 @@ describe("the plain place pages need no JavaScript", () => {
 });
 
 describe("the place pages carry no standing text (HSA-663)", () => {
-  it("a venue, a town and a country: no summary sentence and no lead, the summary in the metadata and JSON-LD", async () => {
+  it("a venue, a town and a country: no summary sentence and no lead, the summary in the metadata", async () => {
     for (const slug of [fixture.slugs.hall, fixture.slugs.city, fixture.slugs.country, emptySlug]) {
       const page = await plainPage(placePath(slug));
       expectNoStandingText(page);

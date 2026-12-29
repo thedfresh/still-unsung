@@ -124,21 +124,27 @@ describe("the plain people and band pages need no JavaScript", () => {
 });
 
 describe("the person and band pages carry no standing text (HSA-663)", () => {
-  /** The figures of the key facts row, each said once on the page. */
+  /** The counts of the key facts row: no "3 shows" repeats one in words, and no note under a count repeats its number. */
   const expectEachTotalOnce = (page: Document) => {
     const main = page.querySelector("main")!;
-    const figures = [...main.querySelectorAll("[data-key-facts] dd")].map((dd) => dd.textContent ?? "").filter((figure) => /^\d+ (shows?|bands?)$/.test(figure));
-    expect(figures.length).toBeGreaterThan(0);
-    for (const figure of figures) expect(timesShown(drawnText(main), figure), figure).toBe(1);
+    const counts = [...main.querySelectorAll("[data-key-facts] > div")]
+      .map((tile) => ({ label: tile.querySelector("dt")?.textContent ?? "", figure: tile.querySelector("dd")?.textContent ?? "" }))
+      .filter((tile) => /^\d+$/.test(tile.figure));
+    expect(counts.length).toBeGreaterThan(0);
+    for (const { label, figure } of counts) {
+      expect(label, "the note under the count").not.toMatch(new RegExp(`\\b${figure}\\b`));
+      const noun = /band/i.test(label) ? "band" : "show";
+      for (const words of [`${figure} ${noun}`, `${figure} ${noun}s`]) expect(timesShown(drawnText(main), words), words).toBe(0);
+    }
   };
 
-  it("a person page: no summary sentence, the summary in the metadata and JSON-LD, each total once", async () => {
+  it("a person page: no summary sentence, the summary in the metadata, each total once", async () => {
     const page = await plainPage(personPath(fixture.slugs.jane));
     expectNoStandingText(page);
     expectEachTotalOnce(page);
   }, 60_000);
 
-  it("a band page: no summary sentence, the summary in the metadata and JSON-LD, each total once, and the band's colour as the rule", async () => {
+  it("a band page: no summary sentence, the summary in the metadata, each total once, and the band's colour as the rule", async () => {
     for (const slug of [fixture.slugs.bandA, fixture.slugs.bandB]) {
       const page = await plainPage(bandPath(slug));
       expectNoStandingText(page);

@@ -16,7 +16,7 @@ import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/r
 // (`src/app/(public)/bands/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
 // Each server reads the band; everything after that is here.
 
-/** The page's summary: the description of its metadata and JSON-LD, never shown on the page (HSA-663). */
+/** The page's summary: the description of its metadata, never shown on the page (HSA-663). */
 function summaryOf(band: PublicBandPage): string {
   return bandSummary({
     name: band.name,
@@ -60,7 +60,6 @@ export function BandArticle({ band }: { band: PublicBandPage }) {
       name={bandTitle(band)}
       label={bandLabel(band)}
       header={<HunterLink band={band} />}
-      summary={summaryOf(band)}
       jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
       theme={bandThemeClass(band)}
       about={isHunterSolo(band) ? "his solo shows" : "the band"}

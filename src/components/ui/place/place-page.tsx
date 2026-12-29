@@ -13,7 +13,7 @@ import { publicHref } from "@/lib/record-links";
 // (`src/app/(public)/places/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
 // Each server reads the place; everything after that is here.
 
-/** The page's summary: the description of its metadata and JSON-LD, never shown on the page (HSA-663). */
+/** The page's summary: the description of its metadata, never shown on the page (HSA-663). */
 function summaryOf(place: PublicPlacePage): string {
   return placeSummary({
     name: place.name,
@@ -43,7 +43,6 @@ export function PlaceArticle({ place }: { place: PublicPlacePage }) {
       record={place}
       name={place.name}
       label={kindText(place.kind)}
-      summary={summaryOf(place)}
       jsonLd={(url) => placeJsonLd(place, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the place"

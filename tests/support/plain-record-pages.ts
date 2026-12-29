@@ -119,8 +119,8 @@ const STANDING_TEXT = [/The archive records /, /The counts are provisional/i, /a
 /**
  * A record page (song, place, band, person) with no standing text (HSA-663): the tinted header
  * with the key facts in it, no summary sentence, no "The archive records …", no "provisional"
- * note and no list of what is left out. The summary is still the metadata's description and the
- * `description` of the record's JSON-LD. Returns the summary.
+ * note and no list of what is left out. The summary is still the metadata's description. The
+ * JSON-LD does not hold it: markup says only what the page shows. Returns the summary.
  */
 export function expectNoStandingText(page: Document): string {
   const main = page.querySelector("main")!;
@@ -130,7 +130,7 @@ export function expectNoStandingText(page: Document): string {
   expect(text, "the summary sentence").not.toContain(summary);
   for (const words of STANDING_TEXT) expect(text, String(words)).not.toMatch(words);
   const descriptions = headFacts(page).jsonLd.map((block) => (JSON.parse(block) as { description?: string }).description);
-  expect(descriptions, "the JSON-LD keeps the summary").toContain(summary);
+  expect(descriptions, "the JSON-LD does not hold the summary").not.toContain(summary);
   const hero = main.querySelector("[data-band-hero]");
   expect(hero?.querySelector("h1"), "the title in the tinted header").not.toBeNull();
   const facts = main.querySelector("[data-key-facts]");

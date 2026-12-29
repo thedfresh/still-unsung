@@ -1,6 +1,6 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { RECORD_FACT_LABELS, isHunterSolo, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, countLabel, isHunterSolo, publicCertaintyWords, membershipText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
 import { RecordName } from "@/components/ui/list/record-name";
@@ -14,7 +14,7 @@ import { SectionHeading } from "@/components/ui/section-heading";
  * and last show. The page gives no member count.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows) }];
+  const tiles: FactTile[] = band.totalShows > 0 ? [{ label: countLabel(RECORD_FACT_LABELS.shows, band.totalShows), value: String(band.totalShows) }] : [];
   const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
   return <FactTiles tiles={tiles} />;

@@ -9,12 +9,12 @@ import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
 import {
   RECORD_FACT_LABELS,
+  countLabel,
   kindText,
   MAIN_NAME_MARK,
   nameUseText,
   placeChildrenHeading,
   placeShowsCaption,
-  showsText,
   yearSpanText,
 } from "@/lib/data/wording";
 import { PlaceShowTable } from "./place-show-table";
@@ -108,10 +108,10 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
  * years of the first and last show, and for a town the number of its venues.
  */
 export function PlaceTiles({ place }: { place: PublicPlacePage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows) }];
+  const tiles: FactTile[] = place.totalShows > 0 ? [{ label: countLabel(RECORD_FACT_LABELS.shows, place.totalShows), value: String(place.totalShows) }] : [];
   const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
-  if (place.venueCount > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.venueCount) });
+  if (place.venueCount > 0) tiles.push({ label: countLabel(RECORD_FACT_LABELS.venues, place.venueCount), value: String(place.venueCount) });
   return <FactTiles tiles={tiles} />;
 }
 

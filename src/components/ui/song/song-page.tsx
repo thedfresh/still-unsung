@@ -47,7 +47,6 @@ export async function SongArticle({ work }: { work: PublicWorkPage }) {
       kind="Work"
       record={work}
       name={work.title}
-      summary={songDescription(work, plays)}
       header={
         <>
           {work.workingTitle && <p className="text-small text-body">{WORKING_TITLE_NOTE}</p>}

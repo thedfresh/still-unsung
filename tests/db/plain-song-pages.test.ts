@@ -93,7 +93,7 @@ describe("the plain song pages need no JavaScript", () => {
 });
 
 describe("the song pages carry no standing text (HSA-663)", () => {
-  it("no summary sentence and no provisional note; the summary is in the metadata, the JSON-LD and the Markdown copy", async () => {
+  it("no summary sentence and no provisional note; the summary is in the metadata and the Markdown copy", async () => {
     for (const path of [songPath(), `/songs/${fixture.slugs.never}`]) expectNoStandingText(await plainPage(path));
     const copy = await servers.html(servers.plainOrigin, `${songPath()}.md`);
     expect(copy).toContain(`The archive documents “${fixture.titles.main}” in `);

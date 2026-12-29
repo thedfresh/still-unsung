@@ -33,6 +33,11 @@ describe("FeatureBlock: the one entry of a page", () => {
     expect(lines).toEqual(["Invented Hall, Testville, CA", "Invented Band, set 1"]);
   });
 
+  it("names one of two shows on a date by its time", () => {
+    const { getByRole } = render(<FeatureBlock show={{ slug: "1983-09-24-late", date: firm, timeText: "Late" }} theme="band-robert-hunter" />);
+    expect(getByRole("link").textContent).toBe("September 24, 1983 (Late)");
+  });
+
   it("keeps the doubt mark of a possible date, and writes the date as text when the show has no page", () => {
     const { container, queryByRole } = render(<FeatureBlock show={{ slug: null, date: { ...firm, dateCertainty: "POSSIBLE" } }} theme="band-robert-hunter" />);
     expect(queryByRole("link")).toBeNull();

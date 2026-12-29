@@ -2,13 +2,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { QUIET_LINK } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { publicDate, publicDateMark } from "@/lib/data/wording";
+import { dateWithTime, publicDate, publicDateMark } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 
 /** The show a feature block names: its address and its date. */
 export interface FeaturedShow {
   slug: string | null;
   date: Parameters<typeof publicDate>[0];
+  /** "Early", "Late" or a time, when the date needs it to name one show. */
+  timeText?: string | null;
 }
 
 /**
@@ -20,7 +22,8 @@ export interface FeaturedShow {
 export function FeatureBlock({ show, theme, lines = [] }: { show: FeaturedShow; theme: string; lines?: ReactNode[] }) {
   const date = publicDateMark(show.date);
   const href = publicHref("Show", show.slug);
-  const words = date.iso ? <time dateTime={date.iso}>{date.text}</time> : date.text;
+  const text = dateWithTime(date.text, show.timeText ?? null);
+  const words = date.iso ? <time dateTime={date.iso}>{text}</time> : text;
   return (
     <div data-feature-block className={`${theme} flex flex-col gap-1 border-l-6 border-band-bar py-1 pl-5`}>
       <p className="font-display text-title font-semibold text-ink">

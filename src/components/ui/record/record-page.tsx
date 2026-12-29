@@ -42,8 +42,7 @@ const LONG_TITLE = 30;
  * the key facts in one row. The band's colour is the top rule: a band page's own, else Robert
  * Hunter's. Then the body: page text and the page's own sections in `children`, each as wide as
  * its content. Then the foot (written about, elsewhere) and the cite line. No summary sentence:
- * the summary is only in the metadata, the JSON-LD and the Markdown copy. The page gives only
- * what is its own.
+ * the summary is only in the metadata and the Markdown copy. The page gives only what is its own.
  */
 export async function RecordPage({
   kind,
@@ -51,7 +50,6 @@ export async function RecordPage({
   name,
   label,
   header,
-  summary,
   jsonLd,
   theme,
   about,
@@ -68,8 +66,6 @@ export async function RecordPage({
   label?: ReactNode;
   /** More lines in the header, under the name. */
   header?: ReactNode;
-  /** The page's summary sentence. Never drawn (HSA-663): it is the `description` of the JSON-LD, as of the metadata. */
-  summary: string;
   /** The JSON-LD of the record, from the page's address. */
   jsonLd: (url: string) => Record<string, unknown>;
   /** The band theme class of the page. */
@@ -94,16 +90,15 @@ export async function RecordPage({
     end: <OutsideLinks links={record.links} about={about} />,
   };
 
-  const titleSize = name.length > LONG_TITLE ? "text-hero-phone sm:text-title lg:text-4xl" : "text-title sm:text-5xl";
+  const titleSize = name.length > LONG_TITLE ? "text-title sm:text-4xl lg:text-5xl" : "text-record-phone sm:text-record";
 
   return (
     <>
       <article className={`${theme} w-full`}>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText({ ...jsonLd(url), description: summary }) }} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
         <BandHero
           theme={theme}
-          width="site"
           band={label}
           top={<Breadcrumbs steps={steps} current={name} tinted />}
           actions={<RecordEditLink type={kind} id={record.id} />}
@@ -117,7 +112,7 @@ export async function RecordPage({
         >
           <div className="pb-5" />
         </BandHero>
-        <div data-record-body className="mx-auto w-full max-w-site px-4 py-6 sm:px-6">
+        <div data-record-body className="mx-auto w-full max-w-page px-4 py-6 sm:px-6 lg:px-10">
           {/* Each section is as wide as its content (HSA-663), never wider than the column: a heading's rule ends with its section. A long list takes the whole column (`ListSection`). */}
           <div className="flex flex-col items-start gap-6 *:max-w-full">
             {record.pageText ? <PublicText source={record.pageText} /> : null}
@@ -158,7 +153,7 @@ export function SideBySide({ children }: { children: ReactNode }) {
 export function recordRoute<P extends object>(Page: (props: P) => Promise<ReactNode>) {
   return function RecordRoute(props: P) {
     return (
-      <Suspense fallback={<p className="mx-auto w-full max-w-site p-8">Loading…</p>}>
+      <Suspense fallback={<p className="mx-auto w-full max-w-page p-8">Loading…</p>}>
         <Page {...props} />
       </Suspense>
     );

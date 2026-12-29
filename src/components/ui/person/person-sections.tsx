@@ -10,13 +10,12 @@ import {
   PERSON_SHOW_COLUMNS,
   PERSON_SHOWS_TITLE,
   SETLIST_COUNT_NOTE,
-  bandsText,
+  countLabel,
   publicCertaintyWords,
   instrumentsText,
   membershipText,
   personRolesText,
   setlistsText,
-  showsText,
 } from "@/lib/data/wording";
 import { PersonShowTable } from "./person-show-table";
 
@@ -31,11 +30,11 @@ const ShowTable = island("person-show-table", PersonShowTable);
 export function PersonTiles({ person }: { person: PublicPersonPage }) {
   const tiles: FactTile[] = [];
   if (person.totalShows > 0 && person.first && person.last) {
-    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
+    tiles.push({ label: countLabel(PERSON_FACT_LABELS.shows, person.totalShows), value: String(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
     if (person.totalShows === 1) tiles.push({ label: PERSON_FACT_LABELS.only, value: <ShowDateLink show={person.first} /> });
     else tiles.push({ label: PERSON_FACT_LABELS.first, value: <ShowDateLink show={person.first} /> }, { label: PERSON_FACT_LABELS.last, value: <ShowDateLink show={person.last} /> });
   }
-  if (person.bandCount > 0) tiles.push({ label: PERSON_FACT_LABELS.bands, value: bandsText(person.bandCount) });
+  if (person.bandCount > 0) tiles.push({ label: countLabel(PERSON_FACT_LABELS.bands, person.bandCount), value: String(person.bandCount) });
   return <FactTiles tiles={tiles} />;
 }
 
