@@ -23,7 +23,8 @@ test.describe("public place pages", () => {
     const table = page.getByRole("table", { name: `Shows at ${fixture.names.city}` });
     // A header and 7 shows: the 6 counted ones and the hall's studio date, listed and marked (item 189).
     await expect(table.getByRole("row")).toHaveCount(8);
-    await expect(table.getByText(`studio ${fixture.tag}`, { exact: true })).toBeVisible();
+    // The type reads as on a show card, with a capital (`cardKindWords`).
+    await expect(table.getByText(`Studio ${fixture.tag}`, { exact: true })).toBeVisible();
     await expect(table.getByRole("columnheader", { name: "Venue" })).toBeAttached();
     await expect(table.getByRole("link", { name: "1978-05-01" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.club}`);
     // A venue page has no venue column: every show is at the venue.
