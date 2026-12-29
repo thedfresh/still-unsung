@@ -26,12 +26,12 @@ export function YearChartBars({ chart }: { chart: YearChart }) {
         {name}
       </figcaption>
       <div aria-hidden="true">
-        <div className="flex h-24 items-end gap-px border-b-2 border-band-bar sm:gap-0.5">
+        <div className="flex h-16 items-end gap-px border-b-2 border-band-bar sm:h-24 sm:gap-0.5">
           {chart.years.map((year) => (
             <div key={year.year} title={YEAR_CHART_WORDS.bar(year.year, year.total)} className="relative flex h-full flex-1 flex-col-reverse">
               {year.year === labelled && <span className="absolute bottom-full left-1/2 -translate-x-1/2 text-label font-semibold text-body">{year.total}</span>}
               {year.parts.map((part) => (
-                <div key={part.group} className={`${groupThemeClass(part.group)} bg-band-bar`} style={{ height: `${(part.count / chart.highest) * 100}%` }} />
+                <div key={part.group} className={`${groupThemeClass(part.group)} min-h-0.75 bg-band-bar`} style={{ height: `${(part.count / chart.highest) * 100}%` }} />
               ))}
             </div>
           ))}

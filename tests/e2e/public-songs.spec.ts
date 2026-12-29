@@ -7,9 +7,8 @@ import { columnText, sortTableBy } from "../support/sort-table";
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 
 // The seed's shows have no venue and no band, so the table leaves those columns out (HSA-664):
-// its cells are the date, the set, the previous song, the next song and the gap.
+// its cells are the date, the set, the previous song and the next song. Its four rows have no Gap column.
 const NEXT_CELL = 3;
-const GAP_CELL = 4;
 test.describe("public song pages", () => {
 
   test("the song page has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
@@ -41,25 +40,21 @@ test.describe("public song pages", () => {
     }
   });
 
-  test("the headings sort in the page; a second click reverses; a row that does not count has no gap and stays muted", async ({ page }, testInfo) => {
+  test("the headings sort in the page; a second click reverses; a row that does not count stays muted; four rows have no Gap column", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "The phone and tablet widths sort by the next song, below.");
     const fixture = await seedPublicSongs();
     const path = `/songs/${fixture.slugs.main}`;
     await page.goto(path);
     const table = page.getByRole("table", { name: "Performances" });
-    // Date order by default: the fragment sits between the two counted plays and has a dash in the Gap cell.
+    // Date order by default: the fragment sits between the two counted plays.
     const fragment = table.locator("tbody tr").filter({ hasText: "fragment" });
-    await expect(fragment.locator("td").nth(GAP_CELL)).toHaveText("—");
+    await expect(table.getByRole("columnheader", { name: "Gap" })).toHaveCount(0);
     await expect(fragment).toHaveAttribute("data-muted", "true");
     await expect(table.locator("tbody tr").nth(1).locator("[data-row-label]")).toHaveText("fragment");
     await sortTableBy(page, table, "Date", "desktop");
     await expect(page).toHaveURL(/dir=desc/);
     await expect(table.getByRole("columnheader", { name: "Date" })).toHaveAttribute("aria-sort", "descending");
     await expect(table.locator("tbody tr").first().locator("[data-row-label]")).toHaveText("soundcheck");
-    await sortTableBy(page, table, "Gap", "desktop");
-    await expect(page).toHaveURL(/sort=gap&dir=desc/);
-    // The only counted play with a gap comes first; the rows with a dash follow, and the fragment stays muted.
-    await expect(table.locator("tbody tr").first().locator("td").nth(GAP_CELL)).toHaveText(/^\d+$/);
     await expect(fragment).toHaveAttribute("data-muted", "true");
     await checkPage(page, new URL(page.url()).pathname + new URL(page.url()).search);
   });
@@ -107,7 +102,7 @@ test.describe("public song pages", () => {
     // The form a reader sends: a sort select with every column, an order select, back to the section.
     const form = page.locator('form[action$="#performances-section"]');
     await expect(form).toHaveAttribute("action", `${path}#performances-section`);
-    await expect(form.locator('select[name="sort"] option')).toHaveText(["Date", "Set", "Previous song", "Next song", "Gap"]);
+    await expect(form.locator('select[name="sort"] option')).toHaveText(["Date", "Set", "Previous song", "Next song"]);
     await expect(form.locator('select[name="dir"] option')).toHaveCount(2);
     // What the form sends comes back as the page's sort: the form shows it chosen. (A shared link's order is checked above.)
     await page.goto(`${path}?sort=after&dir=desc`);
@@ -149,7 +144,7 @@ test.describe("public song pages", () => {
     }
   });
 
-  test("the performance table is full width at 1440 px, and its rows are blocks at 390 px with no sideways scroll", async ({ page }, testInfo) => {
+  test("the performance table is full width at 1440 px, and its rows are two-column blocks at 390 px with no sideways scroll", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "This test sets its own widths: 1440 px and 390 px.");
     const fixture = await seedPublicSongs();
     const path = `/songs/${fixture.slugs.main}`;
@@ -168,7 +163,7 @@ test.describe("public song pages", () => {
     await page.goto(path);
     const rows = page.getByRole("table", { name: "Performances" }).locator("tbody tr");
     await expect(rows).toHaveCount(4);
-    expect(await rows.evaluateAll((all) => all.map((row) => getComputedStyle(row).display))).toEqual(["block", "block", "block", "block"]);
+    expect(await rows.evaluateAll((all) => all.map((row) => getComputedStyle(row).display))).toEqual(["grid", "grid", "grid", "grid"]);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

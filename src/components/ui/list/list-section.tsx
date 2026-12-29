@@ -21,7 +21,7 @@ export function ListSection({
   title: string;
   total: number;
   empty: string;
-  /** One short line beside the heading on how to read a column, when the table needs it (the song's Gap). */
+  /** One short line beside the heading on how to read a column, when the table needs it (the song's Gap). Not on a phone, where the rows have no columns. */
   aside?: string;
   /** The rows: a sorted table (`SortTable`) or cards. */
   table: ReactNode;
@@ -37,7 +37,7 @@ export function ListSection({
               {title}
             </SectionHeading>
           </div>
-          {total > 0 && <p className="mb-3.5 text-small text-body">{aside}</p>}
+          {total > 0 && <p className="mb-3.5 text-small text-body max-sm:hidden">{aside}</p>}
         </div>
       ) : (
         <SectionHeading id={headingId} look="band">

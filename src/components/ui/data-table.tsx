@@ -14,9 +14,10 @@ export interface DataColumn {
    * The phone layout of a "scroll" table (under 640 px). A table where a column has this puts each
    * row on two lines with no labels: "name" at the left of the first line, "count" at its right.
    * A "hidden" column is left out; the row's `phoneLine` is the second line. The headings stay, as
-   * the sort controls, in one wrapped line.
+   * the sort controls, in one wrapped line. In a "stack" table the same words drop the labels: "line"
+   * takes a whole line under the first (HSA-664).
    */
-  phone?: "name" | "count" | "hidden";
+  phone?: "name" | "count" | "line" | "hidden";
   /**
    * The heading sorts by the column: a link to the sorted view (`href`), or a button that sorts in
    * the page (`onSort`, an instant list). `sorted` is the column's state now.
@@ -71,6 +72,7 @@ const PHONE_ROW = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-
 const PHONE_CELLS = {
   name: "max-sm:col-start-1 max-sm:min-w-0 max-sm:break-words",
   count: "max-sm:col-start-2 max-sm:text-right max-sm:tabular-nums",
+  line: "max-sm:col-span-2",
   hidden: "max-sm:hidden",
 } as const;
 
@@ -80,18 +82,24 @@ const PHONE_CELLS = {
  * A row with a detail is marked `data-joined`: its line is under the detail row (`data-detail`).
  */
 function StackRow({ row, columns }: { row: DataRow; columns: readonly DataColumn[] }) {
+  const compact = columns.some((column) => column.phone);
   const stripe = row.band === undefined ? undefined : bandStripeClass(row.band);
   return (
     <>
-      <tr id={row.id} role="row" hidden={row.hidden} data-muted={row.muted || undefined} data-joined={row.detail ? "" : undefined} className={stripe}>
+      <tr id={row.id} role="row" hidden={row.hidden} data-muted={row.muted || undefined} data-joined={row.detail ? "" : undefined} data-compact={compact ? "" : undefined} className={stripe}>
         {columns.map((column) => {
           const className = [column.align === "end" ? "sm:text-right" : "", column.className ?? ""].join(" ").trim();
           return (
-            <td key={column.key} role="cell" data-label={column.label} className={className || undefined}>
+            <td key={column.key} role="cell" data-label={column.label} data-phone={compact ? (column.phone ?? "hidden") : undefined} className={className || undefined}>
               {row.cells[column.key]}
             </td>
           );
         })}
+        {compact && row.phoneLine ? (
+          <td role="cell" data-phone="line" className="text-small sm:hidden">
+            {row.phoneLine}
+          </td>
+        ) : null}
       </tr>
       {row.detail && (
         <tr role="row" hidden={row.hidden} data-muted={row.muted || undefined} data-detail="" className={stripe}>

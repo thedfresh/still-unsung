@@ -32,6 +32,8 @@ beforeAll(async () => {
   await query(`UPDATE works SET "dateYear" = 1970, "dateCertainty" = 'POSSIBLE', "writtenForPersonId" = $1, "writtenForCertainty" = 'POSSIBLE' WHERE id = $2`, [writer.id, main.id]);
   const book = await db.source.findFirstOrThrow({ where: { title: `Test Book ${fixture.tag}` } });
   await row("source_works", ["id", "sourceId", "workId"], [await entity("SOURCE_WORK"), book.id, main.id]);
+  // A song with one performance has a page: the feature block (the size rule `one`).
+  await query(`UPDATE works SET slug = $1 WHERE title = $2`, [closerSlug(), fixture.titles.closer]);
   servers = await startPlainServers();
 }, 120_000);
 
@@ -40,10 +42,11 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
+const closerSlug = () => `closer-song-${fixture.tag}`;
 const songPath = () => `/songs/${fixture.slugs.main}`;
 
 /** The pages compared: the plain list, a search and a tab, a name box, the song pages and a sort. */
-const PATHS = () => ["/songs", `/songs?q=main&wrote=words&sort=plays&dir=desc`, `/songs?sang=Singer`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`];
+const PATHS = () => ["/songs", `/songs?q=main&wrote=words&sort=plays&dir=desc`, `/songs?sang=Singer`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`];
 
 describe("the plain server draws the song list and the song pages as Next.js does", () => {
   it("the same HTML inside <main>", async () => {
@@ -110,7 +113,8 @@ describe("the song pages carry no standing text (HSA-663)", () => {
 
 describe("the song page's order and sections (HSA-664)", () => {
   it("nothing but the cite line comes after the performances", async () => {
-    for (const path of [songPath(), `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`]) {
+    expect((await plainPage(`/songs/${closerSlug()}`)).querySelector("#performances-section [data-feature-block]")).not.toBeNull();
+    for (const path of [songPath(), `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`]) {
       const main = (await plainPage(path)).querySelector("main")!;
       const article = main.querySelector("article")!;
       const body = article.querySelector("[data-record-body]")!;

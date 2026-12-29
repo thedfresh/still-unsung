@@ -88,7 +88,8 @@ const setInLine = (set: string) => `${set.charAt(0).toLowerCase()}${set.slice(1)
  */
 function OnePerformance({ row }: { row: PublicPerformance }) {
   const set = setOf(row);
-  const sides = sidesLine(row);
+  // A row that is only a studio session or the like names no songs on each side.
+  const sides = row.showKind ? null : sidesLine(row);
   const band = row.band ? (
     <span className="font-semibold text-band-ink">
       <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small />
@@ -110,7 +111,7 @@ function OnePerformance({ row }: { row: PublicPerformance }) {
     );
   }
   return (
-    <section aria-labelledby="performances-heading" id={PERFORMANCES_ANCHOR} className="w-full max-w-md">
+    <section aria-labelledby="performances-heading" id={PERFORMANCES_ANCHOR} className="w-md">
       <SectionHeading id="performances-heading" look="band">
         {onePerformanceHeading(row)}
       </SectionHeading>

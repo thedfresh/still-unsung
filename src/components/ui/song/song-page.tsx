@@ -55,7 +55,7 @@ function SongSections({ work }: { work: PublicWorkPage }) {
         </div>
       )}
       {narrow.map((one) => (
-        <div key={one.key} className="min-w-0 max-w-full flex-[1_1_300px]">
+        <div key={one.key} className="min-w-0 max-w-md flex-[1_1_300px]">
           {one.section}
         </div>
       ))}

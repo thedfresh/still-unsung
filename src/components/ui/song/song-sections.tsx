@@ -161,11 +161,11 @@ function SourceLine({ source }: { source: PublicSourceContent }) {
   );
 }
 
-function SourceGroup({ title, sources, className }: { title: string; sources: PublicSourceContent[]; className?: string }) {
+function SourceGroup({ title, sources, className }: { title: string | null; sources: PublicSourceContent[]; className?: string }) {
   if (sources.length === 0) return null;
   return (
     <div className={className}>
-      <h3 className="font-semibold text-ink">{title}</h3>
+      {title && <h3 className="font-semibold text-ink">{title}</h3>}
       <ul role="list" className="flex flex-col gap-1">
         {sources.map((source) => (
           <SourceLine key={source.id} source={source} />
@@ -175,7 +175,7 @@ function SourceGroup({ title, sources, className }: { title: string; sources: Pu
   );
 }
 
-/** The albums the work is on, then the other sources that carry it (a book, a songbook). */
+/** The albums the work is on, then the other sources that carry it (a book, a songbook). With albums only, the heading says so and there is no second one. */
 export function Releases({ sources }: { sources: PublicSourceContent[] }) {
   if (sources.length === 0) return null;
   const albums = sources.filter((source) => isAlbumKind(source.kind));
@@ -183,9 +183,9 @@ export function Releases({ sources }: { sources: PublicSourceContent[] }) {
   return (
     <section aria-labelledby="releases">
       <SectionHeading id="releases" look="band">
-        Albums and other sources
+        {other.length === 0 ? "Albums" : "Albums and other sources"}
       </SectionHeading>
-      <SourceGroup title="On albums" sources={albums} className="mb-2" />
+      <SourceGroup title={other.length === 0 ? null : "On albums"} sources={albums} className="mb-2" />
       <SourceGroup title="Also in" sources={other} />
     </section>
   );

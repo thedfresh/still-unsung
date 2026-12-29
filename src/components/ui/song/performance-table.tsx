@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import type { PublicPerformance } from "@/lib/data/public/work-types";
-import { PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, gapCellText, mutedRowLabel } from "@/lib/data/wording";
+import { PERFORMANCES_TITLE, PERFORMANCE_COLUMNS, SIDE_WORDS, gapCellText, mutedRowLabel } from "@/lib/data/wording";
 import { showColumns, sortTableRows, type SortColumns } from "@/components/ui/list/sort-rows";
 import { ShowBandCell, ShowDateCell } from "@/components/ui/list/show-date";
 import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
@@ -28,13 +28,13 @@ function Side({ side }: { side: PublicPerformance["before"] }) {
  * old server sort, so an old `?sort=gap&dir=desc` address keeps its sort. A number sorts high first.
  */
 const COLUMNS: SortColumn[] = [
-  { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-  { key: "venue", label: PERFORMANCE_COLUMNS.venue, firstDir: "asc" },
-  { key: "band", label: PERFORMANCE_COLUMNS.band, firstDir: "asc" },
-  { key: "set", label: PERFORMANCE_COLUMNS.set, firstDir: "asc" },
-  { key: "before", label: PERFORMANCE_COLUMNS.before, firstDir: "asc" },
-  { key: "after", label: PERFORMANCE_COLUMNS.after, firstDir: "asc" },
-  { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", firstDir: "desc" },
+  { key: "date", label: PERFORMANCE_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc", phone: "name" },
+  { key: "venue", label: PERFORMANCE_COLUMNS.venue, firstDir: "asc", phone: "line" },
+  { key: "band", label: PERFORMANCE_COLUMNS.band, firstDir: "asc", phone: "count" },
+  { key: "set", label: PERFORMANCE_COLUMNS.set, firstDir: "asc", phone: "hidden" },
+  { key: "before", label: PERFORMANCE_COLUMNS.before, firstDir: "asc", phone: "hidden" },
+  { key: "after", label: PERFORMANCE_COLUMNS.after, firstDir: "asc", phone: "hidden" },
+  { key: "gap", label: PERFORMANCE_COLUMNS.gap, align: "end", firstDir: "desc", phone: "hidden" },
 ];
 
 /** The table's own order: the show order, oldest first. */
@@ -43,6 +43,11 @@ const DEFAULTS = { sort: "date", dir: "asc" } as const;
 /** What a muted row was, in a small label by its date. The type of a show that does not count is after the band, so the label does not say it again. */
 function labelOf(row: PublicPerformance): string | null {
   return row.showKind ? null : mutedRowLabel(row);
+}
+
+/** The last line of a row on a phone: "Encore · after Ariel". Null with no set and no song before. */
+function phoneLineOf(row: PublicPerformance): string | null {
+  return [setOf(row), row.before && `${SIDE_WORDS.after} ${row.before.title}`].filter(Boolean).join(" · ") || null;
 }
 
 /** One performance as the cells of a table row. */
@@ -70,7 +75,7 @@ export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
     after: (row) => row.after?.title ?? null,
     gap: (row) => row.gap,
   };
-  return sortTableRows(rows, columns, (row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand }));
+  return sortTableRows(rows, columns, (row) => ({ key: `${row.show.id}-${row.segmentId}`, cells: cellsOf(row), muted: row.kind !== "played", band: row.showBand, phoneLine: phoneLineOf(row) }));
 }
 
 /**

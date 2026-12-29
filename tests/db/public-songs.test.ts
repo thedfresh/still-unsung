@@ -45,7 +45,7 @@ describe("every time played (A3.3) and the counting rules (item 80)", () => {
       [fixture.showSlugs[3], "played", 2],
       [fixture.showSlugs[4], "soundcheck", null],
     ]);
-    expect([all.total, all.heardCount, all.rows.length]).toEqual([2, 2, 4]);
+    expect([all.total, all.rows.length]).toEqual([2, 4]);
   });
 });
 

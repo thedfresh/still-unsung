@@ -1,4 +1,5 @@
 import type { PublicPerformance } from "@/lib/data/public/work-types";
+import { entrySize } from "@/lib/records/entry-size";
 
 // The columns of the song page's performance table that hold a value (HSA-664). A plain module,
 // not a client one: the page (on the server) and the table (an island) both read it, and a value
@@ -38,7 +39,7 @@ function holds(row: PublicPerformance, key: PerformanceKey): boolean {
   }
 }
 
-/** The columns the table shows: a column with no value in any row is left out. */
+/** The columns the table shows: a column with no value in any row is left out, and so is the gap of a song with two to five rows (the size rule `few`). */
 export function shownPerformanceKeys(rows: readonly PublicPerformance[]): PerformanceKey[] {
-  return PERFORMANCE_KEYS.filter((key) => rows.some((row) => holds(row, key)));
+  return PERFORMANCE_KEYS.filter((key) => !(key === "gap" && entrySize(rows.length) === "few") && rows.some((row) => holds(row, key)));
 }

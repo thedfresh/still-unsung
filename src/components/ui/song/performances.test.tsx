@@ -51,11 +51,8 @@ function plays(rows: PublicPerformance[]): PublicPerformances {
   const played = rows.filter((one) => one.kind === "played");
   return {
     total: played.length,
-    segmentCount: played.length,
-    heardCount: rows.length - played.length,
     first: played[0]?.show ?? null,
     last: played.at(-1)?.show ?? null,
-    firstHeard: rows[0] ? { show: rows[0].show, how: rows[0].kind } : null,
     longestGap: played.length > 1 ? { gap: 2, from: show(1, 1976), show: show(2, 1978) } : null,
     rows,
     yearChart: null,
@@ -96,20 +93,24 @@ describe("the song page's performances, by the number of rows (HSA-664)", () => 
   });
 
   it("one studio session only: its kind as the heading, and its type said once", () => {
-    const studio = row(1, { kind: "studio session", showKind: "Studio Session", set: "Studio Session", before: null, after: null, gap: null });
+    const studio = row(1, { kind: "studio session", showKind: "Studio Session", set: "Studio Session", gap: null });
     const page = draw(plays([studio]));
     expect(heading(page)).toBe("Studio session only");
     const block = page.querySelector("[data-feature-block]")!;
     expect(block.textContent).not.toMatch(/studio session/i);
+    // Only the band: the songs on each side say nothing for a session.
+    expect(block.textContent).not.toContain("Before Song");
     expect(songKeyFacts(plays([studio]))).toEqual([]);
   });
 
-  it("five: the table with no key facts", () => {
+  it("five: the table with no key facts and no gap", () => {
     const five = plays(rowsOf(5));
     const page = draw(five);
     expect(heading(page)).toBe("Performances");
     expect(page.querySelectorAll("tbody tr")).toHaveLength(5);
     expect(page.querySelector("[data-feature-block]")).toBeNull();
+    expect(page.querySelector("thead")?.textContent).not.toContain("Gap");
+    expect(page.textContent).not.toContain(GAP_NOTE);
     expect(songKeyFacts(five)).toEqual([]);
   });
 
@@ -129,13 +130,21 @@ describe("the song page's performances, by the number of rows (HSA-664)", () => 
 
 describe("the performances table's columns", () => {
   it("leaves out a column with no value in any row, and the gap line goes with the Gap column", () => {
-    const page = draw(plays(rowsOf(3).map((one) => ({ ...one, before: null, gap: null }))));
+    const page = draw(plays(rowsOf(6).map((one) => ({ ...one, before: null, gap: null }))));
     const headings = [...page.querySelectorAll("thead th")].map((th) => th.textContent ?? "");
     expect(headings.some((text) => text.includes("Previous song"))).toBe(false);
     expect(headings.some((text) => text.includes("Gap"))).toBe(false);
     expect(headings.some((text) => text.includes("Next song"))).toBe(true);
     expect(page.textContent).not.toContain(GAP_NOTE);
-    expect(draw(plays(rowsOf(3))).textContent).toContain(GAP_NOTE);
+    expect(draw(plays(rowsOf(6))).textContent).toContain(GAP_NOTE);
+  });
+
+  it("gives a phone row its date and band, its venue, then the set and the song before, with no labels", () => {
+    const tr = draw(plays(rowsOf(2))).querySelector("tbody tr")!;
+    expect(tr.hasAttribute("data-compact")).toBe(true);
+    const at = (place: string) => [...tr.querySelectorAll(`[data-phone="${place}"]`)].map((cell) => cell.textContent);
+    expect(at("count")).toEqual(["Invented Band"]);
+    expect(at("line")).toEqual(["Invented Hall, Testville, CA", "Set 1 · after Before Song"]);
   });
 
   it("says a studio session once in its row: after the band, not again as the set", () => {

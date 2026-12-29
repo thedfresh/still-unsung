@@ -61,16 +61,12 @@ async function readPublicWorkPerformances(workId: number, db: PrismaClient): Pro
     ...setFacts(segmentById.get(play.segmentId), bands.get(play.showId)),
     showBand: showBandTheme(bands.get(play.showId)),
   }));
-  const firstHeard = dated[0];
   const gapShow = summary.longestGap && labels.get(summary.longestGap.showId);
   const gapFrom = summary.longestGap && labels.get(summary.longestGap.fromShowId);
   return {
     total: played.length,
-    segmentCount: summary.segmentCount,
-    heardCount: dated.length - played.length,
     first: played[0]?.show ?? null,
     last: played[played.length - 1]?.show ?? null,
-    firstHeard: firstHeard ? { show: firstHeard.show, how: firstHeard.kind } : null,
     longestGap: summary.longestGap && gapShow && gapFrom ? { gap: summary.longestGap.gap, from: gapFrom, show: gapShow } : null,
     rows: everyRow,
     yearChart: yearChart(everyRow.map((row) => ({ year: row.show.date.dateYear, group: bandGroup(row.showBand) }))),
