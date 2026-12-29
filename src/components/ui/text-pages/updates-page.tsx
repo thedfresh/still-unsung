@@ -80,7 +80,7 @@ function ListedGroup({ group }: { group: UpdateGroup }) {
         {UPDATE_KIND_WORDS[group.kind]}
         <span className="font-sans text-small font-normal text-muted">{updatesShowCount(group.count)}</span>
       </h2>
-      <ol className="flex flex-col rounded-card border border-line bg-paper">{group.shows.map(showEntry)}</ol>
+      <ol className="show-rows rounded-card border border-line bg-paper">{group.shows.map(showEntry)}</ol>
     </section>
   );
 }

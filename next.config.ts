@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
     // The editor of a record lives at its bare address; the old `/edit` address answers with one permanent redirect.
     return [
       { source: "/admin/:kind(works|people|bands|places|sources|shows)/:id/edit", destination: "/admin/:kind/:id", permanent: true },
+      // The tapes page moved to `/tapes` for good (HSA-666); the query goes with it, so `?list=dated` still opens a view.
+      { source: "/tapes-wanted", destination: "/tapes", statusCode: 301 },
     ];
   },
   /* config options here */

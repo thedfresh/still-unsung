@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { viewTabClass } from "@/components/ui/styles";
 import { useViewerRole } from "@/components/ui/use-viewer-role";
 import { SHOW_VIEWS, showViewHint, showViewHref, type ShowView } from "@/lib/shows/show-views";
 
@@ -17,9 +18,7 @@ export function ViewTab({ slug, view, current }: { slug: string; view: ShowView;
       href={showViewHref(slug, item.view)}
       aria-current={item.view === current ? "page" : undefined}
       scroll={false}
-      className={`border-b-3 pb-2.5 pt-3 font-semibold ${
-        item.view === current ? "border-band-bar text-ink" : "border-transparent text-body hover:border-band-bar/40 hover:text-ink"
-      }`}
+      className={viewTabClass(item.view === current)}
     >
       {item.label}
     </Link>

@@ -179,7 +179,7 @@ export async function getShowEditData(id: number, db: PrismaClient = getPrisma()
     db.eventKind.findMany({ orderBy: [{ position: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
     db.person.findFirst({ where: { key: HUNTER_KEY }, select: { id: true, name: true } }),
     readRecordings(db, id),
-    readTapeWant(db, id, show.dateYear),
+    readTapeWant(db, id),
   ]);
   const segments = await db.segment.findMany({
     ...JOIN,

@@ -134,8 +134,9 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, db) },
     { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, db) },
     { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
-    { name: "Tapes we're looking for, the setlist list (HSA-627)", kind: "pass", load: () => readTapesWanted("setlist", db) },
-    { name: "Tapes we're looking for, the dated list (HSA-627)", kind: "pass", load: () => readTapesWanted("dated", db) },
+    { name: "Hunter on tape, the Recordings view (HSA-666)", kind: "pass", load: () => readTapesWanted("recordings", db) },
+    { name: "Hunter on tape, the setlist view (HSA-666)", kind: "pass", load: () => readTapesWanted("setlist", db) },
+    { name: "Hunter on tape, no setlist or recording (HSA-666)", kind: "pass", load: () => readTapesWanted("none", db) },
     { name: "Recent updates, the last 90 days (HSA-655)", kind: "pass", load: () => readRecentUpdates({ kind: "all", days: 90 }, db) },
     // Search and the header box's suggestions (HSA-319): the leak text, and a private venue's name.
     { name: "Search results, for the leak text", kind: "pass", load: () => find(LEAK_MARK, db) },

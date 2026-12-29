@@ -12,7 +12,8 @@ describe("pathFor", () => {
     expect(pathFor("GuidePage", "about")).toBe("/about");
     expect(pathFor("GuidePage", "credits")).toBe("/credits");
     expect(pathFor("GuidePage", "home")).toBe("/");
-    expect(pathFor("GuidePage", "tapes-wanted")).toBe("/tapes-wanted");
+    // The tapes page's introduction keeps its slug; the page moved to `/tapes` (HSA-666).
+    expect(pathFor("GuidePage", "tapes-wanted")).toBe("/tapes");
   });
 
   it("gives no link for a type whose page is not built, or a record with no slug", () => {

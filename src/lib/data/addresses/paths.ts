@@ -22,10 +22,14 @@ export function hasFamily(kind: string): kind is AddressKind {
 }
 
 /**
- * The guide pages that live at a fixed address at the root instead of under `/guides/`. The
- * `tapes-wanted` guide page is the introduction of `/tapes-wanted` (HSA-627).
+ * The guide pages that live at a fixed address at the root instead of under `/guides/`, each with
+ * its address. The `tapes-wanted` guide page is the introduction of `/tapes` (HSA-627, HSA-666).
  */
-export const ROOT_GUIDE_SLUGS: ReadonlySet<string> = new Set(["about", "credits", "tapes-wanted"]);
+export const ROOT_GUIDE_PATHS: ReadonlyMap<string, string> = new Map([
+  ["about", "/about"],
+  ["credits", "/credits"],
+  ["tapes-wanted", "/tapes"],
+]);
 
 /**
  * The record types whose public page is built (HSA-43). The one list: a link to any other type
@@ -39,7 +43,8 @@ const HOME_GUIDE_SLUG = "home";
 /** The address of a record of any type with a path family, built or not; null with no family or no slug. For old paths and redirects only: a link uses `pathFor`. */
 export function addressOf(kind: string, slug: string | null | undefined): string | null {
   if (kind === "GuidePage" && slug === HOME_GUIDE_SLUG) return "/";
-  if (kind === "GuidePage" && slug && ROOT_GUIDE_SLUGS.has(slug)) return `/${slug}`;
+  const root = kind === "GuidePage" && slug ? ROOT_GUIDE_PATHS.get(slug) : undefined;
+  if (root) return root;
   return hasFamily(kind) && slug ? `${FAMILIES[kind]}/${slug}` : null;
 }
 

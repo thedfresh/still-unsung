@@ -4,10 +4,10 @@ import { CreditsArticle, creditsPageMetadata } from "@/components/ui/text-pages/
 import { GONE_METADATA, GoneBody } from "@/components/ui/text-pages/gone-page";
 import { GuideArticle, guidePageMetadata } from "@/components/ui/text-pages/guide-route";
 import { ShowsThatWerentArticle, showsThatWerentMetadata } from "@/components/ui/text-pages/shows-that-werent-page";
-import { TapesWantedArticle, tapesWantedMetadata } from "@/components/ui/text-pages/tapes-wanted-page";
+import { TapesArticle, tapesMetadata } from "@/components/ui/text-pages/tapes-page";
 import { UpdatesArticle, updatesMetadata } from "@/components/ui/text-pages/updates-page";
 import { resolve } from "@/lib/data/addresses";
-import { tapesListOf } from "@/lib/shows/tapes-wanted";
+import { tapesViewOf } from "@/lib/shows/tapes-wanted";
 import { updatesViewOf } from "@/lib/updates/updates-view";
 import type { PageRoute } from "@/public-server/pages";
 
@@ -26,15 +26,16 @@ export const TEXT_ROUTES: readonly PageRoute[] = [
 ];
 
 /**
- * "Tapes we're looking for" on the plain server (HSA-627): `/tapes-wanted`, drawn by the component
- * the Next.js route draws, for the list the address asks for (`tapesListOf`). It reads no other
- * key, so any other key is allowed, as on the text pages.
+ * "Hunter on tape" on the plain server (HSA-666): `/tapes`, drawn by the component the Next.js
+ * route draws, for the view the address asks for (`tapesViewOf`). It reads no other key, so any
+ * other key is allowed, as on the text pages. The old `/tapes-wanted` goes to Next.js, which
+ * forwards it (`next.config.ts`).
  */
-export const TAPES_WANTED_ROUTE: PageRoute = {
-  pattern: /^\/tapes-wanted$/,
+export const TAPES_ROUTE: PageRoute = {
+  pattern: /^\/tapes$/,
   async load(_match, url) {
-    const list = tapesListOf(url.searchParams);
-    return { metadata: await tapesWantedMetadata(list), body: <TapesWantedArticle list={list} /> };
+    const view = tapesViewOf(url.searchParams);
+    return { metadata: await tapesMetadata(view), body: <TapesArticle view={view} /> };
   },
 };
 

@@ -2,18 +2,23 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { seedLists } from "../../prisma/seed/index.ts";
 import { saveAdminChanges } from "@/lib/data/changes/admin-save";
 import { undoAsAdmin } from "@/lib/data/changes/undo";
+import { listedShowIds } from "@/lib/data/counting";
+import { showIndex } from "@/lib/data/order";
 import { listTapesWanted, readTapesWanted } from "@/lib/data/public/tapes-wanted";
 import { tapesSetlistWords } from "@/lib/data/wording/tapes-wanted";
 import { deleteShow, showDeletePlan } from "@/lib/data/shows/delete-show";
 import { getPrisma } from "@/lib/db";
+import { TAPES_VIEWS, type TapesView } from "@/lib/shows/tapes-wanted";
 import { seedActors } from "../support/actors";
 import { query } from "../support/auth-fixtures";
+import { queryCounter } from "../support/query-counter";
 import { seedRealisticArchive } from "../support/realistic-seed";
 import { resetDatabase } from "../support/reset-database";
 import { addSet, addSegment, addSetlist, addShow, entity, listValue, row, songWorkKind, testSetType, type SongSpec } from "../support/show-builder";
 
-// HSA-626: "Tapes we're looking for", the reader of the two lists. Invented shows only: each
-// choice, a setlist or none, a public, private or no recording, a year or none, a private show.
+// HSA-666 (with HSA-626 and HSA-646): "Hunter on tape", the reader of the three views. Invented
+// shows only: each choice, a setlist or none, a public, private or no recording with its type,
+// taper and links, a year or none, a private show.
 
 const db = getPrisma();
 const SECRET = "Invented private reason";
@@ -31,8 +36,28 @@ async function work(title: string, workKindId: number, isPublic = true): Promise
   return id;
 }
 
-async function recording(showId: number, isPublic = true): Promise<void> {
-  await row("recordings", ["id", "showId"], [await entity("RECORDING", isPublic), showId]);
+async function person(name: string, isPublic = true): Promise<number> {
+  const id = await entity("PERSON", isPublic);
+  const key = name.toLowerCase().replaceAll(" ", "-");
+  await row("people", ["id", "name", "key", "slug"], [id, name, key, key]);
+  return id;
+}
+
+/** A recording of the show, with its type, taper and links (`[system, value]`). */
+async function recording(showId: number, options: { isPublic?: boolean; type?: string; taperId?: number; links?: [number, string][] } = {}): Promise<number> {
+  const type = options.type ? await listValue("recording_types", "name", options.type) : null;
+  const id = await entity("RECORDING", options.isPublic ?? true);
+  await row("recordings", ["id", "showId", "recordingTypeId", "taperId"], [id, showId, type, options.taperId ?? null]);
+  for (const [system, value] of options.links ?? []) await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [id, system, value]);
+  return id;
+}
+
+async function linkSystems() {
+  return {
+    archive: await listValue("link_systems", "name", "Live Music Archive", { purpose: "LISTEN", urlTemplate: "https://archive.org/details/{value}" }),
+    youtube: await listValue("link_systems", "name", "YouTube", { purpose: "WATCH", urlTemplate: "https://www.youtube.com/watch?v={value}" }),
+    etree: await listValue("link_systems", "name", "EtreeDB", { purpose: "IDENTIFY", urlTemplate: "https://db.etree.org/shn/{value}" }),
+  };
 }
 
 async function want(showId: number, choice: "AUTOMATIC" | "ALWAYS" | "NEVER", note: string | null = null): Promise<void> {
@@ -43,8 +68,11 @@ async function want(showId: number, choice: "AUTOMATIC" | "ALWAYS" | "NEVER", no
 async function seedCases() {
   const kind = await songWorkKind();
   const setType = await testSetType("tapes");
+  const links = await linkSystems();
   const [alpha, beta, gamma] = [await work("Alpha Song", kind), await work("Beta Song", kind), await work("Gamma Song", kind)];
   const hidden = await work("Hidden Song", kind, false);
+  const taper = await person("Invented Taper");
+  const privateTaper = await person("Invented Private Taper", false);
   const bandId = await entity("BAND");
   await row("bands", ["id", "name", "slug", "isHunterBand"], [bandId, "Invented Band", "invented-band", true]);
   const show = (slug: string, year: number | null, month: number, extra: { isPublic?: boolean } = {}) => addShow({ slug, year, month: year === null ? null : month, day: year === null ? null : 2, bandId, ...extra });
@@ -54,15 +82,17 @@ async function seedCases() {
   // Wanted by the rule: a setlist, no recording. Beta's second part takes no new number; a fragment is not counted.
   const wanted = await show("1971-01-02", 1971, 1);
   await setlist(wanted, [{ workId: alpha }, { workId: beta, joins: true }, { workId: beta }, { workId: gamma, extent: "FRAGMENT" }]);
-  // A public recording takes it off.
+  // A public recording puts it in the Recordings view only: a type, a taper, an archive item and a video; the etree ID is no link. A private recording of it never shows.
   const taped = await show("1971-02-02", 1971, 2);
   await setlist(taped, two);
-  await recording(taped);
-  // A private recording does not.
+  await recording(taped, { type: "SBD", taperId: taper, links: [[links.archive, "invented1971-02-02.sbd.flac16"], [links.etree, "12345"]] });
+  await recording(taped, { type: "AUD", taperId: privateTaper, links: [[links.youtube, "inventedVid"]] });
+  await recording(taped, { isPublic: false, type: "FM", links: [[links.archive, "invented-private-item"]] });
+  // A private recording does not count.
   const privateTape = await show("1971-03-02", 1971, 3);
   await setlist(privateTape, two);
-  await recording(privateTape, false);
-  // A date and no setlist: the dated list only.
+  await recording(privateTape, { isPublic: false });
+  // A date and no setlist: the last view.
   await show("1971-04-02", 1971, 4);
   // A set with only a private segment is no setlist.
   const hiddenRow = await show("1971-05-02", 1971, 5);
@@ -70,57 +100,69 @@ async function seedCases() {
   // Two segments of a private work are two songs (`numberSongs`).
   const privateWork = await show("1971-06-02", 1971, 6);
   await setlist(privateWork, [{ workId: hidden }, { workId: hidden }]);
-  // NEVER wins over a setlist with no recording.
+  // NEVER keeps a show with a setlist and no recording off the page.
   const never = await show("1971-07-02", 1971, 7);
   await setlist(never, two);
   await want(never, "NEVER");
-  // ALWAYS wins over a recording, with a public note.
+  // ALWAYS keeps a show with a recording in the setlist view too, with a public note. Its recording has no link.
   const always = await show("1971-08-02", 1971, 8);
   await setlist(always, two);
   await recording(always);
   await want(always, "ALWAYS", "A partial tape is known.");
-  // ALWAYS lists a show with no setlist in the setlist list too.
+  // ALWAYS on a show with no setlist: the last view, as the rule has it.
   const alwaysBare = await show("1971-09-02", 1971, 9);
   await want(alwaysBare, "ALWAYS");
   // AUTOMATIC stored with a note: the rule decides, and the note shows.
   const automatic = await show("1971-10-02", 1971, 10);
   await setlist(automatic, [{ workId: gamma }]);
   await want(automatic, "AUTOMATIC", "Ask the taper's friends.");
-  // A private show never appears, whatever its choice and note.
+  // A private show never appears, whatever its choice, note and recording.
   const hiddenShow = await show("1971-11-02", 1971, 11, { isPublic: false });
   await setlist(hiddenShow, two);
+  await recording(hiddenShow, { links: [[links.archive, "invented-hidden-show-item"]] });
   await want(hiddenShow, "ALWAYS", "Invented private show note.");
-  // No year, no setlist: on neither list. No year with a setlist: on both.
+  // No year and no setlist: the last view. No year with a setlist: the setlist view.
   await show("unknown-a", null, 1);
   const undatedSetlist = await show("unknown-b", null, 1);
   await setlist(undatedSetlist, [{ workId: alpha }]);
   // A set with no segment is no setlist.
   const emptySet = await show("1972-01-02", 1972, 1);
   await addSet(emptySet, setType);
-  return { wanted, always, alpha, setType };
+  return { wanted, taped, always, alpha, setType, links };
 }
 
 const slugsOf = (rows: readonly { href: string | null }[]) => rows.map((one) => one.href?.replace("/shows/", "") ?? null);
 
-describe("the tapes-wanted reader (HSA-626)", () => {
-  it("lists the setlist list and the dated list in date order, with song counts and public notes", async () => {
+describe("the tapes page's reader (HSA-666)", () => {
+  it("lists each view in the show order, with the counts of all three", async () => {
     await seedCases();
-    const setlistList = await listTapesWanted("setlist", db);
+    const views = Object.fromEntries(await Promise.all(TAPES_VIEWS.map(async (view) => [view, await readTapesWanted(view, db)] as const)));
     // The one show order: a show with no year comes first.
-    expect(slugsOf(setlistList)).toEqual(["unknown-b", "1971-01-02", "1971-03-02", "1971-06-02", "1971-08-02", "1971-09-02", "1971-10-02"]);
-    const dated = await listTapesWanted("dated", db);
-    expect(slugsOf(dated)).toEqual(["unknown-b", "1971-01-02", "1971-03-02", "1971-04-02", "1971-05-02", "1971-06-02", "1971-08-02", "1971-09-02", "1971-10-02", "1972-01-02"]);
-    // The dated list holds the setlist list.
-    expect(slugsOf(setlistList).every((slug) => slugsOf(dated).includes(slug))).toBe(true);
+    expect(slugsOf(views.recordings.rows)).toEqual(["1971-02-02", "1971-08-02"]);
+    expect(slugsOf(views.setlist.rows)).toEqual(["unknown-b", "1971-01-02", "1971-03-02", "1971-06-02", "1971-08-02", "1971-10-02"]);
+    expect(slugsOf(views.none.rows)).toEqual(["unknown-a", "1971-04-02", "1971-05-02", "1971-09-02", "1972-01-02"]);
+    for (const view of TAPES_VIEWS) expect(views[view].counts).toEqual({ recordings: 2, setlist: 6, none: 5 });
 
-    const bySlug = new Map(dated.map((one) => [one.href?.replace("/shows/", ""), one]));
-    expect(bySlug.get("1971-01-02")).toMatchObject({ date: "1971-01-02", band: "Invented Band", songs: 2, note: null });
+    const bySlug = new Map(views.setlist.rows.map((one) => [one.href?.replace("/shows/", ""), one]));
+    expect(bySlug.get("1971-01-02")).toMatchObject({ date: "1971-01-02", band: "Invented Band", songs: 2, note: null, recordings: [] });
     expect(bySlug.get("1971-06-02")?.songs).toBe(2);
-    expect(bySlug.get("1971-04-02")?.songs).toBe(0);
-    expect(bySlug.get("1971-05-02")?.songs).toBe(0);
     expect(bySlug.get("1971-08-02")).toMatchObject({ songs: 2, note: "A partial tape is known." });
     expect(bySlug.get("1971-10-02")).toMatchObject({ songs: 1, note: "Ask the taper's friends." });
-    expect(new Set(dated.map((one) => one.group)).size).toBe(1);
+    expect(views.none.rows.map((one) => tapesSetlistWords(one.hasSetlist, one.songs))).toEqual(["No setlist known", "No setlist known", "No setlist known", "No setlist known", "No setlist known"]);
+  });
+
+  it("gives each public recording of a show its type, links and taper; never a private recording or a private taper's name", async () => {
+    await seedCases();
+    const rows = await listTapesWanted("recordings", db);
+    const [taped, always] = rows;
+    expect(taped.recordings).toEqual([
+      { id: expect.any(Number), type: "SBD", taper: "Invented Taper", lengthMinutes: null, inCirculation: true, links: [{ label: "invented1971-02-02.sbd.flac16", url: "https://archive.org/details/invented1971-02-02.sbd.flac16" }] },
+      { id: expect.any(Number), type: "AUD", taper: null, lengthMinutes: null, inCirculation: true, links: [{ label: "YouTube", url: "https://www.youtube.com/watch?v=inventedVid" }] },
+    ]);
+    // A recording with no public link: the page says "No public link yet".
+    expect(always.recordings).toEqual([expect.objectContaining({ type: null, taper: null, links: [] })]);
+    const text = JSON.stringify(rows);
+    for (const secret of ["invented-private-item", "Invented Private Taper", "invented-hidden-show-item", "12345", SECRET]) expect(text).not.toContain(secret);
   });
 
   it("counts every public song of a show whose type does not count, as a studio session (HSA-627 review)", async () => {
@@ -137,43 +179,68 @@ describe("the tapes-wanted reader (HSA-626)", () => {
     expect(tapesSetlistWords(rows[0].hasSetlist, rows[0].songs)).toBe("3 songs");
   });
 
-  it("keeps a show whose setlist is only a fragment, with no song, out of the setlist list and in the dated list", async () => {
+  it("puts a show whose setlist is only a fragment, with no song, in the last view", async () => {
     const show = await addShow({ slug: "1995-08-02", year: 1995, month: 8, day: 2 });
     await addSetlist(show, await testSetType("tapes-reading"), [{ workId: await work("Alpha Song", await songWorkKind()), extent: "FRAGMENT" }]);
     expect(await listTapesWanted("setlist", db)).toEqual([]);
-    const dated = await listTapesWanted("dated", db);
-    expect(dated.map((one) => tapesSetlistWords(one.hasSetlist, one.songs))).toEqual(["No songs"]);
+    expect((await listTapesWanted("none", db)).map((one) => tapesSetlistWords(one.hasSetlist, one.songs))).toEqual(["No songs"]);
   });
 
-  it("keeps a show whose whole setlist is from memory out of the setlist list; one song known another way puts it back", async () => {
+  it("puts a show whose whole setlist is from memory in the setlist view (plan log, 2026-12-29)", async () => {
     const kind = await songWorkKind();
     const show = await addShow({ slug: "1995-09-02", year: 1995, month: 9, day: 2 });
     const { segmentIds } = await addSetlist(show, await testSetType("tapes-memory"), [{ workId: await work("Alpha Song", kind) }, { workId: await work("Beta Song", kind) }]);
     await db.segment.updateMany({ where: { id: { in: segmentIds } }, data: { playedCertainty: "PROBABLE" } });
-    expect(await listTapesWanted("setlist", db)).toEqual([]);
-    expect((await listTapesWanted("dated", db)).map((one) => one.songs)).toEqual([2]);
-    await db.segment.update({ where: { id: segmentIds[0] }, data: { playedCertainty: "CONFIRMED" } });
-    expect(slugsOf(await listTapesWanted("setlist", db))).toEqual(["1995-09-02"]);
+    expect((await listTapesWanted("setlist", db)).map((one) => [slugsOf([one])[0], one.songs])).toEqual([["1995-09-02", 2]]);
+    expect(await listTapesWanted("none", db)).toEqual([]);
   });
 
-  it("leaves out a NEVER show with a setlist, lists an ALWAYS show with a recording, and never shows a private show or the private reason", async () => {
+  it("puts every listed show in exactly one view, but an ALWAYS show with a recording (in two) and a NEVER show with none (in none)", async () => {
     await seedCases();
-    for (const list of ["setlist", "dated"] as const) {
-      const rows = await listTapesWanted(list, db);
-      const slugs = slugsOf(rows);
-      expect(slugs).not.toContain("1971-07-02");
-      expect(slugs).toContain("1971-08-02");
-      expect(slugs).not.toContain("1971-11-02");
-      const text = JSON.stringify(rows);
-      expect(text).not.toContain(SECRET);
-      expect(text).not.toContain("Invented private show note.");
+    const [index, listed] = await Promise.all([showIndex(db), listedShowIds(db).then((ids) => new Set(ids))]);
+    const every = index.shows.filter((show) => show.hasPage && listed.has(show.id)).map((show) => show.slug);
+    const held = new Map<string, TapesView[]>();
+    for (const view of TAPES_VIEWS) for (const slug of slugsOf(await listTapesWanted(view, db))) held.set(slug!, [...(held.get(slug!) ?? []), view]);
+    for (const slug of every) {
+      const expected = slug === "1971-08-02" ? ["recordings", "setlist"] : slug === "1971-07-02" ? [] : [expect.any(String)];
+      expect(held.get(slug!) ?? [], slug!).toEqual(expected);
     }
+    // The private show is in no view.
+    expect(held.has("1971-11-02")).toBe(false);
   });
 
-  it("takes a show off when a public recording comes, by the rule alone", async () => {
+  it("moves a show to the Recordings view when a public recording comes, by the rule alone", async () => {
     const { wanted } = await seedCases();
     await recording(wanted);
     expect(slugsOf(await listTapesWanted("setlist", db))).not.toContain("1971-01-02");
+    expect(slugsOf(await listTapesWanted("recordings", db))).toContain("1971-01-02");
+  });
+
+  it("reads each view in the same number of queries, whatever the number of shows and recordings", async () => {
+    const { setType, alpha, links } = await seedCases();
+    const counter = queryCounter();
+    try {
+      const counts = async () => {
+        const out: number[] = [];
+        for (const view of TAPES_VIEWS) {
+          counter.reset();
+          await readTapesWanted(view, counter.client);
+          out.push(counter.count());
+        }
+        return out;
+      };
+      const before = await counts();
+      for (let day = 1; day <= 20; day += 1) {
+        const showId = await addShow({ slug: `1975-03-${String(day).padStart(2, "0")}`, year: 1975, month: 3, day });
+        await addSetlist(showId, setType, [{ workId: alpha }]);
+        if (day % 2 === 0) await recording(showId, { type: "SBD", links: [[links.archive, `invented-item-${day}`]] });
+      }
+      const after = await counts();
+      console.info(`tapes page reads (recordings, setlist, none): ${after.join(", ")} queries`);
+      expect(after).toEqual(before);
+    } finally {
+      await counter.client.$disconnect();
+    }
   });
 });
 
@@ -190,15 +257,15 @@ describe("the section \"Tapes we know exist\" (HSA-646)", () => {
     const withSetlist = await show("1980-03-03", 1980);
     await addSetlist(withSetlist, setType, [{ workId: alpha }]);
     await mark(withSetlist);
-    // Marked, with a public recording: off the page.
+    // Marked, with a public recording: in the Recordings view only.
     const taped = await show("1981-03-03", 1981);
     await recording(taped);
     await mark(taped);
-    // Marked, with a public recording, and ALWAYS: in the section.
+    // Marked, with a public recording, and ALWAYS: in the section too.
     const always = await show("1982-03-03", 1982);
     await recording(always);
     await mark(always, "ALWAYS");
-    // Marked and NEVER: off the page.
+    // Marked and NEVER: off the setlist view.
     const never = await show("1983-03-03", 1983);
     await addSetlist(never, setType, [{ workId: alpha }]);
     await mark(never, "NEVER");
@@ -208,18 +275,18 @@ describe("the section \"Tapes we know exist\" (HSA-646)", () => {
     return { withSetlist };
   }
 
-  it("puts each marked show in the section by the rule, in both lists, and no show twice", async () => {
+  it("puts each marked show in the setlist view's section by the rule, and no show twice", async () => {
     await seedMarked();
-    for (const list of ["setlist", "dated"] as const) {
-      const { rows, counts } = await readTapesWanted(list, db);
-      const known = rows.filter((one) => one.section === "known");
-      expect(slugsOf(known)).toEqual(["unknown-known", "1980-03-03", "1982-03-03"]);
-      expect(slugsOf(rows.filter((one) => one.section === "list"))).toEqual(["1984-03-03"]);
-      expect(new Set(rows.map((one) => one.id)).size).toBe(rows.length);
-      // The count line and the toggle count only the list below the section.
-      expect(counts).toEqual({ setlist: 1, dated: 1 });
-      expect(JSON.stringify(rows)).not.toContain(SECRET);
-    }
+    const { rows, counts } = await readTapesWanted("setlist", db);
+    expect(slugsOf(rows.filter((one) => one.section === "known"))).toEqual(["unknown-known", "1980-03-03", "1982-03-03"]);
+    expect(slugsOf(rows.filter((one) => one.section === "list"))).toEqual(["1984-03-03"]);
+    expect(new Set(rows.map((one) => one.id)).size).toBe(rows.length);
+    // The tab counts the whole view, the section too.
+    expect(counts).toEqual({ recordings: 2, setlist: 4, none: 0 });
+    expect(slugsOf(await listTapesWanted("recordings", db))).toEqual(["1981-03-03", "1982-03-03"]);
+    // No other view has the section.
+    for (const view of ["recordings", "none"] as const) expect((await listTapesWanted(view, db)).every((one) => one.section === "list")).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain(SECRET);
   });
 
   it("starts every stored entry unmarked, and the mark moves a show from the list into the section", async () => {
@@ -268,8 +335,8 @@ describe("a show's tapes choice in the shared save (HSA-626)", () => {
   });
 });
 
-describe("the reader's time on an archive of the real size (HSA-626)", () => {
-  it("reads the dated list of the generated archive in a fixed number of queries", async () => {
+describe("the reader's time on an archive of the real size (HSA-666)", () => {
+  it("reads each view of the generated archive", async () => {
     await seedRealisticArchive();
     // About half the shows have a public recording, as in the real archive.
     await query(`
@@ -278,18 +345,21 @@ describe("the reader's time on an archive of the real size (HSA-626)", () => {
            en AS (SELECT id, row_number() OVER (ORDER BY id) AS n FROM e)
       INSERT INTO recordings (id, "showId", "updatedAt") SELECT en.id, s.id, now() FROM en JOIN s USING (n)`);
     await query("ANALYZE");
-    await listTapesWanted("dated", db);
-    const times: number[] = [];
-    let rows = 0;
-    for (let i = 0; i < 5; i += 1) {
-      const start = performance.now();
-      rows = (await listTapesWanted("dated", db)).length;
-      times.push(performance.now() - start);
+    for (const view of TAPES_VIEWS) {
+      await listTapesWanted(view, db);
+      const times: number[] = [];
+      let rows = 0;
+      for (let i = 0; i < 5; i += 1) {
+        const start = performance.now();
+        rows = (await listTapesWanted(view, db)).length;
+        times.push(performance.now() - start);
+      }
+      const best = Math.min(...times);
+      console.log(`listTapesWanted("${view}"): ${rows} rows, best of 5 ${best.toFixed(1)} ms`);
+      // Every generated show has a setlist, so the last view is empty here.
+      if (view !== "none") expect(rows).toBeGreaterThan(200);
+      // A loose bound for a shared CI machine; the pull request gives the measured time.
+      expect(best).toBeLessThan(1000);
     }
-    const best = Math.min(...times);
-    console.log(`listTapesWanted("dated"): ${rows} rows, best of 5 ${best.toFixed(1)} ms`);
-    expect(rows).toBeGreaterThan(300);
-    // A loose bound for a shared CI machine; the pull request gives the measured time.
-    expect(best).toBeLessThan(1000);
   }, 180_000);
 });
