@@ -165,6 +165,26 @@ export const UPDATE_KIND_WORDS: Readonly<Record<UpdateKind, string>> = {
   SOURCES: "Sources",
 };
 
+/** The words of one change of each type in a row of "Recently updated" on the home page (HSA-667). */
+const UPDATE_ROW_WORDS: Readonly<Record<UpdateKind, string>> = {
+  NEW_DATE: "New date",
+  NEW_SETLIST: "New setlist",
+  SETLIST_CORRECTION: "Setlist corrected",
+  DATE_VENUE_CORRECTION: "Date or venue corrected",
+  RECORDING_ADDED: "Recording added",
+  START_TIME: "Start time",
+  WHO_PLAYED: "Who played",
+  SHOW_NOTES: "Show notes",
+  SONG_CREDITS: "Song credits",
+  SOURCES: "Sources",
+};
+
+/** What changed on one show, newest first: "New setlist", "Recording added, Show notes". */
+export function updatesRowWords(kinds: readonly UpdateKind[]): string {
+  const words = kinds.map((kind) => UPDATE_ROW_WORDS[kind]);
+  return words.map((one, i) => (i === 0 ? one : one.charAt(0).toLowerCase() + one.slice(1))).join(", ");
+}
+
 /** The labels of the two filters, and the contents filter's choice of every type. */
 export const UPDATES_FILTER_WORDS = { contents: "Contents", range: "Period", all: "Everything" } as const;
 

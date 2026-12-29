@@ -12,6 +12,7 @@ import { publicHref } from "@/lib/record-links";
 import { periodPath, yearPeriod } from "@/lib/shows/period";
 import { DEFAULT_SHOW_VIEW, showViewHref } from "@/lib/shows/show-views";
 import { TAPES_PATH, tapesViewHref } from "@/lib/shows/tapes-wanted";
+import { EXPLORE_PATH } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import { UPDATES_PATH } from "@/lib/updates/updates-view";
 
@@ -43,6 +44,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // The home page's text is a guide page too (`home`); the home page is listed once, above.
     ...present.guides.filter((guide) => guide.path !== "/").map((guide) => ({ url: `${origin}${guide.path}`, lastModified: guide.updatedAt })),
     { url: `${origin}/contact` },
+    // Explore (HSA-667) always has its cards.
+    { url: `${origin}${EXPLORE_PATH}` },
     // The tapes page always has its views; its guide page, when it has a body, is listed above at the same address.
     // Its setlist view is indexed too (HSA-666); "No setlist or recording" is not.
     ...(present.guides.some((guide) => guide.path === TAPES_PATH) ? [] : [{ url: `${origin}${TAPES_PATH}` }]),

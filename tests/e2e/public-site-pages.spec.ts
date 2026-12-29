@@ -3,7 +3,7 @@ import { expect, test } from "../support/e2e";
 import { checkPage, expectCleanHere } from "../support/public-page";
 import { entity, row } from "../support/show-builder";
 
-const PAGES = ["/", "/about", "/contact", "/credits", "/shows-that-werent", "/gone", "/no-such-page"];
+const PAGES = ["/", "/about", "/contact", "/credits", "/shows-that-werent", "/explore", "/gone", "/no-such-page"];
 
 test.describe("guide pages", () => {
   test("a guide page shows its record's title and its text through the text module", async ({ page }) => {

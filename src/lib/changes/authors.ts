@@ -3,7 +3,7 @@ import { IMPORT_ACTOR_EMAIL } from "./import-actor";
 /**
  * Who made a saved change, from the viewer's side (HSA-357): the viewer, an agent, the import, or
  * another admin. The import is its path or its admin user `IMPORT_ACTOR_EMAIL`, the same test as
- * "Recently added" (`addedShowIds`). An agent is a user with the AGENT role. Pure: no database.
+ * Recent updates (`MADE_AFTER_IMPORT`). An agent is a user with the AGENT role. Pure: no database.
  */
 export type ChangeAuthor = "you" | "agent" | "import" | "other";
 

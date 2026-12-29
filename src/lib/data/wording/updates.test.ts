@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canceledWords, dateMoved, dateVenueLine, recordingsLine, setlistCorrectionLine, UNKNOWN_SONG, UPDATE_KIND_WORDS, updatesChangeCount, updatesNoneWords, updatesRangeWords, updatesShowCount } from "./updates";
+import { canceledWords, dateMoved, dateVenueLine, recordingsLine, setlistCorrectionLine, UNKNOWN_SONG, UPDATE_KIND_WORDS, updatesChangeCount, updatesNoneWords, updatesRangeWords, updatesRowWords, updatesShowCount } from "./updates";
 
 const date = (day: number, certainty = "CONFIRMED") => ({ dateYear: 1979, dateMonth: 5, dateDay: day, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null, dateCertainty: certainty });
 
@@ -85,5 +85,12 @@ describe("the words of the Recent updates page (HSA-655)", () => {
     expect(updatesNoneWords("WHO_PLAYED", 7)).toBe("No changes to who played in the last 7 days.");
     expect(updatesNoneWords("DATE_VENUE_CORRECTION", 7)).toBe("No date or venue corrections in the last 7 days.");
     expect(updatesNoneWords("START_TIME", 90)).toBe("No start time changes in the last 90 days.");
+  });
+});
+
+describe("the words of a Recently updated row on the home page (HSA-667)", () => {
+  it("names each type of change once, newest first, as one phrase", () => {
+    expect(updatesRowWords(["NEW_SETLIST"])).toBe("New setlist");
+    expect(updatesRowWords(["RECORDING_ADDED", "SHOW_NOTES", "DATE_VENUE_CORRECTION"])).toBe("Recording added, show notes, date or venue corrected");
   });
 });

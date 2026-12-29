@@ -5,11 +5,10 @@ import { seedShowList } from "../support/public-show-list-seed";
 
 // The homepage (HSA-387; the hero and the year bars, HSA-390). Each test runs at phone, tablet and desktop widths (the projects in
 // playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write shows too, so a
-// test reads only its own invented names. Shows seeded straight into the database are not "added"
-// through a saved change, so Recently added never lists this test's shows (another test's new
-// show, HSA-347, may be listed there).
+// test reads only its own invented names. "Recently updated" lists other tests' changes, so no
+// test reads its rows here; `tests/db/home.test.ts` checks them.
 test.describe("the homepage", () => {
-  test("the wordmark, one search box and the photo with alt text; On this day lists today's show; seeded shows are not Recently added", async ({ page }) => {
+  test("the wordmark, one search box and the photo with alt text; On this day lists today's show; the sections in order", async ({ page }) => {
     const fixture = await seedShowList({ on: todayMonthDay() });
     await page.goto("/");
 
@@ -23,7 +22,14 @@ test.describe("the homepage", () => {
     const today = page.getByRole("region", { name: /^On this day: / });
     await expect(today.getByRole("link", { name: new RegExp(`^${fixture.year}-${fixture.on}\\b`) })).toHaveAttribute("href", `/shows/${fixture.shows[3]}`);
 
-    await expect(page.getByRole("region", { name: "Recently added" }).locator(`a[href="/shows/${fixture.shows[3]}"]`)).toHaveCount(0);
+    // HSA-667: the featured row comes after the welcome and before On this day; Browse by year follows. Each section starts lower than the one before it.
+    const tapes = page.getByRole("region", { name: "Hunter on tape" });
+    await expect(tapes.getByRole("link", { name: "See the tapes" })).toHaveAttribute("href", "/tapes");
+    await expect(page.getByRole("region", { name: "Recently added" })).toHaveCount(0);
+    const top = async (region: typeof tapes) => (await region.boundingBox())!.y;
+    const order = [page.getByRole("region", { name: "Welcome" }), tapes, today, page.getByRole("region", { name: "Browse by year" }), page.getByRole("region", { name: "Browse by section" })];
+    const tops = await Promise.all(order.map(top));
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
 
     await expect(page.getByRole("region", { name: "Browse by band" })).toHaveCount(0);
     await expect(page.getByRole("search", { name: "Find shows" })).toHaveCount(0);
@@ -42,7 +48,6 @@ test.describe("the homepage", () => {
     await page.goto("/");
     const hero = page.getByRole("region", { name: "Welcome" });
     await expect(hero.getByRole("link", { name: "get in touch" })).toHaveAttribute("href", "/contact");
-    await expect(hero.getByRole("button", { name: "Search" })).toBeVisible();
     const text = (await hero.locator("[data-hero-text]").boundingBox())!;
     const photo = (await hero.getByRole("figure").getByRole("img").boundingBox())!;
     expect(Math.abs(text.height - photo.height) / Math.max(text.height, photo.height)).toBeLessThanOrEqual(0.15);

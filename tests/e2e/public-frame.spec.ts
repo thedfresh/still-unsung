@@ -36,6 +36,11 @@ test.describe("public site frame", () => {
     await expect(header.getByRole("button", { name: "Menu" })).toBeHidden();
     await expect(menu.getByRole("link", { name: "Shows" })).toHaveAttribute("aria-current", "page");
     for (const name of ["Songs", "Places", "Bands"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+    // HSA-667: Explore follows Bands, and no "Guides" item is left.
+    await expect(menu.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
+    const labels = await menu.getByRole("link").allTextContents();
+    expect(labels.indexOf("Explore")).toBe(labels.indexOf("Bands") + 1);
+    expect(labels).not.toContain("Guides");
 
     const box = header.getByRole("combobox", { name: "Search the archive" });
     await expect(box).toBeVisible();
@@ -71,7 +76,7 @@ test.describe("public site frame", () => {
     await button.focus();
     await page.keyboard.press("Enter");
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Shows", "Songs", "Places", "Bands"]) await expect(menu.getByRole("link", { name })).toBeVisible();
+    for (const name of ["Shows", "Songs", "Places", "Bands", "Explore"]) await expect(menu.getByRole("link", { name })).toBeVisible();
 
     await page.keyboard.press("Tab");
     await expect(menu.getByRole("link", { name: "Shows" })).toBeFocused();

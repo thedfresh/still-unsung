@@ -20,3 +20,4 @@ export * from "./joined";
 export * from "./rendition-variant";
 export * from "./record-frame";
 export * from "./updates";
+export * from "./explore";

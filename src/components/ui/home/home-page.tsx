@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense, cache } from "react";
 import { HomeHero } from "@/components/ui/home/home-hero";
-import { HomeCards, HomeSection, MoreLink, SectionLinks } from "@/components/ui/home/home-sections";
+import { FeaturedRow, HomeCards, HomeSection, MoreLink, RecentlyUpdated, SectionLinks } from "@/components/ui/home/home-sections";
 import { YearBars } from "@/components/ui/home/year-bars";
 import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
@@ -25,9 +25,10 @@ export function homePageMetadata(): Promise<Metadata> {
 }
 
 /**
- * The homepage sections that read the archive (HSA-387): On this day, Recently added and the
- * browse sections. One read (`getPublicHome`, shared through `cache`) at request time; "today" is the date in the
- * archive's time zone. On this day and Recently added are hidden when they hold no show.
+ * The homepage sections that read the archive (HSA-387, HSA-667), in order: the featured row, On
+ * this day, Recently updated and Browse by year. One read (`getPublicHome`, shared through `cache`)
+ * at request time; "today" is the date in the archive's time zone. On this day and Recently
+ * updated are hidden when they hold no show.
  */
 const readHome = cache(async () => {
   await connection();
@@ -37,10 +38,11 @@ const readHome = cache(async () => {
 
 async function HomeBody() {
   const { on, home } = await readHome();
-  const { today, recent, index } = home;
+  const { today, featured, updated, index } = home;
   const words = monthDayWords(on);
   return (
     <>
+      <FeaturedRow featured={featured} />
       {today.total > 0 && (
         <HomeSection id="on-this-day" title={`On this day: ${words}`} sub={`Shows on this day in any year. Today is the date in ${TODAY_TIME_ZONE_WORDS}.`}>
           <HomeCards cards={today.cards} />
@@ -50,11 +52,7 @@ async function HomeBody() {
           </MoreLink>
         </HomeSection>
       )}
-      {recent.length > 0 && (
-        <HomeSection id="recently-added" title="Recently added" sub="Shows added to the archive since it opened, newest first.">
-          <HomeCards cards={recent} />
-        </HomeSection>
-      )}
+      <RecentlyUpdated shows={updated} />
       {index.years.length > 0 && (
         <HomeSection id="browse-year" title="Browse by year">
           <YearBars years={index.years} datedTotal={index.datedTotal} />

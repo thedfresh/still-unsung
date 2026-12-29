@@ -2,7 +2,7 @@ import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import { pathFor } from "@/lib/data/addresses/paths";
 import { visibleWhere } from "@/lib/data/visibility";
-import { MAIN_NAV } from "@/lib/site-config";
+import { EXPLORE_PATH, MAIN_NAV } from "@/lib/site-config";
 
 /** The list pages, in the order of the reads in `pagesWithContent`: shows, songs, places, bands. */
 export const LIST_PATHS = ["/shows", "/songs", "/places", "/bands"] as const;
@@ -15,7 +15,7 @@ export interface GuideWithContent {
 }
 
 export interface PagesWithContent {
-  /** The paths of the pages that have real content: the home page, each list with a public record, each public guide page with a body. */
+  /** The paths of the pages that have real content: the home page, Explore, each list with a public record, each public guide page with a body. */
   paths: ReadonlySet<string>;
   guides: readonly GuideWithContent[];
 }
@@ -40,7 +40,8 @@ export const pagesWithContent = cache(async (): Promise<PagesWithContent> => {
     db.band.findFirst({ where: visibleWhere("band"), ...first }),
     db.guidePage.findMany({ where: visibleWhere("guidePage"), select: { slug: true, body: true, updatedAt: true }, orderBy: { slug: "asc" } }),
   ]);
-  const paths = new Set<string>(["/"]);
+  // Explore always has its cards (Hunter on tape, Recent updates, Shows that weren't), so it always counts (HSA-667).
+  const paths = new Set<string>(["/", EXPLORE_PATH]);
   [show, work, place, band].forEach((record, index) => {
     if (record) paths.add(LIST_PATHS[index]);
   });

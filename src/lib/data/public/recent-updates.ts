@@ -50,6 +50,44 @@ export async function readRecentUpdates(view: UpdatesView, db: PrismaClient = ge
   return { groups: groupUpdates(await publicUpdatesOf(stored, db), kinds) };
 }
 
+/** One row of "Recently updated" on the home page (HSA-667): a show's slim row, and the types of its changes, newest first, each once. */
+export interface RecentlyUpdatedShow {
+  row: ShowRow;
+  kinds: UpdateKind[];
+}
+
+/** How many newest stored rows "Recently updated" looks at before it drops the rows a reader may not see. */
+const RECENTLY_SCAN = 200;
+
+/**
+ * "Recently updated" on the home page (HSA-667): the newest `limit` shows with a change a reader
+ * may see now, of every type, from the rows that Recent updates reads (`rowsPublicNow`). A show
+ * with several changes is one row. A change about no show (a song credit) has no row here. A
+ * fixed number of queries: it looks at the newest `RECENTLY_SCAN` rows only.
+ */
+export async function readRecentlyUpdated(limit: number, db: PrismaClient = getPrisma(), now: Date = new Date()): Promise<RecentlyUpdatedShow[]> {
+  const stored = await db.recentUpdate.findMany({
+    where: { changedAt: { lte: now }, showId: { not: null } },
+    orderBy: [{ changedAt: "desc" }, { id: "desc" }],
+    take: RECENTLY_SCAN,
+    select: STORED_UPDATE_SELECT,
+  });
+  const kindsOfShow = new Map<number, UpdateKind[]>();
+  for (const row of await rowsPublicNow(db, stored)) {
+    const showId = row.showId as number;
+    const kinds = kindsOfShow.get(showId) ?? (kindsOfShow.size < limit ? [] : null);
+    if (!kinds) continue;
+    if (!kinds.includes(row.kind)) kinds.push(row.kind);
+    kindsOfShow.set(showId, kinds);
+  }
+  const lines = await getShowLines([...kindsOfShow.keys()].map((showId) => ({ showId })), db);
+  const rows = new Map(lines.map((line) => [line.id, showRowOf(line)]));
+  return [...kindsOfShow].flatMap(([showId, kinds]) => {
+    const row = rows.get(showId);
+    return row ? [{ row, kinds }] : [];
+  });
+}
+
 /** The stored fields that the page and the feed read of one change. */
 export const STORED_UPDATE_SELECT = { id: true, kind: true, firstShowId: true, showId: true, line: true, namedIds: true } as const;
 

@@ -1,10 +1,17 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { FieldGuideCard, TapesCard } from "@/components/ui/explore/featured-cards";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { CardListKey } from "@/components/ui/show/setlist-key";
+import { showRowCells } from "@/components/ui/show/show-rows";
 import { TimelineCard } from "@/components/ui/show/timeline-card";
 import { SMALL_LINK } from "@/components/ui/styles";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { FeaturedPages } from "@/lib/data/public/featured";
+import type { RecentlyUpdatedShow } from "@/lib/data/public/recent-updates";
+import { RECENTLY_UPDATED } from "@/lib/data/wording/explore";
+import { updatesRowWords } from "@/lib/data/wording/updates";
+import { UPDATES_PATH } from "@/lib/updates/updates-view";
 
 /** One section of the homepage: a serif heading, an optional line under it, then its content. */
 export function HomeSection({ id, title, sub, children }: { id: string; title: ReactNode; sub?: ReactNode; children: ReactNode }) {
@@ -30,6 +37,34 @@ export function HomeCards({ cards }: { cards: readonly PublicTimelineCard[] }) {
         ))}
       </ol>
     </>
+  );
+}
+
+/** The featured row (HSA-667): the Field Guide as the large card, Hunter on tape beside it. On a phone they stack, the Field Guide first. */
+export function FeaturedRow({ featured }: { featured: FeaturedPages }) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-3">
+      {featured.fieldGuide && <FieldGuideCard card={featured.fieldGuide} className="lg:col-span-2" />}
+      <TapesCard counts={featured.tapes} />
+    </div>
+  );
+}
+
+/** "Recently updated" (HSA-667): one slim show row per show, with what changed at the right, then the link to every update. Hidden with no row. */
+export function RecentlyUpdated({ shows }: { shows: readonly RecentlyUpdatedShow[] }) {
+  if (shows.length === 0) return null;
+  return (
+    <HomeSection id="recently-updated" title={RECENTLY_UPDATED.title} sub={RECENTLY_UPDATED.sub}>
+      <ol className="show-rows rounded-card border border-line bg-paper">
+        {shows.map(({ row, kinds }) => (
+          <li key={row.id} className={`${row.theme} show-row`}>
+            {showRowCells(row)}
+            <span className="row-marks">{updatesRowWords(kinds)}</span>
+          </li>
+        ))}
+      </ol>
+      <MoreLink href={UPDATES_PATH}>{RECENTLY_UPDATED.link}</MoreLink>
+    </HomeSection>
   );
 }
 
