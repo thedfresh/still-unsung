@@ -54,6 +54,7 @@ export async function RecordPage({
   theme,
   about,
   chain = [],
+  chainInHeader = true,
   facts,
   belowFacts,
   titleAside,
@@ -76,6 +77,8 @@ export async function RecordPage({
   about: string;
   /** The steps between the list page and the record: a place's chain. */
   chain?: Crumb[];
+  /** False: the visible breadcrumb is only the list, because a line of the header holds the chain (a place's town and region). The JSON-LD keeps the chain. */
+  chainInHeader?: boolean;
   /** The key facts at the foot of the header: one row (`FactTiles`). */
   facts?: ReactNode;
   /** What fills the bottom of the header under the key facts, on its bottom edge (the song's year chart). None: a small space. */
@@ -113,7 +116,7 @@ export async function RecordPage({
         <BandHero
           theme={theme}
           band={label}
-          top={<Breadcrumbs steps={steps} current={name} tinted />}
+          top={<Breadcrumbs steps={chainInHeader ? steps : [list]} current={name} tinted />}
           actions={<RecordEditLink type={kind} id={record.id} />}
           heading={
             titleAside ? (

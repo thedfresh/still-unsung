@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { neighbourName, placeLine, recordCard, setReference, showDateLine, showLabelOf, showReference, showTitle, type ChainPlace } from "@/lib/data/labels";
 import type { ShowLabelFacts } from "@/lib/data/labels/show-label";
+import { placeLineInside } from "@/lib/data/labels/card";
 import { placeLinesIn } from "@/lib/data/labels/place-chain";
 import { compareRows, rowLine, type RowFacts } from "@/lib/data/labels/row-line";
 import type { TreePlace } from "@/lib/data/places";
@@ -17,6 +18,25 @@ describe("placeLine", () => {
 
   it("leaves out a town already named in an earlier part (item 136)", () => {
     expect(text("Laher Hall", chain(["SUNY Oswego", "campus"], ["Oswego", "city"], ["NY", "region"], ["USA", "country"]))).toBe("Laher Hall, SUNY Oswego, NY");
+  });
+});
+
+describe("placeLineInside", () => {
+  const line = [{ name: "The Invented Club", slug: "club" }, { name: "Test Town", slug: "town" }, { name: "TS", slug: "state" }];
+  const inside = (...slugs: string[]) => placeLineInside(line, new Set(slugs)).map((part) => part.name);
+
+  it("leaves out the page's own place and the places above it", () => {
+    expect(inside("town", "state")).toEqual(["The Invented Club"]);
+    expect(inside("state")).toEqual(["The Invented Club", "Test Town"]);
+  });
+
+  it("leaves out the state when the line has no town, because the venue's name holds it", () => {
+    expect(placeLineInside([{ slug: "test-town-hall" }, { slug: "state" }], new Set(["town", "state"]))).toEqual([{ slug: "test-town-hall" }]);
+  });
+
+  it("keeps the whole line for a show at the place itself, and for a place not in the line", () => {
+    expect(inside("club", "town", "state")).toHaveLength(3);
+    expect(inside("elsewhere")).toHaveLength(3);
   });
 });
 

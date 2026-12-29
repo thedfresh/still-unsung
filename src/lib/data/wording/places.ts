@@ -25,9 +25,6 @@ export function placeNamesNote(main: string | null, why: ShownNameReason): strin
 /** The mark on the name the site shows (`mainPlaceName`), in the Names card. */
 export const SHOWN_NAME_MARK = "The name on the site, and the default for new shows.";
 
-/** The mark after the main name in a public place page's list of names, when the place has several (HSA-416, item 194). */
-export const MAIN_NAME_MARK = "(the main name)";
-
 /** The Names card's choice of the main name (item 194): its label on each name, and its hint on a name not saved yet. */
 export const MAIN_NAME_WORDS = {
   choice: "Main name",
@@ -65,14 +62,79 @@ export function isTownKind(kind: string | null): boolean {
   return kind !== null && TOWN_KINDS.has(kind);
 }
 
-/** The heading of the places inside a place: a town's are its venues. */
-export function placeChildrenHeading(name: string, kind: string | null): string {
-  return isTownKind(kind) ? `Venues in ${name}` : `Inside ${name}`;
+/** The noun of each sort of place, one and many: a list of places inside names them by their sort. */
+const PLACE_NOUNS = {
+  venue: ["venue", "venues"],
+  town: ["town", "towns"],
+  region: ["region", "regions"],
+  place: ["place", "places"],
+} as const;
+
+/** The sort of a place for the heading of a list: a venue, a town, a region, else a place. */
+function placeSort(kind: string | null): keyof typeof PLACE_NOUNS {
+  if (isVenueKind(kind)) return "venue";
+  if (isTownKind(kind)) return "town";
+  return kind === "region" ? "region" : "place";
+}
+
+/**
+ * The heading of the places inside a place (HSA-665): their number and their sort, "15 venues",
+ * "3 towns", "1 region". Places of mixed sorts are "places".
+ */
+export function placesInsideHeading(kinds: readonly (string | null)[]): string {
+  const sorts = new Set(kinds.map(placeSort));
+  const [one, many] = PLACE_NOUNS[sorts.size === 1 ? [...sorts][0] : "place"];
+  return `${kinds.length} ${kinds.length === 1 ? one : many}`;
+}
+
+/** The heading over the one show of a place (the size rule `one`, HSA-665). */
+export const ONE_SHOW_HEADING = "One show";
+
+/** The heading of the year group of a venue's shows that have no year (HSA-665). */
+export const NO_YEAR_HEADING = "Year not known";
+
+/** The table name of one year group of a venue's shows: "Shows in 1978". */
+export function yearShowsCaption(year: string): string {
+  return year === NO_YEAR_HEADING ? "Shows, year not known" : `Shows in ${year}`;
+}
+
+/** After the band of a show that used another name of the venue (HSA-665): "as The Door". */
+export function asNameText(name: string): string {
+  return `as ${name}`;
+}
+
+/** After the band of a venue's show at a place inside the venue (a stage of a campus): "at Main Stage". */
+export function atPlaceText(name: string): string {
+  return `at ${name}`;
+}
+
+/**
+ * The words around another name of a place, in the line under its title (HSA-665), from the
+ * shows that used it: "Also called" with no show; "Called" with "in 1981" or "from 1981 to
+ * 1983". A name used only at shows with no year has no years.
+ */
+export function otherNameWords(use: { shows: number; firstYear: number | null; lastYear: number | null }): { before: string; after: string | null } {
+  if (use.shows === 0) return { before: "Also called", after: null };
+  if (use.firstYear === null || use.lastYear === null) return { before: "Called", after: null };
+  return { before: "Called", after: use.firstYear === use.lastYear ? `in ${use.firstYear}` : `from ${use.firstYear} to ${use.lastYear}` };
+}
+
+/**
+ * What joins a name line to the name's note, which keeps the curator's words: a comma before a
+ * note that goes on with the sentence ("after its owner changed"), else a full stop.
+ */
+export function nameNoteJoin(note: string): string {
+  return /^[a-z]/.test(note.trim()) ? ", " : ". ";
 }
 
 /** The caption of the table of shows at a place. */
 export function placeShowsCaption(name: string): string {
   return `Shows at ${name}`;
+}
+
+/** For a screen reader, what the count of a place inside opens: "the shows at Invented Hall". */
+export function placeShowsOpens(name: string): string {
+  return `the shows at ${name}`;
 }
 
 /** "12 shows", "1 show", "No shows". */
@@ -88,35 +150,6 @@ export function showsText(count: number): string {
 export function placeLineText(parts: readonly { name: string }[], certainty?: string | null): string {
   const note = publicCertaintyNote(certainty);
   return parts.map((part, index) => (index === 0 ? `${part.name}${note}` : part.name)).join(", ");
-}
-
-/** The kind of a place in a heading, in sentence case: "Hall", "City". "Place" when it has no kind. */
-export function kindText(kind: string | null): string {
-  return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Place";
-}
-
-interface UseFacts {
-  name: string;
-  /** True for the main name (item 194). */
-  main: boolean;
-  shows: number;
-  /** The first and last show date, as parts. */
-  first: DateParts | null;
-  last: DateParts | null;
-}
-
-/**
- * When a name was in use, from the shows (item 81): "The Cellar Door, at 3 shows, from … to …".
- * It never invents a date: a name with no show says so.
- */
-export function nameUseText(use: UseFacts): string {
-  if (use.shows === 0 || !use.first || !use.last) {
-    return use.main ? "No show uses it yet. It is the main name, so a new show gets it by default." : "No show uses it yet.";
-  }
-  const firstText = publicDate(use.first).text;
-  const lastText = publicDate(use.last).text;
-  const when = use.shows === 1 || firstText === lastText ? dateInSentence(use.first) : `from ${firstText} to ${lastText}`;
-  return `Used at ${use.shows === 1 ? "one show" : `${use.shows} shows`}, ${when}.`;
 }
 
 /** What the shows and the records outside say of one name of a place: the numbers from `nameUse` and the name's links. */

@@ -65,14 +65,15 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
 });
 
 describe("a place's names in order, with use derived from the shows (item 81)", () => {
-  it("gives each name's count, first and last show; a show with no name of its own uses the main name, here the latest", async () => {
+  it("gives each name's count, first and last year; a show with no name of its own uses the main name, here the latest", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     const [old, current] = hall.names;
     expect([old.name, old.main, old.shows]).toEqual([fixture.names.hallOld, false, 2]);
-    expect([old.first?.slug, old.last?.slug]).toEqual([fixture.showSlugs.hallOld1, fixture.showSlugs.hallOld2]);
+    expect([old.firstYear, old.lastYear]).toEqual([1977, 1977]);
     expect([current.name, current.main, current.shows]).toEqual([fixture.names.hallNew, true, 3]);
     // The studio date of 1982 has no name of its own, so it uses the main name too.
-    expect([current.first?.slug, current.last?.slug]).toEqual([fixture.showSlugs.hallNew, `1982-01-01-place-studio-${fixture.tag}`]);
+    expect([current.firstYear, current.lastYear]).toEqual([1979, 1982]);
+    expect([hall.firstYear, hall.lastYear]).toEqual([1977, 1982]);
   });
 
   it("gives the date range of the place and a public note on a name, never a private one", async () => {

@@ -61,7 +61,6 @@ export const RECORD_FACT_LABELS = {
   years: "Years",
   yearsActive: "Years active",
   members: "Members",
-  venues: "Venues",
 } as const;
 
 /** The label under a counted figure: "Shows" under 34, "Show" under 1. The figure itself is the bare number (HSA-663). */

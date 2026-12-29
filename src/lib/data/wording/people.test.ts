@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceRoleText, bandLabel, bandSummary, countLabel, instrumentsText, personRolesText, personSummary, placeSummary, nameUseText } from "@/lib/data/wording";
+import { appearanceRoleText, bandLabel, bandSummary, countLabel, instrumentsText, personRolesText, personSummary, placeSummary } from "@/lib/data/wording";
 
 const day = (year: number, month: number | null, dayOfMonth: number | null, extra: Partial<{ dateAsWritten: string | null; dateCertainty: string }> = {}) => ({
   dateYear: year,
@@ -75,9 +75,7 @@ describe("a date in the summary sentence of a person, a band and a place (item 2
     expect(placeSummary({ ...place, ...one(day(1961, 7, 4, { dateCertainty: "POSSIBLE" })) })).toContain("one show at it, possibly on July 4, 1961.");
   });
 
-  it("words the span of many shows, and the name use of a place", () => {
+  it("words the span of many shows", () => {
     expect(bandSummary({ ...band, totalShows: 3, first: day(1977, 5, 1), last: day(1978, 6, 2) })).toContain("3 shows by the band, from May 1, 1977 to June 2, 1978.");
-    expect(nameUseText({ name: "Hall", main: true, shows: 1, first: day(1963, 5, null), last: day(1963, 5, null) })).toBe("Used at one show, in May 1963.");
-    expect(nameUseText({ name: "Hall", main: true, shows: 2, first: day(1963, 5, 1), last: day(1964, 5, 1) })).toBe("Used at 2 shows, from May 1, 1963 to May 1, 1964.");
   });
 });

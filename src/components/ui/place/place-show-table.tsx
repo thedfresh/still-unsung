@@ -26,14 +26,12 @@ export function placeShowRows(cards: readonly PublicShowLine[], slug: string): S
   return sortTableRows(cards, columns, (card) => ({ key: String(card.id), cells: cellsOf(card, slug), band: card.band }));
 }
 
-/** The columns: the venue only on a page above a venue (a town, a region), where the shows differ in it. */
-function columnsOf(venueColumn: boolean): SortColumn[] {
-  return [
-    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-    ...(venueColumn ? [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc" as const }] : []),
-    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc" },
-  ];
-}
+/** The columns. Only a page above a venue (a town, a region) has this table, so the venue is always one. */
+const COLUMNS: SortColumn[] = [
+  { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc", phone: "name" },
+  { key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc", phone: "line" },
+  { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc", phone: "count" },
+];
 
 export interface PlaceShowTableProps {
   /** The shows at the place and inside it, in the show order. */
@@ -41,7 +39,6 @@ export interface PlaceShowTableProps {
   /** The place's slug: a place line that would link to this page is plain text. */
   slug: string;
   caption: string;
-  venueColumn: boolean;
   /** The id of the section the no-script sort form comes back to (see `PerformanceTable`). */
   anchor: string;
 }
@@ -51,9 +48,8 @@ export interface PlaceShowTableProps {
  * so the plain public server sends it as an island (HSA-610) and the browser draws the cells again
  * when it sorts. Every column sorts in the page (`SortTable`).
  */
-export function PlaceShowTable({ rows, slug, caption, venueColumn, anchor }: PlaceShowTableProps) {
+export function PlaceShowTable({ rows, slug, caption, anchor }: PlaceShowTableProps) {
   // Built once: a sort draws the same rows in another order.
   const tableRows = useMemo(() => placeShowRows(rows, slug), [rows, slug]);
-  const columns = useMemo(() => columnsOf(venueColumn), [venueColumn]);
-  return <SortTable caption={caption} columns={columns} defaults={DEFAULTS} anchor={anchor} rows={tableRows} />;
+  return <SortTable caption={caption} columns={COLUMNS} defaults={DEFAULTS} anchor={anchor} rows={tableRows} />;
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
-import { RecordNotes } from "@/components/ui/record-notes";
 import { OutsideLinks } from "@/components/ui/record/outside-links";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
+import { RecordSections, type NarrowSection } from "@/components/ui/record/record-sections";
 import { WrittenAbout } from "@/components/ui/record/written-about";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { Performances, songKeyFacts } from "@/components/ui/song/performances";
@@ -25,42 +24,17 @@ export async function songPageMetadata(work: PublicWorkPage | null): Promise<Met
 }
 
 /**
- * The narrow sections of the song page, each with something to show: the suite's parts, the
- * albums and other sources, "written about" and the outside links. Each is left out when empty.
+ * The narrow sections of the song page: the suite's parts, the albums and other sources, "written
+ * about" and the outside links. `RecordSections` leaves out each one that is empty.
  */
-function narrowSections(work: PublicWorkPage): { key: string; section: ReactNode }[] {
+function narrowSections(work: PublicWorkPage): NarrowSection[] {
   const outside = work.links.filter((link) => !link.forReading);
   return [
     { key: "suite", shown: work.suite !== null || work.partOf.length > 0, section: <SuiteParts suite={work.suite} partOf={work.partOf} /> },
     { key: "releases", shown: work.sources.length > 0, section: <Releases sources={work.sources} /> },
     { key: "written-about", shown: work.writtenAbout.length > 0 || work.mentionedIn.length > 0, section: <WrittenAbout writtenAbout={work.writtenAbout} mentionedIn={work.mentionedIn} /> },
     { key: "outside", shown: outside.length > 0, section: <OutsideLinks links={outside} about="the song" /> },
-  ].filter((one) => one.shown);
-}
-
-/**
- * The notes and the narrow sections, before the performances (HSA-664). One note stops at a
- * reading width (about 700 px); two or more take the whole row in two columns on a wide screen.
- * The narrow sections sit beside a single note, or beside each other. On a phone, one column.
- */
-function SongSections({ work }: { work: PublicWorkPage }) {
-  const narrow = narrowSections(work);
-  const notes = work.notes.length;
-  if (notes === 0 && narrow.length === 0) return null;
-  return (
-    <div data-song-sections className="flex w-full flex-wrap items-start gap-x-16 gap-y-8">
-      {notes > 0 && (
-        <div className={notes > 1 ? "min-w-0 basis-full" : "min-w-0 max-w-full flex-[0_1_700px]"}>
-          <RecordNotes notes={work.notes} id="song-notes" columns />
-        </div>
-      )}
-      {narrow.map((one) => (
-        <div key={one.key} className="min-w-0 max-w-md flex-[1_1_300px]">
-          {one.section}
-        </div>
-      ))}
-    </div>
-  );
+  ];
 }
 
 /**
@@ -88,7 +62,7 @@ export async function SongArticle({ work }: { work: PublicWorkPage }) {
       about="the song"
       foot={null}
     >
-      <SongSections work={work} />
+      <RecordSections notes={work.notes} notesId="song-notes" narrow={narrowSections(work)} />
       <Performances plays={plays} />
     </RecordPage>
   );

@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { SMALL_LINK } from "@/components/ui/styles";
-import { showsText } from "@/lib/data/wording";
-import { publicHref } from "@/lib/record-links";
 
 /**
  * A count is a link to the list it counts, on the record's page (CONVENTIONS section 14). With
@@ -36,9 +34,4 @@ export function CountLink({
       <span className="sr-only">, open {opens}</span>
     </Link>
   );
-}
-
-/** A count of shows, linked to the shows section of the record's page. */
-export function ShowsCount({ kind, slug, shows, opens }: { kind: string; slug: string | null; shows: number; opens: string }) {
-  return <CountLink count={shows} text={showsText(shows)} path={publicHref(kind, slug)} section="shows-section" opens={opens} />;
 }
