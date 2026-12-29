@@ -1,13 +1,15 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
-import { ServiceIcon, ServiceLinks } from "@/components/ui/service-icon";
+import { ServiceLinks } from "@/components/ui/service-icon";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getGuideFacts, type GuideFacts } from "@/lib/data/public/guide-blocks";
 import type { AlbumListening } from "@/lib/data/sources/listening";
-import { NOT_STREAMING, OUTSIDE_LINK_NOTE, UNOFFICIAL_STREAM, dateMarkWords, dateWithTime, placeLineText, publicDateMark, recordingTypeName } from "@/lib/data/wording";
+import { NOT_STREAMING, OUTSIDE_LINK_NOTE, capitalize, dateMarkWords, dateWithTime, placeLineText, publicDateMark, recordingTypeName } from "@/lib/data/wording";
 import { albumTitleOf, parseGuide, type DeeperKind, type DeeperLine, type GuideChapter, type ListenBlock } from "@/lib/guide-pages/blocks";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 import { publicHref } from "@/lib/record-links";
-import { ARCHIVE_LINK_SYSTEM, YOUTUBE_LINK_SYSTEM, archivePlayerAddress } from "@/lib/recordings/archive-links";
+import { ARCHIVE_LINK_SYSTEM, YOUTUBE_LINK_SYSTEM } from "@/lib/recordings/archive-links";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 
 const Out = () => (
@@ -24,11 +26,7 @@ function Missing({ words }: { words: string }) {
   return <p className="rounded-control bg-danger-tint p-2 font-sans text-small text-danger">{words}</p>;
 }
 
-/**
- * One recording in the margin: its date, place and type, why to play it, the player and more to
- * hear. The player is the archive's own, in a closed `<details>`: the browser asks the archive for
- * nothing until a reader opens it, and it needs no script of ours.
- */
+/** One recording in the margin, a card like a show's: its date, place and type in the band's colour, then why to play it, the link to the archive and more to hear. */
 function ListenNote({ block, number, facts, preview }: { block: ListenBlock; number: string; facts: GuideFacts; preview: boolean }) {
   const recording = facts.recordings.get(block);
   if (!recording) {
@@ -45,25 +43,22 @@ function ListenNote({ block, number, facts, preview }: { block: ListenBlock; num
   const place = placeLineText(show.placeLine.slice(0, 1), show.placeCertainty);
   return (
     <aside className={`guide-note ${bandThemeClass(show.band)}`} aria-label={`Recording ${number}: ${title}`}>
-      <p className="guide-number">Recording {number}</p>
-      <h3>
-        {href ? <Link href={href}>{title}</Link> : title}
-        {block.show?.text ? null : <UncertainMark doubt={dateMarkWords(date.doubt, show)} />}
-      </h3>
-      <p className="guide-place">{[place, show.band?.name, type ? recordingTypeName(type) : null].filter(Boolean).join(" · ")}</p>
-      {block.why ? <PublicText source={block.why} /> : null}
-      <div className="guide-play">
-        <details>
-          <summary>
-            <span>Play</span>
-            <span>Close</span>
-            <span className="sr-only"> the recording of {title}</span>
-          </summary>
-          <iframe loading="lazy" title={`Player: ${title}`} src={archivePlayerAddress(item)} allow="autoplay; fullscreen" />
-        </details>
-        <a href={`https://archive.org/details/${encodeURIComponent(item)}`} rel="noopener noreferrer">
-          {ARCHIVE_LINK_SYSTEM}
-          <Out />
+      <header>
+        <p className="guide-number">Recording {number}</p>
+        <h3>
+          {href ? <Link href={href}>{title}</Link> : title}
+          {block.show?.text ? null : <UncertainMark doubt={dateMarkWords(date.doubt, show)} />}
+        </h3>
+        <p className="guide-place">{[place, show.band?.name].filter(Boolean).join(" · ")}</p>
+        {type ? <p className="guide-place">{capitalize(recordingTypeName(type))}</p> : null}
+      </header>
+      <div className="guide-why">
+        {block.why ? <PublicText source={block.why} /> : null}
+        <a className="guide-listen" href={`https://archive.org/details/${encodeURIComponent(item)}`} {...OUTSIDE_LINK}>
+          <span>
+            Listen <span className="sr-only">to {title} </span>on the {ARCHIVE_LINK_SYSTEM}
+            <Out />
+          </span>
         </a>
       </div>
       {block.also.map((line, i) => (
@@ -75,24 +70,18 @@ function ListenNote({ block, number, facts, preview }: { block: ListenBlock; num
   );
 }
 
+/** An album in three cells, so the titles, years and links of a list line up. Someone else's upload shows as YouTube's icon, like a service's (user, 2026-12-29). */
 function AlbumLine({ album }: { album: AlbumListening }) {
   const href = publicHref("Source", album.slug);
+  const links = album.unofficial ? [{ service: YOUTUBE_LINK_SYSTEM, url: album.unofficial } as const] : album.links;
   return (
     <li>
-      <span>
-        <i>{href ? <Link href={href}>{album.title}</Link> : album.title}</i> {album.year !== null ? <small>{album.year}</small> : null}
-      </span>
-      {album.links.length > 0 ? (
+      <i>{href ? <Link href={href}>{album.title}</Link> : album.title}</i>
+      <small>{album.year}</small>
+      {links.length > 0 ? (
         <span className="guide-services">
-          <ServiceLinks title={album.title} links={album.links} />
+          <ServiceLinks title={album.title} links={links} />
         </span>
-      ) : album.unofficial ? (
-        <a href={album.unofficial} rel="noopener noreferrer" className="guide-unofficial">
-          <span className="sr-only">{album.title}: </span>
-          {UNOFFICIAL_STREAM}
-          <ServiceIcon service={YOUTUBE_LINK_SYSTEM} />
-          <span className="sr-only"> on YouTube {OUTSIDE_LINK_NOTE}</span>
-        </a>
       ) : (
         <small>{NOT_STREAMING}</small>
       )}
@@ -100,14 +89,17 @@ function AlbumLine({ album }: { album: AlbumListening }) {
   );
 }
 
-/** The groups of a Go deeper strip, in order. */
+/** From this many albums, each one matched, the list has two columns where the box is wide enough. */
+const TWO_COLUMNS_FROM = 4;
+
+/** The groups of a Go deeper box, in order. */
 const GROUPS: readonly { title: (kinds: ReadonlySet<DeeperKind>) => string; kinds: readonly DeeperKind[] }[] = [
-  { title: () => "Good Ol’ Grateful Deadcast", kinds: ["deadcast"] },
+  { title: () => "Deadcast", kinds: ["deadcast"] },
   { title: () => "Albums", kinds: ["album"] },
   { title: (kinds) => (kinds.has("read") ? (kinds.has("watch") ? "Read and watch" : "Read") : "Watch"), kinds: ["read", "watch"] },
 ];
 
-function DeeperStrip({ lines, facts, preview }: { lines: readonly DeeperLine[]; facts: GuideFacts; preview: boolean }) {
+function DeeperBox({ lines, facts, preview }: { lines: readonly DeeperLine[]; facts: GuideFacts; preview: boolean }) {
   if (lines.length === 0) return null;
   return (
     <aside className="guide-deeper" aria-label="Go deeper">
@@ -115,10 +107,11 @@ function DeeperStrip({ lines, facts, preview }: { lines: readonly DeeperLine[]; 
         const mine = lines.filter((line) => group.kinds.includes(line.kind));
         if (mine.length === 0) return null;
         const title = group.title(new Set(mine.map((line) => line.kind)));
+        const twoColumns = group.kinds[0] === "album" && mine.length >= TWO_COLUMNS_FROM && mine.every((line) => facts.albums.has(albumTitleOf(line)?.toLowerCase() ?? ""));
         return (
           <section key={title} data-deeper={group.kinds[0]}>
             <h3>{title}</h3>
-            <ul>
+            <ul data-two={twoColumns ? "" : undefined} style={twoColumns ? ({ "--rows": Math.ceil(mine.length / 2) } as CSSProperties) : undefined}>
               {mine.map((line, i) => {
                 if (line.kind !== "album") return <li key={i}><PublicText source={line.text} /></li>;
                 const named = albumTitleOf(line);
@@ -152,7 +145,7 @@ function Chapter({ chapter, number, facts, preview }: { chapter: GuideChapter; n
           </div>
         </div>
       ))}
-      <DeeperStrip lines={chapter.deeper} facts={facts} preview={preview} />
+      <DeeperBox lines={chapter.deeper} facts={facts} preview={preview} />
       {preview ? chapter.unread.map((line, i) => <Missing key={i} words={`Readers do not see this line of further study: "${line}". Start it with Deadcast, Album, Read or Watch and a colon.`} />) : null}
     </section>
   );

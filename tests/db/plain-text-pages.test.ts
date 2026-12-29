@@ -86,6 +86,9 @@ describe("the text pages need no JavaScript", () => {
       // Only the site-wide island (the search box) loads; a page of text has no island of its own.
       expect(islandScripts(page).filter((one) => !one.includes("search-box")), path).toEqual([]);
       expect(page.documentElement.outerHTML, path).not.toContain("/_next/");
+      const outside = [...page.querySelectorAll("a[href^='http']")];
+      expect(outside.length, path).toBeGreaterThan(0);
+      expect(outside.filter((link) => link.getAttribute("target") !== "_blank").map((link) => link.getAttribute("href")), path).toEqual([]);
     }
     const contact = (await plainPage("/contact")).querySelector("main")!;
     expect(contact.querySelector('a[href="mailto:invented@example.org"]')).not.toBeNull();
@@ -97,8 +100,9 @@ describe("the text pages need no JavaScript", () => {
     expect([...guide.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain("/shows");
     const textbook = (await plainPage("/guides/textbook")).querySelector("main")!;
     expect(textbook.textContent).toContain("Invented reason.");
-    // The player loads only when a reader opens it.
-    expect(textbook.querySelector("details:not([open]) iframe[loading=lazy]")?.getAttribute("src")).toContain("archive.org/embed/invented.item");
+    const listen = textbook.querySelector('a[href="https://archive.org/details/invented.item"]')!;
+    expect([listen.getAttribute("target"), listen.getAttribute("rel")]).toEqual(["_blank", "noopener noreferrer"]);
+    expect(textbook.querySelector("iframe")).toBeNull();
     const werent = (await plainPage("/shows-that-werent")).querySelector("main")!;
     expect(werent.textContent).toContain("Called off for rain.");
     expect(werent.textContent).toContain("Spurious");

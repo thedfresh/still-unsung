@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
+import { OUTSIDE_LINK_NOTE } from "@/lib/data/wording";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 import { FOOTER_NAV, LICENSE_TEXT, LICENSE_URL } from "@/lib/site-config";
 
 const FOOTER_LINK = "inline-flex min-h-6 items-center text-body underline-offset-3 hover:text-ink hover:underline";
@@ -33,8 +35,8 @@ export function SiteFooter() {
           </ul>
         </nav>
         <p className="text-muted xl:col-start-1">
-          <a href={LICENSE_URL} className="underline underline-offset-3 hover:text-gold-darker">
-            {LICENSE_TEXT}
+          <a href={LICENSE_URL} {...OUTSIDE_LINK} className="underline underline-offset-3 hover:text-gold-darker">
+            {LICENSE_TEXT}<span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
           </a>
         </p>
         <div className="max-w-md xl:col-start-2 xl:row-span-2 xl:row-start-1">

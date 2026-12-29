@@ -128,7 +128,7 @@ export function tapedByText(taper: string): string {
 }
 
 /** What a screen reader hears after a link to another site. */
-export const OUTSIDE_LINK_NOTE = "(opens another site)";
+export const OUTSIDE_LINK_NOTE = "(opens another site in a new window)";
 
 /** A contributor's credit on the Sources and credits card: "From Jane Doe". */
 export function contributorCredit(name: string): string {
@@ -373,8 +373,7 @@ export function allReleasedNote(titles: readonly string[]): string {
 /** The label of a release in the Recordings card, where a recording has its type. */
 export const RELEASE_LABEL = "Release";
 
-/** What an album's line says when only someone else's upload has it (item 229), and when nothing does. */
-export const UNOFFICIAL_STREAM = "Unofficial stream";
+/** What an album's line says when no link plays it. */
 export const NOT_STREAMING = "Not streaming";
 
 /** The name of a release's link to a listening service: "Live '85 on Spotify". */

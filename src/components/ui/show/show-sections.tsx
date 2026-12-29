@@ -14,6 +14,7 @@ import { CARD_HEADING, TITLE_LINK } from "@/components/ui/styles";
 import { Card } from "@/components/ui/card";
 import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
 import { SourceMarks } from "./source-marks";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 /**
  * A part of the show page with its heading: a card with a small heading, as the Verbose and Sources
@@ -160,7 +161,7 @@ function TypeBadge({ type, href }: { type: string | null; href?: string }) {
   return (
     <span>
       {href ? (
-        <a href={href} rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" className={`${chip} hover:bg-gold hover:text-paper`}>
+        <a href={href} {...OUTSIDE_LINK} tabIndex={-1} aria-hidden="true" className={`${chip} hover:bg-gold hover:text-paper`}>
           {type}
         </a>
       ) : (
@@ -210,7 +211,7 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
           <a
             key={link.url}
             href={link.url}
-            rel="noopener noreferrer"
+            {...OUTSIDE_LINK}
             data-recording-link
             className={`max-w-full min-w-0 text-gold-darker ${link.label === YOUTUBE_LINK_SYSTEM ? "flex min-h-6 items-center gap-1 self-center" : "wrap-break-word"} ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
           >

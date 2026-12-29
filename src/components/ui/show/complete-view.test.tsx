@@ -176,7 +176,7 @@ describe("CompleteView sections", () => {
     const page = draw({}, { releases: [box] });
     const links = [...page.querySelectorAll("[data-listen]")];
     expect(links.map((link) => link.getAttribute("href"))).toEqual(["https://music.apple.com/album/9", "https://open.spotify.com/album/abc"]);
-    expect(links.map((link) => link.textContent)).toEqual(["Invented Box on Apple Music (opens another site)", "Invented Box on Spotify (opens another site)"]);
+    expect(links.map((link) => link.textContent)).toEqual(["Invented Box on Apple Music (opens another site in a new window)", "Invented Box on Spotify (opens another site in a new window)"]);
     expect(links.map((link) => link.querySelector("img")?.getAttribute("src"))).toEqual(["/images/services/apple-music.png", "/images/services/spotify.svg"]);
     expect(links.every((link) => link.querySelector("img")?.getAttribute("alt") === "")).toBe(true);
   });
@@ -189,7 +189,7 @@ describe("CompleteView sections", () => {
     const page = draw({ recordings: [{ id: 9, type: "Video", taper: null, lengthMinutes: null, inCirculation: true, links }] });
     const [youtube, vimeo] = page.querySelectorAll("[data-recording-link]");
     expect(youtube.querySelector("img")?.getAttribute("src")).toBe("/images/services/youtube.svg");
-    expect(youtube.textContent).toBe("YouTube (opens another site)");
+    expect(youtube.textContent).toBe("YouTube (opens another site in a new window)");
     expect(vimeo.querySelector("img")).toBeNull();
     expect(vimeo.textContent).toContain("Vimeo");
   });
@@ -198,7 +198,7 @@ describe("CompleteView sections", () => {
     const label = "xx1978-03-12.fob.invented.taper.148332.flac1648";
     const page = draw({ recordings: [{ id: 9, type: "AUD", taper: "Invented Taper", lengthMinutes: null, inCirculation: true, links: [{ label, url: "https://example.org/x" }] }] });
     const link = page.querySelector("[data-recording-link]")!;
-    expect(link.textContent).toBe(`${label}\u00a0↗ (opens another site)`);
+    expect(link.textContent).toBe(`${label}\u00a0↗ (opens another site in a new window)`);
     expect(link.querySelectorAll("wbr")).toHaveLength(5);
     expect(link.parentElement?.textContent).toContain("taped by Invented Taper");
     expect(link.parentElement?.textContent).not.toContain("AUD");

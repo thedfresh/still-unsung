@@ -20,6 +20,7 @@ import { hunterPartNeedsLine, splitJournalNotes } from "@/lib/shows/journal-note
 import { AlsoAt, LinkOrText, hasOtherEventShows } from "./also-at";
 import { ShowPart } from "./show-sections";
 import { NoteTexts } from "./show-view-sections";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 /** Which facts `aboutFacts` gives; all of them by default. */
 type FactChoices = { withBill?: boolean; withIncomplete?: boolean; withHunterPart?: boolean };
@@ -78,7 +79,7 @@ function CreditPiece({ part }: { part: CreditPart }) {
   if (!part.href) return <>{part.text}</>;
   if (part.href.startsWith("/")) return <LinkOrText href={part.href} text={part.text} />;
   return (
-    <a href={part.href} rel="noopener noreferrer" className={LINK}>
+    <a href={part.href} {...OUTSIDE_LINK} className={LINK}>
       {part.text}
       <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
       <span aria-hidden="true" data-no-copy=""> ↗</span>
