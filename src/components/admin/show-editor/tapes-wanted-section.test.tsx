@@ -15,7 +15,7 @@ beforeAll(() => {
   Element.prototype.scrollTo = () => {};
 });
 
-const open = (over: Partial<ShowEditData> = {}) => openShow(editShowData({ status: "TOOK_PLACE", tapeWantFacts: { hasSongs: true, allFromMemory: false, hasRecording: false, hasYear: true }, ...over }));
+const open = (over: Partial<ShowEditData> = {}) => openShow(editShowData({ status: "TOOK_PLACE", tapeWantFacts: { hasSongs: true, hasRecording: false }, ...over }));
 const card = () => within(screen.getByRole("region", { name: "Tapes we're looking for" }));
 
 describe("the Tapes we're looking for card", () => {
@@ -25,19 +25,19 @@ describe("the Tapes we're looking for card", () => {
     const radios = group.getAllByRole("radio") as HTMLInputElement[];
     expect(radios.map((radio) => radio.labels?.[0]?.textContent)).toEqual(["Automatic", "Always list it", "Never list it"]);
     expect(radios.map((radio) => radio.checked)).toEqual([true, false, false]);
-    expect(card().getByText("Automatic now: Listed: a setlist and no recording.")).toBeTruthy();
+    expect(card().getByText('Automatic now: Listed under "Setlist, no recording": a setlist and no recording.')).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Automatic" }).getAttribute("aria-describedby")).toBeTruthy();
     // The reason is for a manual choice only; the note is always there.
     expect(card().queryByLabelText("Reason")).toBeNull();
     expect(card().getByLabelText(/Note on the tapes page/)).toBeTruthy();
   });
 
-  it("says what Automatic does for a show with a recording, and for one with neither a setlist nor a year", () => {
-    open({ tapeWantFacts: { hasSongs: true, allFromMemory: false, hasRecording: true, hasYear: true } });
-    expect(card().getByText("Automatic now: Not listed: it has a recording.")).toBeTruthy();
+  it("says what Automatic does for a show with a recording, and for one with neither a setlist nor a recording", () => {
+    open({ tapeWantFacts: { hasSongs: true, hasRecording: true } });
+    expect(card().getByText('Automatic now: Listed under "Recordings" only: it has a recording.')).toBeTruthy();
     cleanup();
-    open({ tapeWantFacts: { hasSongs: false, allFromMemory: false, hasRecording: false, hasYear: false } });
-    expect(card().getByText("Automatic now: Not listed: no known songs and no year.")).toBeTruthy();
+    open({ tapeWantFacts: { hasSongs: false, hasRecording: false } });
+    expect(card().getByText('Automatic now: Listed under "No setlist or recording": no known songs and no recording.')).toBeTruthy();
   });
 
   it("shows the reason for a manual choice, and puts each change into the one draft", () => {

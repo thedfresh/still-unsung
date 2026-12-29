@@ -24,6 +24,14 @@ describe("a slim show row", () => {
     expect(band.textContent).toBe("Invented Band · Studio session");
   });
 
+  it("sets a second show's time in the date's own type, inside the date cell that never wraps (HSA-666)", () => {
+    const [date] = cells(row({ date: "1979-09-24", time: "Early" }));
+    expect(date.className).toBe("row-date");
+    expect(date.textContent).toBe("1979-09-24 (Early)");
+    // No span of its own: the time takes the date's font, size and weight.
+    expect(date.querySelectorAll("span")).toHaveLength(0);
+  });
+
   it("links the whole place line once, to the show's place, with a doubtful venue's mark inside the link", () => {
     const [, place] = cells(row({ placeDoubt: { venue: "Invented Hall", words: "possible" } }));
     const links = [...place.querySelectorAll("a")];

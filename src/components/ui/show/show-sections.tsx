@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicLineupLine, PublicRecording } from "@/lib/data/public/show-types";
 import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { PerformerRole } from "@/components/ui/performer-role";
-import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, recordingTypeName, tapedByText } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, RELEASE_LABEL, SANG_LABEL, SHOW_SECTION_TITLES, publicCertaintyWords, guestLineParts, tapedByText } from "@/lib/data/wording";
 import { YOUTUBE_LINK_SYSTEM } from "@/lib/recordings/archive-links";
 import { keyOf, type NoteSong, type PerformanceNotes } from "@/lib/shows/performance-notes";
 import type { RecordingSources } from "@/lib/shows/sources";
@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { SingerLines, Songs, hasSingerLines } from "./performance-notes";
 import { SourceMarks } from "./source-marks";
 import { OUTSIDE_LINK } from "@/lib/outside-link";
+import { LONG_NAME, TypeBadge, WholeName } from "@/components/ui/recording-parts";
 
 /**
  * A part of the show page with its heading: a card with a small heading, as the Verbose and Sources
@@ -150,43 +151,6 @@ export function OnStage({ bill, lineup, singers }: { bill: string | null; lineup
   );
 }
 
-/** The type of a recording as a badge, with its full name for a screen reader. */
-/**
- * The type chip. With `href` (the main archive item) the chip opens it too (user, 2026-12-09). The
- * item's name is the same link for keyboards and screen readers, so the chip skips the tab order.
- */
-function TypeBadge({ type, href }: { type: string | null; href?: string }) {
-  if (!type) return <span className="text-small font-semibold text-ink">Recording</span>;
-  const chip = "rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink";
-  return (
-    <span>
-      {href ? (
-        <a href={href} {...OUTSIDE_LINK} tabIndex={-1} aria-hidden="true" className={`${chip} hover:bg-gold hover:text-paper`}>
-          {type}
-        </a>
-      ) : (
-        <span aria-hidden="true" className={chip}>
-          {type}
-        </span>
-      )}
-      <span className="sr-only">{recordingTypeName(type)}</span>
-    </span>
-  );
-}
-
-/** A recording's name longer than this is set in the smaller size, so that most names fit on one line. */
-const LONG_NAME = 36;
-
-/** A recording's name, whole. A name too long for its line breaks after a dot, never in the middle of a part that fits. */
-function WholeName({ name }: { name: string }) {
-  return name.split(/(?<=\.)/).map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 && <wbr />}
-      {part}
-    </Fragment>
-  ));
-}
-
 function RecordingLine({ recording, sources, brief, player }: { recording: PublicRecording; sources: RecordingSources | undefined; brief: boolean; player?: ReactNode }) {
   // The Complete view's brief line names only the taper (HSA-568); the other views keep the length and circulation.
   const facts = brief
@@ -213,7 +177,7 @@ function RecordingLine({ recording, sources, brief, player }: { recording: Publi
             href={link.url}
             {...OUTSIDE_LINK}
             data-recording-link
-            className={`max-w-full min-w-0 text-gold-darker ${link.label === YOUTUBE_LINK_SYSTEM ? "flex min-h-6 items-center gap-1 self-center" : "wrap-break-word"} ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
+            className={`max-w-full min-w-0 text-gold-darker ${link.label === YOUTUBE_LINK_SYSTEM ? "flex min-h-6 items-center gap-1 self-start" : "wrap-break-word"} ${link.label.length > LONG_NAME ? "text-label tracking-tight" : "text-small"}`}
           >
             {link.label === YOUTUBE_LINK_SYSTEM ? (
               // A video on YouTube shows the site's icon in place of its name (item 230).
@@ -265,7 +229,7 @@ function ReleaseLine({ release }: { release: PublicRelease }) {
   return (
     <li data-release className="col-span-2 grid grid-cols-subgrid items-baseline gap-y-1 border-t border-line py-2 first:border-t-0 first:pt-0">
       <span className="rounded-full bg-sand px-2 py-1 text-label font-bold uppercase tracking-wide text-ink">{RELEASE_LABEL}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-small text-ink">
+      <span className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 text-small text-ink">
         <span>
           {release.href ? (
             <Link href={release.href} className={TITLE_LINK}>

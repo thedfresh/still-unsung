@@ -36,7 +36,7 @@ describe("llms.txt", () => {
     expect(text).toContain("CC BY 4.0");
     expect(text).toContain(`${plain.origin}/songs`);
     expect(text).toContain(`${plain.origin}/shows`);
-    expect(text).toContain(`${plain.origin}/tapes-wanted`);
+    expect(text).toContain(`${plain.origin}/tapes)`);
     for (const secret of fixture.secret) expect(text).not.toContain(secret);
   });
 });

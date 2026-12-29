@@ -1,17 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { tapesCountWords, tapesSetlistWords, tapesToggleWords } from "./tapes-wanted";
+import { decadeWords, TAPES_TITLE, TAPES_VIEW_LABELS, tapesRecordingCount, tapesSetlistWords, tapesShowCount, tapesTabCountEnd } from "./tapes-wanted";
 
-// HSA-627: the words of the tapes page.
+// HSA-666: the words of the tapes page, "Hunter on tape".
 
 describe("the tapes page's words", () => {
-  it("says the count line of each list, with one show or many", () => {
-    expect(tapesCountWords("setlist", 114)).toEqual({ count: "114 shows", rest: "have a known setlist but no recording we know of." });
-    expect(tapesCountWords("dated", 1)).toEqual({ count: "1 show", rest: "has a date but no recording we know of." });
+  it("names the page and its three views as the plan log does", () => {
+    expect(TAPES_TITLE).toBe("Hunter on tape");
+    expect(Object.values(TAPES_VIEW_LABELS)).toEqual(["Recordings", "Setlist, no recording", "No setlist or recording"]);
   });
 
-  it("names the other list and its count on the toggle", () => {
-    expect(tapesToggleWords("dated", 407)).toBe("See all 407 shows without a recording");
-    expect(tapesToggleWords("setlist", 1)).toBe("See only the 1 show with a known setlist");
+  it("counts shows and recordings, with one or many", () => {
+    expect(tapesShowCount(1)).toBe("1 show");
+    expect(tapesShowCount(407)).toBe("407 shows");
+    expect(tapesTabCountEnd(1)).toBe(" show");
+    expect(tapesTabCountEnd(104)).toBe(" shows");
+    expect(tapesRecordingCount(1)).toBe("1 recording");
+    expect(tapesRecordingCount(2)).toBe("2 recordings");
+    expect(decadeWords(1970)).toBe("1970s");
   });
 
   it("gives the song count, or says that no setlist is known", () => {

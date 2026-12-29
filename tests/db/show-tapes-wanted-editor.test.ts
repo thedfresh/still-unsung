@@ -68,9 +68,9 @@ describe("the show editor's read of the tapes entry", () => {
     const taped = await showWith("1972-05-05", 1972);
     await row("recordings", ["id", "showId"], [await entity("RECORDING"), taped]);
     const bare = await showWith("undated-show", null, false);
-    expect((await load(wanted)).tapeWantFacts).toEqual({ hasSongs: true, allFromMemory: false, hasRecording: false, hasYear: true });
-    expect((await load(taped)).tapeWantFacts).toEqual({ hasSongs: true, allFromMemory: false, hasRecording: true, hasYear: true });
-    expect((await load(bare)).tapeWantFacts).toEqual({ hasSongs: false, allFromMemory: false, hasRecording: false, hasYear: false });
+    expect((await load(wanted)).tapeWantFacts).toEqual({ hasSongs: true, hasRecording: false });
+    expect((await load(taped)).tapeWantFacts).toEqual({ hasSongs: true, hasRecording: true });
+    expect((await load(bare)).tapeWantFacts).toEqual({ hasSongs: false, hasRecording: false });
     expect((await load(wanted)).tapeWant).toBeNull();
   });
 });
@@ -146,8 +146,8 @@ describe("the tapes entry saved from the show editor", () => {
   it("never shows the reason on the tapes page's reader", async () => {
     const showId = await showWith("1972-04-05", 1972);
     await edit(showId, { choice: "ALWAYS", reason: SECRET, note: "Invented public note." });
-    for (const list of ["setlist", "dated"] as const) {
-      const rows = await listTapesWanted(list, db);
+    for (const view of ["setlist"] as const) {
+      const rows = await listTapesWanted(view, db);
       expect(rows.map((one) => one.note)).toEqual(["Invented public note."]);
       expect(JSON.stringify(rows)).not.toContain(SECRET);
     }
@@ -186,10 +186,10 @@ describe("the tapes entry on the agent server", () => {
     const read = await tapeWantOf(showId);
     expect(read).toMatchObject({ choice: "AUTOMATIC", tapeKnown: true, rev: 1 });
     expect(draftOfData(await load(showId)).tapeWants).toEqual([expect.objectContaining({ tapeKnown: true })]);
-    expect((await listTapesWanted("dated", db)).map((one) => one.section)).toEqual(["known"]);
+    expect((await listTapesWanted("setlist", db)).map((one) => one.section)).toEqual(["known"]);
 
     await apply([{ op: "update", type: "ShowTapeWant", id: read!.id, rev: 1, fields: { tapeKnown: false, note: "Invented note." } }]);
     expect(await tapeWantOf(showId)).toMatchObject({ tapeKnown: false, rev: 2 });
-    expect((await listTapesWanted("dated", db)).map((one) => one.section)).toEqual(["list"]);
+    expect((await listTapesWanted("setlist", db)).map((one) => one.section)).toEqual(["list"]);
   });
 });
