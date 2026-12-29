@@ -83,14 +83,14 @@ function rowCount(row: TapeWantedRow, view: TapesView): ReactNode {
   );
 }
 
-/** One show: the shared show row, its count, then its recordings in line with the place, then its note. A plain function: the view draws every row. */
+/** One show: the shared show row, its count, then its recordings in line with the place, or its note (about a missing tape, so not in the Recordings view). A plain function: the view draws every row. */
 function tapeRow(row: TapeWantedRow, view: TapesView): ReactNode {
   return (
     <li key={row.id} className={`${row.theme} show-row`}>
       {showRowCells(row)}
       <span className="row-marks">{rowCount(row, view)}</span>
       {row.recordings.length > 0 && <ul className="row-recordings">{row.recordings.map(recordingLine)}</ul>}
-      {row.note && (
+      {row.note && view !== "recordings" && (
         <div className="row-note">
           <PublicText source={row.note} />
         </div>

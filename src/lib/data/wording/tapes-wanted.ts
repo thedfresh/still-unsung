@@ -7,7 +7,7 @@
 export const TAPES_TITLE = "Hunter on tape";
 
 /** The page's description for search engines, shared links and `llms.txt`. */
-export const TAPES_DESCRIPTION = "Robert Hunter's shows on tape: each recording we know of, with its type, its link and its taper, and the shows with no recording we know of. Do you have a tape of one?";
+export const TAPES_DESCRIPTION = "Robert Hunter's shows on tape: each public recording, with its type, its link and its taper, and the shows with no public recording.";
 
 /** The label of each view's tab, in the words of the plan log. */
 export const TAPES_VIEW_LABELS = {
@@ -29,9 +29,9 @@ export const tapesTabCountEnd = (count: number): string => (count === 1 ? " show
 
 /** The line under the tabs: what the view lists. */
 export const TAPES_VIEW_LINES = {
-  recordings: "The shows with a recording we know of, and each recording.",
-  setlist: "The shows with a known setlist but no recording we know of.",
-  none: "The shows with no known setlist and no recording we know of.",
+  recordings: "The shows with a public recording, and each recording.",
+  setlist: "The shows with a known setlist but no public recording.",
+  none: "The shows with no known setlist and no public recording.",
 } as const;
 
 /** The setlist cell of a row: "11 songs", "No songs" for a setlist of only a reading or talk, or "No setlist known". */
