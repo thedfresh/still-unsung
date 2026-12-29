@@ -2,7 +2,6 @@ import { island } from "@/components/ui/island";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
-import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
 import { ShowDateLink } from "@/components/ui/list/show-date";
 import type { PublicPersonPage } from "@/lib/data/public/band-types";
@@ -16,7 +15,6 @@ import {
   instrumentsText,
   membershipText,
   personRolesText,
-  personShowsIntro,
   setlistsText,
   showsText,
 } from "@/lib/data/wording";
@@ -79,8 +77,7 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
       id="shows-section"
       title={PERSON_SHOWS_TITLE}
       total={person.totalShows}
-      empty="The archive records no show with this person yet."
-      intro={personShowsIntro(UNCOUNTED_SHOWS)}
+      empty="No show with this person is listed yet."
       table={<ShowTable rows={person.shows.rows} caption={PERSON_SHOWS_TITLE} anchor="shows-section" />}
     />
   );

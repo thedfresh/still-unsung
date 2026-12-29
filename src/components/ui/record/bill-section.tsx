@@ -1,5 +1,5 @@
 import { ShowLine } from "@/components/ui/list/show-date";
-import { HEADING } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicBill } from "@/lib/data/public/band-types";
 import { billLineText } from "@/lib/data/wording";
 
@@ -9,9 +9,9 @@ export function BillSection({ bill, id }: { bill: PublicBill; id: string }) {
   if (line === null) return null;
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
-      <h2 id={id} className={HEADING}>
+      <SectionHeading id={id} look="band">
         On a bill with Hunter
-      </h2>
+      </SectionHeading>
       <p>{line}</p>
       <ul role="list">
         {bill.shows.map(({ show, openedFor }) => (

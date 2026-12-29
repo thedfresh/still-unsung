@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
-import { HEADING } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /** A record's facts as labelled lines under a heading: "Kind", "Shows from". */
 export function Facts({ id, title, facts }: { id: string; title: string; facts: [string, ReactNode][] }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className={HEADING}>
+      <SectionHeading id={id} look="band">
         {title}
-      </h2>
+      </SectionHeading>
       <FactLines facts={facts} />
     </section>
   );

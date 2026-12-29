@@ -1,6 +1,6 @@
 import { expect, test } from "../support/e2e";
 import { seedPublicBands } from "../support/public-band-seed";
-import { checkPage } from "../support/public-page";
+import { checkPage, recordColumnWidth } from "../support/public-page";
 import { columnText, sortTableBy } from "../support/sort-table";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
@@ -31,9 +31,10 @@ test.describe("public band and people pages", () => {
     await expect(row.getByRole("cell", { name: /Guest.*possible/i })).toBeVisible();
     // The table has no setlists: the songs sung stay on the show pages (HSA-615).
     for (const song of [fixture.names.duet, fixture.names.reel]) await expect(row.getByRole("link", { name: song })).toHaveCount(0);
+    // The table spans the page's column; the tinted header spans the window (HSA-663).
     const tableBox = (await table.boundingBox())!;
-    const headerBox = (await page.locator("article > header").boundingBox())!;
-    expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tableBox.width - (await recordColumnWidth(page)))).toBeLessThanOrEqual(2);
+    expect((await page.locator("article > header").boundingBox())!.width).toBeGreaterThanOrEqual(1440 - 20);
     await checkPage(page, path);
 
     await page.setViewportSize({ width: 390, height: 844 });

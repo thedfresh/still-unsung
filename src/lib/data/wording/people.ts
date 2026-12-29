@@ -114,11 +114,6 @@ export function personRolesText(asMember: number, asGuest: number): string {
 /** The title and the table caption of the person page's appearances section (HSA-388). */
 export const PERSON_SHOWS_TITLE = "Appearances";
 
-/** The intro of the appearances section: where the rows come from. `uncounted` is the note on shows that do not count. */
-export function personShowsIntro(uncounted: string): string {
-  return `One line per show. They come from the band lineups and from the lineup of each show. ${uncounted}`;
-}
-
 /** "1 band", "3 bands". */
 export function bandsText(count: number): string {
   return `${count} ${count === 1 ? "band" : "bands"}`;

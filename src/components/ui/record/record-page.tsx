@@ -5,8 +5,8 @@ import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { CiteLine } from "@/components/ui/cite-line";
 import { EditLink } from "@/components/ui/edit-link";
 import { island } from "@/components/ui/island";
+import { BandHero } from "@/components/ui/band-hero";
 import { PublicText } from "@/components/ui/public-text";
-import { SMALL_LABEL } from "@/components/ui/styles";
 import { WrittenAbout } from "./written-about";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
@@ -32,13 +32,18 @@ export interface FramedRecord {
   links: OutsideLink[];
 }
 
+/** A title longer than this many characters gets the smaller size, so it wraps in fewer lines (HSA-663). */
+const LONG_TITLE = 30;
+
 /**
- * The record-page frame: the JSON-LD, the breadcrumb, the header
- * (the kind's label, the name in the heading serif, the page's own lines) over a neutral rule (a
- * band page: the band's colour), the
- * facts row, then the body: page text, summary and the page's own sections in `children`. Then the
- * foot (written about, elsewhere) and the cite line. The band theme colours only the label and the
- * section headings. The page gives only what is its own.
+ * The record-page frame (HSA-663): the JSON-LD, then the tinted band of the show page
+ * (`BandHero`) across the whole width, under the site header. In it, in order: the breadcrumb,
+ * the kind's label with the Edit link, the name in the heading serif, the page's own lines and
+ * the key facts in one row. The band's colour is the top rule: a band page's own, else Robert
+ * Hunter's. Then the body: page text and the page's own sections in `children`, each as wide as
+ * its content. Then the foot (written about, elsewhere) and the cite line. No summary sentence:
+ * the summary is only in the metadata, the JSON-LD and the Markdown copy. The page gives only
+ * what is its own.
  */
 export async function RecordPage({
   kind,
@@ -53,7 +58,6 @@ export async function RecordPage({
   chain = [],
   facts,
   foot,
-  bandRule = false,
   children,
 }: {
   kind: RecordKind;
@@ -64,8 +68,8 @@ export async function RecordPage({
   label?: ReactNode;
   /** More lines in the header, under the name. */
   header?: ReactNode;
-  /** A line under the header. A page whose header and tiles say it all has none: its description is in its metadata. */
-  summary?: string;
+  /** The page's summary sentence. Never drawn (HSA-663): it is the `description` of the JSON-LD, as of the metadata. */
+  summary: string;
   /** The JSON-LD of the record, from the page's address. */
   jsonLd: (url: string) => Record<string, unknown>;
   /** The band theme class of the page. */
@@ -74,12 +78,10 @@ export async function RecordPage({
   about: string;
   /** The steps between the list page and the record: a place's chain. */
   chain?: Crumb[];
-  /** The facts row under the header: a page's key facts (`FactTiles`). */
+  /** The key facts at the foot of the header: one row (`FactTiles`). */
   facts?: ReactNode;
   /** The two columns of the foot. By default, "written about" and the outside links. */
   foot?: { start: ReactNode; end: ReactNode };
-  /** The rule under the header in the theme's band colour (a band page), not the neutral line. */
-  bandRule?: boolean;
   children: ReactNode;
 }) {
   const { list } = RECORD_KINDS[kind];
@@ -92,29 +94,39 @@ export async function RecordPage({
     end: <OutsideLinks links={record.links} about={about} />,
   };
 
+  const titleSize = name.length > LONG_TITLE ? "text-hero-phone sm:text-title lg:text-4xl" : "text-title sm:text-5xl";
+
   return (
     <>
-      <article className={`${theme} mx-auto w-full max-w-site px-4 py-4 sm:px-6 sm:py-6`}>
-        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
+      <article className={`${theme} w-full`}>
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText({ ...jsonLd(url), description: summary }) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
-        <Breadcrumbs steps={steps} current={name} className="mb-3" />
-        <header className={`flex flex-col gap-2 pb-5 ${bandRule ? "border-b-4 border-band-bar" : "border-b border-line"}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {label ? <p className={`${SMALL_LABEL} text-band-ink`}>{label}</p> : <span />}
-            <RecordEditLink type={kind} id={record.id} />
+        <BandHero
+          theme={theme}
+          width="site"
+          band={label}
+          top={<Breadcrumbs steps={steps} current={name} tinted />}
+          actions={<RecordEditLink type={kind} id={record.id} />}
+          heading={
+            <div className="flex min-w-0 flex-col gap-2">
+              <h1 className={`break-words font-display font-semibold tracking-tight text-ink ${titleSize}`}>{name}</h1>
+              {header}
+            </div>
+          }
+          facts={facts ? <div className="mt-4">{facts}</div> : null}
+        >
+          <div className="pb-5" />
+        </BandHero>
+        <div data-record-body className="mx-auto w-full max-w-site px-4 py-6 sm:px-6">
+          {/* Each section is as wide as its content (HSA-663), never wider than the column: a heading's rule ends with its section. A long list takes the whole column (`ListSection`). */}
+          <div className="flex flex-col items-start gap-6 *:max-w-full">
+            {record.pageText ? <PublicText source={record.pageText} /> : null}
+            {children}
           </div>
-          <h1 className="break-words font-display text-title font-semibold text-ink sm:text-5xl">{name}</h1>
-          {header}
-        </header>
-        {facts ? <div className="mt-5">{facts}</div> : null}
-        <div className="mt-6 flex flex-col gap-6">
-          {record.pageText ? <PublicText source={record.pageText} /> : null}
-          {summary ? <p className="text-body">{summary}</p> : null}
-          {children}
-        </div>
-        <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-          {columns.start}
-          {columns.end}
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+            {columns.start}
+            {columns.end}
+          </div>
         </div>
       </article>
       <CiteLine url={url} title={name} />

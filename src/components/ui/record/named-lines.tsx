@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { HEADING } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 
 /** One line of a short list on a record page: a name and its facts. */
@@ -33,9 +33,9 @@ export function NamedLines({
   const row = layout === "stacked" ? "flex flex-col border-b border-line py-1.5" : "flex flex-wrap items-baseline gap-x-2 border-b border-line py-1.5";
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className={HEADING}>
+      <SectionHeading id={id} look="band">
         {title}
-      </h2>
+      </SectionHeading>
       {note && <p className="mb-2 text-small text-body">{note}</p>}
       <ul role="list" className="flex flex-col">
         {lines.map((line) => (

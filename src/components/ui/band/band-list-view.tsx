@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CountLink } from "@/components/ui/list/count-link";
-import { PROVISIONAL } from "@/components/ui/list/list-view";
 import { LIST_HEADING } from "@/components/ui/styles";
 import { BAND_GROUP_LABELS, bandGroup, type BandGroup } from "@/lib/band-group";
 import { groupThemeClass } from "@/lib/band-theme";
@@ -147,7 +146,6 @@ export function BandListView({ list }: { list: PublicBandList }) {
           </ul>
         </Section>
       )}
-      <p className="text-small text-body">{PROVISIONAL}</p>
     </>
   );
 }

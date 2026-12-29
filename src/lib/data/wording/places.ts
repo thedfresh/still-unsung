@@ -82,14 +82,6 @@ export function showsText(count: number): string {
 }
 
 /**
- * The first sentence of a record's shows list (items 189, 224): every show that took place,
- * whatever its type. "3 shows by Comfort."
- */
-export function listedShowsLead(shows: number, where: string): string {
-  return `${showsText(shows)} ${where}.`;
-}
-
-/**
  * A place line as one text: "Lupo's Heartbreak Hotel, Providence, RI". Empty when the line has no
  * part. A certainty follows the venue, the first part: "Hall (possible), Town, ST".
  */
