@@ -5,7 +5,7 @@ import type { FieldGuideCard as FieldGuideFacts } from "@/lib/data/public/featur
 import type { TapesCounts } from "@/lib/data/public/tapes-wanted";
 import { FIELD_GUIDE_CARD, TAPES_CARD, withRecordingWords, withoutRecordingWords } from "@/lib/data/wording/explore";
 import { TAPES_TITLE } from "@/lib/data/wording/tapes-wanted";
-import { TAPES_PATH, tapesViewHref } from "@/lib/shows/tapes-wanted";
+import { TAPES_PATH } from "@/lib/shows/tapes-wanted";
 
 // The featured cards (HSA-667; plan log, 2026-12-29): the Field Guide large and Hunter on tape
 // beside it on the home page, and the same cards on the Explore page. Server HTML only: plain links.
@@ -60,7 +60,16 @@ export function FieldGuideCard({ card, className = "" }: { card: FieldGuideFacts
   );
 }
 
-/** The Hunter on tape card: its sentence, the shows with a public recording and the shows the page lists without one, each a link to its view, then its link. */
+/** One count of the Hunter on tape card: the number large, its words under it. */
+function CountItem({ count, words }: { count: number; words: string }) {
+  return (
+    <li>
+      <span className="block font-display text-title font-semibold text-ink tabular-nums">{count}</span> {words}
+    </li>
+  );
+}
+
+/** The Hunter on tape card: its sentence, the shows with a public recording and the shows the page lists without one, then its link. The second number covers two views, so neither number is a link. */
 export function TapesCard({ counts }: { counts: TapesCounts }) {
   return (
     <section aria-labelledby="featured-tapes" className={`${FRAME} border-line bg-paper`}>
@@ -68,17 +77,9 @@ export function TapesCard({ counts }: { counts: TapesCounts }) {
         {TAPES_TITLE}
       </CardTitle>
       <p className="text-body">{TAPES_CARD.text}</p>
-      <ul className="flex flex-col gap-1 text-small">
-        <li>
-          <Link href={tapesViewHref("recordings")} className={SMALL_LINK}>
-            {withRecordingWords(counts.withRecording)}
-          </Link>
-        </li>
-        <li>
-          <Link href={tapesViewHref("setlist")} className={SMALL_LINK}>
-            {withoutRecordingWords(counts.withoutRecording)}
-          </Link>
-        </li>
+      <ul className="flex flex-wrap gap-x-7 gap-y-3 text-small text-body">
+        <CountItem count={counts.withRecording} words={withRecordingWords(counts.withRecording)} />
+        <CountItem count={counts.withoutRecording} words={withoutRecordingWords(counts.withoutRecording)} />
       </ul>
       <CardLink href={TAPES_PATH}>{TAPES_CARD.link}</CardLink>
     </section>

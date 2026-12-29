@@ -84,7 +84,7 @@ describe("Explore with no JavaScript", () => {
     const tapes = main.querySelector("section[aria-labelledby='featured-tapes']")!;
     expect(tapes.textContent).toContain("1 show with a recording");
     expect(tapes.textContent).toContain("2 shows without one");
-    expect(hrefs(main)).toEqual(expect.arrayContaining(["/guides/field-guide", "/tapes", "/tapes?view=setlist", "/updates", "/shows-that-werent"]));
+    expect(hrefs(main)).toEqual(expect.arrayContaining(["/guides/field-guide", "/tapes", "/updates", "/shows-that-werent"]));
   }, 60_000);
 
   it("the home page: the featured row after the welcome, and one Recently updated row per show with what changed", async () => {
@@ -97,7 +97,7 @@ describe("Explore with no JavaScript", () => {
     const rows = [...updated.querySelectorAll("li.show-row")];
     expect(rows).toHaveLength(1);
     expect(rows[0].querySelector("a")?.getAttribute("href")).toBe("/shows/1978-05-02");
-    expect(rows[0].querySelector(".row-marks")?.textContent).toBe("Show notes, new setlist");
+    expect(rows[0].querySelector(".row-marks")?.textContent).toBe("New setlist and 1 more");
     expect(hrefs(updated)).toContain("/updates");
   }, 60_000);
 

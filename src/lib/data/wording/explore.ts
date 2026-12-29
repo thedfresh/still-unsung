@@ -29,11 +29,11 @@ export const TAPES_CARD = {
   link: "See the tapes",
 } as const;
 
-/** "407 shows with a recording", "1 show with a recording". */
-export const withRecordingWords = (count: number): string => `${count} ${count === 1 ? "show" : "shows"} with a recording`;
+/** The words under the first count: "shows with a recording", "show with a recording". */
+export const withRecordingWords = (count: number): string => `${count === 1 ? "show" : "shows"} with a recording`;
 
-/** "312 shows without one". */
-export const withoutRecordingWords = (count: number): string => `${count} ${count === 1 ? "show" : "shows"} without one`;
+/** The words under the second count: "shows without one". */
+export const withoutRecordingWords = (count: number): string => `${count === 1 ? "show" : "shows"} without one`;
 
 /** The Recent updates card. Its title is the page's (`UPDATES_TITLE`). */
 export const UPDATES_CARD = {

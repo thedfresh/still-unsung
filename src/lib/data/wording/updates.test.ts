@@ -89,8 +89,10 @@ describe("the words of the Recent updates page (HSA-655)", () => {
 });
 
 describe("the words of a Recently updated row on the home page (HSA-667)", () => {
-  it("names each type of change once, newest first, as one phrase", () => {
+  it("names the change that says most, then counts the other types", () => {
     expect(updatesRowWords(["NEW_SETLIST"])).toBe("New setlist");
-    expect(updatesRowWords(["RECORDING_ADDED", "SHOW_NOTES", "DATE_VENUE_CORRECTION"])).toBe("Recording added, show notes, date or venue corrected");
+    expect(updatesRowWords(["RECORDING_ADDED", "SHOW_NOTES", "DATE_VENUE_CORRECTION"])).toBe("Date or venue corrected and 2 more");
+    expect(updatesRowWords(["SOURCES", "SHOW_NOTES", "WHO_PLAYED", "NEW_SETLIST", "NEW_DATE"])).toBe("New date and 4 more");
+    expect(updatesRowWords(["SHOW_NOTES", "SHOW_NOTES"])).toBe("Show notes");
   });
 });

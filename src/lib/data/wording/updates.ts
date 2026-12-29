@@ -165,7 +165,7 @@ export const UPDATE_KIND_WORDS: Readonly<Record<UpdateKind, string>> = {
   SOURCES: "Sources",
 };
 
-/** The words of one change of each type in a row of "Recently updated" on the home page (HSA-667). */
+/** The words of one change of each type in a row of "Recently updated" on the home page (HSA-667), the one that says most first. */
 const UPDATE_ROW_WORDS: Readonly<Record<UpdateKind, string>> = {
   NEW_DATE: "New date",
   NEW_SETLIST: "New setlist",
@@ -179,10 +179,11 @@ const UPDATE_ROW_WORDS: Readonly<Record<UpdateKind, string>> = {
   SOURCES: "Sources",
 };
 
-/** What changed on one show, newest first: "New setlist", "Recording added, Show notes". */
+/** What changed on one show, short enough for one line: the change that says most, then how many other types there are. "New setlist", "New date and 3 more". */
 export function updatesRowWords(kinds: readonly UpdateKind[]): string {
-  const words = kinds.map((kind) => UPDATE_ROW_WORDS[kind]);
-  return words.map((one, i) => (i === 0 ? one : one.charAt(0).toLowerCase() + one.slice(1))).join(", ");
+  const [first, ...others] = (Object.keys(UPDATE_ROW_WORDS) as UpdateKind[]).filter((kind) => kinds.includes(kind));
+  if (!first) return "";
+  return others.length === 0 ? UPDATE_ROW_WORDS[first] : `${UPDATE_ROW_WORDS[first]} and ${others.length} more`;
 }
 
 /** The labels of the two filters, and the contents filter's choice of every type. */

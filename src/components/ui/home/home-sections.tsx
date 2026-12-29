@@ -50,16 +50,16 @@ export function FeaturedRow({ featured }: { featured: FeaturedPages }) {
   );
 }
 
-/** "Recently updated" (HSA-667): one slim show row per show, with what changed at the right, then the link to every update. Hidden with no row. */
+/** "Recently updated" (HSA-667): one slim show row per show, with what changed at the right, then the link to every update. Below 1024 px the change has its own line, so it does not squeeze the place or the band. Hidden with no row. */
 export function RecentlyUpdated({ shows }: { shows: readonly RecentlyUpdatedShow[] }) {
   if (shows.length === 0) return null;
   return (
     <HomeSection id="recently-updated" title={RECENTLY_UPDATED.title} sub={RECENTLY_UPDATED.sub}>
-      <ol className="show-rows rounded-card border border-line bg-paper">
+      <ol className="show-rows rounded-card border border-line bg-paper lg:grid-cols-[minmax(7.5rem,max-content)_minmax(0,1fr)_11rem_15rem]!">
         {shows.map(({ row, kinds }) => (
           <li key={row.id} className={`${row.theme} show-row`}>
             {showRowCells(row)}
-            <span className="row-marks">{updatesRowWords(kinds)}</span>
+            <span className="row-marks col-span-full max-lg:justify-start! sm:max-lg:col-start-2 lg:col-span-1">{updatesRowWords(kinds)}</span>
           </li>
         ))}
       </ol>
