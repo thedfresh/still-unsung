@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { PlaceShowLine, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
@@ -9,6 +10,8 @@ import { PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes, showsByYear } fr
 // island is the table itself here (`island`). All names are invented.
 vi.mock("@/components/ui/page-address", () => import("@/public-server/browser/page-address"));
 vi.mock("next/link", () => import("@/public-server/browser/next-link"));
+// The text renderer reads the database for its links; these tests have none.
+vi.mock("@/components/ui/public-text", () => ({ PublicText: ({ source, leading }: { source: string; leading?: ReactNode }) => <p>{leading}{source}</p> }));
 
 const VENUE = "invented-hall";
 const TOWN = "invented-town";
@@ -57,6 +60,8 @@ function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.
     totalShows: rows.length,
     first: rows[0] ? label(rows[0]) : null,
     last: rows.at(-1) ? label(rows.at(-1)!) : null,
+    firstYear: rows[0]?.date.dateYear ?? null,
+    lastYear: rows.at(-1)?.date.dateYear ?? null,
     children: [],
     shows: { rows },
     notes: [],
@@ -132,9 +137,14 @@ describe("a venue's shows, by their number", () => {
     for (const group of groups) expect(group.className).toContain("break-inside-avoid");
   });
 
-  it("keeps the show order and puts a show with no year last, under \"No year\"", () => {
+  it("20 in one year: one column, so no column is empty", async () => {
+    const rows = Array.from({ length: 20 }, (_, i) => row(i + 1, { date: { ...inventedDate((i % 28) + 1), dateYear: 1976 } }));
+    expect((await draw(place(20, {}, rows))).querySelector(".lg\\:columns-2")).toBeNull();
+  });
+
+  it("keeps the show order and puts a show with no year, first in that order, in the last group", () => {
     const undated = row(9, { date: { ...inventedDate(1), dateYear: null, dateMonth: null, dateDay: null } });
-    expect(showsByYear([row(1), row(4), undated]).map((group) => group.year)).toEqual(["1978", "1979", "No year"]);
+    expect(showsByYear([undated, row(1), row(4)]).map((group) => group.year)).toEqual(["1978", "1979", "Year not known"]);
   });
 
   it("marks a show under another name, and still marks an unusual show type", async () => {
@@ -159,7 +169,9 @@ describe("a town's shows", () => {
     const root = await draw(town([atClub(1)]));
     expect(root.querySelector("h2")?.textContent).toBe("One show");
     const block = root.querySelector("[data-feature-block]")!;
-    expect(block.querySelector('a[href="/places/invented-club"]')?.textContent).toContain("Invented Club");
+    expect(block.querySelector('a[href="/places/invented-club"]')?.textContent).toBe("Invented Club");
+    // The venue once: its line names it, so the band does not say "at" it again.
+    expect(block.textContent?.match(/Invented Club/g)).toHaveLength(1);
     expect(block.textContent).toContain("Invented Band");
   });
 
@@ -168,13 +180,14 @@ describe("a town's shows", () => {
     const section = root.querySelector("section")!;
     expect(section.className).toContain("w-fit");
     expect([...root.querySelectorAll("thead th, [role=columnheader]")].map((th) => th.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Venue")]));
+    expect([...root.querySelectorAll('a[href="/places/invented-club"]')].map((a) => a.textContent)).toEqual(["Invented Club"]);
     expect(root.querySelector('form[action$="#shows-section"]')).not.toBeNull();
     expect(root.querySelectorAll("h3")).toHaveLength(0);
   });
 });
 
 describe("the names of a place, in the header", () => {
-  const name = (id: number, over: Partial<PublicPlaceName>): PublicPlaceName => ({ id, name: `Name ${id}`, main: false, shows: 0, first: null, last: null, notes: [], ...over });
+  const name = (id: number, over: Partial<PublicPlaceName>): PublicPlaceName => ({ id, name: `Name ${id}`, main: false, shows: 0, firstYear: null, lastYear: null, notes: [], ...over });
   const lines = async (names: PublicPlaceName[]) => {
     const root = document.createElement("div");
     root.innerHTML = await prerender(<PlaceNameLines names={names} />);
@@ -192,9 +205,8 @@ describe("the names of a place, in the header", () => {
   });
 
   it("a name that shows use: \"Called … in\" or \"from … to\", from the shows, and its note in the same block", async () => {
-    const at = (year: number) => label(row(1, { date: { ...inventedDate(1), dateYear: year } }));
-    const once = name(2, { name: "The Invented Door", shows: 2, first: at(1981), last: at(1981), notes: [{ id: 8, body: "after its owner changed" }] });
-    const span = name(3, { name: "Invented Annex", shows: 4, first: at(1981), last: at(1983) });
+    const once = name(2, { name: "The Invented Door", shows: 2, firstYear: 1981, lastYear: 1981, notes: [{ id: 8, body: "after its owner changed" }] });
+    const span = name(3, { name: "Invented Annex", shows: 4, firstYear: 1981, lastYear: 1983 });
     expect(await lines([name(1, { main: true, shows: 3 }), once, span])).toEqual(["Called The Invented Door in 1981, after its owner changed", "Called Invented Annex from 1981 to 1983"]);
   });
 });

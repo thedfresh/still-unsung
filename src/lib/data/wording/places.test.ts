@@ -39,6 +39,6 @@ describe("the heading of the places inside", () => {
 describe("a year group of a venue's shows", () => {
   it("names its table by the year", () => {
     expect(yearShowsCaption("1978")).toBe("Shows in 1978");
-    expect(yearShowsCaption("No year")).toBe("Shows with no year");
+    expect(yearShowsCaption("Year not known")).toBe("Shows, year not known");
   });
 });

@@ -70,8 +70,9 @@ export interface PublicPlaceName {
   main: boolean;
   /** Counted shows at the place itself that used this name. */
   shows: number;
-  first: PublicShowLabel | null;
-  last: PublicShowLabel | null;
+  /** The first and the last year of those shows; null when none has a year. */
+  firstYear: number | null;
+  lastYear: number | null;
   /** Public notes on this name, such as the reason for a change. */
   notes: PublicNote[];
 }
@@ -105,6 +106,9 @@ export interface PublicPlacePage {
   totalShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
+  /** The years of the first and the last listed show that has a year; null when none has one. */
+  firstYear: number | null;
+  lastYear: number | null;
   /** The places directly inside this one that have a show, each with its own count: most shows first, then by name. */
   children: PublicPlaceLink[];
   /** Every listed show as a line (`getShowLines`): the date, the band, the place line and the type. */

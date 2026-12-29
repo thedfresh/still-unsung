@@ -21,20 +21,20 @@ import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
 import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
-import type { PublicShowLabel } from "./work-types";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { placeLine } from "@/lib/data/labels/place-line";
 import { showsWithRecording } from "@/lib/data/shows/public-list";
 
+/** A show at the place or inside it, with its year. */
+type DatedPlaceShow = PlaceShowRow & { dateYear: number | null };
 
 /**
  * When each name was in use, from the shows at the place itself (item 81): the count, the first and
- * the last show of each name. A show with no name of its own counts for the main name.
+ * the last year of each name. A show with no name of its own counts for the main name.
  */
 function buildNames(
   place: PublicPlaceRowData,
-  direct: PlaceShowRow[],
-  labels: Map<number, PublicShowLabel>,
+  direct: DatedPlaceShow[],
   notes: Map<number, { id: number; body: string }[]>,
 ): PublicPlaceName[] {
   const uses = new Map(placeNameUses(place, direct).map((use) => [use.nameId, use]));
@@ -45,8 +45,8 @@ function buildNames(
       name: name.name,
       main: use?.main ?? false,
       shows: use?.shows ?? 0,
-      first: labels.get(use?.firstShowId ?? -1) ?? null,
-      last: labels.get(use?.lastShowId ?? -1) ?? null,
+      firstYear: use?.firstYear ?? null,
+      lastYear: use?.lastYear ?? null,
       notes: notes.get(name.id) ?? [],
     };
   });
@@ -65,7 +65,7 @@ function otherNameByShow(names: PublicPlaceName[], direct: PlaceShowRow[]): Map<
 }
 
 /** The use of each name from the counted shows at the place: the one rule of the place editor too (`nameUse`). */
-const placeNameUses = (place: PublicPlaceRowData, direct: PlaceShowRow[]) => nameUse(place.names.map((n) => n.id), direct, place.mainNameId);
+const placeNameUses = (place: PublicPlaceRowData, direct: DatedPlaceShow[]) => nameUse(place.names.map((n) => n.id), direct, place.mainNameId);
 
 /**
  * Everything a place page needs, by slug. Null when no public place has the slug. Every
@@ -88,22 +88,21 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   ]);
   // The page lists every listed show (item 189); its totals, first and last, and names count every one (item 224).
   const listed = await listedShowsAtPlaces(db, insideOf(places.children, place.id));
-  const order: PlaceShowRow[] = listed.map((row) => ({ showId: row.showId, placeId: row.placeId as number, placeNameId: row.placeNameId }));
+  const order: DatedPlaceShow[] = listed.map((row) => ({ showId: row.showId, placeId: row.placeId as number, placeNameId: row.placeNameId, dateYear: row.dateYear }));
   const counts = new Map([...countRows].map(([id, count]) => [id, count.total]));
   const direct = order.filter((row) => row.placeId === place.id);
 
-  // The shows that need a label: the first and last, and the first and last of each name. The page's shows are lines.
-  const wanted = new Set(endShowIds(order));
-  for (const use of placeNameUses(place, direct)) {
-    for (const showId of [use.firstShowId, use.lastShowId]) if (showId !== null) wanted.add(showId);
-  }
-  const [labelRows, lines, recorded] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), getShowLines(listed, db), showsWithRecording(db, listed.map((row) => row.showId))]);
+  // The years of the page skip a show with no year, which the show order puts first.
+  const years = order.flatMap((row) => row.dateYear ?? []);
+
+  // The shows that need a label: the first and last. The page's shows are lines.
+  const [labelRows, lines, recorded] = await Promise.all([loadPlaceShowLabels(db, [...endShowIds(order)]), getShowLines(listed, db), showsWithRecording(db, listed.map((row) => row.showId))]);
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
   for (const row of noteRows) notes.set(row.entityId, [...(notes.get(row.entityId) ?? []), row.note]);
 
-  const names = buildNames(place, direct, labelByShow, notes);
+  const names = buildNames(place, direct, notes);
   const others = otherNameByShow(names, direct);
   const shows = lines.map((line) => ({ ...line, hasRecording: recorded.has(line.id), otherName: others.get(line.id) ?? null }));
 
@@ -125,6 +124,8 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     totalShows: order.length,
     first: labelByShow.get(order[0]?.showId ?? -1) ?? null,
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
+    firstYear: years[0] ?? null,
+    lastYear: years.at(-1) ?? null,
     children: inside,
     shows: { rows: shows },
     notes: notes.get(place.id) ?? [],

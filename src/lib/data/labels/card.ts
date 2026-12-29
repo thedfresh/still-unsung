@@ -27,3 +27,14 @@ export function placeLineHref(line: readonly { name: string; slug: string | null
   if (!target || target.slug === currentSlug) return null;
   return recordCard("Place", { label: target.name, slug: target.slug }).href;
 }
+
+/**
+ * A show's place line on the page of a town or region (HSA-665): only the parts below that place,
+ * because the page's header says the rest. "The Other End, New York, NY" on New York's page is
+ * "The Other End". `placeSlugs` are the page's place and the places above it: a line can leave the
+ * town out ("Akron Highland Theater, OH"). A show at the place itself keeps its whole line.
+ */
+export function placeLineInside<Part extends { slug: string | null }>(line: readonly Part[], placeSlugs: ReadonlySet<string | null>): Part[] {
+  const at = line.findIndex((part) => part.slug !== null && placeSlugs.has(part.slug));
+  return at > 0 ? line.slice(0, at) : [...line];
+}

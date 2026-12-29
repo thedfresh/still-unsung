@@ -38,7 +38,6 @@ const TABLE: PlaceShowTableProps = {
   rows: [line(1, "Hall C", "Zed Band"), line(2, "Hall A", null), line(3, "Hall B", "Alpha Band")],
   slug: "invented-town",
   caption: "Shows at Invented Town",
-  venueColumn: true,
   anchor: "shows-section",
 };
 

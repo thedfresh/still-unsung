@@ -91,11 +91,11 @@ export function placesInsideHeading(kinds: readonly (string | null)[]): string {
 export const ONE_SHOW_HEADING = "One show";
 
 /** The heading of the year group of a venue's shows that have no year (HSA-665). */
-export const NO_YEAR_HEADING = "No year";
+export const NO_YEAR_HEADING = "Year not known";
 
 /** The table name of one year group of a venue's shows: "Shows in 1978". */
 export function yearShowsCaption(year: string): string {
-  return year === NO_YEAR_HEADING ? "Shows with no year" : `Shows in ${year}`;
+  return year === NO_YEAR_HEADING ? "Shows, year not known" : `Shows in ${year}`;
 }
 
 /** After the band of a show that used another name of the venue (HSA-665): "as The Door". */

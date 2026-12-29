@@ -42,6 +42,7 @@ export interface ListedShowRow {
   showId: number;
   placeId: number | null;
   placeNameId: number | null;
+  dateYear: number | null;
   /** The show type's name, for the mark on a studio session or an interview ("Studio Session"). */
   showType: string;
 }
@@ -55,13 +56,14 @@ async function listedShowsInOrder(db: PrismaClient, where: Prisma.ShowWhereInput
     showIndex(db),
     db.show.findMany({
       where: allOf(listedShowWhere(), where),
-      select: { id: true, placeId: true, placeNameId: true, showType: { select: { name: true } } },
+      select: { id: true, placeId: true, placeNameId: true, dateYear: true, showType: { select: { name: true } } },
     }),
   ]);
   return index.sort(rows, (row) => row.id).map((row) => ({
     showId: row.id,
     placeId: row.placeId,
     placeNameId: row.placeNameId,
+    dateYear: row.dateYear,
     showType: row.showType.name,
   }));
 }

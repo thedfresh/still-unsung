@@ -12,6 +12,7 @@ import type { FactTile } from "@/components/ui/record/fact-tiles";
 import { FeatureBlock } from "@/components/ui/record/feature-block";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { bandThemeClass } from "@/lib/band-theme";
+import { placeLineInside } from "@/lib/data/labels/card";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PlaceShowLine } from "@/lib/data/public/place-types";
 import {
   NO_YEAR_HEADING,
@@ -37,12 +38,12 @@ const ShowTable = island("place-show-table", PlaceShowTable);
 /** The id of the shows section: the no-script sort form comes back to it. */
 const SHOWS_ANCHOR = "shows-section";
 
-/** The most shows a venue lists in one column; from this many, its years run in two columns on a wide screen (HSA-665). */
+/** From this many shows at a venue, the years run in two columns on a wide screen (HSA-665). */
 export const TWO_COLUMN_SHOWS = 20;
 
 /** One other name of the place, in the header (HSA-665): "Called The Door in 1981", then its public notes in the curator's words. */
 function OtherNameLine({ name }: { name: PublicPlaceName }) {
-  const words = otherNameWords({ shows: name.shows, firstYear: name.first?.date.dateYear ?? null, lastYear: name.last?.date.dateYear ?? null });
+  const words = otherNameWords(name);
   const line = (
     <>
       {words.before} <span className="font-semibold text-ink">{name.name}</span>
@@ -142,19 +143,19 @@ export function PlaceInside({ places }: { places: PublicPlaceLink[] }) {
 export function placeKeyFacts(place: PublicPlacePage): FactTile[] {
   if (entrySize(place.shows.rows.length) !== "many") return [];
   const tiles: FactTile[] = [{ label: countLabel(RECORD_FACT_LABELS.shows, place.totalShows), value: String(place.totalShows) }];
-  const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
+  const years = yearSpanText(place.firstYear, place.lastYear);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
   return tiles;
 }
 
 /** What follows the band of a venue's show, small: the other name it used ("as The Door"), or the place inside where it was. */
-function ShowAside({ row, slug }: { row: PlaceShowLine; slug: string }) {
+function ShowAside({ row, slug }: { row: PlaceShowLine; slug: string | null }) {
   const words = row.otherName ? asNameText(row.otherName) : row.placeSlug !== slug && row.placeName ? atPlaceText(row.placeName) : null;
   return words ? <span className="text-small text-body"> {words}</span> : null;
 }
 
 /** The band of a venue's show, with an unusual show type and what follows it (`ShowAside`). */
-function ShowBand({ row, slug }: { row: PlaceShowLine; slug: string }) {
+function ShowBand({ row, slug }: { row: PlaceShowLine; slug: string | null }) {
   return (
     <>
       <span className="font-medium text-band-ink">
@@ -167,7 +168,8 @@ function ShowBand({ row, slug }: { row: PlaceShowLine; slug: string }) {
 
 /**
  * The shows of a venue as a plain list (HSA-665): one show to a line, the date (with Early or
- * Late and the marks for a recording and for doubt) in the band's stripe, then the band.
+ * Late and the marks for a recording and for doubt) in the band's stripe, then the band. The date
+ * column has room for the longest usual date with its mark: "1978-05-12 (Midnight)".
  */
 function VenueShowRows({ rows, slug, caption }: { rows: readonly PlaceShowLine[]; slug: string; caption: string }) {
   return (
@@ -175,7 +177,7 @@ function VenueShowRows({ rows, slug, caption }: { rows: readonly PlaceShowLine[]
       <tbody className="[&>tr:not(:last-child)>*]:border-b [&>tr:not(:last-child)>*]:border-b-line">
         {rows.map((row) => (
           <tr key={row.id} className={bandThemeClass(row.band)}>
-            <th scope="row" className="w-[52%] border-l-4 border-band-bar py-1.5 pl-4 pr-3 text-left align-top font-medium">
+            <th scope="row" className="w-54 border-l-4 border-band-bar py-1.5 pl-4 pr-3 text-left align-top font-medium">
               <ShowDateCell show={row} hasRecording={row.hasRecording ?? false} />
             </th>
             <td className="px-3 py-1.5 align-top">
@@ -188,10 +190,12 @@ function VenueShowRows({ rows, slug, caption }: { rows: readonly PlaceShowLine[]
   );
 }
 
-/** The shows of a venue by year, in show order: a show with no year is under "No year". */
+/** The shows of a venue by year, in show order. A show with no year is in the last group, though the show order puts it first. */
 export function showsByYear(rows: readonly PlaceShowLine[]): { year: string; rows: PlaceShowLine[] }[] {
   const groups = new Map<string, PlaceShowLine[]>();
-  for (const row of rows) {
+  const dated = rows.filter((row) => row.date.dateYear !== null);
+  const undated = rows.filter((row) => row.date.dateYear === null);
+  for (const row of [...dated, ...undated]) {
     const year = row.date.dateYear === null ? NO_YEAR_HEADING : String(row.date.dateYear);
     groups.set(year, [...(groups.get(year) ?? []), row]);
   }
@@ -216,11 +220,13 @@ function ShowsSection({ title, className, children }: { title: string; className
  * a wide screen; a year never breaks across them.
  */
 function VenueYears({ rows, slug }: { rows: readonly PlaceShowLine[]; slug: string }) {
-  const two = rows.length >= TWO_COLUMN_SHOWS;
+  const years = showsByYear(rows);
+  // One year never breaks, so it would leave the second column empty.
+  const two = rows.length >= TWO_COLUMN_SHOWS && years.length > 1;
   return (
     <ShowsSection title="Shows" className={two ? "w-full" : "w-xl"}>
       <div className={two ? "lg:columns-2 lg:gap-16" : undefined}>
-        {showsByYear(rows).map((group) => (
+        {years.map((group) => (
           <div key={group.year} data-year-group className="flex break-inside-avoid flex-wrap gap-x-6 gap-y-2.5 border-b border-ground-line py-4">
             <h3 className="flex-[0_0_4.75rem] font-display text-section font-semibold text-ink">{group.year}</h3>
             <div className="min-w-0 flex-[1_1_17.5rem]">
@@ -241,7 +247,8 @@ function VenueYears({ rows, slug }: { rows: readonly PlaceShowLine[]; slug: stri
 function OneShow({ row, slug, isVenue }: { row: PlaceShowLine; slug: string; isVenue: boolean }) {
   const lines: ReactNode[] = [];
   if (!isVenue && row.placeLine.length > 0) lines.push(<PlaceLineLink line={row.placeLine} certainty={row.placeCertainty} currentSlug={slug} />);
-  lines.push(<ShowBand row={row} slug={slug} />);
+  // Above a venue the line before names the place, so the band says no more.
+  lines.push(<ShowBand row={row} slug={isVenue ? slug : row.placeSlug} />);
   return (
     <ShowsSection title={ONE_SHOW_HEADING} className="w-md">
       <FeatureBlock show={row} theme={bandThemeClass(row.band)} lines={lines} />
@@ -256,7 +263,9 @@ function OneShow({ row, slug, isVenue }: { row: PlaceShowLine; slug: string; isV
  * that sorts (`PlaceShowTable`, HSA-557), with the venue of each show, only as wide as it needs.
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
-  const rows = place.shows.rows;
+  // Above a venue, a show's line names only what is inside this place.
+  const here = new Set([place.slug, ...place.chain.map((one) => one.slug)]);
+  const rows = place.isVenue ? place.shows.rows : place.shows.rows.map((row) => ({ ...row, placeLine: placeLineInside(row.placeLine, here) }));
   const size = entrySize(rows.length);
   if (size === "one") return <OneShow row={rows[0]} slug={place.slug} isVenue={place.isVenue} />;
   if (place.isVenue && size === "few") {
@@ -274,7 +283,7 @@ export function PlaceShows({ place }: { place: PublicPlacePage }) {
       total={rows.length}
       empty="No show here is listed yet."
       fit
-      table={<ShowTable rows={rows} slug={place.slug} caption={placeShowsCaption(place.name)} venueColumn={!place.isVenue} anchor={SHOWS_ANCHOR} />}
+      table={<ShowTable rows={rows} slug={place.slug} caption={placeShowsCaption(place.name)} anchor={SHOWS_ANCHOR} />}
     />
   );
 }

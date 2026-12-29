@@ -24,7 +24,7 @@ export function ListSection({
   empty: string;
   /** One short line beside the heading on how to read a column, when the table needs it (the song's Gap). Not on a phone, where the rows have no columns. */
   aside?: string;
-  /** True: the section is only as wide as its table needs (a town's shows, HSA-665), never wider than the column. */
+  /** True: from a tablet up, the section is only as wide as its table needs (a town's shows, HSA-665), never wider than the column. */
   fit?: boolean;
   /** The rows: a sorted table (`SortTable`) or cards. */
   table: ReactNode;
@@ -32,7 +32,7 @@ export function ListSection({
   const headingId = `${id}-heading`;
   return (
     // The one section that takes the column's whole width, unless it fits its table: its table or cards use it all.
-    <section aria-labelledby={headingId} id={id} className={`flex ${fit ? "w-fit" : "w-full"} flex-col gap-2`}>
+    <section aria-labelledby={headingId} id={id} className={`flex ${fit ? "w-full sm:w-fit" : "w-full"} flex-col gap-2`}>
       {aside ? (
         <div className="flex flex-wrap items-baseline gap-x-3">
           <div className="min-w-48 flex-1">
