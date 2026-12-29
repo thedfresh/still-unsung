@@ -1,9 +1,19 @@
-import type { PublicPerformances } from "@/lib/data/public/work-types";
-import { NO_PERFORMANCE_LINE, PERFORMANCES_INTRO, SETLIST_COUNT_NOTE, PERFORMANCES_TITLE, SONG_FACT_LABELS, playSummaryLines, showsText } from "@/lib/data/wording";
+import type { ReactNode } from "react";
+import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
+import { GAP_NOTE, NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_KEY_FACTS, countLabel, longestGapLabel, onePerformanceHeading, showsText } from "@/lib/data/wording";
+import { bandThemeClass } from "@/lib/band-theme";
+import { entrySize } from "@/lib/records/entry-size";
 import { island } from "@/components/ui/island";
 import { ListSection } from "@/components/ui/list/list-section";
-import { ShowDateLink, showDateText } from "@/components/ui/list/show-date";
-import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
+import { RecordName } from "@/components/ui/list/record-name";
+import { ShowDateLink } from "@/components/ui/list/show-date";
+import { PlaceLineLink } from "@/components/ui/list/venue-line";
+import type { FactTile } from "@/components/ui/record/fact-tiles";
+import { FeatureBlock } from "@/components/ui/record/feature-block";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { SMALL_LINK } from "@/components/ui/styles";
+import Link from "next/link";
+import { setOf, shownPerformanceKeys } from "./performance-columns";
 import { PerformanceTable } from "./performance-table";
 
 /** The performances table: an island on the plain public server (HSA-609), so it sorts in the page. */
@@ -12,68 +22,122 @@ const Table = island("performance-table", PerformanceTable);
 /** The id of the performances section: the no-script sort form comes back to it. */
 const PERFORMANCES_ANCHOR = "performances-section";
 
-/** A show's date: the quotable `YYYY-MM-DD` form, else the date in words. */
-const dateOf = showDateText;
-
 /**
- * The four key facts of the song page, from the counting module: times played, the first and
- * the last play, and the longest gap. A song played once has one "only" tile in place of first and
- * last, and no gap. A longest gap of 0 shows has no tile. A song never played has no tiles.
+ * The key facts of a song page with six or more rows (the size rule `many`, HSA-664), from the
+ * counting module: the documented performances as a bare figure, the first and the last, and the
+ * longest gap with its unit and its years. A song with one counted performance has one "only"
+ * fact in place of first and last, and no gap. A longest gap of 0 shows has no fact. A page with
+ * fewer rows, or with no counted performance, has no key facts: the one total stays the table's.
  */
-export function SongTiles({ plays }: { plays: PublicPerformances }) {
-  if (plays.total === 0 || !plays.first || !plays.last) return null;
-  const tiles: FactTile[] = [{ label: SONG_FACT_LABELS.played, value: showsText(plays.total) }];
-  if (plays.total === 1) tiles.push({ label: SONG_FACT_LABELS.only, value: <ShowDateLink show={plays.first} /> });
-  else tiles.push({ label: SONG_FACT_LABELS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_FACT_LABELS.last, value: <ShowDateLink show={plays.last} /> });
+export function songKeyFacts(plays: PublicPerformances): FactTile[] {
+  if (entrySize(plays.rows.length) !== "many" || plays.total === 0 || !plays.first || !plays.last) return [];
+  const tiles: FactTile[] = [{ label: countLabel(SONG_KEY_FACTS.played, plays.total), value: String(plays.total) }];
+  if (plays.total === 1) tiles.push({ label: SONG_KEY_FACTS.only, value: <ShowDateLink show={plays.first} /> });
+  else tiles.push({ label: SONG_KEY_FACTS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_KEY_FACTS.last, value: <ShowDateLink show={plays.last} /> });
   if (plays.longestGap && plays.longestGap.gap > 0) {
-    const note = (
+    tiles.push({ label: longestGapLabel(plays.longestGap.from.date.dateYear, plays.longestGap.show.date.dateYear), value: showsText(plays.longestGap.gap) });
+  }
+  return tiles;
+}
+
+/** A song next to the one row: a link to its page when it has one, else its title. */
+function SideName({ side }: { side: NonNullable<PublicPerformance["before"]> }) {
+  return side.href ? (
+    <Link href={side.href} className={SMALL_LINK}>
+      {side.title}
+    </Link>
+  ) : (
+    <>{side.title}</>
+  );
+}
+
+/** "between A and B", "after A", "before B"; null with no song on either side. */
+function sidesLine(row: PublicPerformance): ReactNode {
+  const { before, after } = row;
+  if (before && after) {
+    return (
       <>
-        {SONG_FACT_LABELS.gapBetween} <ShowDateLink show={plays.longestGap.from} /> and <ShowDateLink show={plays.longestGap.show} />
+        {SIDE_WORDS.between} <SideName side={before} /> {SIDE_WORDS.and} <SideName side={after} />
       </>
     );
-    tiles.push({ label: SONG_FACT_LABELS.gap, value: showsText(plays.longestGap.gap), note });
   }
-  return <FactTiles tiles={tiles} />;
+  if (before) {
+    return (
+      <>
+        {SIDE_WORDS.after} <SideName side={before} />
+      </>
+    );
+  }
+  if (after) {
+    return (
+      <>
+        {SIDE_WORDS.before} <SideName side={after} />
+      </>
+    );
+  }
+  return null;
 }
 
-/** The summary lines that the tiles do not hold: the segments, the heard rows, the first time heard. */
-export function PlaySummary({ plays }: { plays: PublicPerformances }) {
-  const lines = playSummaryLines(
-    {
-      timesPlayed: plays.total,
-      segmentCount: plays.segmentCount,
-      heardCount: plays.heardCount,
-      debut: plays.first && dateOf(plays.first),
-      last: plays.last && dateOf(plays.last),
-      firstHeard: plays.firstHeard && { date: dateOf(plays.firstHeard.show), how: plays.firstHeard.how },
-    },
-    { dates: false },
-  );
-  if (plays.total === 0 && lines.length === 0) return null;
+/** The set's name inside a line: "set 1", "encore". */
+const setInLine = (set: string) => `${set.charAt(0).toLowerCase()}${set.slice(1)}`;
+
+/**
+ * The one row of a song page (the size rule `one`): the feature block, under the heading
+ * "Performed once" for a counted performance, else its kind ("Studio session only"). Its lines:
+ * the venue and town, then the band, the set and the songs before and after. No key facts.
+ */
+function OnePerformance({ row }: { row: PublicPerformance }) {
+  const set = setOf(row);
+  const sides = sidesLine(row);
+  const band = row.band ? (
+    <span className="font-semibold text-band-ink">
+      <RecordName kind="Band" name={row.band.name} slug={row.band.slug} small />
+    </span>
+  ) : null;
+  const parts: ReactNode[] = [band, set ? setInLine(set) : null, sides].filter((part) => part !== null);
+  const lines: ReactNode[] = [];
+  if (row.show.placeLine.length > 0) lines.push(<PlaceLineLink line={row.show.placeLine} certainty={row.show.placeCertainty} />);
+  if (parts.length > 0) {
+    lines.push(
+      <>
+        {parts.map((part, i) => (
+          <span key={i}>
+            {i > 0 && ", "}
+            {part}
+          </span>
+        ))}
+      </>,
+    );
+  }
   return (
-    <div className="flex flex-col gap-1 text-body" id="play-summary">
-      {lines.map((line) => (
-        <p key={line}>{line}</p>
-      ))}
-      <p className="text-small">{SETLIST_COUNT_NOTE}</p>
-    </div>
+    <section aria-labelledby="performances-heading" id={PERFORMANCES_ANCHOR} className="w-full max-w-md">
+      <SectionHeading id="performances-heading" look="band">
+        {onePerformanceHeading(row)}
+      </SectionHeading>
+      <FeatureBlock show={row.show} theme={bandThemeClass(row.showBand)} lines={lines} />
+    </section>
   );
 }
 
 /**
- * Every time the song was played: every instance in one full-width table, the counted
- * plays and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts).
- * A row that does not count is muted, says its kind in a small label by its date and has no gap; it sorts with the
- * others and stays muted. Every column sorts in the browser (`PerformanceTable`, HSA-557).
+ * Every time the song was played, by the size rule (`entrySize`, HSA-664): none, the existing
+ * empty line; one, the feature block; two or more, the table of every instance, the counted plays
+ * and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts, a studio
+ * session). A row that does not count is muted and says its kind in a small label by its date.
+ * Every column sorts in the browser (`PerformanceTable`, HSA-557); a column with no value in any
+ * row is left out, and the short line on the gap shows only with the Gap column.
  */
 export function Performances({ plays }: { plays: PublicPerformances }) {
+  const size = entrySize(plays.rows.length);
+  if (size === "one") return <OnePerformance row={plays.rows[0]} />;
+  const hasGap = shownPerformanceKeys(plays.rows).includes("gap");
   return (
     <ListSection
       id={PERFORMANCES_ANCHOR}
       title={PERFORMANCES_TITLE}
       total={plays.rows.length}
       empty={NO_PERFORMANCE_LINE}
-      intro={PERFORMANCES_INTRO}
+      aside={hasGap ? GAP_NOTE : undefined}
       table={<Table rows={plays.rows} anchor={PERFORMANCES_ANCHOR} />}
     />
   );

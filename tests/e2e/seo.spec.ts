@@ -37,7 +37,7 @@ test.describe("SEO", () => {
     const page = await context.newPage();
     const pages = [
       { path: `/shows/${show.slug}`, heading: /November 14, 1980/, text: show.workTitles.alpha },
-      { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: "Every documented performance" },
+      { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: songs.titles.opener },
       // A date address is the show list (HSA-631): its title names the year; its heading is the list's.
       { path: `/shows/${list.year}`, heading: "Shows", text: list.names.hall },
     ];

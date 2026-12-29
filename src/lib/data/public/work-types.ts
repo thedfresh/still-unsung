@@ -3,6 +3,7 @@
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
 import type { PlayMark } from "@/lib/counting";
+import type { YearChart } from "@/lib/data/counting/year-chart";
 import type { WriterKind } from "@/lib/data/labels";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
@@ -162,6 +163,8 @@ export interface PublicPerformances {
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** Every instance, counted or not, in the show order. */
   rows: PublicPerformance[];
+  /** The bars of the year chart (`yearChart`), or null when the rows do not meet its rule. */
+  yearChart: YearChart | null;
 }
 
 /** One row of the song list. */

@@ -4,15 +4,16 @@ import {
   FINAL_LABEL,
   FIRST_LABEL,
   ONLY_LABEL,
-  PERFORMANCES_INTRO,
+  GAP_NOTE,
   PERSON_FACT_LABELS,
   SETLIST_COUNT_NOTE,
   SONG_FACT_LABELS,
   SONG_LIST_WORDS,
   creditView,
+  longestGapLabel,
+  onePerformanceHeading,
   gapCellText,
   performanceNotes,
-  playSummaryLines,
   playsText,
   setlistsText,
   songSummary,
@@ -59,29 +60,17 @@ describe("creditView (item 67)", () => {
   });
 });
 
-describe("playSummaryLines", () => {
-  it("gives the layers, the debut, and a first heard line when the song was heard before it was played", () => {
-    expect(
-      playSummaryLines({ timesPlayed: 84, segmentCount: 102, heardCount: 1, debut: "2002-08-03", last: "2014-05-01", firstHeard: { date: "1978-09-22", how: "fragment" } }),
-    ).toEqual([
-      "Documented in 84 setlists, in 102 segments, and once more not counted (a fragment, quote, tease, soundcheck, studio session or interview).",
-      "First documented performance: 2002-08-03. Last documented performance: 2014-05-01.",
-      "First heard as a fragment, 1978-09-22.",
-    ]);
-    const plain = playSummaryLines({ timesPlayed: 2, segmentCount: 2, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1978-01-01", how: "played" } });
-    expect(plain).toEqual(["Documented in 2 setlists.", "First documented performance: 1978-01-01. Last documented performance: 1978-04-01."]);
+describe("the song page's key facts and one-row heading (HSA-664)", () => {
+  it("names the years of the longest gap, once when both shows are in one year", () => {
+    expect(longestGapLabel(1976, 1978)).toBe("Longest gap, 1976 to 1978");
+    expect(longestGapLabel(1978, 1978)).toBe("Longest gap, 1978");
+    expect(longestGapLabel(null, 1978)).toBe("Longest gap");
   });
 
-  it("prints one line with the only label for a song played once", () => {
-    const once = playSummaryLines({ timesPlayed: 1, segmentCount: 1, heardCount: 0, debut: "1978-01-01", last: "1978-01-01", firstHeard: { date: "1978-01-01", how: "played" } });
-    expect(once).toEqual(["Documented in 1 setlist.","Only documented performance: 1978-01-01."]);
-  });
-
-  it("leaves out the dates, and a count that adds nothing, when the fact tiles show them", () => {
-    const facts = { timesPlayed: 2, segmentCount: 3, heardCount: 0, debut: "1978-01-01", last: "1978-04-01", firstHeard: { date: "1977-01-01", how: "fragment" } };
-    expect(playSummaryLines(facts, { dates: false })).toEqual(["Documented in 2 setlists, in 3 segments.", "First heard as a fragment, 1977-01-01."]);
-    expect(playSummaryLines({ ...facts, timesPlayed: 0, debut: null, last: null })).toEqual(["No documented whole performance. First heard as a fragment, 1977-01-01."]);
-    expect(playSummaryLines({ ...facts, segmentCount: 2, firstHeard: null }, { dates: false })).toEqual([]);
+  it("heads one counted row 'Performed once', and one row that does not count by its kind", () => {
+    expect(onePerformanceHeading({ kind: "played" })).toBe("Performed once");
+    expect(onePerformanceHeading({ kind: "studio session" })).toBe("Studio session only");
+    expect(onePerformanceHeading({ kind: "aborted" })).toBe("Aborted start only");
   });
 });
 
@@ -119,7 +108,7 @@ describe("the documented wording (HSA-442)", () => {
       only: "Only documented performance",
     });
     expect([FIRST_LABEL, FINAL_LABEL, ONLY_LABEL]).toEqual(["First documented performance", "Last documented performance", "Only documented performance"]);
-    expect(PERFORMANCES_INTRO).toContain("shows with a documented setlist since the last documented performance");
+    expect(GAP_NOTE).toContain("shows with a documented setlist");
   });
 
   it("counts plays as documented setlists", () => {

@@ -41,8 +41,8 @@ const LONG_TITLE = 30;
  * the kind's label with the Edit link, the name in the heading serif, the page's own lines and
  * the key facts in one row. The band's colour is the top rule: a band page's own, else Robert
  * Hunter's. Then the body: page text and the page's own sections in `children`, each as wide as
- * its content. Then the foot (written about, elsewhere) and the cite line. No summary sentence:
- * the summary is only in the metadata and the Markdown copy. The page gives only what is its own.
+ * its content. Then the foot (written about, elsewhere), unless the page places those itself, and
+ * the cite line. No summary sentence: the summary is only in the metadata and the Markdown copy. The page gives only what is its own.
  */
 export async function RecordPage({
   kind,
@@ -55,6 +55,8 @@ export async function RecordPage({
   about,
   chain = [],
   facts,
+  belowFacts,
+  titleAside,
   foot,
   children,
 }: {
@@ -76,8 +78,12 @@ export async function RecordPage({
   chain?: Crumb[];
   /** The key facts at the foot of the header: one row (`FactTiles`). */
   facts?: ReactNode;
-  /** The two columns of the foot. By default, "written about" and the outside links. */
-  foot?: { start: ReactNode; end: ReactNode };
+  /** What fills the bottom of the header under the key facts, on its bottom edge (the song's year chart). None: a small space. */
+  belowFacts?: ReactNode;
+  /** Beside the title, at the right on a wide screen and under the header's lines on a phone (the song's lyrics link). */
+  titleAside?: ReactNode;
+  /** The two columns of the foot. By default, "written about" and the outside links. Null: no foot; the page places those sections itself. */
+  foot?: { start: ReactNode; end: ReactNode } | null;
   children: ReactNode;
 }) {
   const { list } = RECORD_KINDS[kind];
@@ -85,12 +91,19 @@ export async function RecordPage({
   const url = `${origin}${publicHref(kind, record.slug) ?? list.path}`;
   const steps: Crumb[] = [list, ...chain];
   const crumbs = breadcrumbJsonLd([...steps.map((step) => ({ name: step.name, url: `${origin}${step.path ?? list.path}` })), { name, url }]);
-  const columns = foot ?? {
+  const columns = foot === null ? null : (foot ?? {
     start: <WrittenAbout writtenAbout={record.writtenAbout} mentionedIn={record.mentionedIn} />,
     end: <OutsideLinks links={record.links} about={about} />,
-  };
+  });
 
   const titleSize = name.length > LONG_TITLE ? "text-title sm:text-4xl lg:text-5xl" : "text-record-phone sm:text-record";
+  const title = (
+    // Beside an aside, the title takes the free width and shrinks first, so the aside stays at its right while both fit.
+    <div className={`flex min-w-0 flex-col gap-2 ${titleAside ? "flex-[1_1_32rem]" : ""}`}>
+      <h1 className={`break-words font-display font-semibold tracking-tight text-ink ${titleSize}`}>{name}</h1>
+      {header}
+    </div>
+  );
 
   return (
     <>
@@ -103,14 +116,18 @@ export async function RecordPage({
           top={<Breadcrumbs steps={steps} current={name} tinted />}
           actions={<RecordEditLink type={kind} id={record.id} />}
           heading={
-            <div className="flex min-w-0 flex-col gap-2">
-              <h1 className={`break-words font-display font-semibold tracking-tight text-ink ${titleSize}`}>{name}</h1>
-              {header}
-            </div>
+            titleAside ? (
+              <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
+                {title}
+                {titleAside}
+              </div>
+            ) : (
+              title
+            )
           }
           facts={facts ? <div className="mt-4">{facts}</div> : null}
         >
-          <div className="pb-5" />
+          {belowFacts ?? <div className="pb-5" />}
         </BandHero>
         <div data-record-body className="mx-auto w-full max-w-page px-4 py-6 sm:px-6 lg:px-10">
           {/* Each section is as wide as its content (HSA-663), never wider than the column: a heading's rule ends with its section. A long list takes the whole column (`ListSection`). */}
@@ -118,10 +135,12 @@ export async function RecordPage({
             {record.pageText ? <PublicText source={record.pageText} /> : null}
             {children}
           </div>
-          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
-            {columns.start}
-            {columns.end}
-          </div>
+          {columns && (
+            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {columns.start}
+              {columns.end}
+            </div>
+          )}
         </div>
       </article>
       <CiteLine url={url} title={name} />

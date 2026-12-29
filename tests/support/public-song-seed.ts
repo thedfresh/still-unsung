@@ -23,7 +23,7 @@ export interface PublicSongFixture {
   showSlugs: string[];
   /** The main song's segment at the first show: the performance links to it. */
   firstSegmentId: number;
-  /** Text the main song's page must show. */
+  /** Text the main song's page must show. The versions are in the read, not on the page (HSA-664). */
   visible: string[];
   /** Text that must never appear in any public read or page. */
   secret: string[];
@@ -176,7 +176,7 @@ export async function seedPublicSongs(): Promise<PublicSongFixture> {
     titles: t,
     showSlugs,
     firstSegmentId,
-    visible: [t.main, shown, `Writer ${tag}`, `Player ${tag}`, `Singer ${tag}`, `Public song note ${tag}`, `Studio Version ${tag}`, `Late Variant ${tag}`, `Test Album ${tag}`, `Test Book ${tag}`, t.opener, t.closer, t.suite],
+    visible: [t.main, shown, `Writer ${tag}`, `Player ${tag}`, `Singer ${tag}`, `Public song note ${tag}`, `Test Album ${tag}`, `Test Book ${tag}`, t.opener, t.closer, t.suite],
     secret: Object.values(secret),
   };
 }

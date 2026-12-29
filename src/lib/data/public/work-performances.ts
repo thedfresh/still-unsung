@@ -3,6 +3,8 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { neighboursOf } from "@/lib/works/neighbours";
 import { workPlaysAndSummary } from "@/lib/data/counting";
+import { yearChart } from "@/lib/data/counting/year-chart";
+import { bandGroup } from "@/lib/band-group";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
 import { showBandTheme } from "@/lib/band-theme";
 import { showsWithRecording } from "@/lib/data/shows/public-list";
@@ -71,6 +73,7 @@ async function readPublicWorkPerformances(workId: number, db: PrismaClient): Pro
     firstHeard: firstHeard ? { show: firstHeard.show, how: firstHeard.kind } : null,
     longestGap: summary.longestGap && gapShow && gapFrom ? { gap: summary.longestGap.gap, from: gapFrom, show: gapShow } : null,
     rows: everyRow,
+    yearChart: yearChart(everyRow.map((row) => ({ year: row.show.date.dateYear, group: bandGroup(row.showBand) }))),
   };
 }
 

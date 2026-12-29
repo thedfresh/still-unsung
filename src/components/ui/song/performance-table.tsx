@@ -9,6 +9,7 @@ import { ShowBandCell, ShowDateCell } from "@/components/ui/list/show-date";
 import { SortTable, type SortColumn, type SortRow } from "@/components/ui/list/sort-table";
 import { PlaceLineLink } from "@/components/ui/list/venue-line";
 import { TITLE_LINK } from "@/components/ui/styles";
+import { setOf, shownPerformanceKeys } from "./performance-columns";
 
 /** The song next to a performance: a link to its page when it has one, else its title, else a dash. */
 function Side({ side }: { side: PublicPerformance["before"] }) {
@@ -50,7 +51,7 @@ function cellsOf(row: PublicPerformance) {
     date: <ShowDateCell show={row.show} hasRecording={row.hasRecording} label={labelOf(row)} />,
     venue: <PlaceLineLink line={row.show.placeLine} certainty={row.show.placeCertainty} />,
     band: <ShowBandCell band={row.band} kind={row.showKind} />,
-    set: row.set || "—",
+    set: setOf(row) ?? "—",
     before: <Side side={row.before} />,
     after: <Side side={row.after} />,
     gap: gapCellText(row.gap),
@@ -64,7 +65,7 @@ function cellsOf(row: PublicPerformance) {
 export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
   const columns: SortColumns<PublicPerformance> = {
     ...showColumns((row) => row.band?.name ?? null, (row) => row.show.placeLine),
-    set: (row) => row.set,
+    set: (row) => setOf(row),
     before: (row) => row.before?.title ?? null,
     after: (row) => row.after?.title ?? null,
     gap: (row) => row.gap,
@@ -75,12 +76,18 @@ export function performanceRows(rows: readonly PublicPerformance[]): SortRow[] {
 /**
  * The song page's performances table (HSA-557), from the performances themselves: its props are
  * plain data, so the plain public server sends it as an island (HSA-609) and the browser draws
- * the cells again when it sorts. Every column sorts in the page (`SortTable`). `anchor` is the id
+ * the cells again when it sorts. Every column sorts in the page (`SortTable`); a column with no
+ * value in any row is left out (`shownPerformanceKeys`). `anchor` is the id
  * of the section the no-script sort form comes back to: the server gives it, because a value that a
  * client module exports reaches a server module of Next.js as a client reference, not as the value.
  */
 export function PerformanceTable({ rows, anchor }: { rows: readonly PublicPerformance[]; anchor: string }) {
   // Built once: a sort draws the same rows in another order.
   const tableRows = useMemo(() => performanceRows(rows), [rows]);
-  return <SortTable caption={PERFORMANCES_TITLE} columns={COLUMNS} defaults={DEFAULTS} anchor={anchor} rows={tableRows} />;
+  // A column with no value in any row is left out (HSA-664).
+  const columns = useMemo(() => {
+    const shown = new Set<string>(shownPerformanceKeys(rows));
+    return COLUMNS.filter((column) => shown.has(column.key));
+  }, [rows]);
+  return <SortTable caption={PERFORMANCES_TITLE} columns={columns} defaults={DEFAULTS} anchor={anchor} rows={tableRows} />;
 }

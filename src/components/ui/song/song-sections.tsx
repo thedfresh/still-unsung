@@ -1,12 +1,22 @@
 import { Fragment, type ReactNode } from "react";
-import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { OUTSIDE_LINK_NOTE, usualLeadsFact, publicCertaintyWords, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
+import {
+  OUTSIDE_LINK_NOTE,
+  PRINTED_CREDIT_NOTE,
+  SONG_HEADER_LABELS,
+  WORKING_TITLE_NOTE,
+  creditView,
+  deliveryWords,
+  lyricsLinkText,
+  publicCertaintyWords,
+  publicDate,
+  publicDateMark,
+  usualLeadsFact,
+} from "@/lib/data/wording";
 import { isAlbumKind } from "@/lib/data/sources/album";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { RecordName } from "@/components/ui/list/record-name";
-import { Facts } from "@/components/ui/record/facts";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { LINK } from "@/components/ui/styles";
 import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 /**
@@ -20,10 +30,10 @@ export function WorkName({ work }: { work: PublicWorkLink }) {
   return <RecordName kind="Work" name={work.title} slug={work.slug} />;
 }
 
-/** A link to a page with the song's words on another site (Whitegum), with its screen-reader note. */
+/** A link to a page with the song's words on another site (Whitegum), as a button beside the title, with its screen-reader note. */
 function LyricsLink({ link }: { link: PublicOuterLink }) {
   return (
-    <a href={link.url} {...OUTSIDE_LINK} className={`${LINK} inline-flex min-h-6 items-center font-semibold`}>
+    <a href={link.url} {...OUTSIDE_LINK} className="inline-flex min-h-11 items-center rounded-full bg-gold-darker px-5 font-semibold text-paper hover:bg-ink">
       {lyricsLinkText(link.label)}
       <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
       <span aria-hidden="true" data-no-copy="">&nbsp;↗</span>
@@ -31,116 +41,107 @@ function LyricsLink({ link }: { link: PublicOuterLink }) {
   );
 }
 
-/**
- * The credits under the song's title: the stored credits as attributed, "Words: … · Music:
- * …" (one "Words and Music: …" when the same people wrote both), with "credited as …" where the printed credit differs (item 67), then the links to read the
- * words on another site. The credits are what the curators recorded; the page adds no rule of its own.
- */
-export function CreditsLine({ work }: { work: PublicWorkPage }) {
-  const view = creditView(work.credits);
+/** The links to read the song's words on another site: the header's buttons, at the right of the title (`titleAside`). None: nothing. */
+export function LyricsLinks({ work }: { work: PublicWorkPage }) {
   const reading = work.links.filter((link) => link.forReading);
-  const parts: ReactNode[] = [
-    ...(work.traditional ? ["Traditional"] : []),
-    ...view.main.map((line) => (
-      <span key={line.role}>
-        {line.role}: <span className="font-semibold text-ink">{line.names}</span>
-      </span>
-    )),
-    ...(view.main.length === 0 && !work.traditional ? [<span key="none" className="italic">No credit is recorded yet.</span>] : []),
-    ...reading.map((link) => <LyricsLink key={link.url} link={link} />),
-  ];
+  if (reading.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 text-body">
-      <p className="flex flex-wrap items-center gap-x-2">
-        {parts.map((part, i) => (
-          <Fragment key={i}>
-            {i > 0 && <span aria-hidden="true">·</span>}
-            {part}
-          </Fragment>
-        ))}
-      </p>
-      {view.mainIsCredited && <p className="text-small">As printed on a release or in a book.</p>}
-      {view.creditedAs.length > 0 && (
-        <p className="text-small">Credited as: {view.creditedAs.map((line) => `${line.role.toLowerCase()}, ${line.names}`).join("; ")}.</p>
-      )}
+    <div className="flex flex-wrap gap-2">
+      {reading.map((link) => (
+        <LyricsLink key={link.url} link={link} />
+      ))}
     </div>
   );
 }
 
-/** The facts about the work: written, written for, default singer and delivery. With none, the section and its heading are left out. */
-export function SongFacts({ work }: { work: PublicWorkPage }) {
-  const facts = songFactRows(work);
-  if (facts.length === 0) return null;
-  return <Facts id="about-song" title="About the song" facts={facts} />;
+/** One fact of the header: a label in the body grey, then the value in the ink. A label with no value stands alone ("Traditional"). */
+interface HeaderFact {
+  label: string;
+  value?: ReactNode;
 }
 
-/** The rows of the "About the song" section; empty when the page has none. */
-export function songFactRows(work: PublicWorkPage): [string, ReactNode][] {
-  const written = work.written.dateYear !== null || work.written.dateAsWritten ? publicDate(work.written).text : null;
-  const delivery = work.defaultDelivery && work.defaultDelivery !== "SUNG" ? deliveryWords(work.defaultDelivery) : null;
-  const facts: [string, ReactNode][] = [
-    ...(written ? [["Written", written] as [string, ReactNode]] : []),
-    ...(work.writtenFor
-      ? [
-          [
-            "Written for",
+function FactRow({ facts }: { facts: HeaderFact[] }) {
+  if (facts.length === 0) return null;
+  return (
+    <p className="flex flex-wrap gap-x-6 gap-y-1 text-base text-body sm:text-lead">
+      {facts.map((fact) => (
+        <span key={fact.label}>
+          {fact.label}
+          {fact.value !== undefined && (
             <>
-              {work.writtenFor.name}
-              <UncertainMark doubt={publicCertaintyWords(work.writtenFor.certainty)} />
-            </>,
-          ] as [string, ReactNode],
-        ]
-      : []),
-    ...(work.singers.length > 0 ? [usualLeadsFact(work.singers.map((singer) => singer.name))] : []),
-    ...(delivery ? [["Usually", delivery] as [string, ReactNode]] : []),
-  ];
+              {" "}
+              <span className="font-semibold text-ink">{fact.value}</span>
+            </>
+          )}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** The year written, "written for", the usual singer and the usual delivery, as header facts. Each is left out when not recorded. */
+function songFacts(work: PublicWorkPage): HeaderFact[] {
+  const facts: HeaderFact[] = [];
+  if (work.written.dateYear !== null || work.written.dateAsWritten) {
+    const written = publicDateMark(work.written);
+    facts.push({
+      label: SONG_HEADER_LABELS.written,
+      value: (
+        <>
+          {written.text}
+          <UncertainMark doubt={written.doubt} />
+        </>
+      ),
+    });
+  }
+  if (work.writtenFor) {
+    facts.push({
+      label: SONG_HEADER_LABELS.writtenFor,
+      value: (
+        <>
+          {work.writtenFor.name}
+          <UncertainMark doubt={publicCertaintyWords(work.writtenFor.certainty)} />
+        </>
+      ),
+    });
+  }
+  if (work.singers.length > 0) {
+    const [label, value] = usualLeadsFact(work.singers.map((singer) => singer.name));
+    facts.push({ label, value });
+  }
+  const delivery = work.defaultDelivery && work.defaultDelivery !== "SUNG" ? deliveryWords(work.defaultDelivery) : null;
+  if (delivery) facts.push({ label: SONG_HEADER_LABELS.usually, value: delivery });
   return facts;
 }
 
-function versionFacts(version: PublicVersion): ReactNode {
-  const date = version.date.dateYear !== null ? publicDate(version.date).text : null;
-  const from = version.firstKnownFrom ? (
-    <>
-      first known from {version.firstKnownFrom}
-      <UncertainMark doubt={publicCertaintyWords(version.firstKnownFromCertainty)} />
-    </>
-  ) : null;
-  const sources = version.sources.length > 0 ? `in ${version.sources.join("; ")}` : null;
-  const parts = [version.of === "TUNE" ? "tune" : "words", version.usual ? "the usual version" : null, date, from, sources].filter((part) => part !== null);
-  return parts.map((part, i) => (
-    <Fragment key={i}>
-      {i > 0 && ", "}
-      {part}
-    </Fragment>
-  ));
-}
-
-/** Versions and their variants (A3.4), by name and source. Never their wording (item 88). */
-export function Versions({ versions }: { versions: PublicVersion[] }) {
-  if (versions.length === 0) return null;
+/**
+ * The song's lines under its title (HSA-664), in order: the working-title note, "Also called A and
+ * B", the credits as attributed ("Words … Music …", "Traditional"; item 67), "credited as …"
+ * where the printed credit differs, then the year written, "written for", the usual singer and
+ * the usual delivery in the same style. With no credit recorded there is no credit line. The
+ * credits are what the curators recorded; the page adds no rule of its own.
+ */
+export function SongHeaderLines({ work }: { work: PublicWorkPage }) {
+  const view = creditView(work.credits);
+  const credits: HeaderFact[] = [...(work.traditional ? [{ label: SONG_HEADER_LABELS.traditional }] : []), ...view.main.map((line) => ({ label: line.role, value: line.names }))];
+  const creditedAs: HeaderFact[] = view.creditedAs.length > 0 ? [{ label: SONG_HEADER_LABELS.creditedAs, value: view.creditedAs.map((line) => `${line.role.toLowerCase()}, ${line.names}`).join("; ") }] : [];
   return (
-    <section aria-labelledby="versions">
-      <SectionHeading id="versions" look="band">
-        Versions and variants
-      </SectionHeading>
-      <ul role="list" className="flex flex-col gap-2">
-        {versions.map((version) => (
-          <li key={version.id}>
-            <span className="font-medium text-ink">{version.name}</span> <span className="text-small text-body">({versionFacts(version)})</span>
-            {version.variants.length > 0 && (
-              <ul role="list" className="ml-4 mt-1 flex flex-col gap-1 border-l-4 border-band-border pl-3 text-small">
-                {version.variants.map((variant) => (
-                  <li key={variant.id}>
-                    Variant: {variant.name}
-                    {variant.firstKnownFrom && <span className="text-body"> (first known from {variant.firstKnownFrom})</span>}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="flex flex-col gap-2">
+      {work.workingTitle && <p className="text-small text-body">{WORKING_TITLE_NOTE}</p>}
+      {work.alsoKnownAs.length > 0 && (
+        <p className="text-body">
+          {SONG_HEADER_LABELS.alsoCalled}{" "}
+          {work.alsoKnownAs.map((name, i) => (
+            <Fragment key={name}>
+              {i > 0 && (i === work.alsoKnownAs.length - 1 ? " and " : ", ")}
+              <span className="font-semibold text-ink">{name}</span>
+            </Fragment>
+          ))}
+        </p>
+      )}
+      <FactRow facts={[...credits, ...creditedAs, ...songFacts(work)]} />
+      {view.mainIsCredited && <p className="text-small text-body">{PRINTED_CREDIT_NOTE}</p>}
+    </div>
   );
 }
 
