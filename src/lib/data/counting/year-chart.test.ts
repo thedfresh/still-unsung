@@ -7,14 +7,14 @@ function rows(count: number, years: number): ChartRow[] {
 }
 
 describe("yearChart: the rule for when a song page shows it", () => {
-  it("needs 20 rows: 19 rows in ten years have no chart, 20 have one", () => {
-    expect(yearChart(rows(19, 10))).toBeNull();
-    expect(yearChart(rows(20, 10))).not.toBeNull();
+  it("needs 20 rows: 19 rows in eight years have no chart, 20 have one", () => {
+    expect(yearChart(rows(19, 8))).toBeNull();
+    expect(yearChart(rows(20, 8))).not.toBeNull();
   });
 
-  it("needs ten different years: 30 rows in nine years have no chart, in ten they have one", () => {
-    expect(yearChart(rows(30, 9))).toBeNull();
-    expect(yearChart(rows(30, 10))).not.toBeNull();
+  it("needs eight different years: 30 rows in seven years have no chart, in eight they have one", () => {
+    expect(yearChart(rows(30, 7))).toBeNull();
+    expect(yearChart(rows(30, 8))).not.toBeNull();
   });
 
   it("leaves out a row with no year: 19 dated rows and one undated have no chart", () => {

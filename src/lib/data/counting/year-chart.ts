@@ -13,7 +13,7 @@ export const CHART_LAST_YEAR = 2015;
 
 /** The fewest dated rows, and the fewest different years, of a song with a chart. */
 export const CHART_LEAST_ROWS = 20;
-export const CHART_LEAST_YEARS = 10;
+export const CHART_LEAST_YEARS = 8;
 
 /** One row as the chart reads it: the year of its show (null when not known) and the band group of the show. */
 export interface ChartRow {
