@@ -17,7 +17,7 @@ test.describe("public place pages", () => {
   test("a town page lists its venues, and its shows in a table with the venue of each", async ({ page }) => {
     const fixture = await seedPublicPlaces();
     await page.goto(`/places/${fixture.slugs.city}`);
-    const venues = page.getByRole("region", { name: `Venues in ${fixture.names.city}` });
+    const venues = page.getByRole("region", { name: "2 venues" });
     await expect(venues.getByRole("link", { name: fixture.names.hallNew, exact: true })).toBeVisible();
     await expect(venues.getByRole("link", { name: fixture.names.club, exact: true })).toBeVisible();
     const table = page.getByRole("table", { name: `Shows at ${fixture.names.city}` });
@@ -30,12 +30,13 @@ test.describe("public place pages", () => {
     // A venue page has no venue column: every show is at the venue.
     await page.goto(`/places/${fixture.slugs.hall}`);
     await expect(page.getByRole("table").getByRole("columnheader", { name: "Venue" })).toHaveCount(0);
-    // "(the main name)" shows only for a place with several names (HSA-416, item 194); the cite line is on the page.
-    await expect(page.getByText("(the main name)")).toHaveCount(1);
+    // The other name is one line under the title, and no Names section (HSA-665); the cite line is on the page.
+    await expect(page.getByText(`Called ${fixture.names.hallOld} in 1977`)).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Names?\b/ })).toHaveCount(0);
     await expect(page.getByTestId("cite-line")).toContainText(`/places/${fixture.slugs.hall}`);
     await page.goto(`/places/${fixture.slugs.club}`);
     await expect(page.getByRole("heading", { level: 1, name: fixture.names.club })).toBeVisible();
-    await expect(page.getByText("(the main name)")).toHaveCount(0);
+    await expect(page.getByText(/^(Also )?[Cc]alled /)).toHaveCount(0);
   });
 
   test("the place list has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {

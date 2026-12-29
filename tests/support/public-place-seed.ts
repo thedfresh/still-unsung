@@ -30,7 +30,7 @@ export interface PublicPlaceFixture {
 }
 
 /** A place with its names (oldest first). Returns the place ID and the name IDs. */
-async function place(
+export async function place(
   kindId: number,
   parentId: number | null,
   slug: string,
@@ -48,7 +48,8 @@ async function place(
   return { id, nameIds };
 }
 
-async function show(
+/** A show on the first of a month at a place, under one of its names or (with none) the main name. Returns its ID. */
+export async function show(
   slug: string,
   year: number,
   month: number,
@@ -150,7 +151,8 @@ export async function seedPublicPlaces(): Promise<PublicPlaceFixture> {
     slugs,
     names,
     showSlugs,
-    visible: [names.hallOld, names.hallNew, `The hall was sold in 1978 ${tag}`, `Public place note ${tag}`, `Hall History ${tag}`, names.city, names.region, names.country],
+    // The country is not on the hall's page: the line under the title is the town and the region (HSA-665).
+    visible: [names.hallOld, names.hallNew, `The hall was sold in 1978 ${tag}`, `Public place note ${tag}`, `Hall History ${tag}`, names.city, names.region],
     secret: Object.values(secret),
   };
 }

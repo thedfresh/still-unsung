@@ -1,102 +1,133 @@
+import type { ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
-import { ShowsCount } from "@/components/ui/list/count-link";
+import { CountLink } from "@/components/ui/list/count-link";
 import { ListSection } from "@/components/ui/list/list-section";
+import { QUIET_LINK } from "@/components/ui/styles";
+import { publicHref } from "@/lib/record-links";
 import { RecordName } from "@/components/ui/list/record-name";
-import { ShowDate } from "@/components/ui/list/show-date";
+import { ShowBandCell, ShowDateCell } from "@/components/ui/list/show-date";
+import { PlaceLineLink } from "@/components/ui/list/venue-line";
 import { island } from "@/components/ui/island";
-import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
+import type { FactTile } from "@/components/ui/record/fact-tiles";
+import { FeatureBlock } from "@/components/ui/record/feature-block";
 import { SectionHeading } from "@/components/ui/section-heading";
-import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
+import { bandThemeClass } from "@/lib/band-theme";
+import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PlaceShowLine } from "@/lib/data/public/place-types";
 import {
+  NO_YEAR_HEADING,
+  ONE_SHOW_HEADING,
   RECORD_FACT_LABELS,
+  asNameText,
+  atPlaceText,
   countLabel,
-  kindText,
-  MAIN_NAME_MARK,
-  nameUseText,
-  placeChildrenHeading,
+  nameNoteJoin,
+  otherNameWords,
   placeShowsCaption,
+  placeShowsOpens,
+  placesInsideHeading,
+  yearShowsCaption,
   yearSpanText,
 } from "@/lib/data/wording";
+import { entrySize } from "@/lib/records/entry-size";
 import { PlaceShowTable } from "./place-show-table";
 
-/** The shows table: an island on the plain public server (HSA-610), so it sorts in the page. */
+/** The shows table of a town or region: an island on the plain public server (HSA-610), so it sorts in the page. */
 const ShowTable = island("place-show-table", PlaceShowTable);
 
-function NameLine({ name, several }: { name: PublicPlaceName; several: boolean }) {
-  const first = name.first?.date ?? null;
-  const last = name.last?.date ?? null;
+/** The id of the shows section: the no-script sort form comes back to it. */
+const SHOWS_ANCHOR = "shows-section";
+
+/** The most shows a venue lists in one column; from this many, its years run in two columns on a wide screen (HSA-665). */
+export const TWO_COLUMN_SHOWS = 20;
+
+/** One other name of the place, in the header (HSA-665): "Called The Door in 1981", then its public notes in the curator's words. */
+function OtherNameLine({ name }: { name: PublicPlaceName }) {
+  const words = otherNameWords({ shows: name.shows, firstYear: name.first?.date.dateYear ?? null, lastYear: name.last?.date.dateYear ?? null });
+  const line = (
+    <>
+      {words.before} <span className="font-semibold text-ink">{name.name}</span>
+      {words.after && ` ${words.after}`}
+    </>
+  );
+  const [first, ...rest] = name.notes;
   return (
-    <li className="flex flex-col gap-1">
-      <span>
-        <span className="font-medium text-ink">{name.name}</span>
-        {several && name.main && <span className="text-small text-body"> {MAIN_NAME_MARK}</span>}
-      </span>
-      <span className="text-small text-body">
-        {nameUseText({ name: name.name, main: name.main, shows: name.shows, first, last })}
-        {name.first && name.last && name.shows > 1 && (
-          <>
-            {" "}
-            First: <ShowDate show={name.first} />. Last: <ShowDate show={name.last} />.
-          </>
-        )}
-        {name.first && name.shows === 1 && (
-          <>
-            {" "}
-            <ShowDate show={name.first} />.
-          </>
-        )}
-      </span>
-      {name.notes.map((note) => (
-        <PublicText key={note.id} source={note.body} />
+    <div data-other-name className="text-body">
+      {first ? (
+        <>
+          <PublicText
+            source={first.body}
+            leading={
+              <>
+                {line}
+                {nameNoteJoin(first.body)}
+              </>
+            }
+          />
+          {rest.map((note) => (
+            <PublicText key={note.id} source={note.body} />
+          ))}
+        </>
+      ) : (
+        <p>{line}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The header's lines of a place (HSA-665): the town and region line is the page's; these are the
+ * other names, one line each, worked out from the shows (item 81). The main name is the title,
+ * so a place with one name has no line. No Names section.
+ */
+export function PlaceNameLines({ names }: { names: PublicPlaceName[] }) {
+  const others = names.filter((name) => !name.main);
+  if (others.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      {others.map((name) => (
+        <OtherNameLine key={name.id} name={name} />
       ))}
+    </div>
+  );
+}
+
+/** The notes of a place page: the place's own, then those on its main name, which has no line of its own (HSA-665). */
+export function placeNotes(place: Pick<PublicPlacePage, "notes" | "names">): PublicPlacePage["notes"] {
+  return [...place.notes, ...place.names.filter((name) => name.main).flatMap((name) => name.notes)];
+}
+
+/** One place inside: its name as a link, and at the right its count of shows, a link to them (review R10). */
+function InsideLine({ place }: { place: PublicPlaceLink }) {
+  return (
+    <li className="flex break-inside-avoid justify-between gap-3 border-b border-line py-2">
+      <RecordName kind="Place" name={place.name} slug={place.slug} />
+      <CountLink
+        count={place.shows}
+        text={String(place.shows)}
+        path={publicHref("Place", place.slug)}
+        section={SHOWS_ANCHOR}
+        opens={placeShowsOpens(place.name)}
+        className={`font-semibold text-ink ${QUIET_LINK}`}
+        plainClassName="font-semibold text-ink"
+      />
     </li>
   );
 }
 
-/** The names of the place in order, with when each was in use, worked out from the shows (item 81). */
-export function PlaceNames({ names }: { names: PublicPlaceName[] }) {
-  if (names.length === 0) return null;
-  return (
-    <section aria-labelledby="place-names">
-      <SectionHeading id="place-names" look="band">
-        {names.length > 1 ? "Names, in order" : "Name"}
-      </SectionHeading>
-      {names.length > 1 && <p className="mb-2 text-small text-body">The dates come from the shows that used each name. No date is typed.</p>}
-      <ol role="list" className="flex flex-col gap-3">
-        {names.map((name) => (
-          <NameLine key={name.id} name={name} several={names.length > 1} />
-        ))}
-      </ol>
-    </section>
-  );
-}
-
-/** A place with its kind and its count of shows: one line of the place tree. */
-export function PlaceLine({ place, className }: { place: PublicPlaceLink; className: string }) {
-  return (
-    <li className={`flex flex-wrap items-baseline gap-x-3 border-b border-line ${className}`}>
-      <span className="font-medium text-ink">
-        <RecordName kind="Place" name={place.name} slug={place.slug} />
-      </span>
-      <span className="text-small text-body">{kindText(place.kind)}</span>
-      <span className="text-small text-body">
-        <ShowsCount kind="Place" slug={place.slug} shows={place.shows} opens={`the list of shows at ${place.name} and inside it`} />
-      </span>
-    </li>
-  );
-}
-
-/** The places directly inside this one: the next level of the tree, each with its count of shows. A town's are its venues. */
-export function PlaceChildren({ name, kind, places }: { name: string; kind: string | null; places: PublicPlaceLink[] }) {
+/**
+ * The places directly inside this one (HSA-665): busiest first, each with its count, in up to
+ * three columns. The heading gives their number: "15 venues". A town's are its venues.
+ */
+export function PlaceInside({ places }: { places: PublicPlaceLink[] }) {
   if (places.length === 0) return null;
   return (
-    <section aria-labelledby="inside-place">
+    <section aria-labelledby="inside-place" className="w-full">
       <SectionHeading id="inside-place" look="band">
-        {placeChildrenHeading(name, kind)}
+        {placesInsideHeading(places.map((one) => one.kind))}
       </SectionHeading>
-      <ul role="list" className="flex flex-col">
+      <ul role="list" className="gap-12 sm:columns-2 lg:columns-3">
         {places.map((child) => (
-          <PlaceLine key={child.id} place={child} className="py-1.5" />
+          <InsideLine key={child.id} place={child} />
         ))}
       </ul>
     </section>
@@ -104,30 +135,146 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
 }
 
 /**
- * The place's stat tiles: the counted shows at the place and inside it (counting module), the
- * years of the first and last show, and for a town the number of its venues.
+ * The key facts of a place (HSA-665), by the size rule: only with six or more shows listed, the
+ * shows as a bare figure and the years of the first and the last. The number of places inside is
+ * the heading of their list, not a fact.
  */
-export function PlaceTiles({ place }: { place: PublicPlacePage }) {
-  const tiles: FactTile[] = place.totalShows > 0 ? [{ label: countLabel(RECORD_FACT_LABELS.shows, place.totalShows), value: String(place.totalShows) }] : [];
+export function placeKeyFacts(place: PublicPlacePage): FactTile[] {
+  if (entrySize(place.shows.rows.length) !== "many") return [];
+  const tiles: FactTile[] = [{ label: countLabel(RECORD_FACT_LABELS.shows, place.totalShows), value: String(place.totalShows) }];
   const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
-  if (place.venueCount > 0) tiles.push({ label: countLabel(RECORD_FACT_LABELS.venues, place.venueCount), value: String(place.venueCount) });
-  return <FactTiles tiles={tiles} />;
+  return tiles;
+}
+
+/** What follows the band of a venue's show, small: the other name it used ("as The Door"), or the place inside where it was. */
+function ShowAside({ row, slug }: { row: PlaceShowLine; slug: string }) {
+  const words = row.otherName ? asNameText(row.otherName) : row.placeSlug !== slug && row.placeName ? atPlaceText(row.placeName) : null;
+  return words ? <span className="text-small text-body"> {words}</span> : null;
+}
+
+/** The band of a venue's show, with an unusual show type and what follows it (`ShowAside`). */
+function ShowBand({ row, slug }: { row: PlaceShowLine; slug: string }) {
+  return (
+    <>
+      <span className="font-medium text-band-ink">
+        <ShowBandCell band={row.band} kind={row.kind} />
+      </span>
+      <ShowAside row={row} slug={slug} />
+    </>
+  );
 }
 
 /**
- * Every listed show at the place and inside it (item 189), in date order, in a full-width table. The
- * venue column shows only on a page above a venue (a town, a region), where the shows differ in it.
- * Every column sorts in the browser (`PlaceShowTable`, HSA-557).
+ * The shows of a venue as a plain list (HSA-665): one show to a line, the date (with Early or
+ * Late and the marks for a recording and for doubt) in the band's stripe, then the band.
+ */
+function VenueShowRows({ rows, slug, caption }: { rows: readonly PlaceShowLine[]; slug: string; caption: string }) {
+  return (
+    <table aria-label={caption} className="w-full table-fixed">
+      <tbody className="[&>tr:not(:last-child)>*]:border-b [&>tr:not(:last-child)>*]:border-b-line">
+        {rows.map((row) => (
+          <tr key={row.id} className={bandThemeClass(row.band)}>
+            <th scope="row" className="w-[52%] border-l-4 border-band-bar py-1.5 pl-4 pr-3 text-left align-top font-medium">
+              <ShowDateCell show={row} hasRecording={row.hasRecording ?? false} />
+            </th>
+            <td className="px-3 py-1.5 align-top">
+              <ShowBand row={row} slug={slug} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** The shows of a venue by year, in show order: a show with no year is under "No year". */
+export function showsByYear(rows: readonly PlaceShowLine[]): { year: string; rows: PlaceShowLine[] }[] {
+  const groups = new Map<string, PlaceShowLine[]>();
+  for (const row of rows) {
+    const year = row.date.dateYear === null ? NO_YEAR_HEADING : String(row.date.dateYear);
+    groups.set(year, [...(groups.get(year) ?? []), row]);
+  }
+  return [...groups].map(([year, list]) => ({ year, rows: list }));
+}
+
+/** The shows section of a place: a heading with its rule, then the list. `className` gives its width. */
+function ShowsSection({ title, className, children }: { title: string; className: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={`${SHOWS_ANCHOR}-heading`} id={SHOWS_ANCHOR} className={className}>
+      <SectionHeading id={`${SHOWS_ANCHOR}-heading`} look="band">
+        {title}
+      </SectionHeading>
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The shows of a venue with six or more (HSA-665): grouped by year, the year large at the left
+ * (above its shows on a phone), one show to a line. From 20 shows the years run in two columns on
+ * a wide screen; a year never breaks across them.
+ */
+function VenueYears({ rows, slug }: { rows: readonly PlaceShowLine[]; slug: string }) {
+  const two = rows.length >= TWO_COLUMN_SHOWS;
+  return (
+    <ShowsSection title="Shows" className={two ? "w-full" : "w-xl"}>
+      <div className={two ? "lg:columns-2 lg:gap-16" : undefined}>
+        {showsByYear(rows).map((group) => (
+          <div key={group.year} data-year-group className="flex break-inside-avoid flex-wrap gap-x-6 gap-y-2.5 border-b border-ground-line py-4">
+            <h3 className="flex-[0_0_4.75rem] font-display text-section font-semibold text-ink">{group.year}</h3>
+            <div className="min-w-0 flex-[1_1_17.5rem]">
+              <VenueShowRows rows={group.rows} slug={slug} caption={yearShowsCaption(group.year)} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </ShowsSection>
+  );
+}
+
+/**
+ * The one show of a place (the size rule `one`, HSA-665): the feature block under "One show",
+ * with the date and the band. Above a venue (a town, a region) it names the venue first. No key
+ * facts.
+ */
+function OneShow({ row, slug, isVenue }: { row: PlaceShowLine; slug: string; isVenue: boolean }) {
+  const lines: ReactNode[] = [];
+  if (!isVenue && row.placeLine.length > 0) lines.push(<PlaceLineLink line={row.placeLine} certainty={row.placeCertainty} currentSlug={slug} />);
+  lines.push(<ShowBand row={row} slug={slug} />);
+  return (
+    <ShowsSection title={ONE_SHOW_HEADING} className="w-md">
+      <FeatureBlock show={row} theme={bandThemeClass(row.band)} lines={lines} />
+    </ShowsSection>
+  );
+}
+
+/**
+ * Every listed show at the place and inside it (item 189), in date order, by the size rule
+ * (`entrySize`, HSA-665). None: the empty line. One: the feature block. A venue with two to five:
+ * a plain list; with six or more, the list by year. A town or region with two or more: the table
+ * that sorts (`PlaceShowTable`, HSA-557), with the venue of each show, only as wide as it needs.
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
+  const rows = place.shows.rows;
+  const size = entrySize(rows.length);
+  if (size === "one") return <OneShow row={rows[0]} slug={place.slug} isVenue={place.isVenue} />;
+  if (place.isVenue && size === "few") {
+    return (
+      <ShowsSection title="Shows" className="w-xl">
+        <VenueShowRows rows={rows} slug={place.slug} caption={placeShowsCaption(place.name)} />
+      </ShowsSection>
+    );
+  }
+  if (place.isVenue && size === "many") return <VenueYears rows={rows} slug={place.slug} />;
   return (
     <ListSection
-      id="shows-section"
+      id={SHOWS_ANCHOR}
       title="Shows"
-      total={place.totalShows}
+      total={rows.length}
       empty="No show here is listed yet."
-      table={<ShowTable rows={place.shows.rows} slug={place.slug} caption={placeShowsCaption(place.name)} venueColumn={!place.isVenue} anchor="shows-section" />}
+      fit
+      table={<ShowTable rows={rows} slug={place.slug} caption={placeShowsCaption(place.name)} venueColumn={!place.isVenue} anchor={SHOWS_ANCHOR} />}
     />
   );
 }

@@ -29,9 +29,9 @@ export function placeShowRows(cards: readonly PublicShowLine[], slug: string): S
 /** The columns: the venue only on a page above a venue (a town, a region), where the shows differ in it. */
 function columnsOf(venueColumn: boolean): SortColumn[] {
   return [
-    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc" },
-    ...(venueColumn ? [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc" as const }] : []),
-    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc" },
+    { key: "date", label: PLACE_SHOW_COLUMNS.date, className: "whitespace-nowrap", firstDir: "asc", phone: "name" },
+    ...(venueColumn ? [{ key: "venue", label: PLACE_SHOW_COLUMNS.venue, firstDir: "asc" as const, phone: "line" as const }] : []),
+    { key: "band", label: PLACE_SHOW_COLUMNS.band, firstDir: "asc", phone: "count" },
   ];
 }
 

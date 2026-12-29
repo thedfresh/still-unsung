@@ -1,8 +1,8 @@
 import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { isTownKind, isVenueKind } from "@/lib/data/wording";
-import { compareNames } from "@/lib/order/names";
+import { isVenueKind } from "@/lib/data/wording";
+import { byShows } from "@/lib/places/place-list";
 import { listedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
 import { insideOf, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
 import { currentName, lineOf, treeLineOf } from "./place-lines";
@@ -52,6 +52,18 @@ function buildNames(
   });
 }
 
+/**
+ * The other name each show at the place itself used (HSA-665): a show with a name of its own that
+ * is not the main name. A show with no name of its own takes the main name (`nameUse`), so it has none.
+ */
+function otherNameByShow(names: PublicPlaceName[], direct: PlaceShowRow[]): Map<number, string> {
+  const byId = new Map(names.filter((name) => !name.main).map((name) => [name.id, name.name]));
+  return new Map(direct.flatMap((row) => {
+    const other = row.placeNameId === null ? undefined : byId.get(row.placeNameId);
+    return other === undefined ? [] : [[row.showId, other] as const];
+  }));
+}
+
 /** The use of each name from the counted shows at the place: the one rule of the place editor too (`nameUse`). */
 const placeNameUses = (place: PublicPlaceRowData, direct: PlaceShowRow[]) => nameUse(place.names.map((n) => n.id), direct, place.mainNameId);
 
@@ -86,18 +98,18 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     for (const showId of [use.firstShowId, use.lastShowId]) if (showId !== null) wanted.add(showId);
   }
   const [labelRows, lines, recorded] = await Promise.all([loadPlaceShowLabels(db, [...wanted]), getShowLines(listed, db), showsWithRecording(db, listed.map((row) => row.showId))]);
-  const shows = lines.map((line) => ({ ...line, hasRecording: recorded.has(line.id) }));
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
   for (const row of noteRows) notes.set(row.entityId, [...(notes.get(row.entityId) ?? []), row.note]);
 
+  const names = buildNames(place, direct, labelByShow, notes);
+  const others = otherNameByShow(names, direct);
+  const shows = lines.map((line) => ({ ...line, hasRecording: recorded.has(line.id), otherName: others.get(line.id) ?? null }));
+
   const kind = place.placeKind?.name ?? null;
   const name = currentName(place) ?? "Unnamed place";
-  const inside = children
-    .flatMap((row) => lineOf(row, counts) ?? [])
-    .filter((line) => line.shows > 0)
-    .sort((a, b) => compareNames(a.name, b.name));
+  const inside = byShows(children.flatMap((row) => lineOf(row, counts) ?? []).filter((line) => line.shows > 0));
   // The places above, nearest first: the place line's order.
   const above = publicChain(places, place.id).map((row) => treeLineOf(row, counts));
   return {
@@ -108,12 +120,11 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     isVenue: isVenueKind(kind),
     chain: [...above].reverse(),
     line: placeLine(name, place.slug, above).slice(1),
-    names: buildNames(place, direct, labelByShow, notes),
+    names,
     directShows: direct.length,
     totalShows: order.length,
     first: labelByShow.get(order[0]?.showId ?? -1) ?? null,
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
-    venueCount: isTownKind(kind) ? inside.length : 0,
     children: inside,
     shows: { rows: shows },
     notes: notes.get(place.id) ?? [],

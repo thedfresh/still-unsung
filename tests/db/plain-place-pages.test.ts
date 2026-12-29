@@ -3,7 +3,7 @@ import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
-import { pageDocument } from "../support/page-html";
+import { headFacts, pageDocument } from "../support/page-html";
 import {
   addOldAndGoneAddresses,
   drawnText,
@@ -15,7 +15,7 @@ import {
   expectSameMain,
   islandScripts,
 } from "../support/plain-record-pages";
-import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
+import { place, seedPublicPlaces, show, type PublicPlaceFixture } from "../support/public-place-seed";
 import { resetDatabase } from "../support/reset-database";
 import { entity, listValue } from "../support/show-builder";
 
@@ -28,6 +28,8 @@ const db = getPrisma();
 let fixture: PublicPlaceFixture;
 let servers: PlainServers;
 let emptySlug: string;
+/** The places this test adds (HSA-665): a venue with six shows in the city, and a town with one venue and one show. */
+let extra: { six: string; lone: string; oneTown: string; ballroom: string; loneHall: string };
 const plainPage = async (path: string) => pageDocument(await servers.html(servers.plainOrigin, path));
 const placePath = (slug: string) => `/places/${slug}`;
 
@@ -43,6 +45,20 @@ beforeAll(async () => {
   // An old address of the hall, and one of a deleted place.
   const hall = await db.place.findFirstOrThrow({ where: { slug: fixture.slugs.hall } });
   await addOldAndGoneAddresses(db, { list: "/places", kind: "PLACE", entityId: hall.id, old: `old-hall-${fixture.tag}`, gone: `gone-${fixture.tag}` });
+  // The club gets a second name that no show uses; its first name stays the main name.
+  const club = await db.place.findFirstOrThrow({ where: { slug: fixture.slugs.club }, include: { names: true } });
+  const ballroom = `Club Ballroom ${fixture.tag}`;
+  await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 2, now())`, [await entity("PLACE_NAME"), club.id, ballroom]);
+  await query(`UPDATE places SET "mainNameId" = $1 WHERE id = $2`, [club.names[0].id, club.id]);
+  // A venue with six shows over two years, and a town with one venue and one show.
+  const hallKind = await listValue("place_kinds", "name", "hall");
+  const six = await place(hallKind, city.id, `six-hall-${fixture.tag}`, [`Six Hall ${fixture.tag}`]);
+  for (const [i, month] of [1, 4, 7, 10, 2, 5].entries()) await show(`${1990 + Math.floor(i / 4)}-${month}-six-${fixture.tag}`, 1990 + Math.floor(i / 4), month, { placeId: six.id });
+  const region = await db.place.findFirstOrThrow({ where: { slug: fixture.slugs.region } });
+  const oneTown = await place(await listValue("place_kinds", "name", "city"), region.id, `one-town-${fixture.tag}`, [`One Town ${fixture.tag}`]);
+  const lone = await place(hallKind, oneTown.id, `lone-hall-${fixture.tag}`, [`Lone Hall ${fixture.tag}`]);
+  await show(`1995-03-01-lone-${fixture.tag}`, 1995, 3, { placeId: lone.id });
+  extra = { six: `six-hall-${fixture.tag}`, lone: `lone-hall-${fixture.tag}`, oneTown: `one-town-${fixture.tag}`, ballroom, loneHall: `Lone Hall ${fixture.tag}` };
   servers = await startPlainServers();
 }, 120_000);
 
@@ -51,13 +67,19 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
-/** The pages compared: the list and a search, a venue, a town and a sort, a country, and a venue with no shows. */
+/**
+ * The pages compared: the list and a search, a venue with five shows, one and six, a town and a
+ * sort, a town with one show, a country, and a venue with no shows.
+ */
 const PATHS = () => [
   "/places",
   "/places?q=grand&sort=name&dir=asc",
   placePath(fixture.slugs.hall),
+  placePath(extra.lone),
+  placePath(extra.six),
   placePath(fixture.slugs.city),
   `${placePath(fixture.slugs.city)}?sort=venue&dir=desc`,
+  placePath(extra.oneTown),
   placePath(fixture.slugs.country),
   placePath(emptySlug),
 ];
@@ -130,13 +152,90 @@ describe("the place pages carry no standing text (HSA-663)", () => {
   }, 60_000);
 });
 
+describe("the place pages by their size, with their names in the header (HSA-665)", () => {
+  const main = async (slug: string) => (await plainPage(placePath(slug))).querySelector("main")!;
+  const headings = (root: Element, level: string) => [...root.querySelectorAll(level)].map((h) => h.textContent?.trim());
+  const nameLines = (root: Element) => [...root.querySelectorAll("[data-band-hero] [data-other-name]")].map((line) => line.textContent?.trim());
+
+  it("no place has a Names section, a kind label or the chain in its visible breadcrumb; the JSON-LD keeps the chain", async () => {
+    for (const slug of [fixture.slugs.hall, fixture.slugs.club, fixture.slugs.city, fixture.slugs.country, extra.lone]) {
+      const page = await plainPage(placePath(slug));
+      const root = page.querySelector("main")!;
+      expect(headings(root, "h2").filter((h) => /^Names?\b/.test(h ?? "")), slug).toEqual([]);
+      expect(drawnText(root), slug).not.toContain("(the main name)");
+      expect([...root.querySelectorAll('nav[aria-label="Breadcrumb"] a')].map((a) => a.textContent), slug).toEqual(["Places"]);
+    }
+    const crumbs = headFacts(await plainPage(placePath(fixture.slugs.hall))).jsonLd.find((block) => block.includes("BreadcrumbList")) ?? "";
+    for (const name of [fixture.names.country, fixture.names.region, fixture.names.city]) expect(crumbs).toContain(name);
+  }, 60_000);
+
+  it("another name is one line under the title: \"Called … in\" from its shows, or \"Also called\"; one name has no line", async () => {
+    expect(nameLines(await main(fixture.slugs.hall))).toEqual([`Called ${fixture.names.hallOld} in 1977`]);
+    expect(nameLines(await main(fixture.slugs.club))).toEqual([`Also called ${extra.ballroom}`]);
+    expect(nameLines(await main(extra.six))).toEqual([]);
+    // The main name's note goes with the place's notes.
+    const notes = (await main(fixture.slugs.hall)).querySelector('[aria-labelledby="place-notes"]')?.textContent ?? "";
+    expect(notes).toContain(`The hall was sold in 1978 ${fixture.tag}`);
+    expect(notes).toContain(`Public place note ${fixture.tag}`);
+  }, 60_000);
+
+  it("a show under another name is marked in the list", async () => {
+    const rows = [...(await main(fixture.slugs.hall)).querySelectorAll("#shows-section tbody tr")].map((row) => row.textContent ?? "");
+    expect(rows).toHaveLength(5);
+    expect(rows.filter((row) => row.includes(`as ${fixture.names.hallOld}`))).toHaveLength(2);
+  }, 60_000);
+
+  it("one show: the feature block, at a venue and at a town, where it names the venue; no key facts", async () => {
+    for (const slug of [extra.lone, extra.oneTown]) {
+      const root = await main(slug);
+      expect(root.querySelector("#shows-section-heading")?.textContent, slug).toBe("One show");
+      expect(root.querySelector("[data-feature-block]"), slug).not.toBeNull();
+      expect(root.querySelector("[data-key-facts]"), slug).toBeNull();
+    }
+    expect((await main(extra.oneTown)).querySelector("[data-feature-block]")?.textContent).toContain(extra.loneHall);
+  }, 60_000);
+
+  it("six shows at a venue: the key facts, with the total once, and the shows by year", async () => {
+    const root = await main(extra.six);
+    // Each fact is its label, then its figure (the figure is drawn above it).
+    expect(root.querySelector("[data-key-facts]")?.textContent).toBe("Shows6Years1990–1991");
+    expect([...root.querySelectorAll("*")].filter((el) => el.children.length === 0 && el.textContent?.trim() === "6")).toHaveLength(1);
+    expect(headings(root, "#shows-section h3")).toEqual(["1990", "1991"]);
+  }, 60_000);
+
+  it("nothing but the cite line comes after the shows", async () => {
+    for (const slug of [fixture.slugs.hall, extra.six, extra.lone, fixture.slugs.city, extra.oneTown]) {
+      const root = await main(slug);
+      const shows = root.querySelector("#shows-section")!;
+      // The cite line with its band, the wrapper that draws its rule.
+      const cite = root.querySelector("[data-cite-band]")!;
+      expect(cite.querySelector('[data-testid="cite-line"]'), slug).not.toBeNull();
+      // Every element after the shows, outside them and the cite line, other than a script: none.
+      const after = [...root.querySelectorAll("*")].filter((el) => shows.compareDocumentPosition(el) & 4 && !shows.contains(el) && !cite.contains(el) && el.tagName !== "SCRIPT" && el.tagName !== "LINK");
+      expect(after.map((el) => el.outerHTML.slice(0, 120)), slug).toEqual([]);
+    }
+  }, 60_000);
+
+  it("a town lists its venues busiest first, with the number in the heading, before its shows", async () => {
+    const root = await main(fixture.slugs.city);
+    expect(root.querySelector("#inside-place")?.textContent).toBe("3 venues");
+    expect([...root.querySelectorAll('[aria-labelledby="inside-place"] li > a:first-child')].map((a) => a.textContent)).toEqual([`Six Hall ${fixture.tag}`, fixture.names.hallNew, fixture.names.club]);
+  }, 60_000);
+});
+
 describe("the plain place pages load only the needed islands", () => {
   it("the list: the header's search box and the list itself", async () => {
     expect(islandScripts(await plainPage("/places"))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "instant-table", PLAIN_ISLANDS["instant-table"]]);
   }, 60_000);
 
-  it("a place page: the search box, the curator's Edit link and the shows table", async () => {
-    const page = await plainPage(placePath(fixture.slugs.hall));
+  it("a venue's page: the search box, the curator's Edit link and the cite line; its list of shows needs no script", async () => {
+    for (const slug of [fixture.slugs.hall, extra.six, extra.lone]) {
+      expect(islandScripts(await plainPage(placePath(slug))), slug).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
+    }
+  }, 60_000);
+
+  it("a town's page: the search box, the curator's Edit link and the shows table", async () => {
+    const page = await plainPage(placePath(fixture.slugs.city));
     expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "place-show-table", PLAIN_ISLANDS["place-show-table"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
     // The table's props are the show lines, never a private fact.
     const props = page.querySelector('script[data-island-props="place-show-table"]')?.textContent ?? "";

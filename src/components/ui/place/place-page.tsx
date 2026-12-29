@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { PlaceChildren, PlaceNames, PlaceShows, PlaceTiles } from "@/components/ui/place/place-sections";
-import { RecordNotes } from "@/components/ui/record-notes";
+import { PlaceInside, PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes } from "@/components/ui/place/place-sections";
+import { FactTiles } from "@/components/ui/record/fact-tiles";
+import { OutsideLinks } from "@/components/ui/record/outside-links";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
+import { RecordSections } from "@/components/ui/record/record-sections";
+import { WrittenAbout } from "@/components/ui/record/written-about";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
-import { kindText, placeSummary } from "@/lib/data/wording";
+import { placeSummary } from "@/lib/data/wording";
 import { placeJsonLd } from "@/lib/json-ld";
 import { publicHref } from "@/lib/record-links";
 
@@ -32,33 +35,48 @@ export function placePageMetadata(place: PublicPlacePage | null): Promise<Metada
 }
 
 /**
- * The page of one place (A4.2, HSA-253), and one level of the place tree: a country, a region, a
- * town or a venue. The page text (item 144) shows at the top. Round 3: the town and region line
- * under the name, the stat tiles, and the shows in a table.
+ * The page of one place (A4.2, HSA-253; redesigned in HSA-665), and one level of the place tree: a
+ * country, a region, a town or a venue. The header: the title, the town and region line (linked),
+ * the other names, and from six shows the key facts. No kind label, and the visible breadcrumb is
+ * only "Places": the line under the title holds the chain. The body: the page text, the places
+ * inside, the notes, "written about" and the outside links, then the shows by the size rule. Only
+ * the cite line follows them. No Names section and no chart.
  */
 export function PlaceArticle({ place }: { place: PublicPlacePage }) {
+  const facts = placeKeyFacts(place);
+  const about = "the place";
   return (
     <RecordPage
       kind="Place"
       record={place}
       name={place.name}
-      label={kindText(place.kind)}
       jsonLd={(url) => placeJsonLd(place, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
-      about="the place"
+      about={about}
       chain={place.chain.map((one) => ({ name: one.name, path: publicHref("Place", one.slug) }))}
+      chainInHeader={false}
       header={
-        place.line.length > 0 && (
-          <p className="text-lead text-body">
-            <VenueLine line={place.line} display />
-          </p>
-        )
+        <div className="flex flex-col gap-2">
+          {place.line.length > 0 && (
+            <p className="text-lead text-body">
+              <VenueLine line={place.line} display />
+            </p>
+          )}
+          <PlaceNameLines names={place.names} />
+        </div>
       }
-      facts={<PlaceTiles place={place} />}
+      facts={facts.length > 0 ? <FactTiles tiles={facts} /> : undefined}
+      foot={null}
     >
-      <PlaceChildren name={place.name} kind={place.kind} places={place.children} />
-      <PlaceNames names={place.names} />
-      <RecordNotes notes={place.notes} id="place-notes" />
+      <PlaceInside places={place.children} />
+      <RecordSections
+        notes={placeNotes(place)}
+        notesId="place-notes"
+        narrow={[
+          { key: "written-about", shown: place.writtenAbout.length > 0 || place.mentionedIn.length > 0, section: <WrittenAbout writtenAbout={place.writtenAbout} mentionedIn={place.mentionedIn} /> },
+          { key: "outside", shown: place.links.length > 0, section: <OutsideLinks links={place.links} about={about} /> },
+        ]}
+      />
       <PlaceShows place={place} />
     </RecordPage>
   );

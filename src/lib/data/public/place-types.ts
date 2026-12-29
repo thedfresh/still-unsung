@@ -76,6 +76,15 @@ export interface PublicPlaceName {
   notes: PublicNote[];
 }
 
+/** One show on a place page: its show line, and the other name it used (HSA-665). */
+export type PlaceShowLine = PublicShowLine & {
+  /**
+   * The name of this place that the show used, when it is not the main name: "The Door". Null for
+   * a show under the main name, and for a show at a place inside this one.
+   */
+  otherName: string | null;
+};
+
 export interface PublicPlacePage {
   id: number;
   slug: string;
@@ -96,12 +105,10 @@ export interface PublicPlacePage {
   totalShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  /** The number of venues in a town (its places inside that have shows); 0 for any other place. */
-  venueCount: number;
-  /** The places directly inside this one, each with its own count. */
+  /** The places directly inside this one that have a show, each with its own count: most shows first, then by name. */
   children: PublicPlaceLink[];
   /** Every listed show as a line (`getShowLines`): the date, the band, the place line and the type. */
-  shows: { rows: PublicShowLine[] };
+  shows: { rows: PlaceShowLine[] };
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
