@@ -3,7 +3,17 @@ import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { headFacts, pageDocument } from "../support/page-html";
-import { addOldAndGoneAddresses, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
+import {
+  addOldAndGoneAddresses,
+  drawnText,
+  expectNextAnswers,
+  expectNoStandingText,
+  expectRouterRequestsForwarded,
+  expectSameHead,
+  expectSameMain,
+  islandScripts,
+  timesShown,
+} from "../support/plain-record-pages";
 import { seedPublicBands, type PublicBandFixture } from "../support/public-band-seed";
 import { resetDatabase } from "../support/reset-database";
 
@@ -110,6 +120,44 @@ describe("the plain people and band pages need no JavaScript", () => {
     for (const secret of fixture.secret) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
     // Band B lists Jane as a member too.
     expect(hrefsIn((await plainPage(bandPath(fixture.slugs.bandB))).querySelector("main")!)).toContain(personPath(fixture.slugs.jane));
+  }, 60_000);
+});
+
+describe("the person and band pages carry no standing text (HSA-663)", () => {
+  /** The counts of the key facts row: no "3 shows" repeats one in words, and no note under a count repeats its number. */
+  const expectEachTotalOnce = (page: Document) => {
+    const main = page.querySelector("main")!;
+    const counts = [...main.querySelectorAll("[data-key-facts] > div")]
+      .map((tile) => ({ label: tile.querySelector("dt")?.textContent ?? "", figure: tile.querySelector("dd")?.textContent ?? "" }))
+      .filter((tile) => /^\d+$/.test(tile.figure));
+    expect(counts.length).toBeGreaterThan(0);
+    for (const { label, figure } of counts) {
+      expect(label, "the note under the count").not.toMatch(new RegExp(`\\b${figure}\\b`));
+      const noun = /band/i.test(label) ? "band" : "show";
+      for (const words of [`${figure} ${noun}`, `${figure} ${noun}s`]) expect(timesShown(drawnText(main), words), words).toBe(0);
+    }
+  };
+
+  it("a person page: no summary sentence, the summary in the metadata, each total once", async () => {
+    const page = await plainPage(personPath(fixture.slugs.jane));
+    expectNoStandingText(page);
+    expectEachTotalOnce(page);
+  }, 60_000);
+
+  it("a band page: no summary sentence, the summary in the metadata, each total once, and the band's colour as the rule", async () => {
+    for (const slug of [fixture.slugs.bandA, fixture.slugs.bandB]) {
+      const page = await plainPage(bandPath(slug));
+      expectNoStandingText(page);
+      expectEachTotalOnce(page);
+      const hero = page.querySelector("main [data-band-hero]")!;
+      // The bar is the band's own: the hero sits on the band's theme class.
+      expect(hero.className).toContain("border-band-bar");
+      expect(hero.className.split(" ")[0]).toMatch(/^band-/);
+    }
+  }, 60_000);
+
+  it("the band list has no \"provisional\" line", async () => {
+    expect((await plainPage("/bands")).querySelector("main")?.textContent).not.toMatch(/provisional/i);
   }, 60_000);
 });
 

@@ -1,16 +1,15 @@
 import { PublicText } from "@/components/ui/public-text";
+import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicNote } from "@/lib/data/public/show-types";
 
-const NOTES_HEADING = "mb-2 text-lead font-semibold text-band-ink";
-
-/** The public notes of a record, under one heading. Each note goes through the text module. */
+/** The public notes of a record page, under one heading with its rule. Each note goes through the text module. */
 export function RecordNotes({ notes, id, title = "Notes" }: { notes: PublicNote[]; id: string; title?: string }) {
   if (notes.length === 0) return null;
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className={NOTES_HEADING}>
+      <SectionHeading id={id} look="band">
         {title}
-      </h2>
+      </SectionHeading>
       <div className="flex flex-col gap-3">
         {notes.map((note) => (
           <PublicText key={note.id} source={note.body} />

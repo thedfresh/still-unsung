@@ -17,7 +17,7 @@ export function SectionHeading({ id, level = 2, look = "page", children }: { id?
   const Tag = level === 2 ? "h2" : "h3";
   const size = look === "band" ? "text-show-heading" : level === 3 ? "text-lead" : "text-section";
   return (
-    <Tag id={id} className={`mb-3.5 flex items-baseline gap-3 font-display font-semibold text-ink after:flex-1 ${LOOKS[look]} ${size}`}>
+    <Tag id={id} className={`mb-3.5 flex items-baseline gap-3 font-display font-semibold text-ink after:min-w-8 after:flex-1 ${LOOKS[look]} ${size}`}>
       {children}
     </Tag>
   );

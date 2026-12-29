@@ -106,23 +106,14 @@ export const PERSON_FACT_LABELS = {
   bands: "Bands",
 } as const;
 
-/** The note under the shows tile: "2 as a member, 1 as a guest". A part that is zero is left out. Empty when there is no show. */
+/** The note under the shows tile: "2 as a member, 1 as a guest". With one part only, no number, so the total is not said twice: "as a guest". Empty when there is no show. */
 export function personRolesText(asMember: number, asGuest: number): string {
-  return [asMember > 0 ? `${asMember} as a member` : "", asGuest > 0 ? `${asGuest} as a guest` : ""].filter(Boolean).join(", ");
+  if (asMember === 0 || asGuest === 0) return asMember > 0 ? "as a member" : asGuest > 0 ? "as a guest" : "";
+  return `${asMember} as a member, ${asGuest} as a guest`;
 }
 
 /** The title and the table caption of the person page's appearances section (HSA-388). */
 export const PERSON_SHOWS_TITLE = "Appearances";
-
-/** The intro of the appearances section: where the rows come from. `uncounted` is the note on shows that do not count. */
-export function personShowsIntro(uncounted: string): string {
-  return `One line per show. They come from the band lineups and from the lineup of each show. ${uncounted}`;
-}
-
-/** "1 band", "3 bands". */
-export function bandsText(count: number): string {
-  return `${count} ${count === 1 ? "band" : "bands"}`;
-}
 
 /** A person's instruments as plain words: "guitar, bass and flute". Empty when none is recorded. */
 export function instrumentsText(instruments: readonly string[]): string {

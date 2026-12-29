@@ -1,22 +1,20 @@
 import { PublicText } from "@/components/ui/public-text";
 import { ShowsCount } from "@/components/ui/list/count-link";
 import { ListSection } from "@/components/ui/list/list-section";
-import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
 import { ShowDate } from "@/components/ui/list/show-date";
 import { island } from "@/components/ui/island";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
-import { HEADING } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
 import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
 import {
   RECORD_FACT_LABELS,
+  countLabel,
   kindText,
-  listedShowsLead,
   MAIN_NAME_MARK,
   nameUseText,
   placeChildrenHeading,
   placeShowsCaption,
-  showsText,
   yearSpanText,
 } from "@/lib/data/wording";
 import { PlaceShowTable } from "./place-show-table";
@@ -60,9 +58,9 @@ export function PlaceNames({ names }: { names: PublicPlaceName[] }) {
   if (names.length === 0) return null;
   return (
     <section aria-labelledby="place-names">
-      <h2 id="place-names" className={HEADING}>
+      <SectionHeading id="place-names" look="band">
         {names.length > 1 ? "Names, in order" : "Name"}
-      </h2>
+      </SectionHeading>
       {names.length > 1 && <p className="mb-2 text-small text-body">The dates come from the shows that used each name. No date is typed.</p>}
       <ol role="list" className="flex flex-col gap-3">
         {names.map((name) => (
@@ -93,9 +91,9 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
   if (places.length === 0) return null;
   return (
     <section aria-labelledby="inside-place">
-      <h2 id="inside-place" className={HEADING}>
+      <SectionHeading id="inside-place" look="band">
         {placeChildrenHeading(name, kind)}
-      </h2>
+      </SectionHeading>
       <ul role="list" className="flex flex-col">
         {places.map((child) => (
           <PlaceLine key={child.id} place={child} className="py-1.5" />
@@ -110,10 +108,10 @@ export function PlaceChildren({ name, kind, places }: { name: string; kind: stri
  * years of the first and last show, and for a town the number of its venues.
  */
 export function PlaceTiles({ place }: { place: PublicPlacePage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(place.totalShows) }];
+  const tiles: FactTile[] = place.totalShows > 0 ? [{ label: countLabel(RECORD_FACT_LABELS.shows, place.totalShows), value: String(place.totalShows) }] : [];
   const years = yearSpanText(place.first?.date.dateYear ?? null, place.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.years, value: years });
-  if (place.venueCount > 0) tiles.push({ label: RECORD_FACT_LABELS.venues, value: String(place.venueCount) });
+  if (place.venueCount > 0) tiles.push({ label: countLabel(RECORD_FACT_LABELS.venues, place.venueCount), value: String(place.venueCount) });
   return <FactTiles tiles={tiles} />;
 }
 
@@ -123,14 +121,12 @@ export function PlaceTiles({ place }: { place: PublicPlacePage }) {
  * Every column sorts in the browser (`PlaceShowTable`, HSA-557).
  */
 export function PlaceShows({ place }: { place: PublicPlacePage }) {
-  const inside = place.children.length > 0 || place.directShows !== place.totalShows ? " and inside it" : "";
   return (
     <ListSection
       id="shows-section"
       title="Shows"
       total={place.totalShows}
-      empty="The archive records no show here yet."
-      intro={`${listedShowsLead(place.totalShows, `at ${place.name}${inside}`)} ${UNCOUNTED_SHOWS}`}
+      empty="No show here is listed yet."
       table={<ShowTable rows={place.shows.rows} slug={place.slug} caption={placeShowsCaption(place.name)} venueColumn={!place.isVenue} anchor="shows-section" />}
     />
   );

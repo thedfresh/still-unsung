@@ -1,21 +1,20 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { RECORD_FACT_LABELS, isHunterSolo, listedShowsLead, publicCertaintyWords, membershipText, showsText, yearSpanText } from "@/lib/data/wording";
+import { RECORD_FACT_LABELS, countLabel, isHunterSolo, publicCertaintyWords, membershipText, yearSpanText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
 import { ListSection } from "@/components/ui/list/list-section";
-import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
 import { ShowsByYear } from "@/components/ui/cards/shows-by-year";
-import { HEADING } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
 
 /**
  * The band's stat tiles: the counted shows (counting module), the years active from the first
  * and last show. The page gives no member count.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
-  const tiles: FactTile[] = [{ label: RECORD_FACT_LABELS.shows, value: showsText(band.totalShows) }];
+  const tiles: FactTile[] = band.totalShows > 0 ? [{ label: countLabel(RECORD_FACT_LABELS.shows, band.totalShows), value: String(band.totalShows) }] : [];
   const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
   if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
   return <FactTiles tiles={tiles} />;
@@ -42,9 +41,9 @@ export function BandSetOnlyShows({ band }: { band: PublicBandPage }) {
   if (band.setOnlyShows.length === 0) return null;
   return (
     <section aria-labelledby="band-set-only" className="flex flex-col gap-2">
-      <h2 id="band-set-only" className={HEADING}>
+      <SectionHeading id="band-set-only" look="band">
         Also played a set at
-      </h2>
+      </SectionHeading>
       <p>{isHunterSolo(band) ? "He played a set of his own at these shows of another band." : "These shows belong to another band."} They do not count in the totals above.</p>
       <ul role="list">
         {band.setOnlyShows.map((show) => (
@@ -60,9 +59,9 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
   if (band.worksWrittenFor.length === 0) return null;
   return (
     <section aria-labelledby="band-works">
-      <h2 id="band-works" className={HEADING}>
+      <SectionHeading id="band-works" look="band">
         Written for {band.name}
-      </h2>
+      </SectionHeading>
       <ul role="list" className="flex flex-col gap-1">
         {band.worksWrittenFor.map((work) => {
           const doubt = publicCertaintyWords(work.certainty);
@@ -88,8 +87,7 @@ export function BandShows({ band }: { band: PublicBandPage }) {
       id="shows-section"
       title="Shows"
       total={band.totalShows}
-      empty="The archive records no show by this band yet."
-      intro={`${listedShowsLead(band.totalShows, `by ${band.name}`)} ${UNCOUNTED_SHOWS}`}
+      empty="No show by this band is listed yet."
       table={<ShowsByYear cards={band.shows.rows} />}
     />
   );

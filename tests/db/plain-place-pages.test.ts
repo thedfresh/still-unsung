@@ -4,7 +4,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { query } from "../support/auth-fixtures";
 import { pageDocument } from "../support/page-html";
-import { addOldAndGoneAddresses, expectListAndRecordHead, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
+import {
+  addOldAndGoneAddresses,
+  drawnText,
+  expectListAndRecordHead,
+  expectNextAnswers,
+  expectNoStandingText,
+  expectRouterRequestsForwarded,
+  expectSameHead,
+  expectSameMain,
+  islandScripts,
+} from "../support/plain-record-pages";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
 import { resetDatabase } from "../support/reset-database";
 import { entity, listValue } from "../support/show-builder";
@@ -107,6 +117,16 @@ describe("the plain place pages need no JavaScript", () => {
     const page = await plainPage(placePath(fixture.slugs.hall));
     for (const words of fixture.visible) expect(page.querySelector("main")?.textContent, words).toContain(words);
     for (const secret of fixture.secret) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+});
+
+describe("the place pages carry no standing text (HSA-663)", () => {
+  it("a venue, a town and a country: no summary sentence and no lead, the summary in the metadata", async () => {
+    for (const slug of [fixture.slugs.hall, fixture.slugs.city, fixture.slugs.country, emptySlug]) {
+      const page = await plainPage(placePath(slug));
+      expectNoStandingText(page);
+      expect(drawnText(page.querySelector("main")!), slug).not.toMatch(/\d+ shows? at /);
+    }
   }, 60_000);
 });
 

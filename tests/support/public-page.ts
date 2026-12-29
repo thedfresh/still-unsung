@@ -34,3 +34,11 @@ export async function checkPage(page: Page, path: string): Promise<void> {
   }
   if (own) await page.setViewportSize(own);
 }
+
+/** The width of a record page's column (HSA-663): its body's content box, inside the padding. The tinted header spans the window. */
+export async function recordColumnWidth(page: Page): Promise<number> {
+  return page.locator("[data-record-body]").evaluate((el) => {
+    const style = getComputedStyle(el);
+    return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+}

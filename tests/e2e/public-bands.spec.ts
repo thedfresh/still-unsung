@@ -1,6 +1,6 @@
 import { expect, test } from "../support/e2e";
 import { seedPublicBands } from "../support/public-band-seed";
-import { checkPage } from "../support/public-page";
+import { checkPage, recordColumnWidth } from "../support/public-page";
 import { columnText, sortTableBy } from "../support/sort-table";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
@@ -31,9 +31,10 @@ test.describe("public band and people pages", () => {
     await expect(row.getByRole("cell", { name: /Guest.*possible/i })).toBeVisible();
     // The table has no setlists: the songs sung stay on the show pages (HSA-615).
     for (const song of [fixture.names.duet, fixture.names.reel]) await expect(row.getByRole("link", { name: song })).toHaveCount(0);
+    // The table spans the page's column; the tinted header spans the window (HSA-663).
     const tableBox = (await table.boundingBox())!;
-    const headerBox = (await page.locator("article > header").boundingBox())!;
-    expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(tableBox.width - (await recordColumnWidth(page)))).toBeLessThanOrEqual(2);
+    expect((await page.locator("article > header").boundingBox())!.width).toBeGreaterThanOrEqual(1440 - 20);
     await checkPage(page, path);
 
     await page.setViewportSize({ width: 390, height: 844 });
@@ -52,16 +53,18 @@ test.describe("public band and people pages", () => {
     const table = page.getByRole("table", { name: "Appearances" });
     await expect(table.locator("tbody tr")).toHaveCount(2);
     // The table's own order is the date: the 1977 show at Zed Hall, then the 1978 show at Alpha Hall.
-    expect(await columnText(table, 2)).toEqual([`Zed Hall ${fixture.tag}`, `Alpha Hall ${fixture.tag}`]);
+    // The venue is the cell after the date, before the band (#498).
+    const VENUE = 1;
+    expect(await columnText(table, VENUE)).toEqual([`Zed Hall ${fixture.tag}`, `Alpha Hall ${fixture.tag}`]);
     await sortTableBy(page, table, "Venue", testInfo.project.name);
     await expect(page).toHaveURL(/sort=venue&dir=asc/);
-    expect(await columnText(table, 2)).toEqual([`Alpha Hall ${fixture.tag}`, `Zed Hall ${fixture.tag}`]);
+    expect(await columnText(table, VENUE)).toEqual([`Alpha Hall ${fixture.tag}`, `Zed Hall ${fixture.tag}`]);
     await sortTableBy(page, table, "Venue", testInfo.project.name);
     await expect(page).toHaveURL(/sort=venue&dir=desc/);
-    expect(await columnText(table, 2)).toEqual([`Zed Hall ${fixture.tag}`, `Alpha Hall ${fixture.tag}`]);
+    expect(await columnText(table, VENUE)).toEqual([`Zed Hall ${fixture.tag}`, `Alpha Hall ${fixture.tag}`]);
     await page.goto(`${path}?sort=venue`);
     await expect(table.locator("tbody tr")).toHaveCount(2);
-    expect(await columnText(table, 2)).toEqual([`Alpha Hall ${fixture.tag}`, `Zed Hall ${fixture.tag}`]);
+    expect(await columnText(table, VENUE)).toEqual([`Alpha Hall ${fixture.tag}`, `Zed Hall ${fixture.tag}`]);
     await checkPage(page, `${path}?sort=venue`);
   });
 

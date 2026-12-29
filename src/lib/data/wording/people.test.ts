@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceRoleText, bandLabel, bandSummary, bandsText, instrumentsText, personRolesText, personSummary, placeSummary, nameUseText } from "@/lib/data/wording";
+import { appearanceRoleText, bandLabel, bandSummary, countLabel, instrumentsText, personRolesText, personSummary, placeSummary, nameUseText } from "@/lib/data/wording";
 
 const day = (year: number, month: number | null, dayOfMonth: number | null, extra: Partial<{ dateAsWritten: string | null; dateCertainty: string }> = {}) => ({
   dateYear: year,
@@ -23,12 +23,12 @@ describe("the person page's words (HSA-388)", () => {
     expect(instrumentsText([])).toBe("");
     expect(instrumentsText(["guitar"])).toBe("guitar");
     expect(instrumentsText(["guitar", "bass", "flute"])).toBe("guitar, bass and flute");
-    expect(bandsText(1)).toBe("1 band");
-    expect(bandsText(3)).toBe("3 bands");
+    expect(countLabel("Bands", 1)).toBe("Band");
+    expect(countLabel("Bands", 3)).toBe("Bands");
     expect(personRolesText(0, 0)).toBe("");
     expect(personRolesText(2, 1)).toBe("2 as a member, 1 as a guest");
-    expect(personRolesText(0, 1)).toBe("1 as a guest");
-    expect(personRolesText(3, 0)).toBe("3 as a member");
+    expect(personRolesText(0, 1)).toBe("as a guest");
+    expect(personRolesText(3, 0)).toBe("as a member");
   });
 
   it("leaves a zero part out of the summary and uses one instrument list", () => {

@@ -16,7 +16,7 @@ import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/r
 // (`src/app/(public)/bands/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
 // Each server reads the band; everything after that is here.
 
-/** The page's summary: under the header, and the description of its metadata. */
+/** The page's summary: the description of its metadata, never shown on the page (HSA-663). */
 function summaryOf(band: PublicBandPage): string {
   return bandSummary({
     name: band.name,
@@ -49,8 +49,8 @@ function HunterLink({ band }: { band: PublicBandPage }) {
 
 /**
  * The page of one band (A5.2, HSA-254). The page sits on the band's theme. The page text (item
- * 144) shows at the top. Round 3: the band's colour as the header rule, the stat tiles, and the
- * shows by year as cards. It has no island of its own: the shows are cards, with no sort.
+ * 144) shows at the top. The band's colour is the header's rule (HSA-663), the key facts sit in
+ * the header, and the shows go by year as cards. It has no island of its own: the shows are cards, with no sort.
  */
 export function BandArticle({ band }: { band: PublicBandPage }) {
   return (
@@ -60,12 +60,10 @@ export function BandArticle({ band }: { band: PublicBandPage }) {
       name={bandTitle(band)}
       label={bandLabel(band)}
       header={<HunterLink band={band} />}
-      summary={summaryOf(band)}
       jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
       theme={bandThemeClass(band)}
       about={isHunterSolo(band) ? "his solo shows" : "the band"}
       facts={<BandTiles band={band} />}
-      bandRule
     >
       <SideBySide>
         <BandMembers members={band.members} />

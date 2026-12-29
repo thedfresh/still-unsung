@@ -1,4 +1,5 @@
-import { HEADING, LINK } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { LINK } from "@/components/ui/styles";
 import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 /** A verified page about the record on another site. */
@@ -12,9 +13,9 @@ export function OutsideLinks({ links, about }: { links: OutsideLink[]; about: st
   if (links.length === 0) return null;
   return (
     <section aria-labelledby="outside-links">
-      <h2 id="outside-links" className={HEADING}>
+      <SectionHeading id="outside-links" look="band">
         Elsewhere
-      </h2>
+      </SectionHeading>
       <ul role="list" className="flex flex-col gap-1">
         {links.map((link) => (
           <li key={link.url}>

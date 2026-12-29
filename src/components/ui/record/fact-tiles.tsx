@@ -1,6 +1,4 @@
 import type { ReactNode } from "react";
-import { Card } from "@/components/ui/card";
-import { SMALL_HEADING } from "@/components/ui/styles";
 
 /** One key fact of a record: a short label, the value, and an optional small note after it. */
 export interface FactTile {
@@ -10,22 +8,24 @@ export interface FactTile {
 }
 
 /**
- * The facts row of a record page (round 3): a row of stat tiles under the header, four across on a
- * wide screen, two on a phone. The value is a heading-like figure in the serif; the label and the
- * note stay in the sans. The values come from the counting module; the tiles only show them.
+ * The key facts of a record page (HSA-663): one row of figures in the tinted header, each with a
+ * small label under it, and no boxes. The row wraps on a phone. It stays a `<dl>`: the label is
+ * the `<dt>` and comes first for a screen reader; `flex-col-reverse` draws it under the figure.
+ * The text is the ink and the body grey, which reach 4.5:1 on every band tint. The values come from
+ * the counting module; the row only shows them.
  */
 export function FactTiles({ tiles }: { tiles: readonly FactTile[] }) {
   if (tiles.length === 0) return null;
   return (
-    <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <dl className="flex flex-wrap gap-x-10 gap-y-3 sm:gap-x-14" data-key-facts>
       {tiles.map((tile) => (
-        <Card key={tile.label} className="flex min-w-0 flex-col gap-1">
-          <dt className={SMALL_HEADING}>{tile.label}</dt>
-          <dd className="break-words">
-            <span className="font-display text-lead font-semibold text-ink sm:text-2xl">{tile.value}</span>
-            {tile.note && <span className="text-small text-muted"> {tile.note}</span>}
-          </dd>
-        </Card>
+        <div key={tile.label} className="flex min-w-0 flex-col-reverse justify-end gap-0.5">
+          <dt className="text-small text-body">
+            {tile.label}
+            {tile.note && <span>, {tile.note}</span>}
+          </dt>
+          <dd className="break-words font-display text-lead font-semibold text-ink sm:text-2xl [&_a]:font-semibold">{tile.value}</dd>
+        </div>
       ))}
     </dl>
   );

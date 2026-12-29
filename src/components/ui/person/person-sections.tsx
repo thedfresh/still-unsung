@@ -2,7 +2,6 @@ import { island } from "@/components/ui/island";
 import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
 import { NamedLines } from "@/components/ui/record/named-lines";
 import { ListSection } from "@/components/ui/list/list-section";
-import { UNCOUNTED_SHOWS } from "@/components/ui/list/list-view";
 import { RecordName } from "@/components/ui/list/record-name";
 import { ShowDateLink } from "@/components/ui/list/show-date";
 import type { PublicPersonPage } from "@/lib/data/public/band-types";
@@ -11,14 +10,12 @@ import {
   PERSON_SHOW_COLUMNS,
   PERSON_SHOWS_TITLE,
   SETLIST_COUNT_NOTE,
-  bandsText,
+  countLabel,
   publicCertaintyWords,
   instrumentsText,
   membershipText,
   personRolesText,
-  personShowsIntro,
   setlistsText,
-  showsText,
 } from "@/lib/data/wording";
 import { PersonShowTable } from "./person-show-table";
 
@@ -33,11 +30,11 @@ const ShowTable = island("person-show-table", PersonShowTable);
 export function PersonTiles({ person }: { person: PublicPersonPage }) {
   const tiles: FactTile[] = [];
   if (person.totalShows > 0 && person.first && person.last) {
-    tiles.push({ label: PERSON_FACT_LABELS.shows, value: showsText(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
+    tiles.push({ label: countLabel(PERSON_FACT_LABELS.shows, person.totalShows), value: String(person.totalShows), note: personRolesText(person.asMember, person.asGuest) });
     if (person.totalShows === 1) tiles.push({ label: PERSON_FACT_LABELS.only, value: <ShowDateLink show={person.first} /> });
     else tiles.push({ label: PERSON_FACT_LABELS.first, value: <ShowDateLink show={person.first} /> }, { label: PERSON_FACT_LABELS.last, value: <ShowDateLink show={person.last} /> });
   }
-  if (person.bandCount > 0) tiles.push({ label: PERSON_FACT_LABELS.bands, value: bandsText(person.bandCount) });
+  if (person.bandCount > 0) tiles.push({ label: countLabel(PERSON_FACT_LABELS.bands, person.bandCount), value: String(person.bandCount) });
   return <FactTiles tiles={tiles} />;
 }
 
@@ -79,8 +76,7 @@ export function PersonShows({ person }: { person: PublicPersonPage }) {
       id="shows-section"
       title={PERSON_SHOWS_TITLE}
       total={person.totalShows}
-      empty="The archive records no show with this person yet."
-      intro={personShowsIntro(UNCOUNTED_SHOWS)}
+      empty="No show with this person is listed yet."
       table={<ShowTable rows={person.shows.rows} caption={PERSON_SHOWS_TITLE} anchor="shows-section" />}
     />
   );

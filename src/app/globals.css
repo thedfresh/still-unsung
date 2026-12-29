@@ -119,6 +119,11 @@
   --text-hero--line-height: 1.15;
   --text-hero-phone: 1.75rem;
   --text-hero-phone--line-height: 1.15;
+  /* The name on a record page (HSA-663: 64 px; 44 px on a phone). */
+  --text-record: 4rem;
+  --text-record--line-height: 1.05;
+  --text-record-phone: 2.75rem;
+  --text-record-phone--line-height: 1.05;
   /* The show page's section headings, in the serif (direction C: 19 px). */
   --text-show-heading: 1.1875rem;
   --text-show-heading--line-height: 1.25;

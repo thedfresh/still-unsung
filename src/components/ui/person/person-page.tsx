@@ -16,7 +16,7 @@ import { personJsonLd } from "@/lib/json-ld";
 // (`src/app/(public)/people/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
 // Each server reads the person; everything after that is here.
 
-/** The description of the page's metadata. The page itself does not repeat it: the tiles and the header say the same. */
+/** The description of the page's metadata. The page itself does not show it (HSA-663). */
 function summaryOf(person: PublicPersonPage): string {
   return personSummary({
     name: person.name,

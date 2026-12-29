@@ -5,7 +5,8 @@ import { isAlbumKind } from "@/lib/data/sources/album";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
-import { HEADING, LINK } from "@/components/ui/styles";
+import { SectionHeading } from "@/components/ui/section-heading";
+import { LINK } from "@/components/ui/styles";
 import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 /**
@@ -119,9 +120,9 @@ export function Versions({ versions }: { versions: PublicVersion[] }) {
   if (versions.length === 0) return null;
   return (
     <section aria-labelledby="versions">
-      <h2 id="versions" className={HEADING}>
+      <SectionHeading id="versions" look="band">
         Versions and variants
-      </h2>
+      </SectionHeading>
       <ul role="list" className="flex flex-col gap-2">
         {versions.map((version) => (
           <li key={version.id}>
@@ -180,9 +181,9 @@ export function Releases({ sources }: { sources: PublicSourceContent[] }) {
   const other = sources.filter((source) => !isAlbumKind(source.kind));
   return (
     <section aria-labelledby="releases">
-      <h2 id="releases" className={HEADING}>
+      <SectionHeading id="releases" look="band">
         Albums and other sources
-      </h2>
+      </SectionHeading>
       <SourceGroup title="On albums" sources={albums} className="mb-2" />
       <SourceGroup title="Also in" sources={other} />
     </section>
@@ -194,9 +195,9 @@ export function SuiteParts({ suite, partOf }: { suite: PublicSuite | null; partO
   if (!suite && partOf.length === 0) return null;
   return (
     <section aria-labelledby="suite">
-      <h2 id="suite" className={HEADING}>
+      <SectionHeading id="suite" look="band">
         {suite ? "Parts of the suite" : "Part of a suite"}
-      </h2>
+      </SectionHeading>
       {suite && suite.parts.length > 0 && (
         <ol className="list-decimal pl-6">
           {suite.parts.map((part) => (

@@ -1,5 +1,6 @@
+import { query } from "../support/auth-fixtures";
 import { expect, test } from "../support/e2e";
-import { checkPage } from "../support/public-page";
+import { checkPage, expectCleanHere, recordColumnWidth } from "../support/public-page";
 import { seedPublicSongs } from "../support/public-song-seed";
 import { columnText, sortTableBy } from "../support/sort-table";
 
@@ -15,6 +16,24 @@ test.describe("public song pages", () => {
     await expect(page.locator("[data-row-label]", { hasText: /^fragment$/ })).toBeVisible();
     await expect(page.locator("[data-row-label]", { hasText: /^soundcheck$/ })).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
+  });
+
+  test("a 41-character title wraps in the tinted header with no sideways scroll at 390, 768 and 1280 px, and axe passes (HSA-663)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths.");
+    const fixture = await seedPublicSongs();
+    const title = "An Invented Song Title That Wraps Its Way";
+    expect(title).toHaveLength(41);
+    await query(`UPDATE works SET title = $1 WHERE slug = $2`, [title, fixture.slugs.never]);
+    const path = `/songs/${fixture.slugs.never}`;
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const heading = page.locator("article > header").getByRole("heading", { level: 1, name: title });
+      await expect(heading).toBeVisible();
+      // The smaller size of a long title: it is never wider than the window.
+      expect((await heading.boundingBox())!.width, `${width} px`).toBeLessThanOrEqual(width);
+      await expectCleanHere(page, `${path} at ${width} px`);
+    }
   });
 
   test("the headings sort in the page; a second click reverses; a row that does not count has no gap and stays muted", async ({ page }, testInfo) => {
@@ -101,7 +120,9 @@ test.describe("public song pages", () => {
     await expect(lyrics).toHaveAttribute("href", `https://lyrics.example.test/main-${fixture.tag}`);
     for (const label of ["Documented performances", "First documented performance", "Last documented performance", "Longest gap"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
     // Shows of tests running in parallel can widen the gap, so check only the play that ends it.
-    await expect(page.getByRole("definition").filter({ hasText: /\d+ shows? between \S+ and 1978-04-01/ })).toBeVisible();
+    // The note says where the gap ends, in the small label under the figure (HSA-663).
+    await expect(page.getByRole("term").filter({ hasText: /^Longest gap, between \S+ and 1978-04-01$/ })).toBeVisible();
+    await expect(page.getByRole("definition").filter({ hasText: /^\d+ shows?$/ }).first()).toBeVisible();
   });
 
   test("the performance table is full width at 1440 px, and its rows are blocks at 390 px with no sideways scroll", async ({ page }, testInfo) => {
@@ -114,9 +135,8 @@ test.describe("public song pages", () => {
     const table = page.getByRole("table", { name: "Every documented performance" });
     await expect(table.getByRole("row")).toHaveCount(5);
     const tableBox = (await table.boundingBox())!;
-    const headerBox = (await page.locator("article > header").boundingBox())!;
-    // The table spans the whole column of the page, with no side column beside it.
-    expect(Math.abs(tableBox.width - headerBox.width)).toBeLessThanOrEqual(2);
+    // The table spans the whole column of the page, with no side column beside it. The tinted header spans the window (HSA-663).
+    expect(Math.abs(tableBox.width - (await recordColumnWidth(page)))).toBeLessThanOrEqual(2);
     expect(await table.locator("tbody tr").first().evaluate((row) => getComputedStyle(row).display)).toBe("table-row");
     await expect(table.getByRole("cell", { name: "Only documented performance" })).toHaveCount(0);
     // The table has no Notes column (HSA-658): the last play is named by its tile.

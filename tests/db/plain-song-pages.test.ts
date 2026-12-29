@@ -3,7 +3,7 @@ import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
 import { headFacts, pageDocument } from "../support/page-html";
-import { addOldAndGoneAddresses, expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
+import { addOldAndGoneAddresses, expectNextAnswers, expectNoStandingText, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
 import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
 import { resetDatabase } from "../support/reset-database";
 
@@ -89,6 +89,14 @@ describe("the plain song pages need no JavaScript", () => {
     // A sort in the address is drawn by the server: newest first.
     const rows = (path: string) => plainPage(path).then((one) => [...one.querySelectorAll("#performances-section tbody tr")].map((row) => row.querySelector("a")?.getAttribute("href")));
     expect(await rows(`${songPath()}?sort=date&dir=desc`)).toEqual((await rows(songPath())).reverse());
+  }, 60_000);
+});
+
+describe("the song pages carry no standing text (HSA-663)", () => {
+  it("no summary sentence and no provisional note; the summary is in the metadata and the Markdown copy", async () => {
+    for (const path of [songPath(), `/songs/${fixture.slugs.never}`]) expectNoStandingText(await plainPage(path));
+    const copy = await servers.html(servers.plainOrigin, `${songPath()}.md`);
+    expect(copy).toContain(`The archive documents “${fixture.titles.main}” in `);
   }, 60_000);
 });
 
