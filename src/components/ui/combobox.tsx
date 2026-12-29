@@ -216,7 +216,7 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
                 role="option"
                 aria-selected={index === current}
                 onClick={() => choose(option)}
-                className={`flex min-h-11 cursor-pointer hover:bg-band-bg flex-col justify-center gap-0.5 rounded-control px-2 py-1 text-small text-ink sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${index === current ? "bg-band-bg" : ""}`}
+                className={`flex min-h-11 cursor-pointer hover:bg-band-bg flex-col justify-center gap-0.5 rounded-control px-2 py-1 text-small text-ink sm:flex-row sm:flex-wrap sm:content-center sm:items-baseline sm:justify-between sm:gap-3 ${index === current ? "bg-band-bg" : ""}`}
               >
                 <span className="min-w-0 break-words">{option.label}</span>
                 {option.detail ? <span className="text-body">{option.detail}</span> : null}

@@ -126,8 +126,10 @@ describe("llms.txt", () => {
     expect(text).toContain("The site shows no full lyrics");
   });
 
-  it("always lists the tapes-wanted page, which the list of pages with content never holds", () => {
-    expect(llmsText(ORIGIN, new Set(["/shows"]))).toContain("(https://example.test/tapes-wanted)");
+  it("always lists the tapes page at its new address and name, which the list of pages with content never holds", () => {
+    const text = llmsText(ORIGIN, new Set(["/shows"]));
+    expect(text).toContain("- [Hunter on tape](https://example.test/tapes): ");
+    expect(text).not.toContain("tapes-wanted");
   });
 
   it("gives every page one line", () => {

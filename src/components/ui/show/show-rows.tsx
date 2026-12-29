@@ -22,11 +22,14 @@ function RecordingSymbol() {
   );
 }
 
-/** The date cell of a slim row: the date as the link to the show, a second show's time, the date's doubt, then the recording mark. */
+/**
+ * The date cell of a slim row: the date as the link to the show, a second show's time in the
+ * date's own type (plan log, 2026-12-29), the date's doubt, then the recording mark. It never wraps.
+ */
 function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">, rec: boolean): ReactNode {
   const date = dateWithTime(row.date ?? "Date not known", null);
   return (
-    <span className="font-semibold tabular-nums">
+    <span className="row-date">
       {row.href ? (
         <Link href={row.href} prefetch={false} className="card-link">
           {date}
@@ -34,7 +37,7 @@ function showRowDate(row: Pick<ShowRow, "href" | "date" | "time" | "dateDoubt">,
       ) : (
         date
       )}
-      {row.time && <span className="font-normal text-small text-body">{` (${row.time})`}</span>}
+      {row.time && ` (${row.time})`}
       <UncertainMark doubt={row.dateDoubt} />
       {/* The "?" is about the date: it comes before the headphones, as on a show card. */}
       {rec && (
@@ -127,7 +130,7 @@ export function ShowRows({ rows, flags, shown }: { rows: readonly ShowRow[]; fla
               </Link>
             )}
           </div>
-          <ol className="flex flex-col rounded-card border border-line bg-paper">
+          <ol className="show-rows rounded-card border border-line bg-paper">
             {(groups.get(year) ?? []).map((row) => (
               <Row key={row.id} row={row} flags={flagsOf.get(row.id)} />
             ))}

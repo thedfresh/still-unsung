@@ -44,6 +44,14 @@ export function titleLinkIn(colour: "text-band-sing" | "text-body" | "text-muted
   return TITLE_LINK.replace("text-ink", colour);
 }
 
+/**
+ * One tab of a page's views (the show page, the tapes page): plain words with no box; the current
+ * tab has a band-coloured rule under it.
+ */
+export function viewTabClass(current: boolean): string {
+  return `border-b-3 pb-2.5 pt-3 font-semibold ${current ? "border-band-bar text-ink" : "border-transparent text-body hover:border-band-bar/40 hover:text-ink"}`;
+}
+
 /** A box: a card with a border and a soft shadow (HSA-455: shared, so the public pages never import the admin's styles). */
 export const CARD_CLASS = "min-w-0 break-words rounded-card border border-line bg-paper p-4 shadow-card";
 /** A table in Markdown text: a wrapper that scrolls on a narrow screen, the table and its cells. */

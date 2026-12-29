@@ -1,17 +1,15 @@
 import { LICENSE_TEXT, LICENSE_URL, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site-config";
-import { TAPES_WANTED_DESCRIPTION, TAPES_WANTED_TITLE } from "@/lib/data/wording/tapes-wanted";
+import { TAPES_DESCRIPTION, TAPES_TITLE } from "@/lib/data/wording/tapes-wanted";
 import { canonicalUrl } from "@/lib/markdown/copy-ends";
+import { TAPES_PATH } from "@/lib/shows/tapes-wanted";
 
-/** The address of the tapes-wanted page: `pagesWithContent` never lists it, so it is never filtered. */
-const TAPES_WANTED_PATH = "/tapes-wanted";
-
-/** The key pages of `/llms.txt`, in order, each with its one line. A page with no content is left out (but `TAPES_WANTED_PATH`). */
+/** The key pages of `/llms.txt`, in order, each with its one line. A page with no content is left out (but the tapes page, `TAPES_PATH`: `pagesWithContent` never lists it). */
 export const LLMS_PAGES: readonly { path: string; label: string; line: string }[] = [
   { path: "/shows", label: "Shows", line: "Every known show, with its date, place and band. Each show page holds the setlist, who played, the recordings and the sources." },
   { path: "/songs", label: "Songs", line: "Every song, with its credits and the list of the shows where it was played." },
   { path: "/places", label: "Places", line: "The places where shows took place, with the shows at each." },
   { path: "/bands", label: "Bands", line: "The bands that played with Robert Hunter, with their shows." },
-  { path: "/tapes-wanted", label: TAPES_WANTED_TITLE, line: TAPES_WANTED_DESCRIPTION },
+  { path: TAPES_PATH, label: TAPES_TITLE, line: TAPES_DESCRIPTION },
   { path: "/about", label: "About", line: "What the archive is and how it is made." },
   { path: "/credits", label: "Credits and rights", line: "The license, the credits and how to cite the archive." },
 ];
@@ -22,7 +20,7 @@ export const LLMS_PAGES: readonly { path: string; label: string; line: string }[
  * the pages that have real content (`pagesWithContent`).
  */
 export function llmsText(origin: string, paths: ReadonlySet<string>): string {
-  const pages = LLMS_PAGES.filter((page) => page.path === TAPES_WANTED_PATH || paths.has(page.path)).map((page) => `- [${page.label}](${canonicalUrl(origin, page.path)}): ${page.line}`);
+  const pages = LLMS_PAGES.filter((page) => page.path === TAPES_PATH || paths.has(page.path)).map((page) => `- [${page.label}](${canonicalUrl(origin, page.path)}): ${page.line}`);
   return [
     `# ${SITE_NAME}`,
     "",

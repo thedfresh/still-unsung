@@ -1,7 +1,6 @@
 import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { externalAddress } from "@/lib/external-address";
 import { publicDateMark, showStatusWords, statusDoubtWords, timeParts, tookPlace } from "@/lib/data/wording";
 import { neighbourName, placeLine, placeNameUsed, showLabelOf } from "@/lib/data/labels";
 import { loadShowLines } from "./selects";
@@ -22,7 +21,7 @@ import {
   type PublicShowRow,
   type RecordingLinkRow,
 } from "./show-queries";
-import { FLAC_24_LABEL, recordingLinkLabels } from "@/lib/recordings/archive-links";
+import { publicRecordingLinks } from "./recording-links";
 import { groupNotes } from "@/lib/data/setlist";
 import type { MorePublicShows, PublicDateParts, PublicRecording, PublicShow, PublicShowEvidence, PublicShowLink } from "./show-types";
 import { bandListedShows, countedIn, hunterSatOutIds, listedShowsAtPlaces, uncountedShowFacts } from "@/lib/data/counting";
@@ -37,19 +36,8 @@ function buildRecordings(show: PublicShowRow, links: RecordingLinkRow[]): Public
     taper: publicName(rec.taper),
     lengthMinutes: rec.lengthMinutes,
     inCirculation: rec.inCirculation,
-    links: recordingLinks(links.filter((link) => link.entityId === rec.id && link.linkSystem.purpose !== "IDENTIFY" && link.linkSystem.purpose !== "READ")),
+    links: publicRecordingLinks(links.filter((link) => link.entityId === rec.id)),
   }));
-}
-
-/** The links of one recording, labelled by `recordingLinkLabels`. Only a secure web address becomes a link. */
-function recordingLinks(rows: RecordingLinkRow[]): PublicRecording["links"] {
-  const secure = rows.flatMap((link) => {
-    const url = externalAddress(link.linkSystem.urlTemplate, link.value);
-    return url.startsWith("https://") ? [{ system: link.linkSystem.name, value: link.value, url }] : [];
-  });
-  const labels = recordingLinkLabels(secure);
-  // The 24-bit copy's link is held back for now (user, 2026-12-09); it is stored and can come back.
-  return secure.map((link, i) => ({ label: labels[i], url: link.url })).filter((link) => link.label !== FLAC_24_LABEL);
 }
 
 function buildBill(show: PublicShowRow): PublicShow["bill"] {
