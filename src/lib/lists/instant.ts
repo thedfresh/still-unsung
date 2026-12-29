@@ -101,7 +101,7 @@ export interface InstantColumn {
   className?: string;
   firstDir?: SortDir;
   /** Under 640 px (a list with a phone layout): "name" is the first line's left, "count" its right, "hidden" is drawn in the second line instead. */
-  phone?: "name" | "count" | "hidden";
+  phone?: "name" | "count" | "line" | "hidden";
 }
 
 /** A tab above the table: its value in the address ("" for All) and its label. */

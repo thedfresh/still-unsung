@@ -181,12 +181,14 @@ describe("the performances table island (the song page)", () => {
   });
 
   it("starts with no hydration error and sorts in place by a heading, writing the address", async () => {
-    await serverPage("performance-table", PerformanceTable, TABLE, "/songs/invented");
+    // Six rows: a song with fewer has no Gap column (HSA-664).
+    const six = { ...TABLE, rows: [...PLAYS, play(4, "Hall D", "Zed Band", 1), play(5, "Hall E", "Zed Band", 0), play(6, "Hall F", "Zed Band", 2)] };
+    await serverPage("performance-table", PerformanceTable, six, "/songs/invented");
     await start("performance-table", PerformanceTable);
-    const venues = () => [...document.querySelectorAll("tbody tr")].map((row) => /Hall [ABC]/.exec(row.textContent ?? "")?.[0]);
-    expect(venues()).toEqual(["Hall C", "Hall A", "Hall B"]);
+    const venues = () => [...document.querySelectorAll("tbody tr")].map((row) => /Hall [A-F]/.exec(row.textContent ?? "")?.[0]);
+    expect(venues()).toEqual(["Hall C", "Hall A", "Hall B", "Hall D", "Hall E", "Hall F"]);
     fireEvent.click(within(screen.getByRole("columnheader", { name: /Venue/ })).getByRole("button"));
-    expect(venues()).toEqual(["Hall A", "Hall B", "Hall C"]);
+    expect(venues()).toEqual(["Hall A", "Hall B", "Hall C", "Hall D", "Hall E", "Hall F"]);
     expect(window.location.search).toBe("?sort=venue&dir=asc");
     fireEvent.click(within(screen.getByRole("columnheader", { name: /Gap/ })).getByRole("button"));
     expect(venues()[0]).toBe("Hall B");

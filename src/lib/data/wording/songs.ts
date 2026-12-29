@@ -136,14 +136,63 @@ export const PERFORMANCE_COLUMNS = {
 } as const;
 
 /** The heading of the song page's list of every instance, and the table's caption. */
-export const PERFORMANCES_TITLE = "Every documented performance";
+export const PERFORMANCES_TITLE = "Performances";
 
-/** The line under that heading: what a row that does not count is, and what the gap counts. */
-export const PERFORMANCES_INTRO =
-  "Every instance of the song, one line each. A muted line is not a documented performance: a small label by its date or band says what it was, and it has no gap. Gap: the number of shows with a documented setlist since the last documented performance.";
+/** The short line beside that heading, only when the table has its Gap column: what the gap counts. */
+export const GAP_NOTE = "Gap: shows with a documented setlist since the last time";
 
-/** The empty line of the song page's table of performances. */
-export const NO_PERFORMANCE_LINE = "The archive documents no performance of this song yet.";
+/** The empty line of the song page's performances, in the plain form of the other record pages. */
+export const NO_PERFORMANCE_LINE = "No performance is listed yet.";
+
+/**
+ * The key facts of a song page with six or more rows (HSA-664): bare figures with short labels,
+ * as in the drawings. The longest gap keeps its unit ("14 shows") and names its years.
+ */
+export const SONG_KEY_FACTS = {
+  played: "Documented performances",
+  first: "First",
+  last: "Last",
+  only: "Only",
+  gap: "Longest gap",
+} as const;
+
+/** The label of the longest gap: "Longest gap, 1976 to 1978"; one year when both shows are in it; the label alone with no year. */
+export function longestGapLabel(fromYear: number | null, toYear: number | null): string {
+  if (fromYear === null || toYear === null) return SONG_KEY_FACTS.gap;
+  return fromYear === toYear ? `${SONG_KEY_FACTS.gap}, ${fromYear}` : `${SONG_KEY_FACTS.gap}, ${fromYear} to ${toYear}`;
+}
+
+/**
+ * The heading of a song page's one row (the size rule `one`): "Performed once" for a counted
+ * performance; else the row's kind and "only", "Studio session only", "Fragment only".
+ */
+export function onePerformanceHeading(row: { kind: string }): string {
+  const kind = performanceKindText(row);
+  if (kind === null) return "Performed once";
+  return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} only`;
+}
+
+/** The words of the one row's line about the songs on each side: "between A and B", "after A", "before B". */
+export const SIDE_WORDS = { between: "between", and: "and", after: "after", before: "before" } as const;
+
+/** The labels of the song page's header lines (HSA-664), in the style of the credits: a label, then the value. */
+export const SONG_HEADER_LABELS = {
+  alsoCalled: "Also called",
+  written: "Written",
+  writtenFor: "Written for",
+  usually: "Usually",
+  creditedAs: "Credited as",
+  traditional: "Traditional",
+} as const;
+
+/** The line under the credits when the only credit is the printed one (item 67). */
+export const PRINTED_CREDIT_NOTE = "As printed on a release or in a book.";
+
+/** The year chart's words (HSA-664): its name for a screen reader, and one bar's count. */
+export const YEAR_CHART_WORDS = {
+  name: (first: number, last: number) => `Performances by year, ${first} to ${last}`,
+  bar: (year: number, count: number) => `${year}: ${count} ${count === 1 ? "performance" : "performances"}`,
+} as const;
 
 /** The song list's description and the headings of its counts: all say "documented" (HSA-442). */
 export const SONG_LIST_WORDS = {
@@ -225,46 +274,6 @@ export function setlistsText(count: number): string {
 /** "Documented in 42 setlists" for a row of the song list. */
 export function playsText(plays: number): string {
   return `Documented in ${plays} ${plays === 1 ? "setlist" : "setlists"}`;
-}
-
-/** The facts of the play summary of a song page, as the counting module gives them. */
-export interface PlaySummaryFacts {
-  timesPlayed: number;
-  segmentCount: number;
-  heardCount: number;
-  /** The debut and the last play, as dates in words. */
-  debut: string | null;
-  last: string | null;
-  /** The first time it was heard or played: its date in words, and how (a heard word, or "played"). */
-  firstHeard: { date: string; how: string } | null;
-}
-
-const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/**
- * The lines under the song page's summary: the layers in one line ("at 84 shows, in 102
- * segments, and once more as a fragment"), the debut and last play, and "first heard as a
- * fragment, 1978-09-22" when the song was heard before it was played. With `dates: false` the
- * debut and last play line is left out: the song page's fact tiles show them. Pure.
- */
-export function playSummaryLines(facts: PlaySummaryFacts, { dates: withDates = true }: { dates?: boolean } = {}): string[] {
-  if (facts.timesPlayed === 0 || facts.debut === null) {
-    return facts.firstHeard ? [`No documented whole performance. First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`] : [];
-  }
-  const layers = [`in ${times(facts.timesPlayed, "setlist", "setlists")}`];
-  if (facts.segmentCount > facts.timesPlayed) layers.push(`in ${times(facts.segmentCount, "segment", "segments")}`);
-  const heard = facts.heardCount > 0 ? `, and ${facts.heardCount === 1 ? "once" : `${facts.heardCount} times`} more not counted (a fragment, quote, tease, soundcheck, studio session or interview)` : "";
-  const dates = facts.timesPlayed === 1 ? `${ONLY_LABEL}: ${facts.debut}.` : `${FIRST_LABEL}: ${facts.debut}. ${FINAL_LABEL}: ${facts.last}.`;
-  // Without the dates the tiles give the count, so the layers line shows only when it adds a layer.
-  const addsLayer = layers.length > 1 || heard !== "";
-  const lines = withDates ? [`Documented ${layers.join(", ")}${heard}.`, dates] : addsLayer ? [`Documented ${layers.join(", ")}${heard}.`] : [];
-  if (facts.firstHeard && facts.firstHeard.how !== "played") lines.push(`First heard as ${aHeard(facts.firstHeard.how)}, ${facts.firstHeard.date}.`);
-  return lines;
-}
-
-/** "a fragment", "an aborted start". */
-function aHeard(word: string): string {
-  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }
 
 /** True for the usual work kind, a song, compared without regard to case. */

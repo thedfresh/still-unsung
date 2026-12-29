@@ -2,6 +2,9 @@
 import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPrisma } from "@/lib/db";
+import { getPublicWorkPage } from "@/lib/data/public/work";
+import { query } from "../support/auth-fixtures";
+import { entity, row } from "../support/show-builder";
 import { headFacts, pageDocument } from "../support/page-html";
 import { addOldAndGoneAddresses, expectNextAnswers, expectNoStandingText, expectRouterRequestsForwarded, expectSameHead, expectSameMain, islandScripts } from "../support/plain-record-pages";
 import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
@@ -24,6 +27,13 @@ beforeAll(async () => {
   // An old address of the main song, and one of a deleted song.
   const main = await db.work.findFirstOrThrow({ where: { slug: fixture.slugs.main } });
   await addOldAndGoneAddresses(db, { list: "/songs", kind: "WORK", entityId: main.id, old: `old-main-${fixture.tag}`, gone: `gone-${fixture.tag}` });
+  // A doubtful year written and "written for" (HSA-664: the header keeps every uncertain mark), and a book that carries the song ("Also in").
+  const writer = await db.person.findFirstOrThrow({ where: { name: `Writer ${fixture.tag}` } });
+  await query(`UPDATE works SET "dateYear" = 1970, "dateCertainty" = 'POSSIBLE', "writtenForPersonId" = $1, "writtenForCertainty" = 'POSSIBLE' WHERE id = $2`, [writer.id, main.id]);
+  const book = await db.source.findFirstOrThrow({ where: { title: `Test Book ${fixture.tag}` } });
+  await row("source_works", ["id", "sourceId", "workId"], [await entity("SOURCE_WORK"), book.id, main.id]);
+  // A song with one performance has a page: the feature block (the size rule `one`).
+  await query(`UPDATE works SET slug = $1 WHERE title = $2`, [closerSlug(), fixture.titles.closer]);
   servers = await startPlainServers();
 }, 120_000);
 
@@ -32,10 +42,11 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
+const closerSlug = () => `closer-song-${fixture.tag}`;
 const songPath = () => `/songs/${fixture.slugs.main}`;
 
 /** The pages compared: the plain list, a search and a tab, a name box, the song pages and a sort. */
-const PATHS = () => ["/songs", `/songs?q=main&wrote=words&sort=plays&dir=desc`, `/songs?sang=Singer`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`];
+const PATHS = () => ["/songs", `/songs?q=main&wrote=words&sort=plays&dir=desc`, `/songs?sang=Singer`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`];
 
 describe("the plain server draws the song list and the song pages as Next.js does", () => {
   it("the same HTML inside <main>", async () => {
@@ -97,6 +108,62 @@ describe("the song pages carry no standing text (HSA-663)", () => {
     for (const path of [songPath(), `/songs/${fixture.slugs.never}`]) expectNoStandingText(await plainPage(path));
     const copy = await servers.html(servers.plainOrigin, `${songPath()}.md`);
     expect(copy).toContain(`The archive documents “${fixture.titles.main}” in `);
+  }, 60_000);
+});
+
+describe("the song page's order and sections (HSA-664)", () => {
+  it("nothing but the cite line comes after the performances", async () => {
+    expect((await plainPage(`/songs/${closerSlug()}`)).querySelector("#performances-section [data-feature-block]")).not.toBeNull();
+    for (const path of [songPath(), `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`]) {
+      const main = (await plainPage(path)).querySelector("main")!;
+      const article = main.querySelector("article")!;
+      const body = article.querySelector("[data-record-body]")!;
+      // The body is one column of sections, and the performances are its last.
+      expect(body.children, path).toHaveLength(1);
+      expect(body.firstElementChild?.lastElementChild?.id, path).toBe("performances-section");
+      expect(article.lastElementChild, path).toBe(body);
+      const after: Element[] = [];
+      for (let next = article.nextElementSibling; next; next = next.nextElementSibling) if (next.tagName !== "SCRIPT") after.push(next);
+      expect(after.map((one) => one.hasAttribute("data-cite-band")), path).toEqual([true]);
+    }
+  }, 60_000);
+
+  it("has no versions section on any song page; the read keeps the versions for the lyrics work", async () => {
+    for (const path of [songPath(), `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`]) {
+      const main = (await plainPage(path)).querySelector("main")!;
+      expect(main.querySelector("#versions"), path).toBeNull();
+      expect(main.textContent, path).not.toContain("Versions and variants");
+      expect(main.textContent, path).not.toContain(`Studio Version ${fixture.tag}`);
+    }
+    const read = await getPublicWorkPage(fixture.slugs.main);
+    expect(read?.versions.map((version) => version.name)).toEqual([`Studio Version ${fixture.tag}`]);
+    expect(read?.versions[0].variants.map((variant) => variant.name)).toEqual([`Late Variant ${fixture.tag}`]);
+  }, 60_000);
+
+  it("still shows the suite parts, written about, outside links, other sources, 'credited as' and the uncertain marks", async () => {
+    const main = (await plainPage(songPath())).querySelector("main")!;
+    const headings = [...main.querySelectorAll("h2, h3")].map((one) => one.textContent);
+    for (const words of ["Part of a suite", "Albums and other sources", "Also in", "Written about", "Elsewhere"]) expect(headings, words).toContain(words);
+    expect(main.textContent).toContain(`Test Book ${fixture.tag}`);
+    const header = main.querySelector("[data-band-hero]")!;
+    expect(header.textContent).toContain("Credited as");
+    expect(header.textContent).toContain(`Written for Writer ${fixture.tag}`);
+    // The doubtful year written and the doubtful "written for" each keep their mark. A probable credit reads as a firm one (HSA-411).
+    expect(header.querySelectorAll("[data-uncertain]").length).toBeGreaterThanOrEqual(2);
+    expect(header.textContent).toContain(`Player ${fixture.tag}`);
+    // No "About the song" section: those facts are in the header.
+    expect(main.querySelector("#about-song")).toBeNull();
+    const suite = (await plainPage(`/songs/${fixture.slugs.suite}`)).querySelector("main")!;
+    expect([...suite.querySelectorAll("h2")].map((one) => one.textContent)).toContain("Parts of the suite");
+  }, 60_000);
+
+  it("a song with two to five rows has the table and no key facts; one never played has the plain empty line", async () => {
+    const main = (await plainPage(songPath())).querySelector("main")!;
+    expect(main.querySelectorAll("#performances-section tbody tr")).toHaveLength(4);
+    expect(main.querySelector("[data-key-facts]")).toBeNull();
+    expect(main.querySelector("[data-year-chart]")).toBeNull();
+    const never = (await plainPage(`/songs/${fixture.slugs.never}`)).querySelector("main")!;
+    expect(never.querySelector("#performances-section")?.textContent).toContain("No performance is listed yet.");
   }, 60_000);
 });
 

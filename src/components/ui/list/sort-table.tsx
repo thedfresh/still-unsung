@@ -115,6 +115,7 @@ export function SortTable({ caption, rows, ...setup }: SortSetup & { caption: st
     label: column.label,
     align: column.align,
     className: column.className,
+    phone: column.phone,
     sort: { onSort: () => sortBy(column), sorted: state.sort === column.key ? (state.dir === "asc" ? "ascending" : "descending") : null },
   }));
   return (

@@ -381,6 +381,22 @@ body {
 .stack-table > tbody > tr[data-detail] > td {
   @apply pb-3 max-sm:p-0;
 }
+/* A table whose columns have a phone place (`DataColumn.phone`): under 640 px a row has no labels. */
+.stack-table > tbody > tr[data-compact] {
+  @apply max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5;
+}
+.stack-table > tbody > tr[data-compact] > td {
+  @apply max-sm:col-span-2 max-sm:before:content-none;
+}
+.stack-table > tbody > tr[data-compact] > td[data-phone="name"] {
+  @apply max-sm:order-first max-sm:col-span-1;
+}
+.stack-table > tbody > tr[data-compact] > td[data-phone="count"] {
+  @apply max-sm:-order-1 max-sm:col-span-1 max-sm:max-w-40 max-sm:text-right;
+}
+.stack-table > tbody > tr[data-compact] > td[data-phone="hidden"] {
+  @apply max-sm:hidden;
+}
 .stack-table > tbody > tr[data-muted] > td {
   @apply text-muted;
 }

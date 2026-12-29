@@ -3,6 +3,7 @@
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
 import type { PlayMark } from "@/lib/counting";
+import type { YearChart } from "@/lib/data/counting/year-chart";
 import type { WriterKind } from "@/lib/data/labels";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
@@ -142,26 +143,17 @@ export interface PublicPerformance {
   set: string | null;
 }
 
-/** The first time a song was heard or played, and how. */
-export interface PublicFirstHeard {
-  show: PublicShowLabel;
-  how: PublicPerformance["kind"];
-}
-
 export interface PublicPerformances {
   /** Every counted show, so the summary can give the count, the first and the last. */
   total: number;
-  /** The counted segments (a song split in a show has more segments than shows). */
-  segmentCount: number;
-  /** The shows where the song was only heard. */
-  heardCount: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  firstHeard: PublicFirstHeard | null;
   /** The longest gap between two plays (the counting module's `longestGap`), the show it starts after and the show that ends it. */
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** Every instance, counted or not, in the show order. */
   rows: PublicPerformance[];
+  /** The bars of the year chart (`yearChart`), or null when the rows do not meet its rule. */
+  yearChart: YearChart | null;
 }
 
 /** One row of the song list. */
