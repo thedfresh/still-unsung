@@ -89,7 +89,7 @@ function AlbumLine({ album }: { album: AlbumListening }) {
   );
 }
 
-/** From this many albums the list has two columns, where the box is wide enough. */
+/** From this many albums, each one matched, the list has two columns where the box is wide enough. */
 const TWO_COLUMNS_FROM = 4;
 
 /** The groups of a Go deeper box, in order. */
@@ -107,10 +107,11 @@ function DeeperBox({ lines, facts, preview }: { lines: readonly DeeperLine[]; fa
         const mine = lines.filter((line) => group.kinds.includes(line.kind));
         if (mine.length === 0) return null;
         const title = group.title(new Set(mine.map((line) => line.kind)));
+        const twoColumns = group.kinds[0] === "album" && mine.length >= TWO_COLUMNS_FROM && mine.every((line) => facts.albums.has(albumTitleOf(line)?.toLowerCase() ?? ""));
         return (
           <section key={title} data-deeper={group.kinds[0]}>
             <h3>{title}</h3>
-            <ul style={group.kinds[0] === "album" && mine.length >= TWO_COLUMNS_FROM ? ({ "--rows": Math.ceil(mine.length / 2) } as CSSProperties) : undefined} data-two={group.kinds[0] === "album" && mine.length >= TWO_COLUMNS_FROM ? "" : undefined}>
+            <ul data-two={twoColumns ? "" : undefined} style={twoColumns ? ({ "--rows": Math.ceil(mine.length / 2) } as CSSProperties) : undefined}>
               {mine.map((line, i) => {
                 if (line.kind !== "album") return <li key={i}><PublicText source={line.text} /></li>;
                 const named = albumTitleOf(line);

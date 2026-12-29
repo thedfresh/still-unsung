@@ -677,10 +677,10 @@ body {
 [data-deeper="deadcast"] a {
   @apply font-display text-base font-semibold;
 }
-/* Albums: titles, years and links in columns only as wide as they need. */
+/* Albums: titles, years and links in columns only as wide as they need. The last takes the rest, so a line that matches no album wraps in the box. */
 .guide-deeper [data-deeper="album"] ul {
   @apply gap-x-3.5 gap-y-0;
-  grid-template-columns: fit-content(12rem) max-content max-content;
+  grid-template-columns: fit-content(12rem) max-content 1fr;
 }
 [data-deeper="album"] li {
   @apply col-span-3 grid min-h-11 grid-cols-subgrid items-center md:min-h-7;
@@ -709,7 +709,7 @@ body {
 @container (min-width: 33rem) {
   .guide-deeper ul[data-two] {
     grid-auto-flow: column;
-    grid-template-columns: repeat(6, max-content);
+    grid-template-columns: minmax(0, auto) max-content max-content minmax(0, auto) max-content 1fr;
     grid-template-rows: repeat(var(--rows), auto);
   }
   .guide-deeper ul[data-two] li > :last-child {
