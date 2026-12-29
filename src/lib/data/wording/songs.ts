@@ -180,9 +180,6 @@ export function lyricsLinkText(site: string): string {
   return `Lyrics and notes on ${site}`;
 }
 
-/** What a screen reader hears after a link to another site. */
-export const OPENS_ANOTHER_SITE = "(opens another site)";
-
 /** A play's mark (the counting module's `playMark`) in words. */
 export function playMarkText(mark: PlayMark): string | null {
   if (mark === "only") return ONLY_LABEL;

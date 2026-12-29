@@ -1,11 +1,12 @@
 import { Fragment, type ReactNode } from "react";
 import type { PublicOuterLink, PublicSourceContent, PublicSuite, PublicVersion, PublicWorkLink, PublicWorkPage } from "@/lib/data/public/work-types";
-import { OPENS_ANOTHER_SITE, usualLeadsFact, publicCertaintyWords, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
+import { OUTSIDE_LINK_NOTE, usualLeadsFact, publicCertaintyWords, creditView, deliveryWords, lyricsLinkText, publicDate } from "@/lib/data/wording";
 import { isAlbumKind } from "@/lib/data/sources/album";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { RecordName } from "@/components/ui/list/record-name";
 import { Facts } from "@/components/ui/record/facts";
 import { HEADING, LINK } from "@/components/ui/styles";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 /**
  * The sections of the song page (HSA-252), in the style of the show page. Plain server HTML. A
@@ -21,9 +22,9 @@ export function WorkName({ work }: { work: PublicWorkLink }) {
 /** A link to a page with the song's words on another site (Whitegum), with its screen-reader note. */
 function LyricsLink({ link }: { link: PublicOuterLink }) {
   return (
-    <a href={link.url} rel="noopener noreferrer" className={`${LINK} inline-flex min-h-6 items-center font-semibold`}>
+    <a href={link.url} {...OUTSIDE_LINK} className={`${LINK} inline-flex min-h-6 items-center font-semibold`}>
       {lyricsLinkText(link.label)}
-      <span className="sr-only"> {OPENS_ANOTHER_SITE}</span>
+      <span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
       <span aria-hidden="true" data-no-copy="">&nbsp;↗</span>
     </a>
   );

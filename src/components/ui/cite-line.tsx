@@ -2,6 +2,8 @@ import Link from "next/link";
 import { CiteCopyButton } from "@/components/ui/cite-copy-button";
 import { island } from "@/components/ui/island";
 import { dayIso, SERVER_ZONE } from "@/lib/cite";
+import { OUTSIDE_LINK_NOTE } from "@/lib/data/wording";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 
 const CopyButton = island("cite-copy", CiteCopyButton);
@@ -34,8 +36,8 @@ export function CiteLine({ url, title }: { url: string; title: string }) {
             <CopyButton title={title} url={url} siteName={SITE_NAME} serverDay={serverDay} />
             <p className="break-words">
               License:{" "}
-              <a href={LICENSE_URL} className={LINK}>
-                {LICENSE_TEXT}
+              <a href={LICENSE_URL} {...OUTSIDE_LINK} className={LINK}>
+                {LICENSE_TEXT}<span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
               </a>
               . The address keeps working. <Link href="/credits#citing" className={LINK}>Citing the archive</Link>
             </p>

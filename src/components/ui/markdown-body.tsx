@@ -2,6 +2,8 @@ import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { TABLE_CLASS, TABLE_WRAP_CLASS, TD_CLASS, TH_CLASS } from "@/components/ui/styles";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
+import { OUTSIDE_LINK_NOTE } from "@/lib/data/wording";
 
 /** Headings start at level 2, because the page already has its level 1 heading. */
 const components = {
@@ -38,7 +40,7 @@ function PublicLink({ href, children }: ComponentPropsWithoutRef<"a">) {
     return <a href={href} className="underline">{children}</a>;
   }
   if (href && /^https?:\/\//i.test(href)) {
-    return <a href={href} className="underline" rel="noopener noreferrer">{children}</a>;
+    return <a href={href} className="underline" {...OUTSIDE_LINK}>{children}<span className="sr-only"> {OUTSIDE_LINK_NOTE}</span></a>;
   }
   return <span className="underline">{children}</span>;
 }

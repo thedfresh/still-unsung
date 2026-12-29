@@ -156,7 +156,7 @@ test.describe("public show page", () => {
     const card = (id: string) => cards.locator(`section[aria-labelledby="${id}"]`);
     await expect(card("show-stats")).not.toContainText("provisional");
     await expect(card("recordings").getByText(`SBD ${tag} recording`, { exact: true })).toHaveClass(/sr-only/);
-    await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site)` })).toBeVisible();
+    await expect(card("recordings").getByRole("link", { name: `Test Archive ${tag} (opens another site in a new window)` })).toBeVisible();
     // The source text stays in the admin: the page shows the type, the links and the length (user, 2026-12-08).
     await expect(card("recordings").getByText(`Invented source ${tag}`)).toHaveCount(0);
     const who = card("lineup").getByRole("listitem");

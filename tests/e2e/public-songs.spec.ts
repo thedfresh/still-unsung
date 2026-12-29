@@ -97,7 +97,7 @@ test.describe("public song pages", () => {
     await page.goto(`/songs/${fixture.slugs.main}`);
     const header = page.locator("article > header");
     await expect(header.getByText(`Writer ${fixture.tag}`, { exact: true })).toBeVisible();
-    const lyrics = header.getByRole("link", { name: `Lyrics and notes on Lyrics Site ${fixture.tag} (opens another site)` });
+    const lyrics = header.getByRole("link", { name: `Lyrics and notes on Lyrics Site ${fixture.tag} (opens another site in a new window)` });
     await expect(lyrics).toHaveAttribute("href", `https://lyrics.example.test/main-${fixture.tag}`);
     for (const label of ["Documented performances", "First documented performance", "Last documented performance", "Longest gap"]) await expect(page.getByRole("term").filter({ hasText: label })).toBeVisible();
     // Shows of tests running in parallel can widen the gap, so check only the play that ends it.

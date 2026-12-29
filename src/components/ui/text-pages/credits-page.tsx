@@ -9,6 +9,8 @@ import { TrafficNote } from "@/components/ui/traffic-script";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LICENSE_TEXT, LICENSE_URL, SITE_NAME } from "@/lib/site-config";
 import { siteOriginFromHeaders } from "@/lib/site-url";
+import { OUTSIDE_LINK_NOTE } from "@/lib/data/wording";
+import { OUTSIDE_LINK } from "@/lib/outside-link";
 
 // The credits page, as one module that both servers draw (HSA-612): the Next.js route
 // (`src/app/(public)/credits/page.tsx`) and the plain public server (`src/public-server/`).
@@ -60,8 +62,8 @@ function CreditsText() {
       <h2 className={H2}>License</h2>
       <p className="text-body">
         The archive&apos;s own data and text are under{" "}
-        <a href={LICENSE_URL} className={LINK}>
-          CC BY 4.0
+        <a href={LICENSE_URL} {...OUTSIDE_LINK} className={LINK}>
+          CC BY 4.0<span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
         </a>
         . You may reuse them if you credit the archive. The statement is: {LICENSE_TEXT}.
       </p>
@@ -78,12 +80,12 @@ function CreditsText() {
       </h2>
       <p className="text-body">
         The photo of Robert Hunter on the home page is by David Saddler (
-        <a href="https://www.flickr.com/photos/80502454@N00/2118101391/" className={LINK}>
-          Flickr
+        <a href="https://www.flickr.com/photos/80502454@N00/2118101391/" {...OUTSIDE_LINK} className={LINK}>
+          Flickr<span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
         </a>
         ), under{" "}
-        <a href="https://creativecommons.org/licenses/by/2.0/" className={LINK}>
-          CC BY 2.0
+        <a href="https://creativecommons.org/licenses/by/2.0/" {...OUTSIDE_LINK} className={LINK}>
+          CC BY 2.0<span className="sr-only"> {OUTSIDE_LINK_NOTE}</span>
         </a>
         .
       </p>
