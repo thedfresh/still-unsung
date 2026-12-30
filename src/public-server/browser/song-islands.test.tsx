@@ -61,9 +61,8 @@ function firstCells(): string[] {
 const song = (id: number, title: string, plays: number, wrote: string) => ({
   key: String(id),
   names: [title],
-  tab: wrote,
-  cells: { title: [{ text: title, href: `/songs/song-${id}` }], plays },
-  values: { title: id, plays },
+  cells: { title: [{ text: title, href: `/songs/song-${id}` }], wrote: [{ text: wrote }], plays },
+  values: { title: id, wrote: id, plays },
 });
 
 const LIST: InstantTableProps = {
@@ -72,12 +71,15 @@ const LIST: InstantTableProps = {
   searchLabel: "Find a song",
   columns: [
     { key: "title", label: "Song", firstDir: "asc" },
+    { key: "wrote", label: "Written by", firstDir: "asc" },
     { key: "plays", label: "Setlists", firstDir: "desc", align: "end" },
   ],
-  rows: [song(0, "Alpha Song", 3, "words"), song(1, "Beta Song", 9, "music"), song(2, "Gamma Song", 1, "words")],
+  rows: [song(0, "Alpha Song", 3, "Ames"), song(1, "Beta Song", 9, "Bloom"), song(2, "Gamma Song", 1, "Cruz")],
   defaults: { sort: "title", dir: "asc" },
-  tabs: { param: "wrote", label: "Written by", options: [{ value: "", label: "All" }, { value: "words", label: "Words" }, { value: "music", label: "Music" }] },
-  picks: [{ name: "sang", label: "Sung by", find: "Find a singer", options: [{ value: "jane-singer", label: "Jane Singer" }, { value: "sam-other", label: "Sam Other" }] }],
+  picks: [
+    { name: "wrote", label: "Written by", find: "Find a writer", options: [{ value: "ada-ames", label: "Ada Ames" }] },
+    { name: "sang", label: "Sung by", find: "Find a singer", options: [{ value: "jane-singer", label: "Jane Singer" }, { value: "sam-other", label: "Sam Other" }] },
+  ],
   noun: ["song", "songs"],
 };
 
@@ -100,7 +102,7 @@ describe("the instant table island (the song list)", () => {
     expect([...plain.querySelectorAll('select[name="sang"] option')].map((option) => option.getAttribute("value"))).toEqual(["", "jane-singer", "sam-other"]);
   });
 
-  it("starts with no hydration error, then filters as you type, switches tabs and sorts in place, and writes the address", async () => {
+  it("starts with no hydration error, then filters as you type and sorts in place by every column, and writes the address", async () => {
     await serverPage("instant-table", InstantTable, LIST, "/songs");
     await start("instant-table", InstantTable);
     expect(firstCells()).toEqual(["Alpha Song", "Beta Song", "Gamma Song"]);
@@ -110,17 +112,13 @@ describe("the instant table island (the song list)", () => {
     expect(screen.getByRole("status").textContent).toBe("1 of 3 songs");
     expect(window.location.search).toBe("?q=gam");
     fireEvent.change(screen.getByLabelText("Find a song"), { target: { value: "" } });
-    // "Written by" opens a panel of choices: one applies at once, and Done closes the panel.
-    fireEvent.click(screen.getByRole("button", { name: "Written by" }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Written by" })).getByRole("radio", { name: "Words" }));
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await act(async () => void vi.runAllTimers());
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByRole("button", { name: "Written by: Words" }).getAttribute("aria-expanded")).toBe("false");
-    expect(firstCells()).toEqual(["Alpha Song", "Gamma Song"]);
     fireEvent.click(within(screen.getByRole("columnheader", { name: /Setlists/ })).getByRole("button"));
-    expect(firstCells()).toEqual(["Alpha Song", "Gamma Song"]);
-    expect(window.location.search).toBe("?wrote=words&sort=plays&dir=desc");
+    expect(firstCells()).toEqual(["Beta Song", "Alpha Song", "Gamma Song"]);
+    expect(window.location.search).toBe("?sort=plays&dir=desc");
+    fireEvent.click(within(screen.getByRole("columnheader", { name: /Written by/ })).getByRole("button"));
+    expect(firstCells()).toEqual(["Alpha Song", "Beta Song", "Gamma Song"]);
+    expect(window.location.search).toBe("?sort=wrote&dir=asc");
     // No request: the rows only hide and move.
     expect(pageLoads.assign).not.toHaveBeenCalled();
     expect(pageLoads.replace).not.toHaveBeenCalled();

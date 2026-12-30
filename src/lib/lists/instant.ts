@@ -2,7 +2,7 @@
  * The rules of an instant list (HSA-443): a whole list in one table, filtered and sorted in the
  * browser as you type. The server sends every row with its sort values worked out; the browser only
  * hides and reorders rows, so it never counts. The address keeps the state (`q`, `sort`, `dir`
- * and a tab). Pure: no database, no React.
+ * and the server's picks). Pure: no database, no React.
  */
 import { foldName, holdsFolded } from "@/lib/fold-name";
 
@@ -15,6 +15,8 @@ export interface InstantCellPart {
   doubt?: string;
   /** A small pill after the piece, such as how a song was heard ("fragment"; HSA-581). */
   pill?: string;
+  /** What comes between this piece and the one before it: ", " when not given, "/" between writers. */
+  before?: string;
 }
 
 /** A cell: plain text or a number, or pieces joined by ", " (a town and its region). */
@@ -40,19 +42,6 @@ export interface InstantPhone {
   line: InstantPhonePart[];
 }
 
-/**
- * The second line of a row on a phone, from the first and last show: both dates joined by "–", or
- * one date when the two are the same show or only one exists. `lead` says what a lone date is.
- */
-export function phoneDates(first: InstantCellPart | undefined, last: InstantCellPart | undefined, sameShow: boolean, leads: { first: string; last: string; only: string }): InstantPhonePart[] {
-  if (!first || !last) {
-    const one = first ?? last;
-    return one ? [{ ...one, lead: leads.only }] : [];
-  }
-  if (sameShow) return [{ ...first, lead: leads.only }];
-  return [{ ...first, lead: leads.first }, { text: " – ", sep: true }, { ...last, lead: leads.last }];
-}
-
 /** A row: what it shows, what it sorts by, and the names the search box matches. */
 export interface InstantRow {
   key: string;
@@ -61,10 +50,6 @@ export interface InstantRow {
   values: Record<string, number | null>;
   /** The names the search matches, as shown (folded in the browser). Only public names. */
   names: string[];
-  /** The row's tab, such as who wrote a song. A row with no tab shows only under "All". */
-  tab?: string | null;
-  /** The group the row belongs to (`InstantGroup.key`), such as a venue's country. */
-  group?: string | null;
   /** The row is listed but not counted: a search finds it, the count beside the box leaves it out. */
   uncounted?: boolean;
   /** Draw the row in the muted grey, links too: a song only heard, never played (HSA-581). */
@@ -88,18 +73,6 @@ export function countedShown(rows: readonly InstantRow[], shown: ReadonlySet<str
   return { shown: uncounted, total: uncounted || counted.length };
 }
 
-/**
- * A group of rows listed above the table, such as the countries of the place list (HSA-489). It
- * shows while one of its rows shows, and sorts by the table's column, by its own values.
- */
-export interface InstantGroup {
-  key: string;
-  cell: InstantCell;
-  /** A word after the cell, such as its count of shows ("820 shows"), worked out on the server. */
-  note: string;
-  values: Record<string, number | null>;
-}
-
 export type SortDir = "asc" | "desc";
 
 /** A column of an instant list. A sortable column has the direction of its first tap. */
@@ -113,18 +86,11 @@ export interface InstantColumn {
   phone?: "name" | "count" | "line" | "hidden";
 }
 
-/** A tab above the table: its value in the address ("" for All) and its label. */
-export interface InstantTab {
-  value: string;
-  label: string;
-}
-
-/** The state of an instant list: the search, the sort column and its direction, and the tab. */
+/** The state of an instant list: the search, and the sort column and its direction. */
 export interface InstantState {
   q: string;
   sort: string;
   dir: SortDir;
-  tab: string;
 }
 
 /** The column every list ties on, and the one a name sort uses: the rank of the name (article ignored). */
@@ -140,10 +106,6 @@ export function holdsSearch(key: readonly string[], q: string): boolean {
   return holdsFolded(key, q);
 }
 
-/** True when the row is in the tab. "" is All. */
-export function inTab(row: Pick<InstantRow, "tab">, tab: string): boolean {
-  return tab === "" || row.tab === tab;
-}
 
 /** Compare two sort values: null last in both directions, then by the direction. */
 function compareValues(a: number | null | undefined, b: number | null | undefined, dir: SortDir): number {
@@ -183,12 +145,6 @@ export function sortValues<T>(rows: readonly T[], columns: Record<string, (row: 
   return out;
 }
 
-/** The groups that have a row in view, in the order of the table's column and direction. */
-export function shownGroups<G extends Pick<InstantGroup, "key" | "values">>(groups: readonly G[], rows: readonly Pick<InstantRow, "key" | "group">[], shown: ReadonlySet<string>, sort: string, dir: SortDir): G[] {
-  const live = new Set(rows.flatMap((row) => (row.group && shown.has(row.key) ? [row.group] : [])));
-  return sortRows(groups.filter((group) => live.has(group.key)), sort, dir);
-}
-
 /** The direction after a tap on a column heading: the other way when it is the column sorted now, else its first direction. */
 export function nextDir(state: Pick<InstantState, "sort" | "dir">, column: Pick<InstantColumn, "key" | "firstDir">): SortDir {
   if (state.sort === column.key) return state.dir === "asc" ? "desc" : "asc";
@@ -207,33 +163,29 @@ export function nameRanks<T>(rows: readonly T[], name: (row: T) => string, compa
   return ranks;
 }
 
-/**
- * The state an address names: a sort that is not a sortable column falls back to the default, and a
- * missing direction is the column's first direction.
- */
 /** The most characters the search box takes (its `maxLength`). */
 export const SEARCH_MAX = 100;
 
-export function stateOf(query: { q: string; sort: string; dir: SortDir | ""; tab: string }, columns: readonly InstantColumn[], defaultSort: string, tabs?: readonly string[]): InstantState {
+/**
+ * The state an address names: a sort that is not a sortable column falls back to the default, and a
+ * missing direction is the column's first direction. The search box takes 100 characters.
+ */
+export function stateOf(query: { q: string; sort: string; dir: SortDir | "" }, columns: readonly InstantColumn[], defaultSort: string): InstantState {
   const column = columns.find((one) => one.firstDir && one.key === query.sort) ?? columns.find((one) => one.key === defaultSort);
   const sort = column?.key ?? defaultSort;
-  // An unknown tab (an old link, a hand edit) is All, never an empty list; the search box takes 100 characters.
-  return { q: query.q.slice(0, SEARCH_MAX), sort, dir: query.dir || column?.firstDir || "asc", tab: !tabs || tabs.includes(query.tab) ? query.tab : "" };
+  return { q: query.q.slice(0, SEARCH_MAX), sort, dir: query.dir || column?.firstDir || "asc" };
 }
 
 /**
  * The address of a state, keeping every other parameter of `search` (a server filter). A default
- * value stays out, so the plain list is its path. `tabParam` names the tab's parameter.
+ * value stays out, so the plain list is its path.
  */
-export function instantHref(path: string, search: string, state: InstantState, defaults: Pick<InstantState, "sort" | "dir">, tabParam: string): string {
+export function instantHref(path: string, search: string, state: InstantState, defaults: Pick<InstantState, "sort" | "dir">): string {
   const params = new URLSearchParams(search);
-  const set = (key: string, value: string, fallback: string) => {
-    if (value === fallback || value === "") params.delete(key);
-    else params.set(key, value);
-  };
-  set("q", state.q.trim(), "");
+  const q = state.q.trim();
+  if (q === "") params.delete("q");
+  else params.set("q", q);
   setSort(params, state, defaults);
-  set(tabParam, state.tab, "");
   const text = params.toString();
   return text ? `${path}?${text}` : path;
 }

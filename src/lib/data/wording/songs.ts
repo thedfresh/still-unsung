@@ -194,35 +194,31 @@ export const YEAR_CHART_WORDS = {
   bar: (year: number, count: number) => `${year}: ${count} ${count === 1 ? "performance" : "performances"}`,
 } as const;
 
-/** The song list's description and the headings of its counts: all say "documented" (HSA-442). */
+/**
+ * The song list's description and the headings of its counts: all say "documented" (HSA-442). The
+ * drawings of HSA-673 shorten them to "Setlists", "First" and "Last"; the user's rule on hedged
+ * words wins over a drawing.
+ */
 export const SONG_LIST_WORDS = {
   // The page's old intro line is part of it (HSA-670): the page has no standing text.
-  description: "Every song and instrumental Hunter performed, with the number of documented setlists and the first and last documented show. A song counts once per show; fragments and teases do not count.",
+  description: "Every song and instrumental Hunter performed, with who wrote it, the number of documented setlists and the first and last documented show. A song counts once per show; fragments and teases do not count.",
   colSetlists: "Documented setlists",
   colFirst: "First documented",
   colLast: "Last documented",
 } as const;
 
-/** The song list's other words (HSA-443): its table's name, its boxes, the plain headings and the tabs. */
+/** The song list's other words (HSA-443, HSA-673): its table's name, its search box and its three pills. */
 export const SONG_LIST_FORM_WORDS = {
   caption: "Songs",
   search: "Search titles",
   colSong: "Song",
-  tabs: "Written by",
+  wrote: "Written by",
+  wroteFind: "Find a writer",
   sang: "Sung by",
   sangFind: "Find a singer",
-  with: "Played with",
+  with: "Band or player",
   withFind: "Find a band or a person",
 } as const;
-
-/** The song list's tabs (HSA-443): who wrote the song (`writerKind`), "" for every song. */
-export const WROTE_TABS: readonly { value: string; label: string }[] = [
-  { value: "", label: "All" },
-  { value: "hunter", label: "Hunter alone" },
-  { value: "hunter-and-others", label: "Hunter with others" },
-  { value: "others", label: "Others" },
-  { value: "traditional", label: "Traditional" },
-];
 
 
 /** The link under a song's title to a page with its words (item 121): "Lyrics and notes on Whitegum". */

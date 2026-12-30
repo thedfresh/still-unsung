@@ -243,17 +243,21 @@ export function placeSummary(facts: SummaryFacts): string {
   return `${what} The archive records ${facts.totalShows} shows ${here}, from ${publicDate(facts.first).text} to ${publicDate(facts.last).text}.`;
 }
 
-/** The place list's words (HSA-443): its table's name, its search box and its column headings. */
+/** The place list's words (HSA-443, HSA-673): its table's name, its search box, its pills and its column headings, as drawn. */
 export const PLACE_LIST_WORDS = {
   caption: "Venues",
-  search: "Search venues, towns and regions",
+  search: "Search venues and towns",
   colPlace: "Venue",
-  colTown: "Town and region",
+  colTown: "Town",
   colShows: "Shows",
-  colFirst: "First show",
-  colLast: "Last show",
-  /** The heading over the table, under the browse list. */
-  table: "All venues",
-  browse: "Browse by place",
-  browseIntro: "Open a country, then its regions, towns and venues. The list follows the search and the sort below.",
+  colFirst: "First",
+  colLast: "Last",
+  country: "Country",
+  countryFind: "Find a country",
+  state: "State",
+  stateFind: "Find a state or region",
+  town: "Town",
+  townFind: "Find a town",
+  with: "Band or player",
+  withFind: "Find a band or a person",
 } as const;

@@ -82,23 +82,16 @@ const LIST: InstantTableProps = {
     { key: "shows", label: "Shows", firstDir: "desc", align: "end" },
   ],
   rows: [
-    { key: "1", names: ["Alpha Hall"], cells: { name: [{ text: "Alpha Hall", href: "/places/alpha-hall" }], shows: 3 }, values: { name: 0, shows: 3 }, group: "10" },
-    { key: "2", names: ["Beta Club"], cells: { name: [{ text: "Beta Club", href: "/places/beta-club" }], shows: 5 }, values: { name: 1, shows: 5 }, group: "20" },
+    { key: "1", names: ["Alpha Hall", "Northtown"], cells: { name: [{ text: "Alpha Hall", href: "/places/alpha-hall" }], shows: 3 }, values: { name: 0, shows: 3 } },
+    { key: "2", names: ["Beta Club", "Southtown"], cells: { name: [{ text: "Beta Club", href: "/places/beta-club" }], shows: 5 }, values: { name: 1, shows: 5 } },
   ],
   defaults: { sort: "shows", dir: "desc" },
+  picks: [{ name: "country", label: "Country", find: "Find a country", options: [{ value: "northland", label: "Northland" }] }],
   noun: ["venue", "venues"],
-  groups: {
-    heading: "Browse by country",
-    items: [
-      { key: "10", cell: [{ text: "Northland", href: "/places/northland" }], note: "3 shows", values: { name: 0, shows: 3 } },
-      { key: "20", cell: [{ text: "Southland", href: "/places/southland" }], note: "5 shows", values: { name: 1, shows: 5 } },
-    ],
-  },
-  tableHeading: "Every venue",
 };
 
-describe("the place list's instant table island, with its countries", () => {
-  it("starts with no hydration error, and a search hides a venue and its country in place", async () => {
+describe("the place list's instant table island, one plain list (HSA-673)", () => {
+  it("starts with no hydration error, has the Country pill and no browse block, and a search hides a venue in place", async () => {
     vi.useFakeTimers();
     try {
       const Island = island("instant-table", InstantTable);
@@ -107,12 +100,14 @@ describe("the place list's instant table island, with its countries", () => {
       await act(async () => void hydrateIslands("instant-table", InstantTable));
       expect(errors).not.toHaveBeenCalled();
       const main = document.querySelector("main")!;
-      expect(within(main).getByRole("link", { name: "Northland" })).toBeTruthy();
-      fireEvent.change(screen.getByLabelText("Find a place"), { target: { value: "beta" } });
+      expect(within(main).getByRole("button", { name: "Country" })).toBeTruthy();
+      expect(within(main).queryByRole("heading")).toBeNull();
+      expect(within(main).getByRole("link", { name: "Alpha Hall" })).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Find a place"), { target: { value: "south" } });
       await act(async () => void vi.runAllTimers());
-      expect(within(main).queryByRole("link", { name: "Northland" })).toBeNull();
-      expect(within(main).getByRole("link", { name: "Southland" })).toBeTruthy();
-      expect(window.location.search).toBe("?q=beta");
+      expect(within(main).queryByRole("link", { name: "Alpha Hall" })).toBeNull();
+      expect(within(main).getByRole("link", { name: "Beta Club" })).toBeTruthy();
+      expect(window.location.search).toBe("?q=south");
       expect(pageLoads.replace).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

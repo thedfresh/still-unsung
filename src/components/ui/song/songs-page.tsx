@@ -59,20 +59,26 @@ export interface SongPageData {
 }
 
 /**
- * Read the page. The server applies only the filters that pick a name ("Sung by", "Played with");
- * the browser applies the search, the tab and the sort to the whole list (HSA-443).
+ * Read the page. The server applies only the filters that pick a name ("Written by", "Sung by",
+ * "Band or player"); the browser applies the search and the sort to the whole list (HSA-443).
  */
 export async function readSongPage(query: SongListQuery): Promise<SongPageData> {
-  const [list, shows, requestHeaders] = await Promise.all([listPublicSongs({ ...query, q: "", wrote: "" }), readListedShowFacts(), headers()]);
+  const [list, shows, requestHeaders] = await Promise.all([listPublicSongs({ ...query, q: "" }), readListedShowFacts(), headers()]);
   return { query, list, shows, origin: siteOriginFromHeaders(requestHeaders) };
 }
 
 /** The songs with a counted play: the list's own and its JSON-LD's. */
 const playedOf = (data: SongPageData) => data.list.rows.filter((row) => row.plays > 0);
 
-/** The header's key facts: the songs with a counted play, the archive's setlists and its years. */
+/**
+ * The header's key facts: the songs with a counted play, then the archive's setlists and years.
+ * With a name picked, the setlists and years are those of the picked plays (`picked`), so the
+ * header never mixes a name's songs with the whole archive (HSA-673).
+ */
 export function SongFacts({ data }: { data: SongPageData }) {
-  return <FactTiles tiles={songListTiles(playedOf(data).length, data.shows.facts, data.shows.span)} />;
+  const { picked } = data.list;
+  const facts = picked ? { ...data.shows.facts, setlists: picked.setlists } : data.shows.facts;
+  return <FactTiles tiles={songListTiles(playedOf(data).length, facts, picked ? picked.span : data.shows.span)} />;
 }
 
 /** The list under the header, with its JSON-LD. */

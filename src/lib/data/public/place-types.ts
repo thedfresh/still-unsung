@@ -39,23 +39,26 @@ export interface PublicPlaceRow extends PublicPlaceLink, PublicPlaceSpan {
   region: PublicPlaceRef | null;
   /** The venue's other public names: the search matches them too. */
   otherNames: string[];
-  /** The top public place above the venue (its country): the browse group it belongs to. Null when none. */
+  /** The top public place above the venue (its country); the venue itself when none is above it. */
   rootId: number;
 }
 
-/** A top place of the tree (a country) in the browse list, with its span for the sort. */
-export interface PublicPlaceRoot extends PublicPlaceLink {
-  firstAt: number | null;
-  lastAt: number | null;
+/** A name a pill of the place list picks: its value in the address, the name, and the heading of its group. */
+export interface PlaceListName {
+  value: string;
+  label: string;
+  group?: string;
+  /** The venues the name leaves among the other picks (HSA-673): shown beside the name. */
+  count?: number;
 }
 
 /** The whole place list, most shows first: no paging (HSA-443). */
 export interface PublicPlaceList {
   rows: PublicPlaceRow[];
   total: number;
-  /** The top places (countries) with a counted show, most shows first. */
-  roots: PublicPlaceRoot[];
-  /** The counts of the totals line: venues, towns and countries with a counted show. */
+  /** The names of the four pills (HSA-673), with their counts: each finds a venue among the other picks, but the picked name is always there. */
+  names: { country: PlaceListName[]; state: PlaceListName[]; town: PlaceListName[]; with: PlaceListName[] };
+  /** The header's counts: the venues listed, and their towns and countries. */
   totals: { venues: number; towns: number; countries: number };
 }
 

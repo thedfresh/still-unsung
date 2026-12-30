@@ -7,7 +7,7 @@ import { placeListParamsSchema } from "@/lib/validation/place-list";
 import type { PageRoute } from "@/public-server/pages";
 import { recordPageRoute } from "@/public-server/record-route";
 
-/** The query keys the place list reads: its search and its sort. */
+/** The query keys the place list reads: its search, its sort and its four pills. */
 const PLACE_LIST_KEYS: readonly string[] = Object.keys(placeListParamsSchema.shape);
 
 /**
@@ -18,11 +18,12 @@ export const PLACES_ROUTE: PageRoute = {
   pattern: /^\/places$/,
   async load(_match, url) {
     if ([...url.searchParams.keys()].some((key) => !PLACE_LIST_KEYS.includes(key))) return null;
+    const query = parseQuery(placeListParamsSchema, paramsOf(url.searchParams));
     return {
-      metadata: await placesPageMetadata(parseQuery(placeListParamsSchema, paramsOf(url.searchParams))),
+      metadata: await placesPageMetadata(query),
       body: (
         <article className={PLACES_ARTICLE_CLASS}>
-          <PlaceList />
+          <PlaceList query={query} />
         </article>
       ),
     };
