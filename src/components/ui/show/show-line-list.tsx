@@ -8,7 +8,6 @@ import { showCountWords } from "@/lib/shows/show-list";
 import { cardGroups, type CardGroup } from "./card-groups";
 import { CardListKey } from "./setlist-key";
 import { showLine } from "./show-line";
-import { timelineGroups } from "./show-timeline";
 
 /** A year of the list and its months, each month with its rows. */
 interface YearOfLines {
@@ -25,7 +24,7 @@ function monthTitle(group: CardGroup): string {
 
 /** The list's years, each cut into its months (the year-only shows first), each month into its rows (`rollUp`). */
 function yearsOfLines(cards: readonly PublicTimelineCard[]): YearOfLines[] {
-  return timelineGroups(cards, "year").map((year) => ({
+  return cardGroups(cards, "year").map((year) => ({
     year,
     months: cardGroups(year.cards, "month").map((group) => ({ group: { ...group, title: monthTitle(group) }, rows: rollUp(group.cards) })),
   }));
@@ -75,9 +74,9 @@ function groupHeading(group: CardGroup, level: "year" | "month") {
  * and its months, each with its heading and count, and each month's shows as rows (`showLine`).
  * The list draws both headings; the page shows the years' and hides the months', and a filter
  * inside one year shows the months' instead (`listHeadings`). Shows roll up within a month only,
- * so a row never crosses a heading.
+ * so a row never crosses a heading. A band's own page leaves the band out of each row (`withBand`).
  */
-export function ShowLineList({ cards }: { cards: readonly PublicTimelineCard[] }) {
+export function ShowLineList({ cards, withBand = true }: { cards: readonly PublicTimelineCard[]; withBand?: boolean }) {
   return (
     <div data-card-list className="flex flex-col">
       <CardListKey cards={cards} />
@@ -89,7 +88,7 @@ export function ShowLineList({ cards }: { cards: readonly PublicTimelineCard[] }
             <div key={group.key} data-card-group={group.key}>
               {groupHeading(group, "month")}
               <ol role="list" className="line-rows">
-                {rows.map(showLine)}
+                {rows.map((row) => showLine(row, withBand))}
               </ol>
             </div>
           ))}

@@ -28,6 +28,8 @@ export interface PublicBandFixture {
   slugs: { bandA: string; bandB: string; hiddenBand: string; jane: string; gus: string; tim: string; hiddenPerson: string; song: string };
   names: { bandA: string; bandB: string; jane: string; gus: string; tim: string; song: string; duet: string; reel: string; jig: string };
   showSlugs: { first: string; guest: string; absent: string; late: string; sitIn: string };
+  /** Band C with many shows (option `many`): its slug, its shows' slugs in date order, and the song of its one setlist. No shows without the option. */
+  many: { slug: string; showSlugs: string[]; song: string };
   /** Text that must appear on the pages. */
   visible: string[];
   /** Text that must never appear in any public read or page (an email, a private name, a private note). */
@@ -84,11 +86,45 @@ async function lineup(personId: number, columns: Record<string, unknown>, instru
   if (instrumentId !== null) await query(`INSERT INTO lineup_instruments ("lineupEntryId", "instrumentId") VALUES ($1, $2)`, [id, instrumentId]);
 }
 
+/** A public venue with one name, and its ID. */
+async function venue(name: string): Promise<number> {
+  const id = await entity("PLACE");
+  await query(`INSERT INTO places (id, "updatedAt") VALUES ($1, now())`, [id]);
+  await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 1, now())`, [await entity("PLACE_NAME"), id, name]);
+  return id;
+}
+
+/**
+ * Band C, with many shows (HSA-675): seven, so its page has the key facts and two tabs. In May 1980,
+ * three in a row at Long Hall (the second at midnight with a setlist and a recording, the third in
+ * the afternoon), one at Short Hall, one more at Long Hall; in May 1981, two at Long Hall.
+ */
+async function seedManyShows(tag: string, setType: number, workKind: number): Promise<{ slugs: string[]; song: string }> {
+  const bandC = await band(`Test Longband ${tag}`, `test-longband-${tag}`, true);
+  const [long, short] = [await venue(`Long Hall ${tag}`), await venue(`Short Hall ${tag}`)];
+  const slugs: string[] = [];
+  for (const day of [1, 2, 3, 4, 5, 6, 7]) {
+    const year = day <= 5 ? 1980 : 1981;
+    const slug = `${year}-05-0${day}-longband-${tag}`;
+    const id = await show(slug, year, 5, bandC);
+    await query(`UPDATE shows SET "dateDay" = $1, "placeId" = $2, "timeLabel" = $3 WHERE id = $4`, [day, day === 4 ? short : long, day === 2 ? "Midnight" : day === 3 ? "Afternoon" : null, id]);
+    slugs.push(slug);
+    if (day !== 2) continue;
+    const work = await entity("WORK");
+    const song = `Test Longsong ${tag}`;
+    await query(`INSERT INTO works (id, title, slug, "workKindId", "updatedAt") VALUES ($1, $2, $3, $4, now())`, [work, song, `test-longsong-${tag}`, workKind]);
+    await query(`INSERT INTO segments (id, "setId", "sortKey", "workId", "updatedAt") VALUES ($1, $2, 'a', $3, now())`, [await entity("SEGMENT"), await set(id, setType), work]);
+    const recording = await entity("RECORDING");
+    await query(`INSERT INTO recordings (id, "showId", "updatedAt") VALUES ($1, $2, now())`, [recording, id]);
+  }
+  return { slugs, song: `Test Longsong ${tag}` };
+}
+
 /**
  * With `venues`, Jane's two shows get a venue each (HSA-557): the place tree is then read, one query more.
- * With `twoBands`, Jane is a member of band B too (HSA-611).
+ * With `twoBands`, Jane is a member of band B too (HSA-611). With `many`, band C has seven shows (HSA-675).
  */
-export async function seedPublicBands(options: { venues?: boolean; twoBands?: boolean } = {}): Promise<PublicBandFixture> {
+export async function seedPublicBands(options: { venues?: boolean; twoBands?: boolean; many?: boolean } = {}): Promise<PublicBandFixture> {
   const tag = randomBytes(4).toString("hex");
   const names = {
     bandA: `Test Roadband ${tag}`,
@@ -204,6 +240,7 @@ export async function seedPublicBands(options: { venues?: boolean; twoBands?: bo
   }
   const linkSystem = await listValue("link_systems", "name", `Band Wiki ${tag}`, { purpose: "IDENTIFY", urlTemplate: "https://example.test/band/{value}" });
   await query(`INSERT INTO external_ids ("entityId", "linkSystemId", value, "updatedAt") VALUES ($1, $2, $3, now())`, [bandA, linkSystem, `band-${tag}`]);
+  const many = options.many ? await seedManyShows(tag, setType, workKind) : { slugs: [], song: "" };
 
   return {
     tag,
@@ -212,6 +249,7 @@ export async function seedPublicBands(options: { venues?: boolean; twoBands?: bo
     slugs,
     names,
     showSlugs,
+    many: { slug: `test-longband-${tag}`, showSlugs: many.slugs, song: many.song },
     visible: [names.bandA, names.jane, `guitar ${tag}`, `Public band note ${tag}`, `Band History ${tag}`, names.song],
     secret: Object.values(secret),
   };

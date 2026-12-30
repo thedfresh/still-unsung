@@ -61,6 +61,12 @@ export function cardKindWords(typeName: string): string {
 /** The name of a show card's headphones mark: the show has a public recording (HSA-585). */
 export const HAS_RECORDING = "Has a recording";
 
+/** The name of the list of dates' setlist mark: the show has a known setlist (HSA-675). */
+export const HAS_SETLIST = "Has a setlist";
+
+/** The key above a list of dates (HSA-675; drawing `Comfort`): what its two marks mean. */
+export const DATE_LIST_KEY = { setlist: "setlist", recording: "recording" } as const;
+
 /** A show with no public place, in a list of shows (plan log, 2026-12-23: one show line for every list view). */
 export const NO_PLACE_WORDS = "Place not known";
 

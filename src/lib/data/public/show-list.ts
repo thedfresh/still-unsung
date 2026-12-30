@@ -8,8 +8,7 @@ import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
-import { showIndex } from "@/lib/data/order";
-import { findPlaces, findWho, findWorks, publicBands, type NameMatchRow } from "@/lib/data/shows/public-list-find";
+import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
 import { getTimelineCards } from "@/lib/data/cards";
 import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -17,6 +16,7 @@ import { placeLineHref } from "@/lib/data/labels/card";
 import { cardKindWords, dateDoubt, dateMarkWords, listDateText, placeLineText, publicCertaintyWords } from "@/lib/data/wording";
 import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
+import { indexedShows, spanOf } from "./chosen-shows";
 
 const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
   kind,
@@ -191,11 +191,7 @@ export async function listEveryShowCard(db: PrismaClient = getPrisma()): Promise
  */
 export async function browserListOfShows(ids: readonly number[], db: PrismaClient = getPrisma()): Promise<{ rows: ShowRow[]; flags: ShowFlags[]; span: { first: number; last: number } | null }> {
   if (ids.length === 0) return { rows: [], flags: [], span: null };
-  const wanted = new Set(ids);
-  const [index, bandList] = await Promise.all([showIndex(db), publicBands(db)]);
-  const found = new Map(index.shows.filter((show) => wanted.has(show.id)).map((show) => [show.id, show]));
-  const shows = ids.flatMap((id) => found.get(id) ?? []);
-  const [flags, lines] = await Promise.all([flagsOfShows(db, shows, new Map(bandList.map((band) => [band.id, band]))), getShowLines(shows.map((show) => ({ showId: show.id })), db)]);
-  const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
-  return { rows: lines.map(showRowOf), flags, span: years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null };
+  const { shows, bands } = await indexedShows(ids, db);
+  const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((show) => ({ showId: show.id })), db)]);
+  return { rows: lines.map(showRowOf), flags, span: spanOf(flags) };
 }
