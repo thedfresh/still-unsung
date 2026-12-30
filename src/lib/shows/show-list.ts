@@ -2,11 +2,9 @@
  * Addresses and words of the public show list (HSA-251). Pure: no database, no React. Every
  * filter lives in the address, so a filtered list is a link and works with no JavaScript.
  */
-import { BAND_GROUP_LABELS } from "@/lib/band-group";
-import { isPlainList, listHref, type ListAddress } from "@/lib/lists/address";
-import { isSingle, parsePeriod, periodPath, periodWords } from "@/lib/shows/period";
+import { isPlainList, type ListAddress } from "@/lib/lists/address";
+import { isSingle, parsePeriod, periodPath } from "@/lib/shows/period";
 import type { ShowListQuery } from "@/lib/validation/show-list";
-import { KIND_NAMES } from "@/lib/shows/show-kinds";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -82,56 +80,9 @@ export function periodRedirect(query: ShowListQuery): string | null {
   return period && isSingle(period) ? periodPath(period) : null;
 }
 
-/** The years of a `date` that is a range of whole years ("1976--1984", "1978"), else null. */
-export function yearRange(date: string): { from: number; to: number } | null {
-  const period = date ? parsePeriod(date) : null;
-  if (!period || period.from.month !== null || period.to.month !== null) return null;
-  return { from: period.from.year, to: period.to.year };
-}
-
-/** A range of years in words: "1976–1984", or "1978" for one year. The chips and the Dates pill use it. */
+/** A range of years in words: "1976–1984", or "1978" for one year. The Dates pill uses it. */
 export function yearsWords(range: { from: number; to: number }): string {
   return range.from === range.to ? String(range.from) : `${range.from}–${range.to}`;
-}
-
-/** One active filter as a removable chip: its words and the address without it. */
-export interface ShowListChip {
-  /** The key in the address; for a band chip, the band group. */
-  key: string;
-  label: string;
-  /** The list without this filter. */
-  href: string;
-}
-
-/**
- * The chips of the active filters (HSA-584), in the bar's order: the years, each band, each
- * switch turned from its default, then the filters that only a link sets (song, band or person,
- * place, day of the year, the shows that weren't). Each chip's address drops only its own filter.
- */
-export function showListChips(query: ShowListQuery): ShowListChip[] {
-  const without = (change: Partial<ShowListQuery>) => listHref(SHOWS_LIST, { ...query, page: 1, ...change });
-  const out: ShowListChip[] = [];
-  if (query.date) {
-    const years = yearRange(query.date);
-    const period = parsePeriod(query.date);
-    const label = years ? `Years ${yearsWords(years)}` : period ? `Date: ${periodWords(period)}` : `Date: “${query.date}”`;
-    out.push({ key: "date", label, href: without({ date: "" }) });
-  }
-  for (const group of query.band) {
-    out.push({ key: group, label: BAND_GROUP_LABELS[group], href: without({ band: query.band.filter((one) => one !== group) }) });
-  }
-  for (const key of query.kind) out.push({ key, label: KIND_NAMES[key], href: without({ kind: query.kind.filter((one) => one !== key) }) });
-  if (query.rec) out.push({ key: "rec", label: "With a recording", href: without({ rec: false }) });
-  if (query.setlist) out.push({ key: "setlist", label: "With a known setlist", href: without({ setlist: false }) });
-  if (query.song) out.push({ key: "song", label: `Song: ${query.song}`, href: without({ song: "" }) });
-  if (query.who) out.push({ key: "who", label: `Band or person: ${query.who}`, href: without({ who: "" }) });
-  if (query.place) out.push({ key: "place", label: `Place: ${query.place}`, href: without({ place: "" }) });
-  if (query.on) {
-    const on = parseMonthDay(query.on);
-    out.push({ key: "on", label: on ? `On ${monthDayWords(on)}` : `On “${query.on}”`, href: without({ on: "" }) });
-  }
-  if (query.all) out.push({ key: "all", label: "With the shows that weren't", href: without({ all: false }) });
-  return out;
 }
 
 /** A number of shows in words: "1 show", "120 shows". */

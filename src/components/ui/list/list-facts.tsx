@@ -1,8 +1,11 @@
 import type { Crumb } from "@/components/ui/breadcrumbs";
 import type { FactTile } from "@/components/ui/record/fact-tiles";
 import { countLabel, LIST_FACT_LABELS, yearSpanText } from "@/lib/data/wording";
+import { groupThemeClass } from "@/lib/band-theme";
+import { listFilterHref, NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
+import { listCrumb, listHeadingName, listThemeGroup } from "@/lib/shows/list-title";
 import { isSingle, periodSteps, periodText, periodWords, type Period } from "@/lib/shows/period";
-import { listFacts, listFilterHref, listHeadingName, NO_BROWSER_FILTER, yearsWithShows, type BrowserFilter, type ListFacts, type ShowFlags } from "@/lib/shows/show-filters";
+import { listFacts, passes, yearsWithShows, type BrowserFilter, type ListFacts, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 
 type Span = { first: number; last: number } | null;
@@ -18,7 +21,7 @@ function counted(label: string, count: number): TextTile {
 /** The years of the list as a key fact, or none when no show has a year. */
 function years(span: Span): TextTile[] {
   const text = span ? yearSpanText(span.first, span.last) : null;
-  return text ? [{ label: LIST_FACT_LABELS.years, value: text }] : [];
+  return span && text ? [{ label: countLabel(LIST_FACT_LABELS.years, span.last - span.first + 1), value: text }] : [];
 }
 
 /**
@@ -39,9 +42,6 @@ export function placeListTiles(totals: { venues: number; towns: number; countrie
   return [counted(LIST_FACT_LABELS.venues, totals.venues), counted(LIST_FACT_LABELS.towns, totals.towns), counted(LIST_FACT_LABELS.countries, totals.countries)];
 }
 
-/** The address of a list under a filter. */
-export type FilterHref = (filter: BrowserFilter) => string;
-
 /** A step of the header to the period before or after (HSA-672): its words ("1977"), its address, and the period as address text. */
 export interface PeriodStep {
   words: string;
@@ -52,8 +52,12 @@ export interface PeriodStep {
 /** What the tinted header of a list shows, as plain JSON: its title, the breadcrumb's steps before it, the steps to the period either side, and the key facts. */
 export interface ListHeading {
   name: string;
-  /** The steps before the title; none: no breadcrumb. */
+  /** The steps before the last one; none: no breadcrumb. */
   steps: Crumb[];
+  /** The breadcrumb's last step: the filters by name. Left out: the title. */
+  crumb?: string;
+  /** The theme class of the header: the band picked, else Hunter's. */
+  theme: string;
   /** The ‹ › steps of a single year, month or day: each null at the first or last. Null: no steps. */
   around: { before: PeriodStep | null; after: PeriodStep | null } | null;
   tiles: TextTile[];
@@ -62,31 +66,40 @@ export interface ListHeading {
 /**
  * The steps of a single year, month or day (HSA-594, HSA-672): a year steps to the nearest year with
  * shows (`periodSteps`), a month or a day by one. Each step keeps the other filters in its address
- * (`hrefOf`). Null for any other filter, a day of any year too.
+ * (`listFilterHref`). Null for any other filter, a day of any year too.
  */
-function aroundOf(flags: readonly ShowFlags[], filter: BrowserFilter, hrefOf: FilterHref): ListHeading["around"] {
+function aroundOf(flags: readonly ShowFlags[], filter: BrowserFilter, links: LinkFilters): ListHeading["around"] {
   const { dates } = filter;
   if (!dates || !isSingle(dates) || filter.on) return null;
   const { before, after } = periodSteps(dates, yearsWithShows(flags));
-  const step = (period: Period | null): PeriodStep | null => (period ? { words: periodWords(period), href: hrefOf({ ...filter, dates: period }), period: periodText(period) } : null);
+  const step = (period: Period | null): PeriodStep | null => (period ? { words: periodWords(period), href: listFilterHref({ ...filter, dates: period }, links), period: periodText(period) } : null);
   return { before: step(before), after: step(after) };
 }
 
+/** The first and last year of these shows; null when none has a year. */
+function yearsOf(flags: readonly ShowFlags[]): Span {
+  const found = yearsWithShows(flags);
+  return found.length > 0 ? { first: found[0], last: found[found.length - 1] } : null;
+}
+
 /**
- * The show list's header for a filter (HSA-670), the one rule of the server and of the browser:
- * the title (`listHeadingName`); under a date, the breadcrumb "Shows", and for a single year, month
- * or day the steps either side (`aroundOf`); and the key facts of the shows in the filter's dates,
- * with the years only when no date is set. The server draws it from the address; the pill row sends
- * it to the header after each change (`ListHero`). `hrefOf` is the page's own address rule: a page
- * whose address also has a filter from a link (a song, a player, a place) gives one that keeps it.
+ * The show list's header for its filters (HSA-670, HSA-674), the one rule of the server and of the
+ * browser: the title names the filters (`listHeadingName`); under any filter, the breadcrumb is
+ * "Shows" and each filter's name (`listCrumb`), and for a single year, month or day the steps either
+ * side (`aroundOf`); the key facts count the shows the list shows, with their years when no date is
+ * set; and the colour is the picked band's (`listThemeGroup`). The server draws it from the address;
+ * the pill row sends it to the header after each change (`ListHero`). `links` is the filters the
+ * server applied: `flags` are the shows they leave.
  */
-export function showListHeading(flags: readonly ShowFlags[], span: Span, filter: BrowserFilter, hrefOf: FilterHref = listFilterHref): ListHeading {
-  const { dates, on } = filter;
-  const dated = dates !== null || on !== null;
+export function showListHeading(flags: readonly ShowFlags[], filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): ListHeading {
+  const dated = filter.dates !== null || filter.on !== null;
+  const crumb = listCrumb(filter, links);
   return {
-    name: listHeadingName(filter),
-    steps: dated ? [{ name: "Shows", path: SHOWS_LIST.path }] : [],
-    around: aroundOf(flags, filter, hrefOf),
-    tiles: showListTiles(listFacts(flags, { ...NO_BROWSER_FILTER, dates, on }), dated ? null : span),
+    name: listHeadingName(filter, links),
+    steps: crumb === null ? [] : [{ name: "Shows", path: SHOWS_LIST.path }],
+    ...(crumb !== null && { crumb }),
+    theme: groupThemeClass(listThemeGroup(filter, links)),
+    around: aroundOf(flags, filter, links),
+    tiles: showListTiles(listFacts(flags, filter), dated ? null : yearsOf(flags.filter((show) => passes(show, filter)))),
   };
 }

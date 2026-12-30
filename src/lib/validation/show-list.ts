@@ -11,15 +11,15 @@ const text = searchParam;
  * `parseShowListQuery`, with the switches and the year boxes (HSA-584).
  */
 export const showListParamsSchema = z.object({
-  /** A year, month, date or range, as in the period addresses: "1978", "1978-05", "1978--1980". */
-  date: z.string().trim().max(30).regex(/^[0-9-]+$/).catch(""),
-  /** A month and day of any year, "05-13": the shows on this day. */
-  on: z.string().trim().regex(/^\d{2}-\d{2}$/).catch(""),
-  /** Part of a place name: a venue, a town, a region or a country. */
+  /** A year, month, date or range, as in the period addresses: "1978", "1978-05", "1978--1980". Any other text stays: the page says it cannot read it (HSA-674). */
+  date: text,
+  /** A month and day of any year, "05-13": the shows on this day. Any other text stays, as for `date`. */
+  on: text,
+  /** A place's slug, or part of a place name: a venue, a town, a region or a country (`pickedRecords`). */
   place: text,
-  /** Part of a band's or a person's name. */
+  /** "band:" or "person:" and the slug, or part of a band's or a person's name. */
   who: text,
-  /** Part of a song's title or one of its other names. */
+  /** A song's slug, or part of its title or of one of its other names. */
   song: text,
   /** "1": also list the shows that do not count (canceled, spurious, a studio date). */
   all: z.string().catch("").transform((value) => value === "1"),

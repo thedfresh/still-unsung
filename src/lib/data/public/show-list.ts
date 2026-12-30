@@ -1,73 +1,65 @@
+import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { foldName } from "@/lib/fold-name";
 import { publicHref } from "@/lib/record-links";
 import { parsePeriod } from "@/lib/shows/period";
 import { PLAIN_SHOW_LIST, parseMonthDay } from "@/lib/shows/show-list";
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
-import type { ShowListQuery } from "@/lib/validation/show-list";
+import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
+import type { SearchParams } from "@/lib/lists/query";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
 import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
-import { findPlaces, findWho, findWorks, type NameMatchRow } from "@/lib/data/shows/public-list-find";
+import { pickedRecords } from "@/lib/data/shows/public-list-picks";
+import { hasLinkFilters, linkFiltersOf, NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
 import { getTimelineCards } from "@/lib/data/cards";
 import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { placeLineHref } from "@/lib/data/labels/card";
 import { cardKindWords, dateDoubt, dateMarkWords, listDateText, placeLineText, publicCertaintyWords } from "@/lib/data/wording";
-import type { PublicShowIndex, PublicShowList, ShowListMatch, BandChip, BrowserShowList, EveryShowCard, ShowRow } from "./show-list-types";
+import type { PublicShowIndex, PublicShowList, BandChip, ShowCardList, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
 import { indexedShows, spanOf } from "./chosen-shows";
 
-const match = (kind: ShowListMatch["kind"], type: string) => (row: NameMatchRow): ShowListMatch => ({
-  kind,
-  name: row.name,
-  href: publicHref(type, row.slug),
-});
+/** The records an address names, once per request: the page's head and its body both read them. */
+const picksOnce = cache((who: string, place: string, song: string, db: PrismaClient) => pickedRecords({ who, place, song }, db));
 
-interface Resolved {
-  filter: ShowListFilter;
-  matches: ShowListMatch[];
-  unmatched: PublicShowList["unmatched"];
-}
-
-/** Turn the query into IDs and parts: the text filters find their records first. */
-async function resolve(query: ShowListQuery, db: PrismaClient): Promise<Resolved> {
+/** Turn the query into IDs and parts: the filters that name a record find it first (`pickedRecords`). */
+async function resolve(query: ShowListQuery, db: PrismaClient): Promise<{ filter: ShowListFilter; links: LinkFilters }> {
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
-  const text = { song: foldName(query.song), place: foldName(query.place), who: foldName(query.who) };
-  const [works, places, who] = await Promise.all([
-    text.song ? findWorks(db, text.song) : null,
-    text.place ? findPlaces(db, text.place) : null,
-    text.who ? findWho(db, text.who) : null,
-  ]);
-  const people = who?.people ?? null;
-  const matchedBands = who?.bands ?? null;
-  const unmatched: PublicShowList["unmatched"] = [];
-  if (works?.length === 0) unmatched.push("song");
-  if (places?.length === 0) unmatched.push("place");
-  if (matchedBands?.length === 0 && people?.length === 0) unmatched.push("who");
+  const { workIds, placeIds, who, picks } = await picksOnce(query.who, query.place, query.song, db);
+  const unread = (query.date !== "" && !period) || (query.on !== "" && !on);
   return {
     filter: {
       all: query.all,
-      // A date the list cannot read matches no show, rather than every show.
-      date: period ? { from: period.from, to: period.to } : query.date ? "never" : null,
+      // A date or a day the list cannot read matches no show, rather than every show.
+      date: unread ? "never" : period ? { from: period.from, to: period.to } : null,
       onDay: on,
-      placeIds: places ? places.map((row) => row.id) : null,
-      workIds: works ? works.map((row) => row.id) : null,
-      who: matchedBands && people ? { bandIds: matchedBands.map((row) => row.id), personIds: people.map((row) => row.id) } : null,
+      placeIds,
+      workIds,
+      who,
       bands: query.band.length > 0 ? query.band : null,
       kinds: query.kind,
       withRecording: query.rec,
       withSetlist: query.setlist,
     },
-    matches: [
-      ...(works ?? []).map(match("song", "Work")),
-      ...(places ?? []).map(match("place", "Place")),
-      ...(matchedBands ?? []).map(match("band", "Band")),
-      ...(people ?? []).map(match("person", "Person")),
-    ],
-    unmatched,
+    links: linkFiltersOf(query, picks),
   };
+}
+
+/**
+ * The query of a show list address. The Years boxes of an old form's address (`from`, `to`) need the
+ * first and last year of the list, so only then are the years read first.
+ */
+export async function readShowListQuery(params: SearchParams, db: PrismaClient = getPrisma()): Promise<ShowListQuery> {
+  if (!hasYearBoxes(params)) return parseShowListQuery(params);
+  const years = await listPublicShowYears(db);
+  return parseShowListQuery(params, years.length > 0 ? { first: years[0], last: years[years.length - 1] } : undefined);
+}
+
+/** The names in an address's server filters (HSA-674), for the page's head: the body's own read gives the same ones. */
+export async function showListLinks(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<LinkFilters> {
+  return hasLinkFilters(query) ? linkFiltersOf(query, (await picksOnce(query.who, query.place, query.song, db)).picks) : NO_LINK_FILTERS;
 }
 
 /** Every year with a listed public show (item 189): each has a year page (D1), for the sitemap. */
@@ -108,7 +100,7 @@ export async function listPublicShowIndex(query: Pick<ShowListQuery, "band">, db
  * The cards are timeline cards (`getTimelineCards`). With `options.cards`, only that many load.
  */
 export async function listPublicShows(query: ShowListQuery, db: PrismaClient = getPrisma(), options: { cards?: number } = {}): Promise<PublicShowList> {
-  const { filter, matches, unmatched } = await resolve(query, db);
+  const { filter, links } = await resolve(query, db);
   const { shows, beforeBands, years, span, bands } = await filterShows(db, filter);
   const chipList = bandChips(countByGroup(beforeBands, bands), query.band);
   return {
@@ -118,8 +110,7 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
     span,
     chips: chipList,
     allBands: beforeBands.length,
-    matches,
-    unmatched,
+    links,
   };
 }
 
@@ -144,20 +135,6 @@ export function showRowOf(line: PublicShowLine): ShowRow {
   };
 }
 
-/**
- * The shows page's list (HSA-591, HSA-592): every show the address's server filters allow (a
- * song, a band or person, a place, a date or a day of the year the list cannot read, the shows
- * that weren't), each as a slim row, with the facts the browser filters compare
- * (`flagsOfShows`). The page's form then filters in the browser (`src/lib/shows/show-filters.ts`).
- * No setlist loads: a show's setlist is on its page and on its year's page.
- */
-export async function listShowsForBrowser(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<BrowserShowList> {
-  const { filter, matches, unmatched } = await resolve(serverQueryOf(query), db);
-  const { shows, span, bands } = await filterShows(db, filter);
-  const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((row) => ({ showId: row.id })), db)]);
-  return { rows: lines.map(showRowOf), flags, span, matches, unmatched };
-}
-
 /** Every listed show (item 189), with no server filter: the shows of the plain `/shows`. */
 async function listedShows(db: PrismaClient) {
   const { filter } = await resolve(serverQueryOf(PLAIN_SHOW_LIST), db);
@@ -174,14 +151,28 @@ export async function listedShowFlags(db: PrismaClient = getPrisma()): Promise<{
 }
 
 /**
- * The plain public server's shows page (HSA-608): every listed show as a timeline card, in the
- * show order, with the facts the pill row compares. The cards come in one pass
- * (`getTimelineCards`), a fixed number of queries for any number of shows.
+ * The show list with no server filter (HSA-608): every listed show as a timeline card, in the show
+ * order, with the facts the pill row compares. The cards come in one pass (`getTimelineCards`), a
+ * fixed number of queries for any number of shows.
  */
-export async function listEveryShowCard(db: PrismaClient = getPrisma()): Promise<EveryShowCard> {
+export async function listEveryShowCard(db: PrismaClient = getPrisma()): Promise<ShowCardList> {
   const { shows, span, bands } = await listedShows(db);
   const [flags, cards] = await Promise.all([flagsOfShows(db, shows, bands), getTimelineCards(shows.map((row) => row.id), db)]);
-  return { cards, flags, span };
+  return { cards, flags, span, total: shows.length, links: NO_LINK_FILTERS };
+}
+
+/**
+ * The show list of an address (HSA-674): the shows its server filters leave (a band or player, a
+ * place, a song, the shows that weren't, a date the list cannot read), with their cards and facts.
+ * Only those shows' cards load, so a song's page holds its own shows. The pill row filters them
+ * in the browser by the address's other filters. With no server filter, every listed show.
+ */
+export async function listShowCards(query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<ShowCardList> {
+  if (!hasLinkFilters(query)) return listEveryShowCard(db);
+  const { filter, links } = await resolve(serverQueryOf(query), db);
+  const { shows, listed, span, bands } = await filterShows(db, filter);
+  const [flags, cards] = await Promise.all([flagsOfShows(db, shows, bands, { onlyThese: true }), getTimelineCards(shows.map((row) => row.id), db)]);
+  return { cards, flags, span, total: listed.length, links };
 }
 
 /**
