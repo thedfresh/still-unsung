@@ -7,7 +7,7 @@ import { Chevron, Pill } from "@/components/ui/show/pill";
 import { LINK } from "@/components/ui/styles";
 import { PICK_WORDS, sheetCountText, shownCountText } from "@/lib/data/wording/lists";
 import { SEARCH_MAX } from "@/lib/lists/instant";
-import { PickList, TabChoices, type PickField, type PickOption, type TabSet } from "./instant-parts";
+import { PickList, type PickField, type PickOption } from "./instant-parts";
 
 /** The search field of the filter bar: the height of a pill. */
 const SEARCH = "min-h-9 w-full rounded-control border border-line bg-paper px-3 text-small text-ink sm:w-64";
@@ -25,9 +25,6 @@ interface Props {
   caption: string;
   searchLabel: string;
   q: string;
-  tab: string;
-  tabs?: TabSet;
-  tabParam: string;
   picks: readonly PickField[];
   /** The name each pick pill holds, by the pill's `name`. */
   picked: ReadonlyMap<string, PickOption | undefined>;
@@ -36,7 +33,6 @@ interface Props {
   /** The plain list's address while any filter is set, for "Reset all filters"; else null. */
   resetHref: string | null;
   onSearch: (q: string) => void;
-  onTab: (tab: string) => void;
   onPick: (name: string, value: string) => void;
   onReset: () => void;
 }
@@ -44,15 +40,14 @@ interface Props {
 /**
  * The filter bar of an instant list (user, 2026-12-23), in the order of the show list's pill row:
  * the search field, the pills, "Reset all filters" while a filter is set, and the count at the
- * right. The first pill opens a few choices (`tabs`); a pick pill opens a list of names and shows
- * the picked name, with a button beside it that clears the pick. The panels are the show list's
- * (`usePanels`). On a narrow screen the search field has its own row, and the pills are one row
- * that scrolls sideways, as on the show list (user, 2026-12-23).
+ * right. A pill opens a list of names and shows the picked name, with a button beside it that
+ * clears the pick. The panels are the show list's (`usePanels`). On a narrow screen the search
+ * field has its own row, and the pills are one row that scrolls sideways, as on the show list
+ * (user, 2026-12-23).
  */
-export function FilterBar({ id, formId, caption, searchLabel, q, tab, tabs, tabParam, picks, picked, count, noun, resetHref, onSearch, onTab, onPick, onReset }: Props) {
+export function FilterBar({ id, formId, caption, searchLabel, q, picks, picked, count, noun, resetHref, onSearch, onPick, onReset }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panels = usePanels<string>(rootRef);
-  const tabLabel = tabs?.options.find((one) => one.value !== "" && one.value === tab)?.label;
   const openPick = picks.find((field) => field.name === panels.open);
   const sheet = panels.phone ? sheetCountText(count.shown, count.total, noun[0], noun[1]) : null;
   return (
@@ -66,12 +61,6 @@ export function FilterBar({ id, formId, caption, searchLabel, q, tab, tabs, tabP
           <input id={id} form={formId} type="search" name="q" value={q} maxLength={SEARCH_MAX} autoComplete="off" placeholder={searchLabel} onChange={(event) => onSearch(event.target.value)} className={SEARCH} />
           {/* The pills and the count: one row, which scrolls sideways on a narrow screen, as on the show list. */}
           <div className="flex min-w-0 flex-1 basis-full items-center gap-2 overflow-x-auto py-1 sm:basis-0">
-            {tabs && (
-              <Pill on={tabLabel !== undefined} {...panels.opener(tabParam)}>
-                {tabLabel ? `${tabs.label}: ${tabLabel}` : tabs.label}
-                <Chevron className={tabLabel ? "" : "text-gold-darker"} />
-              </Pill>
-            )}
             {picks.map((field) => {
               const name = picked.get(field.name);
               return (
@@ -106,11 +95,7 @@ export function FilterBar({ id, formId, caption, searchLabel, q, tab, tabs, tabP
           </div>
           {panels.open !== null && (
             <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
-              {tabs && panels.open === tabParam ? (
-                <PillPanel id={panels.panelId} label={tabs.label} sheet={sheet} onDone={() => panels.close(true)}>
-                  <TabChoices name={`${id}-${tabParam}`} tabs={tabs} current={tab} onPick={onTab} />
-                </PillPanel>
-              ) : openPick ? (
+              {openPick ? (
                 <PillPanel id={panels.panelId} label={openPick.label} sheet={sheet} onDone={() => panels.close(true)}>
                   <PickList
                     id={`${id}-${openPick.name}`}

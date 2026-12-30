@@ -1,6 +1,6 @@
 import type { PublicPlaceList } from "@/lib/data/public/place-types";
-import { PLACE_LIST_WORDS, showsText } from "@/lib/data/wording";
-import { NAME_KEY, nameRanks, phoneDates, type InstantColumn, type InstantGroup, type InstantPhonePart, type InstantRow } from "@/lib/lists/instant";
+import { PLACE_LIST_WORDS } from "@/lib/data/wording";
+import { NAME_KEY, nameRanks, type InstantColumn, type InstantPhonePart, type InstantRow } from "@/lib/lists/instant";
 import { compareNames } from "@/lib/order/names";
 import { PLACES_LIST } from "@/lib/places/place-list";
 import { publicHref } from "@/lib/record-links";
@@ -19,56 +19,42 @@ const COLUMNS: InstantColumn[] = [
   { key: "last", label: PLACE_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap", phone: "hidden" },
 ];
 
-/** What each date of a phone row is, for a screen reader. */
-const PHONE_DATE_LEADS = { first: "First show", last: "Last show", only: "Show" };
+type Row = PublicPlaceList["rows"][number];
 
-/** A place's second line on a phone: its town and region, then its first and last show (one date for one show). */
-function phoneLine(row: PublicPlaceList["rows"][number], towns: { name: string; slug: string | null }[]): InstantPhonePart[] {
-  const dates = phoneDates(showCell(row.first)[0], showCell(row.last)[0], row.first?.id === row.last?.id, PHONE_DATE_LEADS);
-  const where: InstantPhonePart[] = towns.flatMap((town, i): InstantPhonePart[] => [...(i > 0 ? [{ text: ", ", sep: true }] : []), { text: town.name, href: publicHref("Place", town.slug) ?? undefined }]);
-  return where.length > 0 && dates.length > 0 ? [...where, { text: " · ", sep: true }, ...dates] : [...where, ...dates];
+/** A venue's town and region, as linked pieces. */
+const whereOf = (row: Row) => [row.town, row.region].filter((one) => one !== null).map((one) => ({ text: one.name, href: publicHref("Place", one.slug) ?? undefined }));
+
+/** A venue's second line on a phone (as drawn): its town and region. */
+function phoneLine(row: Row): InstantPhonePart[] {
+  return whereOf(row).flatMap((part, i): InstantPhonePart[] => [...(i > 0 ? [{ text: ", ", sep: true }] : []), part]);
 }
 
 /** The place list's rows for the instant table: the venue, its town and region, its count of shows and its first and last show. */
 function placeRows(list: PublicPlaceList): InstantRow[] {
   const ranks = nameRanks(list.rows, (row) => row.name, compareNames);
-  const where = (row: PublicPlaceList["rows"][number]) => [row.town, row.region].filter((one) => one !== null);
-  const located = list.rows.filter((row) => where(row).length > 0);
-  const townRanks = nameRanks(located, (row) => where(row).map((one) => one.name).join(", "), compareNames);
+  const located = list.rows.filter((row) => whereOf(row).length > 0);
+  const townRanks = nameRanks(located, (row) => whereOf(row).map((one) => one.text).join(", "), compareNames);
   return list.rows.map((row) => ({
     key: String(row.id),
-    names: [row.name, ...row.otherNames, ...where(row).map((one) => one.name)],
+    names: [row.name, ...row.otherNames, ...whereOf(row).map((one) => one.text)],
     cells: {
       name: [{ text: row.name, href: publicHref("Place", row.slug) ?? undefined }],
-      town: where(row).map((one) => ({ text: one.name, href: publicHref("Place", one.slug) ?? undefined })),
+      town: whereOf(row),
       shows: row.shows,
       first: showCell(row.first),
       last: showCell(row.last),
     },
     values: { [NAME_KEY]: ranks.get(row) ?? 0, town: townRanks.get(row) ?? null, shows: row.shows, first: row.firstAt, last: row.lastAt },
-    group: String(row.rootId),
-    phone: { unit: row.shows === 1 ? "show" : "shows", line: phoneLine(row, where(row)) },
+    phone: { unit: row.shows === 1 ? "show" : "shows", line: phoneLine(row) },
   }));
 }
 
 /**
- * The countries above the table (HSA-489): a country shows while one of its venues shows, and sorts
- * by the table's column. A venue or town sort orders them by name; first and last by their own span.
+ * The place list (A4.1, HSA-443, HSA-673): one plain table of every venue, with its town, count of
+ * shows and first and last show, most shows first. Every column sorts. The search and the sort run
+ * in the browser; Country, State, Town and "Band or player" pick a name, and the server reads the
+ * list again.
  */
-function placeGroups(list: PublicPlaceList): InstantGroup[] {
-  const ranks = nameRanks(list.roots, (root) => root.name, compareNames);
-  return list.roots.map((root) => {
-    const rank = ranks.get(root) ?? 0;
-    return {
-      key: String(root.id),
-      cell: [{ text: root.name, href: publicHref("Place", root.slug) ?? undefined }],
-      note: showsText(root.shows),
-      values: { [NAME_KEY]: rank, town: rank, shows: root.shows, first: root.firstAt, last: root.lastAt },
-    };
-  });
-}
-
-/** The place list (A4.1, HSA-443, HSA-489): one table of every venue, with its town, region, count of shows and first and last show, under the countries. The search and the sort run in the browser. */
 export function PlaceListView({ list }: { list: PublicPlaceList }) {
   return (
     <PlaceTable
@@ -78,9 +64,13 @@ export function PlaceListView({ list }: { list: PublicPlaceList }) {
       columns={COLUMNS}
       rows={placeRows(list)}
       defaults={{ sort: "shows", dir: "desc" }}
+      picks={[
+        { name: "country", label: PLACE_LIST_WORDS.country, find: PLACE_LIST_WORDS.countryFind, options: list.names.country },
+        { name: "state", label: PLACE_LIST_WORDS.state, find: PLACE_LIST_WORDS.stateFind, options: list.names.state },
+        { name: "town", label: PLACE_LIST_WORDS.town, find: PLACE_LIST_WORDS.townFind, options: list.names.town },
+        { name: "with", label: PLACE_LIST_WORDS.with, find: PLACE_LIST_WORDS.withFind, options: list.names.with },
+      ]}
       noun={["venue", "venues"]}
-      groups={{ heading: PLACE_LIST_WORDS.browse, intro: PLACE_LIST_WORDS.browseIntro, items: placeGroups(list) }}
-      tableHeading={PLACE_LIST_WORDS.table}
     />
   );
 }

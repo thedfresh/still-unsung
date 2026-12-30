@@ -4,7 +4,8 @@ import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { songsByTitle } from "@/lib/works/song-list";
 import { personPageWhere, visibleWhere } from "@/lib/data/visibility";
-import { listTitles, showLabelOf, writerKind } from "@/lib/data/labels";
+import { listTitles, showLabelOf, TRADITIONAL, writtenBy, writerLabels, writtenByText, type WriterCredit } from "@/lib/data/labels";
+import { showIndex } from "@/lib/data/order";
 import { songPerformances, summariesOfSongs } from "@/lib/data/counting";
 import { performersOf, type Performers } from "@/lib/data/membership";
 import { publicBands, type PublicBand } from "@/lib/data/shows/public-list-find";
@@ -21,10 +22,11 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * with how, and the first and last such show (HSA-581). It shows no plays, so a search finds it and
  * no count holds it. A fixed number of queries, whatever the number of works.
  *
- * Three filters, each on a module's answer: who wrote it (the credits, `writerKind`), who sang it
- * and who played on it (`performersOf` of the membership module). The last two pick one record from
- * a list of names (`songListNames`; user, 2026-12-23): the address holds its slug, and a value that
- * is not in the list is no filter.
+ * Three filters, each on a module's answer: who wrote it (the credits, `writtenBy`), who sang it
+ * and who played on it (`performersOf` of the membership module). Each picks one name from a list
+ * (`writerPicks`, `songListNames`; user, 2026-12-23): the address holds a writer's key, or a slug,
+ * and a value that is not in the list is no filter. Each row carries its "Written by" column.
+ * With a name picked, `picked` holds the header's setlists and years of the plays that pass.
  *
  * "Sung by" and "Played with" work song by song, not show by show (user, 2026-12-29): a guest on
  * one song of a show finds that song only. They pick performances, and one performance must pass
@@ -33,8 +35,8 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  *
  * The search matches the title and the other names switched on to show, folded (no case, accents
  * or punctuation). It never matches a match spelling here, so a result never reveals one. The page
- * reads the list with no search and no writer filter: the browser applies them, on each row's
- * `otherNames` and `wrote` (HSA-443). The list is a few hundred works, in title order, with no pages.
+ * reads the list with no search: the browser applies it, on each row's `otherNames` (HSA-443). The
+ * list is a few hundred works, in title order, with no pages.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
   const [works, performed, people, bands] = await Promise.all([
@@ -51,7 +53,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
         credits: {
           where: { ...visibleWhere("credit"), person: visibleWhere("person"), passageId: null, versionId: null },
           orderBy: [{ position: "asc" }, { id: "asc" }],
-          select: { kind: true, role: { select: { name: true } }, person: { select: { name: true, lastName: true, key: true } } },
+          select: { kind: true, certainty: true, role: { select: { name: true } }, person: { select: { name: true, lastName: true, key: true } } },
         },
       },
     }),
@@ -62,8 +64,9 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   const withCredits = works.map((work) => ({
     ...work,
     kind: work.workKind.name,
-    credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, name: credit.person.name, lastName: credit.person.lastName, isHunter: isHunterKey(credit.person.key) })),
+    credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, certainty: credit.certainty, name: credit.person.name, lastName: credit.person.lastName, key: credit.person.key, isHunter: isHunterKey(credit.person.key) })),
   }));
+  const ofWork = new Map(withCredits.map((work) => [work.id, work]));
   const titles = listTitles(withCredits);
   // Only the performances of a listed song: every name of the two pills must find one.
   const songs = new Set(works.flatMap((work) => (work.workKind.tickedByDefault ? [work.id] : [])));
@@ -73,20 +76,25 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   });
   const picks = songListNames(performances.map(({ by }) => by), people, bands);
   const passes = [picks.sang.find((name) => name.value === query.sang), picks.with.find((name) => name.value === query.with)].flatMap((pick) => (pick ? [pick.passes] : []));
-  const summaries = await summariesOfSongs(db, performances.flatMap(({ one, by }) => (passes.every((pass) => pass(by)) ? [one] : [])));
-  const matching = withCredits.filter((work) => {
-    // A song only heard or played only at a studio session is listed with no plays: a search finds it, no count holds it.
-    if (!summaries.has(work.id) || !holdsName([work.title, ...work.shownOtherNames], query.q)) return false;
-    return !query.wrote || writerKind(work) === query.wrote;
-  });
+  const named = performances.flatMap(({ one, by }) => (passes.every((pass) => pass(by)) ? [one] : []));
+  // "Written by" picks a writer (the person's key) or "traditional", from the writers of the songs the two pills leave.
+  const listedWorks = [...new Set(named.map((one) => one.workId))].flatMap((id) => ofWork.get(id) ?? []);
+  const writers = writerLabels(listedWorks);
+  const wroteNames = writerPicks(listedWorks, writers);
+  const wrote = wroteNames.find((name) => name.value === query.wrote);
+  const kept = wrote ? named.filter((one) => wrote.passes(ofWork.get(one.workId))) : named;
+  const summaries = await summariesOfSongs(db, kept);
+  // A song only heard or played only at a studio session is listed with no plays: a search finds it, no count holds it.
+  const matching = withCredits.filter((work) => summaries.has(work.id) && holdsName([work.title, ...work.shownOtherNames], query.q));
   const showIds = [...new Set(matching.flatMap((work) => {
     const summary = summaries.get(work.id);
     return summary ? [summary.first, summary.last] : [];
   }))];
-  const shows = await loadShowLabels(db, showIds);
+  const [shows, index] = await Promise.all([loadShowLabels(db, showIds), showIndex(db)]);
   const labels = new Map(shows.map((row) => [row.id, showLabelOf(row)]));
   const rows: PublicSongRow[] = matching.map((work) => {
     const summary = summaries.get(work.id);
+    const names = writtenBy(work, writers);
     return {
       id: work.id,
       title: titles.get(work.id) ?? work.title,
@@ -96,13 +104,37 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
       last: summary ? (labels.get(summary.last) ?? null) : null,
       firstPosition: summary?.firstPosition ?? null,
       lastPosition: summary?.lastPosition ?? null,
-      wrote: writerKind(work),
+      writtenBy: { text: writtenByText(work, names), names: work.traditional ? [{ label: TRADITIONAL, doubt: null }] : names.map(({ label, doubt }) => ({ label, doubt })) },
       otherNames: work.shownOtherNames,
       heardOnly: summary?.heardKinds ?? [],
     };
   });
+  // With a name picked, the header's setlists and years are those of the counted plays that pass, never the archive's.
+  const playedAt = new Set(kept.flatMap((one) => (one.heard === null ? [one.showId] : [])));
+  const span = index.yearSpan(playedAt);
+  const facts = passes.length > 0 || wrote ? { setlists: playedAt.size, span: span.first !== null && span.last !== null ? { first: span.first, last: span.last } : null } : null;
   const shown = ({ value, label, group }: SongListName): SongListName => ({ value, label, group });
-  return songsByTitle(rows, { sang: picks.sang.map(shown), with: picks.with.map(shown) });
+  return songsByTitle(rows, { wrote: wroteNames.map(shown), sang: picks.sang.map(shown), with: picks.with.map(shown) }, facts);
+}
+
+/** A work as the "Written by" pill reads it. */
+type WriterWork = { traditional: boolean; credits: readonly WriterCredit[] };
+
+/**
+ * The names of the "Written by" pill: each writer of a listed song by the whole name, and
+ * Traditional when a listed song is traditional, in name order. Each finds a song. The value is
+ * the person's key, so two people of one name stay apart.
+ */
+function writerPicks(works: readonly WriterWork[], labels: ReadonlyMap<string, string>): (SongListName & { passes: (work: WriterWork | undefined) => boolean })[] {
+  const people = new Map<string, string>();
+  for (const work of works) for (const one of writtenBy(work, labels)) people.set(one.key, one.name);
+  const writers = [...people].map(([key, name]) => ({
+    value: key,
+    label: name,
+    passes: (work: WriterWork | undefined) => work !== undefined && writtenBy(work, labels).some((one) => one.key === key),
+  }));
+  const traditional = works.some((work) => work.traditional) ? [{ value: "traditional", label: TRADITIONAL, passes: (work: WriterWork | undefined) => work?.traditional === true }] : [];
+  return sortByName([...writers, ...traditional], (name) => name.label);
 }
 
 /** A person with a page (`personPageWhere`), for a list of names. */

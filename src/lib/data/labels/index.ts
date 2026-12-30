@@ -10,3 +10,4 @@ export * from "./card";
 export * from "./work-title";
 export * from "./agent-reference";
 export * from "./item-label";
+export * from "./written-by";

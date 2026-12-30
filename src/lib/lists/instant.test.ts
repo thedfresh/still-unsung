@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { compareNames } from "@/lib/order/names";
-import { countedShown, holdsSearch, inTab, instantHref, keptParams, nameRanks, nextDir, searchKey, shownGroups, sortHref, sortRows, sortValues, stateOf, type InstantColumn } from "./instant";
+import { countedShown, holdsSearch, instantHref, keptParams, nameRanks, nextDir, searchKey, sortHref, sortRows, sortValues, stateOf, type InstantColumn } from "./instant";
 
 describe("countedShown", () => {
   const row = (key: string, uncounted?: boolean) => ({ key, cells: {}, values: {}, names: [key], uncounted });
@@ -43,13 +43,6 @@ describe("the instant list's search", () => {
     expect(holdsSearch(key, "")).toBe(true);
     expect(holdsSearch(key, "  ")).toBe(true);
     expect(holdsSearch(key, "&")).toBe(true);
-  });
-
-  it("puts a row with no tab under All only", () => {
-    expect(inTab({ tab: null }, "")).toBe(true);
-    expect(inTab({ tab: null }, "hunter")).toBe(false);
-    expect(inTab({ tab: "hunter" }, "hunter")).toBe(true);
-    expect(inTab({ tab: "others" }, "hunter")).toBe(false);
   });
 });
 
@@ -98,23 +91,20 @@ describe("the instant list's address", () => {
   ];
 
   it("reads a missing direction as the column's first, and a bad sort as the default", () => {
-    expect(stateOf({ q: "", sort: "plays", dir: "", tab: "" }, columns, "title")).toEqual({ q: "", sort: "plays", dir: "desc", tab: "" });
-    expect(stateOf({ q: "", sort: "town", dir: "", tab: "" }, columns, "title")).toEqual({ q: "", sort: "title", dir: "asc", tab: "" });
+    expect(stateOf({ q: "", sort: "plays", dir: "" }, columns, "title")).toEqual({ q: "", sort: "plays", dir: "desc" });
+    expect(stateOf({ q: "", sort: "town", dir: "" }, columns, "title")).toEqual({ q: "", sort: "title", dir: "asc" });
   });
 
-  it("reads an unknown tab as All, and keeps at most 100 characters of the search", () => {
-    const tabs = ["", "hunter", "others"];
-    expect(stateOf({ q: "", sort: "", dir: "", tab: "bogus" }, columns, "title", tabs).tab).toBe("");
-    expect(stateOf({ q: "", sort: "", dir: "", tab: "hunter" }, columns, "title", tabs).tab).toBe("hunter");
-    expect(stateOf({ q: "x".repeat(150), sort: "", dir: "", tab: "" }, columns, "title", tabs).q).toHaveLength(100);
-    expect(stateOf({ q: "x", sort: "plays", dir: "asc", tab: "hunter" }, columns, "title")).toEqual({ q: "x", sort: "plays", dir: "asc", tab: "hunter" });
+  it("keeps at most 100 characters of the search", () => {
+    expect(stateOf({ q: "x".repeat(150), sort: "", dir: "" }, columns, "title").q).toHaveLength(100);
+    expect(stateOf({ q: "x", sort: "plays", dir: "asc" }, columns, "title")).toEqual({ q: "x", sort: "plays", dir: "asc" });
   });
 
   it("leaves defaults out, keeps the server's filters, and drops the old page parameter", () => {
     const defaults = { sort: "title", dir: "asc" } as const;
-    expect(instantHref("/songs", "", { q: "", sort: "title", dir: "asc", tab: "" }, defaults, "wrote")).toBe("/songs");
-    expect(instantHref("/songs", "?sang=Ann&page=3", { q: " fern ", sort: "plays", dir: "desc", tab: "hunter" }, defaults, "wrote")).toBe("/songs?sang=Ann&q=fern&sort=plays&dir=desc&wrote=hunter");
-    expect(instantHref("/songs", "?q=old&sort=plays&dir=desc", { q: "", sort: "title", dir: "desc", tab: "" }, defaults, "wrote")).toBe("/songs?dir=desc");
+    expect(instantHref("/songs", "", { q: "", sort: "title", dir: "asc" }, defaults)).toBe("/songs");
+    expect(instantHref("/songs", "?sang=Ann&wrote=ann-key&page=3", { q: " fern ", sort: "plays", dir: "desc" }, defaults)).toBe("/songs?sang=Ann&wrote=ann-key&q=fern&sort=plays&dir=desc");
+    expect(instantHref("/songs", "?q=old&sort=plays&dir=desc", { q: "", sort: "title", dir: "desc" }, defaults)).toBe("/songs?dir=desc");
   });
 });
 
@@ -156,35 +146,5 @@ describe("a record page's sorted table", () => {
 
   it("carries every other parameter into the no-script form", () => {
     expect(keptParams("view=complete&sort=gap&dir=desc&page=3")).toEqual([["view", "complete"]]);
-  });
-});
-
-describe("the groups above an instant table", () => {
-  // Invented: country A (name rank 0, 9 shows, first at 5) and B (rank 1, 20 shows, first at 1).
-  const groups = [
-    { key: "a", values: { name: 0, shows: 9, first: 5 } },
-    { key: "b", values: { name: 1, shows: 20, first: 1 } },
-    { key: "c", values: { name: 2, shows: 3, first: null } },
-  ];
-  const rows = [
-    { key: "v1", group: "a" },
-    { key: "v2", group: "b" },
-    { key: "v3", group: "b" },
-    { key: "v4", group: null },
-  ];
-  const keys = (list: { key: string }[]) => list.map((one) => one.key);
-
-  it("shows only the groups with a row in view", () => {
-    expect(keys(shownGroups(groups, rows, new Set(["v1", "v2", "v3", "v4"]), "name", "asc"))).toEqual(["a", "b"]);
-    expect(keys(shownGroups(groups, rows, new Set(["v3"]), "name", "asc"))).toEqual(["b"]);
-    expect(shownGroups(groups, rows, new Set(["v4"]), "name", "asc")).toEqual([]);
-  });
-
-  it("follows the table's sort column and direction, by the group's own values", () => {
-    const all = new Set(["v1", "v2"]);
-    expect(keys(shownGroups(groups, rows, all, "shows", "desc"))).toEqual(["b", "a"]);
-    expect(keys(shownGroups(groups, rows, all, "shows", "asc"))).toEqual(["a", "b"]);
-    expect(keys(shownGroups(groups, rows, all, "first", "asc"))).toEqual(["b", "a"]);
-    expect(keys(shownGroups(groups, rows, all, "name", "desc"))).toEqual(["b", "a"]);
   });
 });

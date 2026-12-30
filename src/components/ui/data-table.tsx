@@ -46,9 +46,12 @@ export interface DataRow {
   hidden?: boolean;
 }
 
-/** The cell styles of a "scroll" table, once on the table instead of on every cell. */
+/**
+ * The cell styles of a "scroll" table, once on the table instead of on every cell. The first and
+ * last cells have no outer padding, so the rows line up with the page edge (HSA-673).
+ */
 const SCROLL_CELLS =
-  "[&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-body [&_tr[data-muted]_td]:text-muted [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_tbody_tr:last-child]:border-b-0";
+  "[&_td]:px-3 [&_td]:py-1.5 [&_td]:align-top [&_td]:text-body [&_tr[data-muted]_td]:text-muted [&_tbody_tr]:border-b [&_tbody_tr]:border-line [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:first-child]:pl-0 [&_th:last-child]:pr-0";
 
 /** A row of a "scroll" table: native table markup, so a long list stays small. Only a phone layout adds roles: its grid would drop the table semantics (Safari). */
 function LeanRow({ row, columns, phone }: { row: DataRow; columns: readonly DataColumn[]; phone: boolean }) {
@@ -68,7 +71,7 @@ function LeanRow({ row, columns, phone }: { row: DataRow; columns: readonly Data
 }
 
 /** A phone row: two columns (the name, the count), the second line across both. The cells' own padding goes. */
-const PHONE_ROW = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:px-3 max-sm:py-2 [&_td]:max-sm:p-0!";
+const PHONE_ROW = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:py-2 [&_td]:max-sm:p-0!";
 const PHONE_CELLS = {
   name: "max-sm:col-start-1 max-sm:min-w-0 max-sm:break-words",
   count: "max-sm:col-start-2 max-sm:text-right max-sm:tabular-nums",
@@ -150,18 +153,18 @@ export function DataTable({
   const table = (
     <table role="table" className={`w-full border-collapse text-small ${stack ? "stack-table max-sm:block" : SCROLL_CELLS} ${phoneOnly("max-sm:block")}`}>
       <caption className="sr-only">{caption}</caption>
-      <thead role="rowgroup" className={`bg-surface ${sm("max-sm:sr-only")} ${phoneOnly("max-sm:block")}`}>
-        <tr role="row" className={phoneOnly("max-sm:flex max-sm:flex-wrap max-sm:border-b max-sm:border-line")}>
+      <thead role="rowgroup" className={`${stack ? "bg-surface" : ""} ${sm("max-sm:sr-only")} ${phoneOnly("max-sm:block")}`}>
+        <tr role="row" className={phoneOnly("max-sm:flex max-sm:flex-wrap max-sm:gap-x-4 max-sm:border-b-2 max-sm:border-gold")}>
           {columns.map((column) => (
             <th
               key={column.key}
               role="columnheader"
               scope="col"
               aria-sort={column.sort ? (column.sort.sorted ?? "none") : undefined}
-              className={`border-b border-line px-3 py-2 ${phoneOnly("max-sm:border-b-0")} text-label font-semibold uppercase tracking-wider text-muted ${column.align === "end" ? "text-right" : "text-left"}`}
+              className={`${stack ? "border-b border-line uppercase tracking-wider text-muted" : "border-b-2 border-gold text-body"} px-3 py-2 ${phoneOnly("max-sm:border-b-0 max-sm:px-0")} text-label font-semibold ${column.align === "end" ? "text-right" : "text-left"}`}
             >
               {column.sort?.onSort ? (
-                <button type="button" onClick={column.sort.onSort} className="inline-flex min-h-6 items-center gap-1 uppercase tracking-wider underline-offset-3 hover:underline">
+                <button type="button" onClick={column.sort.onSort} className={`inline-flex min-h-6 items-center gap-1 underline-offset-3 hover:underline ${stack ? "uppercase tracking-wider" : column.sort.sorted ? "text-gold-darker" : ""}`}>
                   {column.label}
                   <SortMark sorted={column.sort.sorted} />
                 </button>
@@ -185,7 +188,7 @@ export function DataTable({
   );
   if (stack) return <div className="overflow-hidden rounded-card border border-line bg-paper shadow-card">{table}</div>;
   return (
-    <div tabIndex={0} role="region" aria-label={typeof caption === "string" ? caption : undefined} className="relative overflow-x-auto rounded-card border border-line bg-paper shadow-card">
+    <div tabIndex={0} role="region" aria-label={typeof caption === "string" ? caption : undefined} className="relative overflow-x-auto">
       {table}
     </div>
   );

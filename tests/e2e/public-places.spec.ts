@@ -45,7 +45,9 @@ test.describe("public place pages", () => {
     await expect(page.getByRole("link", { name: fixture.names.hallNew, exact: true })).toBeVisible();
     await checkPage(page, `/places?q=${fixture.tag}`);
     await page.goto("/places");
-    await expect(page.getByRole("heading", { level: 2, name: "Browse by place" })).toBeVisible();
+    // One plain list (HSA-673): no "Browse by place" block; the country is a pill.
+    await expect(page.getByRole("heading", { level: 2, name: "Browse by place" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Country", exact: true })).toBeVisible();
     await checkPage(page, "/places");
   });
 });

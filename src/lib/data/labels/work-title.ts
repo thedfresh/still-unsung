@@ -20,7 +20,7 @@ export interface TitleWork {
 }
 
 /** The last name of a person: the stored last name, else the last word of the name. */
-function lastNameOf(credit: TitleCredit): string {
+export function lastNameOf(credit: Pick<TitleCredit, "name" | "lastName">): string {
   const stored = credit.lastName?.trim();
   if (stored) return stored;
   const words = credit.name.trim().split(/\s+/);
