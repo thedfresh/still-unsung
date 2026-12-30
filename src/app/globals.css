@@ -556,7 +556,7 @@ body {
 
 /*
  * The tapes page's recordings under a show (HSA-666): one line each, in line with the place from
- * the small screen up. The pill, the links by name and the taper, wrapping as words.
+ * `md` up. The pill, the links by name and the taper, wrapping as words.
  */
 @utility row-recordings {
   grid-column: 1 / -1;
