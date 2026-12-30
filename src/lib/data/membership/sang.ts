@@ -12,6 +12,8 @@ export interface SangAtRow {
   slug: string | null;
   /** The counted shows where the person sang the work. */
   shows: number;
+  /** Those shows' IDs. */
+  showIds: number[];
   /** The parts sung, in lower case, in the order first met: "lead", "harmony", "backing". */
   roles: string[];
 }
@@ -50,5 +52,5 @@ export async function sangAt(db: PrismaClient, person: { id: number; key: string
     entry.roles.add(hit.role);
     byWork.set(hit.work.id, entry);
   }
-  return [...byWork].map(([workId, entry]) => ({ workId, title: entry.title, slug: entry.slug, shows: entry.shows.size, roles: [...entry.roles] }));
+  return [...byWork].map(([workId, entry]) => ({ workId, title: entry.title, slug: entry.slug, shows: entry.shows.size, showIds: [...entry.shows], roles: [...entry.roles] }));
 }

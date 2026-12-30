@@ -262,16 +262,22 @@ export async function showsWithPlays(db: PrismaClient, workIds: number[]): Promi
   return rows.map((row) => row.id);
 }
 
-export interface WorkPlaysSummary {
-  workId: number;
-  timesPlayed: number;
+/** Some shows of a work in the show order, with the first and the last of them. */
+interface WorkShowSpan {
   first: number;
   last: number;
   /** The places of the first and the last show in the show index, for a sort by them (internal). */
   firstPosition: number;
   lastPosition: number;
-  /** The shows it was played at, in the show order. */
+  /** The shows it was played (or heard) at, in the show order. */
   showIds: number[];
+  /** The place of each of `showIds` in the show index (internal). */
+  positions: number[];
+}
+
+export interface WorkPlaysSummary extends WorkShowSpan {
+  workId: number;
+  timesPlayed: number;
 }
 
 /**
@@ -316,31 +322,59 @@ async function showsByWork(db: PrismaClient, where: Prisma.SegmentWhereInput): P
   return showsOf;
 }
 
+/** The span of shows already in the show order, at least one. */
+function spanOf(showIds: number[], positions: number[]): WorkShowSpan {
+  const end = showIds.length - 1;
+  return { first: showIds[0], last: showIds[end], firstPosition: positions[0], lastPosition: positions[end], showIds, positions };
+}
+
 /** A work's shows in the show order, with the first and the last and their places in the index (for a sort). */
-function showSpanOf(index: Awaited<ReturnType<typeof showIndex>>, shows: Set<number>) {
+function showSpanOf(index: Awaited<ReturnType<typeof showIndex>>, shows: Set<number>): WorkShowSpan {
   const showIds = index.sort([...shows], (id) => id);
-  const first = showIds[0];
-  const last = showIds[showIds.length - 1];
-  return { first, last, firstPosition: index.positionOf(first) ?? 0, lastPosition: index.positionOf(last) ?? 0, showIds };
+  return spanOf(showIds, showIds.map((id) => index.positionOf(id) ?? 0));
+}
+
+/** The part of a span at these shows, or null when none of its shows is among them. */
+function spanWithin(span: WorkShowSpan, shows: ReadonlySet<number>): WorkShowSpan | null {
+  const kept = span.showIds.flatMap((id, at) => (shows.has(id) ? [at] : []));
+  return kept.length === 0 ? null : spanOf(kept.map((at) => span.showIds[at]), kept.map((at) => span.positions[at]));
+}
+
+/**
+ * A work's plays at these shows only: the count and the first and last show follow the shows. For
+ * a filter of the song list ("Sung by", "Played with"). Null with no counted play at any of them.
+ */
+export function playsWithin(summary: WorkPlaysSummary, shows: ReadonlySet<number>): WorkPlaysSummary | null {
+  const span = spanWithin(summary, shows);
+  return span && { workId: summary.workId, timesPlayed: span.showIds.length, ...span };
 }
 
 /** A public work's heard instances, for a song with no counted play (HSA-581). */
-export interface WorkHeardSummary {
+export interface WorkHeardSummary extends WorkShowSpan {
   workId: number;
   /**
    * How it was heard, each once: the heard words in the order of `HEARD_ORDER`, then the type of a
    * show that does not count, in lower case ("studio session"; item 189).
    */
   kinds: string[];
-  first: number;
-  last: number;
-  firstPosition: number;
-  lastPosition: number;
-  /** The shows it was heard at, in the show order. */
-  showIds: number[];
+  /** How it was heard at each show, by the show's ID. */
+  kindsAt: ReadonlyMap<number, ReadonlySet<string>>;
 }
 
 const HEARD_ORDER: readonly HeardWord[] = ["fragment", "quote", "aborted", "soundcheck"];
+
+/** A heard summary of the shows of the span, its kinds in the order of `WorkHeardSummary.kinds`. */
+function heardSummaryOf(workId: number, kindsAt: WorkHeardSummary["kindsAt"], span: WorkShowSpan): WorkHeardSummary {
+  const kinds = new Set(span.showIds.flatMap((id) => [...(kindsAt.get(id) ?? [])]));
+  const heardKinds: string[] = HEARD_ORDER.filter((kind) => kinds.has(kind));
+  return { workId, kinds: [...heardKinds, ...[...kinds].filter((kind) => !heardKinds.includes(kind)).sort()], kindsAt, ...span };
+}
+
+/** How a work was heard at these shows only, as `playsWithin`. Null when it was not heard at any of them. */
+export function heardWithin(summary: WorkHeardSummary, shows: ReadonlySet<number>): WorkHeardSummary | null {
+  const span = spanWithin(summary, shows);
+  return span && heardSummaryOf(summary.workId, summary.kindsAt, span);
+}
 
 /**
  * For every public work heard at a counted show (`heardWhere`, `quotedWhere`) or performed at a
@@ -361,12 +395,11 @@ export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, W
       select: { workId: true, set: { select: { showId: true, show: { select: { showType: { select: { name: true } } } } } } },
     }),
   ]);
-  const found = new Map<number, { kinds: Set<string>; shows: Set<number> }>();
+  const found = new Map<number, Map<number, Set<string>>>();
   const add = (workId: number, showId: number, kind: string) => {
-    const one = found.get(workId) ?? { kinds: new Set<string>(), shows: new Set<number>() };
-    one.kinds.add(kind);
-    one.shows.add(showId);
-    found.set(workId, one);
+    const kindsAt = found.get(workId) ?? new Map<number, Set<string>>();
+    kindsAt.set(showId, (kindsAt.get(showId) ?? new Set<string>()).add(kind));
+    found.set(workId, kindsAt);
   };
   for (const row of heard) if (row.workId !== null) add(row.workId, row.set.showId, heardWord(row));
   for (const row of quotes) {
@@ -375,10 +408,7 @@ export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, W
   }
   for (const row of elsewhere) if (row.workId !== null) add(row.workId, row.set.showId, (row.set.show.showType?.name ?? "show").toLowerCase());
   const out = new Map<number, WorkHeardSummary>();
-  for (const [workId, { kinds, shows }] of found) {
-    const heardKinds: string[] = HEARD_ORDER.filter((kind) => kinds.has(kind));
-    out.set(workId, { workId, kinds: [...heardKinds, ...[...kinds].filter((kind) => !heardKinds.includes(kind)).sort()], ...showSpanOf(index, shows) });
-  }
+  for (const [workId, kindsAt] of found) out.set(workId, heardSummaryOf(workId, kindsAt, showSpanOf(index, new Set(kindsAt.keys()))));
   return out;
 }
 
