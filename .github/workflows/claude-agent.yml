@@ -184,7 +184,7 @@ jobs:
               echo "$BRANCH, which is checked out. Read its commits first (git log and git diff against"
               echo "origin/main). The last commit can hold unfinished work, saved when the run ended."
               echo "Keep what is good, finish the rest, and do not start again from nothing."
-              echo "If git branch -r lists origin/$BRANCH-saved-<n>, that branch holds more saved work."
+              git ls-remote --heads origin "$BRANCH-saved-*" | sed 's#.*refs/heads/#More saved work is on origin/#'
               echo "EOF_NOTE"
             } >> "$GITHUB_ENV"
             echo "Saved work: $BRANCH has no pull request yet; this run goes on from it."; exit 0
@@ -458,6 +458,7 @@ jobs:
           git show "${{ github.sha }}:scripts/save-agent-work.mjs" > /tmp/save-agent-work.mjs
           node /tmp/save-agent-work.mjs
 
+      # This repository is public, and so is the artifact: the script leaves the private files out.
       - name: Keep the work that GitHub refused
         if: ${{ always() && steps.save.outputs.bundle != '' }}
         uses: actions/upload-artifact@v7
@@ -465,6 +466,7 @@ jobs:
           name: unsaved-work
           path: ${{ steps.save.outputs.bundle }}
           if-no-files-found: error
+          retention-days: 7
 
       - name: Move the ticket to In Review with the PR link
         if: ${{ !cancelled() && steps.pr.outputs.url != '' }}

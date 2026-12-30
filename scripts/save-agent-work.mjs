@@ -6,7 +6,9 @@
 // 2. Then it commits the files that Claude had not committed, and pushes them. Not when a pull
 //    request is ready (PR_FOUND): a stray file must not go into it. This repository is public, so
 //    it leaves out private and large files (`refusal`).
-// 3. When GitHub takes no push, it writes the commits to a git bundle, which the workflow keeps.
+// 3. When GitHub takes no push, it writes the work to a git bundle, which the workflow keeps as an
+//    artifact. Anyone can download it, so the same files stay out of it, also when Claude committed
+//    them. No bundle when GitHub refused the push because of a secret.
 //
 // It never overwrites commits on GitHub: then the work goes to `<branch>-saved-<run id>`. It uses an
 // index of its own, so a git command that was cut short (a left index.lock) does not stop it.
@@ -25,8 +27,9 @@ for (const [name, value] of Object.entries({ REMOTE, BRANCH, TICKET, START_SHA, 
 }
 
 const RETRY_MS = Number(process.env.RETRY_MS ?? 5000);
-/** The largest new file that the safety net commits. */
+/** The largest new file that the safety net commits. A file that git has already may be larger. */
 const MAX_BYTES = 500_000;
+const MIGRATION = /^prisma\/migrations\/[^/]+\/migration\.sql$/;
 const PRIVATE_NAME = /(^|\/)(\.env[^/]*|[^/]*\.(dump|sql|pem|key))$/i;
 
 /** Runs git with hooks off: a hook from the checkout must not run with the workflow's token. Prints no address, which holds the token. */
@@ -45,14 +48,24 @@ function onGitHub() {
   return found.ok ? (found.out.split(/\s/)[0] || null) : undefined;
 }
 
-/** Pushes a commit: to the branch, else to a branch of its own. Three tries. The branch's name, or null. */
+/** True after GitHub refused a push because it holds a secret (push protection). */
+let holdsSecret = false;
+
+/** The branch that takes a commit: the ticket's, unless GitHub's has other commits, then one of its own. The next run looks for the ticket's branch, so another kind of error never changes the name. */
+function branchFor(commit) {
+  const tip = onGitHub();
+  const other = tip && !git(["merge-base", "--is-ancestor", tip, commit]).ok;
+  return other ? `${BRANCH}-saved-${RUN_ID}` : BRANCH;
+}
+
+/** Pushes a commit, in three tries. The branch's name, or null. */
 function push(commit) {
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    for (const branch of [BRANCH, `${BRANCH}-saved-${RUN_ID}`]) {
-      const pushed = git(["push", REMOTE, `${commit}:refs/heads/${branch}`]);
-      if (pushed.ok) return branch;
-      console.log(`Push to ${branch} failed: ${pushed.err}`);
-    }
+    const branch = branchFor(commit);
+    const pushed = git(["push", REMOTE, `${commit}:refs/heads/${branch}`]);
+    if (pushed.ok) return branch;
+    console.log(`Push to ${branch} failed: ${pushed.err}`);
+    if (/GH013|push protection|cannot contain secrets/i.test(pushed.err)) holdsSecret = true;
     if (attempt < 3) wait(RETRY_MS);
   }
   return null;
@@ -62,20 +75,54 @@ function push(commit) {
 function refusal(path, blob, size, referenceBlobs) {
   if (path.startsWith("reference/") || path === "reference") return "the private planning repository";
   if (path.startsWith(".github/workflows/")) return "a workflow file, which this login cannot push";
-  if (PRIVATE_NAME.test(path)) return "a private kind of file";
+  if (PRIVATE_NAME.test(path) && !MIGRATION.test(path)) return "a private kind of file";
   if (size > MAX_BYTES) return "too large";
   if (referenceBlobs.has(blob)) return "a copy of a private file";
   return null;
 }
 
+/** The private repository's files as git blobs, or null when they cannot be read. */
+function privateBlobs() {
+  const reference = git(["-C", REFERENCE_DIR, "ls-tree", "-r", "HEAD"]);
+  return reference.ok ? new Set(reference.out.split("\n").map((line) => line.split(/\s/)[2])) : null;
+}
+
+/** Takes the files that stay out (`refusal`) from an index, back to how `base` has them. The paths, or null after an error. */
+function takeOut(base, env, referenceBlobs) {
+  // Raw, one line per file: ":old-mode new-mode old-blob new-blob status\tpath".
+  const changed = git(["-c", "core.quotePath=false", "diff-index", "--cached", "--raw", "--no-renames", "--no-abbrev", base], env);
+  if (!changed.ok) return null;
+  const out = [];
+  for (const line of changed.out.split("\n").filter(Boolean)) {
+    const [facts, path] = line.split("\t");
+    const [, mode, , blob, status] = facts.split(" ");
+    if (status === "D" && !path.startsWith(".github/workflows/")) continue;
+    const size = mode === "160000" || status !== "A" ? 0 : Number(git(["cat-file", "-s", blob]).out);
+    const why = mode === "160000" ? "another repository" : refusal(path, blob, size, referenceBlobs);
+    if (!why) continue;
+    console.log(`Not saved: ${path} (${why}).`);
+    if (!git(["reset", "-q", base, "--", path], env).ok) return null;
+    out.push(path);
+  }
+  return out;
+}
+
+/** A commit of an index on top of `parent`, or null when it changes nothing. */
+function commitIndex(parent, env) {
+  const tree = git(["write-tree"], env);
+  if (!tree.ok || tree.out === git(["rev-parse", `${parent}^{tree}`]).out) return null;
+  const who = { GIT_AUTHOR_NAME: "Claude", GIT_AUTHOR_EMAIL: "noreply@anthropic.com", GIT_COMMITTER_NAME: "Claude", GIT_COMMITTER_EMAIL: "noreply@anthropic.com" };
+  const commit = git(["commit-tree", tree.out, "-p", parent, "-m", "Unfinished work, saved when the run ended", "-m", `Refs: ${TICKET}`], who);
+  return commit.ok ? commit.out : null;
+}
+
 /** Commits the files that Claude had not committed, on top of `head`. The new commit, or null when there is nothing to add. */
 function commitLeftovers(head) {
-  const reference = git(["-C", REFERENCE_DIR, "ls-tree", "-r", "HEAD"]);
-  if (!reference.ok) {
+  const blobs = privateBlobs();
+  if (!blobs) {
     console.log("::warning::The private repository cannot be read, so uncommitted files are not saved: one could be a private copy.");
     return null;
   }
-  const referenceBlobs = new Set(reference.out.split("\n").map((line) => line.split(/\s/)[2]));
   const index = join(AGENT_TMP, "save-index");
   mkdirSync(AGENT_TMP, { recursive: true });
   const own = git(["rev-parse", "--git-path", "index"]).out;
@@ -86,24 +133,27 @@ function commitLeftovers(head) {
     console.log(`::warning::Uncommitted files are not saved: ${added.err}`);
     return null;
   }
-  // Raw, one line per file: ":old-mode new-mode old-blob new-blob status\tpath".
-  const changed = git(["-c", "core.quotePath=false", "diff-index", "--cached", "--raw", "--no-renames", "--no-abbrev", head], env).out;
-  for (const line of changed.split("\n").filter(Boolean)) {
-    const [facts, path] = line.split("\t");
-    const [, mode, , blob, status] = facts.split(" ");
-    if (status === "D" && !path.startsWith(".github/workflows/")) continue;
-    const size = mode === "160000" || status === "D" ? 0 : Number(git(["cat-file", "-s", blob]).out);
-    const why = mode === "160000" ? "another repository" : refusal(path, blob, size, referenceBlobs);
-    if (!why) continue;
-    console.log(`Not saved: ${path} (${why}).`);
-    const back = git(["reset", "-q", head, "--", path], env);
-    if (!back.ok) return null;
+  return takeOut(head, env, blobs) ? commitIndex(head, env) : null;
+}
+
+/**
+ * The work as a commit that may go in a public file: the commit itself when none of its files must
+ * stay out, else one new commit without them (a bundle holds each commit's files, also a file that
+ * a later commit deleted). Null when that cannot be told.
+ */
+function publicCommit(commit) {
+  const blobs = privateBlobs();
+  if (!blobs || holdsSecret) return null;
+  const env = { GIT_INDEX_FILE: join(AGENT_TMP, "bundle-index") };
+  let clean = true;
+  for (const one of git(["rev-list", `${START_SHA}..${commit}`]).out.split("\n").filter(Boolean)) {
+    const taken = git(["read-tree", one], env).ok ? takeOut(START_SHA, env, blobs) : null;
+    if (!taken) return null;
+    if (taken.length > 0) clean = false;
   }
-  const tree = git(["write-tree"], env);
-  if (!tree.ok || tree.out === git(["rev-parse", `${head}^{tree}`]).out) return null;
-  const who = { GIT_AUTHOR_NAME: "Claude", GIT_AUTHOR_EMAIL: "noreply@anthropic.com", GIT_COMMITTER_NAME: "Claude", GIT_COMMITTER_EMAIL: "noreply@anthropic.com" };
-  const commit = git(["commit-tree", tree.out, "-p", head, "-m", "Unfinished work, saved when the run ended", "-m", `Refs: ${TICKET}`], who);
-  return commit.ok ? commit.out : null;
+  if (clean) return commit;
+  if (!git(["read-tree", commit], env).ok || !takeOut(START_SHA, env, blobs)) return null;
+  return commitIndex(START_SHA, env);
 }
 
 /** Sends a commit to GitHub, or writes it to a bundle. False when it is only in the bundle. */
@@ -114,10 +164,15 @@ function save(commit, what) {
     return true;
   }
   const bundle = join(AGENT_TMP, "unsaved-work.bundle");
-  git(["update-ref", "refs/heads/unsaved-work", commit]);
+  const kept = publicCommit(commit);
+  if (!kept) {
+    console.log(`::error::GitHub took no push, and the work (${what}) may hold a private file or a secret, so it is not kept in a public file.`);
+    return false;
+  }
+  git(["update-ref", "refs/heads/unsaved-work", kept]);
   const written = git(["bundle", "create", bundle, `${START_SHA}..refs/heads/unsaved-work`]);
   if (written.ok && GITHUB_OUTPUT) appendFileSync(GITHUB_OUTPUT, `bundle=${bundle}\n`);
-  console.log(`::error::GitHub took no push. ${written.ok ? `The work (${what}) is in this run's artifact "unsaved-work".` : `The bundle failed too: ${written.err}`}`);
+  console.log(`::error::GitHub took no push. ${written.ok ? `The work (${what}) is in this run's artifact "unsaved-work", for 7 days.` : `The bundle failed too: ${written.err}`}`);
   return false;
 }
 
