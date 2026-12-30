@@ -469,7 +469,8 @@ the files they import too (HSA-619).
 - A list longer than 200 rows is cut into pages, except an instant list: one plain table that
   the browser searches and sorts, with no groups above it and its rows on the page edge
   (`InstantTable`, `src/lib/lists/instant.ts`; the song and place lists). A pill that picks a
-  name is read by the server. Its rows stay lean (a name, its link, numbers), and its PR gives
+  name is read by the server. It checks the name against all the names of the pill, so a second
+  pill never drops it, and each name shows the rows it leaves. Its rows stay lean (a name, its link, numbers), and its PR gives
   the page's HTML size.
   (review: R9; `tests/e2e/instant-lists.spec.ts`)
 

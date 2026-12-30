@@ -92,9 +92,10 @@ describe("the song list", () => {
     const of = (title: string) => rows.find((song) => song.title === title)?.writtenBy.text;
     expect([of("Alpha Hunter"), of("Beta Both"), of("Gamma Other"), of("Delta Trad")]).toEqual(["Hunter", "Hunter/Other", "Other", "Traditional"]);
     expect(names.wrote).toEqual([
-      { value: "pat-other", label: "Pat Other" },
-      { value: "robert-hunter", label: "Robert Hunter" },
-      { value: "traditional", label: "Traditional" },
+      // Each with the songs it leaves that have a counted play: Hunter's fragment and quote do not count, as beside the box.
+      { value: "pat-other", label: "Pat Other", count: 2 },
+      { value: "robert-hunter", label: "Robert Hunter", count: 2 },
+      { value: "traditional", label: "Traditional", count: 1 },
     ]);
     expect(await titles({ wrote: "hunter-and-others" })).toEqual(await titles({}));
   });
@@ -120,15 +121,36 @@ describe("the song list", () => {
   it("gives the names to pick from: public singers, then the bands with a show and the people of a lineup, never Hunter or a private person", async () => {
     const { names } = await listPublicSongs(parseQuery(songListParamsSchema, {}), db);
     expect(names.sang).toEqual([
-      { value: "robert-hunter", label: "Robert Hunter" },
-      { value: "sam-singer", label: "Sam Singer" },
+      { value: "robert-hunter", label: "Robert Hunter", count: 3 },
+      { value: "sam-singer", label: "Sam Singer", count: 1 },
     ]);
     expect(names.with).toEqual([
-      { value: "band:comfort", label: "Comfort", group: "Bands" },
-      { value: "person:sam-singer", label: "Sam Singer", group: "People" },
+      { value: "band:comfort", label: "Comfort", group: "Bands", count: 2 },
+      { value: "person:sam-singer", label: "Sam Singer", group: "People", count: 2 },
     ]);
     expect(JSON.stringify(names)).not.toMatch(/Vic|vic-hidden|Idle/);
     expect(await titles({ sang: "vic-hidden" })).toEqual(await titles({}));
+  });
+
+  it("keeps a pick that a second pick leaves no song: the list is empty, and the name stays in its pill (HSA-673)", async () => {
+    // Sam sang none of the traditional songs: no song, not all of Sam's songs.
+    const none = await listPublicSongs(parseQuery(songListParamsSchema, { wrote: "traditional", sang: "sam-singer" }), db);
+    expect(none.rows).toEqual([]);
+    expect(none.names.wrote.find((one) => one.value === "traditional")).toMatchObject({ count: 0 });
+    expect(none.names.sang.find((one) => one.value === "sam-singer")).toMatchObject({ count: 0 });
+    // Two picks that share a song list it.
+    expect(await titles({ wrote: "traditional", with: "person:sam-singer" })).toEqual(["Delta Trad"]);
+  });
+
+  it("gives each name the count of songs it leaves, which follows the other pills, Band or player too (HSA-673)", async () => {
+    const counts = (names: { value: string; count?: number }[]) => Object.fromEntries(names.map((one) => [one.value, one.count]));
+    const { names } = await listPublicSongs(parseQuery(songListParamsSchema, { with: "band:comfort" }), db);
+    // With Comfort: Beta Both (Hunter and Pat) and Delta Trad; Hunter's Alpha and Pat's Gamma are not Comfort's.
+    expect(counts(names.wrote)).toEqual({ "pat-other": 1, "robert-hunter": 1, traditional: 1 });
+    // Sam sang Beta Both; Hunter sang Delta Trad, as Vic is not public.
+    expect(counts(names.sang)).toEqual({ "robert-hunter": 1, "sam-singer": 1 });
+    // A writer's pick narrows the names of "Band or player" too.
+    expect(counts((await listPublicSongs(parseQuery(songListParamsSchema, { wrote: "traditional" }), db)).names.with)).toEqual({ "band:comfort": 1, "person:sam-singer": 1 });
   });
 
   it("lists a song only heard with no plays, how it was heard, and its first and last show where heard (HSA-581)", async () => {

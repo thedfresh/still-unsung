@@ -48,13 +48,15 @@ export interface PlaceListName {
   value: string;
   label: string;
   group?: string;
+  /** The venues the name leaves among the other picks (HSA-673): shown beside the name. */
+  count?: number;
 }
 
 /** The whole place list, most shows first: no paging (HSA-443). */
 export interface PublicPlaceList {
   rows: PublicPlaceRow[];
   total: number;
-  /** The names of the four pills (HSA-673): each finds a venue among the other picks. */
+  /** The names of the four pills (HSA-673), with their counts: each finds a venue among the other picks, but the picked name is always there. */
   names: { country: PlaceListName[]; state: PlaceListName[]; town: PlaceListName[]; with: PlaceListName[] };
   /** The header's counts: the venues listed, and their towns and countries. */
   totals: { venues: number; towns: number; countries: number };

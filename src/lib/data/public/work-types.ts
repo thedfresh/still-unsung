@@ -197,6 +197,8 @@ export interface SongListName {
   value: string;
   label: string;
   group?: string;
+  /** The songs the name leaves among the other picks (HSA-673): shown beside the name. */
+  count?: number;
 }
 
 /** The names of the song list's three pills: who wrote a song, who sang it, and the bands and people it was played with. */

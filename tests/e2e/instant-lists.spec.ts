@@ -181,6 +181,8 @@ test.describe("the place list filters and sorts in the browser", () => {
     await bar.getByRole("button", { name: "Country", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Country" });
     await panel.getByRole("combobox", { name: "Find a country" }).fill(a.names.country);
+    // Each name has its count of venues beside it (HSA-673).
+    await expect(panel.getByRole("option", { name: a.names.country })).toHaveText(new RegExp(`${a.names.country}\\s*\\d+$`));
     await panel.getByRole("option", { name: a.names.country }).click();
     await expect(page).toHaveURL(new RegExp(`country=${a.slugs.country}`));
     await expect(page.getByRole("button", { name: `Country: ${a.names.country}` })).toBeVisible();
@@ -190,6 +192,16 @@ test.describe("the place list filters and sorts in the browser", () => {
     await page.getByRole("button", { name: "Clear Country" }).click();
     await expect(page).toHaveURL(/\/places$/);
     await expect(listTable(page).getByRole("link", { name: b.names.club, exact: true })).toBeVisible();
+  });
+
+  test("on a phone, the count of the list has its own line under the pills, in view (HSA-673)", async ({ page }) => {
+    await seedPublicPlaces();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/places");
+    const count = page.getByRole("search", { name: "Venues" }).getByRole("status");
+    await expect(count).toHaveText(/\d+ venues?$/);
+    const [box, pill] = [await count.boundingBox(), await page.getByRole("button", { name: "Country", exact: true }).boundingBox()];
+    expect(box && pill && box.x + box.width <= 390 && box.y >= pill.y + pill.height).toBe(true);
   });
 
   test("every column sorts, the town too", async ({ page }) => {

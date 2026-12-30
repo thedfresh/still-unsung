@@ -42,19 +42,6 @@ export interface InstantPhone {
   line: InstantPhonePart[];
 }
 
-/**
- * The second line of a row on a phone, from the first and last show: both dates joined by "–", or
- * one date when the two are the same show or only one exists. `lead` says what a lone date is.
- */
-export function phoneDates(first: InstantCellPart | undefined, last: InstantCellPart | undefined, sameShow: boolean, leads: { first: string; last: string; only: string }): InstantPhonePart[] {
-  if (!first || !last) {
-    const one = first ?? last;
-    return one ? [{ ...one, lead: leads.only }] : [];
-  }
-  if (sameShow) return [{ ...first, lead: leads.only }];
-  return [{ ...first, lead: leads.first }, { text: " – ", sep: true }, { ...last, lead: leads.last }];
-}
-
 /** A row: what it shows, what it sorts by, and the names the search box matches. */
 export interface InstantRow {
   key: string;

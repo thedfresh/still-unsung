@@ -7,14 +7,15 @@ import { publicHref } from "@/lib/record-links";
 import { island } from "@/components/ui/island";
 import { InstantTable } from "@/components/ui/list/instant-table";
 import { showCell } from "@/components/ui/list/show-cell";
+import { LIST_ROW_TYPE } from "@/components/ui/styles";
 
 /** The list: an island on the plain public server (HSA-610), so it filters and sorts in the page. */
 const PlaceTable = island("instant-table", InstantTable);
 
 const COLUMNS: InstantColumn[] = [
-  { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: "sm:min-w-48", phone: "name" },
+  { key: "name", label: PLACE_LIST_WORDS.colPlace, firstDir: "asc", className: `sm:min-w-48 ${LIST_ROW_TYPE}`, phone: "name" },
   { key: "town", label: PLACE_LIST_WORDS.colTown, firstDir: "asc", phone: "hidden" },
-  { key: "shows", label: PLACE_LIST_WORDS.colShows, firstDir: "desc", align: "end", phone: "count" },
+  { key: "shows", label: PLACE_LIST_WORDS.colShows, firstDir: "desc", align: "end", className: LIST_ROW_TYPE, phone: "count" },
   { key: "first", label: PLACE_LIST_WORDS.colFirst, firstDir: "asc", className: "whitespace-nowrap", phone: "hidden" },
   { key: "last", label: PLACE_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap", phone: "hidden" },
 ];

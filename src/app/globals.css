@@ -137,6 +137,10 @@
   --text-setlist-phone: 1rem;
   --text-setlist-phone--line-height: 1.75;
 
+  /* The name and the count of a row of the song and place lists, in the serif (HSA-673: 17 px on 23 px). */
+  --text-list-row: 1.0625rem;
+  --text-list-row--line-height: 1.4375rem;
+
   /* The homepage's welcome sentence, in the serif (round 3: 21 px; 18.5 px on a phone, HSA-390). */
   --text-welcome: 1.3125rem;
   --text-welcome--line-height: 1.5;

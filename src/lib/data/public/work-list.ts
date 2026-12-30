@@ -24,8 +24,11 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  *
  * Three filters, each on a module's answer: who wrote it (the credits, `writtenBy`), who sang it
  * and who played on it (`performersOf` of the membership module). Each picks one name from a list
- * (`writerPicks`, `songListNames`; user, 2026-12-23): the address holds a writer's key, or a slug,
- * and a value that is not in the list is no filter. Each row carries its "Written by" column.
+ * (`writerPicks`, `songListNames`; user, 2026-12-23): the address holds a writer's key, or a slug.
+ * A value counts when it is one of all the names of its pill, with no other pill applied; any other
+ * value is no filter. So a pick never drops when a second pick leaves it no song: the list is then
+ * empty. Each name has the count of songs it leaves among the other pills (HSA-673), and a name
+ * with none is not offered, except the picked one. Each row carries its "Written by" column.
  * With a name picked, `picked` holds the header's setlists and years of the plays that pass.
  *
  * "Sung by" and "Played with" work song by song, not show by show (user, 2026-12-29): a guest on
@@ -75,14 +78,28 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     return by && songs.has(one.workId) ? [{ one, by }] : [];
   });
   const picks = songListNames(performances.map(({ by }) => by), people, bands);
-  const passes = [picks.sang.find((name) => name.value === query.sang), picks.with.find((name) => name.value === query.with)].flatMap((pick) => (pick ? [pick.passes] : []));
-  const named = performances.flatMap(({ one, by }) => (passes.every((pass) => pass(by)) ? [one] : []));
-  // "Written by" picks a writer (the person's key) or "traditional", from the writers of the songs the two pills leave.
-  const listedWorks = [...new Set(named.map((one) => one.workId))].flatMap((id) => ofWork.get(id) ?? []);
+  // "Written by" picks a writer (the person's key) or "traditional", from the writers of every listed song.
+  const listedWorks = [...new Set(performances.map(({ one }) => one.workId))].flatMap((id) => ofWork.get(id) ?? []);
   const writers = writerLabels(listedWorks);
   const wroteNames = writerPicks(listedWorks, writers);
-  const wrote = wroteNames.find((name) => name.value === query.wrote);
-  const kept = wrote ? named.filter((one) => wrote.passes(ofWork.get(one.workId))) : named;
+  // A pick applies when it is one of all the names of its pill, whatever the other pills hold; any other value is no filter.
+  const chosen = { wrote: wroteNames.find((name) => name.value === query.wrote), sang: picks.sang.find((name) => name.value === query.sang), with: picks.with.find((name) => name.value === query.with) };
+  const pass = (pill: SongPill, { one, by }: (typeof performances)[number]) => {
+    if (pill === "wrote") return !chosen.wrote || chosen.wrote.passes(ofWork.get(one.workId));
+    const pick = chosen[pill];
+    return !pick || pick.passes(by);
+  };
+  const passesBut = (but: SongPill | null) => performances.filter((performance) => SONG_PILLS.every((pill) => pill === but || pass(pill, performance)));
+  const kept = passesBut(null).map(({ one }) => one);
+  // The count beside each name: the songs it leaves among the other pills, as the count beside the box counts them.
+  const nameCounts = {
+    wrote: songCounts(passesBut("wrote"), ({ one }) => {
+      const work = ofWork.get(one.workId);
+      return work ? [...writtenBy(work, writers).map((writer) => writer.key), ...(work.traditional ? ["traditional"] : [])] : [];
+    }),
+    sang: songCounts(passesBut("sang"), ({ by }) => picks.sangOf(by)),
+    with: songCounts(passesBut("with"), ({ by }) => picks.withOf(by)),
+  };
   const summaries = await summariesOfSongs(db, kept);
   // A song only heard or played only at a studio session is listed with no plays: a search finds it, no count holds it.
   const matching = withCredits.filter((work) => summaries.has(work.id) && holdsName([work.title, ...work.shownOtherNames], query.q));
@@ -112,9 +129,37 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   // With a name picked, the header's setlists and years are those of the counted plays that pass, never the archive's.
   const playedAt = new Set(kept.flatMap((one) => (one.heard === null ? [one.showId] : [])));
   const span = index.yearSpan(playedAt);
-  const facts = passes.length > 0 || wrote ? { setlists: playedAt.size, span: span.first !== null && span.last !== null ? { first: span.first, last: span.last } : null } : null;
-  const shown = ({ value, label, group }: SongListName): SongListName => ({ value, label, group });
-  return songsByTitle(rows, { wrote: wroteNames.map(shown), sang: picks.sang.map(shown), with: picks.with.map(shown) }, facts);
+  const facts = SONG_PILLS.some((pill) => chosen[pill]) ? { setlists: playedAt.size, span: span.first !== null && span.last !== null ? { first: span.first, last: span.last } : null } : null;
+  // A name that leaves no song is not offered, but the picked name always is, so its button keeps it.
+  const shown = (pill: SongPill, names: readonly SongListName[]): SongListName[] =>
+    names.flatMap(({ value, label, group }) => {
+      const count = nameCounts[pill].get(value) ?? 0;
+      return count > 0 || value === chosen[pill]?.value ? [{ value, label, ...(group ? { group } : {}), count }] : [];
+    });
+  return songsByTitle(rows, { wrote: shown("wrote", wroteNames), sang: shown("sang", picks.sang), with: shown("with", picks.with) }, facts);
+}
+
+/** The song list's three pills, by their names in the address. */
+const SONG_PILLS = ["wrote", "sang", "with"] as const;
+type SongPill = (typeof SONG_PILLS)[number];
+
+/**
+ * How many songs each name leaves (HSA-673), counted as the count beside the search box counts
+ * rows (`countedShown`): the songs with a counted play, or every song when none has one.
+ * `namesOf` gives the values of the names a performance passes.
+ */
+function songCounts<T extends { one: { workId: number; heard: unknown } }>(performances: readonly T[], namesOf: (performance: T) => readonly string[]): Map<string, number> {
+  const played = new Map<string, Set<number>>();
+  const heard = new Map<string, Set<number>>();
+  for (const performance of performances) {
+    for (const value of namesOf(performance)) {
+      const into = performance.one.heard === null ? played : heard;
+      const works = into.get(value) ?? new Set<number>();
+      works.add(performance.one.workId);
+      into.set(value, works);
+    }
+  }
+  return new Map([...new Set([...played.keys(), ...heard.keys()])].map((value) => [value, played.get(value)?.size || heard.get(value)?.size || 0]));
 }
 
 /** A work as the "Written by" pill reads it. */
@@ -162,7 +207,11 @@ interface SongListPick extends SongListName {
  * every name finds a song and no name with a song is missing. Only public records with a slug: the
  * list is sent with the page.
  */
-function songListNames(performers: readonly Performers[], people: readonly PagePerson[], bands: readonly PublicBand[]): { sang: SongListPick[]; with: SongListPick[] } {
+function songListNames(
+  performers: readonly Performers[],
+  people: readonly PagePerson[],
+  bands: readonly PublicBand[],
+): { sang: SongListPick[]; with: SongListPick[]; sangOf: (by: Performers) => string[]; withOf: (by: Performers) => string[] } {
   const [singers, players, bandIds] = [new Set<number>(), new Set<number>(), new Set<number | null>()];
   for (const by of performers) {
     for (const id of by.singers) singers.add(id);
@@ -170,7 +219,13 @@ function songListNames(performers: readonly Performers[], people: readonly PageP
     bandIds.add(by.bandId);
   }
   const named = sortByName(people.filter((person) => person.slug !== null), (person) => person.name);
+  const slugOf = new Map(named.map((person) => [person.id, person.slug ?? ""]));
+  const bandSlugOf = new Map(bands.map((band) => [band.id, band.slug ?? ""]));
+  const slugs = (ids: Iterable<number | null>, of: ReadonlyMap<number, string>, prefix: string) => [...ids].flatMap((id) => (id !== null && of.get(id) ? [`${prefix}${of.get(id)}`] : []));
   return {
+    // The values of the names a performance passes: what each name's count adds up.
+    sangOf: (by) => slugs(by.singers, slugOf, ""),
+    withOf: (by) => [...slugs([by.bandId], bandSlugOf, "band:"), ...slugs(by.lineup, slugOf, "person:")],
     sang: named.filter((person) => singers.has(person.id)).map(({ id, slug, name }) => ({ value: slug ?? "", label: name, passes: (by) => by.singers.has(id) })),
     with: [
       ...bands.filter((band) => band.slug !== null && bandIds.has(band.id)).map(({ id, slug, name, displayName }) => ({ value: `band:${slug}`, label: displayName ?? name, group: "Bands", passes: (by: Performers) => by.bandId === id })),

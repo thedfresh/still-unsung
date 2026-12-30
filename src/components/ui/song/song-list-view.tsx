@@ -7,14 +7,15 @@ import { SONGS_LIST } from "@/lib/works/song-list";
 import { island } from "@/components/ui/island";
 import { InstantTable } from "@/components/ui/list/instant-table";
 import { showCell } from "@/components/ui/list/show-cell";
+import { LIST_ROW_TYPE } from "@/components/ui/styles";
 
 /** The list: an island on the plain public server (HSA-609), so it filters and sorts in the page. */
 const SongTable = island("instant-table", InstantTable);
 
 const COLUMNS: InstantColumn[] = [
-  { key: "title", label: SONG_LIST_FORM_WORDS.colSong, firstDir: "asc", className: "sm:min-w-48", phone: "name" },
+  { key: "title", label: SONG_LIST_FORM_WORDS.colSong, firstDir: "asc", className: `sm:min-w-48 ${LIST_ROW_TYPE}`, phone: "name" },
   { key: "wrote", label: SONG_LIST_FORM_WORDS.wrote, firstDir: "asc", phone: "hidden" },
-  { key: "plays", label: SONG_LIST_WORDS.colSetlists, firstDir: "desc", align: "end", phone: "count" },
+  { key: "plays", label: SONG_LIST_WORDS.colSetlists, firstDir: "desc", align: "end", className: LIST_ROW_TYPE, phone: "count" },
   { key: "first", label: SONG_LIST_WORDS.colFirst, firstDir: "asc", className: "whitespace-nowrap", phone: "hidden" },
   { key: "last", label: SONG_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap", phone: "hidden" },
 ];

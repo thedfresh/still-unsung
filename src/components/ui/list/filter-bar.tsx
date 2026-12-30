@@ -42,8 +42,8 @@ interface Props {
  * the search field, the pills, "Reset all filters" while a filter is set, and the count at the
  * right. A pill opens a list of names and shows the picked name, with a button beside it that
  * clears the pick. The panels are the show list's (`usePanels`). On a narrow screen the search
- * field has its own row, and the pills are one row that scrolls sideways, as on the show list
- * (user, 2026-12-23).
+ * field has its own row, the pills are one row that scrolls sideways, as on the show list
+ * (user, 2026-12-23), and the count has its own line under them (HSA-673).
  */
 export function FilterBar({ id, formId, caption, searchLabel, q, picks, picked, count, noun, resetHref, onSearch, onPick, onReset }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -59,7 +59,7 @@ export function FilterBar({ id, formId, caption, searchLabel, q, picks, picked, 
             {searchLabel}
           </label>
           <input id={id} form={formId} type="search" name="q" value={q} maxLength={SEARCH_MAX} autoComplete="off" placeholder={searchLabel} onChange={(event) => onSearch(event.target.value)} className={SEARCH} />
-          {/* The pills and the count: one row, which scrolls sideways on a narrow screen, as on the show list. */}
+          {/* The pills: one row, which scrolls sideways on a narrow screen, as on the show list. */}
           <div className="flex min-w-0 flex-1 basis-full items-center gap-2 overflow-x-auto py-1 sm:basis-0">
             {picks.map((field) => {
               const name = picked.get(field.name);
@@ -89,10 +89,11 @@ export function FilterBar({ id, formId, caption, searchLabel, q, picks, picked, 
                 {RESET_FILTERS}
               </a>
             )}
-            <p role="status" aria-live="polite" className="ml-auto shrink-0 whitespace-nowrap pl-2 text-small text-body">
-              {shownCountText(count.shown, count.total, noun[0], noun[1])}
-            </p>
           </div>
+          {/* The count: at the right of the pills from 640 px; on a phone its own line under them, as drawn, so it is always in view. */}
+          <p role="status" aria-live="polite" className="basis-full whitespace-nowrap text-small text-body sm:shrink-0 sm:basis-auto sm:pl-2">
+            {shownCountText(count.shown, count.total, noun[0], noun[1])}
+          </p>
           {panels.open !== null && (
             <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
               {openPick ? (
