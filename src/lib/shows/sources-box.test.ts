@@ -18,7 +18,7 @@ const base = (over: Partial<CreditRow>): CreditRow => ({
   place: null,
   recordingId: null,
   recordingPublic: false,
-  recordingLinked: false,
+  recordingCirculates: false,
   tape: false,
   contributorId: null,
   contributorName: null,
@@ -129,10 +129,10 @@ describe("buildSourcesBox", () => {
     expect(text(buildSourcesBox([cite(9, "Test Base (testbase.example)", null, { ...website, sourceUrl: "https://testbase.example/" })], { ...SHOW, hasSetlist: false }))).toEqual(["Test Base (testbase.example)"]);
   });
 
-  it("says whether a recording circulates: it does when it has a public link", () => {
+  it("says whether a recording circulates", () => {
     expect(text(buildSourcesBox([], { ...SHOW, recordings: [false] }))).toEqual(["Setlist: Uncirculated recording"]);
     // A cited recording, of this show or another.
-    const cited = (recordingLinked: boolean) => base({ recordingId: 30, recordingPublic: true, recordingLinked, aspect: "SHOW_DATE" });
+    const cited = (recordingCirculates: boolean) => base({ recordingId: 30, recordingPublic: true, recordingCirculates, aspect: "SHOW_DATE" });
     expect(text(buildSourcesBox([cited(true)], { ...SHOW, hasSetlist: false }))).toEqual(["Date: Circulating recording"]);
     expect(text(buildSourcesBox([cited(false)], { ...SHOW, hasSetlist: false }))).toEqual(["Date: Uncirculated recording"]);
   });

@@ -137,11 +137,17 @@ describe("the Sources box read", () => {
     await cite(fixture.showId, await source("SECRET-TAPE-TITLE-q6", false, "tape list"), "SHOW_SETLIST", { place: "SECRET-TAPE-PLACE-q6" });
     const rows = await loadShowCredits(db, fixture.showId);
     expect(rows.map((one) => [one.tape, one.sourceKind, one.place])).toEqual([[true, null, null]]);
-    // With a link to hear a recording of the show, the tape circulates; with none, it does not.
-    const { recordings } = (await getPublicShow(fixture.slug, db))!;
-    const linked = recordings.some((one) => one.links.length > 0);
-    expect(boxText((await getPublicShow(fixture.slug, db))!)).toEqual([linked ? "Setlist: Circulating recording" : "Setlist: Uncirculated recording"]);
-    await query(`UPDATE external_ids SET "isActive" = false WHERE "entityId" = ANY($1)`, [recordings.map((one) => one.id)]);
+    // The recording's own mark says whether the tape circulates. A link to hear it does not count.
+    const ids = (await getPublicShow(fixture.slug, db))!.recordings.map((one) => one.id);
+    expect(ids).not.toEqual([]);
+    await query(`UPDATE external_ids SET "isActive" = false WHERE "entityId" = ANY($1)`, [ids]);
+    await query(`UPDATE recordings SET "inCirculation" = true WHERE id = ANY($1)`, [ids]);
+    expect(boxText((await getPublicShow(fixture.slug, db))!)).toEqual(["Setlist: Circulating recording"]);
+    // A cited recording follows its mark too.
+    await query(`INSERT INTO citations ("entityId", "recordingId", aspect, "updatedAt") VALUES ($1, $2, 'SHOW_DATE'::"CitationAspect", now())`, [fixture.showId, ids[0]]);
+    expect(boxText((await getPublicShow(fixture.slug, db))!)).toEqual(["Date: Circulating recording", "Setlist: Circulating recording"]);
+    await query(`DELETE FROM citations WHERE "entityId" = $1 AND "recordingId" = $2`, [fixture.showId, ids[0]]);
+    await query(`UPDATE recordings SET "inCirculation" = false WHERE id = ANY($1)`, [ids]);
     const show = (await getPublicShow(fixture.slug, db))!;
     expect(boxText(show)).toEqual(["Setlist: Uncirculated recording"]);
     expect(JSON.stringify([rows, show])).not.toContain("SECRET");
