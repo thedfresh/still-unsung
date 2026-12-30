@@ -76,7 +76,7 @@ describe("the list of dates", () => {
     for (const one of entries) expect(one.className).toContain("band-stripe");
     // The venue once per entry, beside the dates; the kind of show after it.
     expect(entries[0].querySelectorAll("[data-place]")).toHaveLength(1);
-    expect(entries[1].querySelector("[data-place]")?.textContent).toBe("Invented BarnStudio session");
+    expect(entries[1].querySelector("[data-place]")?.textContent).toBe("Invented Barn Studio session");
     // One heading for the year, with its count.
     expect(within(page).getByRole("heading", { level: 2 }).textContent).toBe("1978");
     expect(page.textContent).toContain("7 shows");
@@ -95,7 +95,15 @@ describe("the list of dates", () => {
   it("has one fixed width for the date column, so every venue starts at the same point", () => {
     const css = readFileSync(join(__dirname, "../../../app/globals.css"), "utf8");
     const rule = /\.date-entry \{([^}]*)\}/.exec(css)?.[1] ?? "";
-    expect(rule).toMatch(/grid-cols-\[\d+(\.\d+)?rem_minmax\(0,1fr\)\]/);
+    // One width at every screen size: never a width that follows the content.
+    expect(rule.match(/grid-cols-\[[^\]]*\]/g)).toEqual(["grid-cols-[11.25rem_minmax(0,1fr)]"]);
+  });
+
+  it("draws a range of dates as two parts, so it wraps after \"to\" and never inside a date", () => {
+    const range = card(8, 17, { date: { ...card(8, 17).date, dateEndYear: 1978, dateEndMonth: 5, dateEndDay: 19 } });
+    const link = within(render(<DateList cards={[range]} />).container).getByRole("link", { name: /^1978-05-17/ });
+    expect([...link.querySelectorAll("[data-day]")].map((part) => part.textContent)).toEqual(["1978-05-17 to", "1978-05-19"]);
+    expect(link.textContent).toBe("1978-05-17 to 1978-05-19, Invented Club, Testville");
   });
 
   it("has no song counts", () => {
