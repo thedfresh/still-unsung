@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { prerenderToNodeStream } from "react-dom/static";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FilteredCards, type FilteredCardsBase } from "@/components/ui/show/filtered-cards";
+import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
 import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import { hydrateIslands } from "@/public-server/browser/hydrate";
 import { pageLoads, useAddressPath, useAddressQuery, useGoTo } from "@/public-server/browser/page-address";
@@ -66,7 +67,7 @@ const GROUPS = [
   { key: "1978", ids: [1, 2, 3] },
   { key: "1980", ids: [4] },
 ];
-const BASE: FilteredCardsBase = { flags: packFlags(EVERY), span: { first: 1975, last: 1980 }, groups: GROUPS };
+const BASE: FilteredCardsBase = { flags: packFlags(EVERY), span: { first: 1975, last: 1980 }, groups: GROUPS, total: EVERY.length, links: NO_LINK_FILTERS };
 
 /** The page as the plain server sends it from `address`: the island (its HTML, props and script), then every card. */
 async function serverPage(address: string): Promise<void> {
@@ -125,7 +126,7 @@ describe("the pill row island at a date address (HSA-631)", () => {
     );
     expect(window.location.pathname + window.location.search).toBe("/shows/1978?rec=1&setlist=1");
     expect(bar().querySelector('[data-pill="dates"]')?.textContent).toBe("1978");
-    fireEvent.click(within(bar()).getByRole("link", { name: "Clear filters" }));
+    fireEvent.click(within(bar()).getByRole("link", { name: "Clear all" }));
     expect(screen.getByRole("status").textContent).toBe("5 shows");
     act(() => vi.runAllTimers());
     expect(document.querySelector("style")).toBeNull();

@@ -77,14 +77,13 @@ test.describe("public show lists", () => {
     test.slow();
     const fixture = await seedShowList();
     const year = fixture.year;
-    const row = (n: 1 | 2 | 3 | 4 | 5) => page.locator(`[data-show-row] a[href="/shows/${fixture.shows[n]}"]`);
+    const row = (n: 1 | 2 | 3 | 4 | 5) => page.locator(`[data-show-card] a[href="/shows/${fixture.shows[n]}"]`).first();
     await page.goto("/shows");
     const bar = filterBar(page);
     // The plain page lists every show, by year, and is indexed.
     await expect(row(1)).toBeVisible();
-    await expect(page.getByRole("link", { name: `Full setlists on the ${year} page →` })).toHaveAttribute("href", `/shows/${year}`);
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
-    await expect(bar.getByRole("link", { name: "Clear filters" })).toHaveCount(0);
+    await expect(bar.getByRole("link", { name: "Clear all" })).toHaveCount(0);
     // The filters run in the browser: nothing loads from the server while they change.
     const loads: string[] = [];
     page.on("request", (request) => {
@@ -96,7 +95,7 @@ test.describe("public show lists", () => {
     await expect(page).toHaveURL(/on=05-13(&|$)/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("May 13");
     await pickYear(page, year);
-    await expect(page).toHaveURL(new RegExp(`date=${year}(&|$)`));
+    await expect(page).toHaveURL(new RegExp(`/shows/${year}$`));
     await expect(page).not.toHaveURL(/on=/);
     await expect(datesPill(page)).toHaveText(String(year));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(String(year));
@@ -105,13 +104,13 @@ test.describe("public show lists", () => {
     // Has a setlist leaves out show 1, which has none.
     await bar.getByRole("button", { name: "Has a setlist" }).click();
     await expect(page).toHaveURL(/setlist=1/);
-    await expect(row(1)).toHaveCount(0);
+    await expect(row(1)).toBeHidden();
     await expect(row(2)).toBeVisible();
     // Kind of show: interviews alone; no concert passes.
     const kinds = await openPill(page, "Kind of show");
     await kinds.getByRole("checkbox", { name: /^Interviews/ }).check();
     await expect(page).toHaveURL(/kind=interviews/);
-    await expect(row(2)).toHaveCount(0);
+    await expect(row(2)).toBeHidden();
     await kinds.getByRole("checkbox", { name: /^Interviews/ }).uncheck();
     await closePanel(kinds);
     // Bands: several at once.
@@ -120,17 +119,27 @@ test.describe("public show lists", () => {
     await expect(page).toHaveURL(/band=ad-hoc&band=guest-appearances/);
     await expect(bar.locator('[data-pill="bands"]')).toHaveText(/^2 bands/);
     // Clear goes back to the plain page.
-    await bar.getByRole("link", { name: "Clear filters" }).click();
+    await bar.getByRole("link", { name: "Clear all" }).click();
     await expect(page).toHaveURL(/\/shows$/);
     await expect(row(1)).toBeVisible();
     expect(loads).toEqual([]);
 
-    // A filter that only a link sets lists at once, shows as a chip beside Clear, and the view is not indexed.
+    // A place in the address lists at once, shows by name in the row, and the view is not indexed.
     await page.goto(`/shows?place=${encodeURIComponent(fixture.names.testville)}`);
     await expect(bar.getByRole("link", { name: `Remove Place: ${fixture.names.testville}` })).toHaveAttribute("href", "/shows");
-    await expect(bar.getByRole("link", { name: "Clear filters" })).toHaveAttribute("href", "/shows");
+    await expect(bar.getByRole("link", { name: "Clear all" })).toHaveAttribute("href", "/shows");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
     await expect(row(3)).toHaveCount(0);
+    // Filters combine (HSA-674): the title names them, and removing one keeps the other.
+    await page.goto(`/shows?place=${fixture.slugs.hall}&song=${fixture.slugs.alpha}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${fixture.names.alpha} at ${fixture.names.hall}`);
+    await expect(row(2)).toBeVisible();
+    await expect(row(5)).toHaveCount(0);
+    await bar.getByRole("link", { name: `Remove Song: ${fixture.names.alpha}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/shows\\?place=${fixture.slugs.hall}$`));
+    await expect(row(5)).toBeVisible();
+    await page.goBack();
+    await expect(row(5)).toHaveCount(0);
     await checkPage(page, "/shows?band=comfort&setlist=1");
   });
 
@@ -144,9 +153,11 @@ test.describe("public show lists", () => {
     const now = await (await request.get(`/shows?date=${fixture.year}--${fixture.year}&kind=concerts&kind=spoken&setlist=1`)).text();
     for (const page of [old, now]) {
       expect(page).toMatch(/aria-pressed="true"[^>]*>Has a setlist/);
-      // Only the shows that pass are drawn: show 2 has a setlist, show 1 has none.
-      expect(page).toContain(`href="/shows/${fixture.shows[2]}"`);
-      expect(page).not.toContain(`href="/shows/${fixture.shows[1]}"`);
+      // Every row is in the page; the server's style hides those that do not pass: show 2 has a
+      // setlist, show 1 has none.
+      const cardOf = (slug: string) => page.split('data-show-card="').find((part) => part.includes(`href="/shows/${slug}"`))?.match(/^\d+/)?.[0];
+      expect(page).toContain(`[data-show-card="${cardOf(fixture.shows[1])}"]`);
+      expect(page).not.toContain(`[data-show-card="${cardOf(fixture.shows[2])}"]`);
     }
   });
 

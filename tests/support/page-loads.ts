@@ -8,7 +8,7 @@ import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
-import { listEveryShowCard,listPublicShowIndex, listPublicShowYears, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { listEveryShowCard, listPublicShowIndex, listPublicShowYears, listPublicShows, listShowCards } from "@/lib/data/public/show-list";
 import { listShowsThatWereNot } from "@/lib/data/public/show-werent";
 import { readTapesWanted } from "@/lib/data/public/tapes-wanted";
 import { readRecentUpdates } from "@/lib/data/public/recent-updates";
@@ -111,15 +111,13 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Play index (counted shows with a counted play, in order)", kind: "pass", load: () => playIndex(db) },
     { name: "Song summaries (every work's times played)", kind: "pass", load: () => allWorkSummaries(db) },
     { name: `A work's plays, most played (${works[0][1]} segments; play index read before)`, kind: "record", load: busiestPlays },
-    { name: "Show list", kind: "pass", load: async () => [await listShowsForBrowser(PLAIN_SHOW_LIST, db), await listPublicShowYears(db)] },
+    { name: "Show list", kind: "pass", load: async () => [await listEveryShowCard(db), await listPublicShowYears(db)] },
     { name: "Shows index (years and the six groups)", kind: "pass", load: () => listPublicShowIndex({ band: [] }, db) },
-    // The shows page reads every show as a slim row, with what the browser filters compare (HSA-592).
-    { name: "Shows page, every show as a slim row (HSA-424, HSA-591, HSA-593)", kind: "pass", load: () => listShowsForBrowser(PLAIN_SHOW_LIST, db) },
-    // The plain public server's shows page reads every listed show's full card in one pass (HSA-608).
-    { name: "Shows page on the plain server, every show as a full card (HSA-608)", kind: "pass", load: () => listEveryShowCard(db) },
+    // The shows page reads every listed show's full card in one pass (HSA-608).
+    { name: "Shows page, every show as a full card (HSA-608)", kind: "pass", load: () => listEveryShowCard(db) },
     { name: "Show list, with a recording and a known setlist, no studio sessions", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, rec: true, setlist: true, kind: ["concerts", "interviews", "spoken"] }, db) },
     { name: "Show list, filtered by a band group", kind: "pass", load: () => listPublicShows({ ...PLAIN_SHOW_LIST, band: ["ad-hoc"] }, db) },
-    { name: "Show list, filtered by a person", kind: "pass", load: () => listShowsForBrowser({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
+    { name: "Show list, filtered by a person", kind: "pass", load: () => listShowCards({ ...PLAIN_SHOW_LIST, who: plan.people[person].name }, db) },
     { name: `Show page, Compact view (${shows[0][1]} segments)`, kind: "record", load: () => showPage(biggestShow.slug, "compact") },
     { name: "Show page, Compact view (typical)", kind: "record", load: () => showPage(typicalShow.slug, "compact") },
     { name: "Show page, Complete view", kind: "record", load: () => showPage(biggestShow.slug, "complete") },

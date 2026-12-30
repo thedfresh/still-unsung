@@ -85,8 +85,8 @@ test.describe("the year list's timeline", () => {
     await expect(page).toHaveURL(new RegExp(`${path}\\?band=guest-appearances$`));
     await expect(filterBar(page).getByRole("status")).toHaveText(/^1 of \d+ shows$/);
     await expect(cards).toHaveCount(1);
-    // Clear filters clears the year too: the whole list, at /shows (HSA-631).
-    await filterBar(page).getByRole("link", { name: "Clear filters" }).click();
+    // Clear all clears the year too: the whole list, at /shows (HSA-631).
+    await filterBar(page).getByRole("link", { name: "Clear all" }).click();
     await expect(page).toHaveURL(/\/shows$/);
     await expect(filterBar(page).getByRole("status")).toHaveText(/^\d+ shows$/);
     await checkPage(page, path);

@@ -1,18 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BandGroup } from "@/lib/band-group";
-import type { ShowRow } from "@/lib/data/public/show-list-types";
+import { ListHero } from "@/components/ui/list/list-hero";
+import { showListHeading } from "@/components/ui/list/list-facts";
+import { NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
 import { listFilterOf, packFlags, type ShowFlags } from "@/lib/shows/show-filters";
-import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 import { FilteredCards } from "./filtered-cards";
-import { FilteredShows } from "./filtered-shows";
-import { ShowsHeader } from "./shows-page";
 
 // HSA-670 review: the show list's tinted header follows the pills. The pills change the list and
-// the address in the browser; the title, the breadcrumb and the key facts follow the filter's
-// dates by the server's own rule (`showListHeading`), on the plain server's list (`FilteredCards`)
-// and on Next.js's (`FilteredShows`).
+// the address in the browser; the title, the breadcrumb and the key facts follow every filter by
+// the server's own rule (`showListHeading`; HSA-674).
 
 let query = new URLSearchParams();
 let path = "/shows";
@@ -42,15 +40,15 @@ const GROUPS = [...new Set(SHOWS.map((one) => String(one.year)))].map((key) => (
 }));
 
 /** The header as the server draws it for the address, and the plain server's pill row under it. */
-function openCards(at: string, search = "") {
+function openCards(at: string, search = "", links: LinkFilters = NO_LINK_FILTERS) {
   window.history.replaceState(null, "", `${at}${search ? `?${search}` : ""}`);
   path = at;
   query = new URLSearchParams(search);
   const filter = listFilterOf(at, parseShowListQuery(Object.fromEntries(query)));
   render(
     <>
-      <ShowsHeader flags={SHOWS} span={SPAN} filter={filter} />
-      <FilteredCards base={{ flags: packFlags(SHOWS), span: SPAN, groups: GROUPS }} />
+      <ListHero heading={showListHeading(SHOWS, filter, links)} />
+      <FilteredCards base={{ flags: packFlags(SHOWS), span: SPAN, groups: GROUPS, total: SHOWS.length, links }} />
     </>,
   );
   return screen.getByRole("search", { name: "Find shows" });
@@ -91,16 +89,16 @@ describe("the show list's header follows the pills (HSA-670)", () => {
   it("follows a step ‹ › to the next year, in place, keeping the other filters", () => {
     const bar = openCards("/shows/1978", "rec=1");
     fireEvent.click(within(hero()).getByRole("link", { name: "After: 1980" }));
-    expect(title()).toBe("1980");
-    expect(crumb()).toBe("Shows›1980");
-    expect(facts()).toEqual(["1 Show", "1 Setlist", "0 With a recording"]);
+    expect(title()).toBe("Shows in 1980 with a recording");
+    expect(crumb()).toBe("Shows›1980, Has a recording");
+    expect(facts()).toEqual(["0 Shows", "0 Setlists", "0 With a recording"]);
     expect(within(bar).getByRole("button", { name: "Has a recording" }).getAttribute("aria-pressed")).toBe("true");
     later();
     expect(window.location.pathname + window.location.search).toBe("/shows/1980?rec=1");
-    expect(document.title).toBe("Shows in 1980 – StillUnsung");
+    expect(document.title).toBe("Shows in 1980 with a recording – StillUnsung");
     // The first year has no step before it.
     fireEvent.click(within(hero()).getByRole("link", { name: "Before: 1978" }));
-    expect(title()).toBe("1978");
+    expect(title()).toBe("Shows in 1978 with a recording");
     expect(within(hero()).queryByRole("link", { name: /^Before/ })).toBeNull();
   });
 
@@ -151,9 +149,9 @@ describe("the show list's header follows the pills (HSA-670)", () => {
     expect(facts()).toEqual(["1 Show", "1 Setlist", "1 With a recording"]);
   });
 
-  it("follows Clear filters back to Shows and the archive's facts", () => {
+  it("follows Clear all back to Shows and the archive's facts", () => {
     const bar = openCards("/shows/1978", "rec=1");
-    fireEvent.click(within(bar).getByRole("link", { name: "Clear filters" }));
+    fireEvent.click(within(bar).getByRole("link", { name: "Clear all" }));
     later();
     expect(window.location.pathname).toBe("/shows");
     expect(title()).toBe("Shows");
@@ -161,11 +159,42 @@ describe("the show list's header follows the pills (HSA-670)", () => {
     expect(facts()).toEqual(["4 Shows", "2 Setlists", "2 With a recording", "1978–1984 Years"]);
   });
 
-  it("counts by the dates only: the other pills do not change the header yet (HSA-674 names them)", () => {
+  it("names every pill, counts under them all, and takes the picked band's colour (HSA-674)", () => {
     const bar = openCards("/shows/1978");
     fireEvent.click(within(bar).getByRole("button", { name: "Has a recording" }));
-    expect(title()).toBe("1978");
-    expect(facts()).toEqual(["2 Shows", "1 Setlist", "1 With a recording"]);
+    expect(title()).toBe("Shows in 1978 with a recording");
+    expect(crumb()).toBe("Shows›1978, Has a recording");
+    expect(facts()).toEqual(["1 Show", "1 Setlist", "1 With a recording"]);
+    cleanup();
+    const plain = openCards("/shows");
+    fireEvent.click(within(plain).getByRole("button", { name: /^Band/ }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Band" })).getByRole("checkbox", { name: /^Comfort/ }));
+    expect(title()).toBe("Comfort");
+    expect(facts()).toEqual(["2 Shows", "0 Setlists", "1 With a recording", "1978–1984 Years"]);
+    expect(hero().classList).toContain("band-comfort");
+  });
+
+  it("keeps the server's filters in the titles, the breadcrumb, the steps and the address (HSA-674)", () => {
+    const links: LinkFilters = {
+      ...NO_LINK_FILTERS,
+      picks: [
+        { key: "who", value: "band:comfort", label: "Comfort", found: 1, group: "comfort" },
+        { key: "song", value: "tiger-song", label: "Tiger Song", found: 1 },
+      ],
+    };
+    const bar = openCards("/shows", "who=band:comfort&song=tiger-song", links);
+    later();
+    expect(title()).toBe("Comfort playing Tiger Song");
+    expect(crumb()).toBe("Shows›Comfort, Tiger Song");
+    expect(document.title).toBe("Comfort playing Tiger Song – StillUnsung");
+    expect(hero().classList).toContain("band-comfort");
+    expect(window.location.search).toBe("?who=band:comfort&song=tiger-song");
+    fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Dates" })).getByRole("button", { name: /^1978, / }));
+    expect(title()).toBe("Comfort playing Tiger Song in 1978");
+    expect(within(hero()).getByRole("link", { name: "After: 1980" }).getAttribute("href")).toBe("/shows/1980?who=band%3Acomfort&song=tiger-song");
+    later();
+    expect(window.location.pathname + window.location.search).toBe("/shows/1978?who=band%3Acomfort&song=tiger-song");
   });
 
   it("goes back to what the server drew when the pill row leaves the page", () => {
@@ -175,65 +204,7 @@ describe("the show list's header follows the pills (HSA-670)", () => {
     cleanup();
     path = "/shows";
     query = new URLSearchParams();
-    render(<ShowsHeader flags={SHOWS} span={SPAN} filter={listFilterOf("/shows", parseShowListQuery({}))} />);
+    render(<ListHero heading={showListHeading(SHOWS, listFilterOf("/shows", parseShowListQuery({})))} />);
     expect(title()).toBe("Shows");
-  });
-});
-
-describe("Next.js's show list header follows its pills too", () => {
-  function openRows(search = "") {
-    path = "/shows";
-    query = new URLSearchParams(search);
-    window.history.replaceState(null, "", `/shows${search ? `?${search}` : ""}`);
-    const rows: ShowRow[] = SHOWS.map((one) => ({
-      id: one.id,
-      href: `/shows/show-${one.id}`,
-      date: `${one.year}-05-0${one.id}`,
-      time: null,
-      place: `Hall ${one.id}`,
-      placeHref: null,
-      kind: null,
-      status: null,
-      dateDoubt: null,
-      band: "A band",
-      theme: "theme-robert-hunter",
-    }));
-    render(
-      <>
-        <ShowsHeader flags={SHOWS} span={SPAN} filter={listFilterOf("/shows", parseShowListQuery(Object.fromEntries(query)))} />
-        <FilteredShows
-          base={{
-            query: search ? parseShowListQuery(Object.fromEntries(query)) : PLAIN_SHOW_LIST,
-            rows,
-            flags: packFlags(SHOWS),
-            span: SPAN,
-          }}
-        />
-      </>,
-    );
-  }
-
-  it("keeps a link's own filters in the address of a step, for a new tab", () => {
-    openRows("all=1&song=Tiger+Rose&date=1978");
-    const href = new URL(within(hero()).getByRole("link", { name: "After: 1980" }).getAttribute("href")!, "https://example.test");
-    expect(href.pathname).toBe("/shows");
-    expect(Object.fromEntries(href.searchParams)).toEqual({ all: "1", song: "Tiger Rose", date: "1980" });
-  });
-
-  it("follows a year picked in the Dates picker, and a step of the header", () => {
-    openRows();
-    expect(title()).toBe("Shows");
-    const bar = screen.getByRole("search", { name: "Find shows" });
-    fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Dates" })).getByRole("button", { name: /^1984, / }));
-    expect(title()).toBe("1984");
-    expect(crumb()).toBe("Shows›1984");
-    expect(facts()).toEqual(["1 Show", "0 Setlists", "1 With a recording"]);
-    later();
-    expect(document.title).toBe("Shows in 1984 – StillUnsung");
-    fireEvent.click(within(hero()).getByRole("link", { name: "Before: 1980" }));
-    expect(title()).toBe("1980");
-    later();
-    expect(window.location.search).toBe("?date=1980");
   });
 });

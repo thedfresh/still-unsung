@@ -43,7 +43,7 @@ describe("the search page's found shows island", () => {
     fireEvent.click(screen.getByRole("button", { name: "Has a setlist" }));
     expect(shownLinks()).toEqual(["/shows/invented-1", "/shows/invented-2"]);
     expect(screen.getByRole("status").textContent).toBe("2 of 3 shows");
-    fireEvent.click(screen.getByRole("link", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("link", { name: "Clear all" }));
     expect(shownLinks()).toHaveLength(3);
     expect(pageLoads.assign).not.toHaveBeenCalled();
     expect(pageLoads.replace).not.toHaveBeenCalled();

@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
+import { NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
 import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
-import type { ShowRow } from "@/lib/data/public/show-list-types";
-import type { ShowListQuery } from "@/lib/validation/show-list";
-import { FilteredShows } from "./filtered-shows";
+import { FilteredCards } from "./filtered-cards";
+
+// The pill row's own behaviour (HSA-593, HSA-598, HSA-672, HSA-674), over the show list's cards:
+// the cards are server HTML outside it, so its style says which ones show.
 
 let address = new URLSearchParams();
 vi.mock("next/navigation", () => ({ useSearchParams: () => address, usePathname: () => "/shows" }));
@@ -26,18 +27,25 @@ const FLAGS: ShowFlags[] = [
   { id: 3, year: 1980, month: 5, day: 3, group: "robert-hunter", kind: "interview", spoken: false, rec: false, setlist: false },
   { id: 4, year: 1984, month: 5, day: 4, group: "robert-hunter", kind: "other", spoken: true, rec: false, setlist: true },
 ];
-const ROWS: ShowRow[] = FLAGS.map((one) => ({ id: one.id, href: `/shows/show-${one.id}`, date: `${one.year}-05-0${one.id}`, time: null, place: `Hall ${one.id}`, placeHref: null, kind: null, status: null, dateDoubt: null, band: "A band", theme: "theme-robert-hunter" }));
+const YEARS = [...new Set(FLAGS.map((one) => String(one.year)))];
+const GROUPS = YEARS.map((key) => ({ key, ids: FLAGS.filter((one) => String(one.year) === key).map((one) => one.id) }));
 
 let rerenderList = () => {};
-/** The list on an address: the server's query and the browser's address agree, as on a real load. */
-function list(query: Partial<ShowListQuery> = {}, search = "") {
+/** The row on an address: the server's filters (`links`) and the browser's address agree, as on a real load. */
+function list(search = "", links: LinkFilters = NO_LINK_FILTERS, total = FLAGS.length) {
   address = new URLSearchParams(search);
-  const base = () => ({ query: { ...PLAIN_SHOW_LIST, ...query }, rows: ROWS, flags: packFlags(FLAGS), span: { first: 1978, last: 1984 } });
-  const view = render(<FilteredShows base={base()} />);
-  rerenderList = () => view.rerender(<FilteredShows base={base()} />);
+  const base = { flags: packFlags(FLAGS), span: { first: 1978, last: 1984 }, groups: GROUPS, total, links };
+  const view = render(<FilteredCards base={base} />);
+  rerenderList = () => view.rerender(<FilteredCards base={base} />);
   return screen.getByRole("search", { name: "Find shows" });
 }
-const listed = () => [...document.querySelectorAll("[data-show-row]")].map((row) => Number(row.getAttribute("data-show-row")));
+/** The shows whose cards still show, once the browser has drawn the last change. */
+const listed = () => {
+  settle();
+  const style = [...document.querySelectorAll("style")].map((one) => one.textContent).join("");
+  return FLAGS.map((one) => one.id).filter((id) => !style.includes(`[data-show-card="${id}"]`));
+};
+const here = () => window.location.pathname + window.location.search;
 const count = () => screen.getByRole("status").textContent;
 /** Let the address catch up with the pills. */
 const settle = () => act(() => vi.runAllTimers());
@@ -58,12 +66,11 @@ function typeDate(dates: HTMLElement, text: string) {
 }
 
 describe("the shows page's pill row (HSA-593)", () => {
-  it("lists every show with no filter, grouped by year, with no Clear; Dates comes first, with no chart", () => {
+  it("lists every show with no filter, with no Clear; Dates comes first", () => {
     const bar = list();
     expect(listed()).toEqual([1, 2, 3, 4]);
     expect(count()).toBe("4 shows");
-    expect(screen.getByRole("link", { name: "Full setlists on the 1978 page →" }).getAttribute("href")).toBe("/shows/1978");
-    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Dates", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Dates", "Band", "Kind of show", "Has a setlist", "Has a recording"]);
     expect(within(bar).queryByRole("combobox")).toBeNull();
   });
 
@@ -87,13 +94,13 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(listed()).toEqual([3, 4]);
     expect(within(bar).getByRole("button", { name: /^2 kinds/ })).toBeTruthy();
     settle();
-    expect(window.location.search).toBe("?band=robert-hunter&band=comfort&kind=interviews&kind=spoken");
+    expect(here()).toBe("/shows?band=robert-hunter&band=comfort&kind=interviews&kind=spoken");
     // One link takes every filter off, in place.
-    const clear = within(bar).getByRole("link", { name: "Clear filters" });
+    const clear = within(bar).getByRole("link", { name: "Clear all" });
     expect(clear.getAttribute("href")).toBe("/shows");
     fireEvent.click(clear);
     expect(listed()).toEqual([1, 2, 3, 4]);
-    expect(within(bar).queryByRole("link", { name: "Clear filters" })).toBeNull();
+    expect(within(bar).queryByRole("link", { name: "Clear all" })).toBeNull();
   });
 
   it("closes a panel on Done, on Escape, on a click outside and on its pill, and gives the focus back to the pill", () => {
@@ -116,11 +123,37 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("reads the old kind address, and shows a link's filter as a chip beside Clear", () => {
-    const bar = list({ place: "Testville", kind: ["spoken"] }, "place=Testville&spoken=only");
+  it("shows the server's filters by name, each with a link to the list without it, and Clear all (HSA-674)", () => {
+    const links: LinkFilters = {
+      ...NO_LINK_FILTERS,
+      picks: [
+        { key: "who", value: "band:comfort", label: "Comfort", found: 1, group: "comfort" },
+        { key: "song", value: "tiger-song", label: "Tiger Song", found: 1 },
+      ],
+    };
+    const bar = list("who=band:comfort&song=tiger-song&spoken=only", links, 40);
     expect(listed()).toEqual([4]);
-    expect(within(bar).getByRole("link", { name: "Remove Place: Testville" }).getAttribute("href")).toBe("/shows?kind=spoken");
-    expect(within(bar).getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("/shows");
+    expect(count()).toBe("1 of 40 shows");
+    const song = within(bar).getByRole("link", { name: "Remove Song: Tiger Song" });
+    expect(song.textContent).toBe("Tiger Song×");
+    expect(song.getAttribute("href")).toBe("/shows?who=band%3Acomfort&kind=spoken");
+    // In the row's order: the names, then the kinds.
+    expect([...bar.querySelectorAll("[data-pill]")].map((one) => one.getAttribute("data-pill"))).toEqual(["dates", "bands", "who", "song", "kinds"]);
+    expect(within(bar).getByRole("link", { name: "Clear all" }).getAttribute("href")).toBe("/shows");
+    // A pill keeps the names in the address it writes, and in the address of each name's link.
+    fireEvent.click(within(bar).getByRole("button", { name: "Has a setlist" }));
+    settle();
+    expect(here()).toBe("/shows?who=band%3Acomfort&song=tiger-song&kind=spoken&setlist=1");
+    expect(within(bar).getByRole("link", { name: "Remove Band or player: Comfort" }).getAttribute("href")).toBe("/shows?song=tiger-song&kind=spoken&setlist=1");
+  });
+
+  it("says when the archive does not have a name, and keeps the filter in the row", () => {
+    const links: LinkFilters = { ...NO_LINK_FILTERS, date: "soon", picks: [{ key: "song", value: "no such song", label: "“no such song”", found: 0 }] };
+    const bar = list("song=no+such+song&date=soon", links);
+    expect(screen.getByText("No song in the archive has the title “no such song”.")).toBeTruthy();
+    expect(screen.getByText("The list cannot read the date “soon”.")).toBeTruthy();
+    expect(within(bar).getByRole("link", { name: "Remove Song: “no such song”" }).getAttribute("href")).toBe("/shows?date=soon");
+    expect(within(bar).getByRole("link", { name: "Remove Date: “soon”" }).getAttribute("href")).toBe("/shows?song=no+such+song");
   });
 
   it("keeps its own address changes, however late the router reports them, and follows a link to another address", () => {
@@ -142,14 +175,6 @@ describe("the shows page's pill row (HSA-593)", () => {
     rerenderList();
     expect(listed()).toEqual([1, 2, 3, 4]);
   });
-
-  it("marks a recording and a show with no setlist on its row", () => {
-    list();
-    const first = document.querySelector('[data-show-row="1"]') as HTMLElement;
-    const second = document.querySelector('[data-show-row="2"]') as HTMLElement;
-    expect(first.querySelector("[data-has-recording]")).not.toBeNull();
-    expect(second.textContent).toContain("No setlist");
-  });
 });
 
 describe("the Dates picker (HSA-672)", () => {
@@ -170,12 +195,12 @@ describe("the Dates picker (HSA-672)", () => {
     expect(yearButton(dates, 1978).getAttribute("aria-pressed")).toBe("true");
     expect(bar.querySelector('[data-pill="dates"]')?.textContent).toBe("1978");
     settle();
-    expect(window.location.search).toBe("?date=1978");
+    expect(here()).toBe("/shows/1978");
     fireEvent.click(yearButton(dates, 1980));
     expect(listed()).toEqual([1, 2, 3]);
     expect(bar.querySelector('[data-pill="dates"]')?.textContent).toBe("1978–1980");
     settle();
-    expect(window.location.search).toBe("?date=1978-1980");
+    expect(here()).toBe("/shows/1978-1980");
     // A new click starts again with one year; the same year again clears the dates.
     fireEvent.click(yearButton(dates, 1984));
     expect(listed()).toEqual([4]);
@@ -202,11 +227,11 @@ describe("the Dates picker (HSA-672)", () => {
     expect(listed()).toEqual([3]);
     expect(bar.querySelector('[data-pill="dates"]')?.textContent).toBe("May 3");
     settle();
-    expect(window.location.search).toBe("?on=05-03");
+    expect(here()).toBe("/shows?on=05-03");
     typeDate(openDates(bar), "May 1978");
     expect(listed()).toEqual([1, 2]);
     settle();
-    expect(window.location.search).toBe("?date=1978-05");
+    expect(here()).toBe("/shows/1978-05");
   });
 
   it("says why when it cannot read the text, or no show is on the date, and keeps the filter", () => {
@@ -233,11 +258,11 @@ describe("the Dates picker (HSA-672)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(listed()).toEqual([1, 2]);
     settle();
-    expect(window.location.search).toBe("?date=1978");
+    expect(here()).toBe("/shows/1978");
   });
 
   it("reads a day of any year from the address, and the × removes the dates and gives the focus back", () => {
-    const bar = list({ on: "05-04" }, "on=05-04");
+    const bar = list("on=05-04");
     expect(listed()).toEqual([4]);
     // The day is the Dates pill's, not a link's chip.
     expect(within(bar).queryByRole("link", { name: /^Remove On/ })).toBeNull();
@@ -245,7 +270,7 @@ describe("the Dates picker (HSA-672)", () => {
     expect(listed()).toEqual([1, 2, 3, 4]);
     settle();
     expect(document.activeElement).toBe(bar.querySelector('[data-pill="dates"]'));
-    expect(window.location.search).toBe("");
+    expect(here()).toBe("/shows");
   });
 });
 

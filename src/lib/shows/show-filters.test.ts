@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST } from "./show-list";
-import { browserFilterOf, datesInSentence, kindCounts, linkChips, listFilterHref, listFilterOf, listHeadingName, listTitle, NO_BROWSER_FILTER, packFlags, periodOfPath, pillWords, sameFilter, serverQueryOf, shownIds, unpackFlags, withBrowserFilter, yearCounts, yearsWithShows, type BrowserFilter, type ShowFlags } from "./show-filters";
+import { browserFilterOf, datesInSentence, kindCounts, listFilterOf, NO_BROWSER_FILTER, packFlags, periodOfPath, pillWords, sameFilter, serverQueryOf, shownIds, unpackFlags, withBrowserFilter, yearCounts, yearsWithShows, type BrowserFilter, type ShowFlags } from "./show-filters";
+import { listFilterHref } from "./link-filters";
+import { listHeadingName, listTitle } from "./list-title";
 import { monthPeriod, parsePeriod, periodSteps, yearPeriod, yearsPeriod } from "./period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
@@ -68,10 +70,10 @@ describe("the pill row's filters (HSA-593)", () => {
   });
 
   it("names the dates in the title and the heading: a period, a day of any year, or both (HSA-672)", () => {
-    expect(listTitle({ dates: null, on: null })).toBe("Shows – StillUnsung");
-    expect(listTitle({ dates: yearPeriod(1978), on: null })).toBe("Shows in 1978 – StillUnsung");
-    expect(listTitle({ dates: null, on: { month: 5, day: 8 } })).toBe("Shows on May 8 – StillUnsung");
-    expect(listTitle({ dates: yearsPeriod(1977, 1979), on: { month: 5, day: 8 } })).toBe("Shows on May 8 from 1977 to 1979 – StillUnsung");
+    expect(listTitle(NO_BROWSER_FILTER)).toBe("Shows – StillUnsung");
+    expect(listTitle({ ...NO_BROWSER_FILTER, dates: yearPeriod(1978), on: null })).toBe("Shows in 1978 – StillUnsung");
+    expect(listTitle({ ...NO_BROWSER_FILTER, dates: null, on: { month: 5, day: 8 } })).toBe("Shows on May 8 – StillUnsung");
+    expect(listTitle({ ...NO_BROWSER_FILTER, dates: yearsPeriod(1977, 1979), on: { month: 5, day: 8 } })).toBe("Shows on May 8 from 1977 to 1979 – StillUnsung");
     expect(listHeadingName({ ...NO_BROWSER_FILTER, on: { month: 5, day: 8 } })).toBe("May 8");
     expect(listHeadingName(dated("1978-04"))).toBe("April 1978");
     expect(datesInSentence({ dates: monthPeriod(1966, 4), on: null })).toBe("in April 1966");
@@ -97,15 +99,6 @@ describe("the pill row's filters (HSA-593)", () => {
     expect(sameFilter(dated("1978"), dated("1978-05"))).toBe(false);
   });
 
-  it("shows a chip only for a filter that a link sets, its address keeping the pills", () => {
-    // Every readable date is the Dates pill's (HSA-631), a month and a day of any year too (HSA-672).
-    expect(linkChips({ ...PLAIN_SHOW_LIST, date: "1978-05", band: ["comfort"], rec: true })).toEqual([]);
-    expect(linkChips({ ...PLAIN_SHOW_LIST, on: "05-08" })).toEqual([]);
-    expect(linkChips({ ...PLAIN_SHOW_LIST, on: "13-45" }).map((chip) => chip.label)).toEqual(["On “13-45”"]);
-    const chips = linkChips({ ...PLAIN_SHOW_LIST, date: "1978-13", song: "Tiger Rose", band: ["comfort"], kind: ["concerts"] });
-    expect(chips.map((chip) => chip.label)).toEqual(["Date: “1978-13”", "Song: Tiger Rose"]);
-    expect(chips[1].href).toBe("/shows?band=comfort&date=1978-13&kind=concerts");
-  });
 });
 
 describe("the show list's address follows its filter (HSA-631)", () => {

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { vi } from "vitest";
-import { EveryShowCards } from "@/components/ui/show/shows-page";
-import type { EveryShowCard } from "@/lib/data/public/show-list-types";
+import { ShowCards } from "@/components/ui/show/shows-page";
+import type { ShowCardList } from "@/lib/data/public/show-list-types";
 import { renderPage } from "@/public-server/render";
 import { inRequest } from "@/public-server/request-context";
 
@@ -19,6 +19,6 @@ const ISLANDS = { "filtered-cards": ["/_public/islands/filtered-cards.js"] };
  * The plain server's whole `/shows` page for this list, as React draws it (HSA-622, HSA-630); at a
  * date address (`path`, HSA-631) the same list with that period's style.
  */
-export function plainShowsHtml(list: EveryShowCard, path = "/shows"): Promise<Buffer> {
-  return inRequest(new URL(`http://localhost${path}`), new Headers(), () => renderPage(createElement(EveryShowCards, { list })), ISLANDS);
+export function plainShowsHtml(list: ShowCardList, path = "/shows"): Promise<Buffer> {
+  return inRequest(new URL(`http://localhost${path}`), new Headers(), () => renderPage(createElement(ShowCards, { list })), ISLANDS);
 }
