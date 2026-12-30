@@ -57,13 +57,13 @@ test.describe("Hunter on tape", () => {
     const lineHeight = await date.evaluate((cell) => parseFloat(getComputedStyle(cell).lineHeight));
     // One line: the date cell is no taller than its line.
     expect(dateBox!.height).toBeLessThanOrEqual(lineHeight + 1);
-    // From the small screen up the place shares the date's line; on a phone it is the line below.
-    if (page.viewportSize()!.width >= 640) expect(Math.abs(placeBox!.y - dateBox!.y)).toBeLessThanOrEqual(4);
+    // From 768 px up the place shares the date's line; below that it is the line below.
+    if (page.viewportSize()!.width >= 768) expect(Math.abs(placeBox!.y - dateBox!.y)).toBeLessThanOrEqual(4);
     const link = showRow.getByRole("link", { name: new RegExp(item.replaceAll(".", "\\.")) });
     await expect(link).toBeVisible();
     await expect(showRow).toContainText(`taped by Invented Taper`);
-    // The recording's line starts in line with the place from the small screen up.
+    // The recording's line starts in line with the place at every width where they share a line.
     const line = await showRow.locator(".row-recordings").boundingBox();
-    if (page.viewportSize()!.width >= 640) expect(Math.abs(line!.x - placeBox!.x)).toBeLessThanOrEqual(1);
+    if (page.viewportSize()!.width >= 768) expect(Math.abs(line!.x - placeBox!.x)).toBeLessThanOrEqual(1);
   });
 });

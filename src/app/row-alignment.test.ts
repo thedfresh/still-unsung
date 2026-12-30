@@ -33,6 +33,13 @@ describe("the shared show row (HSA-666)", () => {
     expect(utility("show-row")).toContain("align-items: baseline");
   });
 
+  it("stacks as on a phone until 768 px, so the place never gets a very narrow column", () => {
+    for (const name of ["show-rows", "row-place", "row-recordings"]) {
+      expect(utility(name), name).toContain("@variant md");
+      expect(utility(name), name).not.toContain("@variant sm");
+    }
+  });
+
   it("never wraps the date cell", () => {
     expect(utility("row-date")).toContain("white-space: nowrap");
   });
