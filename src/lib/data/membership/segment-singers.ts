@@ -1,12 +1,14 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { countedPlayWhere, performedAtListedShowWhere } from "@/lib/data/counting";
-import { allOf, ENTITY_FLAG, isShown, visibleWhere } from "@/lib/data/visibility";
+import { allOf, ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import type { LineupFact } from "@/lib/people/appearances";
 import { isSungDelivery, partSingers, singersOf } from "@/lib/membership/singers";
 import { partWordsOfVocal } from "./part-words";
+import { ids, placeInSet, readSetPlaces } from "./set-places";
 
 export interface SegmentSinger {
   work: { id: number; title: string; slug: string | null };
+  segmentId: number;
   showId: number;
   personId: number;
   /** The part sung, in lower case: "lead", "harmony", "backing". */
@@ -33,36 +35,6 @@ interface WalkOptions {
 
 /** The counted segments of public works that the walk reads, with the caller's extra condition. */
 const walkedSegments = (where: object, performed: boolean) => allOf(performed ? performedAtListedShowWhere() : countedPlayWhere(), { work: visibleWhere("work") }, where);
-
-/** The distinct values, without null. */
-const ids = <T>(values: readonly (T | null)[]): T[] => [...new Set(values.filter((value): value is T => value !== null))];
-
-/** A set as the rule places it: its show, the show's date, and the band of the set or the show. */
-interface SetPlace {
-  id: number;
-  showId: number;
-  bandId: number | null;
-  isHunterBand: boolean;
-  dateYear: number | null;
-  dateMonth: number | null;
-  dateDay: number | null;
-}
-
-/**
- * The sets by id, each with its show's date and the band the lineup rules look at: the set's own
- * band when it has one and it is public, else the show's. Two flat reads: the sets with their
- * show, then their bands.
- */
-async function readSetPlaces(db: PrismaClient, setIds: number[]): Promise<SetPlace[]> {
-  const sets = await db.set.findMany({ where: { id: { in: setIds } }, select: { id: true, showId: true, bandId: true, show: { select: { bandId: true, dateYear: true, dateMonth: true, dateDay: true } } } });
-  const bandIds = ids(sets.flatMap((set) => [set.bandId, set.show.bandId]));
-  const bands = new Map((await db.band.findMany({ where: { id: { in: bandIds } }, select: { id: true, isHunterBand: true, ...ENTITY_FLAG } })).map((band) => [band.id, band]));
-  return sets.map(({ id, showId, bandId, show }) => {
-    const own = bandId === null ? undefined : bands.get(bandId);
-    const band = isShown(own) ? own : show.bandId === null ? undefined : bands.get(show.bandId);
-    return { id, showId, bandId: isShown(own) ? own.id : show.bandId, isHunterBand: band?.isHunterBand ?? false, dateYear: show.dateYear, dateMonth: show.dateMonth, dateDay: show.dateDay };
-  });
-}
 
 /**
  * The walk's reads (HSA-620), all flat, in two rounds. First the segments, as plain columns, and
@@ -121,7 +93,7 @@ function lineupOfWork(lineup: readonly LineupFact[], defaultSingersOf: (workId: 
  * else Hunter; only for sung segments). A person's own harmony, backing or part-only lead entry
  * counts as singing too, beside the song's singer, never in its place. A part-only lead is marked
  * as a part ("lead on the bridge"). One read of the segments, whatever the caller. `sangAt` and the
- * song list's "who sang it" map both use it, so they give one answer.
+ * song list's "Sung by" (`performersOf`) both use it, so they give one answer.
  */
 export async function singersOfCountedSegments(db: PrismaClient, options: WalkOptions): Promise<SegmentSinger[]> {
   const [{ segments, sets, works, vocalsOf }, lineup] = await Promise.all([readWalk(db, options.where, options.performed ?? false), options.lineup]);
@@ -138,7 +110,7 @@ export async function singersOfCountedSegments(db: PrismaClient, options: WalkOp
       isSung: isSungDelivery(segment.delivery ?? work.defaultDelivery),
       hunterId: options.hunterId,
       lineup: lineupOf(work.id),
-      at: { bandId: set.bandId, isHunterBand: set.isHunterBand, showId: set.showId, setId: set.id, segmentId: segment.id, date: set },
+      at: placeInSet(set, segment.id),
     });
     // Harmony, backing and a lead of one part: the person sang, beside the song's singer.
     const own = partSingers(vocals)
@@ -150,7 +122,7 @@ export async function singersOfCountedSegments(db: PrismaClient, options: WalkOp
       }));
     for (const singer of [...singers.people.map((p) => ({ personId: p.personId, role: p.role.toLowerCase() })), ...own]) {
       if (singer.personId === null) continue;
-      out.push({ work: { id: work.id, title: work.title, slug: work.slug }, showId: set.showId, personId: singer.personId, role: singer.role });
+      out.push({ work: { id: work.id, title: work.title, slug: work.slug }, segmentId: segment.id, showId: set.showId, personId: singer.personId, role: singer.role });
     }
   }
   return out;

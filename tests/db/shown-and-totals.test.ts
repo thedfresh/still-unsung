@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { performedShowsByWork, allWorkSummaries } from "@/lib/data/counting";
+import { allWorkSummaries, songPerformances } from "@/lib/data/counting";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPublicPlacePage } from "@/lib/data/public/place";
@@ -89,7 +89,7 @@ describe("a song's counts and its 'Played with' names", () => {
     // Times played do not change: the session is not a count.
     expect((await allWorkSummaries(db)).get(clementine)?.timesPlayed).toBe(1);
     // But the song was performed at both shows.
-    expect([...((await performedShowsByWork(db)).get(clementine) ?? [])].sort()).toEqual([concert, session].sort());
+    expect((await songPerformances(db)).filter((one) => one.workId === clementine).map((one) => one.showId).sort()).toEqual([concert, session].sort());
 
     const songs = await listPublicSongs(songListParamsSchema.parse({}), db);
     expect(songs.names.with.map((name) => name.label)).toContain(`Session Band ${tag}`);

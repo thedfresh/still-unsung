@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { sangAt, singersByWork } from "@/lib/data/membership";
+import { songPerformances } from "@/lib/data/counting";
+import { performersOf, sangAt } from "@/lib/data/membership";
 import { getPublicShow } from "@/lib/data/public/show";
 import { songNotes } from "@/lib/shows/setlist";
 import { getPrisma } from "@/lib/db";
@@ -145,7 +146,9 @@ describe("a lead of one part (HSA-365)", () => {
     const [known, unknown] = page!.sets[0].segments;
     expect(songNotes(known)).toEqual(["Sung by Mel Singer.", "lead on the bridge: Dana Part."]);
     expect(songNotes(unknown)).toEqual(["Sung by Mel Singer."]);
-    expect([...((await singersByWork(db)).get(song)?.keys() ?? [])].sort()).toEqual([ids.melton, dana].sort());
+    const plays = (await songPerformances(db)).filter((one) => one.workId === song);
+    const performers = await performersOf(db, plays);
+    expect(plays.map((one) => [...(performers.get(one)?.singers ?? [])].sort())).toEqual(expect.arrayContaining([[ids.melton, dana].sort(), [ids.melton]]));
   });
 });
 

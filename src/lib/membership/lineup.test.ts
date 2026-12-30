@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inLineup, lineupState, type LineupEntryFact, type LineupPlace } from "./lineup";
+import { inLineup, lineupReader, lineupState, type LineupEntryFact, type LineupPlace } from "./lineup";
 
 const NONE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null };
 const BAND = 10;
@@ -47,5 +47,32 @@ describe("lineupState", () => {
     expect(lineupState(1, [entry({ setId: 200, absent: true }), entry({ segmentId: 300 })], at())).toBe("in");
     // An entry for another set or segment does not apply.
     expect(lineupState(1, [member, entry({ setId: 201, absent: true })], at())).toBe("in");
+  });
+});
+
+describe("lineupReader", () => {
+  // 1 is a member, 2 is a guest on one segment, 3 on the set and 4 on the show; 1 sat out segment 301.
+  const entries = [
+    entry({ personId: 1, bandId: BAND }),
+    entry({ personId: 1, segmentId: 301, absent: true }),
+    entry({ personId: 2, segmentId: 300 }),
+    entry({ personId: 3, setId: 200 }),
+    entry({ personId: 4, showId: 100 }),
+    entry({ personId: 5, bandId: 99 }),
+  ];
+  const lineupAt = lineupReader(entries);
+
+  it("gives everyone the lineup rule puts at each segment", () => {
+    expect([...lineupAt(at())].sort()).toEqual([1, 2, 3, 4]);
+    expect([...lineupAt(at({ segmentId: 301 }))].sort()).toEqual([3, 4]);
+    expect([...lineupAt(at({ segmentId: 302 }))].sort()).toEqual([1, 3, 4]);
+    expect([...lineupAt(at({ setId: 201, segmentId: 303 }))].sort()).toEqual([1, 4]);
+    expect([...lineupAt(at({ bandId: 99, setId: 202, segmentId: 304 }))].sort()).toEqual([4, 5]);
+  });
+
+  it("answers as `inLineup` does, in any order of asking", () => {
+    for (const segmentId of [302, 300, 301, null]) {
+      for (const personId of [1, 2, 3, 4, 5]) expect(lineupAt(at({ segmentId })).has(personId)).toBe(inLineup(personId, entries, at({ segmentId })));
+    }
   });
 });
