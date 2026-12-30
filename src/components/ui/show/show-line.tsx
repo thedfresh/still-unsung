@@ -24,38 +24,56 @@ function dateText(card: PublicTimelineCard): string {
 }
 
 /**
+ * A show's date as the link to the show, with its label in `small` (`label`: " (Early)" in a row,
+ * " Early" in the list of dates) and, for a screen reader, the place: each date is heard with its
+ * place. Then the "?" of a doubtful date. The show list's rows and the list of dates draw it.
+ */
+export function dateLink(card: PublicTimelineCard, label: string | null): ReactNode {
+  const { href, date, place, doubt } = cardDateFacts(card);
+  const words = (
+    <>
+      {date}
+      {label && <small>{label}</small>}
+      {place && <span className="sr-only">{`, ${place}`}</span>}
+    </>
+  );
+  return (
+    <>
+      {href ? <a href={href}>{words}</a> : words}
+      {doubt ? <UncertainMark doubt={doubt} /> : null}
+    </>
+  );
+}
+
+/**
  * A show's date line: the date as the link to the show, with its label; the "?" of a doubtful
  * date, then the headphones mark. In a row of several shows the line carries the show's ID, so a
  * filter hides it alone (`hiddenCardsStyle`).
  */
 function dateLine(card: PublicTimelineCard, own: boolean): ReactNode {
-  const { href, date, place, doubt } = cardDateFacts(card);
-  const words = (
-    <>
-      {date}
-      {card.timeText && <small>{` (${card.timeText})`}</small>}
-      {place && <span className="sr-only">{`, ${place}`}</span>}
-    </>
-  );
   return (
     <h3 key={card.id} data-show-card={own ? undefined : card.id}>
-      {href ? <a href={href}>{words}</a> : words}
       {/* The "?" is about the date: it comes before the headphones, or it reads as a doubt about the recording. */}
-      {doubt ? <UncertainMark doubt={doubt} /> : null}
+      {dateLink(card, card.timeText && ` (${card.timeText})`)}
       {card.hasRecording && <RecordingMark />}
     </h3>
   );
 }
 
-/** The band in its dark colour, with an unusual kind of show or a status after it in plain words. A rolled-up row draws it once. */
-function bandLine(card: PublicTimelineCard): ReactNode {
+/**
+ * The band in its dark colour, with an unusual kind of show or a status after it in plain words. A
+ * rolled-up row draws it once. A band's own page leaves the band out (`withBand` false): the kind
+ * and the status stay.
+ */
+function bandLine(card: PublicTimelineCard, withBand: boolean): ReactNode {
   const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
   const statusDoubt = card.statusWords && !card.tookPlace ? card.statusDoubt : null;
-  if (!card.band && after.length === 0) return null;
+  const band = withBand ? card.band : null;
+  if (!band && after.length === 0) return null;
   return (
     <p data-card-band="">
-      {card.band ? <b>{card.band.name}</b> : null}
-      {after.length > 0 && <span>{(card.band ? after.map((words) => ` · ${words}`) : [after.join(" · ")]).join("")}</span>}
+      {band ? <b>{band.name}</b> : null}
+      {after.length > 0 && <span>{(band ? after.map((words) => ` · ${words}`) : [after.join(" · ")]).join("")}</span>}
       {statusDoubt ? <UncertainMark doubt={statusDoubt} /> : null}
     </p>
   );
@@ -140,12 +158,12 @@ function dateColumns(cards: readonly PublicTimelineCard[]): ReactNode {
 }
 
 /** A row of one show: its header on the left, its setlist on the right. */
-function oneShowRow(card: PublicTimelineCard): ReactNode {
+function oneShowRow(card: PublicTimelineCard, withBand: boolean): ReactNode {
   return (
     <li key={card.id} data-show-card={card.id} className={`show-line card-lazy ${bandStripeClass(card.band)}`}>
       <div data-card-header="" className="line-head">
         {dateLine(card, true)}
-        {bandLine(card)}
+        {bandLine(card, withBand)}
         {placeLine(card)}
       </div>
       <div className="line-body">{cardSetlist(card, ROW_NO_SETLIST)}</div>
@@ -158,7 +176,7 @@ function oneShowRow(card: PublicTimelineCard): ReactNode {
  * the first and last date on the left and every date in columns on the right. The count on the
  * right follows the shows a filter leaves (`rollUpStyle`).
  */
-function rolledRow(cards: readonly PublicTimelineCard[]): ReactNode {
+function rolledRow(cards: readonly PublicTimelineCard[], withBand: boolean): ReactNode {
   const first = cards[0];
   const columns = rollLayout(cards.length) === "columns";
   const counts = cards.map((_, i) => rolledNoSetlistWords(i + 1));
@@ -166,7 +184,7 @@ function rolledRow(cards: readonly PublicTimelineCard[]): ReactNode {
     <li key={first.id} data-roll={first.id} className={`show-line card-lazy ${bandStripeClass(first.band)}`}>
       <div data-card-header="" className="line-head" data-lines={columns ? undefined : ""}>
         {columns ? rangeHeading(cards) : cards.map((card) => dateLine(card, false))}
-        {bandLine(first)}
+        {bandLine(first, withBand)}
         {placeLine(first)}
       </div>
       <div className="line-body">
@@ -178,6 +196,6 @@ function rolledRow(cards: readonly PublicTimelineCard[]): ReactNode {
 }
 
 /** One row of the list: one show, or several that share a row. */
-export function showLine(row: readonly PublicTimelineCard[]): ReactNode {
-  return row.length === 1 ? oneShowRow(row[0]) : rolledRow(row);
+export function showLine(row: readonly PublicTimelineCard[], withBand = true): ReactNode {
+  return row.length === 1 ? oneShowRow(row[0], withBand) : rolledRow(row, withBand);
 }

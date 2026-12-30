@@ -224,8 +224,10 @@ export async function showYears(db: PrismaClient): Promise<number[]> {
  * filters above (`groupOfShow`, `showsOfTypeKinds`, `showsWithRecording`, `showsWithSetlist`), so a
  * filter in the browser lists the same shows as the server would. Five queries.
  */
-export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow[], bands: Map<number, PublicBand>): Promise<ShowFlags[]> {
-  const [{ studio, interviews, spoken }, recorded, withSetlist] = await Promise.all([showKindSets(db), showsWithRecording(db), showsWithSetlist(db)]);
+export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow[], bands: Map<number, PublicBand>, options: { onlyThese?: boolean } = {}): Promise<ShowFlags[]> {
+  // A page of a few chosen shows (a band's, HSA-675) reads the recordings and sets of those shows only.
+  const ids = options.onlyThese ? shows.map((show) => show.id) : undefined;
+  const [{ studio, interviews, spoken }, recorded, withSetlist] = await Promise.all([showKindSets(db), showsWithRecording(db, ids), showsWithSetlist(db, ids)]);
   return shows.map((show) => ({
     id: show.id,
     year: show.dateYear,

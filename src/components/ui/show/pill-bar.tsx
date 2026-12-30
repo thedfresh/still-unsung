@@ -113,11 +113,12 @@ function RowYears({ scope, span, filter, chart, chartId, onChart, onFilter, href
  * open a panel; Has a recording and Has a setlist turn on and off. Then "Clear filters" (only
  * when a filter is set), the chips of the filters a link set, and the count. A page passes the
  * shows it filters (`scope`) and the filter, and gets each change at once: no apply button. A page
- * that keeps the filter in its address passes that address (`hrefOf`), for the ‹ › links. One
+ * that keeps the filter in its address passes that address (`hrefOf`), for the ‹ › links. A page
+ * of one band leaves out the Band pill (`bands` false). One
  * panel is open at a time (`usePanels`); Done closes it too. The row scrolls sideways on a narrow
  * screen; the panel opens under it, inside the screen.
  */
-export function PillBar({ scope, filter, onFilter, chips = [], clearHref, hrefOf }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string; hrefOf?: (filter: BrowserFilter) => string }) {
+export function PillBar({ scope, filter, onFilter, chips = [], clearHref, hrefOf, bands = true }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; chips?: readonly ShowListChip[]; clearHref: string; hrefOf?: (filter: BrowserFilter) => string; bands?: boolean }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panels = usePanels<PanelKey>(rootRef);
   const { open } = panels;
@@ -140,7 +141,7 @@ export function PillBar({ scope, filter, onFilter, chips = [], clearHref, hrefOf
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
       <div className="flex items-center gap-2 overflow-x-auto py-1">
         {scope.span && <RowYears scope={scope} span={scope.span} filter={filter} chart={chart} chartId={chartId} onChart={() => setChart(!chart)} onFilter={onFilter} hrefOf={hrefOf} />}
-        {opener("bands", filter.bands.length > 0, words.bands)}
+        {bands && opener("bands", filter.bands.length > 0, words.bands)}
         {opener("kinds", tidyKinds(filter.kinds).length > 0, words.kinds)}
         <Pill on={filter.rec} aria-pressed={filter.rec} onClick={() => onFilter({ ...filter, rec: !filter.rec })}>
           Has a recording

@@ -383,6 +383,10 @@ body {
 .line-head > h3 > a {
   @apply text-ink underline-offset-3 hover:underline focus-visible:underline;
 }
+/* In a row of two or three shows the dates stand one under another: each is a target of at least 24 px (WCAG 2.2, target size). */
+.line-head[data-lines] > h3 > a {
+  @apply inline-block min-h-6 leading-6;
+}
 .line-head > h3 small {
   @apply font-sans text-small font-normal text-body;
 }
@@ -431,7 +435,7 @@ body {
 .line-group > h2 {
   @apply font-display text-group font-semibold text-ink;
 }
-.line-group > [data-count-of] {
+.line-group > span {
   @apply text-small text-body;
 }
 .line-month {
@@ -440,6 +444,54 @@ body {
 /* A month's rows: one short class, as the list draws hundreds of months. */
 .line-rows {
   @apply flex min-w-0 flex-col;
+}
+
+/*
+ * The list of dates (HSA-675, `date-list.tsx`; drawings `Comfort`, `ComfortPhone`): entries in two
+ * columns from `lg` up, one on a phone. An entry is a grid: the dates in a column of one fixed
+ * width, room for the marks, the longest date and its longest label ("1978-05-12 Afternoon ?"),
+ * so every venue starts at the same point; the venue beside them. The band's colour is the left
+ * edge (`band-stripe`), with no line between the date and the venue. The marks sit left of the
+ * date in a box of one width, so every date starts at the same point too.
+ */
+.date-entries {
+  @apply lg:columns-2 lg:gap-x-12;
+}
+.date-entry {
+  @apply grid break-inside-avoid grid-cols-[13.5rem_minmax(0,1fr)] gap-x-2.5 border-b border-line py-1.5 pl-1.5 text-small text-ink;
+}
+.date-entry > [data-dates] > p {
+  @apply flex items-baseline gap-1.5 whitespace-nowrap;
+}
+.date-entry [data-marks] {
+  @apply inline-flex w-9 shrink-0 justify-end gap-1 self-center;
+}
+.date-entry [data-marks] .rec-mark {
+  @apply ml-0;
+}
+/* Each date is a target of at least 24 px, so dates one under another stay apart (WCAG 2.2, target size). */
+.date-entry > [data-dates] a {
+  @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
+}
+.date-entry > [data-dates] small {
+  @apply font-sans text-small font-normal text-body;
+}
+.date-entry > [data-place] {
+  @apply min-w-0 pt-0.5;
+}
+.date-entry > [data-place] a {
+  @apply underline decoration-tan underline-offset-3 hover:decoration-current;
+}
+.date-entry > [data-place] > b {
+  @apply ml-2 font-semibold whitespace-nowrap text-band-ink;
+}
+.date-key {
+  @apply mt-4 flex flex-wrap gap-x-5 text-small text-body;
+}
+/* The setlist mark (`date-list.tsx`): three lines, one drawing for every entry, as a mask in the band's ink. */
+.set-mark {
+  @apply inline-block size-3.5 shrink-0 align-baseline bg-band-ink;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /*

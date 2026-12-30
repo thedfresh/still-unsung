@@ -30,6 +30,7 @@ import { allActsOnBills, billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
 import { getTimelineCards } from "@/lib/data/cards";
 import { endShowIds } from "./cards";
+import { flagsOfShowIds } from "./chosen-shows";
 
 /** The acts that shared a bill with Hunter's act, public ones only, by name. */
 async function listBillActs(db: PrismaClient, bands: BandLineRow[]): Promise<PublicBillAct[]> {
@@ -89,7 +90,8 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
   // The page lists every listed show (item 189); its total, first and last count every one (item 224).
   const order = listed;
   const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
-  const [labelRows, shows] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(listed.map((row) => row.showId), db)]);
+  const showIds = listed.map((row) => row.showId);
+  const [labelRows, shows, facts] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(showIds, db), flagsOfShowIds(showIds, db)]);
   const labels = await showLabelsFor(db, labelRows);
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   const bill = buildBill(billLines, labelOf1);
@@ -109,7 +111,7 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
     totalShows: order.length,
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
-    shows: { rows: shows },
+    shows: { rows: shows, ...facts },
     setOnlyShows: setOnlyIds.flatMap((id) => {
       const show = labelOf1(id);
       return show ? [show] : [];

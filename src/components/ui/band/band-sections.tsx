@@ -1,38 +1,46 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
-import { RECORD_FACT_LABELS, countLabel, isHunterSolo, publicCertaintyWords, membershipText, yearSpanText } from "@/lib/data/wording";
+import { isHunterSolo, publicCertaintyWords, membershipText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
-import { ListSection } from "@/components/ui/list/list-section";
+import { showListTiles } from "@/components/ui/list/list-facts";
 import { RecordName } from "@/components/ui/list/record-name";
-import { FactTiles, type FactTile } from "@/components/ui/record/fact-tiles";
-import { NamedLines } from "@/components/ui/record/named-lines";
-import { ShowsByYear } from "@/components/ui/cards/shows-by-year";
+import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { SectionHeading } from "@/components/ui/section-heading";
+import { listFacts } from "@/lib/shows/show-filters";
 
 /**
- * The band's stat tiles: the counted shows (counting module), the years active from the first
- * and last show. The page gives no member count.
+ * The band's key facts (HSA-675; drawing `Comfort`): its shows, setlists and shows with a recording,
+ * and its years, by the show list's own rule (`listFacts`). The page gives no member count.
  */
 export function BandTiles({ band }: { band: PublicBandPage }) {
-  const tiles: FactTile[] = band.totalShows > 0 ? [{ label: countLabel(RECORD_FACT_LABELS.shows, band.totalShows), value: String(band.totalShows) }] : [];
-  const years = yearSpanText(band.first?.date.dateYear ?? null, band.last?.date.dateYear ?? null);
-  if (years) tiles.push({ label: RECORD_FACT_LABELS.yearsActive, value: years });
-  return <FactTiles tiles={tiles} />;
+  const { flags, span } = band.shows;
+  return <FactTiles tiles={showListTiles(listFacts(flags), span)} />;
 }
 
-/** The members with their dates, instruments and whether they sing. */
+/**
+ * The members as a block in columns (HSA-675; drawings `Comfort`, `HunterMeltonBand`): three on a
+ * wide screen, two on a phone. Each is the name, then the instruments, whether the member sings,
+ * and the dates of the membership.
+ */
 export function BandMembers({ members }: { members: PublicBandMember[] }) {
+  if (members.length === 0) return null;
   return (
-    <NamedLines
-      id="band-members"
-      title="Members"
-      lines={members.map((member) => ({
-        key: member.id,
-        name: <RecordName kind="Person" name={member.person.name} slug={member.person.slug} />,
-        facts: [membershipText(member.date), member.instruments.join(", "), member.sings ? "sings" : ""],
-        doubt: publicCertaintyWords(member.certainty),
-      }))}
-    />
+    <section aria-labelledby="band-members" className="w-full">
+      <SectionHeading id="band-members" look="band">
+        Members
+      </SectionHeading>
+      <ul role="list" className="grid grid-cols-2 gap-x-8 gap-y-2.5 md:grid-cols-3">
+        {members.map((member) => (
+          <li key={member.id} className="flex min-w-0 flex-col">
+            <RecordName kind="Person" name={member.person.name} slug={member.person.slug} />
+            <span className="text-small text-body">
+              {[member.instruments.join(", "), member.sings ? "sings" : "", membershipText(member.date)].filter(Boolean).join(" · ")}
+              <UncertainMark doubt={publicCertaintyWords(member.certainty)} />
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -74,21 +82,5 @@ export function BandWorks({ band }: { band: PublicBandPage }) {
         })}
       </ul>
     </section>
-  );
-}
-
-/**
- * Every listed show of the band (item 189), in date order, grouped by year: the year list's cards
- * (`TimelineCard`), each year heading a link to that year's page. Cards stay cards, with no pages (HSA-557).
- */
-export function BandShows({ band }: { band: PublicBandPage }) {
-  return (
-    <ListSection
-      id="shows-section"
-      title="Shows"
-      total={band.totalShows}
-      empty="No show by this band is listed yet."
-      table={<ShowsByYear cards={band.shows.rows} />}
-    />
   );
 }

@@ -59,7 +59,6 @@ export function yearSpanText(first: number | null, last: number | null): string 
 export const RECORD_FACT_LABELS = {
   shows: "Shows",
   years: "Years",
-  yearsActive: "Years active",
   members: "Members",
 } as const;
 

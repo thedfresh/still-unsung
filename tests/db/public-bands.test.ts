@@ -22,9 +22,11 @@ const db = getPrisma();
  * or more takes the batched segment read: two more. 23 since the notes and quotes start from the
  * segments' IDs alone, one small query, so they need not wait for the full segment rows (HSA-600).
  * Still 23 with the timeline cards (HSA-601): eleven plain queries with the place tree, for any
- * number of shows, with no batched read.
+ * number of shows, with no batched read. 31 with the facts of the key facts and the pill row
+ * (HSA-675, `flagsOfShowIds`): the show index, the public bands, the three kinds of show, the
+ * recordings and the sets of the band's shows, still for any number of shows.
  */
-const BAND_PAGE_QUERIES = 23;
+const BAND_PAGE_QUERIES = 31;
 
 let fixture: PublicBandFixture;
 

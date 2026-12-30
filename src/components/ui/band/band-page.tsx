@@ -7,10 +7,13 @@ import { HUNTER_SOLO_WORDS, bandLabel, bandSummary, bandTitle, isHunterSolo } fr
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { publicHref } from "@/lib/record-links";
 import { bandJsonLd } from "@/lib/json-ld";
-import { BandMembers, BandSetOnlyShows, BandShows, BandTiles, BandWorks } from "./band-sections";
+import { BandMembers, BandSetOnlyShows, BandTiles, BandWorks } from "./band-sections";
+import { BandShows, BandViewTabs } from "./band-shows";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { BillSection } from "@/components/ui/record/bill-section";
-import { RecordPage, SideBySide, recordMetadata } from "@/components/ui/record/record-page";
+import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
+import type { BandView } from "@/lib/bands/band-views";
+import { entrySize } from "@/lib/records/entry-size";
 
 // The band page, as one module that both servers draw (HSA-611): the Next.js route
 // (`src/app/(public)/bands/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
@@ -48,11 +51,16 @@ function HunterLink({ band }: { band: PublicBandPage }) {
 }
 
 /**
- * The page of one band (A5.2, HSA-254). The page sits on the band's theme. The page text (item
- * 144) shows at the top. The band's colour is the header's rule (HSA-663), the key facts sit in
- * the header, and the shows go by year as cards. It has no island of its own: the shows are cards, with no sort.
+ * The page of one band (A5.2, HSA-254, HSA-675). The page sits on the band's theme. The page text
+ * (item 144) shows at the top. The band's colour is the header's rule (HSA-663). A band with many
+ * shows (the size rule, `entrySize`) has the key facts and two tabs in the header: "Shows", the
+ * members and the other sections over the list of dates, and "Full setlists", the pill row over the
+ * shows with their setlists (`view`). A band with a few shows has no key facts and no tabs: its
+ * shows are on the page with their setlists.
  */
-export function BandArticle({ band }: { band: PublicBandPage }) {
+export function BandArticle({ band, view = "dates" }: { band: PublicBandPage; view?: BandView }) {
+  const tabbed = entrySize(band.totalShows) === "many";
+  const shown: BandView = tabbed ? view : "dates";
   return (
     <RecordPage
       kind="Band"
@@ -63,16 +71,19 @@ export function BandArticle({ band }: { band: PublicBandPage }) {
       jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
       theme={bandThemeClass(band)}
       about={isHunterSolo(band) ? "his solo shows" : "the band"}
-      facts={<BandTiles band={band} />}
+      facts={tabbed ? <BandTiles band={band} /> : undefined}
+      belowFacts={tabbed ? <BandViewTabs band={band} view={shown} /> : undefined}
     >
-      <SideBySide>
-        <BandMembers members={band.members} />
-        <BandWorks band={band} />
-      </SideBySide>
-      <BillSection bill={band.bill} id="band-bill" />
-      <RecordNotes notes={band.notes} id="band-notes" />
-      <BandShows band={band} />
-      <BandSetOnlyShows band={band} />
+      {shown === "dates" && (
+        <>
+          <BandMembers members={band.members} />
+          <BandWorks band={band} />
+          <BillSection bill={band.bill} id="band-bill" />
+          <RecordNotes notes={band.notes} id="band-notes" />
+        </>
+      )}
+      <BandShows band={band} view={shown} tabbed={tabbed} />
+      {shown === "dates" && <BandSetOnlyShows band={band} />}
     </RecordPage>
   );
 }
