@@ -1,5 +1,5 @@
 import { runs } from "@/lib/data/setlist";
-import { HUNTER_SAT_OUT_NOTE, SONG_NOTES_TITLE, TAPE_CUT_MARK, TAPE_CUT_MEANING, emptySetWords, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
+import { satOutNote, SONG_NOTES_TITLE, TAPE_CUT_MARK, TAPE_CUT_MEANING, emptySetWords, noteMarkLabel, setLabelOf } from "@/lib/data/wording";
 import { lineupText, type SetlistSet, type ShowSetlist } from "@/lib/shows/setlist";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
@@ -98,7 +98,7 @@ function Entry({ entry, last, setSaid, look }: { entry: LineEntry; last: boolean
         </Fragment>
       ))}
       {marksOf(entry.marks, look)}
-      {entry.satOut && !setSaid && <span className="sr-only"> ({HUNTER_SAT_OUT_NOTE})</span>}
+      {entry.satOut && !setSaid && <span className="sr-only"> ({satOutNote(entry.probably)})</span>}
       {entry.cutAfter && tapeCutOf("after", look)}
       <Separator joins={entry.joinsNext} last={last} look={look} />
     </>
@@ -124,7 +124,7 @@ function cardEntry(entry: LineEntry, last: boolean, setSaid: boolean): ReactNode
     nodes.push(cardSongTitle(title, `t${title.id}`));
   });
   if (entry.marks.length > 0) nodes.push(marksOf(entry.marks, "card", `m${entry.id}`));
-  if (entry.satOut && !setSaid) nodes.push(<span key={`o${entry.id}`} className="sr-only">{` (${HUNTER_SAT_OUT_NOTE})`}</span>);
+  if (entry.satOut && !setSaid) nodes.push(<span key={`o${entry.id}`} className="sr-only">{` (${satOutNote(entry.probably)})`}</span>);
   if (entry.cutAfter) nodes.push(tapeCutOf("after", "card", `a${entry.id}`));
   if (!last) {
     if (entry.joinsNext) {

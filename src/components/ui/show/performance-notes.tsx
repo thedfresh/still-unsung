@@ -1,4 +1,4 @@
-import { FRAGMENT_OF, HUNTER_SAT_OUT_LEAD, STOPPED_WORD, UNNAMED_SINGER_LEAD } from "@/lib/data/wording";
+import { FRAGMENT_OF, HUNTER_PROBABLY_SAT_OUT_LEAD, HUNTER_SAT_OUT_LEAD, STOPPED_WORD, UNNAMED_SINGER_LEAD } from "@/lib/data/wording";
 import type { NoteSong, PerformanceNotes } from "@/lib/shows/performance-notes";
 import { SongLink } from "./song-title";
 
@@ -32,7 +32,7 @@ export function Songs({ songs }: { songs: NoteSong[] }) {
 
 /** True when the show has a line for `SingerLines`. */
 export function hasSingerLines(notes: PerformanceNotes): boolean {
-  return notes.unnamedSung.length > 0 || notes.satOut.length > 0;
+  return notes.unnamedSung.length > 0 || notes.satOut.length > 0 || notes.probablySatOut.length > 0;
 }
 
 /**
@@ -52,6 +52,11 @@ export function SingerLines({ notes }: { notes: PerformanceNotes }) {
       {notes.satOut.length > 0 && (
         <p data-sat-out-line>
           {HUNTER_SAT_OUT_LEAD} <Songs songs={notes.satOut} />.
+        </p>
+      )}
+      {notes.probablySatOut.length > 0 && (
+        <p data-probably-sat-out-line>
+          {HUNTER_PROBABLY_SAT_OUT_LEAD} <Songs songs={notes.probablySatOut} />.
         </p>
       )}
     </div>

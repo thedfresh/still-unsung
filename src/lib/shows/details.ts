@@ -18,7 +18,7 @@
 import type { PublicNote, PublicReference, PublicSegment, PublicSegmentDetails, PublicSet } from "@/lib/data/public/show-types";
 import { improvisedPieces, type ImprovisedPiece } from "@/lib/data/setlist";
 import { isTalk, numberSongs, type SongNumber } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, publicCertaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
+import { HUNTER_PROBABLY_SAT_OUT_NOTE, HUNTER_SAT_OUT_NOTE, publicCertaintyNote, gapLine, incompleteNote } from "@/lib/data/wording";
 import { publicHref } from "@/lib/record-links";
 
 import { EMPTY, songLines, type DetailLine } from "@/lib/shows/details-lines";
@@ -107,9 +107,10 @@ interface Builder {
  */
 function factsOf(segment: PublicSegment, b: Builder): string[] {
   const facts = songNotes(segment);
-  if (b.setSaid) return facts.filter((fact) => fact !== HUNTER_SAT_OUT_NOTE);
-  if (b.setSatOut && !isTalk(segment) && !facts.includes(HUNTER_SAT_OUT_NOTE)) return [...facts, HUNTER_SAT_OUT_NOTE];
-  return facts;
+  if (!b.setSaid && !b.setSatOut) return facts;
+  // The set's absence covers the song's own, with its doubt.
+  const rest = facts.filter((fact) => fact !== HUNTER_SAT_OUT_NOTE && fact !== HUNTER_PROBABLY_SAT_OUT_NOTE);
+  return b.setSaid || isTalk(segment) ? rest : [...rest, HUNTER_SAT_OUT_NOTE];
 }
 
 function buildRow(segment: PublicSegment, b: Builder, piece: ImprovisedPiece | null = null): DetailsRow {

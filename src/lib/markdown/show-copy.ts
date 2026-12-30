@@ -3,8 +3,9 @@ import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { showPageTitle } from "@/lib/data/labels";
 import {
   FRAGMENT_OF,
+  HUNTER_PROBABLY_SAT_OUT_LEAD,
   HUNTER_SAT_OUT_LEAD,
-  HUNTER_SAT_OUT_NOTE,
+  satOutNote,
   MORE_TALK_WORDS,
   NO_SETLIST_LINE,
   SANG_LABEL,
@@ -45,7 +46,7 @@ function entryText(entry: LineEntry, set: SetlistSet): string {
     .map((title) => `${title.title}${title.doubt ? ` (${title.doubt})` : ""}${title.partial ? " (partial)" : ""}${title.fromMemory ? ` (${SETLIST_KEY_WORDS.fromMemory})` : ""}`)
     .join(" / ");
   const marks = entry.marks.length > 0 ? ` [${entry.marks.join(", ")}]` : "";
-  const satOut = entry.satOut && !set.absenceSaid ? ` (${HUNTER_SAT_OUT_NOTE})` : "";
+  const satOut = entry.satOut && !set.absenceSaid ? ` (${satOutNote(entry.probably)})` : "";
   return `${entry.cutBefore ? `${TAPE_CUT_MARK} ` : ""}${titles}${marks}${satOut}${entry.cutAfter ? ` ${TAPE_CUT_MARK}` : ""}`;
 }
 
@@ -129,6 +130,7 @@ function onStageSection(show: PublicShow): string[] {
   const lines = [
     ...(singers.unnamedSung.length > 0 ? [`${UNNAMED_SINGER_LEAD} ${singers.unnamedSung.map(noteSongText).join(", ")}.`] : []),
     ...(singers.satOut.length > 0 ? [`${HUNTER_SAT_OUT_LEAD} ${singers.satOut.map(noteSongText).join(", ")}.`] : []),
+    ...(singers.probablySatOut.length > 0 ? [`${HUNTER_PROBABLY_SAT_OUT_LEAD} ${singers.probablySatOut.map(noteSongText).join(", ")}.`] : []),
   ];
   if (!bill && people.length === 0 && lines.length === 0) return [];
   return [`## ${SHOW_SECTION_TITLES.onStage}`, "", ...(bill ? [bill, ""] : []), ...(people.length > 0 ? [...people, ""] : []), ...lines.flatMap((line) => [line, ""])];

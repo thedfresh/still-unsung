@@ -22,6 +22,13 @@ export function hunterAbsentNote(hunterAbsent: boolean): string | null {
 
 /** The footnote of a song Hunter sat out inside a set he played (item 153). */
 export const HUNTER_SAT_OUT_NOTE = "Hunter did not perform on this song.";
+/** The same footnote when his absence is only probable: the one place a public page says "probably". */
+export const HUNTER_PROBABLY_SAT_OUT_NOTE = "Hunter probably did not perform on this song.";
+
+/** The footnote of a song Hunter sat out, by how sure it is. */
+export function satOutNote(probably: boolean | undefined): string {
+  return probably ? HUNTER_PROBABLY_SAT_OUT_NOTE : HUNTER_SAT_OUT_NOTE;
+}
 
 /**
  * What a set with no songs says. A set Hunter sat out is not an unknown setlist: its songs are
@@ -33,6 +40,8 @@ export function emptySetWords(hunterSatOut: boolean): string {
 
 /** The lead of the Performance notes' line of songs Hunter sat out, before their titles (item 153). */
 export const HUNTER_SAT_OUT_LEAD = "Hunter did not perform on:";
+/** The same lead for the songs he probably sat out. */
+export const HUNTER_PROBABLY_SAT_OUT_LEAD = "Hunter probably did not perform on:";
 
 /**
  * The show type, said only when the show is not the usual one, a public performance (item 133).

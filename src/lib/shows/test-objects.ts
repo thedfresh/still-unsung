@@ -213,8 +213,8 @@ export function reference(name: string, over: Partial<PublicReference> = {}): Pu
  * A public absent lineup line for Hunter. It says nothing about the grey: the counting module
  * decides that (`hunterSatOut` on the segment or set), so a test sets the flag itself.
  */
-export function hunterOut(): PublicLineupLine {
-  return { id: (nextId += 1), name: "Robert Hunter", personSlug: null, isHunter: true, instruments: [], role: "absent", certainty: "CONFIRMED" };
+export function hunterOut(certainty: PublicLineupLine["certainty"] = "CONFIRMED"): PublicLineupLine {
+  return { id: (nextId += 1), name: "Robert Hunter", personSlug: null, isHunter: true, instruments: [], role: "absent", certainty };
 }
 
 export function set(segments: PublicSegment[], over: Partial<PublicSet> = {}): PublicSet {
