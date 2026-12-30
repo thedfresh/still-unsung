@@ -282,6 +282,16 @@ body {
 }
 
 /*
+ * A name or a date that is a link in a list (plan log, 2026-12-30, "plain links, for now"): it looks
+ * like the text around it, and gets its underline on hover and on keyboard focus. The one style of
+ * Songs, Places, search results, the rows of shows and the lists of dates: change the look of all of
+ * them here. The song titles of a setlist are not names in a list: they have their own rule.
+ */
+@utility list-link {
+  @apply underline-offset-3 hover:underline focus-visible:underline;
+}
+
+/*
  * A show card's links and marks (HSA-590): one short class each, not a chain of utilities. A list
  * of shows draws hundreds of cards and thousands of links, and every class is sent twice (in the
  * page and in React's copy of it).
@@ -385,7 +395,7 @@ body {
   @apply whitespace-nowrap;
 }
 .line-head > h3 > a {
-  @apply text-ink underline-offset-3 hover:underline focus-visible:underline;
+  @apply list-link text-ink;
 }
 /* In a row of two or three shows the dates stand one under another: each is a target of at least 24 px (WCAG 2.2, target size). */
 .line-head[data-lines] > h3 > a {
@@ -407,7 +417,7 @@ body {
   @apply col-span-2 basis-full text-small text-ink;
 }
 .line-head > [data-place] a {
-  @apply underline decoration-tan underline-offset-3 hover:decoration-current;
+  @apply list-link;
 }
 .line-body {
   @apply flex min-w-0 flex-col gap-0.5;
@@ -420,7 +430,7 @@ body {
   @apply mt-1 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-0.5;
 }
 .line-dates a {
-  @apply font-display text-show font-semibold whitespace-nowrap text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
+  @apply font-display text-show font-semibold whitespace-nowrap text-ink tabular-nums list-link;
 }
 /* A rolled-up row's words for each count of shows: the whole row's by default; a filter's style picks another (`rollUpStyle`). */
 [data-from] > :not(:first-child),
@@ -478,7 +488,7 @@ body {
 }
 /* Each date is a target of at least 24 px, so dates one under another stay apart (WCAG 2.2, target size). */
 .date-entry > [data-dates] a {
-  @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
+  @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums list-link;
 }
 /* Each date of a range stays on one line. */
 .date-entry > [data-dates] [data-day] {
@@ -491,7 +501,7 @@ body {
   @apply min-w-0 pt-0.5;
 }
 .date-entry > [data-place] a {
-  @apply underline decoration-tan underline-offset-3 hover:decoration-current;
+  @apply list-link;
 }
 .date-entry > [data-place] > b {
   @apply font-semibold whitespace-nowrap text-band-ink;

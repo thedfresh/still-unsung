@@ -4,7 +4,7 @@ import type { Found } from "@/lib/data/search";
 import { KIND_WORDS } from "@/lib/data/search";
 import { island } from "@/components/ui/island";
 import { FoundShows } from "@/components/ui/show/found-shows";
-import { LINK } from "@/components/ui/styles";
+import { LINK, LIST_LINK } from "@/components/ui/styles";
 
 /** The found shows and their pill row: an island on the plain public server (HSA-613), so the pills filter the rows in place. */
 const ShowsFound = island("found-shows", FoundShows);
@@ -55,7 +55,7 @@ export function SearchResults({ text, found }: { text: string; found: Found }) {
           <ul>
             {group.items.map((item) => (
               <li key={item.href} className="border-b border-line py-2">
-                <Link href={item.href} className={LINK}>
+                <Link href={item.href} className={LIST_LINK}>
                   {item.label}
                 </Link>
               </li>

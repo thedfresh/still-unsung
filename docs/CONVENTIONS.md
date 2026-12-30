@@ -399,6 +399,10 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 - Public pages use the shared parts in `src/components/ui/` (`Card`, `Pill`, `DataTable`,
   `BandHero`, `Breadcrumbs`, `SectionHeading`, `TITLE_LINK`) and draw no copy of them. (test:
   `src/components/ui/shared-parts.test.tsx`; the copy detector)
+- A name or a date that is a link in a list (Songs, Places, search results, the rows of shows, the
+  lists of dates) looks like the text around it, with its underline on hover and on keyboard focus:
+  `LIST_LINK`, or `list-link` in `globals.css`. A link inside a sentence is gold and underlined
+  (`LINK`). (test: `src/app/list-links.test.ts`)
 - Every public page is in the one page column (`PAGE_COLUMN` in `src/components/ui/styles.ts`):
   the site header, the tinted header, the body, the cite line and the footer. So every page has
   one left edge, and the site header lines up with it. A narrow page or part (About, Contact, a
