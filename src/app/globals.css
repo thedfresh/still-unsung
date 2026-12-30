@@ -366,7 +366,7 @@ body {
  * still shows the band. The place line is a line of its own.
  */
 .show-line {
-  @apply grid gap-x-6 gap-y-1.5 border-b border-line py-2.5 pr-1 pl-3.5 lg:grid-cols-[18rem_minmax(0,1fr)];
+  @apply grid gap-x-6 gap-y-1.5 border-b border-b-line py-2.5 pr-1 pl-3.5 lg:grid-cols-[18rem_minmax(0,1fr)];
 }
 .line-head {
   @apply flex min-w-0 flex-wrap content-start items-baseline gap-x-2.5;
@@ -453,24 +453,28 @@ body {
 /*
  * The list of dates (HSA-675, `date-list.tsx`; drawings `Comfort`, `ComfortPhone`): entries in two
  * columns from `lg` up, one on a phone. An entry is a grid: the dates in a column of one fixed
- * width, room for the marks, the longest date and its longest label ("1978-05-12 Afternoon ?"),
- * so every venue starts at the same point; the venue beside them. The band's colour is the left
- * edge (`band-stripe`), with no line between the date and the venue. The marks sit left of the
- * date in a box of one width, so every date starts at the same point too.
+ * width, so every venue starts at the same point; the venue beside them. From `md` up the column
+ * has room for the marks, the date and its longest label ("1978-05-12 Afternoon"); on a phone it
+ * holds "1978-05-12 Early", and a longer label wraps under the date. A range of dates wraps too.
+ * The band's colour is the left edge (`band-stripe`), with no line between the date and the venue.
+ * The marks sit left of the date in a box of one width, so every date starts at the same point too.
  */
 .date-entries {
   @apply lg:columns-2 lg:gap-x-12;
 }
 .date-entry {
-  @apply grid break-inside-avoid grid-cols-[13.5rem_minmax(0,1fr)] gap-x-2.5 border-b border-line py-1.5 pl-1.5 text-small text-ink;
+  @apply grid break-inside-avoid grid-cols-[9.5rem_minmax(0,1fr)] gap-x-2.5 border-b border-b-line py-1.5 pl-1.5 text-small text-ink md:grid-cols-[11.25rem_minmax(0,1fr)];
 }
 .date-entry > [data-dates] > p {
-  @apply flex items-baseline gap-1.5 whitespace-nowrap;
+  @apply flex items-baseline gap-1.5;
 }
 .date-entry [data-marks] {
-  @apply inline-flex w-9 shrink-0 justify-end gap-1 self-center;
+  @apply mt-1.5 inline-flex w-8.5 shrink-0 justify-end gap-1 self-start;
 }
 .date-entry [data-marks] .rec-mark {
+  @apply ml-0;
+}
+.date-entry > [data-dates] [data-uncertain] {
   @apply ml-0;
 }
 /* Each date is a target of at least 24 px, so dates one under another stay apart (WCAG 2.2, target size). */
@@ -478,7 +482,7 @@ body {
   @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
 }
 .date-entry > [data-dates] small {
-  @apply font-sans text-small font-normal text-body;
+  @apply font-sans text-show-small font-normal text-body;
 }
 .date-entry > [data-place] {
   @apply min-w-0 pt-0.5;
@@ -487,7 +491,7 @@ body {
   @apply underline decoration-tan underline-offset-3 hover:decoration-current;
 }
 .date-entry > [data-place] > b {
-  @apply ml-2 font-semibold whitespace-nowrap text-band-ink;
+  @apply font-semibold whitespace-nowrap text-band-ink;
 }
 .date-key {
   @apply mt-4 flex flex-wrap gap-x-5 text-small text-body;
