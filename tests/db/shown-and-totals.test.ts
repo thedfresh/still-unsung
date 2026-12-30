@@ -94,6 +94,20 @@ describe("a song's counts and its 'Played with' names", () => {
     const songs = await listPublicSongs(songListParamsSchema.parse({}), db);
     expect(songs.names.with.map((name) => name.label)).toContain(`Session Band ${tag}`);
     expect(songs.rows.find((one) => one.slug === `clementine-${tag}`)?.plays).toBe(1);
+
+    // With that band picked, the song reads as heard at the session only, though it has a play elsewhere.
+    const session1968 = { plays: 0, heardOnly: [`studio session ${tag}`], first: { slug: `c-session-${tag}` }, last: { slug: `c-session-${tag}` } };
+    const picked = await listPublicSongs(songListParamsSchema.parse({ with: `band:session-band-${tag}` }), db);
+    expect(picked.rows).toEqual([expect.objectContaining({ slug: `clementine-${tag}` })]);
+    expect(picked.rows[0]).toMatchObject(session1968);
+
+    // The same for a person who sang it only at the session.
+    const singer = await entity("PERSON");
+    await row("people", ["id", "name", "slug", "key"], [singer, `Session Singer ${tag}`, `session-singer-${tag}`, `session-singer-${tag}`]);
+    await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") SELECT $1, g.id, $2, 'LEAD', now() FROM segments g JOIN sets s ON s.id = g."setId" WHERE s."showId" = $3`, [await entity("VOCAL_ENTRY"), singer, session]);
+    const sung = await listPublicSongs(songListParamsSchema.parse({ sang: `session-singer-${tag}` }), db);
+    expect(sung.rows).toHaveLength(1);
+    expect(sung.rows[0]).toMatchObject(session1968);
   });
 
   it("lists a singer heard only at a studio session, and no singer of a canceled date", async () => {

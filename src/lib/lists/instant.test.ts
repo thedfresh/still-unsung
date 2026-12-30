@@ -9,6 +9,11 @@ describe("countedShown", () => {
     expect(countedShown(rows, new Set(["a", "studio"]))).toEqual({ shown: 1, total: 2 });
     expect(countedShown(rows, new Set(["studio"]))).toEqual({ shown: 0, total: 2 });
   });
+  it("counts the rows of a list where none counts, so it does not say that nothing matches", () => {
+    const rows = [row("fragment", true), row("studio", true)];
+    expect(countedShown(rows, new Set(["fragment", "studio"]))).toEqual({ shown: 2, total: 2 });
+    expect(countedShown(rows, new Set())).toEqual({ shown: 0, total: 2 });
+  });
 });
 
 // Invented names only.
