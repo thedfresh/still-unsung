@@ -453,9 +453,8 @@ body {
 /*
  * The list of dates (HSA-675, `date-list.tsx`; drawings `Comfort`, `ComfortPhone`): entries in two
  * columns from `lg` up, one on a phone. An entry is a grid: the dates in a column of one fixed
- * width, so every venue starts at the same point; the venue beside them. From `md` up the column
- * has room for the marks, the date and its longest label ("1978-05-12 Afternoon"); on a phone it
- * holds "1978-05-12 Early", and a longer label wraps under the date. A range of dates wraps too.
+ * width, so every venue starts at the same point; the venue beside them. The column has room for
+ * the marks, the date and its longest label ("1978-05-12 Afternoon"). A range of dates wraps after "to".
  * The band's colour is the left edge (`band-stripe`), with no line between the date and the venue.
  * The marks sit left of the date in a box of one width, so every date starts at the same point too.
  */
@@ -463,7 +462,7 @@ body {
   @apply lg:columns-2 lg:gap-x-12;
 }
 .date-entry {
-  @apply grid break-inside-avoid grid-cols-[9.5rem_minmax(0,1fr)] gap-x-2.5 border-b border-b-line py-1.5 pl-1.5 text-small text-ink md:grid-cols-[11.25rem_minmax(0,1fr)];
+  @apply grid break-inside-avoid grid-cols-[11.25rem_minmax(0,1fr)] gap-x-2.5 border-b border-b-line py-1.5 pl-1.5 text-small text-ink;
 }
 .date-entry > [data-dates] > p {
   @apply flex items-baseline gap-1.5;
@@ -480,6 +479,10 @@ body {
 /* Each date is a target of at least 24 px, so dates one under another stay apart (WCAG 2.2, target size). */
 .date-entry > [data-dates] a {
   @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
+}
+/* Each date of a range stays on one line. */
+.date-entry > [data-dates] [data-day] {
+  @apply whitespace-nowrap;
 }
 .date-entry > [data-dates] small {
   @apply font-sans text-show-small font-normal text-body;
