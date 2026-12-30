@@ -523,12 +523,13 @@ body {
  * and each row takes them as a subgrid, so the date column is as wide as the list's longest date
  * ("1979-09-24 (Early)") and the columns still line up down the list. Every cell lines up with the
  * first line of its row, at every width (plan log, 2026-12-29: rows in a public list are top aligned).
+ * The four columns start at `md`: below it they leave the place too narrow, so the row stacks as on a phone.
  */
 @utility show-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   column-gap: 0.75rem;
-  @variant sm {
+  @variant md {
     grid-template-columns: minmax(7.5rem, max-content) minmax(0, 1fr) 11rem 7rem;
   }
 }
@@ -555,7 +556,7 @@ body {
 
 /*
  * The tapes page's recordings under a show (HSA-666): one line each, in line with the place from
- * the small screen up. The pill, the links by name and the taper, wrapping as words.
+ * `md` up. The pill, the links by name and the taper, wrapping as words.
  */
 @utility row-recordings {
   grid-column: 1 / -1;
@@ -585,7 +586,7 @@ body {
     font-size: var(--text-label);
     letter-spacing: var(--tracking-tight);
   }
-  @variant sm {
+  @variant md {
     grid-column: 2 / -1;
   }
 }
@@ -601,7 +602,7 @@ body {
 @utility row-place {
   grid-column: span 2 / span 2;
   min-width: 0;
-  @variant sm {
+  @variant md {
     grid-column: span 1 / span 1;
   }
 }

@@ -59,7 +59,7 @@ export function RecentlyUpdated({ shows }: { shows: readonly RecentlyUpdatedShow
         {shows.map(({ row, kinds }) => (
           <li key={row.id} className={`${row.theme} show-row`}>
             {showRowCells(row)}
-            <span className="row-marks col-span-full max-lg:justify-start! sm:max-lg:col-start-2 lg:col-span-1">{updatesRowWords(kinds)}</span>
+            <span className="row-marks col-span-full max-lg:justify-start! md:max-lg:col-start-2 lg:col-span-1">{updatesRowWords(kinds)}</span>
           </li>
         ))}
       </ol>
