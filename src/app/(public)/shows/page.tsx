@@ -1,4 +1,6 @@
-import { browserFilterOf, listHeadingName, NO_BROWSER_FILTER, packFlags } from "@/lib/shows/show-filters";
+import { listHref } from "@/lib/lists/address";
+import { SHOWS_LIST } from "@/lib/shows/show-list";
+import { browserFilterOf, listHeadingName, NO_BROWSER_FILTER, packFlags, withBrowserFilter } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
 import { showListHeading, type ListHeading } from "@/components/ui/list/list-facts";
 import { ListTop } from "@/components/ui/list/list-hero";
@@ -68,7 +70,7 @@ function HeaderCrumbs({ heading }: { heading: ListHeading }) {
 export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
   const query = searchParams.then(readQuery);
   const data = query.then(async (one): Promise<ShowsData> => ({ query: one, list: await listShowsForBrowser(one) }));
-  const heading = data.then(({ query: one, list }) => showListHeading(list.flags, list.span, browserFilterOf(one)));
+  const heading = data.then(({ query: one, list }) => showListHeading(list.flags, list.span, browserFilterOf(one), (next) => listHref(SHOWS_LIST, withBrowserFilter(one, next))));
   const hero = (
     <ShowsShellHeader
       title={<StreamedPart value={query} render={(one) => listHeadingName(browserFilterOf(one))} fallback={listHeadingName(NO_BROWSER_FILTER)} />}

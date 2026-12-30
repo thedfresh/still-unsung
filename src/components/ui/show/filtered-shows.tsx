@@ -4,8 +4,8 @@ import { useListHeader } from "@/components/ui/list/list-hero";
 import { listHref } from "@/lib/lists/address";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
-import { useMemo } from "react";
-import { browserFilterOf, linkChips, shownIds, unpackFlags, withBrowserFilter, type PackedFlags } from "@/lib/shows/show-filters";
+import { useCallback, useMemo } from "react";
+import { browserFilterOf, linkChips, shownIds, unpackFlags, withBrowserFilter, type BrowserFilter, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type ShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
 import { PillBar } from "./pill-bar";
@@ -27,15 +27,16 @@ export interface FilteredShowsBase {
  * (`useAddressFilter`, `useListHeader`).
  */
 export function FilteredShows({ base }: { base: FilteredShowsBase }) {
+  const hrefOf = useCallback((next: BrowserFilter) => listHref(SHOWS_LIST, withBrowserFilter(base.query, next)), [base.query]);
   const [filter, setFilter] = useAddressFilter(
     (_path, params) => browserFilterOf(parseShowListQuery(params, base.span ?? undefined)),
-    (next) => listHref(SHOWS_LIST, withBrowserFilter(base.query, next)),
+    hrefOf,
   );
   const query = withBrowserFilter(base.query, filter);
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
   const shown = shownIds(flags, filter);
   // The tab's title and the tinted header follow the filter (HSA-670).
-  useListHeader(flags, base.span, filter, setFilter);
+  useListHeader(flags, base.span, filter, setFilter, hrefOf);
 
   return (
     <div className="flex flex-col gap-4">

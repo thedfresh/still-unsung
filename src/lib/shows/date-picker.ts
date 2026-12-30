@@ -72,5 +72,11 @@ export function readTypedDates(text: string): DateFilter | null {
   return period ? { dates: period, on: null } : null;
 }
 
+/** The year to offer when a typed month or day has no show: its own year, when that has one. Null for a year, a range and a day of any year. */
+export function yearInstead({ dates, on }: DateFilter, years: readonly number[]): number | null {
+  if (on || !dates || dates.from.year !== dates.to.year) return null;
+  return years.includes(dates.from.year) ? dates.from.year : null;
+}
+
 /** What the box says when it cannot read the text. */
 export const TYPED_DATE_HELP = "Type a year, a month or a day: 1978, April 1978, May 8.";

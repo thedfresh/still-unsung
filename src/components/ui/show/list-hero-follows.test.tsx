@@ -181,10 +181,10 @@ describe("the show list's header follows the pills (HSA-670)", () => {
 });
 
 describe("Next.js's show list header follows its pills too", () => {
-  it("follows a year picked in the Dates picker, and a step of the header", () => {
+  function openRows(search = "") {
     path = "/shows";
-    query = new URLSearchParams();
-    window.history.replaceState(null, "", "/shows");
+    query = new URLSearchParams(search);
+    window.history.replaceState(null, "", `/shows${search ? `?${search}` : ""}`);
     const rows: ShowRow[] = SHOWS.map((one) => ({
       id: one.id,
       href: `/shows/show-${one.id}`,
@@ -200,10 +200,10 @@ describe("Next.js's show list header follows its pills too", () => {
     }));
     render(
       <>
-        <ShowsHeader flags={SHOWS} span={SPAN} filter={listFilterOf("/shows", parseShowListQuery({}))} />
+        <ShowsHeader flags={SHOWS} span={SPAN} filter={listFilterOf("/shows", parseShowListQuery(Object.fromEntries(query)))} />
         <FilteredShows
           base={{
-            query: PLAIN_SHOW_LIST,
+            query: search ? parseShowListQuery(Object.fromEntries(query)) : PLAIN_SHOW_LIST,
             rows,
             flags: packFlags(SHOWS),
             span: SPAN,
@@ -211,6 +211,17 @@ describe("Next.js's show list header follows its pills too", () => {
         />
       </>,
     );
+  }
+
+  it("keeps a link's own filters in the address of a step, for a new tab", () => {
+    openRows("all=1&song=Tiger+Rose&date=1978");
+    const href = new URL(within(hero()).getByRole("link", { name: "After: 1980" }).getAttribute("href")!, "https://example.test");
+    expect(href.pathname).toBe("/shows");
+    expect(Object.fromEntries(href.searchParams)).toEqual({ all: "1", song: "Tiger Rose", date: "1980" });
+  });
+
+  it("follows a year picked in the Dates picker, and a step of the header", () => {
+    openRows();
     expect(title()).toBe("Shows");
     const bar = screen.getByRole("search", { name: "Find shows" });
     fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);

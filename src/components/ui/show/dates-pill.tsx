@@ -1,9 +1,11 @@
 "use client";
 
 import { useId, useState, type FormEvent, type MouseEvent } from "react";
-import { decadeRows, pickYear, readTypedDates, TYPED_DATE_HELP, yearMark } from "@/lib/shows/date-picker";
-import { datesInSentence, listFacts, NO_BROWSER_FILTER, yearCounts, yearsWithShows, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
+import { decadeRows, pickYear, readTypedDates, TYPED_DATE_HELP, yearInstead, yearMark } from "@/lib/shows/date-picker";
+import { datesInSentence, listFacts, NO_BROWSER_FILTER, yearCounts, yearsWithShows, type BrowserFilter, type DateFilter, type ShowFlags } from "@/lib/shows/show-filters";
+import { yearPeriod } from "@/lib/shows/period";
 import { showCountWords } from "@/lib/shows/show-list";
+import { SMALL_LINK } from "@/components/ui/styles";
 import { PillPanel } from "./pill-panels";
 import { Chevron, Pill, PILL, PILL_ON } from "./pill";
 
@@ -93,21 +95,27 @@ function YearGrid({ flags, filter, onFilter }: { flags: readonly ShowFlags[]; fi
 /**
  * The box for a typed date (HSA-672): "1978", "1977 to 1979", "April 1978", "May 8, 1978", "May 8".
  * Enter applies it and closes the picker (`onDone`). A text it cannot read, or a date with no show,
- * leaves the filter as it was and says why in one line.
+ * leaves the filter as it was and says why in one line; a month or a day with no show offers its year
+ * (`yearInstead`).
  */
 function TypedDate({ flags, filter, onFilter, onDone }: { flags: readonly ShowFlags[]; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; onDone: () => void }) {
   const [text, setText] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ text: string; year: number | null } | null>(null);
   const noteId = useId();
+  const apply = (dates: DateFilter) => {
+    setProblem(null);
+    setText("");
+    onFilter({ ...filter, ...dates });
+    onDone();
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const typed = readTypedDates(text);
-    if (!typed) return setProblem(TYPED_DATE_HELP);
-    if (listFacts(flags, { ...NO_BROWSER_FILTER, ...typed }).shows === 0) return setProblem(`No show ${datesInSentence(typed)}.`);
-    setProblem(null);
-    setText("");
-    onFilter({ ...filter, ...typed });
-    onDone();
+    if (!typed) return setProblem({ text: TYPED_DATE_HELP, year: null });
+    if (listFacts(flags, { ...NO_BROWSER_FILTER, ...typed }).shows === 0) {
+      return setProblem({ text: `This list has no show ${datesInSentence(typed)}.`, year: yearInstead(typed, yearsWithShows(flags)) });
+    }
+    apply(typed);
   };
   return (
     <form onSubmit={submit} className="flex flex-col gap-2">
@@ -125,7 +133,15 @@ function TypedDate({ flags, filter, onFilter, onDone }: { flags: readonly ShowFl
         className="min-h-10 w-full rounded-pill border border-muted bg-paper px-4 text-ink pointer-coarse:text-base"
       />
       <p id={noteId} aria-live="polite" className={`text-small ${problem ? "text-ink" : "text-body"}`}>
-        {problem ?? "Pick a year, or two years for a range."}
+        {problem?.text ?? "Pick a year, or two years for a range."}
+        {problem?.year && (
+          <>
+            {" "}
+            <button type="button" className={`${SMALL_LINK} cursor-pointer`} onClick={() => apply({ dates: yearPeriod(problem.year!), on: null })}>
+              See all of {problem.year}
+            </button>
+          </>
+        )}
       </p>
     </form>
   );

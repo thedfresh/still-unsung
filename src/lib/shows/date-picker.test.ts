@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decadeRows, pickYear, readTypedDates, yearMark } from "./date-picker";
+import { decadeRows, pickYear, readTypedDates, yearInstead, yearMark } from "./date-picker";
 import { monthPeriod, parsePeriod, yearPeriod, yearsPeriod } from "./period";
 import { listFilterHref, NO_BROWSER_FILTER } from "./show-filters";
 
@@ -57,5 +57,12 @@ describe("the Dates picker (HSA-672)", () => {
     expect(hrefOfTyped("May 8, 1978")).toBe("/shows/1978-05-08");
     expect(hrefOfTyped("May 8")).toBe("/shows?on=05-08");
     expect(listFilterHref({ ...NO_BROWSER_FILTER, dates: pickYear(yearPeriod(1977), 1979) })).toBe("/shows/1977-1979");
+  });
+
+  it("offers the year of a month or a day, only when that year has a show", () => {
+    const instead = (text: string) => yearInstead(readTypedDates(text)!, [1977, 1978]);
+    expect(instead("April 1978")).toBe(1978);
+    expect(instead("January 1, 1977")).toBe(1977);
+    for (const text of ["April 1966", "May 8", "1966 to 1967"]) expect(instead(text), text).toBeNull();
   });
 });

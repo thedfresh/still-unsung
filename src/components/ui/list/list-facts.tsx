@@ -39,6 +39,9 @@ export function placeListTiles(totals: { venues: number; towns: number; countrie
   return [counted(LIST_FACT_LABELS.venues, totals.venues), counted(LIST_FACT_LABELS.towns, totals.towns), counted(LIST_FACT_LABELS.countries, totals.countries)];
 }
 
+/** The address of a list under a filter. */
+export type FilterHref = (filter: BrowserFilter) => string;
+
 /** A step of the header to the period before or after (HSA-672): its words ("1977"), its address, and the period as address text. */
 export interface PeriodStep {
   words: string;
@@ -59,13 +62,13 @@ export interface ListHeading {
 /**
  * The steps of a single year, month or day (HSA-594, HSA-672): a year steps to the nearest year with
  * shows (`periodSteps`), a month or a day by one. Each step keeps the other filters in its address
- * (`listFilterHref`). Null for any other filter, a day of any year too.
+ * (`hrefOf`). Null for any other filter, a day of any year too.
  */
-function aroundOf(flags: readonly ShowFlags[], filter: BrowserFilter): ListHeading["around"] {
+function aroundOf(flags: readonly ShowFlags[], filter: BrowserFilter, hrefOf: FilterHref): ListHeading["around"] {
   const { dates } = filter;
   if (!dates || !isSingle(dates) || filter.on) return null;
   const { before, after } = periodSteps(dates, yearsWithShows(flags));
-  const step = (period: Period | null): PeriodStep | null => (period ? { words: periodWords(period), href: listFilterHref({ ...filter, dates: period }), period: periodText(period) } : null);
+  const step = (period: Period | null): PeriodStep | null => (period ? { words: periodWords(period), href: hrefOf({ ...filter, dates: period }), period: periodText(period) } : null);
   return { before: step(before), after: step(after) };
 }
 
@@ -74,15 +77,16 @@ function aroundOf(flags: readonly ShowFlags[], filter: BrowserFilter): ListHeadi
  * the title (`listHeadingName`); under a date, the breadcrumb "Shows", and for a single year, month
  * or day the steps either side (`aroundOf`); and the key facts of the shows in the filter's dates,
  * with the years only when no date is set. The server draws it from the address; the pill row sends
- * it to the header after each change (`ListHero`).
+ * it to the header after each change (`ListHero`). `hrefOf` is the page's own address rule: a page
+ * whose address also has a filter from a link (a song, a player, a place) gives one that keeps it.
  */
-export function showListHeading(flags: readonly ShowFlags[], span: Span, filter: BrowserFilter): ListHeading {
+export function showListHeading(flags: readonly ShowFlags[], span: Span, filter: BrowserFilter, hrefOf: FilterHref = listFilterHref): ListHeading {
   const { dates, on } = filter;
   const dated = dates !== null || on !== null;
   return {
     name: listHeadingName(filter),
     steps: dated ? [{ name: "Shows", path: SHOWS_LIST.path }] : [],
-    around: aroundOf(flags, filter),
+    around: aroundOf(flags, filter, hrefOf),
     tiles: showListTiles(listFacts(flags, { ...NO_BROWSER_FILTER, dates, on }), dated ? null : span),
   };
 }

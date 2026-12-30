@@ -215,11 +215,25 @@ describe("the Dates picker (HSA-672)", () => {
     typeDate(dates, "Box of Rain");
     expect(within(dates).getByText(/^Type a year, a month or a day/)).toBeTruthy();
     typeDate(dates, "April 1966");
-    expect(within(dates).getByText("No show in April 1966.")).toBeTruthy();
+    expect(within(dates).getByText("This list has no show in April 1966.")).toBeTruthy();
     typeDate(dates, "1979");
-    expect(within(dates).getByText("No show in 1979.")).toBeTruthy();
+    expect(within(dates).getByText("This list has no show in 1979.")).toBeTruthy();
     expect(listed()).toEqual([1, 2, 3, 4]);
     expect(screen.getByRole("dialog", { name: "Dates" })).toBeTruthy();
+    // 1966 and 1979 have no show, so there is no year to offer.
+    expect(within(dates).queryByRole("button", { name: /^See all of/ })).toBeNull();
+  });
+
+  it("offers the year of a month or a day with no show, and picks it in place", () => {
+    const bar = list();
+    const dates = openDates(bar);
+    typeDate(dates, "January 1, 1978");
+    expect(within(dates).getByText(/^This list has no show on January 1, 1978\./)).toBeTruthy();
+    fireEvent.click(within(dates).getByRole("button", { name: "See all of 1978" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(listed()).toEqual([1, 2]);
+    settle();
+    expect(window.location.search).toBe("?date=1978");
   });
 
   it("reads a day of any year from the address, and the × removes the dates and gives the focus back", () => {

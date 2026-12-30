@@ -9,7 +9,7 @@ import { PILL } from "@/components/ui/show/pill";
 import { parsePeriod } from "@/lib/shows/period";
 import { listTitle, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import type { YearSpan } from "@/lib/validation/show-list";
-import { showListHeading, type ListHeading, type PeriodStep } from "./list-facts";
+import { showListHeading, type FilterHref, type ListHeading, type PeriodStep } from "./list-facts";
 
 // The tinted header of the show list (HSA-670), kept in step with its pill row. The pills change
 // the list and the address in the browser; the header is a separate island, so the pill row sends
@@ -57,11 +57,12 @@ function useSentHeading(): ListHeading | null {
  * (`listTitle`, as the server's head) and the tinted header (`showListHeading`), sent after each
  * change. When the pill row leaves the page, the header goes back to what the server drew. A ‹ ›
  * step of the header changes the row's dates (`onFilter`), with the other filters kept.
+ * `hrefOf`: the page's own address rule, when it is not `listFilterHref`; it must not change between renders.
  */
-export function useListHeader(flags: readonly ShowFlags[], span: YearSpan | null, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void): void {
+export function useListHeader(flags: readonly ShowFlags[], span: YearSpan | null, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void, hrefOf?: FilterHref): void {
   const title = listTitle(filter);
   useEffect(() => void (document.title = title), [title]);
-  const text = useMemo(() => JSON.stringify(showListHeading(flags, span, filter)), [flags, span, filter]);
+  const text = useMemo(() => JSON.stringify(showListHeading(flags, span, filter, hrefOf)), [flags, span, filter, hrefOf]);
   useEffect(() => send(JSON.parse(text) as ListHeading), [text]);
   useEffect(() => () => send(null), []);
   useEffect(() => {

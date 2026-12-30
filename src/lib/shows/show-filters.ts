@@ -341,12 +341,6 @@ export function yearCounts(shows: readonly ShowFlags[], filter: BrowserFilter): 
   return [...counts].sort(([a], [b]) => a - b).map(([year, count]) => ({ year, count }));
 }
 
-/** One year of the Dates picker: its count of shows under every filter but the dates. */
-export interface YearCount {
-  year: number;
-  count: number;
-}
-
 /** Every year with a show, earliest first: the Dates picker's years, and the steps of a year's header (`periodSteps`). */
 export function yearsWithShows(shows: readonly ShowFlags[]): number[] {
   return [...new Set(shows.flatMap((show) => (show.year === null ? [] : [show.year])))].sort((a, b) => a - b);
