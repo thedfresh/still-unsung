@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { loadLineupFacts, type SongPerformance } from "@/lib/data/counting";
-import { lineupReader } from "@/lib/membership/lineup";
+import { bandPlayedReader, lineupReader } from "@/lib/membership/lineup";
 import type { LineupFact } from "@/lib/people/appearances";
 import { HUNTER_KEY } from "@/lib/people/hunter";
 import { singersOfCountedSegments } from "./segment-singers";
@@ -13,7 +13,10 @@ export interface Performers {
   singers: ReadonlySet<number>;
   /** The people in the lineup for it. */
   lineup: ReadonlySet<number>;
-  /** The band of its set, when that band is public; else the band of its show. */
+  /**
+   * The band of its set, when that band is public; else the band of its show. Null when every
+   * member but Hunter sat it out (`bandPlayedReader`).
+   */
   bandId: number | null;
 }
 
@@ -49,11 +52,13 @@ export async function performersOf(db: PrismaClient, performances: readonly Song
   const [singers, places, entries] = await Promise.all([singersBySegment(db, lineup), readSetPlaces(db, ids(performances.map((one) => one.setId))), lineup]);
   const setOf = new Map(places.map((set) => [set.id, set]));
   const lineupAt = lineupReader(entries);
+  const bandPlayed = bandPlayedReader(entries);
   const out = new Map<SongPerformance, Performers>();
   for (const one of performances) {
     const set = setOf.get(one.setId);
     if (!set) continue;
-    out.set(one, { singers: (one.quoted ? undefined : singers.get(one.segmentId)) ?? NO_ONE, lineup: lineupAt(placeInSet(set, one.segmentId)), bandId: set.bandId });
+    const at = placeInSet(set, one.segmentId);
+    out.set(one, { singers: (one.quoted ? undefined : singers.get(one.segmentId)) ?? NO_ONE, lineup: lineupAt(at), bandId: bandPlayed(at) ? set.bandId : null });
   }
   return out;
 }
