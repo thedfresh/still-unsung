@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { RecordingMark } from "@/components/ui/show/recording-mark";
 import { dateLink } from "@/components/ui/show/show-line";
@@ -53,7 +53,11 @@ function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
     <p data-place="">
       {card.placeLine.length > 0 ? cardPlaceLine(card.placeLine, card.placeCertainty) : NO_PLACE_WORDS}
       {after.map((words) => (
-        <b key={words}>{words}</b>
+        // The space lets the words wrap to a line of their own on a phone.
+        <Fragment key={words}>
+          {" "}
+          <b>{words}</b>
+        </Fragment>
       ))}
     </p>
   );

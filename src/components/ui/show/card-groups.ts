@@ -14,11 +14,9 @@ export interface CardGroup {
 /**
  * The cards, already in show order, cut into runs by year or by month. The order is the list's
  * own: a year-only show comes first in its year, a month-only show first in its month. With
- * `groupBy` "month", the year-only shows of a year form a group of their own, `yearOnlyTitle`.
- * The `band` groups chosen go into each heading's link as `?band=`, so the page of the period keeps the view (HSA-424).
+ * `groupBy` "month", the year-only shows of a year form a group of their own.
  */
-export function cardGroups(cards: readonly PublicTimelineCard[], groupBy: "year" | "month", yearOnlyTitle?: string, band: readonly string[] = []): CardGroup[] {
-  const search = band.map((group) => `band=${encodeURIComponent(group)}`).join("&");
+export function cardGroups(cards: readonly PublicTimelineCard[], groupBy: "year" | "month"): CardGroup[] {
   const groups: CardGroup[] = [];
   for (const card of cards) {
     const { dateYear: year, dateMonth: month } = card.date;
@@ -27,9 +25,8 @@ export function cardGroups(cards: readonly PublicTimelineCard[], groupBy: "year"
     if (!group || group.key !== key) {
       const title = groupBy === "year" ? (year === null ? "Year not known" : String(year)) : (dateWords(year, month, null) ?? "Date not known");
       const yearOnly = groupBy === "month" && month === null && year !== null;
-      const path = year === null ? null : periodPath(groupBy === "month" && month !== null ? monthPeriod(year, month) : yearPeriod(year));
-      const href = path !== null && search ? `${path}?${search}` : path;
-      group = { key, title: yearOnly ? (yearOnlyTitle ?? `${year}, month not known`) : title, href: yearOnly && yearOnlyTitle ? null : href, cards: [] };
+      const href = year === null ? null : periodPath(groupBy === "month" && month !== null ? monthPeriod(year, month) : yearPeriod(year));
+      group = { key, title: yearOnly ? `${year}, month not known` : title, href, cards: [] };
       groups.push(group);
     }
     group.cards.push(card);

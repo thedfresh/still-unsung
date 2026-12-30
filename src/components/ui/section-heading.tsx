@@ -7,6 +7,12 @@ const LOOKS = {
 } as const;
 
 /**
+ * For a page whose `band` headings stand beside the headings of a list (22 px, `text-group`): put it
+ * on the page, and every section heading in it takes that size. The band page has it (HSA-675).
+ */
+export const LIST_SIZE_HEADINGS = "[--text-show-heading:var(--text-group)] [--text-show-heading--line-height:var(--text-group--line-height)]";
+
+/**
  * The heading of a section on a public page (round 3): the heading serif (`font-display`), with a
  * line that runs to the end of the row, the edge of its column. `id` lets the section name itself
  * with `aria-labelledby`. Headings only: the section's content stays in the sans. The `band` look

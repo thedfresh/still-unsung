@@ -11,6 +11,7 @@ import { BandMembers, BandSetOnlyShows, BandTiles, BandWorks } from "./band-sect
 import { BandShows, BandViewTabs } from "./band-shows";
 import { RecordNotes } from "@/components/ui/record-notes";
 import { BillSection } from "@/components/ui/record/bill-section";
+import { LIST_SIZE_HEADINGS } from "@/components/ui/section-heading";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
 import type { BandView } from "@/lib/bands/band-views";
 import { entrySize } from "@/lib/records/entry-size";
@@ -69,7 +70,7 @@ export function BandArticle({ band, view = "dates" }: { band: PublicBandPage; vi
       label={bandLabel(band)}
       header={<HunterLink band={band} />}
       jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
-      theme={bandThemeClass(band)}
+      theme={`${bandThemeClass(band)} ${LIST_SIZE_HEADINGS}`}
       about={isHunterSolo(band) ? "his solo shows" : "the band"}
       facts={tabbed ? <BandTiles band={band} /> : undefined}
       belowFacts={tabbed ? <BandViewTabs band={band} view={shown} /> : undefined}

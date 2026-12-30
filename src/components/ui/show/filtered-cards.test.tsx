@@ -26,7 +26,7 @@ const show = (id: number, year: number | null, group: BandGroup, ...facts: strin
 
 /** Five shows in three years and one with no year. */
 const SHOWS = [show(5, null, "robert-hunter", "setlist"), show(1, 1978, "robert-hunter", "rec", "setlist"), show(2, 1978, "comfort"), show(3, 1980, "robert-hunter", "interview"), show(4, 1984, "comfort", "spoken", "rec", "setlist")];
-/** The page's sections: one per year, as `ShowTimeline` draws them by year (`String(year)`). */
+/** The page's sections: one per year, as `ShowLineList` keys them (`String(year)`). */
 const YEARS = [...new Set(SHOWS.map((one) => String(one.year)))];
 const BASE: FilteredCardsBase = {
   flags: packFlags(SHOWS),

@@ -8,7 +8,6 @@ import { showCountWords } from "@/lib/shows/show-list";
 import { cardGroups, type CardGroup } from "./card-groups";
 import { CardListKey } from "./setlist-key";
 import { showLine } from "./show-line";
-import { timelineGroups } from "./show-timeline";
 
 /** A year of the list and its months, each month with its rows. */
 interface YearOfLines {
@@ -25,7 +24,7 @@ function monthTitle(group: CardGroup): string {
 
 /** The list's years, each cut into its months (the year-only shows first), each month into its rows (`rollUp`). */
 function yearsOfLines(cards: readonly PublicTimelineCard[]): YearOfLines[] {
-  return timelineGroups(cards, "year").map((year) => ({
+  return cardGroups(cards, "year").map((year) => ({
     year,
     months: cardGroups(year.cards, "month").map((group) => ({ group: { ...group, title: monthTitle(group) }, rows: rollUp(group.cards) })),
   }));

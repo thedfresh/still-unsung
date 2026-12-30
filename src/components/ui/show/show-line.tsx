@@ -23,6 +23,17 @@ function dateText(card: PublicTimelineCard): string {
   return card.timeText ? `${date} (${card.timeText})` : date;
 }
 
+/** A range of dates ("1963-05-17 to 1963-05-19") in two parts, so it can wrap after "to" and never inside a date. */
+function rangeParts(date: string): ReactNode {
+  const [from, to] = date.split(" to ");
+  if (!to) return date;
+  return (
+    <>
+      <span data-day="">{from} to</span> <span data-day="">{to}</span>
+    </>
+  );
+}
+
 /**
  * A show's date as the link to the show, with its label in `small` (`label`: " (Early)" in a row,
  * " Early" in the list of dates) and, for a screen reader, the place: each date is heard with its
@@ -32,7 +43,7 @@ export function dateLink(card: PublicTimelineCard, label: string | null): ReactN
   const { href, date, place, doubt } = cardDateFacts(card);
   const words = (
     <>
-      {date}
+      {rangeParts(date)}
       {label && <small>{label}</small>}
       {place && <span className="sr-only">{`, ${place}`}</span>}
     </>
