@@ -8,6 +8,20 @@ import { NoteList, cardSetLine } from "./setlist-view";
 import { RecordingMark } from "./recording-mark";
 
 /**
+ * What a show's date says in a list (the card, and the show list's row, HSA-671): the show's
+ * address, the date as the list reads it, the place line for a screen reader, and the date's doubt.
+ * A mark is drawn only with a doubt: most shows have none, and each mark costs the render.
+ */
+export function cardDateFacts(card: PublicTimelineCard): { href: string | null; date: string; place: string; doubt: string | null } {
+  return {
+    href: publicHref("Show", card.slug),
+    date: dateWithTime(listDateText(card.date) ?? "Date not known", null),
+    place: placeLineText(card.placeLine, card.placeCertainty),
+    doubt: dateMarkWords(dateDoubt(card.date), card),
+  };
+}
+
+/**
  * The header strip, a slim show page header (HSA-585): the band's tint with its bar on top; the
  * date in the serif as the link to the show, with the show's label, the "?" mark and
  * the headphones mark; the place; and at the right the band in its dark colour, with an unusual show
@@ -15,12 +29,8 @@ import { RecordingMark } from "./recording-mark";
  * part carries a class of its own (HSA-600).
  */
 function cardHeader(card: PublicTimelineCard) {
-  const href = publicHref("Show", card.slug);
-  const date = dateWithTime(listDateText(card.date) ?? "Date not known", null);
-  const place = placeLineText(card.placeLine, card.placeCertainty);
+  const { href, date, place, doubt: dateDoubtWords } = cardDateFacts(card);
   const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
-  // A mark is drawn only with a doubt: most cards have none, and each mark costs the render.
-  const dateDoubtWords = dateMarkWords(dateDoubt(card.date), card);
   const statusDoubt = card.statusWords && !card.tookPlace ? card.statusDoubt : null;
   return (
     <div data-card-header="" className="card-head">
@@ -58,9 +68,10 @@ function cardHeader(card: PublicTimelineCard) {
  * The card's setlist (HSA-585): the show page's Complete view lines, one set to a line, then under
  * a faint rule the numbered notes and why a set's setlist is incomplete, with no number. A show
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
+ * The show list's row draws the same setlist, with its own words for no setlist (`show-line.tsx`, HSA-671).
  */
-function cardSetlist(card: PublicTimelineCard) {
-  if (!card.listed) return !card.tookPlace ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
+export function cardSetlist(card: PublicTimelineCard, none: string = NO_SETLIST_LINE) {
+  if (!card.listed) return !card.tookPlace ? null : <p className="card-none">{none}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
     <>

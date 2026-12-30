@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { hiddenCardsStyle, shownIds, type BrowserFilter, type CardSection, type ShowFlags } from "@/lib/shows/show-filters";
+import { hiddenCardsStyle, listHeadings, shownIds, type BrowserFilter, type CardSection, type ShowFlags } from "@/lib/shows/show-filters";
 
 /**
  * The style that fades the server-drawn card list (`data-card-list`) while a filter runs
@@ -37,7 +37,7 @@ export function useDrawnFilter(filter: BrowserFilter): { drawn: BrowserFilter; b
  */
 export function CardsStyle({ flags, filter, sections }: { flags: readonly ShowFlags[]; filter: BrowserFilter; sections: readonly CardSection[] }) {
   const { drawn, busy } = useDrawnFilter(filter);
-  const hidden = hiddenCardsStyle(flags, shownIds(flags, drawn), sections);
+  const hidden = hiddenCardsStyle(flags, shownIds(flags, drawn), sections, listHeadings(drawn));
   return (
     <>
       {hidden && <style>{hidden}</style>}

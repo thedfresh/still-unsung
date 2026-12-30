@@ -37,7 +37,8 @@ describe("the plain shows page draws every listed show's full card", () => {
         expect(shows.querySelector(`main [data-show-card="${id}"]`)?.outerHTML, `show ${id}`).toBe(card.outerHTML);
       }
     }
-    const sections = [...shows.querySelectorAll("main [data-card-group]")];
+    // The years are sections; their months (HSA-671) are plain blocks inside them.
+    const sections = [...shows.querySelectorAll("main section[data-card-group]")];
     expect(sections.map((one) => one.getAttribute("data-card-group"))).toEqual([String(YEAR), String(LATER)]);
     expect(sections.map((one) => one.querySelector("h2 a")?.getAttribute("href"))).toEqual([`/shows/${YEAR}`, `/shows/${LATER}`]);
     const html = shows.documentElement.outerHTML;

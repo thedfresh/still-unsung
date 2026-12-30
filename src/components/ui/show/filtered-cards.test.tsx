@@ -52,7 +52,7 @@ afterEach(() => {
 });
 
 /** The selectors the row's style hides. */
-const hidden = () => (document.querySelector("style:not([data-fading])")?.textContent ?? "").replace("{display:none}", "").split(",").filter(Boolean);
+const hidden = () => (document.querySelector("style:not([data-fading])")?.textContent ?? "").replace("{display:none!important}", "").split(",").filter(Boolean);
 /** The shows whose cards still show, in the page's order, once the browser has drawn the last change (HSA-618). */
 const showing = () => (later(), drawnShows());
 const drawnShows = () => SHOWS.map((one) => one.id).filter((id) => !hidden().includes(`[data-show-card="${id}"]`));

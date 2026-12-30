@@ -19,12 +19,15 @@ test.describe("the year list's timeline", () => {
     await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
     await expect(filterBar(page).getByRole("status")).toHaveText(/^5 of \d+ shows$/);
 
-    // The list is by year; the year's heading links to its address.
-    await expect(page.locator(`#shows-${year}`).getByRole("link")).toHaveAttribute("href", `/shows/${year}`);
+    // A year's list is by month (HSA-671): the year-only shows first, under "Month not known", each heading with its count; the year's heading hides.
+    await expect(page.locator(`#shows-${year}`)).toBeHidden();
+    const months = page.locator("[data-month-heading]:visible");
+    await expect(months.first()).toHaveText(/^Month not known\d+ shows?$/);
+    await expect(months.filter({ hasText: /^May/ })).toHaveText(/^May2 shows$/);
 
-    // A card is a slim show page (HSA-585): the header strip with the band, then the Complete view's setlist and notes.
+    // A show is one row (HSA-671): the date, the band and the place, then the Complete view's setlist and notes.
     const two = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-03-01`) }) });
-    await expect(two.locator("[data-card-header]")).toHaveClass(/card-head/);
+    await expect(two.locator("[data-card-header]")).toHaveClass(/line-head/);
     await expect(two.locator("[data-card-band]")).toHaveText(fixture.names.bandA);
     await expect(two.locator("[data-set-line]")).toHaveCount(1);
     await expect(two.locator("[data-set-line] .card-segue", { hasText: ">" })).toHaveCount(1);
@@ -42,15 +45,15 @@ test.describe("the year list's timeline", () => {
 
     // A show with no setlist says so in one line.
     const one = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}$`) }) });
-    await expect(one.getByText("No setlist is known for this show.")).toBeVisible();
+    await expect(one.getByText("No setlist known", { exact: true })).toBeVisible();
 
     const three = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-05-13`) }) });
     // The bill line left the card (HSA-585).
     await expect(three).toHaveCount(1);
     await expect(three.getByText(`Opened for ${facts.headliner}; with ${facts.partner}`)).toHaveCount(0);
 
-    // A partial date has the "?" mark; its words are the hover text.
-    await expect(page.locator(`section[data-card-group="${year}"] [data-uncertain][title="Date not known exactly"]`)).toHaveCount(2);
+    // A date with no day has no mark of its own: the "?" means doubt only (plan log, 2026-12-23).
+    await expect(one.locator("h3 [data-uncertain]")).toHaveCount(0);
 
     // A month address has the same row: its Years pill reads the month, with ‹ › to the months either side.
     await page.goto(`/shows/${year}-05`);

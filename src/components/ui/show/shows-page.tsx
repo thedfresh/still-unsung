@@ -6,7 +6,7 @@ import { showListHeading } from "@/components/ui/list/list-facts";
 import { ListHero } from "@/components/ui/list/list-hero";
 import { PAGE_COLUMN } from "@/components/ui/styles";
 import { FilteredCards } from "@/components/ui/show/filtered-cards";
-import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
+import { lineSections, ShowLineList } from "@/components/ui/show/show-line-list";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { EveryShowCard } from "@/lib/data/public/show-list-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
@@ -113,18 +113,17 @@ export async function PeriodCrumbs({ period }: { period: Period }) {
 const PillRow = island("filtered-cards", FilteredCards);
 
 /**
- * The plain server's list (HSA-608): the pill row over every listed show as the year page's full
- * card, in sections by year, each year's heading a link to its year's address. The pills hide cards
- * and empty years in the browser; the server draws the address's filter (its period too) as the
+ * The plain server's list (HSA-608): the pill row over every listed show as a row with its setlist
+ * (HSA-671), in sections by year, each year's heading a link to its year's address. The pills hide
+ * rows and empty years in the browser; the server draws the address's filter (its period too) as the
  * same style, so each address shows its shows with no script. `cards` stands in for the cards: the
  * plain server's slot for its stored cards (HSA-632, `src/public-server/stored-list.tsx`).
  */
 export function EveryShowCards({ list, cards }: { list: EveryShowCard; cards?: ReactNode }) {
-  const groups = timelineGroups(list.cards, "year").map((group) => ({ key: group.key, ids: group.cards.map((card) => card.id) }));
   return (
     <>
-      <PillRow base={{ flags: packFlags(list.flags), span: list.span, groups }} />
-      {cards ?? <ShowTimeline cards={list.cards} by="year" />}
+      <PillRow base={{ flags: packFlags(list.flags), span: list.span, groups: lineSections(list.cards) }} />
+      {cards ?? <ShowLineList cards={list.cards} />}
     </>
   );
 }

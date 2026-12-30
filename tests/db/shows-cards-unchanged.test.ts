@@ -15,15 +15,16 @@ import { resetDatabase } from "../support/reset-database";
 // again when a partial song got a † in place of a note (HSA-638), and again when "(not certain)"
 // became the "?" mark and " · Late show" became "(Late)" (2026-12-22), and again when the place line
 // became one link, a date with no day lost its mark and a date's mark got the words "Possible
-// date" (2026-12-23). When a card's
+// date" (2026-12-23), and again when the card became the show list's row, whose band comes before
+// its place (HSA-671, 2026-12-30). When a card's
 // words or links change on purpose, or the generated archive changes, take them again: the test
 // prints the new ones when it fails.
 
-/** The cards' content as last agreed (2026-12-23): a SHA-256 of each list, and the list's length. */
+/** The cards' content as last agreed (2026-12-30): a SHA-256 of each list, and the list's length. */
 const BEFORE = {
   cards: 755,
-  seen: { length: 755, sha256: "98265338c47612da5395fa8c0cb29deac4333aa62ce4f946209f0c1246c9e324" },
-  heard: { length: 755, sha256: "248b8b1ee765d4d1486c6d36e8153018e6cf3c25ea63391ae4487767eed63a7d" },
+  seen: { length: 755, sha256: "9ae75d06231d5cd12d4a17d2706af621543e728dc1dd5b1da755fda89340598b" },
+  heard: { length: 755, sha256: "23c8fe654ca445b674b1a364898667b9bafb3b2bede0022ee8068a71a0c02efc" },
   links: { length: 9967, sha256: "050d1ff16fe05d3cd076f102dd184cdb902d39d8bc1980f030f38c8cb28bef6f" },
 };
 

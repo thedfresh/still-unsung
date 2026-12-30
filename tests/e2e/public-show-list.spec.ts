@@ -24,7 +24,9 @@ test.describe("public show lists", () => {
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     await expect(filterBar(page).getByRole("status")).toHaveText(/^5 of \d+ shows$/);
     await expect(page.locator("[data-show-card]:visible")).toHaveCount(5);
-    await expect(page.locator(`#shows-${year}`).getByRole("link")).toHaveAttribute("href", `/shows/${year}`);
+    // A year's list is by month (HSA-671): the months' headings show, the year's heading hides.
+    await expect(page.locator(`#shows-${year}`)).toBeHidden();
+    await expect(page.locator("[data-month-heading]:visible").first()).toBeVisible();
     // The pill row's Years pill reads the year (HSA-594); ‹ goes to an earlier year.
     await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
     const before = filterBar(page).getByRole("link", { name: /^Before: \d{4}$/ });
