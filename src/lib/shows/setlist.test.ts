@@ -223,6 +223,15 @@ describe("a song or a set Hunter sat out (HSA-400, item 153)", () => {
     expect(songNotes(out)).toEqual(["Hunter did not perform on this song."]);
   });
 
+  it("says 'probably' when his absence from the song is only probable, but not in a set he sat out", () => {
+    const doubted = song(2, "Doubted", { lineup: [hunterOut("PROBABLE")], hunterSatOut: true });
+    expect(songNotes(doubted)).toEqual(["Hunter probably did not perform on this song."]);
+    const sure = song(3, "Sure", { lineup: [hunterOut()], hunterSatOut: true });
+    const absence = (over: Parameters<typeof set>[1]) => buildShowSetlist([set([doubted, sure], over)]).sets[0].line.map((entry) => [entry.satOut, entry.probably]);
+    expect(absence({})).toEqual([[true, true], [true, undefined]]);
+    expect(absence({ hunterSatOut: true })).toEqual([[true, undefined], [true, undefined]]);
+  });
+
   it("follows the counting module's flag, not the public lineup lines (a private absent entry)", () => {
     const privateOnly = song(2, "Private Absent", { hunterSatOut: true });
     const publicLineOnly = song(3, "Public Line Only", { lineup: [hunterOut()] });

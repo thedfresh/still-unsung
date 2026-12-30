@@ -23,6 +23,7 @@ import type { PublicCertainty, PublicLineupLine, PublicSegment, PublicSet } from
 import { isTalk } from "@/lib/data/setlist/numbers";
 import { publicHref } from "@/lib/record-links";
 import { setAbsenceSaid, markedTitleOf } from "@/lib/shows/setlist";
+import { probablySatOut } from "@/lib/shows/setlist-line";
 import { singersOfItem } from "@/lib/shows/singers";
 
 export interface NoteSong {
@@ -56,12 +57,15 @@ export interface PerformanceNotes {
   unnamedSung: NoteSong[];
   /** The songs Hunter sat out inside a set he played (item 153), in setlist order. A set he sat out says so itself. */
   satOut: NoteSong[];
+  /** The songs he probably sat out (`probablySatOut`), kept apart so that the doubt stays with them. */
+  probablySatOut: NoteSong[];
 }
 
 /** The lists `walkSet` fills. */
 interface Found {
   unnamedSung: NoteSong[];
   satOut: NoteSong[];
+  probablySatOut: NoteSong[];
 }
 
 interface Person {
@@ -120,7 +124,7 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
     if (isTalk(segment)) continue;
     const song = songOf(segment);
     // A set the lineup line already says he sat out needs no list; a set only a private entry says it of lists every song.
-    if (set.hunterSatOut ? !setAbsenceSaid(set) : segment.hunterSatOut) addSong(found.satOut, song);
+    if (set.hunterSatOut ? !setAbsenceSaid(set) : segment.hunterSatOut) addSong(!set.hunterSatOut && probablySatOut(segment) ? found.probablySatOut : found.satOut, song);
     const singers = singersOfItem(segment);
     anyOther ||= singers.byOther;
     if (singers.people.some((singer) => !singer.isHunter && singer.name === null)) addSong(found.unnamedSung, song);
@@ -135,7 +139,7 @@ function walkSet(set: PublicSet, notes: Notes, found: Found): boolean {
 /** The Performance notes of a show: its sets in order, and the show's lineup (`PublicShow.lineup`). */
 export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readonly PublicLineupLine[]): PerformanceNotes {
   const notes = new Notes();
-  const found: Found = { unnamedSung: [], satOut: [] };
+  const found: Found = { unnamedSung: [], satOut: [], probablySatOut: [] };
   let anyOtherSinger = false;
   for (const set of sets) anyOtherSinger = walkSet(set, notes, found) || anyOtherSinger;
   // What the lineup lines say about each person: the show's, then each set's, then each song's.
@@ -150,5 +154,5 @@ export function buildPerformanceNotes(sets: readonly PublicSet[], lineup: readon
 
 /** Has the show anything to put under Performance notes? A coloured title always has its line. */
 export function hasPerformanceNotes(notes: PerformanceNotes): boolean {
-  return notes.people.length > 0 || notes.anyOtherSinger || notes.satOut.length > 0;
+  return notes.people.length > 0 || notes.anyOtherSinger || notes.satOut.length > 0 || notes.probablySatOut.length > 0;
 }

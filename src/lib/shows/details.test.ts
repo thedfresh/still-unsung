@@ -117,6 +117,14 @@ describe("rows Hunter sat out (HSA-400, item 153)", () => {
     ]);
   });
 
+  it("keeps the doubt of a song he probably sat out; a set he sat out says it with no doubt", () => {
+    const doubted = song(1, "Doubted", { lineup: [hunterOut("PROBABLE")], hunterSatOut: true });
+    const factsIn = (over: Parameters<typeof set>[1]) => buildDetailsRows([set([doubted], over)], new Map())[0].rows[0].facts;
+    expect(factsIn({})).toEqual(["Hunter probably did not perform on this song."]);
+    expect(factsIn({ hunterSatOut: true })).toEqual(["Hunter did not perform on this song."]);
+    expect(factsIn({ hunterSatOut: true, lineup: [hunterOut()] })).toEqual([]);
+  });
+
   it("leaves Hunter's absent line off an empty set he sat out, which says so in place of its songs", () => {
     const [out, unknown] = buildDetailsRows([set([], { hunterSatOut: true, lineup: [hunterOut()] }), set([])], new Map());
     expect([out.satOut, out.lineup]).toEqual([true, []]);

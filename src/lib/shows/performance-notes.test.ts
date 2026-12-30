@@ -79,6 +79,13 @@ describe("buildPerformanceNotes", () => {
     expect(hasPerformanceNotes(notes)).toBe(true);
   });
 
+  it("lists the songs he probably sat out apart from those he sat out", () => {
+    const out = (id: number, title: string, certainty: "CONFIRMED" | "PROBABLE") => song(id, title, { lineup: [hunterOut(certainty)], hunterSatOut: true });
+    const notes = buildPerformanceNotes([set([out(1, "Sure", "CONFIRMED"), out(2, "Doubted", "PROBABLE")])], []);
+    expect([titles(notes.satOut), titles(notes.probablySatOut)]).toEqual([["Sure"], ["Doubted"]]);
+    expect(hasPerformanceNotes(buildPerformanceNotes([set([out(2, "Doubted", "PROBABLE")])], []))).toBe(true);
+  });
+
   it("lists a song Hunter sat out once when two rows hold it", () => {
     const row = song(2, "Split", { id: 77, hunterSatOut: true });
     const notes = buildPerformanceNotes([set([row, song(3, "Between"), { ...row }])], []);
