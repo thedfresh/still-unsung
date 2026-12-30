@@ -74,6 +74,7 @@ afterAll(async () => {
 const PATHS = () => [
   "/places",
   "/places?q=grand&sort=name&dir=asc",
+  `/places?country=${fixture.slugs.country}&town=${fixture.slugs.city}&with=x`,
   placePath(fixture.slugs.hall),
   placePath(extra.lone),
   placePath(extra.six),
@@ -104,8 +105,11 @@ describe("the plain place pages need no JavaScript", () => {
     // A venue with no show and a private venue have no row.
     expect(hrefs).not.toContain(placePath(emptySlug));
     expect(hrefs).not.toContain(placePath(fixture.slugs.hidden));
-    // The country heads its group, as a link.
-    expect([...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain(placePath(fixture.slugs.country));
+    // One plain list (HSA-673): no "Browse by place" block; the country is a pill, a select with no script.
+    expect([...main.querySelectorAll("h2")].map((h) => h.textContent)).not.toContain("Browse by place");
+    // The page is read with no scripts, so the <noscript> form is parsed as elements.
+    expect([...main.querySelectorAll("form noscript select")].map((select) => select.getAttribute("name"))).toEqual(["country", "state", "town", "with", "sort", "dir"]);
+    expect([...main.querySelectorAll('form noscript select[name="country"] option')].map((option) => option.getAttribute("value"))).toContain(fixture.slugs.country);
     // The address's search is drawn by the server: the other rows are in the HTML, hidden.
     const shown = [...main.querySelectorAll("tbody tr:not([hidden])")].map((row) => row.textContent ?? "");
     expect(shown).toHaveLength(1);
@@ -250,7 +254,7 @@ describe("the plain place pages load only the needed islands", () => {
 
 describe("the plain place pages leave these requests to Next.js", () => {
   it("draws the list for every key it reads, and the place page with a sort", async () => {
-    for (const path of ["/places", "/places?q=x&sort=town&dir=asc", placePath(fixture.slugs.hall), `${placePath(fixture.slugs.city)}?sort=venue&dir=desc`]) {
+    for (const path of ["/places", "/places?q=x&sort=town&dir=asc&country=a&state=b&town=c&with=d", placePath(fixture.slugs.hall), `${placePath(fixture.slugs.city)}?sort=venue&dir=desc`]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);

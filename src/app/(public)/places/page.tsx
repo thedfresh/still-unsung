@@ -11,15 +11,15 @@ export async function generateMetadata({ searchParams }: PageProps<"/places">): 
 
 /**
  * The place list (A4.1, HSA-253). The page itself is in `places-page`, which the plain public
- * server draws too (HSA-610). The list reads at request time, like every list page; the browser
- * reads the search and the sort. The header and its title are in the shell (HSA-670); its key
+ * server draws too (HSA-610). The list reads at request time, like every list page: the server
+ * applies the pills, and the browser reads the search and the sort. The header and its title are in the shell (HSA-670); its key
  * facts and the list stream, from one read.
  */
 export default function PlacesRoute({ searchParams }: PageProps<"/places">) {
-  const list = searchParams.then(() => readPlaceList());
+  const data = searchParams.then((params) => readPlaceList(parseQuery(placeListParamsSchema, params)));
   return (
-    <StreamedArticle className={PLACES_ARTICLE_CLASS} hero={<PlacesHeader facts={<StreamedPart value={list} render={(one) => <PlaceFacts list={one} />} />} />}>
-      <Resolved value={list} render={(one) => <PlaceListBody list={one} />} />
+    <StreamedArticle className={PLACES_ARTICLE_CLASS} hero={<PlacesHeader facts={<StreamedPart value={data} render={(one) => <PlaceFacts data={one} />} />} />}>
+      <Resolved value={data} render={(one) => <PlaceListBody data={one} />} />
     </StreamedArticle>
   );
 }

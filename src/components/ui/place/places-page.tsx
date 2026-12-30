@@ -10,11 +10,10 @@ import { PlaceListView } from "@/components/ui/place/place-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { isPlainList } from "@/lib/lists/address";
-import { parseQuery } from "@/lib/lists/query";
 import { PLACES_LIST } from "@/lib/places/place-list";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
-import { placeListParamsSchema, type PlaceListQuery } from "@/lib/validation/place-list";
+import type { PlaceListQuery } from "@/lib/validation/place-list";
 
 // The place list page, as one module that both servers draw (HSA-610): the Next.js route
 // (`src/app/(public)/places/page.tsx`) and the plain public server (`src/public-server/`). Each
@@ -27,7 +26,7 @@ export const PLACES_ARTICLE_CLASS = `${THEME} w-full`;
 
 /** The page's description for search engines. The page's old intro line is part of it (HSA-670): the page has no standing text. */
 export const PLACES_DESCRIPTION =
-  "Every venue in the archive, and the towns, regions and countries around them, with the number of shows and the first and last show. A count of shows includes the places inside. Browse by country, region and town.";
+  "Every venue in the archive, and the towns, regions and countries around them, with the number of shows and the first and last show. A count of shows includes the places inside. Pick a country, a state, a town, or a band or player.";
 
 /**
  * The place list's metadata (A4.1, HSA-253). Every view carries a canonical link to the plain
@@ -51,24 +50,32 @@ export function PlacesHeader({ facts }: { facts: ReactNode }) {
   return <PageHero theme={THEME} name="Places" facts={facts} />;
 }
 
+/** What the page reads at request time: the query and the list. */
+export interface PlacePageData {
+  query: PlaceListQuery;
+  list: PublicPlaceList;
+}
+
 /**
- * Read the list at request time: the build has no database. The browser applies the search and
- * the sort to the whole list (HSA-443), so the server reads it with no search.
+ * Read the list at request time: the build has no database. The server applies the four pills
+ * (HSA-673); the browser applies the search and the sort to the whole list (HSA-443), so the
+ * server reads it with no search.
  */
-export function readPlaceList(): Promise<PublicPlaceList> {
-  return listPublicPlaces(parseQuery(placeListParamsSchema, {}));
+export async function readPlaceList(query: PlaceListQuery): Promise<PlacePageData> {
+  return { query, list: await listPublicPlaces({ ...query, q: "" }) };
 }
 
-/** The header's key facts. */
-export function PlaceFacts({ list }: { list: PublicPlaceList }) {
-  return <FactTiles tiles={placeListTiles(list.totals)} />;
+/** The header's key facts: the venues listed, and their towns and countries, so a pick narrows them too. */
+export function PlaceFacts({ data }: { data: PlacePageData }) {
+  return <FactTiles tiles={placeListTiles(data.list.totals)} />;
 }
 
-/** The list under the header, with the venues it shows as an ItemList (SEO rules, "List and browse pages"). */
-export function PlaceListBody({ list }: { list: PublicPlaceList }) {
+/** The list under the header. The plain list carries the venues as an ItemList (SEO rules, "List and browse pages"); a search or a pick is not indexed. */
+export function PlaceListBody({ data }: { data: PlacePageData }) {
+  const { list } = data;
   return (
     <>
-      <RecordListJsonLd kind="Place" rows={list.rows.map((row) => ({ title: row.name, slug: row.slug }))} />
+      {isPlainList(PLACES_LIST, data.query) && <RecordListJsonLd kind="Place" rows={list.rows.map((row) => ({ title: row.name, slug: row.slug }))} />}
       <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
         <PlaceListView list={list} />
       </div>
@@ -77,12 +84,12 @@ export function PlaceListBody({ list }: { list: PublicPlaceList }) {
 }
 
 /** The page under the article on the plain public server, which draws it whole: the header, then the list. */
-export async function PlaceList() {
-  const list = await readPlaceList();
+export async function PlaceList({ query }: { query: PlaceListQuery }) {
+  const data = await readPlaceList(query);
   return (
     <>
-      <PlacesHeader facts={<PlaceFacts list={list} />} />
-      <PlaceListBody list={list} />
+      <PlacesHeader facts={<PlaceFacts data={data} />} />
+      <PlaceListBody data={data} />
     </>
   );
 }

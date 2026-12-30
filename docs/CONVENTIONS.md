@@ -91,7 +91,9 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Equal values, whatever the key order | `src/lib/same-value.ts` | `src/lib/same-value.test.ts` |
 | Counting: a play, a show, a gap, a debut; every count; a card's mark of a segment (`cardMarkOf`, `cardMarkedSegments`) | `src/lib/data/counting/where.ts` and its folder (`card-marks.ts`); `src/lib/counting/play-marks.ts` | Lint; `tests/db/counting.test.ts`; `tests/db/agreement.test.ts`; `tests/db/timeline-cards.test.ts` |
 | Show totals ("N shows" on place, band, person): every listed show, any type (`listedShowWhere`). Only a song's gaps and times played use `countedShowWhere` | `src/lib/data/counting/shows.ts`, `where.ts` | `tests/db/shown-and-totals.test.ts` |
-| The song list's "Sung by" and "Played with": they pick performances, song by song, and one must pass both; the numbers and the names offered follow them (`songPerformances`, `summariesOfSongs`, `performersOf`) | `src/lib/data/counting/performances.ts`; `src/lib/data/membership/performers.ts`; `lineupReader`, `bandPlayedReader` in `src/lib/membership/lineup.ts` | `tests/db/song-list-filters.test.ts` |
+| The song list's "Written by", "Sung by" and "Band or player": they pick performances, song by song, and one must pass all; the numbers, the header's setlists and years (`picked`), and the names offered follow them (`songPerformances`, `summariesOfSongs`, `performersOf`) | `src/lib/data/counting/performances.ts`; `src/lib/data/membership/performers.ts`; `lineupReader`, `bandPlayedReader` in `src/lib/membership/lineup.ts`; `listPublicSongs` in `src/lib/data/public/work-list.ts` | `tests/db/song-list-filters.test.ts` |
+| "Written by" on the song list: the writers' last names, words first ("Hunter/Garcia", "Traditional"); the whole name when two writers of the list share a last name; a doubtful credit's "?" (`writtenBy`, `writerLabels`) | `src/lib/data/labels/written-by.ts` | `src/lib/data/labels/written-by.test.ts`; `tests/db/song-list-filters.test.ts` |
+| The place list's Country, State, Town and "Band or player": a pick narrows the venues and the header's counts; a band's or person's shows are the show list's (`showsOfEachWho`) | `src/lib/data/public/place-list.ts`; `showsOfEachWho` in `src/lib/data/shows/public-list.ts`; `placeList` in `src/lib/places/place-list.ts` | `tests/db/place-list-filters.test.ts` |
 | How dates and times read on public pages: a range says each part once (`rangeWords`), a date in a sentence (`dateInSentence`: "on", "in", "possibly in"), lowercase am and pm, the page title with its label (`showPageTitle`) | `src/lib/data/wording/dates.ts`, `src/lib/data/wording/times.ts`, `src/lib/data/labels/show-title.ts` | `src/lib/data/wording/dates.test.ts`; `src/lib/data/wording/times.test.ts` |
 | A song's note when people sat out: one "without" clause with commas and "or"; a doubtful absence keeps its own clause | `songLineupNote`, `songLineupLines` in `src/lib/shows/setlist.ts` | `src/lib/shows/setlist-line.test.ts` |
 | Hunter sat out a song: "did not perform", or "probably did not perform" when the absence is marked probable. The only public "probably" | `probablySatOut` in `src/lib/shows/setlist-line.ts`; `satOutNote` in `src/lib/data/wording/shows.ts` | `src/lib/shows/setlist.test.ts` |
@@ -465,9 +467,12 @@ the files they import too (HSA-619).
   CLS ≤ 0.1. (unchecked)
 - Server response for a page ≤ 200 ms on the droplet. (unchecked)
 - A page makes a fixed number of database queries, never one per row. (speed check; review: R9)
-- A list longer than 200 rows is cut into pages, except an instant list: one table that the
-  browser filters and sorts (`InstantTable`, `src/lib/lists/instant.ts`; the song and place
-  lists). Its rows stay lean (a name, its link, numbers), and its PR gives the page's HTML size.
+- A list longer than 200 rows is cut into pages, except an instant list: one plain table that
+  the browser searches and sorts, with no groups above it and its rows on the page edge
+  (`InstantTable`, `src/lib/lists/instant.ts`; the song and place lists). A pill that picks a
+  name is read by the server. It checks the name against all the names of the pill, so a second
+  pill never drops it, and each name shows the rows it leaves. Its rows stay lean (a name, its link, numbers), and its PR gives
+  the page's HTML size.
   (review: R9; `tests/e2e/instant-lists.spec.ts`)
 
 A page that misses a budget gives its reason in the pull request.

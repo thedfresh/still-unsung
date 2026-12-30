@@ -2,7 +2,6 @@ import { expect, test, type Page } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { seedPublicPlaces } from "../support/public-place-seed";
 import { seedPublicSongs } from "../support/public-song-seed";
-import { compareNames } from "@/lib/order/names";
 
 // HSA-443: the song and place lists are one table each. The search filters the rows in the
 // browser as you type, the headings sort, and the address keeps the state. Each test runs at
@@ -75,13 +74,16 @@ test.describe("the song list filters and sorts in the browser", () => {
     const seen = await watchNetwork(page);
 
     // The list opens sorted by count, most first (user, 2026-12-23): the address names no sort.
+    // The columns: Song, Written by, Documented setlists, First and Last documented (HSA-673).
     await expect(setlists).toHaveAttribute("aria-sort", "descending");
-    expect(descending(await numbersInView(page, 2))).toBe(true);
+    expect(descending(await numbersInView(page, 3))).toBe(true);
 
     await setlists.getByRole("button").click();
     await expect(setlists).toHaveAttribute("aria-sort", "ascending");
-    await expect(page).toHaveURL(/sort=plays&dir=asc/);
-    expect(ascending(await numbersInView(page, 2))).toBe(true);
+    // The plain sort needs no "sort" in the address; its other direction names only "dir" (`instantHref`).
+    await expect(page).toHaveURL(/[?&]dir=asc/);
+    expect(new URL(page.url()).searchParams.has("sort")).toBe(false);
+    expect(ascending(await numbersInView(page, 3))).toBe(true);
     expect(seen.requests).toEqual([]);
     expect(await seen.samePage()).toBe(true);
 
@@ -100,11 +102,16 @@ test.describe("the song list filters and sorts in the browser", () => {
     await expect.poll(() => namesInView(page)).toEqual(order);
   });
 
-  test("an unknown tab in the address shows every row under All", async ({ page }) => {
+  test("a writer that is not a name of the list is no filter; the bar holds the three pills (HSA-673)", async ({ page }) => {
     const fixture = await seedPublicSongs();
     await page.goto(`/songs?q=${fixture.tag}&wrote=bogus`);
     await expect(page.getByRole("status")).toHaveText(/^3 of \d+ songs$/);
-    await expect(page.getByRole("button", { name: "Written by", exact: true })).toBeVisible();
+    // The pills are in the filter bar; "Written by" is a column heading too.
+    const bar = page.getByRole("search", { name: "Songs" });
+    for (const name of ["Written by", "Sung by", "Band or player"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
+    // "Written by" opens a list of writers that narrows as you type (the picks: tests/db/song-list-filters.test.ts).
+    await bar.getByRole("button", { name: "Written by", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: "Written by" }).getByRole("combobox", { name: "Find a writer" })).toBeVisible();
   });
 
   test("the list with a search has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
@@ -119,7 +126,7 @@ test.describe("the place list filters and sorts in the browser", () => {
   test("typing filters at once with no request, and matches the town; clearing restores every row", async ({ page }) => {
     const fixture = await seedPublicPlaces();
     await page.goto("/places");
-    const box = page.getByRole("searchbox", { name: "Search venues, towns and regions" });
+    const box = page.getByRole("searchbox", { name: "Search venues and towns" });
     const status = page.getByRole("status");
     const all = await status.innerText();
     const seen = await watchNetwork(page);
@@ -157,45 +164,53 @@ test.describe("the place list filters and sorts in the browser", () => {
     await page.getByRole("table").getByRole("link", { name: fixture.names.club, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/places/${fixture.slugs.club}$`));
     await page.goBack();
-    await expect(page.getByRole("searchbox", { name: "Search venues, towns and regions" })).toHaveValue(fixture.tag);
+    await expect(page.getByRole("searchbox", { name: "Search venues and towns" })).toHaveValue(fixture.tag);
     await expect(shows).toHaveAttribute("aria-sort", "ascending");
     await expect.poll(() => namesInView(page)).toEqual(order);
   });
 
-  // HSA-489: the countries above the table follow the search and the sort, in the browser.
-  test("the countries follow the search and the sort; a reload and Back keep them", async ({ page }) => {
+  // HSA-673: no "Browse by place" block; the country is a pill, and the server reads the list again.
+  test("the Country pill picks a country: the list and the header follow, and the pick clears", async ({ page }) => {
     const [a, b] = [await seedPublicPlaces(), await seedPublicPlaces()];
     await page.goto("/places");
-    const countries = page.getByRole("region", { name: "Browse by place" }).getByRole("listitem");
-    const order = async () => {
-      const texts = await countries.allInnerTexts();
-      const at = (name: string) => texts.findIndex((text) => text.startsWith(name));
-      return Math.sign(at(a.names.country) - at(b.names.country));
-    };
-    const aFirst = Math.sign(compareNames(a.names.country, b.names.country));
-    const seen = await watchNetwork(page);
+    await expect(page.getByRole("heading", { name: "Browse by place" })).toHaveCount(0);
+    // The pills are in the filter bar; "Town" is a column heading too.
+    const bar = page.getByRole("search", { name: "Venues" });
+    for (const name of ["Country", "State", "Town", "Band or player"]) await expect(bar.getByRole("button", { name, exact: true })).toBeVisible();
 
-    // The search keeps only the country of the matching venue.
-    await page.getByRole("searchbox", { name: "Search venues, towns and regions" }).fill(a.tag);
-    await expect(countries).toHaveCount(1);
-    await expect(countries).toHaveText(new RegExp(`^${a.names.country}`));
-    await page.getByRole("searchbox", { name: "Search venues, towns and regions" }).fill("");
-    await expect(countries.filter({ hasText: b.names.country })).toHaveCount(1);
+    await bar.getByRole("button", { name: "Country", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Country" });
+    await panel.getByRole("combobox", { name: "Find a country" }).fill(a.names.country);
+    // Each name has its count of venues beside it (HSA-673).
+    await expect(panel.getByRole("option", { name: a.names.country })).toHaveText(new RegExp(`${a.names.country}\\s*\\d+$`));
+    await panel.getByRole("option", { name: a.names.country }).click();
+    await expect(page).toHaveURL(new RegExp(`country=${a.slugs.country}`));
+    await expect(page.getByRole("button", { name: `Country: ${a.names.country}` })).toBeVisible();
+    await expect(listTable(page).getByRole("link", { name: a.names.club, exact: true })).toBeVisible();
+    await expect(listTable(page).getByRole("link", { name: b.names.club, exact: true })).toHaveCount(0);
 
-    // The Venue heading orders the countries by name, both ways (both countries have 6 shows).
-    const venue = page.getByRole("columnheader", { name: /Venue/ });
-    await venue.getByRole("button").click();
-    await expect.poll(order).toBe(aFirst);
-    await venue.getByRole("button").click();
-    await expect(page).toHaveURL(/sort=name&dir=desc/);
-    await expect.poll(order).toBe(-aFirst);
-    expect(seen.requests).toEqual([]);
+    await page.getByRole("button", { name: "Clear Country" }).click();
+    await expect(page).toHaveURL(/\/places$/);
+    await expect(listTable(page).getByRole("link", { name: b.names.club, exact: true })).toBeVisible();
+  });
 
-    await page.reload();
-    await expect.poll(order).toBe(-aFirst);
-    await countries.getByRole("link", { name: a.names.country, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/places/${a.slugs.country}$`));
-    await page.goBack();
-    await expect.poll(order).toBe(-aFirst);
+  test("on a phone, the count of the list has its own line under the pills, in view (HSA-673)", async ({ page }) => {
+    await seedPublicPlaces();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/places");
+    const count = page.getByRole("search", { name: "Venues" }).getByRole("status");
+    await expect(count).toHaveText(/\d+ venues?$/);
+    const [box, pill] = [await count.boundingBox(), await page.getByRole("button", { name: "Country", exact: true }).boundingBox()];
+    expect(box && pill && box.x + box.width <= 390 && box.y >= pill.y + pill.height).toBe(true);
+  });
+
+  test("every column sorts, the town too", async ({ page }) => {
+    const fixture = await seedPublicPlaces();
+    await page.goto(`/places?q=${fixture.tag}`);
+    for (const name of ["Venue", "Town", "Shows", "First", "Last"]) {
+      const heading = page.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+      await heading.getByRole("button").click();
+      await expect(heading).not.toHaveAttribute("aria-sort", "none");
+    }
   });
 });

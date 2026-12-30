@@ -26,6 +26,8 @@ export const LINK = "text-gold-darker underline";
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
 /** `SMALL_LINK` in a muted row (a song only heard, HSA-581): grey, with the underline kept. */
 export const MUTED_SMALL_LINK = "inline-flex min-h-6 items-center text-muted underline hover:text-ink";
+/** The name and the count of a row of the song and place lists (HSA-673): 17 px, semibold, in the serif, as drawn. */
+export const LIST_ROW_TYPE = "font-display text-list-row font-semibold";
 /** A small pill beside a fact, such as "fragment" or "Incomplete". */
 export const PILL = "inline-flex items-center rounded-pill border border-line bg-paper px-2 text-label font-medium text-muted";
 

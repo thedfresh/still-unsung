@@ -4,7 +4,6 @@
  */
 import type { PlayMark } from "@/lib/counting";
 import type { YearChart } from "@/lib/data/counting/year-chart";
-import type { WriterKind } from "@/lib/data/labels";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -167,8 +166,11 @@ export interface PublicSongRow {
   /** The places of the first and the last show in the show index: for the sort only, never shown. */
   firstPosition: number | null;
   lastPosition: number | null;
-  /** Who wrote it (`writerKind`): the list's tabs. Null when no credit says. */
-  wrote: WriterKind | null;
+  /**
+   * The "Written by" column (`writtenBy`): the writers' names, words first, each with its doubt,
+   * and the same as one text for the sort ("Hunter/Garcia"). Empty when no credit says.
+   */
+  writtenBy: { text: string; names: { label: string; doubt: string | null }[] };
   /** The other names switched on to show: the search matches them too. */
   otherNames: string[];
   /**
@@ -183,6 +185,11 @@ export interface PublicSongList {
   rows: PublicSongRow[];
   total: number;
   names: SongListNames;
+  /**
+   * With a name picked, the header's facts of the plays that pass (HSA-673): the shows with a
+   * counted play and their years. Null with no name picked: the header gives the archive's.
+   */
+  picked: { setlists: number; span: { first: number; last: number } | null } | null;
 }
 
 /** A name a pill of the song list picks: its value in the address, the name, and the heading of its group. */
@@ -190,10 +197,13 @@ export interface SongListName {
   value: string;
   label: string;
   group?: string;
+  /** The songs the name leaves among the other picks (HSA-673): shown beside the name. */
+  count?: number;
 }
 
-/** The names of the song list's two pills: who sang a song, and the bands and people it was played with. */
+/** The names of the song list's three pills: who wrote a song, who sang it, and the bands and people it was played with. */
 export interface SongListNames {
+  wrote: SongListName[];
   sang: SongListName[];
   with: SongListName[];
 }

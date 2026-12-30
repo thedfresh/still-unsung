@@ -45,8 +45,8 @@ afterAll(async () => {
 const closerSlug = () => `closer-song-${fixture.tag}`;
 const songPath = () => `/songs/${fixture.slugs.main}`;
 
-/** The pages compared: the plain list, a search and a tab, a name box, the song pages and a sort. */
-const PATHS = () => ["/songs", `/songs?q=main&wrote=words&sort=plays&dir=desc`, `/songs?sang=Singer`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`];
+/** The pages compared: the plain list, a search and a writer, a name box, the song pages and a sort. */
+const PATHS = () => ["/songs", `/songs?q=main&wrote=traditional&sort=wrote&dir=desc`, `/songs?sang=Singer&with=x`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`];
 
 describe("the plain server draws the song list and the song pages as Next.js does", () => {
   it("the same HTML inside <main>", async () => {
