@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { createElement } from "react";
 import { SHOWS_ARTICLE_CLASS, ShowsBody } from "@/components/ui/show/shows-page";
-import { ShowTimeline } from "@/components/ui/show/show-timeline";
+import { ShowLineList } from "@/components/ui/show/show-line-list";
 import { lastAppliedChange } from "@/lib/data/changes/last-change";
 import { listEveryShowCard } from "@/lib/data/public/show-list";
 import type { EveryShowCard } from "@/lib/data/public/show-list-types";
@@ -29,7 +29,7 @@ export const CARDS_SLOT = `<${CARDS_SLOT_TAG}></${CARDS_SLOT_TAG}>`;
 
 interface BuiltList {
   list: EveryShowCard;
-  /** The cards' HTML: `ShowTimeline` by year, as the page draws it. */
+  /** The rows' HTML: `ShowLineList`, as the page draws it. */
   cards: Buffer;
 }
 
@@ -40,7 +40,7 @@ interface BuiltList {
 async function buildList(): Promise<BuiltList> {
   const list = await listEveryShowCard();
   const islands = currentRequest()?.islands;
-  const cards = await inRequest(new URL("http://localhost/shows"), new Headers(), () => renderPage(<ShowTimeline cards={list.cards} by="year" />), islands);
+  const cards = await inRequest(new URL("http://localhost/shows"), new Headers(), () => renderPage(<ShowLineList cards={list.cards} />), islands);
   return { list, cards };
 }
 

@@ -17,6 +17,7 @@ import { SITE_NAME } from "@/lib/site-config";
 import { isWholeYears, parsePeriod, periodPath, periodText, periodTitle, periodWords, type Period } from "./period";
 import { PLAIN_SHOW_LIST, SHOWS_LIST, showListChips, yearsWords, type ShowListChip } from "./show-list";
 import { KIND_KEYS, KIND_NAMES, isOfKind, kindPasses, tidyKinds, type KindKey, type ShowKinds } from "./show-kinds";
+import { rollUpStyle } from "./roll-up";
 
 /**
  * Show facts packed for the browser (HSA-600): one short word per show, not a labelled record, so
@@ -235,13 +236,16 @@ export function listFacts(shows: readonly ShowFlags[], filter: BrowserFilter = N
 export interface CardSection {
   key: string;
   ids: number[];
+  /** The rows of the section that hold more than one show (`rolledIds`), each by its shows' IDs. */
+  rolls?: number[][];
 }
 
 /**
- * The style that hides server-drawn cards in place (HSA-594, HSA-608): each card whose show is not
- * shown (`data-show-card`), each section left with no card (`data-card-group`), and the list's key
- * when no section is left (`data-setlist-key`, HSA-638). Null when
- * nothing hides. The server draws it too, so a filtered address works with no script.
+ * The style that hides server-drawn shows in place (HSA-594, HSA-608): each show that is not
+ * shown (`data-show-card`), each section left with no show (`data-card-group`), and the list's key
+ * when no section is left (`data-setlist-key`, HSA-638). A rolled-up row keeps the dates and the
+ * count of the shows left in it (`rollUpStyle`, HSA-671). Null when nothing hides. The server
+ * draws it too, so a filtered address works with no script.
  */
 export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[]): string | null {
   const empty = sections.filter((section) => section.ids.every((id) => !shown.has(id)));
@@ -250,7 +254,13 @@ export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet
     ...empty.map((section) => `[data-card-group="${section.key}"]`),
     ...(empty.length > 0 && empty.length === sections.length ? ['[data-setlist-key="list"]'] : []),
   ];
-  return hidden.length > 0 ? `${hidden.join(",")}{display:none}` : null;
+  const rolls = rollUpStyle(
+    sections.flatMap((section) => section.rolls ?? []),
+    shown,
+  );
+  // "!important": a row's own class sets its display (`show-line`), and must not win.
+  const rules = [...(hidden.length > 0 ? [`${hidden.join(",")}{display:none!important}`] : []), ...rolls];
+  return rules.length > 0 ? rules.join("") : null;
 }
 
 /** Each year's count of shows under every filter but the dates, in year order. Years with no show that passes are left out. */
