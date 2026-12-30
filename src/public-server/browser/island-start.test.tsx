@@ -98,7 +98,10 @@ describe("the pill row island at a date address (HSA-631)", () => {
     expect(within(root as HTMLElement).getByRole("link", { name: "After: 1980" }).getAttribute("href")).toBe("/shows/1980?setlist=1");
     expect(JSON.parse(root.nextElementSibling?.textContent ?? "")).toEqual({ base: BASE });
     expect(document.querySelector('script[type="module"]')?.getAttribute("src")).toBe(BUNDLE);
-    expect(hiddenRules()).toBe('[data-show-card="5"],[data-show-card="2"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none!important}');
+    // The year's heading counts the shows left (HSA-671).
+    expect(hiddenRules()).toBe(
+      '[data-show-card="5"],[data-show-card="2"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none!important}[data-count-of="1978"]>*{display:none!important}[data-count-of="1978"]::after{content:"2 shows"}',
+    );
     expect(root.querySelector("[data-show-card]")).toBeNull();
   });
 
@@ -115,7 +118,9 @@ describe("the pill row island at a date address (HSA-631)", () => {
     expect(screen.getByRole("status").textContent).toBe("1 of 5 shows");
     // The cards follow a frame later (HSA-618).
     act(() => vi.runAllTimers());
-    expect(hiddenRules()).toBe('[data-show-card="5"],[data-show-card="2"],[data-show-card="3"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none!important}');
+    expect(hiddenRules()).toBe(
+      '[data-show-card="5"],[data-show-card="2"],[data-show-card="3"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none!important}[data-count-of="1978"]>*{display:none!important}[data-count-of="1978"]::after{content:"1 show"}',
+    );
     expect(window.location.pathname + window.location.search).toBe("/shows/1978?rec=1&setlist=1");
     expect(within(bar()).getByRole("link", { name: "Before: 1975" }).getAttribute("href")).toBe("/shows/1975?rec=1&setlist=1");
     fireEvent.click(within(bar()).getByRole("link", { name: "Clear filters" }));

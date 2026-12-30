@@ -68,10 +68,10 @@ function cardHeader(card: PublicTimelineCard) {
  * The card's setlist (HSA-585): the show page's Complete view lines, one set to a line, then under
  * a faint rule the numbered notes and why a set's setlist is incomplete, with no number. A show
  * with no setlist says so in one grey line; a show that did not take place says nothing more.
- * The show list's row draws the same setlist (`show-line.tsx`, HSA-671).
+ * The show list's row draws the same setlist, with its own words for no setlist (`show-line.tsx`, HSA-671).
  */
-export function cardSetlist(card: PublicTimelineCard) {
-  if (!card.listed) return !card.tookPlace ? null : <p className="card-none">{NO_SETLIST_LINE}</p>;
+export function cardSetlist(card: PublicTimelineCard, none: string = NO_SETLIST_LINE) {
+  if (!card.listed) return !card.tookPlace ? null : <p className="card-none">{none}</p>;
   const incomplete = [...new Set(card.lines.sets.flatMap((set) => (set.incomplete ? [set.incomplete] : [])))];
   return (
     <>

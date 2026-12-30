@@ -15,7 +15,6 @@ export function CardSections({
   linkNote,
   listClass,
   card,
-  rows,
 }: {
   groups: readonly CardGroup[];
   sectionClass?: string;
@@ -23,9 +22,7 @@ export function CardSections({
   linkClass: string;
   linkNote: string;
   listClass?: string;
-  /** Draws one show; or `rows` draws a group's whole list at once (the show list's rows, HSA-671). */
-  card?: (card: PublicTimelineCard) => ReactNode;
-  rows?: (group: CardGroup) => ReactNode;
+  card: (card: PublicTimelineCard) => ReactNode;
 }) {
   return groups.map((group) => (
     <section key={group.key} data-card-group={group.key} aria-labelledby={`shows-${group.key}`} className={sectionClass}>
@@ -40,7 +37,7 @@ export function CardSections({
         )}
       </h2>
       <ol role="list" className={listClass}>
-        {rows ? rows(group) : card && group.cards.map(card)}
+        {group.cards.map(card)}
       </ol>
     </section>
   ));

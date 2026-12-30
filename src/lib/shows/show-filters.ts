@@ -15,7 +15,7 @@ import { listHref } from "@/lib/lists/address";
 import { liesWithin } from "@/lib/order/date-range";
 import { SITE_NAME } from "@/lib/site-config";
 import { isWholeYears, parsePeriod, periodPath, periodText, periodTitle, periodWords, type Period } from "./period";
-import { PLAIN_SHOW_LIST, SHOWS_LIST, showListChips, yearsWords, type ShowListChip } from "./show-list";
+import { PLAIN_SHOW_LIST, SHOWS_LIST, showCountWords, showListChips, yearsWords, type ShowListChip } from "./show-list";
 import { KIND_KEYS, KIND_NAMES, isOfKind, kindPasses, tidyKinds, type KindKey, type ShowKinds } from "./show-kinds";
 import { rollUpStyle } from "./roll-up";
 
@@ -232,34 +232,72 @@ export function listFacts(shows: readonly ShowFlags[], filter: BrowserFilter = N
   return { shows: shown.length, setlists: shown.filter((show) => show.setlist).length, recordings: shown.filter((show) => show.rec).length };
 }
 
-/** A section of server-drawn cards (a year of the shows page) and the shows in it. */
+/**
+ * A section of server-drawn cards (a year of the shows page) and the shows in it. A year of the
+ * show list holds its months (HSA-671): then its shows are its months' shows, and `ids` is empty.
+ */
 export interface CardSection {
   key: string;
   ids: number[];
   /** The rows of the section that hold more than one show (`rolledIds`), each by its shows' IDs. */
   rolls?: number[][];
+  /** The months of a year of the show list, each a section of its own, in the list's order. */
+  months?: CardSection[];
+}
+
+/** The shows of a section: its own, or its months'. */
+function sectionIds(section: CardSection): number[] {
+  return section.months ? section.months.flatMap(sectionIds) : section.ids;
+}
+
+/**
+ * Which headings the show list shows for a filter (HSA-671; plan log, 2026-12-30): a heading for
+ * each month when the filter's dates lie inside one year, else a heading for each year. The same
+ * rule on both servers and in the browser: it decides the style (`hiddenCardsStyle`).
+ */
+export function listHeadings(filter: BrowserFilter): "year" | "month" {
+  return filter.dates && filter.dates.from.year === filter.dates.to.year ? "month" : "year";
+}
+
+/**
+ * The style of a section's heading count when a filter hides some of its shows: the count the
+ * server drew hides, and the count left shows in its place (`data-count-of`).
+ */
+function countStyle(section: CardSection, left: number): string {
+  const count = `[data-count-of="${section.key}"]`;
+  return `${count}>*{display:none!important}${count}::after{content:"${showCountWords(left)}"}`;
 }
 
 /**
  * The style that hides server-drawn shows in place (HSA-594, HSA-608): each show that is not
  * shown (`data-show-card`), each section left with no show (`data-card-group`), and the list's key
  * when no section is left (`data-setlist-key`, HSA-638). A rolled-up row keeps the dates and the
- * count of the shows left in it (`rollUpStyle`, HSA-671). Null when nothing hides. The server
- * draws it too, so a filtered address works with no script.
+ * count of the shows left in it (`rollUpStyle`, HSA-671). The show list's headings (HSA-671) are
+ * its months' with `headings` "month" (`listHeadings`), else its years'; each counts the shows
+ * left. Null when nothing changes. The server draws it too, so a filtered address works with no
+ * script.
  */
-export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[]): string | null {
-  const empty = sections.filter((section) => section.ids.every((id) => !shown.has(id)));
+export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[], headings: "year" | "month" = "year"): string | null {
+  const months = sections.flatMap((section) => section.months ?? []);
+  const empty = sections.filter((section) => sectionIds(section).every((id) => !shown.has(id)));
   const hidden = [
     ...flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
-    ...empty.map((section) => `[data-card-group="${section.key}"]`),
+    ...[...empty, ...months.filter((month) => month.ids.every((id) => !shown.has(id)))].map((section) => `[data-card-group="${section.key}"]`),
     ...(empty.length > 0 && empty.length === sections.length ? ['[data-setlist-key="list"]'] : []),
   ];
   const rolls = rollUpStyle(
-    sections.flatMap((section) => section.rolls ?? []),
+    [...sections, ...months].flatMap((section) => section.rolls ?? []),
     shown,
   );
+  const counts = [...sections, ...months].flatMap((section) => {
+    const ids = sectionIds(section);
+    const left = ids.filter((id) => shown.has(id)).length;
+    return left > 0 && left < ids.length ? [countStyle(section, left)] : [];
+  });
+  // The list draws the years' headings; the months' show in their place (`line-month` in `globals.css`).
+  const level = headings === "month" && months.length > 0 ? ["[data-year-heading]{display:none!important}[data-month-heading]{display:flex!important}"] : [];
   // "!important": a row's own class sets its display (`show-line`), and must not win.
-  const rules = [...(hidden.length > 0 ? [`${hidden.join(",")}{display:none!important}`] : []), ...rolls];
+  const rules = [...(hidden.length > 0 ? [`${hidden.join(",")}{display:none!important}`] : []), ...rolls, ...counts, ...level];
   return rules.length > 0 ? rules.join("") : null;
 }
 

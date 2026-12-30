@@ -19,8 +19,11 @@ test.describe("the year list's timeline", () => {
     await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
     await expect(filterBar(page).getByRole("status")).toHaveText(/^5 of \d+ shows$/);
 
-    // The list is by year; the year's heading links to its address.
-    await expect(page.locator(`#shows-${year}`).getByRole("link")).toHaveAttribute("href", `/shows/${year}`);
+    // A year's list is by month (HSA-671): the year-only shows first, under "Month not known", each heading with its count; the year's heading hides.
+    await expect(page.locator(`#shows-${year}`)).toBeHidden();
+    const months = page.locator("[data-month-heading]:visible");
+    await expect(months.first()).toHaveText(/^Month not known\d+ shows?$/);
+    await expect(months.filter({ hasText: /^May/ })).toHaveText(/^May2 shows$/);
 
     // A show is one row (HSA-671): the date, the band and the place, then the Complete view's setlist and notes.
     const two = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-03-01`) }) });
@@ -42,7 +45,7 @@ test.describe("the year list's timeline", () => {
 
     // A show with no setlist says so in one line.
     const one = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}$`) }) });
-    await expect(one.getByText("No setlist is known for this show.")).toBeVisible();
+    await expect(one.getByText("No setlist known", { exact: true })).toBeVisible();
 
     const three = page.getByRole("listitem").filter({ has: page.getByRole("link", { name: new RegExp(`^${year}-05-13`) }) });
     // The bill line left the card (HSA-585).

@@ -7,7 +7,7 @@ import type { PublicTimelineCard } from "@/lib/data/public/card-types";
  * have a known setlist or a recording. A row also keeps a show to itself when it would hide a mark
  * that a row draws once for all its shows: the place's "?" and the kind of show; and a show with a
  * status (canceled, spurious), a date range, or no known place or year stays alone. Shows at
- * different venues never share a row.
+ * different venues, or in different months, never share a row.
  */
 
 /** What the rule reads of a show. */
@@ -26,13 +26,15 @@ export function rollLayout(count: number): "one" | "lines" | "columns" {
 function rollKey(show: RollUpShow): string | null {
   if (show.listed || show.hasRecording || show.statusWords) return null;
   if (!show.band || show.placeLine.length === 0 || show.date.dateYear === null || show.date.dateEndYear !== null) return null;
-  // The place line as the row reads it: every name, and the venue's "?".
-  return JSON.stringify([show.band.slug ?? show.band.name, show.placeLine.map((part) => [part.name, part.slug]), show.placeCertainty, show.kind]);
+  // The place line as the row reads it: every name, and the venue's "?". The year and the month
+  // cut a row at a month's end, on every address: each address shows the one stored list.
+  return JSON.stringify([show.date.dateYear, show.date.dateMonth, show.band.slug ?? show.band.name, show.placeLine.map((part) => [part.name, part.slug]), show.placeCertainty, show.kind]);
 }
 
 /**
  * The rows of a list of shows, in the list's order: each row is one show, or a run of shows that
- * share a row. Call it on each section of the list (a year): a row never crosses a heading.
+ * share a row. A row never crosses a month's end: the shows with no known month are a group of
+ * their own, as their heading "Month not known" is.
  */
 export function rollUp<T extends RollUpShow>(shows: readonly T[]): T[][] {
   const rows: T[][] = [];

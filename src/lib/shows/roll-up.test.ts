@@ -64,6 +64,20 @@ describe("rollUp: which shows share a row", () => {
     expect(rows([show(1, 11, { placeLine: [] }), show(2, 12, { placeLine: [] })])).toEqual([[1], [2]]);
   });
 
+  it("stops a roll-up at a month's end, and keeps the shows with no known month to themselves", () => {
+    // A run at the club from May 30 to June 2: two rows, one for each month.
+    const june = (id: number, day: number) => show(id, day, { date: { ...show(id, day).date, dateMonth: 6 } });
+    expect(rows([show(1, 30), show(2, 31), june(3, 1), june(4, 2)])).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+    const yearOnly = (id: number) => show(id, 0, { date: { ...show(id, 0).date, dateMonth: null, dateDay: null } });
+    expect(rows([yearOnly(1), yearOnly(2), show(3, 1), show(4, 2)])).toEqual([
+      [1, 2],
+      [3, 4],
+    ]);
+  });
+
   it("gives the IDs of each row of several shows, for the filter's style", () => {
     expect(rolledIds(rollUp([show(1, 11), show(2, 12), show(3, 13, { listed: true })]))).toEqual([[1, 2]]);
   });
@@ -77,8 +91,8 @@ describe("rollLayout: lines or columns", () => {
 
 describe("the words of a rolled-up row", () => {
   it("counts the shows, and one show left says what a show's own row says", () => {
-    expect(rolledNoSetlistWords(3, "No setlist is known for this show.")).toBe("3 shows, no setlist known");
-    expect(rolledNoSetlistWords(1, "No setlist is known for this show.")).toBe("No setlist is known for this show.");
+    expect(rolledNoSetlistWords(3)).toBe("3 shows, no setlist known");
+    expect(rolledNoSetlistWords(1)).toBe("No setlist known");
   });
 
   it("leaves the shared year out of the last date", () => {

@@ -4,7 +4,7 @@ import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { bandStripeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { rollLayout } from "@/lib/shows/roll-up";
-import { NO_PLACE_WORDS, NO_SETLIST_LINE, cardKindWords, rollEndText, rolledNoSetlistWords } from "@/lib/data/wording";
+import { NO_PLACE_WORDS, ROW_NO_SETLIST, cardKindWords, rollEndText, rolledNoSetlistWords } from "@/lib/data/wording";
 import { RecordingMark } from "./recording-mark";
 import { cardDateFacts, cardSetlist } from "./timeline-card";
 
@@ -71,7 +71,7 @@ function placeLine(card: PublicTimelineCard): ReactNode {
  * the page shows one, the whole row's by default, and the filter's style picks another
  * (`rollUpStyle`) when it hides some of the row's shows.
  */
-function choices(attribute: "data-from" | "data-to" | "data-count", words: readonly string[]): ReactNode {
+function choices(attribute: "data-from" | "data-to" | "data-count", words: readonly ReactNode[]): ReactNode {
   return (
     <span {...{ [attribute]: "" }}>
       {words.map((one, i) => (
@@ -81,17 +81,35 @@ function choices(attribute: "data-from" | "data-to" | "data-count", words: reado
   );
 }
 
-/** The first and last date of a row of four or more shows ("1976-04-02 to 04-17"), as the row's heading. */
+/** A date of the range heading, with the "?" of a doubtful date (plan log, 2026-12-23: the "?" stays in every view of the date). */
+function rangeDate(text: string, card: PublicTimelineCard): ReactNode {
+  const { doubt } = cardDateFacts(card);
+  return (
+    <>
+      {text}
+      {doubt ? <UncertainMark doubt={doubt} /> : null}
+    </>
+  );
+}
+
+/**
+ * The first and last date of a row of four or more shows ("1976-04-02 to 04-17"), as the row's
+ * heading. It may wrap before "to": a label makes it long ("1978-07-07 (Early) to 07-08 (Late)").
+ */
 function rangeHeading(cards: readonly PublicTimelineCard[]): ReactNode {
   const dates = cards.map(dateText);
   return (
-    <h3>
-      {choices("data-from", dates)}
+    <h3 data-range="">
+      {choices(
+        "data-from",
+        cards.map((card, i) => rangeDate(dates[i], card)),
+      )}
+      {/* The space before "to" is the one place the heading wraps. */}{" "}
       <span data-upto="">
-        {" to "}
+        {"to "}
         {choices(
           "data-to",
-          dates.map((date) => rollEndText(dates[0], date)),
+          cards.map((card, i) => rangeDate(rollEndText(dates[0], dates[i]), card)),
         )}
       </span>
     </h3>
@@ -130,7 +148,7 @@ function oneShowRow(card: PublicTimelineCard): ReactNode {
         {bandLine(card)}
         {placeLine(card)}
       </div>
-      <div className="line-body">{cardSetlist(card)}</div>
+      <div className="line-body">{cardSetlist(card, ROW_NO_SETLIST)}</div>
     </li>
   );
 }
@@ -143,10 +161,10 @@ function oneShowRow(card: PublicTimelineCard): ReactNode {
 function rolledRow(cards: readonly PublicTimelineCard[]): ReactNode {
   const first = cards[0];
   const columns = rollLayout(cards.length) === "columns";
-  const counts = cards.map((_, i) => rolledNoSetlistWords(i + 1, NO_SETLIST_LINE));
+  const counts = cards.map((_, i) => rolledNoSetlistWords(i + 1));
   return (
     <li key={first.id} data-roll={first.id} className={`show-line card-lazy ${bandStripeClass(first.band)}`}>
-      <div data-card-header="" className="line-head">
+      <div data-card-header="" className="line-head" data-lines={columns ? undefined : ""}>
         {columns ? rangeHeading(cards) : cards.map((card) => dateLine(card, false))}
         {bandLine(first)}
         {placeLine(first)}

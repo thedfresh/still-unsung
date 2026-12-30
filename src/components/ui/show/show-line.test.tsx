@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import type { PublicSet } from "@/lib/data/public/show-types";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
-import { hiddenCardsStyle, type ShowFlags } from "@/lib/shows/show-filters";
+import { parsePeriod } from "@/lib/shows/period";
+import { NO_BROWSER_FILTER, hiddenCardsStyle, listHeadings, type ShowFlags } from "@/lib/shows/show-filters";
 import { set, song } from "@/lib/shows/test-objects";
 import { lineSections, ShowLineList } from "./show-line-list";
 
@@ -85,8 +86,8 @@ function seen(root: Element, css: string): string {
 }
 
 /** The style the list's filter draws when only `shown` show. */
-function styleFor(cards: PublicTimelineCard[], shown: number[]): string {
-  return hiddenCardsStyle(cards.map((one) => ({ id: one.id }) as ShowFlags), new Set(shown), lineSections(cards)) ?? "";
+function styleFor(cards: PublicTimelineCard[], shown: number[], headings: "year" | "month" = "year"): string {
+  return hiddenCardsStyle(cards.map((one) => ({ id: one.id }) as ShowFlags), new Set(shown), lineSections(cards), headings) ?? "";
 }
 
 describe("a row of one show", () => {
@@ -160,7 +161,7 @@ describe("a row of several shows (the roll-up)", () => {
     // Lines: the first show hidden; the band stays beside the first date left.
     let row = rows(draw(three))[0];
     expect(seen(row, styleFor(three, [2, 3]))).toBe("1976-04-03 1976-04-04 (Midnight) Comfort Invented Club, Testville 2 shows, no setlist known");
-    expect(seen(row, styleFor(three, [3]))).toBe("1976-04-04 (Midnight) Comfort Invented Club, Testville No setlist is known for this show.");
+    expect(seen(row, styleFor(three, [3]))).toBe("1976-04-04 (Midnight) Comfort Invented Club, Testville No setlist known");
     cleanup();
     // Columns: the first and the last show hidden.
     row = rows(draw(five))[0];
@@ -172,11 +173,68 @@ describe("a row of several shows (the roll-up)", () => {
     expect(seen(row, styleFor(five, []))).toBe("");
   });
 
-  it("starts a new row at a show with a setlist, and never rolls across a year", () => {
+  it("starts a new row at a show with a setlist, and never rolls across a year or a month", () => {
     const listed = card(2, 3, { sets: [set([song(1, "Alpha")])] });
     expect(rows(draw([card(1, 2), listed, card(3, 4)]))).toHaveLength(3);
     cleanup();
     const nextYear = { ...card(2, 3), date: { ...card(2, 3).date, dateYear: 1977 } };
     expect(rows(draw([card(1, 2), nextYear]))).toHaveLength(2);
+    cleanup();
+    // A run at the club from April 29 to May 2: a row of two in each month, each date on its own line.
+    const page = draw([card(1, 29), card(2, 30), inMay(card(3, 1)), inMay(card(4, 2))]);
+    expect(rows(page).map((row) => row.querySelectorAll("h3 a").length)).toEqual([2, 2]);
+    expect(rows(page)[1].closest("[data-card-group]")?.getAttribute("data-card-group")).toBe("1976-5");
+  });
+
+  it('keeps the "?" of a doubtful first or last date in the range heading', () => {
+    const doubtful = (one: PublicTimelineCard): PublicTimelineCard => ({ ...one, date: { ...one.date, dateCertainty: "POSSIBLE" } });
+    const row = rows(draw([doubtful(card(1, 2)), card(2, 3), card(3, 16), doubtful(card(4, 17))]))[0];
+    const heading = row.querySelector("h3[data-range]")!;
+    expect(heading.querySelector("[data-from] > :first-child [data-uncertain]")).not.toBeNull();
+    expect(heading.querySelector("[data-to] > :last-child [data-uncertain]")).not.toBeNull();
+    expect(heading.querySelector("[data-to] > :nth-child(2) [data-uncertain]")).toBeNull();
+  });
+
+  it('says "No setlist known" in a row of one show with no setlist', () => {
+    expect(seen(rows(draw([card(1, 2)]))[0].querySelector(".line-body")!, "")).toBe("No setlist known");
+  });
+});
+
+/** The same show in May 1976. */
+function inMay(one: PublicTimelineCard): PublicTimelineCard {
+  return { ...one, slug: one.slug?.replace("-04-", "-05-") ?? null, date: { ...one.date, dateMonth: 5 } };
+}
+
+describe("the headings of the list: years, or the months of one year", () => {
+  const yearOnly = card(9, 1, { slug: "1976", placeLine: [{ name: "Other Club", slug: "other-club" }], date: { ...card(9, 1).date, dateMonth: null, dateDay: null } });
+  const list = [yearOnly, card(1, 2), card(2, 3, { placeLine: [{ name: "Other Club", slug: "other-club" }] }), inMay(card(3, 4))];
+  const headings = (page: Element, kind: "year" | "month") => [...page.querySelectorAll(`[data-${kind}-heading]`)].map((one) => one.textContent);
+
+  it("draws a heading for each year and for each month, each with its count; the year-only shows come first, under \"Month not known\"", () => {
+    const page = draw(list);
+    expect(headings(page, "year")).toEqual(["1976, open the page of this year4 shows"]);
+    expect(headings(page, "month")).toEqual(["Month not known1 show", "April2 shows", "May1 show"]);
+    // The months' headings hide by default (`line-month`); the filter's style shows them.
+    expect(page.querySelectorAll(".line-month")).toHaveLength(3);
+  });
+
+  it("shows the months' headings for a filter inside one year, and the years' for any other", () => {
+    expect(listHeadings({ ...NO_BROWSER_FILTER, dates: parsePeriod("1976") })).toBe("month");
+    expect(listHeadings({ ...NO_BROWSER_FILTER, dates: parsePeriod("1976-03--1976-05") })).toBe("month");
+    expect(listHeadings({ ...NO_BROWSER_FILTER, dates: parsePeriod("1976-1977") })).toBe("year");
+    expect(listHeadings(NO_BROWSER_FILTER)).toBe("year");
+    const all = list.map((one) => one.id);
+    expect(styleFor(list, all, "month")).toBe("[data-year-heading]{display:none!important}[data-month-heading]{display:flex!important}");
+    expect(styleFor(list, all, "year")).toBe("");
+  });
+
+  it("counts the shows left under each heading, and hides a month with none left", () => {
+    // Show 2 hidden: April has one show left; May (show 3) hidden: its month hides.
+    const style = styleFor(list, [9, 1], "month");
+    expect(style).toContain('[data-count-of="1976-4"]::after{content:"1 show"}');
+    expect(style).toContain('[data-count-of="1976"]::after{content:"2 shows"}');
+    expect(style).not.toContain('[data-count-of="1976-null"]');
+    expect(style).toMatch(/\[data-card-group="1976-5"\][^{]*\{display:none!important\}/);
+    expect(style).not.toMatch(/\[data-card-group="1976"\][,{]/);
   });
 });

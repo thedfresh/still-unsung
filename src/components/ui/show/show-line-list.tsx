@@ -1,37 +1,100 @@
+import Link from "next/link";
 import { TITLE_LINK } from "@/components/ui/styles";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import { monthDayWords } from "@/lib/data/wording";
 import { rolledIds, rollUp } from "@/lib/shows/roll-up";
 import type { CardSection } from "@/lib/shows/show-filters";
-import { CardSections } from "./card-sections";
+import { showCountWords } from "@/lib/shows/show-list";
+import { cardGroups, type CardGroup } from "./card-groups";
 import { CardListKey } from "./setlist-key";
 import { showLine } from "./show-line";
 import { timelineGroups } from "./show-timeline";
 
-/**
- * The sections of the show list for its filter (HSA-608, HSA-671): each year, its shows, and the
- * rows that hold several shows. The filter hides shows, rows and years by them (`hiddenCardsStyle`).
- */
-export function lineSections(cards: readonly PublicTimelineCard[]): CardSection[] {
-  return timelineGroups(cards, "year").map((group) => ({ key: group.key, ids: group.cards.map((card) => card.id), rolls: rolledIds(rollUp(group.cards)) }));
+/** A year of the list and its months, each month with its rows. */
+interface YearOfLines {
+  year: CardGroup;
+  months: { group: CardGroup; rows: PublicTimelineCard[][] }[];
+}
+
+/** The heading of a month: its name only, as the list of one year reads it ("February"); "Month not known" first. */
+function monthTitle(group: CardGroup): string {
+  const { dateYear, dateMonth } = group.cards[0].date;
+  if (dateYear === null) return "Date not known";
+  return dateMonth === null ? "Month not known" : (monthDayWords(dateMonth, null) ?? String(dateMonth));
+}
+
+/** The list's years, each cut into its months (the year-only shows first), each month into its rows (`rollUp`). */
+function yearsOfLines(cards: readonly PublicTimelineCard[]): YearOfLines[] {
+  return timelineGroups(cards, "year").map((year) => ({
+    year,
+    months: cardGroups(year.cards, "month").map((group) => ({ group: { ...group, title: monthTitle(group) }, rows: rollUp(group.cards) })),
+  }));
 }
 
 /**
- * The show list on Shows and the date addresses (HSA-671): one key above the list, then a heading
- * for each year, a link to its own address, and its shows as rows (`showLine`). Shows roll up
- * within a year only, so a row never crosses a heading.
+ * The sections of the show list for its filter (HSA-608, HSA-671): each year, its months, each
+ * month's shows and the rows that hold several. The filter hides shows, rows, months and years by
+ * them, and counts what is left under each heading (`hiddenCardsStyle`).
+ */
+export function lineSections(cards: readonly PublicTimelineCard[]): CardSection[] {
+  return yearsOfLines(cards).map(({ year, months }) => ({
+    key: year.key,
+    ids: [],
+    months: months.map(({ group, rows }) => ({ key: group.key, ids: group.cards.map((card) => card.id), rolls: rolledIds(rows) })),
+  }));
+}
+
+/**
+ * A heading of the list (drawings `Year1976`, `Shows`): the title, the count of its shows in grey,
+ * then a rule to the right edge. A filter's style swaps the count for the count left
+ * (`data-count-of`).
+ */
+function groupHeading(group: CardGroup, level: "year" | "month") {
+  const count = group.cards.length;
+  return (
+    <div className={level === "year" ? "line-group" : "line-group line-month"} {...{ [level === "year" ? "data-year-heading" : "data-month-heading"]: "" }}>
+      <h2 id={`shows-${group.key}`}>
+        {level === "year" && group.href ? (
+          <Link href={group.href} className={TITLE_LINK}>
+            {group.title}
+            <span className="sr-only">, open the page of this year</span>
+          </Link>
+        ) : (
+          group.title
+        )}
+      </h2>
+      <span data-count-of={group.key}>
+        <span>{showCountWords(count)}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The show list on Shows and the date addresses (HSA-671): one key above the list, then each year
+ * and its months, each with its heading and count, and each month's shows as rows (`showLine`).
+ * The list draws both headings; the page shows the years' and hides the months', and a filter
+ * inside one year shows the months' instead (`listHeadings`). Shows roll up within a month only,
+ * so a row never crosses a heading.
  */
 export function ShowLineList({ cards }: { cards: readonly PublicTimelineCard[] }) {
   return (
-    <div data-card-list className="flex flex-col gap-8">
+    <div data-card-list className="flex flex-col">
       <CardListKey cards={cards} />
-      <CardSections
-        groups={timelineGroups(cards, "year")}
-        headingClass="line-year"
-        linkClass={TITLE_LINK}
-        linkNote="open the page of this year"
-        listClass="mt-2 flex min-w-0 flex-col"
-        rows={(group) => rollUp(group.cards).map(showLine)}
-      />
+      {yearsOfLines(cards).map(({ year, months }) => (
+        <section key={year.key} data-card-group={year.key} aria-labelledby={`shows-${year.key}`}>
+          {groupHeading(year, "year")}
+          {/* A month is a plain block, not a named section: hundreds of months would each be a landmark. */}
+          {months.map(({ group, rows }) => (
+            <div key={group.key} data-card-group={group.key}>
+              {groupHeading(group, "month")}
+              <ol role="list" className="line-rows">
+                {rows.map(showLine)}
+              </ol>
+            </div>
+          ))}
+        </section>
+      ))}
     </div>
   );
 }

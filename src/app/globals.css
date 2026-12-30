@@ -125,6 +125,11 @@
   /* The show page's section headings, in the serif (direction C: 19 px). */
   --text-show-heading: 1.1875rem;
   --text-show-heading--line-height: 1.25;
+  /* The show list (HSA-671, drawings of 2026-12-30): a row's date in the serif, 17 px; a year's or a month's heading, 22 px. */
+  --text-row-date: 1.0625rem;
+  --text-row-date--line-height: 1.4375rem;
+  --text-group: 1.375rem;
+  --text-group--line-height: 1.75rem;
   /* The show page's text (direction C: 15 px; its small labels 13 px). */
   --text-show: 0.9375rem;
   --text-show--line-height: 1.55;
@@ -350,18 +355,30 @@ body {
 /*
  * A row of the show list (HSA-671, `show-line.tsx`): the date, the band and the place on the left,
  * the setlist on the right from `lg` up, under them on a phone; the band's colour on the left edge
- * (`band-stripe`). As with the card, only the containers carry a class. The left part is a grid:
- * the dates in the first column, one under another, and the band beside the first date left
- * (row 1), so a filter that hides the first date still shows the band. The place line spans both.
+ * (`band-stripe`). As with the card, only the containers carry a class. The left part wraps: the
+ * band beside the date, or under it when the two do not fit (drawing `Year1978`, `.hd`). A row of
+ * two or three shows (`data-lines`) is a grid instead: the dates in the first column, one under
+ * another, and the band beside the first date left (row 1), so a filter that hides the first date
+ * still shows the band. The place line is a line of its own.
  */
 .show-line {
   @apply grid gap-x-6 gap-y-1.5 border-b border-line py-2.5 pr-1 pl-3.5 lg:grid-cols-[18rem_minmax(0,1fr)];
 }
 .line-head {
-  @apply grid min-w-0 grid-cols-[max-content_minmax(0,1fr)] content-start items-baseline gap-x-2;
+  @apply flex min-w-0 flex-wrap content-start items-baseline gap-x-2.5;
+}
+.line-head[data-lines] {
+  @apply grid grid-cols-[max-content_minmax(0,1fr)];
 }
 .line-head > h3 {
-  @apply col-start-1 font-display text-lead font-semibold whitespace-nowrap text-ink tabular-nums;
+  @apply col-start-1 font-display text-row-date font-semibold whitespace-nowrap text-ink tabular-nums;
+}
+/* A range of dates may wrap before "to"; each of its dates stays on one line. */
+.line-head > h3[data-range] {
+  @apply whitespace-normal;
+}
+.line-head > h3[data-range] :is([data-from], [data-upto]) {
+  @apply whitespace-nowrap;
 }
 .line-head > h3 > a {
   @apply text-ink underline-offset-3 hover:underline focus-visible:underline;
@@ -370,13 +387,16 @@ body {
   @apply font-sans text-small font-normal text-body;
 }
 .line-head > [data-card-band] {
-  @apply col-start-2 row-start-1 min-w-0 text-small text-body;
+  @apply min-w-0 text-small text-body;
+}
+.line-head[data-lines] > [data-card-band] {
+  @apply col-start-2 row-start-1;
 }
 .line-head > [data-card-band] > b {
   @apply font-bold text-band-ink;
 }
 .line-head > [data-place] {
-  @apply col-span-2 text-small text-ink;
+  @apply col-span-2 basis-full text-small text-ink;
 }
 .line-head > [data-place] a {
   @apply underline decoration-tan underline-offset-3 hover:decoration-current;
@@ -392,7 +412,7 @@ body {
   @apply mt-1 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-0.5;
 }
 .line-dates a {
-  @apply font-display font-semibold whitespace-nowrap text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
+  @apply font-display text-show font-semibold whitespace-nowrap text-ink tabular-nums underline-offset-3 hover:underline focus-visible:underline;
 }
 /* A rolled-up row's words for each count of shows: the whole row's by default; a filter's style picks another (`rollUpStyle`). */
 [data-from] > :not(:first-child),
@@ -400,9 +420,26 @@ body {
 [data-count] > :not(:last-child) {
   display: none;
 }
-/* The heading of each year of the show list: the serif title, then a rule to the right edge. */
-.line-year {
-  @apply flex items-center gap-3 font-display text-section font-semibold text-ink after:h-0.5 after:flex-1 after:bg-band-bar;
+/*
+ * The heading of a year or a month of the show list (drawings `Year1976`, `Shows`): the serif
+ * title, its count of shows in grey, then a rule to the right edge. The page shows the years'
+ * headings; a filter inside one year shows the months' instead (`listHeadings`, `hiddenCardsStyle`).
+ */
+.line-group {
+  @apply mt-8 mb-2 flex items-center gap-3 after:h-0.5 after:flex-1 after:bg-band-bar;
+}
+.line-group > h2 {
+  @apply font-display text-group font-semibold text-ink;
+}
+.line-group > [data-count-of] {
+  @apply text-small text-body;
+}
+.line-month {
+  display: none;
+}
+/* A month's rows: one short class, as the list draws hundreds of months. */
+.line-rows {
+  @apply flex min-w-0 flex-col;
 }
 
 /*

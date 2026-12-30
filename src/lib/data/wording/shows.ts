@@ -55,12 +55,15 @@ export const HAS_RECORDING = "Has a recording";
 /** A show with no public place, in a list of shows (plan log, 2026-12-23: one show line for every list view). */
 export const NO_PLACE_WORDS = "Place not known";
 
+/** What a row of the show list says on the right when its show has no setlist (HSA-671; drawings `Parts`, `Year1976`). */
+export const ROW_NO_SETLIST = "No setlist known";
+
 /**
  * What a row of several shows with no setlist says on the right (HSA-671): "3 shows, no setlist
  * known". One show left in the row, under a filter, says what a show's own row says.
  */
-export function rolledNoSetlistWords(count: number, single: string): string {
-  return count === 1 ? single : `${count} shows, no setlist known`;
+export function rolledNoSetlistWords(count: number): string {
+  return count === 1 ? ROW_NO_SETLIST : `${count} shows, no setlist known`;
 }
 
 /**
