@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useAddressQuery, type AddressQuery } from "@/components/ui/page-address";
 import { Fragment, useMemo, useState } from "react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
-import { BUTTON, CONTROL, FIELD, MUTED_SMALL_LINK, PILL, SMALL_LINK } from "@/components/ui/styles";
+import { BUTTON, CONTROL, FIELD, LIST_LINK, MUTED_LIST_LINK, PILL } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { INSTANT_SORT_WORDS, PICK_WORDS } from "@/lib/data/wording/lists";
 import { holdsSearch, searchKey, stateOf, type InstantCell, type InstantColumn, type InstantPhonePart, type InstantState, type SortDir } from "@/lib/lists/instant";
@@ -43,7 +43,7 @@ export function Cell({ cell, muted = false }: { cell: InstantCell; muted?: boole
         <Fragment key={i}>
           {i > 0 && (part.before ?? ", ")}
           {part.href ? (
-            <Link href={part.href} prefetch={false} className={muted ? MUTED_SMALL_LINK : SMALL_LINK}>
+            <Link href={part.href} prefetch={false} className={muted ? MUTED_LIST_LINK : LIST_LINK}>
               {part.text}
               {part.sr && <span className="sr-only">{part.sr}</span>}
             </Link>
@@ -74,7 +74,7 @@ export function PhoneLine({ line, muted = false }: { line: InstantPhonePart[]; m
             <>
               {part.lead && <span className="sr-only">{part.lead} </span>}
               {part.href ? (
-                <Link href={part.href} prefetch={false} className={muted ? MUTED_SMALL_LINK : SMALL_LINK}>
+                <Link href={part.href} prefetch={false} className={muted ? MUTED_LIST_LINK : LIST_LINK}>
                   {part.text}
                   {part.sr && <span className="sr-only">{part.sr}</span>}
                 </Link>
