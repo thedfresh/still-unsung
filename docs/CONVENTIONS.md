@@ -156,7 +156,7 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
 | Show cards of a list: one card for the shows index, a year page, a band page and the home page, built from the show page's own sets and lines (`buildShowSets`) | `src/lib/data/public/cards.ts`, `src/lib/data/public/card-sets.ts`, `src/lib/data/public/show-sets.ts`; UI `src/components/ui/show/timeline-card.tsx` | `tests/db/home.test.ts`; `tests/db/show-cards.test.ts`; `src/components/ui/show/timeline-card.test.tsx`; `tests/e2e/public-year-timeline.spec.ts` |
 | Timeline cards: a page that draws `TimelineCard` alone reads only what the card draws, in a fixed number of plain SQL queries with flat rows. No rule is decided in the folder: visibility, counting and the show page's builders decide | `src/lib/data/cards/` (`getTimelineCards`; queries in `queries.ts`) | `tests/db/timeline-cards.test.ts`; `tests/db/year-timeline.test.ts`; `tests/db/shows-cards-unchanged.test.ts` |
 | Record page frame: the tinted header (`PageHero`) with the key facts in one row, sections as wide as their content, the foot "Written about". No standing text: the summary is only in the metadata and the Markdown copy. The list pages use the same header | `src/components/ui/record/record-page.tsx`; `src/components/ui/record/page-hero.tsx`; `src/components/ui/record/fact-tiles.tsx`; `src/components/ui/record/written-about.tsx` | `expectNoStandingText` in `tests/support/plain-record-pages.ts`; `src/components/ui/list-headers.test.tsx`; `tests/e2e/public-bands.spec.ts` |
-| A list page's key facts: the shows that pass its filter, with a setlist and with a recording, by the list's own rule (`listFacts`); the archive's years; the songs with a play; the venues, towns and countries | `listFacts` in `src/lib/shows/show-filters.ts`; `src/lib/data/public/list-facts.ts`; `src/components/ui/list/list-facts.tsx`; labels `LIST_FACT_LABELS` in `src/lib/data/wording/lists.ts` | `src/components/ui/list-headers.test.tsx` |
+| A list page's key facts by the list's own rule (`listFacts`): shows, setlists, recordings, years; songs with a play; venues, towns, countries. The show list's header for a filter: title (`listHeadingName`), breadcrumb and facts (`showListHeading`), the same on both servers and in the browser | `listFacts`, `listHeadingName` in `src/lib/shows/show-filters.ts`; `src/lib/data/public/list-facts.ts`; `src/components/ui/list/list-facts.tsx`; `src/components/ui/list/list-hero.tsx`; labels `LIST_FACT_LABELS` in `src/lib/data/wording/lists.ts` | `src/components/ui/list-headers.test.tsx`; `src/components/ui/show/list-hero-follows.test.tsx` |
 | The size rule of the Song and Place pages, from the number of entries listed: `none`, `one` (a feature block), `few` (2 to 5, a plain list), `many` (6 or more, with the key facts). Not for band and person pages (`entrySize`) | `src/lib/records/entry-size.ts`; the one-entry block `src/components/ui/record/feature-block.tsx` | `src/lib/records/entry-size.test.ts`; `src/components/ui/record/feature-block.test.tsx` |
 | A record page on the plain public server: one route for every kind (`recordPageRoute`). Any address or query key it does not draw goes to Next.js | `src/public-server/record-route.tsx` | `tests/db/plain-song-pages.test.ts`; `tests/db/plain-place-pages.test.ts`; `tests/db/plain-people-band-pages.test.ts` |
 | The place list and the place page, the same on both servers | `src/components/ui/place/places-page.tsx`, `src/components/ui/place/place-page.tsx`, `src/components/ui/place/place-show-table.tsx`; `src/public-server/place-routes.tsx` | `tests/db/plain-place-pages.test.ts`; `src/public-server/browser/place-islands.test.tsx` |
@@ -394,12 +394,20 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   `src/components/ui/shared-parts.test.tsx`; the copy detector)
 - Every public page is in the one page column (`PAGE_COLUMN` in `src/components/ui/styles.ts`):
   the site header, the tinted header, the body, the cite line and the footer. So every page has
-  one left edge, and the site header lines up with it. A narrow page limits its text inside the
-  column. The 404 page is the one exception. (test: `src/components/ui/page-column.test.ts`;
+  one left edge, and the site header lines up with it. A narrow page or part (About, Contact, a
+  textbook guide's parts) limits its text inside the column, from its left edge; no rule in
+  `globals.css` centres a column of its own. The 404 page's centred box is the one exception.
+  (test: `src/components/ui/page-column.test.ts`, which reads `globals.css` too;
   `tests/e2e/public-page-column.spec.ts`)
 - A list page (Shows, a date address, search results, Songs, Places) has the record pages'
   tinted header (`PageHero`): the large title and one row of key facts, with no intro line. Its
-  intro text is only in the metadata description. (test: `src/components/ui/list-headers.test.tsx`)
+  intro text is only in the metadata description. On Next.js the header and its title are in the
+  page's shell, outside Suspense; only the parts that read the request stream inside it
+  (`StreamedArticle`, `StreamedPart`). (test: `src/components/ui/list-headers.test.tsx`)
+- The show list's header follows its pills in the browser: the title, the breadcrumb and the key
+  facts come from the filter by one rule on both servers (`showListHeading`), and the pill row
+  sends each new heading to the header (`ListHero`). (test:
+  `src/components/ui/show/list-hero-follows.test.tsx`; `tests/db/plain-shows-page.test.ts`)
 - In the admin, remove, clear and delete are icon buttons (`IconAction`): × takes something off a
   line, a trash icon deletes a record. The full words are the accessible name and the tooltip.
   Never a text link or text button for these. (review: R9)

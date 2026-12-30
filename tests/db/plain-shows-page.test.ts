@@ -84,6 +84,32 @@ describe("the plain shows page draws every listed show's full card", () => {
   }, 60_000);
 });
 
+describe("the plain shows page's tinted header follows the address's filter (HSA-670)", () => {
+  /** The header's title, breadcrumb and key facts. */
+  const headerOf = (page: Document) => {
+    const hero = page.querySelector("main [data-band-hero]")!;
+    return {
+      title: hero.querySelector("h1")?.textContent,
+      crumb: hero.querySelector('nav[aria-label="Breadcrumb"]')?.textContent ?? null,
+      facts: [...hero.querySelectorAll("[data-key-facts] > div")].map((item) => `${item.querySelector("dd")?.textContent} ${item.querySelector("dt")?.textContent}`),
+    };
+  };
+
+  it("names the query's dates, as the date address does, and counts only their shows", async () => {
+    const [query, address, whole] = await Promise.all([plainPage(`/shows?date=${YEAR}&rec=1`), plainPage(`/shows/${YEAR}?rec=1`), plainPage("/shows")]);
+    expect(headerOf(query).title).toBe(String(YEAR));
+    expect(headerOf(query).crumb).toBe(`Shows›${YEAR}`);
+    expect(headerOf(query).facts[0]).toBe("5 Shows");
+    // The same header as the year's own address, by the same rule (`showListHeading`).
+    expect(headerOf(query)).toEqual(headerOf(address));
+    expect(headerOf(whole).title).toBe("Shows");
+    expect(headerOf(whole).crumb).toBeNull();
+    expect(headerOf(whole).facts[0]).toBe("10 Shows");
+    // The header is an island: in the browser it follows the pill row.
+    expect(query.querySelector('main [data-island="list-hero"] [data-band-hero]')).not.toBeNull();
+  }, 60_000);
+});
+
 describe("the plain shows page's head is Next.js's", () => {
   it.each(["/shows", "/shows?band=ad-hoc&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&rec=1`])("%s", async (path) => {
     const [fromNext, fromPlain] = await Promise.all([servers.html(servers.next.origin, path), servers.html(servers.plainOrigin, path)]);

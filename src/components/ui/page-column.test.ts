@@ -33,6 +33,18 @@ describe("the page column (HSA-670)", () => {
     expect(own.map((file) => file.name)).toEqual([]);
   });
 
+  it("has no copy in the style sheet: no rule there centres a column of its own (the textbook guides' parts, HSA-670)", () => {
+    const css = readFileSync(join(ROOT, "src/app/globals.css"), "utf8");
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim(), body }));
+    const centred = rules.filter(({ body }) => /@apply[^;]*\bmx-auto\b/.test(body) || /margin(?:-inline|-left)?\s*:[^;]*\bauto\b/.test(body));
+    expect(centred.map((rule) => rule.selector)).toEqual([]);
+  });
+
+  it("holds the textbook guide's parts", () => {
+    const text = FILES.find((file) => file.name === "src/components/ui/guide/textbook-guide.tsx")?.text ?? "";
+    expect(text.match(/className=\{PAGE_COLUMN\}/g)).toHaveLength(3);
+  });
+
   it("is the column of the site header, the tinted header, the cite line and the footer", () => {
     for (const name of ["src/components/ui/frame-layout.tsx", "src/components/ui/band-hero.tsx", "src/components/ui/cite-line.tsx", "src/components/ui/site-footer.tsx"]) {
       expect(FILES.find((file) => file.name === name)?.text, name).toContain("${PAGE_COLUMN}");

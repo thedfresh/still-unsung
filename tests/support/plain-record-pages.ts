@@ -90,10 +90,12 @@ export function headScripts(page: Document): { preloads: string[]; scripts: stri
  */
 export function expectShowListIsland(page: Document): Element {
   const scripts = [...page.querySelectorAll('body script:not([type="application/ld+json"]), body link[rel="modulepreload"], body link[as="script"]')];
-  expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module"]);
+  // The header's search box, the list's tinted header (HSA-670) and the pill row.
+  expect(scripts.map((one) => one.getAttribute("type") ?? one.tagName)).toEqual(["application/json", "module", "application/json", "module", "application/json", "module"]);
   expect(scripts[1].getAttribute("src")).toBe(PLAIN_ISLANDS["search-box"]);
-  expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-cards"]);
-  expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["filtered-cards"]], scripts: [PLAIN_LOADING_BAR] });
+  expect(scripts[3].getAttribute("src")).toBe(PLAIN_ISLANDS["list-hero"]);
+  expect(scripts[5].getAttribute("src")).toBe(PLAIN_ISLANDS["filtered-cards"]);
+  expect(headScripts(page)).toEqual({ preloads: [PLAIN_ISLANDS["search-box"], PLAIN_SHARED_CHUNK, PLAIN_ISLANDS["list-hero"], PLAIN_ISLANDS["filtered-cards"]], scripts: [PLAIN_LOADING_BAR] });
   const island = page.querySelector('main [data-island="filtered-cards"]')!;
   expect(island.querySelector("[data-show-card]")).toBeNull();
   return island;

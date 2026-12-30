@@ -657,10 +657,12 @@ body {
 .guide a {
   @apply underline decoration-tan underline-offset-3 hover:decoration-current;
 }
+/* The guide's parts sit in the page column (`PAGE_COLUMN`, HSA-670), so their text starts at every
+   page's left edge. Each keeps the guide's measure; the room left over is on the right. */
 .guide-opening,
 .guide-body,
 .guide-run ol {
-  @apply mx-auto w-full max-w-[64.25rem] px-4 sm:px-8;
+  @apply w-full max-w-[60.25rem];
 }
 .guide-opening {
   @apply grid items-start pt-7 pb-6 md:pt-11 md:pb-8;
@@ -687,8 +689,9 @@ body {
 .guide-run {
   @apply sticky top-0 z-10 border-y border-line bg-paper font-sans text-small;
 }
+/* The links' own padding is outside the column's edge, so the first year starts at that edge. */
 .guide-run ol {
-  @apply flex justify-between overflow-x-auto px-2 sm:px-6;
+  @apply -mx-2.5 flex justify-between overflow-x-auto;
 }
 .guide-run a {
   @apply flex min-h-11 items-center px-2.5 whitespace-nowrap text-body tabular-nums no-underline hover:underline;

@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { island } from "@/components/ui/island";
-import { showListTiles } from "@/components/ui/list/list-facts";
-import { FactTiles } from "@/components/ui/record/fact-tiles";
-import { PageHero } from "@/components/ui/record/page-hero";
+import { showListHeading } from "@/components/ui/list/list-facts";
+import { ListHero } from "@/components/ui/list/list-hero";
 import { PAGE_COLUMN } from "@/components/ui/styles";
 import { FilteredCards } from "@/components/ui/show/filtered-cards";
 import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
@@ -15,7 +13,7 @@ import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { isSingle, isWholeYears, periodInSentence, periodPath, periodWords, type Period } from "@/lib/shows/period";
-import { listFacts, listTitle, NO_BROWSER_FILTER, packFlags, type ShowFlags } from "@/lib/shows/show-filters";
+import { listHeadingName, listTitle, NO_BROWSER_FILTER, packFlags, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -63,22 +61,35 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
   });
 }
 
+/** The tinted header, an island: on the plain server it follows the pill row in the browser too. */
+const Hero = island("list-hero", ListHero);
+
 /**
  * The page's tinted header (HSA-670), the record pages' own part (`PageHero`): the title and one
- * row of key facts. At `/shows` the title is "Shows" and the facts end with the years. A date
- * address names its period ("1978") under the breadcrumb "Shows", and counts only its shows. The
- * facts count the listed shows with the list's own rule (`listFacts`). No standing line: the
+ * row of key facts, by the list's one rule (`showListHeading`). With no date the title is "Shows"
+ * and the facts end with the years. Under a date ("1978"), the breadcrumb is "Shows" and the facts
+ * count only that period's shows. `filter` is the address's filter, as the pill row reads it
+ * (`listFilterOf`); the header follows the pills in the browser. No standing line: the
  * description is only in the metadata.
  */
-export function ShowsHeader({ flags, span, period = null, dates = period }: { flags: readonly ShowFlags[]; span: { first: number; last: number } | null; period?: Period | null; dates?: Period | null }) {
-  const facts = listFacts(flags, { ...NO_BROWSER_FILTER, dates });
-  const name = period ? periodWords(period) : "Shows";
+export function ShowsHeader({ flags, span, filter }: { flags: readonly ShowFlags[]; span: { first: number; last: number } | null; filter: BrowserFilter }) {
+  return <Hero theme={THEME} heading={showListHeading(flags, span, filter)} />;
+}
+
+/**
+ * Next.js's `/shows` header (HSA-670): the header and its title are in the page's shell, outside
+ * Suspense (SEO rules: "Keep title, summary and the main list out of Suspense"). The parts that
+ * read the request stream inside it: the title's words for a date in the query (`title`, with
+ * "Shows" as the fallback), the breadcrumb (`top`) and the key facts (`facts`).
+ */
+export function ShowsShellHeader({ title, top, facts }: { title: ReactNode; top: ReactNode; facts: ReactNode }) {
   return (
-    <PageHero
+    <Hero
       theme={THEME}
-      name={name}
-      top={period ? <Breadcrumbs steps={[{ name: "Shows", path: "/shows" }]} current={name} tinted /> : undefined}
-      facts={<FactTiles tiles={showListTiles(facts, dates ? null : span)} />}
+      heading={{ name: listHeadingName(NO_BROWSER_FILTER), steps: [], tiles: [] }}
+      title={title}
+      top={top}
+      facts={facts}
     />
   );
 }
@@ -118,12 +129,15 @@ export function EveryShowCards({ list, cards }: { list: EveryShowCard; cards?: R
   );
 }
 
-/** The show list's page body, at `/shows` or at a date address (`period`). */
-export function ShowsBody({ list, period = null, cards }: { list: EveryShowCard; period?: Period | null; cards?: ReactNode }) {
+/**
+ * The show list's page body, at `/shows` or at a date address (`period`). `filter` is the
+ * address's filter (`listFilterOf`): the header draws it, as the pill row does.
+ */
+export function ShowsBody({ list, period = null, filter, cards }: { list: EveryShowCard; period?: Period | null; filter: BrowserFilter; cards?: ReactNode }) {
   return (
     <>
       {period && <PeriodCrumbs period={period} />}
-      <ShowsHeader flags={list.flags} span={list.span} period={period} />
+      <ShowsHeader flags={list.flags} span={list.span} filter={filter} />
       <ShowsColumn>
         <EveryShowCards list={list} cards={cards} />
       </ShowsColumn>

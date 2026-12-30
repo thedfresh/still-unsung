@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import type { PublicPlaceList } from "@/lib/data/public/place-types";
 import { RecordListJsonLd } from "@/components/ui/json-ld-blocks";
 import { placeListTiles } from "@/components/ui/list/list-facts";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
@@ -41,22 +43,46 @@ export function placesPageMetadata(query: PlaceListQuery): Promise<Metadata> {
 }
 
 /**
- * The page under the article, read at request time: the build has no database. First the tinted
- * header (HSA-670), the record pages' own part (`PageHero`), with the venues, towns and countries
- * that have a counted show as its key facts; then the list. No standing line: the description is
- * only in the metadata. The browser applies the search and the sort to the whole list (HSA-443),
- * so the server reads it with no search.
+ * The tinted header (HSA-670), the record pages' own part (`PageHero`), with the venues, towns and
+ * countries that have a counted show as its key facts (`PlaceFacts`). On Next.js the header is in
+ * the shell and only the facts stream. No standing line: the description is only in the metadata.
  */
-export async function PlaceList() {
-  const list = await listPublicPlaces(parseQuery(placeListParamsSchema, {}));
-  // The venues the list shows, as an ItemList (SEO rules, "List and browse pages").
+export function PlacesHeader({ facts }: { facts: ReactNode }) {
+  return <PageHero theme={THEME} name="Places" facts={facts} />;
+}
+
+/**
+ * Read the list at request time: the build has no database. The browser applies the search and
+ * the sort to the whole list (HSA-443), so the server reads it with no search.
+ */
+export function readPlaceList(): Promise<PublicPlaceList> {
+  return listPublicPlaces(parseQuery(placeListParamsSchema, {}));
+}
+
+/** The header's key facts. */
+export function PlaceFacts({ list }: { list: PublicPlaceList }) {
+  return <FactTiles tiles={placeListTiles(list.totals)} />;
+}
+
+/** The list under the header, with the venues it shows as an ItemList (SEO rules, "List and browse pages"). */
+export function PlaceListBody({ list }: { list: PublicPlaceList }) {
   return (
     <>
       <RecordListJsonLd kind="Place" rows={list.rows.map((row) => ({ title: row.name, slug: row.slug }))} />
-      <PageHero theme={THEME} name="Places" facts={<FactTiles tiles={placeListTiles(list.totals)} />} />
       <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
         <PlaceListView list={list} />
       </div>
+    </>
+  );
+}
+
+/** The page under the article on the plain public server, which draws it whole: the header, then the list. */
+export async function PlaceList() {
+  const list = await readPlaceList();
+  return (
+    <>
+      <PlacesHeader facts={<PlaceFacts list={list} />} />
+      <PlaceListBody list={list} />
     </>
   );
 }

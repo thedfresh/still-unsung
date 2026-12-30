@@ -2,7 +2,7 @@ import { showsPageMetadata } from "@/components/ui/show/shows-page";
 import { resolve } from "@/lib/data/addresses";
 import { paramsOf } from "@/lib/lists/query";
 import { withoutTracking } from "@/lib/lists/tracking";
-import { periodOfPath } from "@/lib/shows/show-filters";
+import { listFilterOf, periodOfPath } from "@/lib/shows/show-filters";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 import type { PageRoute } from "@/public-server/pages";
 import { showListPage } from "@/public-server/stored-list";
@@ -22,6 +22,7 @@ export const PERIOD_ROUTE: PageRoute = {
     const answer = await resolve(match[0]);
     if (answer.type !== "range") return null;
     const query = parseShowListQuery(paramsOf(withoutTracking(url.searchParams)));
-    return showListPage(store, showsPageMetadata(query, answer.period), answer.period);
+    // The header draws the address's filter, as the pill row reads it (`listFilterOf`).
+    return showListPage(store, showsPageMetadata(query, answer.period), answer.period, listFilterOf(match[0], query));
   },
 };

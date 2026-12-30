@@ -9,7 +9,7 @@ import { SHOWS_DESCRIPTION, ShowsHeader } from "@/components/ui/show/shows-page"
 import { PLACES_DESCRIPTION } from "@/components/ui/place/places-page";
 import { SONG_LIST_WORDS } from "@/lib/data/wording";
 import { yearPeriod } from "@/lib/shows/period";
-import type { ShowFlags } from "@/lib/shows/show-filters";
+import { NO_BROWSER_FILTER, type ShowFlags } from "@/lib/shows/show-filters";
 
 // HSA-670: Shows, a year, search results, Songs and Places have the record pages' tinted header,
 // large title and one row of key facts, drawn by the record pages' own part (`PageHero`). Their old
@@ -28,7 +28,7 @@ function facts(container: HTMLElement): string[] {
 
 describe("the Shows header", () => {
   it("is the tinted header with the title Shows and the facts of every listed show", () => {
-    const { container, getByRole } = render(<ShowsHeader flags={FLAGS} span={SPAN} />);
+    const { container, getByRole } = render(<ShowsHeader flags={FLAGS} span={SPAN} filter={NO_BROWSER_FILTER} />);
     const hero = container.querySelector("[data-band-hero]")!;
     expect(hero.classList).toContain("band-robert-hunter");
     expect(within(hero as HTMLElement).getByRole("heading", { level: 1 }).textContent).toBe("Shows");
@@ -39,7 +39,8 @@ describe("the Shows header", () => {
   });
 
   it("names a year under the breadcrumb Shows, and counts only that year's shows", () => {
-    const { container, getByRole } = render(<ShowsHeader flags={FLAGS} span={SPAN} period={yearPeriod(1978)} />);
+    // The other filters of the address do not change the header yet (HSA-674 names them).
+    const { container, getByRole } = render(<ShowsHeader flags={FLAGS} span={SPAN} filter={{ ...NO_BROWSER_FILTER, rec: true, dates: yearPeriod(1978) }} />);
     expect(getByRole("heading", { level: 1 }).textContent).toBe("1978");
     expect(within(getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", { name: "Shows" }).getAttribute("href")).toBe("/shows");
     expect(facts(container)).toEqual(["2 Shows", "1 Setlist", "1 With a recording"]);
@@ -69,7 +70,7 @@ describe("the descriptions", () => {
 describe("one header part", () => {
   it("draws the title of every record and list page: no page draws its own large title", () => {
     const ui = join(__dirname);
-    for (const file of ["record/record-page.tsx", "show/shows-page.tsx", "song/songs-page.tsx", "place/places-page.tsx", "search/search-page.tsx"]) {
+    for (const file of ["record/record-page.tsx", "list/list-hero.tsx", "song/songs-page.tsx", "place/places-page.tsx", "search/search-page.tsx"]) {
       const text = readFileSync(join(ui, file), "utf8");
       expect(text, file).toContain("<PageHero");
       expect(text, file).not.toMatch(/<h1 className/);

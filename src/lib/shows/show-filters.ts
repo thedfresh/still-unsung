@@ -155,6 +155,16 @@ export function listTitle(dates: Period | null): string {
   return `${dates ? periodTitle(dates) : "Shows"} – ${SITE_NAME}`;
 }
 
+/**
+ * The show list's large title for a filter (HSA-670): the period of its dates ("1978", "May 1978",
+ * "1977 to 1979"), or "Shows" with no date. The server's header and the header in the browser use
+ * it, so the title follows the pills. It takes the whole filter: a later rule names the other
+ * filters too (HSA-674).
+ */
+export function listHeadingName(filter: BrowserFilter): string {
+  return filter.dates ? periodWords(filter.dates) : "Shows";
+}
+
 /** The address's query with these browser filters in place of its own. A date the list cannot read stays. */
 export function withBrowserFilter(query: ShowListQuery, filter: BrowserFilter): ShowListQuery {
   const ownDate = query.date && !datesOf(query.date) ? query.date : "";

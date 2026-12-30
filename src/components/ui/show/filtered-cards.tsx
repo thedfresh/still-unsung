@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
+import { useListHeader } from "@/components/ui/list/list-hero";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
-import { listFilterHref, listFilterOf, listTitle, unpackFlags, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
+import { listFilterHref, listFilterOf, unpackFlags, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
 import { CardsStyle } from "./cards-style";
@@ -24,14 +25,14 @@ export interface FilteredCardsBase {
  * and a bar of the year chart hide cards and empty years in the browser, with no request
  * (`CardsStyle`). The filter starts from the address (`listFilterOf`: the path's period, then the
  * query), and the address follows it (`listFilterHref`), so a reload keeps the filter. The count
- * changes at once; the cards follow a frame later (HSA-618).
+ * changes at once; the cards follow a frame later (HSA-618). The tab's title and the page's tinted
+ * header follow the filter too (`useListHeader`).
  */
 export function FilteredCards({ base }: { base: FilteredCardsBase }) {
   const [filter, setFilter] = useAddressFilter((path, params) => listFilterOf(path, parseShowListQuery(params, base.span ?? undefined)), listFilterHref);
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
-  // The page's title follows the date span with the address (`listTitle`, as the server's head).
-  const title = listTitle(filter.dates);
-  useEffect(() => void (document.title = title), [title]);
+  // The tab's title and the tinted header follow the filter (HSA-670).
+  useListHeader(flags, base.span, filter);
   return (
     <>
       <PillBar scope={{ flags, span: base.span }} filter={filter} onFilter={setFilter} clearHref={SHOWS_LIST.path} hrefOf={listFilterHref} />

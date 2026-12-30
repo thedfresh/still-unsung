@@ -1,10 +1,15 @@
-import { browserFilterOf, packFlags } from "@/lib/shows/show-filters";
+import { browserFilterOf, listHeadingName, NO_BROWSER_FILTER, packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { showListHeading, type ListHeading } from "@/components/ui/list/list-facts";
+import { FactTiles } from "@/components/ui/record/fact-tiles";
+import { EmptyCrumbs } from "@/components/ui/record/page-hero";
 import { FilteredShows } from "@/components/ui/show/filtered-shows";
 import { ShowListMatches } from "@/components/ui/show/show-list-view";
-import { SHOWS_ARTICLE_CLASS, ShowsColumn, ShowsHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
-import { StreamedArticle } from "@/components/ui/page-loading";
+import { SHOWS_ARTICLE_CLASS, ShowsColumn, ShowsShellHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { Resolved, StreamedArticle, StreamedPart } from "@/components/ui/page-loading";
 import { listShowsForBrowser, listPublicShowYears } from "@/lib/data/public/show-list";
+import type { BrowserShowList } from "@/lib/data/public/show-list-types";
 import type { SearchParams } from "@/lib/lists/query";
 import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
 
@@ -33,28 +38,47 @@ async function readQuery(params: SearchParams): Promise<ShowListQuery> {
   return parseShowListQuery(params, years.length > 0 ? { first: years[0], last: years[years.length - 1] } : undefined);
 }
 
-/**
- * The header, the pill row and its list. It reads at request time: it reads the query string, and
- * the build has no database. The header's key facts count the loaded shows, so it waits for them.
- */
-async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchParams">) {
-  const query = await readQuery(await searchParams);
-  const list = await listShowsForBrowser(query);
+/** The page's data: the address's query and the shows it loads. */
+interface ShowsData {
+  query: ShowListQuery;
+  list: BrowserShowList;
+}
+
+/** The pill row and its list, under the header. */
+function ShowsBody({ data: { query, list } }: { data: ShowsData }) {
   return (
-    <>
-      <ShowsHeader flags={list.flags} span={list.span} dates={browserFilterOf(query).dates} />
-      <ShowsColumn>
-        <ShowListMatches list={list} />
-        <FilteredShows base={{ query, rows: list.rows, flags: packFlags(list.flags), span: list.span }} />
-      </ShowsColumn>
-    </>
+    <ShowsColumn>
+      <ShowListMatches list={list} />
+      <FilteredShows base={{ query, rows: list.rows, flags: packFlags(list.flags), span: list.span }} />
+    </ShowsColumn>
   );
 }
 
+/** The breadcrumb row of the header: "Shows" before a date's title, else the empty row every title starts under. */
+function HeaderCrumbs({ heading }: { heading: ListHeading }) {
+  return heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.name} tinted /> : <EmptyCrumbs />;
+}
+
+/**
+ * The page reads at request time: it reads the query string, and the build has no database. The
+ * header and its title "Shows" are in the shell (HSA-670); a date's title, its breadcrumb and the
+ * key facts stream inside the header, by the list's rule (`showListHeading`). The header and the
+ * list share one read.
+ */
 export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
+  const query = searchParams.then(readQuery);
+  const data = query.then(async (one): Promise<ShowsData> => ({ query: one, list: await listShowsForBrowser(one) }));
+  const heading = data.then(({ query: one, list }) => showListHeading(list.flags, list.span, browserFilterOf(one)));
+  const hero = (
+    <ShowsShellHeader
+      title={<StreamedPart value={query} render={(one) => listHeadingName(browserFilterOf(one))} fallback={listHeadingName(NO_BROWSER_FILTER)} />}
+      top={<StreamedPart value={heading} render={(one) => <HeaderCrumbs heading={one} />} fallback={<EmptyCrumbs />} />}
+      facts={<StreamedPart value={heading} render={(one) => <FactTiles tiles={one.tiles} />} />}
+    />
+  );
   return (
-    <StreamedArticle className={SHOWS_ARTICLE_CLASS}>
-      <ShowsBody searchParams={searchParams} />
+    <StreamedArticle className={SHOWS_ARTICLE_CLASS} hero={hero}>
+      <Resolved value={data} render={(one) => <ShowsBody data={one} />} />
     </StreamedArticle>
   );
 }

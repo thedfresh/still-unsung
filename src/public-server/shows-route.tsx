@@ -2,7 +2,7 @@ import { showsPageMetadata } from "@/components/ui/show/shows-page";
 import { isPlainList } from "@/lib/lists/address";
 import { paramsOf } from "@/lib/lists/query";
 import { withoutTracking } from "@/lib/lists/tracking";
-import { browserFilterOf, serverQueryOf } from "@/lib/shows/show-filters";
+import { listFilterOf, serverQueryOf } from "@/lib/shows/show-filters";
 import { periodRedirect, SHOWS_LIST } from "@/lib/shows/show-list";
 import { parseShowListQuery, SHOW_LIST_KEYS } from "@/lib/validation/show-list";
 import type { PageRoute } from "@/public-server/pages";
@@ -35,7 +35,8 @@ export const SHOWS_ROUTE: PageRoute = {
   async load(_match, url, store) {
     if (!drawsInPlace(url.searchParams)) return null;
     const query = parseShowListQuery(paramsOf(withoutTracking(url.searchParams)));
-    // A date in the query is the same view as its date address (HSA-631): the head names it.
-    return showListPage(store, showsPageMetadata(query, browserFilterOf(query).dates), null);
+    // A date in the query is the same view as its date address (HSA-631): the head and the header name it.
+    const filter = listFilterOf(url.pathname, query);
+    return showListPage(store, showsPageMetadata(query, filter.dates), null, filter);
   },
 };

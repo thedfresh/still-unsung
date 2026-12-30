@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import type { ReactNode } from "react";
 import { songListTiles } from "@/components/ui/list/list-facts";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { PageHero } from "@/components/ui/record/page-hero";
@@ -8,6 +9,7 @@ import { PAGE_COLUMN } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { readListedShowFacts } from "@/lib/data/public/list-facts";
 import { listPublicSongs } from "@/lib/data/public/work-list";
+import type { PublicSongList } from "@/lib/data/public/work-types";
 import { SONG_LIST_WORDS } from "@/lib/data/wording";
 import { jsonLdText, songListJsonLd } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
@@ -41,32 +43,60 @@ export function songsPageMetadata(query: SongListQuery): Promise<Metadata> {
 
 /**
  * The page's tinted header (HSA-670), the record pages' own part (`PageHero`): the title and one
- * row of key facts: the songs with a counted play, the archive's setlists and its years. No
- * standing line: the description is only in the metadata.
+ * row of key facts (`SongFacts`). On Next.js the header is in the shell and only the facts stream.
+ * No standing line: the description is only in the metadata.
  */
-function SongsHeader({ songs, shows }: { songs: number; shows: Awaited<ReturnType<typeof readListedShowFacts>> }) {
-  return <PageHero theme={THEME} name="Songs" facts={<FactTiles tiles={songListTiles(songs, shows.facts, shows.span)} />} />;
+export function SongsHeader({ facts }: { facts: ReactNode }) {
+  return <PageHero theme={THEME} name="Songs" facts={facts} />;
+}
+
+/** What the page reads at request time: the list, the archive's show facts, and the site's origin. */
+export interface SongPageData {
+  query: SongListQuery;
+  list: PublicSongList;
+  shows: Awaited<ReturnType<typeof readListedShowFacts>>;
+  origin: string;
 }
 
 /**
- * The page under the article: its header and the list, read at request time. The server applies
- * only the filters that pick a name ("Sung by", "Played with"); the browser applies the search,
- * the tab and the sort to the whole list (HSA-443).
+ * Read the page. The server applies only the filters that pick a name ("Sung by", "Played with");
+ * the browser applies the search, the tab and the sort to the whole list (HSA-443).
  */
-export async function SongList({ query }: { query: SongListQuery }) {
+export async function readSongPage(query: SongListQuery): Promise<SongPageData> {
   const [list, shows, requestHeaders] = await Promise.all([listPublicSongs({ ...query, q: "", wrote: "" }), readListedShowFacts(), headers()]);
-  const played = list.rows.filter((row) => row.plays > 0);
+  return { query, list, shows, origin: siteOriginFromHeaders(requestHeaders) };
+}
+
+/** The songs with a counted play: the list's own and its JSON-LD's. */
+const playedOf = (data: SongPageData) => data.list.rows.filter((row) => row.plays > 0);
+
+/** The header's key facts: the songs with a counted play, the archive's setlists and its years. */
+export function SongFacts({ data }: { data: SongPageData }) {
+  return <FactTiles tiles={songListTiles(playedOf(data).length, data.shows.facts, data.shows.span)} />;
+}
+
+/** The list under the header, with its JSON-LD. */
+export function SongListBody({ data }: { data: SongPageData }) {
   // The songs this page lists, as an ItemList (SEO rules, HSA-397), in title order. Only the plain
   // list carries it: a search or a filter is not indexed.
-  const origin = siteOriginFromHeaders(requestHeaders);
-  const songs = isPlainList(SONGS_LIST, query) ? songListJsonLd(played, origin) : null;
+  const songs = isPlainList(SONGS_LIST, data.query) ? songListJsonLd(playedOf(data), data.origin) : null;
   return (
     <>
       {songs && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(songs) }} />}
-      <SongsHeader songs={played.length} shows={shows} />
       <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
-        <SongListView list={list} />
+        <SongListView list={data.list} />
       </div>
+    </>
+  );
+}
+
+/** The page under the article on the plain public server, which draws it whole: its header and the list. */
+export async function SongList({ query }: { query: SongListQuery }) {
+  const data = await readSongPage(query);
+  return (
+    <>
+      <SongsHeader facts={<SongFacts data={data} />} />
+      <SongListBody data={data} />
     </>
   );
 }
