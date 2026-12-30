@@ -16,8 +16,8 @@
  *   covers it, and only when their record is public. The name links only when they have a page.
  * - A setlist citation names where the setlist came from. With none, the show's recording is the
  *   setlist's source, with no citation (item 200 d).
- * - A recording reads "Circulating recording" when it has a public link to hear or watch, and
- *   "Uncirculated recording" when it has none. Its type is on the Recordings card, not here.
+ * - A recording reads "Circulating recording" or "Uncirculated recording" by its own "in
+ *   circulation" mark, not by whether it has a link. Its type is on the Recordings card, not here.
  * - A private source that shows a tape exists (`TAPE_SOURCE_KINDS`), cited for the setlist, reads as
  *   a recording too: its kind and title are never given.
  * - A source whose kind is "review" is listed on the Review line, and only there.
@@ -86,8 +86,8 @@ export interface CreditRow {
   place: string | null;
   recordingId: number | null;
   recordingPublic: boolean;
-  /** The public recording has a public link to hear or watch it. False for a private one. */
-  recordingLinked: boolean;
+  /** The public recording is marked as in circulation. False for a private one. */
+  recordingCirculates: boolean;
   /** A private tape source cited for the setlist (`TAPE_SOURCE_KINDS`): the box says only that there is a recording. */
   tape: boolean;
   contributorId: number | null;
@@ -125,7 +125,7 @@ export interface SourcesBoxShow {
   hasTime: boolean;
   /** The show has a setlist. */
   hasSetlist: boolean;
-  /** For each of its public recordings: true when it has a public link to hear or watch it. */
+  /** For each of its public recordings: true when it is marked as in circulation. */
   recordings: boolean[];
 }
 
@@ -185,8 +185,8 @@ function sourceParts(source: Omit<ViaSource, "id">, href: string | null): Credit
 }
 
 /** The one credit for a recording, so that two recordings of a kind are one credit on a line. */
-function recordingEvidence(key: string, linked: boolean): Extract<Evidence, { kind: "recording" }> {
-  return { kind: "recording", key, creditKey: `recording:${linked}`, parts: [{ text: recordingCredit(linked), href: null }] };
+function recordingEvidence(key: string, circulates: boolean): Extract<Evidence, { kind: "recording" }> {
+  return { kind: "recording", key, creditKey: `recording:${circulates}`, parts: [{ text: recordingCredit(circulates), href: null }] };
 }
 
 function evidenceOf(row: CreditRow, show: SourcesBoxShow): Evidence | null {
@@ -202,9 +202,9 @@ function evidenceOf(row: CreditRow, show: SourcesBoxShow): Evidence | null {
     return { kind: "gdsets", key: `source:${row.sourceId}`, creditKey: `gdsets:${row.place}`, page: row.place!, sourceKind: row.sourceKind ?? "", review: isReview(row.sourceKind) };
   }
   if (row.recordingId !== null && row.recordingPublic) {
-    return recordingEvidence(`recording:${row.recordingId}`, row.recordingLinked);
+    return recordingEvidence(`recording:${row.recordingId}`, row.recordingCirculates);
   }
-  // The tape itself may be linked on the show, though the citation names only its list or box.
+  // The tape itself may be a recording of the show, though the citation names only its list or box.
   if (row.tape) return recordingEvidence(`source:${row.sourceId}`, show.recordings.includes(true));
   return null;
 }

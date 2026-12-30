@@ -146,7 +146,7 @@ async function readPublicShow(slug: string, db: PrismaClient): Promise<PublicSho
     sourcesBox: buildSourcesBox(creditRows, {
       hasTime: parts.label !== null || parts.clock !== null,
       hasSetlist: hasSetlist(publicSets),
-      recordings: recordings.map((rec) => rec.links.length > 0),
+      recordings: recordings.map((rec) => rec.inCirculation),
     }),
     citedIds,
     pageText: show.entity.pageText,

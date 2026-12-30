@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient } from "@/generated/prisma/client";
 import { GDSETS_PAGE_PREFIXES, TAPE_SOURCE_KINDS, isGdsetsPage, type CreditRow, type ViaSource } from "@/lib/shows/sources-box";
 import { ENTITY_FLAG, allOf, hiddenWhere, isShown, personPageWhere, visibleWhere } from "@/lib/data/visibility";
 import { JOIN } from "./selects";
@@ -22,9 +22,6 @@ import { JOIN } from "./selects";
  * No branch selects a citation's note or excerpt. A private source's citation with no person, no GDSets page and no tape is not read.
  */
 
-/** A recording's link that the page shows: an active one, to hear or watch it. */
-const LINK_TO_HEAR = { isActive: true, linkSystem: { urlTemplate: { startsWith: "https://" }, purpose: { in: ["LISTEN", "WATCH"] } } } satisfies Prisma.ExternalIdWhereInput;
-
 /** What both branches give of a citation. */
 const CITATION_CORE = {
   id: true,
@@ -34,20 +31,7 @@ const CITATION_CORE = {
   recordingId: true,
   contributorId: true,
   viaSourceId: true,
-  recording: {
-    select: {
-      entity: {
-        select: {
-          ...ENTITY_FLAG.entity.select,
-          externalIds: {
-            where: LINK_TO_HEAR,
-            take: 1,
-            select: { id: true },
-          },
-        },
-      },
-    },
-  },
+  recording: { select: { inCirculation: true, ...ENTITY_FLAG } },
 } as const;
 
 const PUBLIC_EVIDENCE = { OR: [{ sourceId: null }, { source: visibleWhere("source") }] };
@@ -175,7 +159,7 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
     sourceId: row.sourceId,
     recordingId: row.recordingId,
     recordingPublic: isShown(row.recording),
-    recordingLinked: isShown(row.recording) && row.recording.entity.externalIds.length > 0,
+    recordingCirculates: isShown(row.recording) && row.recording.inCirculation,
     tape: false,
     contributorId: row.contributorId,
     contributorName: personOf(row.contributorId)?.name ?? null,
@@ -201,7 +185,7 @@ export async function loadShowCredits(db: PrismaClient, showId: number): Promise
     const onGdsets = isGdsetsPage(row.place);
     return {
       ...core(row),
-      ...(onGdsets ? {} : { recordingId: null, recordingPublic: false, recordingLinked: false, tape: isTape(row), via: null }),
+      ...(onGdsets ? {} : { recordingId: null, recordingPublic: false, recordingCirculates: false, tape: isTape(row), via: null }),
       sourcePublic: false,
       sourceKind: onGdsets ? (row.source?.sourceKind?.name ?? null) : null,
       sourceTitle: null,
