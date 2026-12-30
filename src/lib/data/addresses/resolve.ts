@@ -3,6 +3,7 @@ import { getPrisma } from "@/lib/db";
 import { allOf, visibleWhere } from "@/lib/data/visibility/where";
 import { bandPageWhere } from "@/lib/data/visibility/band-page";
 import { personPageWhere } from "@/lib/data/visibility/person-page";
+import { FIELD_GUIDE_PATH } from "@/lib/guide-pages/field-guide";
 import { parsePeriod, periodPath, periodText, type Period } from "@/lib/shows/period";
 import { FAMILIES, addressOf, type AddressKind } from "./paths";
 
@@ -19,11 +20,15 @@ const NOT_FOUND: Resolved = { type: "not-found" };
 /**
  * Empty placeholders: each answers 302 to home, so the path stays free for a page later.
  */
-const PLACEHOLDERS = new Set(["/hunter", "/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]);
+const PLACEHOLDERS = new Set(["/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]);
 
-/** The old site's other pages: `/beta` moved home for good; `/design` is gone (it is an admin page now). */
+/**
+ * The old site's other pages: `/beta` moved home for good; `/hunter` moved to the Field Guide for
+ * good (plan log, 2026-12-29); `/design` is gone (it is an admin page now).
+ */
 const OLD_PAGES: ReadonlyMap<string, Resolved> = new Map<string, Resolved>([
   ["/beta", { type: "redirect", status: 301, to: "/" }],
+  ["/hunter", { type: "redirect", status: 301, to: FIELD_GUIDE_PATH }],
   ["/design", { type: "gone" }],
 ]);
 

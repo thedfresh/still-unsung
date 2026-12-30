@@ -1,44 +1,33 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { IMPORT_ACTOR_EMAIL } from "@/lib/changes/import-actor";
-import { saveAdminChanges } from "@/lib/data/changes/admin-save";
-import { undoAsAdmin } from "@/lib/data/changes/undo";
-import { addedShowIds } from "@/lib/data/changes/added";
-import { getPublicHome, RECENT_LIMIT } from "@/lib/data/public/home";
-import { addUser } from "@/lib/data/users";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { getPublicHome, UPDATED_LIMIT } from "@/lib/data/public/home";
+import { readFieldGuideCard } from "@/lib/data/public/featured";
+import { readRecentlyUpdated } from "@/lib/data/public/recent-updates";
+import { readTapesCounts, readTapesWanted } from "@/lib/data/public/tapes-wanted";
 import { getPrisma } from "@/lib/db";
-import type { CurrentUser } from "@/lib/roles";
 import { todayMonthDay } from "@/lib/shows/show-list";
 import { seedActors } from "../support/actors";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
-import { showTypeId } from "../support/show-builder";
+import { entity, row } from "../support/show-builder";
+import { storedUpdate } from "../support/stored-updates";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 
 /**
- * The homepage's reads (HSA-387) on invented shows: On this day finds a show on today's month and
- * day in any year; Recently added lists only the shows an applied change created after the import,
- * newest first, never an imported show.
+ * The homepage's reads (HSA-387, HSA-667) on invented shows: On this day finds a show on today's
+ * month and day in any year; the featured cards read the Field Guide's chapters and the tapes
+ * page's counts; Recently updated reads the rows of Recent updates, one row per show.
  */
 const db = getPrisma();
 const today = todayMonthDay();
 let fixture: ShowListFixture;
-let admin: CurrentUser;
-let importer: CurrentUser;
-
-async function createShow(user: CurrentUser, year: number): Promise<{ id: number; changesetId: number }> {
-  const fields = { showTypeId: await showTypeId(), dateYear: year, dateMonth: 2, dateDay: 10 };
-  const result = await saveAdminChanges({ edits: [{ op: "create", type: "Show", fields }], evidence: { ownKnowledge: true } }, async () => user);
-  if (result.status !== "saved") throw new Error(`not saved: ${JSON.stringify(result)}`);
-  const { id } = await db.show.findFirstOrThrow({ where: { dateYear: year, dateMonth: 2, dateDay: 10 }, select: { id: true } });
-  return { id, changesetId: result.changesetId };
-}
+let showIds: Record<number, number>;
 
 beforeAll(async () => {
   await resetDatabase(db);
   fixture = await seedShowList({ on: today });
-  ({ admin } = await seedActors());
-  const row = await addUser({ email: IMPORT_ACTOR_EMAIL, role: "ADMIN" });
-  importer = { id: row.id, email: IMPORT_ACTOR_EMAIL, name: null, role: "ADMIN", via: "session" };
+  await seedActors();
+  const shows = await db.show.findMany({ where: { slug: { in: Object.values(fixture.shows) } }, select: { id: true, slug: true } });
+  showIds = Object.fromEntries(Object.entries(fixture.shows).map(([n, slug]) => [Number(n), shows.find((show) => show.slug === slug)!.id]));
 });
 
 afterAll(async () => {
@@ -53,50 +42,88 @@ describe("On this day", () => {
   });
 });
 
-describe("Recently added", () => {
-  it("is empty when every show came in with the import", async () => {
-    expect(await addedShowIds(RECENT_LIMIT, db)).toEqual([]);
-    expect((await getPublicHome(today, db)).recent).toEqual([]);
+describe("the featured cards", () => {
+  const GUIDE = "Opening text.\n\n## The early years (1961-69)\n\nInvented text.\n\n## The road (1978-1984)\n\nMore invented text.\n\n## Later\n\nThe end.";
+  let guideId: number;
+
+  beforeEach(async () => {
+    await db.guidePage.deleteMany({ where: { slug: "field-guide" } });
+    guideId = await entity("GUIDE_PAGE");
+    await row("guide_pages", ["id", "title", "body", "slug"], [guideId, "Invented Field Guide", GUIDE, "field-guide"]);
   });
 
-  it("lists a show an applied change created after the import, newest first; never an imported show or an undone creation", async () => {
-    const first = await createShow(admin, 1990);
-    const second = await createShow(admin, 1991);
-    // The import's own changes (its reviewed actions run as the import's admin user) are not additions.
-    const byImport = await createShow(importer, 1992);
-    // An undone creation does not count.
-    const undone = await createShow(admin, 1993);
-    expect((await undoAsAdmin(admin, undone.changesetId)).status).toBe("undone");
-
-    const recent = (await getPublicHome(today, db)).recent;
-    expect(recent.map((card) => card.id)).toEqual([second.id, first.id]);
-    const imported = await db.show.findMany({ where: { slug: { in: Object.values(fixture.shows) } }, select: { id: true } });
-    expect(imported.length).toBeGreaterThan(0);
-    for (const { id } of [...imported, byImport]) expect(recent.map((card) => card.id)).not.toContain(id);
+  it("lists each chapter of the Field Guide with its years, as a link to the chapter", async () => {
+    expect(await readFieldGuideCard(db)).toEqual({
+      href: "/guides/field-guide",
+      eras: [
+        { title: "The early years", years: "1961–69", href: "/guides/field-guide#the-early-years" },
+        { title: "The road", years: "1978–84", href: "/guides/field-guide#the-road" },
+        { title: "Later", years: null, href: "/guides/field-guide#later" },
+      ],
+    });
   });
 
-  it("does not list an imported show whose delete was undone", async () => {
-    const slug = fixture.shows[3];
-    const show = await db.show.findUniqueOrThrow({ where: { slug }, select: { id: true, rev: true } });
-    const deleted = await saveAdminChanges(
-      { edits: [{ op: "delete", type: "Show", id: show.id, rev: show.rev, withParts: true }], evidence: { ownKnowledge: true } },
-      async () => admin,
-    );
-    if (deleted.status !== "saved") throw new Error(`not saved: ${JSON.stringify(deleted)}`);
-    expect((await undoAsAdmin(admin, deleted.changesetId)).status).toBe("undone");
-    expect(await db.show.findUnique({ where: { id: show.id } })).not.toBeNull();
-    expect(await addedShowIds(RECENT_LIMIT, db)).not.toContain(show.id);
+  it("follows a renamed chapter, and is hidden when the guide is private or has no text", async () => {
+    await db.guidePage.update({ where: { id: guideId }, data: { body: GUIDE.replace("The road", "On the road") } });
+    expect((await readFieldGuideCard(db))!.eras[1].href).toBe("/guides/field-guide#on-the-road");
+    await db.guidePage.update({ where: { id: guideId }, data: { body: "   " } });
+    expect(await readFieldGuideCard(db)).toBeNull();
+    await db.guidePage.update({ where: { id: guideId }, data: { body: GUIDE } });
+    await db.entity.update({ where: { id: guideId }, data: { isPublic: false } });
+    expect(await readFieldGuideCard(db)).toBeNull();
+    expect((await getPublicHome(today, db)).featured.fieldGuide).toBeNull();
   });
 
-  it("reads the whole homepage in a fixed number of queries", async () => {
+  it("counts the tapes as the tapes page's tabs do", async () => {
+    const counts = await readTapesCounts(db);
+    const page = await readTapesWanted("recordings", db);
+    expect(counts.withRecording).toBe(page.counts.recordings);
+    expect(counts.withoutRecording).toBe(page.counts.setlist + page.counts.none);
+    expect(counts.withoutRecording).toBeGreaterThan(0);
+  });
+});
+
+describe("Recently updated", () => {
+  beforeEach(async () => {
+    await db.recentUpdate.deleteMany();
+  });
+
+  it("is empty with no change since the import", async () => {
+    expect(await readRecentlyUpdated(UPDATED_LIMIT, db)).toEqual([]);
+    expect((await getPublicHome(today, db)).updated).toEqual([]);
+  });
+
+  it("gives the newest shows first, one row per show with every type of its changes, never a private show or a change about no show", async () => {
+    const at = (minutes: number) => new Date(Date.UTC(2026, 11, 1, 12, minutes));
+    await storedUpdate("NEW_SETLIST", at(1), { show: showIds[1] });
+    await storedUpdate("RECORDING_ADDED", at(2), { show: showIds[2], line: "SBD recording" });
+    await storedUpdate("SHOW_NOTES", at(3), { show: showIds[1] });
+    await storedUpdate("START_TIME", at(4), { show: showIds[7] });
+    await storedUpdate("SONG_CREDITS", at(5), {});
+    const rows = await readRecentlyUpdated(UPDATED_LIMIT, db);
+    expect(rows.map((one) => [one.row.href, one.kinds])).toEqual([
+      [`/shows/${fixture.shows[1]}`, ["SHOW_NOTES", "NEW_SETLIST"]],
+      [`/shows/${fixture.shows[2]}`, ["RECORDING_ADDED"]],
+    ]);
+  });
+
+  it("stops at its limit of shows", async () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) await storedUpdate("SETLIST_CORRECTION", new Date(Date.UTC(2026, 11, 2, n)), { show: showIds[n] });
+    const rows = await readRecentlyUpdated(UPDATED_LIMIT, db);
+    expect(rows.map((one) => one.row.href)).toEqual([6, 5, 4, 3, 2].map((n) => `/shows/${fixture.shows[n as 1]}`));
+  });
+});
+
+describe("the whole homepage", () => {
+  it("reads in a fixed number of queries", async () => {
+    for (const n of [1, 2, 3, 4, 5, 6]) await storedUpdate("NEW_DATE", new Date(Date.UTC(2026, 11, 3, n)), { show: showIds[n] });
     const counter = queryCounter();
     try {
       counter.reset();
       await getPublicHome(today, counter.client);
       // Logged for the pull request: the queries of one homepage read, with no request cache.
       console.info(`homepage read: ${counter.count()} queries`);
-      // 40 today: the shows on this day, the shows index and the recently added cards, each a fixed set.
-      // Each card read is the timeline cards' eleven queries, with the place tree (HSA-601); with no recently added show, 30.
+      // 36 today: the shows on this day, the featured cards (the guide page, the tapes page's views), Recently updated and the shows index, each a fixed set.
       expect(counter.count()).toBeLessThanOrEqual(40);
     } finally {
       await counter.client.$disconnect();

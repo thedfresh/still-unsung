@@ -28,8 +28,9 @@ async function makeBand(slug: string, isPublic: boolean): Promise<void> {
 const hrefs = async () => linkedItems(MAIN_NAV, await pagesWithContent()).map((item) => item.href);
 
 describe("pages with real content (HSA-43)", () => {
-  it("links no page when the archive has no public record and no guide page (the logo links home)", async () => {
-    expect(await hrefs()).toEqual([]);
+  it("links only Explore when the archive has no public record and no guide page (the logo links home)", async () => {
+    // Explore always has its cards: Hunter on tape, Recent updates and Shows that weren't (HSA-667).
+    expect(await hrefs()).toEqual(["/explore"]);
     expect(listPathsWithContent(await pagesWithContent())).toEqual([]);
   });
 
@@ -37,8 +38,12 @@ describe("pages with real content (HSA-43)", () => {
     await makeBand("hidden", false);
     expect(await hrefs()).not.toContain("/bands");
     await makeBand("shown", true);
-    expect(await hrefs()).toEqual(["/bands"]);
+    expect(await hrefs()).toEqual(["/bands", "/explore"]);
     expect(listPathsWithContent(await pagesWithContent())).toEqual(["/bands"]);
+  });
+
+  it("reads Shows, Songs, Places, Bands, Explore, About, with no Guides item (plan log, 2026-12-29)", () => {
+    expect(MAIN_NAV.map((item) => item.label)).toEqual(["Shows", "Songs", "Places", "Bands", "Explore", "About"]);
   });
 
   it("lists a guide page set public in the menu and the sitemap, and drops it when set private", async () => {
@@ -54,7 +59,7 @@ describe("pages with real content (HSA-43)", () => {
     present = await pagesWithContent();
     expect(await hrefs()).toContain("/about");
     expect(present.guides.map((guide) => guide.path)).toEqual(["/about", "/guides/getting-started"]);
-    // "Guides" waits for a guide list page: a guide page alone does not link `/guides`.
+    // No menu item links `/guides`: the guides have their cards on Explore.
     expect(await hrefs()).not.toContain("/guides");
 
     await db.entity.update({ where: { id }, data: { isPublic: false } });

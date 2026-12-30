@@ -191,4 +191,13 @@ describe("resolve: guide pages", () => {
     expect(await resolve("/guides/about", db)).toEqual({ type: "redirect", status: 301, to: "/about" });
     expect(await resolve("/guides/agent-import-rules", db)).toEqual({ type: "not-found" });
   });
+
+  it("forwards the old /hunter to the Field Guide for good, in one step; the other placeholders still go home (HSA-667)", async () => {
+    await makeGuidePage("field-guide");
+    expect(await resolve("/hunter", db)).toEqual({ type: "redirect", status: 301, to: "/guides/field-guide" });
+    expect(await resolve("/guides/field-guide", db)).toMatchObject({ type: "record", kind: "GuidePage" });
+    for (const path of ["/blog", "/published-works", "/guides/deep-dives", "/guides/researchers"]) {
+      expect(await resolve(path, db), path).toEqual({ type: "redirect", status: 302, to: "/" });
+    }
+  });
 });

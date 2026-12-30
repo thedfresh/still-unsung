@@ -72,13 +72,12 @@ export interface TapesWantedPage {
 }
 
 /**
- * "Hunter on tape" (HSA-666): the listed public shows with a page that one view holds
- * (`tapeViewsOf`), in the show order, each with its row and its section, and the size of every
- * view. A fixed number of queries, whatever the number of shows: the show index, the listed shows,
- * the recordings, the setlists, the choices and the bands, then the song counts of the shows that
- * may be wanted, then the rows of the view, and in the Recordings view the recordings and their links.
+ * The views of every listed public show with a page (`tapeViewsOf`), and the size of each view.
+ * A fixed number of queries, whatever the number of shows: the show index, the listed shows, the
+ * recordings, the setlists, the choices and the bands, then the song counts of the shows that may
+ * be wanted. The page's tabs and the counts on other pages (`readTapesCounts`) both read this.
  */
-export async function readTapesWanted(view: TapesView, db: PrismaClient = getPrisma()): Promise<TapesWantedPage> {
+async function readTapeViews(db: PrismaClient) {
   const [index, listed, recorded, withSetlist, wants, bandList] = await Promise.all([
     showIndex(db),
     listedShowIds(db).then((ids) => new Set(ids)),
@@ -98,6 +97,32 @@ export async function readTapesWanted(view: TapesView, db: PrismaClient = getPri
     ]),
   );
   const counts = Object.fromEntries(TAPES_VIEWS.map((one) => [one, candidates.filter((show) => viewsOf.get(show.id)!.some((held) => held.view === one)).length])) as Record<TapesView, number>;
+  return { candidates, viewsOf, counts, recorded, withSetlist, songs, wants, bandList };
+}
+
+/** The numbers of "Hunter on tape" that the home page and the Explore page show (HSA-667). */
+export interface TapesCounts {
+  /** The shows with a public recording: the Recordings tab's count. */
+  withRecording: number;
+  /** The shows the page lists with no public recording, in the setlist view or the last view. Each show counts once. */
+  withoutRecording: number;
+}
+
+/** The counts of the tapes page, from the same read as its tabs (`readTapeViews`). */
+export async function readTapesCounts(db: PrismaClient = getPrisma()): Promise<TapesCounts> {
+  const { candidates, viewsOf, counts, recorded } = await readTapeViews(db);
+  const withoutRecording = candidates.filter((show) => !recorded.has(show.id) && viewsOf.get(show.id)!.length > 0).length;
+  return { withRecording: counts.recordings, withoutRecording };
+}
+
+/**
+ * "Hunter on tape" (HSA-666): the listed public shows with a page that one view holds
+ * (`tapeViewsOf`), in the show order, each with its row and its section, and the size of every
+ * view. A fixed number of queries, whatever the number of shows: the views (`readTapeViews`), then
+ * the rows of the view, and in the Recordings view the recordings and their links.
+ */
+export async function readTapesWanted(view: TapesView, db: PrismaClient = getPrisma()): Promise<TapesWantedPage> {
+  const { candidates, viewsOf, counts, withSetlist, songs, wants, bandList } = await readTapeViews(db);
   const sectionOf = new Map(candidates.flatMap((show) => {
     const held = viewsOf.get(show.id)!.find((one) => one.view === view);
     return held ? [[show.id, held.section] as const] : [];

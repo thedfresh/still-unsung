@@ -132,6 +132,11 @@ describe("llms.txt", () => {
     expect(text).not.toContain("tapes-wanted");
   });
 
+  it("lists Explore after the four lists, as the menu has it, with its description (HSA-667)", () => {
+    const text = llmsText(ORIGIN, new Set(["/", "/explore", "/shows", "/bands"]));
+    expect(text).toMatch(/\[Bands\][^\n]*\n- \[Explore\]\(https:\/\/example\.test\/explore\): The Field Guide/);
+  });
+
   it("gives every page one line", () => {
     for (const page of LLMS_PAGES) expect(page.line.split("\n")).toHaveLength(1);
   });

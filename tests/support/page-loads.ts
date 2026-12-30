@@ -106,7 +106,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: `The segments of one show (${shows[0][1]} segments)`, kind: "record", load: biggestShowSegments },
     // The setlist module (HSA-294): the flat rows of the largest show, with their counting marks.
     { name: `The setlist rows of one show (${shows[0][1]} segments)`, kind: "record", load: () => forShow(archive.ids.shows[shows[0][0]], db) },
-    { name: "Home page (on this day, recently added, the band and year counts)", kind: "pass", load: async () => [await getPublicHome(today, db), await getPublicGuidePage("home")] },
+    { name: "Home page and Explore (the featured cards, on this day, recently updated, the band and year counts)", kind: "pass", load: async () => [await getPublicHome(today, db), await getPublicGuidePage("home")] },
     { name: "Show index (every visible show, in order)", kind: "pass", load: () => showIndex(db) },
     { name: "Play index (counted shows with a counted play, in order)", kind: "pass", load: () => playIndex(db) },
     { name: "Song summaries (every work's times played)", kind: "pass", load: () => allWorkSummaries(db) },

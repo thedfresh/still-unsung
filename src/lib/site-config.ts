@@ -35,17 +35,20 @@ export const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 /** The sentence under the home page's chart of shows by year. */
 export const COUNTS_NOTE = "The counts are provisional.";
 
+/** The Explore page (HSA-667): the pages that are not a list of shows, songs, places or bands. */
+export const EXPLORE_PATH = "/explore";
+
 /**
- * The main navigation: labels and order only (round 3). The logo is the link home. A link shows
- * only when its page has real content (`pagesWithContent`, `src/lib/data/menu/`), so "Guides"
- * stays hidden until a guide list page exists at `/guides`.
+ * The main navigation: labels and order only (round 3; plan log, 2026-12-29). The logo is the
+ * link home. A link shows only when its page has real content (`pagesWithContent`,
+ * `src/lib/data/menu/`). Explore always has its cards, so it always shows.
  */
 export const MAIN_NAV: readonly { href: string; label: string }[] = [
   { href: "/shows", label: "Shows" },
   { href: "/songs", label: "Songs" },
   { href: "/places", label: "Places" },
   { href: "/bands", label: "Bands" },
-  { href: "/guides", label: "Guides" },
+  { href: EXPLORE_PATH, label: "Explore" },
   { href: "/about", label: "About" },
 ];
 
