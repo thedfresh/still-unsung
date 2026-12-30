@@ -19,8 +19,8 @@ export function BandTiles({ band }: { band: PublicBandPage }) {
 
 /**
  * The members as a block in columns (HSA-675; drawings `Comfort`, `HunterMeltonBand`): three on a
- * wide screen, two on a phone. Each is the name, then the instruments, whether the member sings,
- * and the dates of the membership.
+ * wide screen, two on a phone. Each is the name, then the instruments and whether the member sings,
+ * then the dates of the membership: after a dot on a wide screen, on their own line on a phone.
  */
 export function BandMembers({ members }: { members: PublicBandMember[] }) {
   if (members.length === 0) return null;
@@ -30,15 +30,23 @@ export function BandMembers({ members }: { members: PublicBandMember[] }) {
         Members
       </SectionHeading>
       <ul role="list" className="grid grid-cols-2 gap-x-8 gap-y-2.5 md:grid-cols-3">
-        {members.map((member) => (
-          <li key={member.id} className="flex min-w-0 flex-col">
-            <RecordName kind="Person" name={member.person.name} slug={member.person.slug} />
-            <span className="text-small text-body">
-              {[member.instruments.join(", "), member.sings ? "sings" : "", membershipText(member.date)].filter(Boolean).join(" · ")}
-              <UncertainMark doubt={publicCertaintyWords(member.certainty)} />
-            </span>
-          </li>
-        ))}
+        {members.map((member) => {
+          const plays = [member.instruments.join(", "), member.sings ? "sings" : ""].filter(Boolean).join(" · ");
+          const dates = membershipText(member.date);
+          return (
+            <li key={member.id} className="flex min-w-0 flex-col">
+              <RecordName kind="Person" name={member.person.name} slug={member.person.slug} />
+              <span className="text-small text-body">
+                {plays}
+                {plays && dates && <span className="max-md:hidden"> · </span>}
+                <span className="max-md:block">
+                  {dates}
+                  <UncertainMark doubt={publicCertaintyWords(member.certainty)} />
+                </span>
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

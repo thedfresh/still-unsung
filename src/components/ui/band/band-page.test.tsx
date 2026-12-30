@@ -151,6 +151,11 @@ describe("the members", () => {
     const list = within(page).getByRole("list");
     expect(list.className).toContain("grid-cols-2");
     expect(list.className).toContain("md:grid-cols-3");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    // After a dot on a wide screen; on a phone the dot goes and the dates take their own line (`ComfortPhone`).
+    expect(items[0].textContent).toBe("Ann Inventedguitar · May 1977 – June 1978");
+    expect(within(items[0]).getByText("May 1977 – June 1978").className).toBe("max-md:block");
+    expect(within(items[0]).getByText("·").className).toBe("max-md:hidden");
   });
 });
