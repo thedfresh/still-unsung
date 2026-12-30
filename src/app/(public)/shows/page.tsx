@@ -1,9 +1,9 @@
 import { browserFilterOf, packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { FilteredShows } from "@/components/ui/show/filtered-shows";
 import { ShowListMatches } from "@/components/ui/show/show-list-view";
-import { SHOWS_ARTICLE_CLASS, ShowsHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { SHOWS_ARTICLE_CLASS, ShowsColumn, ShowsHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { StreamedArticle } from "@/components/ui/page-loading";
 import { listShowsForBrowser, listPublicShowYears } from "@/lib/data/public/show-list";
 import type { SearchParams } from "@/lib/lists/query";
 import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
@@ -33,25 +33,28 @@ async function readQuery(params: SearchParams): Promise<ShowListQuery> {
   return parseShowListQuery(params, years.length > 0 ? { first: years[0], last: years[years.length - 1] } : undefined);
 }
 
-/** The pill row and its list. It reads at request time: it reads the query string, and the build has no database. */
+/**
+ * The header, the pill row and its list. It reads at request time: it reads the query string, and
+ * the build has no database. The header's key facts count the loaded shows, so it waits for them.
+ */
 async function ShowsBody({ searchParams }: Pick<PageProps<"/shows">, "searchParams">) {
   const query = await readQuery(await searchParams);
   const list = await listShowsForBrowser(query);
   return (
     <>
-      <ShowListMatches list={list} />
-      <FilteredShows base={{ query, rows: list.rows, flags: packFlags(list.flags), span: list.span }} />
+      <ShowsHeader flags={list.flags} span={list.span} dates={browserFilterOf(query).dates} />
+      <ShowsColumn>
+        <ShowListMatches list={list} />
+        <FilteredShows base={{ query, rows: list.rows, flags: packFlags(list.flags), span: list.span }} />
+      </ShowsColumn>
     </>
   );
 }
 
 export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
   return (
-    <article className={SHOWS_ARTICLE_CLASS}>
-      <ShowsHeader />
-      <Suspense fallback={<p>Loading…</p>}>
-        <ShowsBody searchParams={searchParams} />
-      </Suspense>
-    </article>
+    <StreamedArticle className={SHOWS_ARTICLE_CLASS}>
+      <ShowsBody searchParams={searchParams} />
+    </StreamedArticle>
   );
 }

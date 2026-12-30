@@ -3,7 +3,14 @@
  * list's form. One place, so every page looks the same.
  */
 
-/** The title of a list page (Bands, Songs, Places): the heading serif, one size (user, 2026-12-23). */
+/**
+ * The column of every public page (HSA-670): the site header, the tinted header, the body, the
+ * cite line and the footer. One width and one padding, so the left edge is the same on every page
+ * and the site header lines up with it. A narrow page keeps this column and limits its text inside it.
+ */
+export const PAGE_COLUMN = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-10";
+
+/** The title of a text page (About, Bands): the heading serif, one size (user, 2026-12-23). A list page has the large title of `PageHero`. */
 export const PAGE_TITLE = "font-display text-title font-semibold text-ink";
 /** The heading of a section of a list page, in the heading serif. */
 export const LIST_HEADING = "font-display text-2xl font-semibold text-ink";

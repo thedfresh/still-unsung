@@ -202,6 +202,25 @@ export function shownIds(shows: readonly ShowFlags[], filter: BrowserFilter): Se
   return new Set(shows.flatMap((show) => (passes(show, filter) ? [show.id] : [])));
 }
 
+/** The counts of a list page's key facts (HSA-670). */
+export interface ListFacts {
+  shows: number;
+  /** The shows with a known setlist. */
+  setlists: number;
+  /** The shows with a public recording. */
+  recordings: number;
+}
+
+/**
+ * The key facts of a show list (HSA-670): the shows that pass the filter, and how many of them have
+ * a known setlist and a public recording. The same rule as the list's own filters (`passes`), so
+ * the header of `/shows/1978` counts the shows the list shows with no other filter.
+ */
+export function listFacts(shows: readonly ShowFlags[], filter: BrowserFilter = NO_BROWSER_FILTER): ListFacts {
+  const shown = shows.filter((show) => passes(show, filter));
+  return { shows: shown.length, setlists: shown.filter((show) => show.setlist).length, recordings: shown.filter((show) => show.rec).length };
+}
+
 /** A section of server-drawn cards (a year of the shows page) and the shows in it. */
 export interface CardSection {
   key: string;

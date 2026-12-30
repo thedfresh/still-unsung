@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { PLACES_ARTICLE_CLASS, PlaceList, PlacesHeader, placesPageMetadata } from "@/components/ui/place/places-page";
+import { StreamedArticle } from "@/components/ui/page-loading";
+import { PLACES_ARTICLE_CLASS, PlaceList, placesPageMetadata } from "@/components/ui/place/places-page";
 import { parseQuery } from "@/lib/lists/query";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 
@@ -18,11 +18,8 @@ async function PlaceListAtRequest({ searchParams }: Pick<PageProps<"/places">, "
 /** The place list (A4.1, HSA-253). The page itself is in `places-page`, which the plain public server draws too (HSA-610). */
 export default function PlacesRoute({ searchParams }: PageProps<"/places">) {
   return (
-    <article className={PLACES_ARTICLE_CLASS}>
-      <PlacesHeader />
-      <Suspense fallback={<p>Loading…</p>}>
-        <PlaceListAtRequest searchParams={searchParams} />
-      </Suspense>
-    </article>
+    <StreamedArticle className={PLACES_ARTICLE_CLASS}>
+      <PlaceListAtRequest searchParams={searchParams} />
+    </StreamedArticle>
   );
 }

@@ -165,6 +165,15 @@ async function listedShows(db: PrismaClient) {
 }
 
 /**
+ * The facts of every listed show and the ends of their years, with no card and no row (HSA-670):
+ * what a list page's key facts count. The same shows as the plain `/shows`.
+ */
+export async function listedShowFlags(db: PrismaClient = getPrisma()): Promise<{ flags: ShowFlags[]; span: { first: number; last: number } | null }> {
+  const { shows, span, bands } = await listedShows(db);
+  return { flags: await flagsOfShows(db, shows, bands), span };
+}
+
+/**
  * The plain public server's shows page (HSA-608): every listed show as a timeline card, in the
  * show order, with the facts the pill row compares. The cards come in one pass
  * (`getTimelineCards`), a fixed number of queries for any number of shows.

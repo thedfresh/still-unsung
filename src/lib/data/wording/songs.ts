@@ -196,7 +196,8 @@ export const YEAR_CHART_WORDS = {
 
 /** The song list's description and the headings of its counts: all say "documented" (HSA-442). */
 export const SONG_LIST_WORDS = {
-  description: "Every song in the archive, with the number of documented setlists and the first and last documented show.",
+  // The page's old intro line is part of it (HSA-670): the page has no standing text.
+  description: "Every song and instrumental Hunter performed, with the number of documented setlists and the first and last documented show. A song counts once per show; fragments and teases do not count.",
   colSetlists: "Documented setlists",
   colFirst: "First documented",
   colLast: "Last documented",

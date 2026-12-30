@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { SONGS_ARTICLE_CLASS, SongList, SongsHeader, songsPageMetadata } from "@/components/ui/song/songs-page";
+import { StreamedArticle } from "@/components/ui/page-loading";
+import { SONGS_ARTICLE_CLASS, SongList, songsPageMetadata } from "@/components/ui/song/songs-page";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
 
@@ -17,11 +17,8 @@ async function SongListOfQuery({ searchParams }: Pick<PageProps<"/songs">, "sear
 /** The song list (A3.1, HSA-252). The page itself is in `songs-page`, which the plain public server draws too (HSA-609). */
 export default function SongsRoute({ searchParams }: PageProps<"/songs">) {
   return (
-    <article className={SONGS_ARTICLE_CLASS}>
-      <SongsHeader />
-      <Suspense fallback={<p>Loading…</p>}>
-        <SongListOfQuery searchParams={searchParams} />
-      </Suspense>
-    </article>
+    <StreamedArticle className={SONGS_ARTICLE_CLASS}>
+      <SongListOfQuery searchParams={searchParams} />
+    </StreamedArticle>
   );
 }

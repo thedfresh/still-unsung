@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { StreamedArticle } from "@/components/ui/page-loading";
 import { SHOWS_ARTICLE_CLASS, ShowsBody, showsPageMetadata } from "@/components/ui/show/shows-page";
 import { listEveryShowCard } from "@/lib/data/public/show-list";
 import { parsePeriod, periodText, type Period } from "@/lib/shows/period";
@@ -33,10 +33,8 @@ async function PeriodPage({ params }: Pick<PageProps<"/years/[period]">, "params
 
 export default function PeriodRoute({ params }: PageProps<"/years/[period]">) {
   return (
-    <article className={SHOWS_ARTICLE_CLASS}>
-      <Suspense fallback={<p>Loading…</p>}>
-        <PeriodPage params={params} />
-      </Suspense>
-    </article>
+    <StreamedArticle className={SHOWS_ARTICLE_CLASS}>
+      <PeriodPage params={params} />
+    </StreamedArticle>
   );
 }

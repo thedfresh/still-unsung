@@ -7,9 +7,14 @@ test.describe("search (HSA-303)", () => {
 
   test("the search page has no WCAG 2.2 AA violations and no sideways scroll", async ({ page }) => {
     const fixture = await seedShowList();
-    for (const path of ["/search", `/search?q=${encodeURIComponent(fixture.names.alpha)}`, `/search?q=${fixture.year}-08-01`]) {
+    // The title is the searched words, under the breadcrumb "Search"; with no words, "Search" (HSA-670).
+    for (const [path, title] of [
+      ["/search", "Search"],
+      [`/search?q=${encodeURIComponent(fixture.names.alpha)}`, fixture.names.alpha],
+      [`/search?q=${fixture.year}-08-01`, `${fixture.year}-08-01`],
+    ]) {
       await page.goto(path);
-      await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
       await expectCleanHere(page);
     }
   });
@@ -36,7 +41,7 @@ test.describe("search (HSA-303)", () => {
     await box.fill(fixture.names.alpha);
     await box.press("Enter");
     await expect(page).toHaveURL(/\/search\?q=/);
-    await expect(page.getByRole("heading", { level: 1, name: "Search" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: fixture.names.alpha, exact: true })).toBeVisible();
     expect(new URL(page.url()).searchParams.get("q")).toBe(fixture.names.alpha);
   });
 

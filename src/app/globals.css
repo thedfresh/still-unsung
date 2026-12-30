@@ -109,9 +109,7 @@
   --shadow-card: 0 1px 3px rgb(0 0 0 / 0.1);
   --shadow-raised: 0 4px 12px rgb(0 0 0 / 0.15);
 
-  /* Widest page content. */
-  --container-site: 87.5rem;
-  /* The column of a record page under its band hero (round 3's 1200 px). */
+  /* The column of every public page (round 3's 1200 px; `PAGE_COLUMN`, HSA-670). */
   --container-page: 75rem;
 
   /* The date in a show's heading (direction C, HSA-570: 34 px; 28 px on a phone). */
@@ -164,7 +162,8 @@
    bar, bar2 and border at least 3:1 with bg and with white.
    Values that changed from the design system, for contrast (HSA-176, HSA-377):
    - Robert Hunter: border and bar #b8913d -> #a98538.
-   - Roadhog: border and bar #d4a017 -> #b28613; ink #cc6600 -> #af5800.
+   - Roadhog: border and bar #d4a017 -> #af5800, an orange: the gold was too close to Robert
+     Hunter's (HSA-670); ink #cc6600 -> #af5800.
    - Comfort: ink #8b7355 -> #4a6617 (the design system's green-dark).
    - Dinosaurs: border #00d9ff -> #0098b3; ink #7b2cbf -> #581c87 (sing keeps #7b2cbf). */
 :root,
@@ -178,9 +177,9 @@
 }
 .band-roadhog {
   --band-bg: #fef5e7;
-  --band-bar: #b28613;
-  --band-bar2: #b28613;
-  --band-border: #b28613;
+  --band-bar: #af5800;
+  --band-bar2: #af5800;
+  --band-border: #af5800;
   --band-ink: #af5800;
   --band-sing: #af5800;
 }

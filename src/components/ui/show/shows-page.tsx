@@ -1,8 +1,12 @@
-import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { island } from "@/components/ui/island";
+import { showListTiles } from "@/components/ui/list/list-facts";
+import { FactTiles } from "@/components/ui/record/fact-tiles";
+import { PageHero } from "@/components/ui/record/page-hero";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { FilteredCards } from "@/components/ui/show/filtered-cards";
 import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -11,7 +15,7 @@ import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { isSingle, isWholeYears, periodInSentence, periodPath, periodWords, type Period } from "@/lib/shows/period";
-import { listTitle, packFlags } from "@/lib/shows/show-filters";
+import { listFacts, listTitle, NO_BROWSER_FILTER, packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -23,8 +27,16 @@ import type { ShowListQuery } from "@/lib/validation/show-list";
 // period as the date filter, on both servers (`src/public-server/period-route.tsx`,
 // `src/app/(public)/years/[period]/page.tsx`).
 
-/** The class of the page's outer `<article>`: the Hunter band's theme, in the site column. */
-export const SHOWS_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`;
+const THEME = bandThemeClass({ slug: "robert-hunter" });
+
+/** The class of the page's outer `<article>`: the Hunter band's theme, the whole width. The tinted header spans it; the body is in the page column (`ShowsColumn`). */
+export const SHOWS_ARTICLE_CLASS = `${THEME} w-full`;
+
+/**
+ * The page's description for search engines (HSA-670): the line the page used to show under its
+ * title, and how to find a show. The page itself has no standing text.
+ */
+export const SHOWS_DESCRIPTION = "Every show Robert Hunter is known to have played. Find any show by years, band, kind of show, recording or setlist. Each show's page has its setlist, notes and recordings.";
 
 /**
  * The page's metadata. With no period: the plain `/shows` is indexed, its canonical link is
@@ -38,7 +50,7 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
   if (!period) {
     return pageMetadata({
       title: listTitle(null),
-      description: "Find any show in the archive by years, band, kind of show, recording or setlist. Each show's page has its setlist, notes and recordings.",
+      description: SHOWS_DESCRIPTION,
       path: "/shows",
       index: plain,
     });
@@ -51,14 +63,29 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
   });
 }
 
-/** The page's heading and its one line. */
-export function ShowsHeader() {
+/**
+ * The page's tinted header (HSA-670), the record pages' own part (`PageHero`): the title and one
+ * row of key facts. At `/shows` the title is "Shows" and the facts end with the years. A date
+ * address names its period ("1978") under the breadcrumb "Shows", and counts only its shows. The
+ * facts count the listed shows with the list's own rule (`listFacts`). No standing line: the
+ * description is only in the metadata.
+ */
+export function ShowsHeader({ flags, span, period = null, dates = period }: { flags: readonly ShowFlags[]; span: { first: number; last: number } | null; period?: Period | null; dates?: Period | null }) {
+  const facts = listFacts(flags, { ...NO_BROWSER_FILTER, dates });
+  const name = period ? periodWords(period) : "Shows";
   return (
-    <header className="flex flex-col gap-1">
-      <h1 className={PAGE_TITLE}>Shows</h1>
-      <p className="text-body">Every show Robert Hunter is known to have played. Each show&apos;s page has its setlist, notes and recordings.</p>
-    </header>
+    <PageHero
+      theme={THEME}
+      name={name}
+      top={period ? <Breadcrumbs steps={[{ name: "Shows", path: "/shows" }]} current={name} tinted /> : undefined}
+      facts={<FactTiles tiles={showListTiles(facts, dates ? null : span)} />}
+    />
   );
+}
+
+/** The page's body under its header: the page column. */
+export function ShowsColumn({ children }: { children: ReactNode }) {
+  return <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>{children}</div>;
 }
 
 /** A date address's breadcrumb JSON-LD (HSA-603): Shows, then the period. */
@@ -96,8 +123,10 @@ export function ShowsBody({ list, period = null, cards }: { list: EveryShowCard;
   return (
     <>
       {period && <PeriodCrumbs period={period} />}
-      <ShowsHeader />
-      <EveryShowCards list={list} cards={cards} />
+      <ShowsHeader flags={list.flags} span={list.span} period={period} />
+      <ShowsColumn>
+        <EveryShowCards list={list} cards={cards} />
+      </ShowsColumn>
     </>
   );
 }

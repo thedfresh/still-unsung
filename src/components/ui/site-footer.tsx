@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { OUTSIDE_LINK_NOTE } from "@/lib/data/wording";
 import { OUTSIDE_LINK } from "@/lib/outside-link";
 import { FOOTER_NAV, LICENSE_TEXT, LICENSE_URL } from "@/lib/site-config";
@@ -15,7 +16,7 @@ const FOOTER_LINK = "inline-flex min-h-6 items-center text-body underline-offset
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-surface [main:has([data-cite-band])+&]:border-t-0">
-      <div className="mx-auto grid w-full max-w-site grid-cols-1 items-start gap-x-10 gap-y-3 px-4 py-6 text-small text-body [main:has([data-cite-band])+footer>&]:pt-2 sm:px-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]">
+      <div className={`${PAGE_COLUMN} grid grid-cols-1 items-start gap-x-10 gap-y-3 py-6 text-small text-body [main:has([data-cite-band])+footer>&]:pt-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_22rem] xl:grid-rows-[auto_1fr]`}>
         <nav aria-label="Footer" className="md:col-span-2 xl:col-span-1">
           <ul className="flex flex-wrap gap-x-4 gap-y-1">
             {FOOTER_NAV.map((item) => (

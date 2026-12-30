@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { RecordListJsonLd } from "@/components/ui/json-ld-blocks";
-import { PAGE_TITLE } from "@/components/ui/styles";
+import { placeListTiles } from "@/components/ui/list/list-facts";
+import { FactTiles } from "@/components/ui/record/fact-tiles";
+import { PageHero } from "@/components/ui/record/page-hero";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { PlaceListView } from "@/components/ui/place/place-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
-import { placeTotalsText } from "@/lib/data/wording";
 import { isPlainList } from "@/lib/lists/address";
 import { parseQuery } from "@/lib/lists/query";
 import { PLACES_LIST } from "@/lib/places/place-list";
@@ -16,8 +18,14 @@ import { placeListParamsSchema, type PlaceListQuery } from "@/lib/validation/pla
 // (`src/app/(public)/places/page.tsx`) and the plain public server (`src/public-server/`). Each
 // server reads the query; everything after that is here.
 
-/** The class of the page's `<article>`. */
-export const PLACES_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`;
+const THEME = bandThemeClass({ slug: "robert-hunter" });
+
+/** The class of the page's `<article>`: the whole width. The tinted header spans it; the list is in the page column. */
+export const PLACES_ARTICLE_CLASS = `${THEME} w-full`;
+
+/** The page's description for search engines. The page's old intro line is part of it (HSA-670): the page has no standing text. */
+export const PLACES_DESCRIPTION =
+  "Every venue in the archive, and the towns, regions and countries around them, with the number of shows and the first and last show. A count of shows includes the places inside. Browse by country, region and town.";
 
 /**
  * The place list's metadata (A4.1, HSA-253). Every view carries a canonical link to the plain
@@ -26,25 +34,18 @@ export const PLACES_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })
 export function placesPageMetadata(query: PlaceListQuery): Promise<Metadata> {
   return pageMetadata({
     title: `Places – ${SITE_NAME}`,
-    description: "Every venue in the archive, with its town, its region, the number of shows and the first and last show. Browse by country, region and town.",
+    description: PLACES_DESCRIPTION,
     path: PLACES_LIST.path,
     index: isPlainList(PLACES_LIST, query),
   });
 }
 
-/** The page's heading and its first line, above the list. */
-export function PlacesHeader() {
-  return (
-    <>
-      <h1 className={PAGE_TITLE}>Places</h1>
-      <p className="text-body">Every venue in the archive, and the towns, regions and countries around them. A count of shows includes the places inside.</p>
-    </>
-  );
-}
-
 /**
- * The list, read at request time: the build has no database. The browser applies the search and
- * the sort to the whole list (HSA-443), so the server reads it with no search.
+ * The page under the article, read at request time: the build has no database. First the tinted
+ * header (HSA-670), the record pages' own part (`PageHero`), with the venues, towns and countries
+ * that have a counted show as its key facts; then the list. No standing line: the description is
+ * only in the metadata. The browser applies the search and the sort to the whole list (HSA-443),
+ * so the server reads it with no search.
  */
 export async function PlaceList() {
   const list = await listPublicPlaces(parseQuery(placeListParamsSchema, {}));
@@ -52,8 +53,10 @@ export async function PlaceList() {
   return (
     <>
       <RecordListJsonLd kind="Place" rows={list.rows.map((row) => ({ title: row.name, slug: row.slug }))} />
-      <p className="text-body">{placeTotalsText(list.totals)}</p>
-      <PlaceListView list={list} />
+      <PageHero theme={THEME} name="Places" facts={<FactTiles tiles={placeListTiles(list.totals)} />} />
+      <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
+        <PlaceListView list={list} />
+      </div>
     </>
   );
 }
