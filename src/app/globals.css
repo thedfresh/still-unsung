@@ -284,7 +284,8 @@ body {
 /*
  * A name or a date that is a link in a list (plan log, 2026-12-30, "plain links, for now"): it looks
  * like the text around it, and gets its underline on hover and on keyboard focus. The one style of
- * Songs, Places, the rows of shows and the lists of dates: change the look of all of them here.
+ * Songs, Places, search results, the rows of shows and the lists of dates: change the look of all of
+ * them here. The song titles of a setlist are not names in a list: they have their own rule.
  */
 @utility list-link {
   @apply underline-offset-3 hover:underline focus-visible:underline;
