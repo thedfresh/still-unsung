@@ -73,9 +73,14 @@ export interface InstantRow {
   phone?: InstantPhone;
 }
 
-/** The count beside an instant list's box: the rows that count, and those of them that show. */
+/**
+ * The count beside an instant list's box: the rows that count, and those of them that show. A list
+ * with no row that counts (a singer heard only in fragments) counts its rows, so it never says
+ * that nothing matches above rows that do.
+ */
 export function countedShown(rows: readonly InstantRow[], shown: ReadonlySet<string>): { shown: number; total: number } {
-  const counted = rows.filter((row) => !row.uncounted);
+  const some = rows.filter((row) => !row.uncounted);
+  const counted = some.length > 0 ? some : rows;
   return { shown: counted.filter((row) => shown.has(row.key)).length, total: counted.length };
 }
 

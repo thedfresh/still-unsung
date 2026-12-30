@@ -145,7 +145,7 @@ describe("a lead of one part (HSA-365)", () => {
     const [known, unknown] = page!.sets[0].segments;
     expect(songNotes(known)).toEqual(["Sung by Mel Singer.", "lead on the bridge: Dana Part."]);
     expect(songNotes(unknown)).toEqual(["Sung by Mel Singer."]);
-    expect([...((await singersByWork(db)).get(song) ?? [])].sort()).toEqual([ids.melton, dana].sort());
+    expect([...((await singersByWork(db)).get(song)?.keys() ?? [])].sort()).toEqual([ids.melton, dana].sort());
   });
 });
 

@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sangAt } from "@/lib/data/membership";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPrisma } from "@/lib/db";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
+import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
@@ -60,6 +62,13 @@ beforeAll(async () => {
   const quotes = await listValue("reference_kinds", "name", "quotes", { ruleKey: "quotes" });
   await row("references", ["id", "fromId", "toId", "referenceKindId"], [await entity("REFERENCE"), segmentIds[1], eta, quotes]);
 });
+
+/** One song of the list under some filters, as its plays, how it was only heard, and its first and last show. */
+const numbers = async (title: string, params: Record<string, string>) => {
+  const song = (await listPublicSongs(parseQuery(songListParamsSchema, params), db)).rows.find((one) => one.title === title);
+  return song && { plays: song.plays, heardOnly: song.heardOnly, first: song.first?.slug, last: song.last?.slug };
+};
+
 afterAll(async () => {
   await db.$disconnect();
 });
@@ -105,6 +114,57 @@ describe("the song list", () => {
     expect(of("Eta Quoted")).toMatchObject({ plays: 0, heardOnly: ["quote"], first: { slug: "1983-05-06" }, last: { slug: "1983-05-06" } });
     // A song with a counted play keeps its plays and dates, and no pill.
     expect(of("Alpha Hunter")).toMatchObject({ plays: 2, heardOnly: [], first: { slug: "1980-02-04" }, last: { slug: "1983-05-06" } });
+  });
+
+  // Beta Both: Sam sings it with Comfort in 1981 and 1984, a guest sings it with Comfort in 1985 (a
+  // fragment by Sam in the same show), and Hunter sings it alone in 1979 and 1986.
+  describe("the numbers follow the picked name (user, 2026-12-29)", () => {
+    beforeAll(async () => {
+      const id = async (table: string, column: string, value: string) => (await query<{ id: number }>(`SELECT id FROM ${table} WHERE "${column}" = $1`, [value]))[0].id;
+      const [beta, comfort, sam, main] = [await id("works", "slug", "beta-both"), await id("bands", "slug", "comfort"), await id("people", "slug", "sam-singer"), await listValue("set_types", "name", "main", { displayName: "" })];
+      const guest = await entity("PERSON");
+      await row("people", ["id", "name", "key", "slug"], [guest, "Gwen Guest", "gwen-guest", "gwen-guest"]);
+      const lead = async (segmentId: number, personId: number) => query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "updatedAt") VALUES ($1, $2, $3, 'LEAD', now())`, [await entity("VOCAL_ENTRY"), segmentId, personId]);
+      await addSetlist(await addShow({ slug: "1979-01-01", year: 1979, month: 1, day: 1 }), main, [{ workId: beta }]);
+      const second = await addSetlist(await addShow({ slug: "1984-01-01", year: 1984, month: 1, day: 1, bandId: comfort }), main, [{ workId: beta }]);
+      await lead(second.segmentIds[0], sam);
+      const third = await addSetlist(await addShow({ slug: "1985-01-01", year: 1985, month: 1, day: 1, bandId: comfort }), main, [{ workId: beta }, { workId: beta, extent: "FRAGMENT" }]);
+      await lead(third.segmentIds[0], guest);
+      await lead(third.segmentIds[1], sam);
+      await addSetlist(await addShow({ slug: "1986-01-01", year: 1986, month: 1, day: 1 }), main, [{ workId: beta }]);
+      // Gwen sings only a fragment of Alpha, a song with counted plays by Hunter.
+      const alpha = await id("works", "slug", "alpha-hunter");
+      const heard = await addSetlist(await addShow({ slug: "1987-01-01", year: 1987, month: 1, day: 1 }), main, [{ workId: alpha, extent: "FRAGMENT" }]);
+      await lead(heard.segmentIds[0], guest);
+    });
+
+    it("gives every play with no name picked", async () => {
+      expect(await numbers("Beta Both", {})).toEqual({ plays: 5, heardOnly: [], first: "1979-01-01", last: "1986-01-01" });
+    });
+
+    it("gives the plays the person sang, the same count as the person's page", async () => {
+      expect(await numbers("Beta Both", { sang: "sam-singer" })).toEqual({ plays: 2, heardOnly: [], first: "1981-03-05", last: "1984-01-01" });
+      expect(await numbers("Beta Both", { sang: "gwen-guest" })).toEqual({ plays: 1, heardOnly: [], first: "1985-01-01", last: "1985-01-01" });
+      expect(await numbers("Beta Both", { sang: "robert-hunter" })).toEqual({ plays: 2, heardOnly: [], first: "1979-01-01", last: "1986-01-01" });
+      for (const key of ["sam-singer", "gwen-guest", "robert-hunter"]) {
+        const person = await db.person.findFirstOrThrow({ where: { key }, select: { id: true, key: true } });
+        const own = (await sangAt(db, person)).find((song) => song.title === "Beta Both");
+        expect((await numbers("Beta Both", { sang: key }))?.plays).toBe(own?.shows);
+      }
+    });
+
+    it("gives the plays with the band or the person, and with both names the plays that pass both", async () => {
+      expect(await numbers("Beta Both", { with: "band:comfort" })).toEqual({ plays: 3, heardOnly: [], first: "1981-03-05", last: "1985-01-01" });
+      // Sam is in the lineup in 1981 only.
+      expect(await numbers("Beta Both", { with: "person:sam-singer" })).toEqual({ plays: 1, heardOnly: [], first: "1981-03-05", last: "1981-03-05" });
+      expect(await numbers("Beta Both", { with: "band:comfort", sang: "gwen-guest" })).toEqual({ plays: 1, heardOnly: [], first: "1985-01-01", last: "1985-01-01" });
+      // Hunter sang it, and Comfort played it, but never at one show.
+      expect(await numbers("Beta Both", { with: "band:comfort", sang: "robert-hunter" })).toBeUndefined();
+    });
+
+    it("reads a song the person sang only as a fragment as only heard, at that show", async () => {
+      expect(await numbers("Alpha Hunter", { sang: "gwen-guest" })).toEqual({ plays: 0, heardOnly: ["fragment"], first: "1987-01-01", last: "1987-01-01" });
+    });
   });
 
   it("does not match a default singer who was never in the lineup", async () => {
