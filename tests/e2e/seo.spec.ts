@@ -38,8 +38,8 @@ test.describe("SEO", () => {
     const pages = [
       { path: `/shows/${show.slug}`, heading: /November 14, 1980/, text: show.workTitles.alpha },
       { path: `/songs/${songs.slugs.main}`, heading: songs.titles.main, text: songs.titles.opener },
-      // A date address is the show list (HSA-631): its title names the year; its heading is the list's.
-      { path: `/shows/${list.year}`, heading: "Shows", text: list.names.hall },
+      // A date address is the show list (HSA-631): its title and its heading name the year (HSA-670).
+      { path: `/shows/${list.year}`, heading: String(list.year), text: list.names.hall },
     ];
     for (const one of pages) {
       await page.goto(one.path);
@@ -51,6 +51,23 @@ test.describe("SEO", () => {
       const html = await (await page.request.get(one.path)).text();
       expect(html, one.path).toContain(typeof one.heading === "string" ? one.heading : "November 14, 1980");
       expect(html, one.path).toContain("application/ld+json");
+    }
+    await context.close();
+  });
+
+  // HSA-670: on Next.js a list page's tinted header and title are in the shell, outside Suspense, so
+  // with JavaScript off the reader sees the title, not only "Loading…". The key facts may stream.
+  test("with JavaScript off, a list page draws its title in the shell", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    for (const [path, title] of [
+      ["/shows?song=no-such-song", "Shows"],
+      ["/songs", "Songs"],
+      ["/places", "Places"],
+    ]) {
+      await page.goto(path);
+      await expect(page.locator("h1"), path).toBeVisible();
+      await expect(page.locator("h1"), path).toHaveText(title);
     }
     await context.close();
   });

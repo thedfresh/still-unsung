@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { showRowCells } from "@/components/ui/show/show-rows";
-import { PAGE_TITLE, SMALL_HEADING } from "@/components/ui/styles";
+import { PAGE_COLUMN, PAGE_TITLE, SMALL_HEADING } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { readRecentUpdates, type UpdatedShow, type UpdateGroup } from "@/lib/data/public/recent-updates";
 import { UPDATE_KIND_WORDS, UPDATES_DESCRIPTION, UPDATES_COUNTED_HEADING, UPDATES_FEED_LINK, UPDATES_FEED_NOTE, UPDATES_FILTER_WORDS, UPDATES_INTRO, UPDATES_TITLE, updatesChangeCount, updatesNoneWords, updatesRangeWords, updatesShowCount } from "@/lib/data/wording/updates";
@@ -128,7 +128,7 @@ async function UpdatesList({ of }: { of: UpdatesView | Promise<UpdatesView> }) {
  */
 export function UpdatesArticle({ view }: { view: UpdatesView | Promise<UpdatesView> }) {
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-6`}>
+    <article className={`${bandThemeClass({ slug: "robert-hunter" })} ${PAGE_COLUMN} flex flex-col gap-5 py-6 *:max-w-4xl`}>
       <h1 className={PAGE_TITLE}>{UPDATES_TITLE}</h1>
       <p className="text-body">{UPDATES_INTRO}</p>
       <p className="text-body">

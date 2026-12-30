@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { QUIET_LINK } from "@/components/ui/styles";
+import { PAGE_COLUMN, QUIET_LINK } from "@/components/ui/styles";
 
 /**
  * The top of a band-coloured page (round 3): the band's tint across the whole width, under a 6 px
@@ -40,7 +40,7 @@ export function BandHero({
   const name = <>{band}</>;
   return (
     <header data-band-hero="" className={`${theme} border-t-6 border-band-bar bg-band-bg shadow-[inset_0_2px_0_var(--band-bar2)]`}>
-      <div className="mx-auto flex w-full max-w-page flex-col gap-1 px-4 pt-3 sm:px-6 sm:pt-5 lg:px-10">
+      <div className={`${PAGE_COLUMN} flex flex-col gap-1 pt-3 sm:pt-5`}>
         {top ? <div className="mb-3 flex">{top}</div> : null}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-band-ink">

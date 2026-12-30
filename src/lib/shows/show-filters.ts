@@ -155,6 +155,16 @@ export function listTitle(dates: Period | null): string {
   return `${dates ? periodTitle(dates) : "Shows"} – ${SITE_NAME}`;
 }
 
+/**
+ * The show list's large title for a filter (HSA-670): the period of its dates ("1978", "May 1978",
+ * "1977 to 1979"), or "Shows" with no date. The server's header and the header in the browser use
+ * it, so the title follows the pills. It takes the whole filter: a later rule names the other
+ * filters too (HSA-674).
+ */
+export function listHeadingName(filter: BrowserFilter): string {
+  return filter.dates ? periodWords(filter.dates) : "Shows";
+}
+
 /** The address's query with these browser filters in place of its own. A date the list cannot read stays. */
 export function withBrowserFilter(query: ShowListQuery, filter: BrowserFilter): ShowListQuery {
   const ownDate = query.date && !datesOf(query.date) ? query.date : "";
@@ -200,6 +210,25 @@ export function passes(show: ShowFlags, filter: BrowserFilter, skip?: Skip): boo
 /** The IDs of the shows that pass. */
 export function shownIds(shows: readonly ShowFlags[], filter: BrowserFilter): Set<number> {
   return new Set(shows.flatMap((show) => (passes(show, filter) ? [show.id] : [])));
+}
+
+/** The counts of a list page's key facts (HSA-670). */
+export interface ListFacts {
+  shows: number;
+  /** The shows with a known setlist. */
+  setlists: number;
+  /** The shows with a public recording. */
+  recordings: number;
+}
+
+/**
+ * The key facts of a show list (HSA-670): the shows that pass the filter, and how many of them have
+ * a known setlist and a public recording. The same rule as the list's own filters (`passes`), so
+ * the header of `/shows/1978` counts the shows the list shows with no other filter.
+ */
+export function listFacts(shows: readonly ShowFlags[], filter: BrowserFilter = NO_BROWSER_FILTER): ListFacts {
+  const shown = shows.filter((show) => passes(show, filter));
+  return { shows: shown.length, setlists: shown.filter((show) => show.setlist).length, recordings: shown.filter((show) => show.rec).length };
 }
 
 /** A section of server-drawn cards (a year of the shows page) and the shows in it. */

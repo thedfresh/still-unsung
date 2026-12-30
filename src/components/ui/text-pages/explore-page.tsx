@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { FieldGuideCard, PageCard, TapesCard } from "@/components/ui/explore/featured-cards";
-import { PAGE_TITLE } from "@/components/ui/styles";
+import { PAGE_COLUMN, PAGE_TITLE } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { readFeatured } from "@/lib/data/public/featured";
 import { EXPLORE_DESCRIPTION, EXPLORE_INTRO, EXPLORE_TITLE, SHOWS_THAT_WERENT_CARD, UPDATES_CARD } from "@/lib/data/wording/explore";
@@ -38,7 +38,7 @@ async function ExploreCards() {
 /** Explore (plan log, 2026-12-29): the pages that are not a list of shows, songs, places or bands. A later guide or collection gets a card here. */
 export function ExploreArticle() {
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-5 px-4 py-6 sm:px-6`}>
+    <article className={`${bandThemeClass({ slug: "robert-hunter" })} ${PAGE_COLUMN} flex flex-col gap-5 py-6`}>
       <h1 className={PAGE_TITLE}>{EXPLORE_TITLE}</h1>
       <p className="text-body">{EXPLORE_INTRO}</p>
       <Suspense fallback={<p>Loading…</p>}>

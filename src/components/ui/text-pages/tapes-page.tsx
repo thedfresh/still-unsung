@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { PublicText } from "@/components/ui/public-text";
 import { LONG_NAME, TypeBadge, WholeName } from "@/components/ui/recording-parts";
-import { SMALL_LINK, viewTabClass } from "@/components/ui/styles";
+import { PAGE_COLUMN, SMALL_LINK, viewTabClass } from "@/components/ui/styles";
 import { showRowCells } from "@/components/ui/show/show-rows";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicGuidePage } from "@/lib/data/guide-pages";
@@ -202,7 +202,7 @@ async function TapesViewBody({ of }: { of: TapesView | Promise<TapesView> }) {
  */
 export function TapesArticle({ view }: { view: TapesView | Promise<TapesView> }) {
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-6 sm:px-6`}>
+    <article className={`${bandThemeClass({ slug: "robert-hunter" })} ${PAGE_COLUMN} flex flex-col gap-4 py-6 *:max-w-4xl`}>
       <Suspense fallback={<h1 className="font-display text-title font-semibold text-ink">{TAPES_TITLE}</h1>}>
         <TapesIntro />
       </Suspense>

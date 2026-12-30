@@ -29,6 +29,14 @@ describe("band colors", () => {
   });
 });
 
+describe("Roadhog (HSA-670)", () => {
+  // An orange, because its gold was too close to Robert Hunter's. The test above checks its contrast: 4.5:1 as text, 3:1 as a bar.
+  it("is the orange #af5800 for its text and its bars", () => {
+    const colors = bandColors("roadhog");
+    expect([colors.ink, colors.sing, colors.bar, colors.bar2, colors.border]).toEqual(Array(5).fill("#af5800"));
+  });
+});
+
 describe("the status colours (HSA-455)", () => {
   const colour = (name: string) => CSS.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`))?.[1] ?? "";
 

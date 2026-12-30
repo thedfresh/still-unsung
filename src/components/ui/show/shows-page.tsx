@@ -1,8 +1,10 @@
-import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { island } from "@/components/ui/island";
+import { showListHeading } from "@/components/ui/list/list-facts";
+import { ListHero } from "@/components/ui/list/list-hero";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { FilteredCards } from "@/components/ui/show/filtered-cards";
 import { ShowTimeline, timelineGroups } from "@/components/ui/show/show-timeline";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -11,7 +13,7 @@ import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { isSingle, isWholeYears, periodInSentence, periodPath, periodWords, type Period } from "@/lib/shows/period";
-import { listTitle, packFlags } from "@/lib/shows/show-filters";
+import { listHeadingName, listTitle, NO_BROWSER_FILTER, packFlags, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -23,8 +25,16 @@ import type { ShowListQuery } from "@/lib/validation/show-list";
 // period as the date filter, on both servers (`src/public-server/period-route.tsx`,
 // `src/app/(public)/years/[period]/page.tsx`).
 
-/** The class of the page's outer `<article>`: the Hunter band's theme, in the site column. */
-export const SHOWS_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`;
+const THEME = bandThemeClass({ slug: "robert-hunter" });
+
+/** The class of the page's outer `<article>`: the Hunter band's theme, the whole width. The tinted header spans it; the body is in the page column (`ShowsColumn`). */
+export const SHOWS_ARTICLE_CLASS = `${THEME} w-full`;
+
+/**
+ * The page's description for search engines (HSA-670): the line the page used to show under its
+ * title, and how to find a show. The page itself has no standing text.
+ */
+export const SHOWS_DESCRIPTION = "Every show Robert Hunter is known to have played. Find any show by years, band, kind of show, recording or setlist. Each show's page has its setlist, notes and recordings.";
 
 /**
  * The page's metadata. With no period: the plain `/shows` is indexed, its canonical link is
@@ -38,7 +48,7 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
   if (!period) {
     return pageMetadata({
       title: listTitle(null),
-      description: "Find any show in the archive by years, band, kind of show, recording or setlist. Each show's page has its setlist, notes and recordings.",
+      description: SHOWS_DESCRIPTION,
       path: "/shows",
       index: plain,
     });
@@ -51,14 +61,42 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
   });
 }
 
-/** The page's heading and its one line. */
-export function ShowsHeader() {
+/** The tinted header, an island: on the plain server it follows the pill row in the browser too. */
+const Hero = island("list-hero", ListHero);
+
+/**
+ * The page's tinted header (HSA-670), the record pages' own part (`PageHero`): the title and one
+ * row of key facts, by the list's one rule (`showListHeading`). With no date the title is "Shows"
+ * and the facts end with the years. Under a date ("1978"), the breadcrumb is "Shows" and the facts
+ * count only that period's shows. `filter` is the address's filter, as the pill row reads it
+ * (`listFilterOf`); the header follows the pills in the browser. No standing line: the
+ * description is only in the metadata.
+ */
+export function ShowsHeader({ flags, span, filter }: { flags: readonly ShowFlags[]; span: { first: number; last: number } | null; filter: BrowserFilter }) {
+  return <Hero theme={THEME} heading={showListHeading(flags, span, filter)} />;
+}
+
+/**
+ * Next.js's `/shows` header (HSA-670): the header and its title are in the page's shell, outside
+ * Suspense (SEO rules: "Keep title, summary and the main list out of Suspense"). The parts that
+ * read the request stream inside it: the title's words for a date in the query (`title`, with
+ * "Shows" as the fallback), the breadcrumb (`top`) and the key facts (`facts`).
+ */
+export function ShowsShellHeader({ title, top, facts }: { title: ReactNode; top: ReactNode; facts: ReactNode }) {
   return (
-    <header className="flex flex-col gap-1">
-      <h1 className={PAGE_TITLE}>Shows</h1>
-      <p className="text-body">Every show Robert Hunter is known to have played. Each show&apos;s page has its setlist, notes and recordings.</p>
-    </header>
+    <Hero
+      theme={THEME}
+      heading={{ name: listHeadingName(NO_BROWSER_FILTER), steps: [], tiles: [] }}
+      title={title}
+      top={top}
+      facts={facts}
+    />
   );
+}
+
+/** The page's body under its header: the page column. */
+export function ShowsColumn({ children }: { children: ReactNode }) {
+  return <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>{children}</div>;
 }
 
 /** A date address's breadcrumb JSON-LD (HSA-603): Shows, then the period. */
@@ -91,13 +129,18 @@ export function EveryShowCards({ list, cards }: { list: EveryShowCard; cards?: R
   );
 }
 
-/** The show list's page body, at `/shows` or at a date address (`period`). */
-export function ShowsBody({ list, period = null, cards }: { list: EveryShowCard; period?: Period | null; cards?: ReactNode }) {
+/**
+ * The show list's page body, at `/shows` or at a date address (`period`). `filter` is the
+ * address's filter (`listFilterOf`): the header draws it, as the pill row does.
+ */
+export function ShowsBody({ list, period = null, filter, cards }: { list: EveryShowCard; period?: Period | null; filter: BrowserFilter; cards?: ReactNode }) {
   return (
     <>
       {period && <PeriodCrumbs period={period} />}
-      <ShowsHeader />
-      <EveryShowCards list={list} cards={cards} />
+      <ShowsHeader flags={list.flags} span={list.span} filter={filter} />
+      <ShowsColumn>
+        <EveryShowCards list={list} cards={cards} />
+      </ShowsColumn>
     </>
   );
 }

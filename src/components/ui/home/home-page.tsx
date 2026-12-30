@@ -7,6 +7,7 @@ import { FeaturedRow, HomeCards, HomeSection, MoreLink, RecentlyUpdated, Section
 import { YearBars } from "@/components/ui/home/year-bars";
 import { JsonLdBlocks } from "@/components/ui/json-ld-blocks";
 import { NewsletterForm } from "@/components/ui/newsletter-form";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getPublicHome } from "@/lib/data/public/home";
 import { listHref } from "@/lib/lists/address";
@@ -76,7 +77,7 @@ export function HomePage() {
         <SiteJsonLd />
       </Suspense>
       <HomeHero />
-      <div className="mx-auto flex w-full max-w-site flex-col gap-10 px-4 py-10 sm:px-6">
+      <div className={`${PAGE_COLUMN} flex flex-col gap-10 py-10`}>
         <Suspense fallback={<p>Loading the archive…</p>}>
           <HomeBody />
         </Suspense>

@@ -1,5 +1,5 @@
 import { SongArticle, songPageMetadata } from "@/components/ui/song/song-page";
-import { SONGS_ARTICLE_CLASS, SongList, SongsHeader, songsPageMetadata } from "@/components/ui/song/songs-page";
+import { SONGS_ARTICLE_CLASS, SongList, songsPageMetadata } from "@/components/ui/song/songs-page";
 import { getPublicWorkPage } from "@/lib/data/public/work";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { paramsOf, parseQuery } from "@/lib/lists/query";
@@ -24,7 +24,6 @@ export const SONGS_ROUTE: PageRoute = {
       metadata: await songsPageMetadata(query),
       body: (
         <article className={SONGS_ARTICLE_CLASS}>
-          <SongsHeader />
           <SongList query={query} />
         </article>
       ),

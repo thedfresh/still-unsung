@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { PublicText } from "@/components/ui/public-text";
-import { SMALL_LINK } from "@/components/ui/styles";
+import { PAGE_COLUMN, SMALL_LINK } from "@/components/ui/styles";
 import { getPublicGuidePage } from "@/lib/data/guide-pages";
 import { HOME_WELCOME, SITE_DESCRIPTION } from "@/lib/site-config";
 
@@ -37,13 +37,13 @@ async function Welcome() {
 export function HomeHero() {
   return (
     <section aria-label="Welcome" className="border-b border-tan bg-cream">
-      <div className="mx-auto w-full max-w-site px-4 pt-6 sm:px-6 lg:pt-10">
+      <div className={`${PAGE_COLUMN} pt-6 lg:pt-10`}>
         <h1>
           {/* The file is 2400 by 172 pixels; it fills the width of the page. */}
           <Image src="/images/title-wide.png" alt={SITE_DESCRIPTION} width={2400} height={172} preload sizes="(min-width: 80rem) 76rem, 100vw" className="h-auto w-full" />
         </h1>
       </div>
-      <div className="mx-auto grid w-full max-w-site gap-7 px-4 pb-8 pt-5 sm:px-6 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-14 lg:pb-12 lg:pt-8">
+      <div className={`${PAGE_COLUMN} grid gap-7 pb-8 pt-5 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-14 lg:pb-12 lg:pt-8`}>
         <div data-hero-text className="flex min-w-0 flex-col justify-center">
           <Suspense fallback={null}>
             <Welcome />

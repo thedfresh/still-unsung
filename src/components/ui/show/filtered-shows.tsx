@@ -1,5 +1,6 @@
 "use client";
 
+import { useListHeader } from "@/components/ui/list/list-hero";
 import { listHref } from "@/lib/lists/address";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
@@ -22,7 +23,8 @@ export interface FilteredShowsBase {
 /**
  * The shows page's list (HSA-593): the pill row over every loaded show as slim rows by year. With
  * no filter, every show lists. The list follows the pills at once, in the browser
- * (`src/lib/shows/show-filters.ts`); the address follows (`useAddressFilter`).
+ * (`src/lib/shows/show-filters.ts`); the address, the tab's title and the tinted header follow
+ * (`useAddressFilter`, `useListHeader`).
  */
 export function FilteredShows({ base }: { base: FilteredShowsBase }) {
   const [filter, setFilter] = useAddressFilter(
@@ -32,6 +34,8 @@ export function FilteredShows({ base }: { base: FilteredShowsBase }) {
   const query = withBrowserFilter(base.query, filter);
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
   const shown = shownIds(flags, filter);
+  // The tab's title and the tinted header follow the filter (HSA-670).
+  useListHeader(flags, base.span, filter);
 
   return (
     <div className="flex flex-col gap-4">

@@ -6,6 +6,7 @@ import { lastAppliedChange } from "@/lib/data/changes/last-change";
 import { listEveryShowCard } from "@/lib/data/public/show-list";
 import type { EveryShowCard } from "@/lib/data/public/show-list-types";
 import type { Period } from "@/lib/shows/period";
+import type { BrowserFilter } from "@/lib/shows/show-filters";
 import type { PlainPage, StoredHtml } from "@/public-server/pages";
 import { renderPage } from "@/public-server/render";
 import { currentRequest, inRequest } from "@/public-server/request-context";
@@ -52,16 +53,17 @@ async function showList(store: PartStore | null): Promise<{ list: EveryShowCard;
 
 /**
  * The show list's page on the plain server, at `/shows` (no `period`) or at a date address, with
- * the route's head (`showsPageMetadata`). With a store, the body holds the slot, and the server
- * puts the stored cards there after the render. The HTML is the same with and without the store.
+ * the route's head (`showsPageMetadata`) and the address's filter (`filter`, `listFilterOf`), which
+ * the header draws. With a store, the body holds the slot, and the server puts the stored cards
+ * there after the render. The HTML is the same with and without the store.
  */
-export async function showListPage(store: PartStore | null, head: Promise<Metadata>, period: Period | null): Promise<PlainPage> {
+export async function showListPage(store: PartStore | null, head: Promise<Metadata>, period: Period | null, filter: BrowserFilter): Promise<PlainPage> {
   const [metadata, { list, stored }] = await Promise.all([head, showList(store)]);
   return {
     metadata,
     body: (
       <article className={SHOWS_ARTICLE_CLASS}>
-        <ShowsBody list={list} period={period} cards={stored && createElement(CARDS_SLOT_TAG)} />
+        <ShowsBody list={list} period={period} filter={filter} cards={stored && createElement(CARDS_SLOT_TAG)} />
       </article>
     ),
     stored,

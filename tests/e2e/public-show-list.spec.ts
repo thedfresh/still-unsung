@@ -16,9 +16,10 @@ test.describe("public show lists", () => {
     expect(html).toContain('"@type":"BreadcrumbList"');
 
     await page.goto(`/shows/${year}`);
-    // The date address is the show list (HSA-631): its title names the year; its heading is the list's.
+    // The date address is the show list (HSA-631): its title and its heading name the year, under the breadcrumb "Shows" (HSA-670).
     await expect(page).toHaveTitle(new RegExp(`^Shows in ${year} – `));
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shows");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(String(year));
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Shows" })).toHaveAttribute("href", "/shows");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp(`/shows/${year}$`));
     await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
     await expect(filterBar(page).getByRole("status")).toHaveText(/^5 of \d+ shows$/);

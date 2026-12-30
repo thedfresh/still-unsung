@@ -1,5 +1,5 @@
 import { PlaceArticle, placePageMetadata } from "@/components/ui/place/place-page";
-import { PLACES_ARTICLE_CLASS, PlaceList, PlacesHeader, placesPageMetadata } from "@/components/ui/place/places-page";
+import { PLACES_ARTICLE_CLASS, PlaceList, placesPageMetadata } from "@/components/ui/place/places-page";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
 import { paramsOf, parseQuery } from "@/lib/lists/query";
@@ -22,7 +22,6 @@ export const PLACES_ROUTE: PageRoute = {
       metadata: await placesPageMetadata(parseQuery(placeListParamsSchema, paramsOf(url.searchParams))),
       body: (
         <article className={PLACES_ARTICLE_CLASS}>
-          <PlacesHeader />
           <PlaceList />
         </article>
       ),
