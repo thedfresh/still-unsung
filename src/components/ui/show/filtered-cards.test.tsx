@@ -60,11 +60,16 @@ const hiddenYears = () => hidden().flatMap((rule) => /data-card-group="([^"]+)"/
 const later = () => act(() => vi.runAllTimers());
 const status = () => screen.getByRole("status").textContent;
 const address = () => window.location.pathname + window.location.search;
+/** Click a year of the Dates picker, opening it first when it is closed. */
+function pickYear(bar: HTMLElement, year: number) {
+  if (!screen.queryByRole("dialog", { name: "Dates" })) fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Dates" })).getByRole("button", { name: new RegExp(`^${year}, `) }));
+}
 
 describe("the plain shows page's pill row (HSA-608)", () => {
   it("shows every card with no filter, and draws no style", () => {
     const bar = open();
-    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Chart of shows per year", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Dates", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
     expect(status()).toBe("5 shows");
     expect(document.querySelector("style")).toBeNull();
   });
@@ -100,34 +105,37 @@ describe("the plain shows page's pill row (HSA-608)", () => {
     expect(address()).toBe("/shows?band=comfort&kind=spoken");
   });
 
-  it("filters a span of years in place, with no move to another page", () => {
+  it("filters a year and a span of years in place, with no move to another page; the address is the date address (HSA-631, HSA-672)", () => {
     const bar = open();
-    fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1980" } });
-    // A show with no year is outside every span.
-    expect(showing()).toEqual([1, 2, 3]);
-    expect(hiddenYears()).toEqual(["null", "1984"]);
-    expect((within(bar).getByLabelText("To year") as HTMLSelectElement).value).toBe("1980");
-    later();
-    // The address follows as a range path (HSA-631).
-    expect(address()).toBe("/shows/1978-1980");
-    fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1980" } });
+    pickYear(bar, 1980);
     later();
     expect(showing()).toEqual([3]);
     expect(address()).toBe("/shows/1980");
-    // A span over every year is no date filter.
-    fireEvent.change(within(bar).getByLabelText("From year"), { target: { value: "1978" } });
-    fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1984" } });
+    pickYear(bar, 1978);
+    // A show with no year is outside every span.
+    expect(showing()).toEqual([1, 2, 3]);
+    expect(hiddenYears()).toEqual(["null", "1984"]);
     later();
-    expect(address()).toBe("/shows");
+    expect(address()).toBe("/shows/1978-1980");
   });
 
-  it("chooses a year with a bar of the chart, in place, and the address follows (HSA-631)", () => {
+  it("filters a typed month, day and day of any year in place, and the address follows", () => {
     const bar = open("rec=1");
-    fireEvent.click(within(bar).getByRole("button", { name: "Chart of shows per year" }));
-    fireEvent.click(screen.getByRole("button", { name: /^1984:/ }));
+    const type = (text: string) => {
+      fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);
+      const box = within(screen.getByRole("dialog", { name: "Dates" })).getByRole("searchbox", { name: "Type a date" });
+      fireEvent.change(box, { target: { value: text } });
+      fireEvent.submit(box);
+      later();
+    };
+    type("May 1984");
     expect(showing()).toEqual([4]);
-    later();
-    expect(address()).toBe("/shows/1984?rec=1");
+    expect(address()).toBe("/shows/1984-05?rec=1");
+    type("May 1");
+    expect(showing()).toEqual([1]);
+    expect(address()).toBe("/shows?on=05-01&rec=1");
+    type("5/4/1984");
+    expect(address()).toBe("/shows/1984-05-04?rec=1");
   });
 
   it("updates the count at once; the cards follow a frame later, the list fading meanwhile (HSA-618)", () => {
@@ -191,37 +199,25 @@ describe("a date address is the same list, filtered (HSA-631)", () => {
     expect(showing()).toEqual([2, 3]);
   });
 
-  it("steps ‹ › to the year before and after with shows, in place, keeping the other filters", () => {
-    const bar = open("rec=1", "/shows/1980");
-    const before = within(bar).getByRole("link", { name: "Before: 1978" });
-    expect(before.getAttribute("href")).toBe("/shows/1978?rec=1");
-    expect(within(bar).getByRole("link", { name: "After: 1984" }).getAttribute("href")).toBe("/shows/1984?rec=1");
-    fireEvent.click(before);
-    expect(showing()).toEqual([1]);
-    later();
-    expect(address()).toBe("/shows/1978?rec=1");
-    // The page's title follows the address, as the server's head names it.
-    expect(document.title).toBe("Shows in 1978 – StillUnsung");
-    expect(within(bar).queryByRole("link", { name: /^Before/ })).toBeNull();
-    expect(within(bar).getByRole("link", { name: "After: 1980" })).not.toBeNull();
-  });
-
-  it("steps a month by one month, and names it in the Years pill", () => {
+  it("names the path's period in the Dates pill; the steps are the header's, not the row's (HSA-672)", () => {
     const bar = open("", "/shows/1978-05");
-    expect(within(bar).getByRole("group", { name: "Years" }).textContent).toContain("May 1978");
-    fireEvent.click(within(bar).getByRole("link", { name: "After: June 1978" }));
-    expect(showing()).toEqual([]);
+    expect(bar.querySelector('[data-pill="dates"]')?.textContent).toBe("May 1978");
+    expect(within(bar).queryAllByRole("link", { name: /^(Before|After)/ })).toEqual([]);
+    // The page's title follows the address, as the server's head names it.
+    pickYear(bar, 1980);
     later();
-    expect(address()).toBe("/shows/1978-06");
+    expect(document.title).toBe("Shows in 1980 – StillUnsung");
   });
 
   it("leaves the period for a span of years, and Clear filters goes to /shows in place", () => {
     const bar = open("band=comfort", "/shows/1978");
-    fireEvent.change(within(bar).getByLabelText("To year"), { target: { value: "1980" } });
+    // 1980 has no Comfort show: the picker refuses it.
+    pickYear(bar, 1980);
     expect(showing()).toEqual([2]);
+    pickYear(bar, 1984);
+    expect(showing()).toEqual([2, 4]);
     later();
-    expect(address()).toBe("/shows/1978-1980?band=comfort");
-    expect(within(bar).queryByRole("link", { name: /^After/ })).toBeNull();
+    expect(address()).toBe("/shows/1978-1984?band=comfort");
     fireEvent.click(within(bar).getByRole("link", { name: "Clear filters" }));
     later();
     expect(address()).toBe("/shows");
@@ -234,7 +230,8 @@ describe("the address it keeps", () => {
   it("never resets the filter for an address it wrote, a new path included, and adds no history entry", () => {
     const bar = open("", "/shows/1980");
     const entries = window.history.length;
-    fireEvent.click(within(bar).getByRole("link", { name: "Before: 1978" }));
+    pickYear(bar, 1980);
+    pickYear(bar, 1978);
     fireEvent.click(within(bar).getByRole("button", { name: "Has a setlist" }));
     later();
     expect(address()).toBe("/shows/1978?setlist=1");

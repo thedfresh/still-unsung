@@ -89,7 +89,7 @@ export function yearRange(date: string): { from: number; to: number } | null {
   return { from: period.from.year, to: period.to.year };
 }
 
-/** A range of years in words: "1976–1984", or "1978" for one year. The chips and the Years pill use it. */
+/** A range of years in words: "1976–1984", or "1978" for one year. The chips and the Dates pill use it. */
 export function yearsWords(range: { from: number; to: number }): string {
   return range.from === range.to ? String(range.from) : `${range.from}–${range.to}`;
 }

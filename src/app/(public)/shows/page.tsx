@@ -1,7 +1,7 @@
 import { browserFilterOf, listHeadingName, NO_BROWSER_FILTER, packFlags } from "@/lib/shows/show-filters";
 import type { Metadata } from "next";
-import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { showListHeading, type ListHeading } from "@/components/ui/list/list-facts";
+import { ListTop } from "@/components/ui/list/list-hero";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { EmptyCrumbs } from "@/components/ui/record/page-hero";
 import { FilteredShows } from "@/components/ui/show/filtered-shows";
@@ -54,9 +54,9 @@ function ShowsBody({ data: { query, list } }: { data: ShowsData }) {
   );
 }
 
-/** The breadcrumb row of the header: "Shows" before a date's title, else the empty row every title starts under. */
+/** The top row of the header: "Shows" before a date's title and a single period's ‹ › steps (`ListTop`), else the empty row every title starts under. */
 function HeaderCrumbs({ heading }: { heading: ListHeading }) {
-  return heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.name} tinted /> : <EmptyCrumbs />;
+  return <ListTop heading={heading} />;
 }
 
 /**

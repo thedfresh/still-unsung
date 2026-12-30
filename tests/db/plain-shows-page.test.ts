@@ -108,11 +108,15 @@ describe("the plain shows page's tinted header follows the address's filter (HSA
     expect(headerOf(whole).facts[0]).toBe("10 Shows");
     // The header is an island: in the browser it follows the pill row.
     expect(query.querySelector('main [data-island="list-hero"] [data-band-hero]')).not.toBeNull();
+    // A day of any year names its day (HSA-672); a year has its steps in the header.
+    const day = headerOf(await plainPage("/shows?on=05-13"));
+    expect([day.title, day.crumb]).toEqual(["May 13", "Shows›May 13"]);
+    expect(address.querySelector('main [data-band-hero] a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${LATER}?rec=1`);
   }, 60_000);
 });
 
 describe("the plain shows page's head is Next.js's", () => {
-  it.each(["/shows", "/shows?band=ad-hoc&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&rec=1`])("%s", async (path) => {
+  it.each(["/shows", "/shows?band=ad-hoc&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&rec=1`, "/shows?on=05-13"])("%s", async (path) => {
     const [fromNext, fromPlain] = await Promise.all([servers.html(servers.next.origin, path), servers.html(servers.plainOrigin, path)]);
     const nextHead = headFacts(pageDocument(fromNext));
     expect(nextHead.title).toContain("Shows");
@@ -125,7 +129,7 @@ describe("the plain shows page's head is Next.js's", () => {
 
 describe("the plain shows page leaves these requests to Next.js", () => {
   it("draws the plain page and every filter the pills apply in place", async () => {
-    for (const path of ["/shows", "/shows?band=comfort", "/shows?kind=studio&kind=interviews", "/shows?rec=1&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&band=ad-hoc`, `/shows?from=${YEAR}`, "/shows?spoken=only", "/shows?utm_source=x", "/shows?fbclid=x&rec=1"]) {
+    for (const path of ["/shows", "/shows?band=comfort", "/shows?kind=studio&kind=interviews", "/shows?rec=1&setlist=1", `/shows?date=${YEAR}--${LATER}`, `/shows?date=${YEAR}&band=ad-hoc`, `/shows?from=${YEAR}`, "/shows?spoken=only", "/shows?utm_source=x", "/shows?fbclid=x&rec=1", "/shows?on=05-13"]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);
@@ -141,7 +145,7 @@ describe("the plain shows page leaves these requests to Next.js", () => {
   }, 60_000);
 
   it("forwards page, a filter that chooses the shows, and a key the list does not read", async () => {
-    for (const path of ["/shows?page=2", "/shows?page=1", "/shows?song=alpha", "/shows?who=jane", "/shows?place=testville", "/shows?on=05-13", "/shows?all=1", `/shows?date=${YEAR}-13`, "/shows?band=comfort&q=x"]) {
+    for (const path of ["/shows?page=2", "/shows?page=1", "/shows?song=alpha", "/shows?who=jane", "/shows?place=testville", "/shows?on=13-45", "/shows?all=1", `/shows?date=${YEAR}-13`, "/shows?band=comfort&q=x"]) {
       expect(await servers.answeredByPlain(path), path).toBe(false);
     }
   }, 60_000);
@@ -162,6 +166,9 @@ describe("the plain shows page leaves these requests to Next.js", () => {
     // Every readable date is the pill row's date span (HSA-631), a range of months too.
     expect(drawsInPlace(new URLSearchParams("date=1978-05--1978-07"))).toBe(true);
     expect(drawsInPlace(new URLSearchParams("date=1978-13&rec=1"))).toBe(false);
+    // A day of any year is the Dates pill's (HSA-672); a day the list cannot read is not.
+    expect(drawsInPlace(new URLSearchParams("on=05-08&band=comfort"))).toBe(true);
+    expect(drawsInPlace(new URLSearchParams("on=02-30"))).toBe(false);
     expect(drawsInPlace(new URLSearchParams("date=1978"))).toBe(false);
     expect(drawsInPlace(new URLSearchParams("q=x"))).toBe(false);
     // Tracking keys are ignored (HSA-614): the page is drawn as without them.

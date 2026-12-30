@@ -146,8 +146,8 @@ export function showRowOf(line: PublicShowLine): ShowRow {
 
 /**
  * The shows page's list (HSA-591, HSA-592): every show the address's server filters allow (a
- * song, a band or person, a place, a day of the year, a date that is not a range of years, the
- * shows that weren't), each as a slim row, with the facts the browser filters compare
+ * song, a band or person, a place, a date or a day of the year the list cannot read, the shows
+ * that weren't), each as a slim row, with the facts the browser filters compare
  * (`flagsOfShows`). The page's form then filters in the browser (`src/lib/shows/show-filters.ts`).
  * No setlist loads: a show's setlist is on its page and on its year's page.
  */

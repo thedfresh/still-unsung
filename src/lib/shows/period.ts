@@ -117,11 +117,6 @@ export function periodInSentence(period: Period): string {
   return `${period.from.day === null ? "in" : "on"} ${periodWords(period)}`;
 }
 
-/** The show list's title for a period: "Shows in 1978", "Shows on May 13, 1978", "Shows from 1977 to 1979". */
-export function periodTitle(period: Period): string {
-  return `Shows ${periodInSentence(period)}`;
-}
-
 /** The period one step before or after a single year, month or date. Null for a range. */
 export function stepPeriod(period: Period, step: 1 | -1): Period | null {
   if (!isSingle(period)) return null;
@@ -140,7 +135,7 @@ export function stepPeriod(period: Period, step: 1 | -1): Period | null {
 }
 
 /**
- * The periods before and after a single year, month or day, for the ‹ › of the Years pill (HSA-594, HSA-631).
+ * The periods before and after a single year, month or day, for the ‹ › of the list's header (HSA-594, HSA-631, HSA-672).
  * A year steps to the nearest year with shows (`years`, earliest first); a month or a day steps
  * one month or one day (`stepPeriod`).
  */

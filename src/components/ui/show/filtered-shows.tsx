@@ -35,7 +35,7 @@ export function FilteredShows({ base }: { base: FilteredShowsBase }) {
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
   const shown = shownIds(flags, filter);
   // The tab's title and the tinted header follow the filter (HSA-670).
-  useListHeader(flags, base.span, filter);
+  useListHeader(flags, base.span, filter, setFilter);
 
   return (
     <div className="flex flex-col gap-4">

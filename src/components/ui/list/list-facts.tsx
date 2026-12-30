@@ -1,7 +1,8 @@
 import type { Crumb } from "@/components/ui/breadcrumbs";
 import type { FactTile } from "@/components/ui/record/fact-tiles";
 import { countLabel, LIST_FACT_LABELS, yearSpanText } from "@/lib/data/wording";
-import { listFacts, listHeadingName, NO_BROWSER_FILTER, type BrowserFilter, type ListFacts, type ShowFlags } from "@/lib/shows/show-filters";
+import { isSingle, periodSteps, periodText, periodWords, type Period } from "@/lib/shows/period";
+import { listFacts, listFilterHref, listHeadingName, NO_BROWSER_FILTER, yearsWithShows, type BrowserFilter, type ListFacts, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 
 type Span = { first: number; last: number } | null;
@@ -38,25 +39,50 @@ export function placeListTiles(totals: { venues: number; towns: number; countrie
   return [counted(LIST_FACT_LABELS.venues, totals.venues), counted(LIST_FACT_LABELS.towns, totals.towns), counted(LIST_FACT_LABELS.countries, totals.countries)];
 }
 
-/** What the tinted header of a list shows, as plain JSON: its title, the breadcrumb's steps before it, and the key facts. */
+/** A step of the header to the period before or after (HSA-672): its words ("1977"), its address, and the period as address text. */
+export interface PeriodStep {
+  words: string;
+  href: string;
+  period: string;
+}
+
+/** What the tinted header of a list shows, as plain JSON: its title, the breadcrumb's steps before it, the steps to the period either side, and the key facts. */
 export interface ListHeading {
   name: string;
   /** The steps before the title; none: no breadcrumb. */
   steps: Crumb[];
+  /** The ‹ › steps of a single year, month or day: each null at the first or last. Null: no steps. */
+  around: { before: PeriodStep | null; after: PeriodStep | null } | null;
   tiles: TextTile[];
 }
 
 /**
+ * The steps of a single year, month or day (HSA-594, HSA-672): a year steps to the nearest year with
+ * shows (`periodSteps`), a month or a day by one. Each step keeps the other filters in its address
+ * (`listFilterHref`). Null for any other filter, a day of any year too.
+ */
+function aroundOf(flags: readonly ShowFlags[], filter: BrowserFilter): ListHeading["around"] {
+  const { dates } = filter;
+  if (!dates || !isSingle(dates) || filter.on) return null;
+  const { before, after } = periodSteps(dates, yearsWithShows(flags));
+  const step = (period: Period | null): PeriodStep | null => (period ? { words: periodWords(period), href: listFilterHref({ ...filter, dates: period }), period: periodText(period) } : null);
+  return { before: step(before), after: step(after) };
+}
+
+/**
  * The show list's header for a filter (HSA-670), the one rule of the server and of the browser:
- * the title (`listHeadingName`); under a date, the breadcrumb "Shows"; and the key facts of the
- * shows in the filter's dates, with the years only when no date is set. The server draws it from
- * the address; the pill row sends it to the header after each change (`ListHero`).
+ * the title (`listHeadingName`); under a date, the breadcrumb "Shows", and for a single year, month
+ * or day the steps either side (`aroundOf`); and the key facts of the shows in the filter's dates,
+ * with the years only when no date is set. The server draws it from the address; the pill row sends
+ * it to the header after each change (`ListHero`).
  */
 export function showListHeading(flags: readonly ShowFlags[], span: Span, filter: BrowserFilter): ListHeading {
-  const { dates } = filter;
+  const { dates, on } = filter;
+  const dated = dates !== null || on !== null;
   return {
     name: listHeadingName(filter),
-    steps: dates ? [{ name: "Shows", path: SHOWS_LIST.path }] : [],
-    tiles: showListTiles(listFacts(flags, { ...NO_BROWSER_FILTER, dates }), dates ? null : span),
+    steps: dated ? [{ name: "Shows", path: SHOWS_LIST.path }] : [],
+    around: aroundOf(flags, filter),
+    tiles: showListTiles(listFacts(flags, { ...NO_BROWSER_FILTER, dates, on }), dated ? null : span),
   };
 }
