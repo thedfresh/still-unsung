@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { allWorkSummaries } from "@/lib/data/counting";
 import { sangAt } from "@/lib/data/membership";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPrisma } from "@/lib/db";
@@ -6,7 +7,7 @@ import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
-import { addSetlist, addShow, entity, listValue, row, songWorkKind } from "../support/show-builder";
+import { addSetlist, addShow, addSong, entity, listValue, row, songWorkKind } from "../support/show-builder";
 
 // The song list: only songs Hunter performed, and the three filters. Invented data only.
 
@@ -170,5 +171,118 @@ describe("the song list", () => {
   it("does not match a default singer who was never in the lineup", async () => {
     expect(await titles({ sang: "gil-ghost" })).toEqual(await titles({}));
     expect((await listPublicSongs(parseQuery(songListParamsSchema, {}), db)).names.sang.map((name) => name.label)).not.toContain("Gil Ghost");
+  });
+});
+
+// Invented shows of 1990 to 1994. Each person or band is on one song, one set or one show.
+describe("the filters work song by song, not show by show (user, 2026-12-29)", () => {
+  const songsWith = (name: string) => titles({ with: name });
+
+  beforeAll(async () => {
+    const main = await listValue("set_types", "name", "main", { displayName: "" });
+    const [one, two, three, four, five] = [await addSong("One Tune"), await addSong("Two Tune"), await addSong("Three Tune"), await addSong("Four Tune"), await addSong("Five Tune")];
+    const person = async (name: string) => {
+      const [id, key] = [await entity("PERSON"), name.toLowerCase().replace(" ", "-")];
+      return row("people", ["id", "name", "key", "slug"], [id, name, key, key]);
+    };
+    const band = async (name: string, isPublic = true) => row("bands", ["id", "name", "slug", "isHunterBand"], [await entity("BAND", isPublic), name, name.toLowerCase().replace(" ", "-"), false]);
+    const lineup = async (personId: number, at: "bandId" | "showId" | "setId" | "segmentId", id: number, absent = false) => row("lineup_entries", ["id", "personId", at, "absent"], [await entity("LINEUP_ENTRY"), personId, id, absent]);
+    const lead = async (segmentId: number, personId: number) => row("vocal_entries", ["id", "segmentId", "personId", "role"], [await entity("VOCAL_ENTRY"), segmentId, personId, "LEAD"]);
+    const bandOfSet = (setId: number, bandId: number) => query(`UPDATE sets SET "bandId" = $1 WHERE id = $2`, [bandId, setId]);
+
+    // 1990: a show of no band. Dan is on one song, Sue on the second set, Wes on the whole show.
+    const tribute = await addShow({ slug: "1990-01-01", year: 1990, month: 1, day: 1 });
+    const first = await addSetlist(tribute, main, [{ workId: one }, { workId: two }]);
+    const second = await addSetlist(tribute, main, [{ workId: three }, { workId: four }]);
+    const [dan, sue, wes] = [await person("Dan Song"), await person("Sue Set"), await person("Wes Whole")];
+    await lineup(dan, "segmentId", first.segmentIds[0]);
+    await lead(first.segmentIds[0], dan);
+    await lineup(sue, "setId", second.setId);
+    await lineup(wes, "showId", tribute);
+
+    // 1991: a show of the Host Band, with a set by the Visitors and a set by a private band. Max is a
+    // member of the Host Band who sat out one song; Abe is one who missed the show but for one song.
+    const [host, visitors, hidden] = [await band("Host Band"), await band("Visitors"), await band("Hidden Band", false)];
+    const shared = await addShow({ slug: "1991-01-01", year: 1991, month: 1, day: 1, bandId: host });
+    const own = await addSetlist(shared, main, [{ workId: one }, { workId: two }]);
+    const theirs = await addSetlist(shared, main, [{ workId: three }]);
+    const unnamed = await addSetlist(shared, main, [{ workId: four }]);
+    await bandOfSet(theirs.setId, visitors);
+    await bandOfSet(unnamed.setId, hidden);
+    const [max, abe, vera] = [await person("Max Member"), await person("Abe Absent"), await person("Vera Visitor")];
+    await lineup(max, "bandId", host);
+    await lineup(max, "segmentId", own.segmentIds[1], true);
+    await lineup(abe, "bandId", host);
+    await lineup(abe, "showId", shared, true);
+    await lineup(abe, "segmentId", own.segmentIds[0]);
+    await lineup(vera, "bandId", visitors);
+
+    // 1992: a show billed as the Billed Band, whose one set is by the Visitors.
+    const billed = await addShow({ slug: "1992-01-01", year: 1992, month: 1, day: 1, bandId: await band("Billed Band") });
+    await bandOfSet((await addSetlist(billed, main, [{ workId: four }])).setId, visitors);
+
+    // 1993: One Tune twice, Lee singing the first and Kit playing on the second. Kit is on a fragment
+    // of Two Tune, beside a whole Two Tune without him, and on a Three Tune that quotes Five Tune.
+    const [lee, kit] = [await person("Lee Lead"), await person("Kit Keys")];
+    const twice = await addSetlist(await addShow({ slug: "1993-01-01", year: 1993, month: 1, day: 1 }), main, [{ workId: one }, { workId: one }, { workId: two }, { workId: two, extent: "FRAGMENT" }, { workId: two, extent: "ABORTED" }, { workId: three }]);
+    await lead(twice.segmentIds[0], lee);
+    for (const at of [1, 3, 5]) await lineup(kit, "segmentId", twice.segmentIds[at]);
+    const quotes = await listValue("reference_kinds", "name", "quotes", { ruleKey: "quotes" });
+    await row("references", ["id", "fromId", "toId", "referenceKindId"], [await entity("REFERENCE"), twice.segmentIds[5], five, quotes]);
+
+    // 1994: Lee sings Four Tune with Kit.
+    const together = await addSetlist(await addShow({ slug: "1994-01-01", year: 1994, month: 1, day: 1 }), main, [{ workId: four }]);
+    await lead(together.segmentIds[0], lee);
+    await lineup(kit, "segmentId", together.segmentIds[0]);
+  });
+
+  it("finds the one song of a guest on one song", async () => {
+    expect(await songsWith("person:dan-song")).toEqual(["One Tune"]);
+    expect(await numbers("One Tune", { with: "person:dan-song" })).toEqual({ plays: 1, heardOnly: [], first: "1990-01-01", last: "1990-01-01" });
+    expect(await titles({ with: "person:dan-song", sang: "dan-song" })).toEqual(["One Tune"]);
+  });
+
+  it("finds the songs of the set for a guest on a set, and every song for a guest on the show", async () => {
+    expect(await songsWith("person:sue-set")).toEqual(["Four Tune", "Three Tune"]);
+    expect(await songsWith("person:wes-whole")).toEqual(["Four Tune", "One Tune", "Three Tune", "Two Tune"]);
+  });
+
+  it("leaves out the song a member sat out, and keeps the one song of a member who missed the rest", async () => {
+    expect(await songsWith("person:max-member")).toEqual(["Four Tune", "One Tune"]);
+    expect(await songsWith("person:abe-absent")).toEqual(["One Tune"]);
+  });
+
+  it("gives a set to its own public band and that band's members, and any other set to the show's band", async () => {
+    expect(await songsWith("band:host-band")).toEqual(["Four Tune", "One Tune", "Two Tune"]);
+    expect(await songsWith("band:visitors")).toEqual(["Four Tune", "Three Tune"]);
+    expect(await songsWith("person:vera-visitor")).toEqual(["Four Tune", "Three Tune"]);
+    expect(await numbers("Four Tune", { with: "band:host-band" })).toEqual({ plays: 1, heardOnly: [], first: "1991-01-01", last: "1991-01-01" });
+    expect(await numbers("Four Tune", { with: "band:visitors" })).toEqual({ plays: 1, heardOnly: [], first: "1992-01-01", last: "1992-01-01" });
+  });
+
+  it("asks one performance to pass both names, not one show", async () => {
+    expect(await titles({ sang: "lee-lead" })).toEqual(["Four Tune", "One Tune"]);
+    expect(await numbers("One Tune", { with: "person:kit-keys" })).toEqual({ plays: 1, heardOnly: [], first: "1993-01-01", last: "1993-01-01" });
+    expect(await titles({ sang: "lee-lead", with: "person:kit-keys" })).toEqual(["Four Tune"]);
+  });
+
+  it("reads a song as only heard when no counted play passes, with how it was heard in those performances only", async () => {
+    expect(await numbers("Two Tune", { with: "person:kit-keys" })).toEqual({ plays: 0, heardOnly: ["fragment"], first: "1993-01-01", last: "1993-01-01" });
+    // A quote has the lineup of the segment that quotes it, and no singer.
+    expect(await numbers("Five Tune", { with: "person:kit-keys" })).toEqual({ plays: 0, heardOnly: ["quote"], first: "1993-01-01", last: "1993-01-01" });
+    expect(await numbers("Five Tune", { sang: "robert-hunter" })).toBeUndefined();
+  });
+
+  it("offers each name that finds a song, and no other", async () => {
+    const { names } = await listPublicSongs(parseQuery(songListParamsSchema, {}), db);
+    expect(names.with.map((name) => name.label)).toEqual(["Comfort", "Host Band", "Visitors", "Abe Absent", "Dan Song", "Kit Keys", "Max Member", "Sam Singer", "Sue Set", "Vera Visitor", "Wes Whole"]);
+    for (const name of names.with) expect((await songsWith(name.value)).length, name.label).toBeGreaterThan(0);
+    for (const name of names.sang) expect((await titles({ sang: name.value })).length, name.label).toBeGreaterThan(0);
+  });
+
+  it("counts the plays of `allWorkSummaries` with no name picked", async () => {
+    const { rows } = await listPublicSongs(parseQuery(songListParamsSchema, {}), db);
+    const summaries = await allWorkSummaries(db);
+    expect(new Map(rows.filter((song) => song.plays > 0).map((song) => [song.id, song.plays]))).toEqual(new Map([...summaries].map(([id, one]) => [id, one.timesPlayed])));
   });
 });

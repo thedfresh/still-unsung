@@ -60,3 +60,32 @@ export function lineupState(personId: number, entries: readonly LineupEntryFact[
 export function inLineup(personId: number, entries: readonly LineupEntryFact[], at: LineupPlace): boolean {
   return lineupState(personId, entries, at) === "in";
 }
+
+/**
+ * Everyone in the lineup at a place, by `inLineup`, for a reader that asks about thousands of
+ * places. The entries are grouped once, by the band, show, set or segment they sit on, so a place
+ * looks only at its own. A segment with no entry of its own has the lineup of its set.
+ */
+export function lineupReader(entries: readonly LineupEntryFact[]): (at: LineupPlace) => ReadonlySet<number> {
+  const groups = { bandId: new Map<number, LineupEntryFact[]>(), showId: new Map<number, LineupEntryFact[]>(), setId: new Map<number, LineupEntryFact[]>(), segmentId: new Map<number, LineupEntryFact[]>() };
+  const levels = ["segmentId", "setId", "showId", "bandId"] as const;
+  for (const entry of entries) {
+    for (const level of levels) {
+      const id = entry[level];
+      if (id === null) continue;
+      const list = groups[level].get(id);
+      if (list) list.push(entry);
+      else groups[level].set(id, [entry]);
+    }
+  }
+  const ofSet = new Map<number, ReadonlySet<number>>();
+  return (at) => {
+    const shared = at.setId !== null && (at.segmentId === null || !groups.segmentId.has(at.segmentId));
+    const known = shared && at.setId !== null ? ofSet.get(at.setId) : undefined;
+    if (known) return known;
+    const near = levels.flatMap((level) => groups[level].get(at[level] ?? -1) ?? []);
+    const people = new Set([...new Set(near.map((entry) => entry.personId))].filter((personId) => inLineup(personId, near, at)));
+    if (shared && at.setId !== null) ofSet.set(at.setId, people);
+    return people;
+  };
+}

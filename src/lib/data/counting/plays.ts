@@ -6,7 +6,7 @@ import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import type { ShowRule, ShowSpan } from "./shows";
 import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
-import { atUncountedShowWhere, countedPlayWhere, heardWhere, performedAtListedShowWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
+import { atUncountedShowWhere, countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
 /**
  * The counts of works (HSA-292; the design's module 2.11), on the rules of `where.ts`:
@@ -269,10 +269,8 @@ interface WorkShowSpan {
   /** The places of the first and the last show in the show index, for a sort by them (internal). */
   firstPosition: number;
   lastPosition: number;
-  /** The shows it was played (or heard) at, in the show order. */
+  /** The shows it was played at, in the show order. */
   showIds: number[];
-  /** The place of each of `showIds` in the show index (internal). */
-  positions: number[];
 }
 
 export interface WorkPlaysSummary extends WorkShowSpan {
@@ -282,8 +280,9 @@ export interface WorkPlaysSummary extends WorkShowSpan {
 
 /**
  * For every public work with a counted play: times played, the debut and the last play, and the shows.
- * One whole-archive pass (two queries and the show index), for the song list and its filters. With
- * `every`, every work and every show where one of its segments sits, counted or not (the admin list, HSA-435).
+ * One whole-archive pass (two queries and the show index). The song list counts performances instead
+ * (`summariesOfSongs`), so that a filter can pick them; a test holds the two equal. With `every`,
+ * every work and every show where one of its segments sits, counted or not (the admin list, HSA-435).
  */
 export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "counted"): Promise<Map<number, WorkPlaysSummary>> {
   return summariesOf(db, rule === "counted" ? allOf(countedPlayWhere(), { workId: { not: null }, work: visibleWhere("work") }) : { workId: { not: null } });
@@ -322,103 +321,11 @@ async function showsByWork(db: PrismaClient, where: Prisma.SegmentWhereInput): P
   return showsOf;
 }
 
-/** The span of shows already in the show order, at least one. */
-function spanOf(showIds: number[], positions: number[]): WorkShowSpan {
-  const end = showIds.length - 1;
-  return { first: showIds[0], last: showIds[end], firstPosition: positions[0], lastPosition: positions[end], showIds, positions };
-}
-
 /** A work's shows in the show order, with the first and the last and their places in the index (for a sort). */
 function showSpanOf(index: Awaited<ReturnType<typeof showIndex>>, shows: Set<number>): WorkShowSpan {
   const showIds = index.sort([...shows], (id) => id);
-  return spanOf(showIds, showIds.map((id) => index.positionOf(id) ?? 0));
-}
-
-/** The part of a span at these shows, or null when none of its shows is among them. */
-function spanWithin(span: WorkShowSpan, shows: ReadonlySet<number>): WorkShowSpan | null {
-  const kept = span.showIds.flatMap((id, at) => (shows.has(id) ? [at] : []));
-  return kept.length === 0 ? null : spanOf(kept.map((at) => span.showIds[at]), kept.map((at) => span.positions[at]));
-}
-
-/**
- * A work's plays at these shows only: the count and the first and last show follow the shows. For
- * a filter of the song list ("Sung by", "Played with"). Null with no counted play at any of them.
- */
-export function playsWithin(summary: WorkPlaysSummary, shows: ReadonlySet<number>): WorkPlaysSummary | null {
-  const span = spanWithin(summary, shows);
-  return span && { workId: summary.workId, timesPlayed: span.showIds.length, ...span };
-}
-
-/** A public work's heard instances, for a song with no counted play (HSA-581). */
-export interface WorkHeardSummary extends WorkShowSpan {
-  workId: number;
-  /**
-   * How it was heard, each once: the heard words in the order of `HEARD_ORDER`, then the type of a
-   * show that does not count, in lower case ("studio session"; item 189).
-   */
-  kinds: string[];
-  /** How it was heard at each show, by the show's ID. */
-  kindsAt: ReadonlyMap<number, ReadonlySet<string>>;
-}
-
-const HEARD_ORDER: readonly HeardWord[] = ["fragment", "quote", "aborted", "soundcheck"];
-
-/** A heard summary of the shows of the span, its kinds in the order of `WorkHeardSummary.kinds`. */
-function heardSummaryOf(workId: number, kindsAt: WorkHeardSummary["kindsAt"], span: WorkShowSpan): WorkHeardSummary {
-  const kinds = new Set(span.showIds.flatMap((id) => [...(kindsAt.get(id) ?? [])]));
-  const heardKinds: string[] = HEARD_ORDER.filter((kind) => kinds.has(kind));
-  return { workId, kinds: [...heardKinds, ...[...kinds].filter((kind) => !heardKinds.includes(kind)).sort()], kindsAt, ...span };
-}
-
-/** How a work was heard at these shows only, as `playsWithin`. Null when it was not heard at any of them. */
-export function heardWithin(summary: WorkHeardSummary, shows: ReadonlySet<number>): WorkHeardSummary | null {
-  const span = spanWithin(summary, shows);
-  return span && heardSummaryOf(summary.workId, summary.kindsAt, span);
-}
-
-/**
- * For every public work heard at a counted show (`heardWhere`, `quotedWhere`) or performed at a
- * show whose type does not count (a studio session, `atUncountedShowWhere`; item 189): how, and the
- * first and last such show. The song list shows them for a song with no counted play, which counts
- * in nothing (HSA-581). Three queries and the show index.
- */
-export async function allHeardSummaries(db: PrismaClient): Promise<Map<number, WorkHeardSummary>> {
-  const [index, heard, quotes, elsewhere] = await Promise.all([
-    showIndex(db),
-    db.segment.findMany({ where: allOf(heardWhere(), { workId: { not: null }, work: visibleWhere("work") }), select: { ...HEARD_SELECT, workId: true } }),
-    db.reference.findMany({
-      where: allOf(quotedWhere(null), { to: { work: { is: visibleWhere("work") } } }),
-      select: { toId: true, from: { select: { segment: { select: { set: { select: { showId: true } } } } } } },
-    }),
-    db.segment.findMany({
-      where: allOf(atUncountedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }),
-      select: { workId: true, set: { select: { showId: true, show: { select: { showType: { select: { name: true } } } } } } },
-    }),
-  ]);
-  const found = new Map<number, Map<number, Set<string>>>();
-  const add = (workId: number, showId: number, kind: string) => {
-    const kindsAt = found.get(workId) ?? new Map<number, Set<string>>();
-    kindsAt.set(showId, (kindsAt.get(showId) ?? new Set<string>()).add(kind));
-    found.set(workId, kindsAt);
-  };
-  for (const row of heard) if (row.workId !== null) add(row.workId, row.set.showId, heardWord(row));
-  for (const row of quotes) {
-    const showId = row.from.segment?.set.showId;
-    if (showId !== undefined) add(row.toId, showId, "quote");
-  }
-  for (const row of elsewhere) if (row.workId !== null) add(row.workId, row.set.showId, (row.set.show.showType?.name ?? "show").toLowerCase());
-  const out = new Map<number, WorkHeardSummary>();
-  for (const [workId, kindsAt] of found) out.set(workId, heardSummaryOf(workId, kindsAt, showSpanOf(index, new Set(kindsAt.keys()))));
-  return out;
-}
-
-/**
- * The listed shows where each public song was performed, of any show type, any extent and any set
- * type (items 189, 222): a studio session or a fragment counts here. It decides which "Played
- * with" names find a song, never a count (`allWorkSummaries` counts). Two queries.
- */
-export async function performedShowsByWork(db: PrismaClient): Promise<Map<number, Set<number>>> {
-  return showsByWork(db, allOf(performedAtListedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }));
+  const [first, last] = [showIds[0], showIds[showIds.length - 1]];
+  return { first, last, firstPosition: index.positionOf(first) ?? 0, lastPosition: index.positionOf(last) ?? 0, showIds };
 }
 
 /** Why the song's "Played at N shows" leaves a row of its performance list out (HSA-535). */

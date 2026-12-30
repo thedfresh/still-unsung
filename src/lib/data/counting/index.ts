@@ -4,6 +4,7 @@
 export * from "./card-marks";
 export * from "./heard";
 export * from "./people";
+export * from "./performances";
 export * from "./plays";
 export * from "./shows";
 export * from "./where";
