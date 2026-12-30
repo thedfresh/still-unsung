@@ -7,7 +7,12 @@ describe("countedShown", () => {
   it("leaves an uncounted row out of the shown count and the total", () => {
     const rows = [row("a"), row("b"), row("studio", true)];
     expect(countedShown(rows, new Set(["a", "studio"]))).toEqual({ shown: 1, total: 2 });
-    expect(countedShown(rows, new Set(["studio"]))).toEqual({ shown: 0, total: 2 });
+    expect(countedShown(rows, new Set())).toEqual({ shown: 0, total: 2 });
+  });
+  it("counts the uncounted rows when only they show, so it does not say that nothing matches", () => {
+    const rows = [row("a"), row("b"), row("studio", true), row("fragment", true)];
+    expect(countedShown(rows, new Set(["studio"]))).toEqual({ shown: 1, total: 1 });
+    expect(countedShown(rows, new Set(["studio", "fragment"]))).toEqual({ shown: 2, total: 2 });
   });
   it("counts the rows of a list where none counts, so it does not say that nothing matches", () => {
     const rows = [row("fragment", true), row("studio", true)];
