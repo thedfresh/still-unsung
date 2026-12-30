@@ -9,6 +9,11 @@
 #      all with the Claude GitHub App's token, so CI runs and the PR comes from the app
 #   3. lets Claude move the ticket to In Review with the PR link
 #
+# No run may lose its work. Claude pushes after each finished piece and knows its time limits. The
+# app's token lasts one hour: when it ends before the PR is open, a short second Claude step gets a
+# new token and opens it. A last step, which always runs, pushes whatever is not on GitHub yet. A
+# ticket moved back to Ready then goes on from its saved branch.
+#
 # Guard rails: never pushes to main (branch protection also blocks it), never merges, never
 # deploys, never touches the production database. Setup: the planning repo's docs/agent-workflow.md.
 name: Claude agent
@@ -152,7 +157,8 @@ jobs:
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       # A ticket that failed review comes back to Ready with its branch and PR still open: the run
-      # then reworks that branch. A branch with no open PR (merged or abandoned) stops the run.
+      # then reworks that branch. A branch that never had a PR is the saved work of a run that did not
+      # finish: the run goes on from it. A branch whose PR is closed stops the run.
       - name: Check for earlier work on this ticket
         env:
           GH_TOKEN: ${{ github.token }}
@@ -161,11 +167,25 @@ jobs:
             echo "REWORK=false" >> "$GITHUB_ENV"
             echo "New work: $BRANCH starts from main."; exit 0
           fi
+          # The open PR's address; "closed" when every PR of the branch is closed; "none" without one.
           pr=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/pulls?state=open&head=${{ github.repository_owner }}:$BRANCH" \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s)[0]?.html_url ?? ""))')
-          if [ -z "$pr" ]; then
-            echo "::error::Branch $BRANCH exists but has no open pull request. Delete it (or reopen its PR) before re-running."; exit 1
+            "https://api.github.com/repos/${{ github.repository }}/pulls?state=all&head=${{ github.repository_owner }}:$BRANCH" \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const all=JSON.parse(s);console.log(all.find(p=>p.state==="open")?.html_url ?? (all.length ? "closed" : "none"))})')
+          if [ "$pr" = "closed" ]; then
+            echo "::error::Branch $BRANCH exists but its pull request is closed. Delete the branch (or reopen its PR) before re-running."; exit 1
+          fi
+          if [ "$pr" = "none" ]; then
+            echo "REWORK=false" >> "$GITHUB_ENV"
+            echo "RESUME=true" >> "$GITHUB_ENV"
+            {
+              echo "REWORK_NOTE<<EOF_NOTE"
+              echo "GO ON FROM SAVED WORK. An earlier run of this ticket did not finish. Its work is on"
+              echo "$BRANCH, which is checked out. Read its commits first (git log and git diff against"
+              echo "origin/main). The last commit can hold unfinished work, saved when the run ended."
+              echo "Keep what is good, finish the rest, and do not start again from nothing."
+              echo "EOF_NOTE"
+            } >> "$GITHUB_ENV"
+            echo "Saved work: $BRANCH has no pull request yet; this run goes on from it."; exit 0
           fi
           echo "REWORK=true" >> "$GITHUB_ENV"
           echo "PR_URL=$pr" >> "$GITHUB_ENV"
@@ -185,7 +205,7 @@ jobs:
 
       - name: Start the ticket branch
         run: |
-          if [ "$REWORK" = "true" ]; then
+          if [ "$REWORK" = "true" ] || [ "$RESUME" = "true" ]; then
             git fetch origin "$BRANCH"
             git checkout -b "$BRANCH" "origin/$BRANCH"
           else
@@ -224,8 +244,16 @@ jobs:
           echo "BUN_PATH=$(command -v bun)" >> "$GITHUB_ENV"
           node scripts/write-jira-mcp-config.mjs
 
+      # The app's token lasts one hour from the start of the Claude step.
+      - name: Set the run's clock
+        run: |
+          echo "WRAP_UP_AT=$(date -u -d '+45 minutes' +%H:%M)" >> "$GITHUB_ENV"
+          echo "TOKEN_ENDS_AT=$(date -u -d '+58 minutes' +%H:%M)" >> "$GITHUB_ENV"
+
+      # Its own time limit is shorter than the job's, so the steps after it can still save the work.
       - name: Claude works the ticket
         id: claude
+        timeout-minutes: 75
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -267,6 +295,15 @@ jobs:
               background, and do not end your work while a command runs: a run that ends while its
               tests run leaves no commit and no pull request.
             - Commit on ${{ env.BRANCH }} only.
+            - Save your work as you go. Commit after each finished piece, and run
+              `git push origin ${{ env.BRANCH }}` after each commit, also before all the checks pass.
+              This machine is deleted when the run ends: only what is pushed is safe.
+            - Watch the time with `date -u +%H:%M`: look before each new piece of work and before each
+              long check. At ${{ env.WRAP_UP_AT }} UTC, start no new piece: finish the one in hand, run
+              the checks, write the two files below, push, and open the PR. The login to GitHub ends at
+              ${{ env.TOKEN_ENDS_AT }} UTC. If the ticket cannot be finished in time, push what you have
+              and open no PR. Say in your final message what is done and what is left. The next run
+              goes on from the branch.
             - Write the executive summary to ${{ env.AGENT_TMP }}/summary.md. A later step copies it to
               the ticket. Write the pull request description to ${{ env.AGENT_TMP }}/pr-body.md: the same
               summary first, then the sections "What changed and why", "What to check" (exact steps),
@@ -274,9 +311,12 @@ jobs:
               catalogue in docs/CONVENTIONS.md that this work uses or adds, or "none";
               scripts/open-pr.mjs refuses a description without it), and a last line
               "Refs: ${{ env.TICKET }}".
+            - Write pr-body.md only when the work is finished and every check passes: a later step takes
+              it as the sign that the PR can be opened.
             - Last, only if you committed and every check passes: run `git push origin ${{ env.BRANCH }}`,
               then `node scripts/open-pr.mjs`, which opens the PR from your description. If either
-              fails, put its exact error in your final message. Never push another branch. When you
+              fails, put its exact error in your final message: a later step tries again with a new
+              login. Never push another branch. When you
               open a PR, do not comment on the ticket or move it to In Review: a later step posts the
               tagged hand-back and moves it.
             - A run with no code: if the ticket needs a decision from the user, comment one question
@@ -293,7 +333,7 @@ jobs:
             --add-dir /tmp/reference
             --model ${{ env.MODEL }}
             --max-turns 300
-            --allowedTools "Read,Edit,Write,Glob,Grep,WebSearch,WebFetch,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git add:*),Bash(git commit:*),Bash(git mv:*),Bash(git rm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view:*),Bash(ls:*),Bash(cat:*),mcp__jira__atlassianUserInfo,mcp__jira__getJiraIssue,mcp__jira__listJiraIssueComments,mcp__jira__searchJiraIssuesUsingJql,mcp__jira__transitionJiraIssue,mcp__jira__addOrEditJiraIssueComment,mcp__jira__createJiraIssue"
+            --allowedTools "Read,Edit,Write,Glob,Grep,WebSearch,WebFetch,Bash(npm:*),Bash(npx:*),Bash(node:*),Bash(git add:*),Bash(git commit:*),Bash(git mv:*),Bash(git rm:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git push origin ${{ env.BRANCH }}),Bash(gh pr view:*),Bash(date:*),Bash(ls:*),Bash(cat:*),mcp__jira__atlassianUserInfo,mcp__jira__getJiraIssue,mcp__jira__listJiraIssueComments,mcp__jira__searchJiraIssuesUsingJql,mcp__jira__transitionJiraIssue,mcp__jira__addOrEditJiraIssueComment,mcp__jira__createJiraIssue"
 
       # The action hides Claude's messages (full output would expose private /tmp/reference content in
       # this public repo's logs). Print only what's needed to see why a run ended.
@@ -325,13 +365,56 @@ jobs:
         run: |
           echo "::error::The Claude step skipped itself or got no app token; see its log. The workflow file must match main's copy."; exit 1
 
-      # Claude pushes and opens the PR itself (scripts/open-pr.mjs) while the app token is live:
-      # the action withdraws that token when its step ends.
+      # Claude pushes and opens the PR itself (scripts/open-pr.mjs) while the app token is live: the
+      # action withdraws that token when its step ends, and the token lasts one hour. Finished work
+      # that is not pushed, or has no PR, gets a new token in the step after this one.
+      - name: Check that finished work is on GitHub
+        id: unsent
+        if: ${{ !cancelled() && steps.claude.outputs.github_token != '' }}
+        env:
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
+        run: |
+          pushed=$(git ls-remote "https://github.com/${{ github.repository }}.git" "refs/heads/$BRANCH" | cut -f1)
+          head=$(git rev-parse HEAD)
+          if [ "$REWORK" = "true" ]; then
+            if [ "$CLAUDE_OUTCOME" = "success" ] && [ "$head" != "$START_SHA" ] && [ "$head" != "$pushed" ]; then
+              echo "send=true" >> "$GITHUB_OUTPUT"
+            fi
+          elif [ -s "$AGENT_TMP/pr-body.md" ] && [ ! -s "$AGENT_TMP/pr-url" ] && [ -n "$(git log --oneline "${{ github.sha }}..HEAD")" ]; then
+            echo "send=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The app's push and PR start CI; a push with the workflow's own token does not (HSA-146).
+      - name: Send the finished work with a new login
+        if: ${{ !cancelled() && steps.unsent.outputs.send == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          path_to_bun_executable: ${{ env.BUN_PATH }}
+          # A run the queue step starts has actor github-actions[bot] (HSA-157).
+          allowed_bots: github-actions
+          prompt: |
+            The work of ticket ${{ env.TICKET }} is finished and committed on ${{ env.BRANCH }}, but
+            its push or its pull request failed because the login had ended. You have a new login.
+            1. Run `git push origin ${{ env.BRANCH }}`.
+            2. If REWORK is not "true", run `node scripts/open-pr.mjs`. REWORK is "${{ env.REWORK }}".
+            Change no file and make no commit. If a command fails, put its exact error in your final message.
+          claude_args: |
+            --max-turns 10
+            --allowedTools "Bash(git push origin ${{ env.BRANCH }}),Bash(node scripts/open-pr.mjs)"
+
       - name: Find the pull request
         id: pr
+        if: ${{ !cancelled() && steps.claude.outputs.github_token != '' }}
+        env:
+          CLAUDE_OUTCOME: ${{ steps.claude.outcome }}
         run: |
           if [ "$REWORK" = "true" ]; then
-            if [ "$(git rev-parse HEAD)" != "$START_SHA" ]; then
+            if [ "$CLAUDE_OUTCOME" != "success" ]; then
+              echo "::error::The rework did not finish. The next step saves it on $BRANCH; move the ticket to Ready to go on."; exit 1
+            elif [ "$(git rev-parse HEAD)" != "$START_SHA" ]; then
               echo "url=$PR_URL" >> "$GITHUB_OUTPUT"
               echo "Reworked pull request: $PR_URL"
             else
@@ -341,13 +424,44 @@ jobs:
             echo "url=$(cat "$AGENT_TMP/pr-url")" >> "$GITHUB_OUTPUT"
             echo "Pull request: $(cat "$AGENT_TMP/pr-url")"
           elif [ -n "$(git log --oneline "${{ github.sha }}..HEAD")" ]; then
-            echo "::error::Claude committed on $BRANCH but no PR was opened. See 'Report how Claude's run ended'."; exit 1
+            echo "::error::Claude committed on $BRANCH but no PR was opened. The next step saves the work; move the ticket to Ready to go on from it. See 'Report how Claude's run ended'."; exit 1
           else
             echo "::warning::No commits on $BRANCH and no PR. See 'Report how Claude's run ended' and the ticket."
           fi
 
+      # The safety net: this machine is deleted when the job ends, so what is not on GitHub is lost.
+      # Runs also after an error, a time limit or a cancel. Without a PR it also commits files that
+      # Claude had not committed. It uses the workflow's own token, which lasts as long as the job.
+      # Hooks are off: a hook from the checkout must not run with that token.
+      - name: Save work that is not on GitHub yet
+        if: ${{ always() && env.START_SHA != '' }}
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_FOUND: ${{ steps.pr.outputs.url }}
+        run: |
+          remote="https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }}.git"
+          git config core.hooksPath /dev/null
+          if [ -z "$PR_FOUND" ] && [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git -c user.name=Claude -c user.email=noreply@anthropic.com commit -q -m "Unfinished work, saved when the run ended" -m "Refs: $TICKET"
+          fi
+          head=$(git rev-parse HEAD)
+          pushed=$(git ls-remote "$remote" "refs/heads/$BRANCH" | cut -f1)
+          if [ "$head" = "$START_SHA" ] || [ "$head" = "$pushed" ]; then
+            echo "Nothing to save: all the work is on GitHub."; exit 0
+          fi
+          if git push "$remote" "HEAD:refs/heads/$BRANCH"; then
+            echo "::warning::Saved unsent work on $BRANCH. CI does not start for it by itself."
+          else
+            # The branch on GitHub has other commits: never overwrite them.
+            saved="$BRANCH-saved-$GITHUB_RUN_ID"
+            git push "$remote" "HEAD:refs/heads/$saved"
+            echo "::warning::$BRANCH has other commits on GitHub. Saved the work on $saved."
+          fi
+
       - name: Move the ticket to In Review with the PR link
-        if: steps.pr.outputs.url != ''
+        if: ${{ !cancelled() && steps.pr.outputs.url != '' }}
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
