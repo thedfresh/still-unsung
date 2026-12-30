@@ -7,7 +7,7 @@ import { LLMS_PAGES, llmsText } from "@/lib/markdown/llms-txt";
 import { showCopy } from "@/lib/markdown/show-copy";
 import { songCopy } from "@/lib/markdown/song-copy";
 import { NO_SETLIST_LINE } from "@/lib/data/wording";
-import { segment, set, show, song, talk } from "@/lib/shows/test-objects";
+import { hunterOut, segment, set, show, song, talk } from "@/lib/shows/test-objects";
 
 const ORIGIN = "https://example.test";
 const ACCESSED = new Date("2026-12-27T12:00:00Z");
@@ -44,6 +44,12 @@ describe("the markdown copy of a show", () => {
   it("keeps the doubt that Hunter performed, unless a note explains it", () => {
     expect(copyOf(show({ hunterCertainty: "POSSIBLE", sets: plain().sets }))).toContain("It is not certain that Hunter performed at this show");
     expect(copyOf(show({ hunterAbsent: true, sets: plain().sets }))).toContain("Hunter did not perform at this show");
+  });
+
+  it("says that Hunter probably sat out a song", () => {
+    const text = copyOf(show({ sets: [set([song(1, "Doubted", { lineup: [hunterOut("PROBABLE")], hunterSatOut: true })])] }));
+    expect(text).toContain("(Hunter probably did not perform on this song.)");
+    expect(text).toContain("Hunter probably did not perform on: Doubted");
   });
 
   it("keeps the doubt that a show took place", () => {

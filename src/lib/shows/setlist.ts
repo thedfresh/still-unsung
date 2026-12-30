@@ -16,8 +16,8 @@
  * - Talk and interview segments are not songs: they are not in the line, and the Stage talk
  *   section names each by the songs beside it and shows the words as heard when they are
  *   public, else the summary.
- * - A song Hunter sat out (item 153) keeps its place, in grey. Its footnote, "Hunter did not
- *   perform on this song.", is in the Verbose view; the Performance notes list it. A set he sat
+ * - A song Hunter sat out (item 153) keeps its place, in grey. Its footnote (`satOutNote`,
+ *   which says "probably" when his absence is probable) is in the Verbose view; the Performance notes list it. A set he sat
  *   out greys all its rows, with no footnote per row: the set's lineup line says so.
  */
 import type { PublicLineupLine, PublicNote, PublicSegment, PublicSet } from "@/lib/data/public/show-types";
@@ -25,10 +25,10 @@ import type { SegmentQuote } from "@/lib/data/public/show-details";
 import type { PublicRelease } from "@/lib/data/public/show-releases";
 import { publicHref } from "@/lib/record-links";
 import { isTalk } from "@/lib/data/setlist/numbers";
-import { HUNTER_SAT_OUT_NOTE, joinWords, quoteNote, releasedNote, allReleasedNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkFragmentLead, talkLead } from "@/lib/data/wording";
+import { satOutNote, joinWords, quoteNote, releasedNote, allReleasedNote, leadVocalsNote, publicCertaintyNote, publicCertaintyWords, deliveryWords, guestLine, incompleteNote, interviewNote, performerRole, talkFragmentLead, talkLead } from "@/lib/data/wording";
 import { sortByName } from "@/lib/order/names";
 import { singersOfItem } from "@/lib/shows/singers";
-import { numberNotes, setLine, type LineEntry, type LineNote, type PlainTitle } from "./setlist-line";
+import { numberNotes, probablySatOut, setLine, titleAbsence, type LineEntry, type LineNote, type PlainTitle } from "./setlist-line";
 import { shownTalk, type StageTalkEntry, type TalkLine } from "./stage-talk";
 
 export interface SetlistSet {
@@ -148,7 +148,7 @@ function peopleNotes(segment: PublicSegment): string[] {
     if (vocal.role === "LEAD" && vocal.partWords && vocal.name) out.push(`${vocal.partWords}: ${vocal.name}.`);
   }
   // Whether Hunter sat out is the counting module's call (`PublicSegment.hunterSatOut`): one footnote, whatever the lines say.
-  if (segment.hunterSatOut) out.push(HUNTER_SAT_OUT_NOTE);
+  if (segment.hunterSatOut) out.push(satOutNote(probablySatOut(segment)));
   return [...out, ...songLineupLines(segment).map((line) => `${line}.`)];
 }
 
@@ -394,7 +394,7 @@ function lineTitle(segment: PublicSegment, setSatOut: boolean): PlainTitle {
     ...markedTitleOf(segment),
     href: publicHref("Work", segment.workSlug),
     singers: singersOfItem(segment),
-    satOut: setSatOut || segment.hunterSatOut,
+    ...titleAbsence(segment, setSatOut),
   };
 }
 

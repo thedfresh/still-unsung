@@ -48,6 +48,8 @@ export interface LineTitle {
   singers: ItemSingers;
   /** Hunter sat out this song, or its set (item 153). */
   satOut: boolean;
+  /** Set when his absence from the song is only probable (`probablySatOut`). */
+  probably?: true;
   /** Known only from someone's memory: the title is in italics (item 202). */
   fromMemory: boolean;
   /** Only part of the song was performed: the title has the † mark (item 203). */
@@ -103,6 +105,8 @@ export interface LineEntry {
   marks: number[];
   joinsNext: boolean;
   satOut: boolean;
+  /** Set when his absence is only probable for some title of the piece. */
+  probably?: true;
   /** The recording is cut just before this piece: songs may be missing there. */
   cutBefore: boolean;
   /** The recording is cut just after this piece. Set on the line's last piece only; elsewhere the next piece's `cutBefore` says it. */
@@ -286,13 +290,32 @@ export function isFromMemory(segment: Pick<PublicSegment, "playedCertainty">): b
   return segment.playedCertainty === "PROBABLE";
 }
 
+/**
+ * Hunter's absence from the song is marked "probable" on its public lineup line: the page then says
+ * "probably" (user, 2026-12-30). With no public line, the page says the absence with no doubt.
+ */
+export function probablySatOut(segment: PublicSegment): boolean {
+  return segment.hunterSatOut && segment.lineup.some((line) => line.isHunter && line.role === "absent" && line.certainty === "PROBABLE");
+}
+
+/** Whether Hunter sat out a title. A set he sat out says it with no doubt. */
+export function titleAbsence(segment: PublicSegment, setSatOut: boolean): Pick<PlainTitle, "satOut" | "probably"> {
+  return !setSatOut && probablySatOut(segment) ? { satOut: true, probably: true } : { satOut: setSatOut || segment.hunterSatOut };
+}
+
+/** Hunter sat out a piece when he sat out each title, and only probably when one of them is in doubt. */
+function absenceOf(titles: readonly LineTitle[]): Pick<LineEntry, "satOut" | "probably"> {
+  const satOut = titles.every((title) => title.satOut);
+  return satOut && titles.some((title) => title.probably) ? { satOut, probably: true } : { satOut };
+}
+
 function entryOf(pieces: readonly Piece[], titleOf: (segment: PublicSegment) => PlainTitle, counts: Map<number, number>): LineEntry {
   // Most entries are one piece: its own list, not a copy (HSA-630).
   const segments = pieces.length === 1 ? pieces[0].segments : pieces.flatMap((piece) => piece.segments);
   const medley = pieces.length > 1 ? medleyOf(segments[0].workSlug) : null;
   const firsts = medley ? medley.slugs.map((slug) => segments.find((segment) => segment.workSlug === slug)!) : [segments[0]];
   const titles = firsts.map((first) => markedTitle(first, segments, counts, titleOf));
-  return { id: segments[0].id, titles, notes: [], marks: [], joinsNext: false, satOut: titles.every((title) => title.satOut), cutBefore: false, cutAfter: false };
+  return { id: segments[0].id, titles, notes: [], marks: [], joinsNext: false, ...absenceOf(titles), cutBefore: false, cutAfter: false };
 }
 
 const plain = (text: string): LineNote => ({ text, markdown: false });
@@ -344,7 +367,7 @@ function loneFragments(
   const entries = rows.map((segment): LineEntry => {
     const title: LineTitle = { ...titleOf(segment), fromMemory: isFromMemory(segment), partial: false };
     const notes = [plain(loneFragmentNote(segment.delivery)), ...extraNotes(segment)];
-    return { id: segment.id, titles: [title], notes, marks: [], joinsNext: segment.joinsNext, satOut: title.satOut, cutBefore: false, cutAfter: false };
+    return { id: segment.id, titles: [title], notes, marks: [], joinsNext: segment.joinsNext, ...absenceOf([title]), cutBefore: false, cutAfter: false };
   });
   return markCuts(entries, () => rows.map((row) => [row]), segments);
 }

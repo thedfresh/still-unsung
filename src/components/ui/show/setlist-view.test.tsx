@@ -166,6 +166,10 @@ describe("SetlistView", () => {
     expect(link?.className).toContain("text-muted");
     expect(link?.className).not.toContain("text-band-sing");
     expect(greyed[0].textContent).toContain("(Hunter did not perform on this song.)");
+    const doubted = buildShowSetlist([set([song(5, "Doubted", { lineup: [hunterOut("PROBABLE")], hunterSatOut: true })])]);
+    for (const drawn of [<SetlistView key="page" setlist={doubted} />, <p key="card">{cardSetLine(doubted.sets[0])}</p>]) {
+      expect(render(drawn).container.textContent).toContain("(Hunter probably did not perform on this song.)");
+    }
     // The set says it once: no row of a set he sat out repeats the footnote.
     expect(greyed[1].textContent).not.toContain("Hunter did not perform");
     expect(container.textContent).toMatch(/Kept, Sat Out.*, After/);
