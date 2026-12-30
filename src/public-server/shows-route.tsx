@@ -10,10 +10,10 @@ import { showListPage } from "@/public-server/stored-list";
 
 /**
  * True when the plain shows page draws this query: every filter in it is one the pills apply in
- * place (any readable date as the date span, HSA-631; Band, Kind of show, Has a recording, Has a
- * setlist). Next.js answers the rest: a key the list's parser does not read, `page`, a filter that
- * chooses which shows load (a song, a band or person, a place, a day of the year, a date the list
- * cannot read, the shows that weren't), and a typed year, month or date with no other filter, which
+ * place (any readable date as the date span, HSA-631; a day of any year, HSA-672; Band, Kind of
+ * show, Has a recording, Has a setlist). Next.js answers the rest: a key the list's parser does not
+ * read, `page`, a filter that chooses which shows load (a song, a band or person, a place, a date
+ * or a day the list cannot read, the shows that weren't), and a typed year, month or date with no other filter, which
  * `src/proxy.ts` sends to its own address (`periodRedirect`). Tracking keys (`utm_source`, …) are
  * ignored.
  */

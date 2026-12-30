@@ -77,32 +77,78 @@ describe("the show list's header follows the pills (HSA-670)", () => {
     expect(facts()).toEqual(["2 Shows", "1 Setlist", "1 With a recording"]);
   });
 
-  it("follows a step ‹ › to the next year", () => {
-    const bar = openCards("/shows/1978");
-    fireEvent.click(within(bar).getByRole("link", { name: "After: 1980" }));
+  it("has the steps ‹ › to the years either side in the header, as drawn, and none in the pill row (HSA-672)", () => {
+    const bar = openCards("/shows/1980", "rec=1");
+    expect(within(hero()).getByRole("link", { name: "Before: 1978" }).textContent).toBe("‹1978");
+    expect(within(hero()).getByRole("link", { name: "After: 1984" }).getAttribute("href")).toBe("/shows/1984?rec=1");
+    expect(within(bar).queryAllByRole("link", { name: /^(Before|After)/ })).toEqual([]);
+    // A range has no steps.
+    cleanup();
+    openCards("/shows/1978-1980");
+    expect(within(hero()).queryAllByRole("link", { name: /^(Before|After)/ })).toEqual([]);
+  });
+
+  it("follows a step ‹ › to the next year, in place, keeping the other filters", () => {
+    const bar = openCards("/shows/1978", "rec=1");
+    fireEvent.click(within(hero()).getByRole("link", { name: "After: 1980" }));
     expect(title()).toBe("1980");
     expect(crumb()).toBe("Shows›1980");
     expect(facts()).toEqual(["1 Show", "1 Setlist", "0 With a recording"]);
+    expect(within(bar).getByRole("button", { name: "Has a recording" }).getAttribute("aria-pressed")).toBe("true");
     later();
-    expect(window.location.pathname).toBe("/shows/1980");
+    expect(window.location.pathname + window.location.search).toBe("/shows/1980?rec=1");
     expect(document.title).toBe("Shows in 1980 – StillUnsung");
+    // The first year has no step before it.
+    fireEvent.click(within(hero()).getByRole("link", { name: "Before: 1978" }));
+    expect(title()).toBe("1978");
+    expect(within(hero()).queryByRole("link", { name: /^Before/ })).toBeNull();
   });
 
-  it("follows a year picked at /shows, and goes back to the whole list", () => {
+  it("steps a month by one month", () => {
+    openCards("/shows/1978-05");
+    fireEvent.click(within(hero()).getByRole("link", { name: "After: June 1978" }));
+    expect(title()).toBe("June 1978");
+    later();
+    expect(window.location.pathname).toBe("/shows/1978-06");
+  });
+
+  it("follows a year picked at /shows, a range, a day of any year, and the × back to the whole list", () => {
     const bar = openCards("/shows");
     expect(title()).toBe("Shows");
     expect(crumb()).toBeNull();
     expect(facts()).toEqual(["4 Shows", "2 Setlists", "2 With a recording", "1978–1984 Years"]);
-    fireEvent.click(within(bar).getByRole("button", { name: "Chart of shows per year" }));
-    fireEvent.click(screen.getByRole("button", { name: /^1978:/ }));
+    fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);
+    const dates = screen.getByRole("dialog", { name: "Dates" });
+    fireEvent.click(within(dates).getByRole("button", { name: /^1978, / }));
     expect(title()).toBe("1978");
+    expect(crumb()).toBe("Shows›1978");
     expect(facts()).toEqual(["2 Shows", "1 Setlist", "1 With a recording"]);
-    // A span of years is its own title.
-    fireEvent.change(within(bar).getByLabelText("To year"), {
-      target: { value: "1980" },
-    });
+    // A span of years is its own title, with no steps.
+    fireEvent.click(within(dates).getByRole("button", { name: /^1980, / }));
     expect(title()).toBe("1978 to 1980");
     expect(facts()).toEqual(["3 Shows", "2 Setlists", "1 With a recording"]);
+    expect(within(hero()).queryAllByRole("link", { name: /^(Before|After)/ })).toEqual([]);
+    // A day of any year.
+    const box = within(dates).getByRole("searchbox", { name: "Type a date" });
+    fireEvent.change(box, { target: { value: "May 4" } });
+    fireEvent.submit(box);
+    expect(title()).toBe("May 4");
+    expect(facts()).toEqual(["1 Show", "0 Setlists", "1 With a recording"]);
+    later();
+    expect(window.location.pathname + window.location.search).toBe("/shows?on=05-04");
+    expect(document.title).toBe("Shows on May 4 – StillUnsung");
+    fireEvent.click(within(bar).getByRole("button", { name: "Remove May 4" }));
+    expect(title()).toBe("Shows");
+    expect(crumb()).toBeNull();
+    later();
+    expect(window.location.pathname).toBe("/shows");
+  });
+
+  it("draws a day of any year from the address, as the server does", () => {
+    openCards("/shows", "on=05-01");
+    expect(title()).toBe("May 1");
+    expect(crumb()).toBe("Shows›May 1");
+    expect(facts()).toEqual(["1 Show", "1 Setlist", "1 With a recording"]);
   });
 
   it("follows Clear filters back to Shows and the archive's facts", () => {
@@ -124,7 +170,7 @@ describe("the show list's header follows the pills (HSA-670)", () => {
 
   it("goes back to what the server drew when the pill row leaves the page", () => {
     openCards("/shows/1978");
-    fireEvent.click(within(screen.getByRole("search", { name: "Find shows" })).getByRole("link", { name: "After: 1980" }));
+    fireEvent.click(within(hero()).getByRole("link", { name: "After: 1980" }));
     expect(title()).toBe("1980");
     cleanup();
     path = "/shows";
@@ -135,10 +181,10 @@ describe("the show list's header follows the pills (HSA-670)", () => {
 });
 
 describe("Next.js's show list header follows its pills too", () => {
-  it("follows a year picked in the Years pill", () => {
+  function openRows(search = "") {
     path = "/shows";
-    query = new URLSearchParams();
-    window.history.replaceState(null, "", "/shows");
+    query = new URLSearchParams(search);
+    window.history.replaceState(null, "", `/shows${search ? `?${search}` : ""}`);
     const rows: ShowRow[] = SHOWS.map((one) => ({
       id: one.id,
       href: `/shows/show-${one.id}`,
@@ -154,10 +200,10 @@ describe("Next.js's show list header follows its pills too", () => {
     }));
     render(
       <>
-        <ShowsHeader flags={SHOWS} span={SPAN} filter={listFilterOf("/shows", parseShowListQuery({}))} />
+        <ShowsHeader flags={SHOWS} span={SPAN} filter={listFilterOf("/shows", parseShowListQuery(Object.fromEntries(query)))} />
         <FilteredShows
           base={{
-            query: PLAIN_SHOW_LIST,
+            query: search ? parseShowListQuery(Object.fromEntries(query)) : PLAIN_SHOW_LIST,
             rows,
             flags: packFlags(SHOWS),
             span: SPAN,
@@ -165,14 +211,29 @@ describe("Next.js's show list header follows its pills too", () => {
         />
       </>,
     );
+  }
+
+  it("keeps a link's own filters in the address of a step, for a new tab", () => {
+    openRows("all=1&song=Tiger+Rose&date=1978");
+    const href = new URL(within(hero()).getByRole("link", { name: "After: 1980" }).getAttribute("href")!, "https://example.test");
+    expect(href.pathname).toBe("/shows");
+    expect(Object.fromEntries(href.searchParams)).toEqual({ all: "1", song: "Tiger Rose", date: "1980" });
+  });
+
+  it("follows a year picked in the Dates picker, and a step of the header", () => {
+    openRows();
     expect(title()).toBe("Shows");
     const bar = screen.getByRole("search", { name: "Find shows" });
-    fireEvent.click(within(bar).getByRole("button", { name: "Chart of shows per year" }));
-    fireEvent.click(screen.getByRole("button", { name: /^1984:/ }));
+    fireEvent.click(bar.querySelector('[data-pill="dates"]') as HTMLElement);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Dates" })).getByRole("button", { name: /^1984, / }));
     expect(title()).toBe("1984");
     expect(crumb()).toBe("Shows›1984");
     expect(facts()).toEqual(["1 Show", "0 Setlists", "1 With a recording"]);
     later();
     expect(document.title).toBe("Shows in 1984 – StillUnsung");
+    fireEvent.click(within(hero()).getByRole("link", { name: "Before: 1980" }));
+    expect(title()).toBe("1980");
+    later();
+    expect(window.location.search).toBe("?date=1980");
   });
 });

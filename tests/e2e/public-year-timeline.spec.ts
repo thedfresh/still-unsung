@@ -1,7 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { addTimelineFacts, seedShowList } from "../support/public-show-list-seed";
-import { chooseBand, filterBar } from "../support/show-filters";
+import { chooseBand, closePanel, datesPill, filterBar, openPill } from "../support/show-filters";
 
 // The year list as a timeline (HSA-385). Each test runs at phone, tablet and desktop widths (the
 // projects in playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write
@@ -15,8 +15,8 @@ test.describe("the year list's timeline", () => {
     for (const secret of [...fixture.secret, facts.secretAct, facts.secretNote]) expect(html, secret).not.toContain(secret);
 
     await page.goto(`/shows/${year}`);
-    // The date address is the one show list (HSA-631): the Years pill reads the year, and the count is the year's shows of every show.
-    await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
+    // The date address is the one show list (HSA-631): the Dates pill reads the year, and the count is the year's shows of every show.
+    await expect(datesPill(page)).toHaveText(String(year));
     await expect(filterBar(page).getByRole("status")).toHaveText(/^5 of \d+ shows$/);
 
     // A year's list is by month (HSA-671): the year-only shows first, under "Month not known", each heading with its count; the year's heading hides.
@@ -55,19 +55,22 @@ test.describe("the year list's timeline", () => {
     // A date with no day has no mark of its own: the "?" means doubt only (plan log, 2026-12-23).
     await expect(one.locator("h3 [data-uncertain]")).toHaveCount(0);
 
-    // A month address has the same row: its Years pill reads the month, with ‹ › to the months either side.
+    // A month address has the same row: its Dates pill reads the month, and the header has ‹ › to the months either side (HSA-672).
     await page.goto(`/shows/${year}-05`);
-    await expect(filterBar(page).locator('[data-pill="years"]')).toHaveText(new RegExp(`^May ${year}`));
-    await expect(filterBar(page).getByRole("link", { name: `After: June ${year}` })).toHaveAttribute("href", `/shows/${year}-06`);
+    await expect(datesPill(page)).toHaveText(`May ${year}`);
+    const hero = page.locator("[data-band-hero]");
+    await expect(hero.getByRole("link", { name: `After: June ${year}` })).toHaveAttribute("href", `/shows/${year}-06`);
     await expect(page.locator("[data-show-card]:visible")).toHaveCount(2);
-    // ‹ › filter in place (HSA-631): the address follows, with no page load.
+    // ‹ › filter in place (HSA-631): the address, the title and the pill follow, with no page load.
     const loads: string[] = [];
     page.on("request", (one) => void (one.resourceType() === "document" && loads.push(one.url())));
     await expect(async () => {
-      await filterBar(page).getByRole("link", { name: `Before: April ${year}` }).click();
+      await hero.getByRole("link", { name: `Before: April ${year}` }).click();
       await expect(page).toHaveURL(new RegExp(`/shows/${year}-04$`), { timeout: 1000 });
     }).toPass();
     await expect(page.locator("[data-show-card]:visible")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`April ${year}`);
+    await expect(datesPill(page)).toHaveText(`April ${year}`);
     expect(loads).toEqual([]);
   });
 
@@ -103,8 +106,13 @@ test.describe("the year list's timeline", () => {
         .map((el) => (el.closest('[role="search"]') ? "pill row" : `${el.tagName} ${el.className}`)),
     );
     expect(scrollers.filter((one) => one !== "pill row")).toEqual([]);
-    // The Years pill, first in the row, is in the window.
-    await expect(filterBar(page).locator('[data-pill="years"]')).toBeInViewport({ ratio: 1 });
+    // The Dates pill, first in the row, is in the window, and its picker opens as a sheet inside it (HSA-672).
+    await expect(datesPill(page)).toBeInViewport({ ratio: 1 });
+    const sheet = await openPill(page, "Dates");
+    await expect(sheet.locator("[data-grab-bar]")).toBeVisible();
+    // The sheet is inside the window; the test data spans centuries, so its years scroll inside it.
+    await expect(page.locator("[data-panel-box]")).toBeInViewport({ ratio: 1 });
+    await closePanel(sheet);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

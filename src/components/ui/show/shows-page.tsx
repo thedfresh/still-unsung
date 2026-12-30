@@ -13,7 +13,7 @@ import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { isSingle, isWholeYears, periodInSentence, periodPath, periodWords, type Period } from "@/lib/shows/period";
-import { listHeadingName, listTitle, NO_BROWSER_FILTER, packFlags, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
+import { browserFilterOf, listHeadingName, listTitle, NO_BROWSER_FILTER, packFlags, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { siteOriginFromHeaders } from "@/lib/site-url";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -47,14 +47,15 @@ export function showsPageMetadata(query: ShowListQuery, period: Period | null = 
   const plain = isPlainList(SHOWS_LIST, query) && query.page === 1;
   if (!period) {
     return pageMetadata({
-      title: listTitle(null),
+      // A day of any year in the query names it ("Shows on May 8", HSA-672); the view is not indexed.
+      title: listTitle({ dates: null, on: browserFilterOf(query).on }),
       description: SHOWS_DESCRIPTION,
       path: "/shows",
       index: plain,
     });
   }
   return pageMetadata({
-    title: listTitle(period),
+    title: listTitle({ dates: period, on: browserFilterOf(query).on }),
     description: `Every show the archive records ${periodInSentence(period)}, in date order, with its setlist.`,
     path: periodPath(period),
     index: plain && isSingle(period) && isWholeYears(period),
@@ -86,7 +87,7 @@ export function ShowsShellHeader({ title, top, facts }: { title: ReactNode; top:
   return (
     <Hero
       theme={THEME}
-      heading={{ name: listHeadingName(NO_BROWSER_FILTER), steps: [], tiles: [] }}
+      heading={{ name: listHeadingName(NO_BROWSER_FILTER), steps: [], around: null, tiles: [] }}
       title={title}
       top={top}
       facts={facts}

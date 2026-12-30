@@ -1,7 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { seedShowList } from "../support/public-show-list-seed";
-import { chooseBand, closePanel, filterBar, openPill } from "../support/show-filters";
+import { chooseBand, closePanel, datesPill, filterBar, openPill, pickYear, pillPanel, typeDate } from "../support/show-filters";
 
 // Each test runs at phone, tablet and desktop widths (the projects in playwright.config.ts).
 // Other tests write shows too, so each test filters to its own invented place, names or year.
@@ -27,10 +27,12 @@ test.describe("public show lists", () => {
     // A year's list is by month (HSA-671): the months' headings show, the year's heading hides.
     await expect(page.locator(`#shows-${year}`)).toBeHidden();
     await expect(page.locator("[data-month-heading]:visible").first()).toBeVisible();
-    // The pill row's Years pill reads the year (HSA-594); ‹ goes to an earlier year.
-    await expect(filterBar(page).getByLabel("From year")).toHaveValue(String(year));
-    const before = filterBar(page).getByRole("link", { name: /^Before: \d{4}$/ });
+    // The pill row's Dates pill reads the year (HSA-672); the header's ‹ goes to an earlier year, and the row has no step.
+    await expect(datesPill(page)).toHaveText(String(year));
+    const hero = page.locator("[data-band-hero]");
+    const before = hero.getByRole("link", { name: /^Before: \d{4}$/ });
     if ((await before.count()) > 0) expect(Number((await before.getAttribute("href"))?.slice("/shows/".length))).toBeLessThan(year);
+    await expect(filterBar(page).getByRole("link", { name: /^(Before|After):/ })).toHaveCount(0);
     await checkPage(page, `/shows/${year}`);
 
     // A band in the address filters the cards in the browser; the view is not indexed.
@@ -88,20 +90,18 @@ test.describe("public show lists", () => {
     page.on("request", (request) => {
       if (new URL(request.url()).pathname === "/shows") loads.push(request.url());
     });
-    // Years (HSA-618): the two pickers in the row choose one year, at once. The first choice can land
-    // before the page's script runs: choose again until the address follows.
-    await expect(async () => {
-      await bar.getByLabel("From year").selectOption(String(year));
-      await bar.getByLabel("To year").selectOption(String(year));
-      await expect(page).toHaveURL(new RegExp(`date=${year}(&|$)`), { timeout: 1000 });
-    }).toPass();
-    await expect(bar.getByLabel("From year")).toHaveValue(String(year));
-    await expect(row(1)).toBeVisible();
-    // The chart button opens the year chart; a bar chooses its year, as the pickers do (every click in the row filters).
-    await bar.getByRole("button", { name: "Chart of shows per year" }).click();
-    // The test data spans centuries, so a bar is narrower than a pixel: the click goes to the button itself.
-    await page.getByRole("list", { name: "Shows per year" }).getByRole("button", { name: new RegExp(`^${year}: \\d+ shows?$`) }).dispatchEvent("click");
+    // Dates (HSA-672): a year of the picker chooses it, at once, and the header follows. A typed day
+    // of any year is a date too; the year again clears it.
+    await typeDate(page, "May 13");
+    await expect(page).toHaveURL(/on=05-13(&|$)/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("May 13");
+    await pickYear(page, year);
     await expect(page).toHaveURL(new RegExp(`date=${year}(&|$)`));
+    await expect(page).not.toHaveURL(/on=/);
+    await expect(datesPill(page)).toHaveText(String(year));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(String(year));
+    await closePanel(pillPanel(page, "Dates"));
+    await expect(row(1)).toBeVisible();
     // Has a setlist leaves out show 1, which has none.
     await bar.getByRole("button", { name: "Has a setlist" }).click();
     await expect(page).toHaveURL(/setlist=1/);

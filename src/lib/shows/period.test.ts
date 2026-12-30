@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSingle, monthPeriod, parsePeriod, periodPath, periodText, periodTitle, yearPeriod, yearsPeriod } from "./period";
+import { isSingle, monthPeriod, parsePeriod, periodPath, periodInSentence, periodText, yearPeriod, yearsPeriod } from "./period";
 
 // The date addresses (HSA-631): every form reads, and each period writes one address.
 
@@ -32,10 +32,10 @@ describe("the address and the title of a period", () => {
     expect(isSingle(yearsPeriod(1978, 1978))).toBe(true);
   });
 
-  it("names the period in the title", () => {
-    expect(periodTitle(yearPeriod(1978))).toBe("Shows in 1978");
-    expect(periodTitle(monthPeriod(1978, 5))).toBe("Shows in May 1978");
-    expect(periodTitle(yearsPeriod(1977, 1979))).toBe("Shows from 1977 to 1979");
-    expect(periodTitle(parsePeriod("1978-05-13")!)).toBe("Shows on May 13, 1978");
+  it("names the period inside a sentence", () => {
+    expect(periodInSentence(yearPeriod(1978))).toBe("in 1978");
+    expect(periodInSentence(monthPeriod(1978, 5))).toBe("in May 1978");
+    expect(periodInSentence(yearsPeriod(1977, 1979))).toBe("from 1977 to 1979");
+    expect(periodInSentence(parsePeriod("1978-05-13")!)).toBe("on May 13, 1978");
   });
 });
