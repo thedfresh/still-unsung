@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inLineup, lineupReader, lineupState, type LineupEntryFact, type LineupPlace } from "./lineup";
+import { bandPlayedReader, inLineup, lineupReader, lineupState, type LineupEntryFact, type LineupPlace } from "./lineup";
 
 const NONE = { dateYear: null, dateMonth: null, dateDay: null, dateEndYear: null, dateEndMonth: null, dateEndDay: null };
 const BAND = 10;
@@ -74,5 +74,35 @@ describe("lineupReader", () => {
     for (const segmentId of [302, 300, 301, null]) {
       for (const personId of [1, 2, 3, 4, 5]) expect(lineupAt(at({ segmentId })).has(personId)).toBe(inLineup(personId, entries, at({ segmentId })));
     }
+  });
+});
+
+describe("bandPlayedReader", () => {
+  const HUNTER = 1;
+  const members = [entry({ personId: HUNTER, bandId: BAND, isHunter: true }), entry({ personId: 2, bandId: BAND }), entry({ personId: 3, bandId: BAND, dateYear: 1980 })];
+  const played = (over: LineupEntryFact[], place = at()) => bandPlayedReader([...members, ...over])(place);
+  const out = (personId: number, over: Partial<LineupEntryFact> = { segmentId: 300 }) => entry({ personId, absent: true, ...over });
+
+  it("says no when every member but Hunter is marked out of the song, a guest or not", () => {
+    expect(played([out(2), out(3)])).toBe(false);
+    expect(played([out(2), out(3), entry({ personId: 9, showId: 100 })])).toBe(false);
+    // Marked out at different levels, and only for this song.
+    expect(played([out(2, { showId: 100 }), out(3)])).toBe(false);
+    expect(played([out(2), out(3)], at({ segmentId: 301 }))).toBe(true);
+  });
+
+  it("says yes when one other member played, or when only Hunter sat out", () => {
+    expect(played([])).toBe(true);
+    expect(played([out(2)])).toBe(true);
+    expect(played([out(HUNTER)])).toBe(true);
+    // A member who missed the set but played this song.
+    expect(played([out(2, { setId: 200 }), entry({ personId: 2, segmentId: 300 }), out(3)])).toBe(true);
+  });
+
+  it("ignores a member whose dates do not cover the show, and a band with no other member", () => {
+    const left = entry({ personId: 4, bandId: BAND, dateYear: 1980, dateEndYear: 1982 });
+    expect(played([left, out(2), out(3)])).toBe(false);
+    expect(bandPlayedReader([members[0], out(9)])(at())).toBe(true);
+    expect(played([out(2), out(3)], at({ bandId: null }))).toBe(true);
   });
 });

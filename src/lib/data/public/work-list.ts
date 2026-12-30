@@ -29,7 +29,7 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * "Sung by" and "Played with" work song by song, not show by show (user, 2026-12-29): a guest on
  * one song of a show finds that song only. They pick performances, and one performance must pass
  * both. A row's numbers follow the performances that pass, so a singer's count is the one on the
- * person's page (`sangAt`). A song with no counted play among them reads as a song only heard.
+ * person's page (`sangAt`). A song Hunter played alone in a band's set is not the band's. A song with no counted play among them reads as a song only heard.
  *
  * The search matches the title and the other names switched on to show, folded (no case, accents
  * or punctuation). It never matches a match spelling here, so a result never reveals one. The page

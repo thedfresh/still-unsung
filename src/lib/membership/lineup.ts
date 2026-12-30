@@ -89,3 +89,29 @@ export function lineupReader(entries: readonly LineupEntryFact[]): (at: LineupPl
     return people;
   };
 }
+
+/**
+ * Did the band play at a place? No, when every member by the dates, other than Hunter, is marked
+ * absent there: Hunter played that song alone in the band's set (user, 2026-12-30). A guest does
+ * not stand for the band. A band with no other member by the dates played: nothing says it did not.
+ */
+export function bandPlayedReader(entries: readonly LineupEntryFact[]): (at: LineupPlace) => boolean {
+  const ofPerson = new Map<number, LineupEntryFact[]>();
+  const membersOf = new Map<number, LineupEntryFact[]>();
+  const add = (groups: Map<number, LineupEntryFact[]>, id: number, entry: LineupEntryFact) => groups.set(id, [...(groups.get(id) ?? []), entry]);
+  const absences = entries.filter((entry) => entry.absent);
+  const absentPeople = new Set(absences.map((entry) => entry.personId));
+  for (const entry of entries) {
+    if (absentPeople.has(entry.personId)) add(ofPerson, entry.personId, entry);
+    if (entry.bandId !== null && !entry.absent && !entry.isHunter) add(membersOf, entry.bandId, entry);
+  }
+  // Few places have an absence, so most are answered here.
+  const marked = { showId: new Set(absences.map((entry) => entry.showId)), setId: new Set(absences.map((entry) => entry.setId)), segmentId: new Set(absences.map((entry) => entry.segmentId)) };
+  return (at) => {
+    if (at.bandId === null) return true;
+    const mayBeAbsent = marked.showId.has(at.showId) || (at.setId !== null && marked.setId.has(at.setId)) || (at.segmentId !== null && marked.segmentId.has(at.segmentId));
+    if (!mayBeAbsent) return true;
+    const members = (membersOf.get(at.bandId) ?? []).filter((entry) => memberCovers(entry, at));
+    return members.length === 0 || members.some(({ personId }) => lineupState(personId, ofPerson.get(personId) ?? [], at) !== "absent");
+  };
+}
