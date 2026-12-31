@@ -35,17 +35,22 @@ const DATES = /(\d{4}-\d{2}(?:-\d{2})?)/;
 /**
  * A text whose line breaks only at its spaces, never inside a date: a browser may break
  * "1963-05-17 to 1963-05-19" after a hyphen (HSA-682). A text with no space or no date stays as it is.
+ * One span holds the pieces: a list link is a flex box, which would drop the spaces between them.
  */
 function wholeDates(text: string): ReactNode {
   if (!text.includes(" ") || !DATES.test(text)) return text;
-  return text.split(DATES).map((piece, i) =>
-    i % 2 === 1 ? (
-      <span key={i} className="whitespace-nowrap">
-        {piece}
-      </span>
-    ) : (
-      piece
-    ),
+  return (
+    <span>
+      {text.split(DATES).map((piece, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="whitespace-nowrap">
+            {piece}
+          </span>
+        ) : (
+          piece
+        ),
+      )}
+    </span>
   );
 }
 
