@@ -65,6 +65,9 @@ export const LIST_FACT_LABELS = {
   venues: "Venues",
   towns: "Towns",
   countries: "Countries",
+  solo: "Solo shows",
+  withBand: "With a band",
+  guest: "Guest appearances",
 } as const;
 
 /** The label under a counted figure: "Shows" under 34, "Show" under 1. The figure itself is the bare number (HSA-663). */

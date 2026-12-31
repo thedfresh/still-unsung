@@ -5,7 +5,7 @@ import { groupThemeClass } from "@/lib/band-theme";
 import { listFilterHref, NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
 import { listCrumb, listHeadingName, listThemeGroup } from "@/lib/shows/list-title";
 import { isSingle, periodSteps, periodText, periodWords, type Period } from "@/lib/shows/period";
-import { listFacts, passes, yearsWithShows, type BrowserFilter, type ListFacts, type ShowFlags } from "@/lib/shows/show-filters";
+import { listFacts, passes, yearsWithShows, type BandListFacts, type BrowserFilter, type ListFacts, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 
 type Span = { first: number; last: number } | null;
@@ -45,6 +45,11 @@ export function songListTiles(songs: number, facts: ListFacts, span: Span): Text
 /** The key facts of the place list: venues, towns and countries with a counted show. */
 export function placeListTiles(totals: { venues: number; towns: number; countries: number }): TextTile[] {
   return [counted(LIST_FACT_LABELS.venues, totals.venues), counted(LIST_FACT_LABELS.towns, totals.towns), counted(LIST_FACT_LABELS.countries, totals.countries)];
+}
+
+/** The key facts of the band list (HSA-681): solo shows, shows with a band, guest appearances. "With a band" keeps its words under 1. */
+export function bandListTiles(facts: BandListFacts): TextTile[] {
+  return [counted(LIST_FACT_LABELS.solo, facts.solo), { label: LIST_FACT_LABELS.withBand, value: facts.withBand.toLocaleString("en-US") }, counted(LIST_FACT_LABELS.guest, facts.guest)];
 }
 
 /** A step of the header to the period before or after (HSA-672): its words ("1977"), its address, and the period as address text. */

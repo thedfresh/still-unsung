@@ -148,7 +148,7 @@ test.describe("public band and people pages", () => {
     await expect(own.getByRole("link", { name: fixture.names.bandA, exact: true })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}`);
     const row = own.getByRole("listitem").filter({ hasText: fixture.names.bandA });
     await expect(row.getByRole("link", { name: /^4 shows/ })).toHaveAttribute("href", `/bands/${fixture.slugs.bandA}#shows-section`);
-    const sitIn = page.getByRole("region", { name: "Sit-ins" });
+    const sitIn = page.getByRole("region", { name: "Guest appearances" });
     await expect(sitIn.getByRole("link", { name: fixture.names.bandB, exact: true })).toBeVisible();
     await checkPage(page, "/bands");
   });

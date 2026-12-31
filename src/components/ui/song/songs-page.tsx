@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { songListTiles } from "@/components/ui/list/list-facts";
-import { FactTiles } from "@/components/ui/record/fact-tiles";
-import { PageHero } from "@/components/ui/record/page-hero";
+import { ListFacts, ListHeader } from "@/components/ui/list/list-header";
 import { SongListView } from "@/components/ui/song/song-list-view";
 import { PAGE_COLUMN } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -42,12 +41,12 @@ export function songsPageMetadata(query: SongListQuery): Promise<Metadata> {
 }
 
 /**
- * The page's tinted header (HSA-670), the record pages' own part (`PageHero`): the title and one
- * row of key facts (`SongFacts`). On Next.js the header is in the shell and only the facts stream.
- * No standing line: the description is only in the metadata.
+ * The page's one-row header (HSA-681, `ListHeader`): the title and one row of key facts
+ * (`SongFacts`). On Next.js the header is in the shell and only the facts stream. No standing
+ * line: the description is only in the metadata.
  */
 export function SongsHeader({ facts }: { facts: ReactNode }) {
-  return <PageHero theme={THEME} name="Songs" facts={facts} />;
+  return <ListHeader theme={THEME} name="Songs" facts={facts} />;
 }
 
 /** What the page reads at request time: the list, the archive's show facts, and the site's origin. */
@@ -78,7 +77,7 @@ const playedOf = (data: SongPageData) => data.list.rows.filter((row) => row.play
 export function SongFacts({ data }: { data: SongPageData }) {
   const { picked } = data.list;
   const facts = picked ? { ...data.shows.facts, setlists: picked.setlists } : data.shows.facts;
-  return <FactTiles tiles={songListTiles(playedOf(data).length, facts, picked ? picked.span : data.shows.span)} />;
+  return <ListFacts tiles={songListTiles(playedOf(data).length, facts, picked ? picked.span : data.shows.span)} />;
 }
 
 /** The list under the header, with its JSON-LD. */

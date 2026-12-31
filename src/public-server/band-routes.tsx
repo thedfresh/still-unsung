@@ -1,5 +1,5 @@
 import { BandArticle, bandPageMetadata } from "@/components/ui/band/band-page";
-import { BANDS_ARTICLE_CLASS, BandList, BandsHeader, bandsPageMetadata } from "@/components/ui/band/bands-page";
+import { BANDS_ARTICLE_CLASS, BandFacts, BandList, BandsHeader, bandsPageMetadata } from "@/components/ui/band/bands-page";
 import { getPublicBandPage } from "@/lib/data/public/band";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
 import { paramsOf } from "@/lib/lists/query";
@@ -19,7 +19,7 @@ export const BANDS_ROUTE: PageRoute = {
       metadata: await bandsPageMetadata(),
       body: (
         <article className={BANDS_ARTICLE_CLASS}>
-          <BandsHeader />
+          <BandsHeader facts={<BandFacts />} />
           <BandList />
         </article>
       ),

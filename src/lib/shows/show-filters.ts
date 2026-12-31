@@ -233,6 +233,28 @@ export function listFacts(shows: readonly ShowFlags[], filter: BrowserFilter = N
   return { shows: shown.length, setlists: shown.filter((show) => show.setlist).length, recordings: shown.filter((show) => show.rec).length };
 }
 
+/** The key facts of the band list (HSA-681): solo shows, shows with a band, and guest appearances. */
+export interface BandListFacts {
+  solo: number;
+  withBand: number;
+  guest: number;
+}
+
+/**
+ * The band list's facts, by the show list's band groups (`group`): Solo is Robert Hunter solo; a
+ * guest appearance is a band not his own; every other group (Roadhog, Comfort, Dinosaurs, Ad Hoc)
+ * is a show with a band. A show has one group, so each show counts once.
+ */
+export function bandListFacts(shows: readonly ShowFlags[]): BandListFacts {
+  const facts: BandListFacts = { solo: 0, withBand: 0, guest: 0 };
+  for (const show of shows) {
+    if (show.group === "robert-hunter") facts.solo += 1;
+    else if (show.group === "guest-appearances") facts.guest += 1;
+    else facts.withBand += 1;
+  }
+  return facts;
+}
+
 /**
  * A section of server-drawn cards (a year of the shows page) and the shows in it. A year of the
  * show list holds its months (HSA-671): then its shows are its months' shows, and `ids` is empty.
