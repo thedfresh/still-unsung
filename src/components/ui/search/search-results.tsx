@@ -50,7 +50,7 @@ function bestHeading(best: BestShows): string {
 function CountedHeading({ id, children, count }: { id: string; children: string; count: string }) {
   return (
     <SectionHeading id={id}>
-      {children} <span className="font-sans text-small font-normal text-body">{count}</span>
+      {children} <span className="font-sans text-small font-normal whitespace-nowrap text-body">{count}</span>
     </SectionHeading>
   );
 }

@@ -9,13 +9,13 @@ import { matchNames, type NameHit, type NameKind } from "./names";
 /** The kinds a reader's search looks through, and the record type of each for its address. */
 export const PUBLIC_KINDS: readonly NameKind[] = ["work", "person", "band", "place", "event"];
 const TYPE_OF: Partial<Record<NameKind, string>> = { work: "Work", person: "Person", band: "Band", place: "Place" };
-/** The word for each kind a reader's search finds, in the results page's group headings. */
-export const KIND_WORDS: Partial<Record<NameKind, { one: string; many: string }>> = {
-  work: { one: "Song", many: "Songs" },
-  person: { one: "Person", many: "People" },
-  band: { one: "Band", many: "Bands" },
-  place: { one: "Place", many: "Places" },
-  event: { one: "Event", many: "Events" },
+/** The word for each kind a reader's search finds, beside a suggestion and a found record. */
+export const KIND_WORDS: Partial<Record<NameKind, { one: string }>> = {
+  work: { one: "Song" },
+  person: { one: "Person" },
+  band: { one: "Band" },
+  place: { one: "Place" },
+  event: { one: "Event" },
 };
 
 /** The most suggestions under the header box. */
