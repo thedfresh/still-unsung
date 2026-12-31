@@ -60,7 +60,7 @@ export function PageHero({
   titleAside?: ReactNode;
   /** The key facts at the foot of the header: one row (`FactTiles`). */
   facts?: ReactNode;
-  /** What fills the bottom of the header under the key facts (the song's year chart). */
+  /** What fills the bottom of the header under the key facts (a song's, place's or band's tabs). */
   belowFacts?: ReactNode;
 }) {
   const titleSize = titleSizeOf(name);
