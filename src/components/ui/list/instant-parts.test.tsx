@@ -34,5 +34,8 @@ describe("Cell", () => {
     const { container } = render(<Cell cell={[{ text: "1963-05-17 to 1963-05-19", href: "/shows/invented" }]} />);
     expect(screen.getByRole("link", { name: "1963-05-17 to 1963-05-19" })).toBeTruthy();
     expect([...container.querySelectorAll(".whitespace-nowrap")].map((date) => date.textContent)).toEqual(["1963-05-17", "1963-05-19"]);
+    // The link is a flex box: a space directly in it would not show ("1978-03-10(Late)").
+    const link = screen.getByRole("link");
+    expect([...link.childNodes].map((node) => node.textContent)).toEqual(["1963-05-17 to 1963-05-19"]);
   });
 });
