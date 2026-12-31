@@ -2,6 +2,8 @@ import { expect, test, type Page } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { seedPublicPlaces } from "../support/public-place-seed";
 import { seedPublicSongs } from "../support/public-song-seed";
+import { query } from "../support/auth-fixtures";
+import { entity, listValue, row } from "../support/show-builder";
 
 // HSA-443: the song and place lists are one table each. The search filters the rows in the
 // browser as you type, the headings sort, and the address keeps the state. Each test runs at
@@ -120,7 +122,56 @@ test.describe("the song list filters and sorts in the browser", () => {
     await expect(page.getByRole("link", { name: fixture.titles.main, exact: true })).toBeVisible();
     await checkPage(page, `/songs?q=${fixture.tag}&sort=last`);
   });
+
+  test("the quick \"who wrote it\" choices are links that pick a group, show which is on, and clear on a second click (HSA-682)", async ({ page }) => {
+    const fixture = await seedPublicSongs();
+    await writeLongCredits(fixture.titles.main);
+    await page.goto(`/songs?q=${fixture.tag}`);
+    const choices = page.getByRole("navigation", { name: "Who wrote it" });
+    for (const name of ["Hunter", "Hunter with others", "Non-Hunter", "Traditional"]) await expect(choices.getByRole("link", { name: new RegExp(`^${name} \\d+$`) })).toBeVisible();
+    // The main song has writers who are not Hunter: "Non-Hunter" keeps it, "Hunter" leaves it out.
+    const others = choices.getByRole("link", { name: /^Non-Hunter \d+$/ });
+    await others.click();
+    await expect(page).toHaveURL(/[?&]group=others/);
+    await expect(choices.getByRole("link", { name: /^Non-Hunter \d+$/ })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("link", { name: fixture.titles.main, exact: true })).toBeVisible();
+    // The search stays, and a second click clears the group.
+    await expect(page.getByRole("searchbox", { name: "Search titles" })).toHaveValue(fixture.tag);
+    await choices.getByRole("link", { name: /^Non-Hunter \d+$/ }).click();
+    await expect(page).not.toHaveURL(/group=/);
+    await choices.getByRole("link", { name: /^Hunter \d+$/ }).click();
+    await expect(page).toHaveURL(/[?&]group=hunter(&|$)/);
+    await expect(page.getByRole("link", { name: fixture.titles.main, exact: true })).toBeHidden();
+  });
+
+  test("at 820 and 768 px the whole table shows with no sideways scroll, with a long title and many writers (HSA-682)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "This test sets its own widths.");
+    const fixture = await seedPublicSongs();
+    await writeLongCredits(fixture.titles.main);
+    const title = `A Long Invented Song Title For The Width Test ${fixture.tag}`;
+    await query(`UPDATE works SET title = $1 WHERE title = $2`, [title, fixture.titles.main]);
+    for (const width of [820, 768]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await page.goto(`/songs?q=${fixture.tag}`);
+      await expect(page.getByRole("link", { name: title, exact: true })).toBeVisible();
+      const region = page.getByRole("region", { name: "Songs" });
+      const overflow = await region.evaluate((box) => box.scrollWidth - box.clientWidth);
+      expect(overflow, `the table scrolls sideways at ${width} px`).toBeLessThanOrEqual(0);
+      expect(await region.getAttribute("tabindex")).toBeNull();
+    }
+  });
 });
+
+/** Give a song six writers with long last names, joined by "/" with no space: the longest "Written by" cells of the data are like it. */
+async function writeLongCredits(title: string): Promise<void> {
+  const [work] = await query<{ id: number }>(`SELECT id FROM works WHERE title = $1`, [title]);
+  const words = await listValue("credit_roles", "name", "words");
+  for (const [position, last] of ["Kreutzmannson", "Constantinople", "Featherstonehaugh", "Hartmannsworth", "Wolverhampton", "Throckmorton"].entries()) {
+    const id = await entity("PERSON");
+    await row("people", ["id", "name", "lastName", "key"], [id, `Invented ${last}`, last, `invented-${last.toLowerCase()}-${id}`]);
+    await row("credits", ["id", "workId", "personId", "roleId", "kind", "position"], [await entity("CREDIT"), work.id, id, words, "ATTRIBUTED", position + 10]);
+  }
+}
 
 test.describe("the place list filters and sorts in the browser", () => {
   test("typing filters at once with no request, and matches the town; clearing restores every row", async ({ page }) => {
