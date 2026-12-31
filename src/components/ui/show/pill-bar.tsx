@@ -72,7 +72,10 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * once: no apply button. A page with no dated show has no Dates pill. A page of one band leaves out
  * the Band pill (`bands` false). One panel is open at a time (`usePanels`); Done closes it too. The
  * row scrolls sideways on a phone and wraps on a wider screen; the panel opens under it, inside the screen, and on a
- * phone as a bottom sheet. The steps to the year before and after are in the page's header
+ * phone as a bottom sheet. On the shows page (`server`, HSA-679) the row has a picker for Band or
+ * player, Place and Song after Dates: each opens a list that loads its names (`PickerPanel`), a pick
+ * is a link, and a picked name stays in its button with an × that removes it. The band groups'
+ * button then shows only for an old address that holds one. The steps to the year before and after are in the page's header
  * (`ListHero`), not here.
  */
 export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands = true, server }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; links?: readonly LinkPill[]; clearHref: string; bands?: boolean; server?: LinkFilters }) {
