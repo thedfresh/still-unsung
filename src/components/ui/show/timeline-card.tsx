@@ -1,7 +1,7 @@
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { bandThemeClass } from "@/lib/band-theme";
-import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { PublicShowDate, PublicTimelineCard } from "@/lib/data/public/card-types";
 import { publicHref } from "@/lib/record-links";
 import { NO_SETLIST_LINE, cardKindWords, dateDoubt, dateMarkWords, dateWithTime, listDateText, placeLineText } from "@/lib/data/wording";
 import { NoteList, cardSetLine } from "./setlist-view";
@@ -12,7 +12,7 @@ import { RecordingMark } from "./recording-mark";
  * address, the date as the list reads it, the place line for a screen reader, and the date's doubt.
  * A mark is drawn only with a doubt: most shows have none, and each mark costs the render.
  */
-export function cardDateFacts(card: PublicTimelineCard): { href: string | null; date: string; place: string; doubt: string | null } {
+export function cardDateFacts(card: PublicShowDate): { href: string | null; date: string; place: string; doubt: string | null } {
   return {
     href: publicHref("Show", card.slug),
     date: dateWithTime(listDateText(card.date) ?? "Date not known", null),

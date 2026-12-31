@@ -41,7 +41,6 @@ export const HEARD_EXTENTS: readonly Extent[] = extentsThat("heard");
 
 /** A set whose type counts (item 31); a soundcheck does not. */
 const COUNTED_SET_TYPE: Prisma.SetWhereInput = { setType: { includeInStats: true } };
-const UNCOUNTED_SET_TYPE: Prisma.SetWhereInput = { setType: { includeInStats: false } };
 
 // --- The show level ---
 
@@ -201,23 +200,12 @@ export function atUncountedShowWhere({ anyKind = false }: KindOption = {}): Pris
 }
 
 /**
- * Heard, never a play (item 146): a performed song segment at a counted show that is a fragment or
- * aborted, or any such segment of a set whose type does not count (a soundcheck). A quote is heard
- * too: see `quotedWhere`.
- */
-export function heardWhere({ anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
-  return allOf(fromSegment(segmentLevel(anyKind), setLevel()), {
-    OR: [{ extent: { in: [...HEARD_EXTENTS] } }, { set: UNCOUNTED_SET_TYPE }],
-  });
-}
-
-/**
- * A counted play or a heard segment, in one read: what `countedPlayWhere` passes, and what
- * `heardWhere` passes. The two rules share the show, set and segment pieces and differ only in the
- * extent and the set type. Every extent is a played one or a heard one (`EXTENT_COUNTS`), and a
- * set's type counts or not, so the union of the two rules is the shared pieces alone.
- * `playedOrHeardMark` (`heard.ts`) tells the two apart. `set` limits the sets (the sets of some
- * shows); it joins with the set level, so the database starts from those sets.
+ * A counted play or a heard segment, in one read. Heard, never a play (item 146): a performed song
+ * segment at a counted show that is a fragment or aborted, or any such segment of a set whose type
+ * does not count (a soundcheck). A quote is heard too: see `quotedWhere`. The two share the show,
+ * set and segment pieces and differ only in the extent and the set type, so their union is the
+ * shared pieces alone. `playedOrHeardMark` (`heard.ts`) tells the two apart. `set` limits the sets
+ * (the sets of some shows); it joins with the set level, so the database starts from those sets.
  */
 export function playedOrHeardWhere(set: Prisma.SetWhereInput = {}): Prisma.SegmentWhereInput {
   return fromSegment(segmentLevel(false), setLevel(set));
@@ -228,10 +216,11 @@ export function playedOrHeardWhere(set: Prisma.SetWhereInput = {}): Prisma.Segme
  * or `atUncountedShowWhere` passes. Those two rules share the segment and set levels and differ
  * only in the show: a counted show (a listed show whose type counts) or a listed show whose type
  * does not count. Every show type counts or not, so their union is the shared pieces at a listed
- * show: one rule, stated once (HSA-601). The show cards mark these segments. `set` limits the sets.
+ * show: one rule, stated once (HSA-601). The show cards mark these segments, and a song page's rows
+ * come from them (`readWorkRows`). `set` limits the sets.
  */
-export function performedAtListedShowWhere(set: Prisma.SetWhereInput = {}): Prisma.SegmentWhereInput {
-  return allOf(segmentLevel(false), { set: allOf(setLevel(set), { show: listedShowWhere() }) });
+export function performedAtListedShowWhere(set: Prisma.SetWhereInput = {}, { anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
+  return allOf(segmentLevel(anyKind), { set: allOf(setLevel(set), { show: listedShowWhere() }) });
 }
 
 /** The rule key of the reference kind that says a segment quotes a work (item 80). */

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { bandStripeClass } from "@/lib/band-theme";
-import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { PublicShowDate, PublicTimelineCard } from "@/lib/data/public/card-types";
 import { rollLayout } from "@/lib/shows/roll-up";
 import { NO_PLACE_WORDS, ROW_NO_SETLIST, cardKindWords, rollEndText, rolledNoSetlistWords } from "@/lib/data/wording";
 import { RecordingMark } from "./recording-mark";
@@ -39,7 +39,7 @@ function rangeParts(date: string): ReactNode {
  * " Early" in the list of dates) and, for a screen reader, the place: each date is heard with its
  * place. Then the "?" of a doubtful date. The show list's rows and the list of dates draw it.
  */
-export function dateLink(card: PublicTimelineCard, label: string | null): ReactNode {
+export function dateLink(card: PublicShowDate, label: string | null): ReactNode {
   const { href, date, place, doubt } = cardDateFacts(card);
   const words = (
     <>
@@ -72,12 +72,12 @@ function dateLine(card: PublicTimelineCard, id: number | undefined): ReactNode {
 }
 
 /** An unusual kind of show ("Studio session"), then its status, in plain words: what every list of shows says after the band. */
-export function kindAndStatus(card: PublicTimelineCard): string[] {
+export function kindAndStatus(card: PublicShowDate): string[] {
   return [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
 }
 
 /** The "?" of a doubtful status, after its words. The doubt of a show that took place goes after its date (`dateLink`). */
-export function statusMark(card: PublicTimelineCard): ReactNode {
+export function statusMark(card: PublicShowDate): ReactNode {
   return card.statusWords && !card.tookPlace && card.statusDoubt ? <UncertainMark doubt={card.statusDoubt} /> : null;
 }
 

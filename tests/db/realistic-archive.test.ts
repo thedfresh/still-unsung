@@ -21,7 +21,7 @@ import { createTimingClient, ENFORCE_SPEED_BUDGETS, measurePage, publishReport, 
 // data load, and every page the plain public server draws, for a private record or a private
 // field: once for each of the seven kinds the curator keeps private, and once for the generic rule
 // (HSA-319). The speed check times the same loads against the design's budgets, and only reports
-// until `ENFORCE_SPEED_BUDGETS` is set.
+// until `ENFORCE_SPEED_BUDGETS` is set; a page over its own `limit` fails.
 
 const db = getPrisma();
 const timing = createTimingClient(process.env.DATABASE_URL!);
@@ -252,8 +252,9 @@ describe("the leak test", () => {
 describe("the speed check", () => {
   it("times every public page data load against the design's budgets", async () => {
     const results: PageResult[] = [];
-    for (const page of pageLoads(timing.db, archive)) results.push(await measurePage(timing, page.name, page.kind, page.load));
+    for (const page of pageLoads(timing.db, archive)) results.push(await measurePage(timing, page.name, page.kind, page.load, page.limit));
     publishReport(speedReport(results));
+    expect(results.filter((r) => r.broken.length > 0).map((r) => `${r.name}: ${r.broken.join(", ")}`), "a page reads more than its limit (tests/support/page-loads.ts)").toEqual([]);
     if (ENFORCE_SPEED_BUDGETS) expect(results.filter((r) => r.over.length > 0).map((r) => `${r.name}: ${r.over.join(", ")}`)).toEqual([]);
   }, 300_000);
 });

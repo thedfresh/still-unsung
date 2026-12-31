@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkShows } from "@/lib/data/public/work-types";
+import type { PublicPerformance, PublicPerformanceRow, PublicPerformances, PublicShowLabel, SongPageList } from "@/lib/data/public/work-types";
 import { LIST_FACT_LABELS, NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_FACT_LABELS, countLabel, mutedRowLabel, onePerformanceHeading, publicDateMark, performancesCountNote, showsText, yearSpanText } from "@/lib/data/wording";
 import { bandThemeClass } from "@/lib/band-theme";
 import { BAND_VIEW_LABELS, type BandView } from "@/lib/bands/band-views";
@@ -162,7 +162,7 @@ function OnePerformance({ row }: { row: PublicPerformance }) {
  * whose type does not count (a studio session) says its type after the band, so not here too. The
  * read gives one row for each show: the counted one when it has both.
  */
-export function songDateNote(rows: readonly PublicPerformance[]): DateNote {
+export function songDateNote(rows: readonly PublicPerformanceRow[]): DateNote {
   const byShow = new Map(rows.map((row) => [row.show.id, row]));
   return (card) => {
     const row = byShow.get(card.id);
@@ -182,11 +182,10 @@ export function SongViewTabs({ slug, view }: { slug: string; view: BandView }) {
  * each. Many: with the tab "Performances", the list of dates (`DateList`) with the gap at the right;
  * with "Full setlists", the shows with their setlists. Both have the filter row (`songBar`). A
  * row that does not count (a fragment, a quote, a soundcheck, a studio session) says its kind, and
- * one line under the filter row says how many they are. `shows` is empty for no row or one row.
+ * one line under the filter row says how many they are. `list` holds what the page draws.
  */
-export function Performances({ slug, plays, shows, view, filters }: { slug: string; plays: PublicPerformances; shows: PublicWorkShows; view: BandView; filters: RecordFilters | null }) {
-  const size = entrySize(plays.rows.length);
-  if (size === "none") {
+export function Performances({ slug, plays, list, filters }: { slug: string; plays: PublicPerformances; list: SongPageList; filters: RecordFilters | null }) {
+  if (list.kind === "none") {
     return (
       <section aria-labelledby="performances-heading" id={PERFORMANCES_ANCHOR}>
         <SectionHeading id="performances-heading" look="band">
@@ -196,16 +195,15 @@ export function Performances({ slug, plays, shows, view, filters }: { slug: stri
       </section>
     );
   }
-  if (size === "one") return <OnePerformance row={plays.rows[0]} />;
+  if (list.kind === "one") return <OnePerformance row={list.row} />;
   const countNote = performancesCountNote(plays);
-  const dates = size === "many" && view === "dates" && filters;
   return (
     <section id={PERFORMANCES_ANCHOR} aria-label={PERFORMANCES_TITLE} className="flex w-full flex-col">
-      {dates ? (
-        <FilteredDates shows={shows} filters={filters} note={songDateNote(plays.rows)} countNote={countNote} id="song-years" />
-      ) : (
-        <FullSetlists shows={shows} filters={filters} ofOneBand={false} countNote={countNote} mark={songPageMarkStyle(publicHref("Work", slug) ?? "")} />
-      )}
+      {list.kind === "dates" && filters ? (
+        <FilteredDates shows={list.shows} filters={filters} note={songDateNote(plays.rows)} countNote={countNote} id="song-years" />
+      ) : list.kind === "setlists" ? (
+        <FullSetlists shows={list.shows} filters={filters} ofOneBand={false} countNote={countNote} mark={songPageMarkStyle(publicHref("Work", slug) ?? "")} />
+      ) : null}
     </section>
   );
 }

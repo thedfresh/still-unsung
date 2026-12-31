@@ -1,9 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
-import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkShows } from "@/lib/data/public/work-types";
+import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkShows, SongPageList } from "@/lib/data/public/work-types";
 import { GAP_NOTE, NO_PERFORMANCE_LINE } from "@/lib/data/wording";
 import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
+import { entrySize } from "@/lib/records/entry-size";
 import { songBar } from "@/lib/shows/record-bars";
 import { buildShowSetlist } from "@/lib/shows/setlist";
 import type { ShowFlags } from "@/lib/shows/show-filters";
@@ -70,7 +71,7 @@ function card(one: PublicPerformance, over: Partial<PublicTimelineCard> = {}): P
 }
 
 /** The performances of `rows`, as the read gives them: counted rows are those played. */
-function plays(rows: PublicPerformance[]): PublicPerformances {
+function plays(rows: PublicPerformance[]): PublicPerformances<PublicPerformance> {
   const played = rows.filter((one) => one.kind === "played");
   return {
     total: played.length,
@@ -81,7 +82,7 @@ function plays(rows: PublicPerformance[]): PublicPerformances {
   };
 }
 
-/** The cards of the rows' shows, as `getPublicWorkShows` gives them. `recorded`: the shows with a recording. */
+/** The cards of the rows' shows, as the page's read gives them. `recorded`: the shows with a recording. */
 function showsOf(rows: readonly PublicPerformance[], recorded: readonly number[] = [], over: Partial<PublicTimelineCard> = {}): PublicWorkShows {
   const cards = rows.map((one) => card(one, { hasRecording: recorded.includes(one.show.id), ...over }));
   const flags = cards.map((one): ShowFlags => ({ id: one.id, year: 1978, month: 4, day: 1, group: "ad-hoc", kind: "other", spoken: false, rec: one.hasRecording, setlist: one.listed }));
@@ -89,7 +90,7 @@ function showsOf(rows: readonly PublicPerformance[], recorded: readonly number[]
 }
 
 /** The key facts as a reader sees them: each label with its value's words, the "?" as "?". */
-function factsOf(performances: PublicPerformances, recorded: readonly number[] = []): [string, string][] {
+function factsOf(performances: PublicPerformances<PublicPerformance>, recorded: readonly number[] = []): [string, string][] {
   return songKeyFacts(performances, showsOf(performances.rows, recorded).flags).map(({ label, value }) => {
     const box = document.createElement("div");
     box.innerHTML = renderToStaticMarkup(<>{value}</>);
@@ -100,11 +101,19 @@ function factsOf(performances: PublicPerformances, recorded: readonly number[] =
 
 const rowsOf = (count: number) => Array.from({ length: count }, (_, i) => row(i + 1));
 
-function draw(performances: PublicPerformances, view: "dates" | "setlists" = "dates", shows = showsOf(performances.rows)): HTMLElement {
+/** What the page lists, as `getPublicSongPerformances` gives it for the number of rows and the tab. */
+function listOf(performances: PublicPerformances<PublicPerformance>, view: "dates" | "setlists", shows: PublicWorkShows): SongPageList {
+  const size = entrySize(performances.rows.length);
+  if (size === "none") return { kind: "none" };
+  if (size === "one") return { kind: "one", row: performances.rows[0] };
+  return size === "many" && view === "dates" ? { kind: "dates", shows } : { kind: "setlists", shows };
+}
+
+function draw(performances: PublicPerformances<PublicPerformance>, view: "dates" | "setlists" = "dates", shows = showsOf(performances.rows)): HTMLElement {
   const bar = songBar({ slug: "invented-song", rows: performances.rows.length }, view);
   const filters = bar && { bar, links: NO_LINK_FILTERS, passing: null };
   const page = document.createElement("div");
-  page.innerHTML = renderToStaticMarkup(<Performances slug="invented-song" plays={performances} shows={shows} view={view} filters={filters} />);
+  page.innerHTML = renderToStaticMarkup(<Performances slug="invented-song" plays={performances} list={listOf(performances, view, shows)} filters={filters} />);
   return page;
 }
 

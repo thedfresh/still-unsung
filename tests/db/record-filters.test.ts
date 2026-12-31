@@ -8,7 +8,7 @@ import type { SearchParams } from "@/lib/lists/query";
 import type { FixedRecord, PickKey } from "@/lib/shows/link-filters";
 import { barQuery, filteredShows, placeBar, songBar } from "@/lib/shows/record-bars";
 import { getPublicWorkPage } from "@/lib/data/public/work";
-import { getPublicWorkPerformances, getPublicWorkShows } from "@/lib/data/public/work-performances";
+import { getPublicSongPerformances } from "@/lib/data/public/work-performances";
 import { seedSongWithManyRows } from "../support/public-song-seed";
 import { seedPublicPlaces, place, show, type PublicPlaceFixture } from "../support/public-place-seed";
 import { resetDatabase } from "../support/reset-database";
@@ -112,8 +112,9 @@ describe("a song's shows under its filter row (HSA-677)", () => {
   /** The song's page under an address's query: the shows it lists, and the names of a picker. */
   async function songPage(slug: string) {
     const work = (await getPublicWorkPage(slug, db))!;
-    const plays = await getPublicWorkPerformances(work.id, db);
-    const shows = await getPublicWorkShows(plays, db);
+    const { plays, list } = await getPublicSongPerformances(work, {}, db);
+    if (list.kind !== "dates") throw new Error(`a list of dates, not ${list.kind}`);
+    const { shows } = list;
     const bar = songBar({ slug, rows: 7 }, "dates")!;
     return {
       plays,

@@ -57,7 +57,7 @@ describe("the Sang list of the largest person", () => {
       timing.start();
       const began = performance.now();
       const rows = await sangAt(timing.db, hunter);
-      runs.push({ ms: performance.now() - began, queries: timing.stop() });
+      runs.push({ ms: performance.now() - began, queries: timing.stop().durations });
       expect(rows.length).toBeGreaterThan(300);
     }
     const median = runs.map((run) => run.ms).sort((a, b) => a - b)[3];
