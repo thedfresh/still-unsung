@@ -78,6 +78,46 @@ function GroupBlock({ group, children }: { group: string; children: ReactNode })
   );
 }
 
+/** The options in order, with a run of the same `group` under one header. */
+function optionRows(options: ComboOption[], listId: string, current: number, choose: (option: ComboOption) => void): ReactNode[] {
+  const row = (option: ComboOption, index: number) => (
+    <li
+      key={option.key}
+      id={`${listId}-${index}`}
+      role="option"
+      aria-selected={index === current}
+      onClick={() => choose(option)}
+      className={`flex min-h-11 cursor-pointer hover:bg-band-bg rounded-control px-2 py-1 text-small text-ink ${option.count === undefined ? DETAIL_ROW : COUNT_ROW} ${index === current ? "bg-band-bg" : ""}`}
+    >
+      <span className="min-w-0 break-words">{option.label}</span>
+      {option.count === undefined ? null : <span className="text-body tabular-nums">{option.count}</span>}
+      {option.detail ? <span className="text-body">{option.detail}</span> : null}
+    </li>
+  );
+  const out: ReactNode[] = [];
+  let index = 0;
+  while (index < options.length) {
+    const first = options[index];
+    if (!first.group) {
+      out.push(row(first, index));
+      index += 1;
+      continue;
+    }
+    const start = index;
+    const run: ReactNode[] = [];
+    while (index < options.length && options[index].group === first.group) {
+      run.push(row(options[index], index));
+      index += 1;
+    }
+    out.push(
+      <GroupBlock key={`group-${start}`} group={first.group}>
+        {run}
+      </GroupBlock>,
+    );
+  }
+  return out;
+}
+
 interface Props {
   /** The input's ID: the caller's label points at it. */
   id: string;
@@ -149,50 +189,6 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
   useEffect(() => {
     if (current >= 0) document.getElementById(`${listId}-${current}`)?.scrollIntoView?.({ block: "nearest" });
   }, [current, listId]);
-
-  function renderOption(option: ComboOption, index: number) {
-    return (
-      <li
-        key={option.key}
-        id={`${listId}-${index}`}
-        role="option"
-        aria-selected={index === current}
-        onClick={() => choose(option)}
-        className={`flex min-h-11 cursor-pointer hover:bg-band-bg rounded-control px-2 py-1 text-small text-ink ${option.count === undefined ? DETAIL_ROW : COUNT_ROW} ${index === current ? "bg-band-bg" : ""}`}
-      >
-        <span className="min-w-0 break-words">{option.label}</span>
-        {option.count === undefined ? null : <span className="text-body tabular-nums">{option.count}</span>}
-        {option.detail ? <span className="text-body">{option.detail}</span> : null}
-      </li>
-    );
-  }
-
-  /** The options in order; a run with the same `group` goes under one header. */
-  function renderOptions(): ReactNode[] {
-    const all = options ?? [];
-    const out: ReactNode[] = [];
-    let index = 0;
-    while (index < all.length) {
-      const first = all[index];
-      if (!first.group) {
-        out.push(renderOption(first, index));
-        index += 1;
-        continue;
-      }
-      const start = index;
-      const run: ReactNode[] = [];
-      while (index < all.length && all[index].group === first.group) {
-        run.push(renderOption(all[index], index));
-        index += 1;
-      }
-      out.push(
-        <GroupBlock key={`group-${start}`} group={first.group}>
-          {run}
-        </GroupBlock>,
-      );
-    }
-    return out;
-  }
 
   function choose(option: ComboOption) {
     setOpen(false);
@@ -275,7 +271,7 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
         ) : null}
         {shown && options.length > 0 ? (
           <ul ref={list} id={listId} role="listbox" aria-label={listLabel} className={`absolute left-0 right-0 z-10 flex ${above ? "bottom-full mb-1" : "top-full mt-1"} max-h-80 flex-col overflow-y-auto ${HEADER_CLEARANCE} rounded-card border border-line bg-paper p-1 shadow-raised`}>
-            {renderOptions()}
+            {optionRows(options, listId, current, choose)}
           </ul>
         ) : null}
       </div>
