@@ -65,6 +65,52 @@ describe("the search box", () => {
     render(<SearchBox name="Search again" initial="ripple" result="found" />);
     expect(track).toHaveBeenCalledExactlyOnceWith("search", { words: "ripple", found: true, how: "results" });
   });
+  describe("a search its filter row opens again (HSA-678)", () => {
+    const from = (referrer: string) => vi.spyOn(document, "referrer", "get").mockReturnValue(referrer);
+    const open = (address: string) => {
+      window.history.replaceState(null, "", address);
+      return render(<SearchBox name="Search again" initial="ripple" result="found" />);
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+      window.history.replaceState(null, "", "/");
+    });
+
+    it("records nothing for an address with a filter key, also when a link from elsewhere opens it", () => {
+      from("");
+      open("/search?q=ripple&who=band%3Acomfort");
+      expect(track).not.toHaveBeenCalled();
+    });
+    it("records nothing when × or \"Clear all\" goes back to the plain address, long after the search", () => {
+      from(`${window.location.origin}/search?q=Ripple&who=band%3Acomfort`);
+      open("/search?q=ripple");
+      expect(track).not.toHaveBeenCalled();
+    });
+    it.each([
+      ["no page before it", "", "/search?q=ripple"],
+      ["a tracking key", "", "/search?q=ripple&utm_source=x"],
+      ["another search before it", "/search?q=boston&who=band%3Acomfort", "/search?q=ripple"],
+      ["another page before it", "/songs?q=ripple", "/search?q=ripple"],
+    ])("records a search with %s", (_name, before, address) => {
+      from(before && `${window.location.origin}${before}`);
+      open(address);
+      expect(track).toHaveBeenCalledTimes(1);
+    });
+    it("records nothing more when only the filter of the open page changes", () => {
+      from("");
+      const { rerender } = open("/search?q=ripple");
+      sessionStorage.clear();
+      rerender(<SearchBox name="Search again" initial="ripple" result="none" />);
+      expect(track).toHaveBeenCalledTimes(1);
+    });
+    it("records a new search made on the open page", () => {
+      from("");
+      const { rerender } = open("/search?q=ripple");
+      window.history.replaceState(null, "", "/search?q=boston");
+      rerender(<SearchBox name="Search again" initial="boston" result="found" />);
+      expect(track).toHaveBeenCalledTimes(2);
+    });
+  });
   it("records a search with no result", () => {
     render(<SearchBox name="Search again" initial="zzzz" result="none" />);
     expect(track).toHaveBeenCalledExactlyOnceWith("search", { words: "zzzz", found: false, how: "results" });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asNameText, nameNoteJoin, otherNameWords } from "@/lib/data/wording";
+import { asNameText, nameNoteJoin, otherNameWords, placeKindLine } from "@/lib/data/wording";
 
 // The place page's words (HSA-665): the three kinds of name line, and a show under
 // another name. Names are invented.
@@ -23,5 +23,18 @@ describe("the line of another name of a place", () => {
 
   it("marks a show under the other name", () => {
     expect(asNameText("The Invented Door")).toBe("as The Invented Door");
+  });
+});
+
+describe("what a place is and where, beside its name in the search results (HSA-678)", () => {
+  it("says a town with its region, and a venue with its town and region", () => {
+    expect(placeKindLine("city", [{ name: "XX" }])).toBe("Town, XX");
+    expect(placeKindLine("campus", [{ name: "Brookfield" }, { name: "XX" }])).toBe("Venue, Brookfield, XX");
+    expect(placeKindLine(null, [])).toBe("Venue");
+  });
+
+  it("says a region and a country", () => {
+    expect(placeKindLine("region", [{ name: "Testland" }])).toBe("State or region, Testland");
+    expect(placeKindLine("country", [])).toBe("Country");
   });
 });

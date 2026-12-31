@@ -9,6 +9,7 @@ import { hasLinkFilters, NO_LINK_FILTERS, type FilterBar, type FixedRecord } fro
 import { barQuery, type RecordFilters } from "@/lib/shows/record-bars";
 import { serverQueryOf } from "@/lib/shows/show-filters";
 import { loadPublicBandRow } from "./band-queries";
+import { loadPublicPersonRow } from "./person-queries";
 import { resolve } from "./show-list";
 
 /**
@@ -35,6 +36,13 @@ export async function listedShowsOf(record: FixedRecord, db: PrismaClient): Prom
       // Every row of the page, a fragment or a quote too: the page's own row rule.
       const { plays } = await workPlaysAndSummary(db, work.id);
       return listedShowsWithIds(db, plays.map((play) => play.showId));
+    }
+    case "Person": {
+      // The search page's best match (HSA-678): the shows the show list's "who" filter gives the person.
+      const person = await loadPublicPersonRow(db, record.slug);
+      if (!person) return [];
+      const { shows } = await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: { bandIds: [], personIds: [person.id] }, bands: null });
+      return listedShowsWithIds(db, shows.map((show) => show.id));
     }
   }
 }

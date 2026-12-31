@@ -12,7 +12,7 @@ import type { ShowFlags } from "@/lib/shows/show-filters";
  */
 
 /** The shows of the index with these IDs, in the order of the IDs, and the public bands: what `flagsOfShows` reads. */
-export async function indexedShows(ids: readonly number[], db: PrismaClient) {
+async function indexedShows(ids: readonly number[], db: PrismaClient) {
   const wanted = new Set(ids);
   const [index, bandList] = await Promise.all([showIndex(db), publicBands(db)]);
   const found = new Map(index.shows.filter((show) => wanted.has(show.id)).map((show) => [show.id, show]));
@@ -20,7 +20,7 @@ export async function indexedShows(ids: readonly number[], db: PrismaClient) {
 }
 
 /** The first and last known year of these shows; null when none has a year. */
-export function spanOf(flags: readonly ShowFlags[]): { first: number; last: number } | null {
+function spanOf(flags: readonly ShowFlags[]): { first: number; last: number } | null {
   const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
   return years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null;
 }

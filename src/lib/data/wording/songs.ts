@@ -7,6 +7,7 @@ import { dateInSentence, publicCertaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
 import { FINAL_LABEL, FIRST_LABEL, ONLY_LABEL } from "./show-page";
 import type { PlayMark } from "@/lib/counting";
+import { entrySize } from "@/lib/records/entry-size";
 
 /** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (possible)". */
 export interface CreditLine {
@@ -147,6 +148,15 @@ export function uncountedRowsText(counted: number, kinds: readonly string[]): st
   if (words.every((word) => IN_PASSING.includes(word))) return `${total}, ${others} as a ${words.join(" or ")}`;
   const names = kinds.length === 1 ? words : words.map((word) => `${word}s`);
   return `${total}, ${others} that ${kinds.length === 1 ? "does" : "do"} not count: ${names.join(", ")}`;
+}
+
+/**
+ * The same line from a song's rows, for the song page and the search page: only for a song with
+ * many rows (`entrySize`), as a shorter list has no filter row.
+ */
+export function performancesCountNote(plays: { total: number; rows: readonly { kind: string }[] }): string | null {
+  if (entrySize(plays.rows.length) !== "many") return null;
+  return uncountedRowsText(plays.total, plays.rows.filter((row) => row.kind !== "played").map((row) => row.kind));
 }
 
 /** The empty line of the song page's performances, in the plain form of the other record pages. */

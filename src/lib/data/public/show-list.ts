@@ -12,13 +12,11 @@ import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
 import { pickedRecords } from "@/lib/data/shows/public-list-picks";
 import { hasLinkFilters, linkFiltersOf, NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
 import { getTimelineCards } from "@/lib/data/cards";
-import { getShowLines } from "./cards";
 import { bandThemeClass } from "@/lib/band-theme";
 import { placeLineHref } from "@/lib/data/labels/card";
 import { cardKindWords, dateDoubt, dateMarkWords, listDateText, placeLineText, publicCertaintyWords } from "@/lib/data/wording";
 import type { PublicShowIndex, PublicShowList, BandChip, ShowCardList, ShowRow } from "./show-list-types";
 import type { PublicShowLine } from "./card-types";
-import { indexedShows, spanOf } from "./chosen-shows";
 
 /** The records an address names, once per request: the page's head and its body both read them. */
 const picksOnce = cache((who: string, place: string, song: string, db: PrismaClient) => pickedRecords({ who, place, song }, db));
@@ -115,7 +113,7 @@ export async function listPublicShows(query: ShowListQuery, db: PrismaClient = g
 }
 
 
-/** A show's slim row (HSA-592), from its line. The tapes page's rows too (HSA-626). */
+/** A show's slim row (HSA-592), from its line: the rows of the tapes page and of Recent updates. */
 export function showRowOf(line: PublicShowLine): ShowRow {
   const venue = line.placeLine[0]?.name;
   const doubt = publicCertaintyWords(line.placeCertainty);
@@ -173,16 +171,4 @@ export async function listShowCards(query: ShowListQuery, db: PrismaClient = get
   const { shows, listed, span, bands } = await filterShows(db, filter);
   const [flags, cards] = await Promise.all([flagsOfShows(db, shows, bands, { onlyThese: true }), getTimelineCards(shows.map((row) => row.id), db)]);
   return { cards, flags, span, total: listed.length, links };
-}
-
-/**
- * The slim rows and browser facts of shows a page chose itself, such as the search results
- * (HSA-597). Every visible show of the IDs lists, whether it counts or not, in the order of the
- * IDs. The pill row then filters them in the browser.
- */
-export async function browserListOfShows(ids: readonly number[], db: PrismaClient = getPrisma()): Promise<{ rows: ShowRow[]; flags: ShowFlags[]; span: { first: number; last: number } | null }> {
-  if (ids.length === 0) return { rows: [], flags: [], span: null };
-  const { shows, bands } = await indexedShows(ids, db);
-  const [flags, lines] = await Promise.all([flagsOfShows(db, shows, bands), getShowLines(shows.map((show) => ({ showId: show.id })), db)]);
-  return { rows: lines.map(showRowOf), flags, span: spanOf(flags) };
 }

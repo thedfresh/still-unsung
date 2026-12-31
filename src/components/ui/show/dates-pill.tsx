@@ -5,6 +5,7 @@ import { decadeRows, pickYear, readTypedDates, TYPED_DATE_HELP, yearInstead, yea
 import { datesInSentence, listFacts, NO_BROWSER_FILTER, yearCounts, yearsWithShows, type BrowserFilter, type DateFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import { yearPeriod } from "@/lib/shows/period";
 import { showCountWords } from "@/lib/shows/show-list";
+import { seeAllOf } from "@/lib/data/wording/search";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { PillPanel } from "./pill-panels";
 import { Chevron, Pill, PICKED, PICKED_OPENER, PICKED_REMOVE } from "./pill";
@@ -138,7 +139,7 @@ function TypedDate({ flags, filter, onFilter, onDone }: { flags: readonly ShowFl
           <>
             {" "}
             <button type="button" className={`${SMALL_LINK} cursor-pointer`} onClick={() => apply({ dates: yearPeriod(problem.year!), on: null })}>
-              See all of {problem.year}
+              {seeAllOf(problem.year)}
             </button>
           </>
         )}

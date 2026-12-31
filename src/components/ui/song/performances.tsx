@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkShows } from "@/lib/data/public/work-types";
-import { LIST_FACT_LABELS, NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_FACT_LABELS, countLabel, mutedRowLabel, onePerformanceHeading, publicDateMark, showsText, uncountedRowsText, yearSpanText } from "@/lib/data/wording";
+import { LIST_FACT_LABELS, NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_FACT_LABELS, countLabel, mutedRowLabel, onePerformanceHeading, publicDateMark, performancesCountNote, showsText, yearSpanText } from "@/lib/data/wording";
 import { bandThemeClass } from "@/lib/band-theme";
 import { BAND_VIEW_LABELS, type BandView } from "@/lib/bands/band-views";
 import { publicHref } from "@/lib/record-links";
@@ -60,7 +60,7 @@ function yearsTile(shows: readonly PublicShowLabel[]): FactTile[] {
  * Setlists, With a recording, Years and Longest gap, all of the counted performances only
  * (data-model item 189a): Setlists is the song's count on the Songs list (`plays.total`). The rows
  * that do not count are in the list, and the line under the filter row says so
- * (`uncountedRowsText`). A longest gap of 0 shows has no fact. A page with fewer rows, or with no
+ * (`performancesCountNote`). A longest gap of 0 shows has no fact. A page with fewer rows, or with no
  * counted performance, has no key facts. `flags` is the facts of the page's shows.
  */
 export function songKeyFacts(plays: PublicPerformances, flags: readonly ShowFlags[]): FactTile[] {
@@ -197,7 +197,7 @@ export function Performances({ slug, plays, shows, view, filters }: { slug: stri
     );
   }
   if (size === "one") return <OnePerformance row={plays.rows[0]} />;
-  const countNote = size === "many" ? uncountedRowsText(plays.total, plays.rows.filter((row) => row.kind !== "played").map((row) => row.kind)) : null;
+  const countNote = performancesCountNote(plays);
   const dates = size === "many" && view === "dates" && filters;
   return (
     <section id={PERFORMANCES_ANCHOR} aria-label={PERFORMANCES_TITLE} className="flex w-full flex-col">

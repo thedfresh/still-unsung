@@ -5,6 +5,8 @@
  * says "do not track". It never throws. Only the public search calls it, never the admin or the lists.
  */
 
+import { isTrackingKey } from "@/lib/lists/tracking";
+
 /** How the visitor searched. */
 export type SearchHow = "results" | "suggestion" | "typing";
 
@@ -62,6 +64,29 @@ function send(event: SearchEvent): void {
   } catch {
     // A tracker that fails must never break the page.
   }
+}
+
+/** The searched text of an address of the results page, as sent; null for any other address. */
+function searchedAt(address: string): string | null {
+  try {
+    const url = new URL(address, window.location.href);
+    return url.origin === window.location.origin && url.pathname === "/search" ? searchWords(url.searchParams.get("q") ?? "").toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the results page on screen is the search the visitor already made, opened again by its
+ * filter row (HSA-678; plan log, 2026-12-27: one record per search). A pick, its × and "Clear all"
+ * load the page again. The address then has a filter key beside `q`, or the page before this one is
+ * the results page of the same words. Such a page is not a new search.
+ */
+export function isSameSearchAgain(words: string): boolean {
+  const keys = [...new URLSearchParams(window.location.search).keys()];
+  if (keys.some((key) => key !== "q" && !isTrackingKey(key))) return true;
+  // With no page before this one the referrer is empty.
+  return document.referrer !== "" && searchedAt(document.referrer) === searchWords(words).toLowerCase();
 }
 
 /**

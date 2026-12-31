@@ -20,7 +20,7 @@ interface YearOfLines {
 }
 
 /** The heading of a month: its name only, as the list of one year reads it ("February"); "Month not known" first. */
-function monthTitle(group: CardGroup): string {
+export function monthTitle(group: CardGroup): string {
   const { dateYear, dateMonth } = group.cards[0].date;
   if (dateYear === null) return "Date not known";
   return dateMonth === null ? "Month not known" : (monthDayWords(dateMonth, null) ?? String(dateMonth));

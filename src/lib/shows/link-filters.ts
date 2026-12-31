@@ -26,7 +26,7 @@ export type FilterKey = "dates" | PickKey | "kinds" | "setlist" | "rec";
 
 /** The record whose page a filter row is on (HSA-676): its shows are the ones the row filters. */
 export interface FixedRecord {
-  kind: "Band" | "Place" | "Work";
+  kind: "Band" | "Place" | "Work" | "Person";
   slug: string;
 }
 
@@ -46,6 +46,8 @@ export interface FilterBar {
   filters: readonly FilterKey[];
   /** True when its places are the venues inside the record: the button reads "Venue". */
   venues?: boolean;
+  /** Query keys that every address of the row keeps: the search page's text (`q`, HSA-678). */
+  keep?: [string, string][];
 }
 
 /** The show list's own row. */
@@ -53,7 +55,7 @@ export const SHOWS_BAR: FilterBar = { path: SHOWS_LIST.path, view: null, record:
 
 /** The address of a row with no filter: its page, at its tab. */
 export function barHref(bar: FilterBar): string {
-  return bar.view ? bandViewHref(bar.path, bar.view) : bar.path;
+  return withParams(bar.view ? bandViewHref(bar.path, bar.view) : bar.path, [...(bar.keep ?? [])]);
 }
 
 /** One filter that names a record, as the page shows it. Plain JSON: the browser gets it. */
@@ -124,7 +126,7 @@ export function listFilterHref(filter: BrowserFilter, links: LinkFilters = NO_LI
   const own = { ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: filter.dates ? "" : links.date, on: links.on };
   const href = listHref({ ...SHOWS_LIST, path }, withBrowserFilter(own, inPath ? { ...filter, dates: null } : filter));
   const view: [string, string][] = bar.view && bar.view !== "dates" ? [[BAND_VIEW_KEY, bar.view]] : [];
-  return withParams(href, [...links.unread.map(unreadParts), ...view]);
+  return withParams(href, [...(bar.keep ?? []), ...links.unread.map(unreadParts), ...view]);
 }
 
 /**
@@ -140,20 +142,22 @@ export function pickHref(key: PickKey, value: string, filter: BrowserFilter, lin
 export const PICK_RECORD_KEY = "record";
 
 /** Each record kind's word in the pickers' address: a song page says "song", as its own address does. */
-const RECORD_WORDS: Record<FixedRecord["kind"], string> = { Band: "band", Place: "place", Work: "song" };
+const RECORD_WORDS: Record<FixedRecord["kind"], string> = { Band: "band", Place: "place", Work: "song", Person: "person" };
 
 /** A page's record as the pickers' address holds it: "place:testville", "song:ripple". */
 const fixedRecordText = (record: FixedRecord): string => `${RECORD_WORDS[record.kind]}:${record.slug}`;
 
 /** The record a pickers' address holds, or null for text that names none. */
 export function parseFixedRecord(text: string): FixedRecord | null {
-  const [, word, slug] = /^(band|place|song):([a-z0-9-]+)$/.exec(text) ?? [];
+  const [, word, slug] = /^(band|place|song|person):([a-z0-9-]+)$/.exec(text) ?? [];
   if (!word || !slug) return null;
   switch (word) {
     case "band":
       return { kind: "Band", slug };
     case "place":
       return { kind: "Place", slug };
+    case "person":
+      return { kind: "Person", slug };
     default:
       return { kind: "Work", slug };
   }

@@ -7,7 +7,10 @@ import { PAGE_COLUMN } from "@/components/ui/styles";
 import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
 import { foundSomething, SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
-import { find, type Found } from "@/lib/data/search";
+import { find } from "@/lib/data/search";
+import { foundRecords } from "@/lib/data/public/search-records";
+import { bestShows, dateShows, eventShows } from "@/lib/data/public/search-shows";
+import type { SearchParams } from "@/lib/lists/query";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 
@@ -34,30 +37,33 @@ export function searchText(raw: string | readonly string[] | null | undefined): 
   return first?.slice(0, MAX_SEARCH) ?? "";
 }
 
-/** The box (which records the search) and the results of a search that has text. */
-function ResultsFor({ searched, found }: { searched: string; found: Found }) {
+/** The box (which records the search) and the results of a search that has text: the records with their totals, the events, and the shows of the best match or of the date. */
+async function ResultsFor({ searched, params }: { searched: string; params: SearchParams }) {
+  const found = await find(searched);
+  const { groups, best } = await foundRecords(found);
+  const [shows, events, date] = await Promise.all([bestShows(best, searched, params), eventShows(found.events), dateShows(found)]);
   return (
     <>
       <AgainBox key={searched} name="Search again" initial={searched} result={foundSomething(found) ? "found" : "none"} />
-      <SearchResults text={searched} found={found} />
+      <SearchResults text={searched} found={found} groups={groups} events={events} best={shows} date={date} />
     </>
   );
 }
 
 /** The box and the results, in the page column under the header. */
-async function Results({ text }: { text: Promise<string> }) {
+async function Results({ text, params }: { text: Promise<string>; params: Promise<SearchParams> }) {
   const searched = await text;
   const empty = searched.trim() === "";
   return (
     <>
-      <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
+      <div className={`${PAGE_COLUMN} flex flex-col py-6`}>
         {empty ? (
           <>
             <AgainBox key={searched} name="Search again" initial={searched} />
-            <p className="text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
+            <p className="mt-4 text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
           </>
         ) : (
-          <ResultsFor searched={searched} found={await find(searched)} />
+          <ResultsFor searched={searched} params={await params} />
         )}
       </div>
     </>
@@ -74,7 +80,7 @@ const SEARCH_TITLE = "Search";
  * title, under the breadcrumb "Search"; with none, the title is "Search". The header is in the
  * shell on Next.js, and only the searched words stream into it, with "Search" as the fallback.
  */
-export function SearchArticle({ text }: { text: Promise<string> }) {
+export function SearchArticle({ text, params }: { text: Promise<string>; params: Promise<SearchParams> }) {
   const hero = (
     <PageHero
       theme={THEME}
@@ -85,7 +91,7 @@ export function SearchArticle({ text }: { text: Promise<string> }) {
   );
   return (
     <StreamedArticle className={`${THEME} w-full`} hero={hero}>
-      <Results text={text} />
+      <Results text={text} params={params} />
     </StreamedArticle>
   );
 }

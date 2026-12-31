@@ -25,17 +25,14 @@ export interface PillScope {
 
 type PanelKey = "dates" | "bands" | "kinds" | PickKey;
 
-/** The controls of a row with no pickers (the search results). */
-const PLAIN_FILTERS: readonly FilterKey[] = ["dates", "kinds", "setlist", "rec"];
-
 interface PillBarProps {
   scope: PillScope;
   filter: BrowserFilter;
   onFilter: (next: BrowserFilter) => void;
   links?: readonly LinkPill[];
   clearHref: string;
-  /** The row's controls and where it is, with the filters the server applied: a row with pickers. */
-  server?: { bar: FilterBar; links: LinkFilters };
+  /** The row's controls and where it is, with the filters the server applied. */
+  server: { bar: FilterBar; links: LinkFilters };
 }
 
 /** True for a picker: Band or player, Place or Song. */
@@ -84,8 +81,8 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * link to the list without it (HSA-674). A page passes the shows it filters (`scope`) and the filter, and gets each change at
  * once: no apply button. A page with no dated show has no Dates pill. One panel is open at a time (`usePanels`); Done closes it too. The
  * row scrolls sideways on a phone, over a line with the count and "Clear all", and wraps on a wider screen; the panel opens under it, inside the screen, and on a
- * phone as a bottom sheet. On the shows page and a record page (`server`, HSA-679, HSA-676) the
- * row's own list (`FilterBar`) says its controls, with a picker for Band or player, Place (a
+ * phone as a bottom sheet. The row's own list (`server`, `FilterBar`; HSA-679, HSA-676) says its
+ * controls, with a picker for Band or player, Place (a
  * town's "Venue") and Song after Dates: each opens a list that loads its names (`PickerPanel`), a pick
  * is a link, and a picked name stays in its button with an × that removes it. The band groups'
  * button then shows only for an old address that holds one. The steps to the year before and after are in the page's header
@@ -100,10 +97,10 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, server
   const filtered = links.length > 0 || !sameFilter(filter, NO_BROWSER_FILTER);
   // With the pickers (the shows page, HSA-679), a picked name is in its picker's button, and the
   // band groups' button shows only for an old address that holds one: Band or player picks a band.
-  const pickPills = server ? links.filter((link) => isPickKey(link.key)) : [];
+  const pickPills = links.filter((link) => isPickKey(link.key));
   const otherPills = links.filter((link) => !pickPills.includes(link));
-  const showBands = !server || filter.bands.length > 0;
-  const filters = server?.bar.filters ?? PLAIN_FILTERS;
+  const showBands = filter.bands.length > 0;
+  const filters = server.bar.filters;
   const isLead = (key: FilterKey) => key === "dates" || isPickKey(key);
   const sheet = panels.phone ? sheetButtonWords(shown) : null;
 
@@ -115,9 +112,9 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, server
   );
 
   const picker = (key: PickKey) => {
-    const pick = server?.links.picks.find((one) => one.key === key);
+    const pick = server.links.picks.find((one) => one.key === key);
     const remove = pickPills.find((link) => link.key === key);
-    const label = pickLabel(key, server?.bar);
+    const label = pickLabel(key, server.bar);
     if (!pick || !remove) return <Fragment key={key}>{opener(key, false, label)}</Fragment>;
     return (
       // The name alone, as drawn; a screen reader hears what it is. On a phone it comes first in the row.
@@ -190,7 +187,7 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, server
       </div>
       {open && (
         <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
-          {server && isPickKey(open) ? (
+          {isPickKey(open) ? (
             <PickerPanel
               id={panels.panelId}
               bar={server.bar}
