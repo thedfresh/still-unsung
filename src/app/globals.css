@@ -475,7 +475,7 @@ body {
   @apply lg:columns-2 lg:gap-x-12;
 }
 .date-entry {
-  @apply grid break-inside-avoid grid-cols-[11.25rem_minmax(0,1fr)] gap-x-2.5 border-b border-b-line py-1.5 pl-1.5 text-small text-ink;
+  @apply grid break-inside-avoid grid-cols-[11.75rem_minmax(0,1fr)] gap-x-2.5 border-b border-b-line py-1.5 pl-1.5 text-small text-ink;
 }
 .date-entry > [data-dates] > p {
   @apply flex items-baseline gap-1.5;

@@ -99,7 +99,7 @@ describe("the list of dates", () => {
     const css = readFileSync(join(__dirname, "../../../app/globals.css"), "utf8");
     const rule = /\.date-entry \{([^}]*)\}/.exec(css)?.[1] ?? "";
     // One width at every screen size: never a width that follows the content.
-    expect(rule.match(/grid-cols-\[[^\]]*\]/g)).toEqual(["grid-cols-[11.25rem_minmax(0,1fr)]"]);
+    expect(rule.match(/grid-cols-\[[^\]]*\]/g)).toEqual(["grid-cols-[11.75rem_minmax(0,1fr)]"]);
   });
 
   it("draws a range of dates as two parts, so it wraps after \"to\" and never inside a date", () => {

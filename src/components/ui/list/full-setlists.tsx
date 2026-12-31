@@ -32,8 +32,9 @@ function recordRow(shows: RecordShows, flags: readonly ShowFlags[], filters: Rec
  */
 export function FilteredDates({ shows, filters, venues }: { shows: RecordShows; filters: RecordFilters; venues: readonly PublicPlaceLink[] }) {
   const { rows, flags } = filteredShows(shows, filters);
+  // The list's key has its own space above it, which the gap takes the place of.
   return (
-    <>
+    <div className="flex flex-col gap-4 [&_.date-key]:mt-0">
       {recordRow(shows, flags, filters, dateSections(rows))}
       {venues.length > 0 && (
         <noscript>
@@ -50,7 +51,7 @@ export function FilteredDates({ shows, filters, venues }: { shows: RecordShows; 
         </noscript>
       )}
       <DateList cards={rows} withBand id="place-years" />
-    </>
+    </div>
   );
 }
 
@@ -62,9 +63,9 @@ export function FilteredDates({ shows, filters, venues }: { shows: RecordShows; 
 export function FullSetlists({ shows, filters, ofOneBand }: { shows: RecordShows; filters: RecordFilters | null; ofOneBand: boolean }) {
   const { rows, flags } = filteredShows(shows, filters);
   return (
-    <>
+    <div className="flex flex-col gap-4">
       {filters && recordRow(shows, flags, filters, lineSections(rows))}
       {rows.length > 0 && <ShowLineList cards={rows} withBand={!ofOneBand} />}
-    </>
+    </div>
   );
 }
