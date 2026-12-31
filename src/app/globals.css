@@ -516,9 +516,12 @@ body {
 .date-entry [data-gap] {
   @apply absolute right-1 self-start leading-6 tabular-nums;
 }
-/* The kind of a row that does not count ("fragment"), after the date; it goes under the date when the line is full. */
+/* The kind of a row that does not count ("fragment"), after the date; when the line is full it goes under the date, not under the marks (their box, 2.125rem, and the gap hang in the padding). */
 .date-entry > [data-dates] > p:has(> small[data-kind]) {
-  @apply flex-wrap;
+  @apply flex-wrap gap-y-0 pl-10;
+}
+.date-entry > [data-dates] > p:has(> small[data-kind]) > [data-marks] {
+  @apply -ml-10;
 }
 .date-entry > [data-dates] small[data-kind] {
   @apply font-sans italic;
