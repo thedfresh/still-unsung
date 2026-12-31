@@ -8,6 +8,7 @@ describe("timeText", () => {
   it("is the label alone, never a clock time", () => {
     const timed = { scheduledTime: at(20), scheduledTimeCertainty: "CONFIRMED" };
     expect(timeText({ ...timed, timeLabel: " Early " })).toBe("Early");
+    expect(timeText({ ...timed, timeLabel: "afternoon" })).toBe("Afternoon");
     expect(timeText({ ...timed, timeLabel: null })).toBeNull();
     expect(timeText({ ...timed, timeLabel: " " })).toBeNull();
     // A show on 12/2 at 24:00 is a show of December 2: the date reads from the date parts alone.

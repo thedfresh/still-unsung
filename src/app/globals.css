@@ -403,8 +403,9 @@ body {
 .line-head[data-lines] > h3 > a {
   @apply inline-block min-h-6 leading-6;
 }
+/* The time of a show ("Early") has the date's own font, and does not wrap (user, 2026-12-29). */
 .line-head > h3 small {
-  @apply font-sans text-small font-normal text-body;
+  @apply text-small font-normal whitespace-nowrap text-body;
 }
 .line-head > [data-card-band] {
   @apply min-w-0 text-small text-body;
@@ -496,8 +497,10 @@ body {
 .date-entry > [data-dates] [data-day] {
   @apply whitespace-nowrap;
 }
-.date-entry > [data-dates] small {
-  @apply font-sans text-show-small font-normal text-body;
+/* The time of a show has the date's own font, in both lists of dates (user, 2026-12-29). */
+.date-entry > [data-dates] small,
+.band-dates a small {
+  @apply text-show-small font-normal whitespace-nowrap text-body;
 }
 .date-entry > [data-place] {
   @apply min-w-0 pt-0.5;
@@ -505,8 +508,9 @@ body {
 .date-entry > [data-place] a {
   @apply list-link;
 }
+/* A short band name goes to the next line whole; a name longer than the line wraps in it. */
 .date-entry > [data-place] > b {
-  @apply font-semibold whitespace-nowrap text-band-ink;
+  @apply inline-block max-w-full font-semibold text-band-ink;
 }
 /*
  * A venue's list of dates (HSA-676, `VenueDateList`; drawings `ShadyGrove`, `ShadyGrovePhone`): one
@@ -531,7 +535,7 @@ body {
 .band-dates [data-marks] {
   @apply inline-flex gap-1.5;
 }
-.band-dates small {
+.band-dates li > small {
   @apply text-show-small text-body;
 }
 .date-key {

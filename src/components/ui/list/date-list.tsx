@@ -1,10 +1,10 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { RecordingMark } from "@/components/ui/show/recording-mark";
-import { dateLink } from "@/components/ui/show/show-line";
+import { dateLink, kindAndStatus, statusMark } from "@/components/ui/show/show-line";
 import { bandStripeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
-import { DATE_LIST_KEY, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, cardKindWords, yearSpanText } from "@/lib/data/wording";
+import { DATE_LIST_KEY, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, placeDoubt, yearSpanText } from "@/lib/data/wording";
 import { dateEntries, dateYears, type DateYears } from "@/lib/shows/date-entries";
 import { showCountWords } from "@/lib/shows/show-list";
 import type { CardSection } from "@/lib/shows/show-filters";
@@ -47,19 +47,17 @@ function dateLine(card: PublicTimelineCard): ReactNode {
   );
 }
 
-/** The venue of an entry, with an unusual kind of show or a status after it; the band too on a page that is not the band's. */
+/** The venue of an entry, then "Band · Studio session": the band on a page that is not the band's, an unusual kind of show and a status (`kindAndStatus`). */
 function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
-  const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords, withBand ? (card.band?.name ?? null) : null].filter((words): words is string => Boolean(words));
+  const band = withBand ? card.band?.name : null;
+  const after = [...(band ? [band] : []), ...kindAndStatus(card)].join(" · ");
   return (
     <p data-place="">
       {card.placeLine.length > 0 ? cardPlaceLine(card.placeLine, card.placeCertainty) : NO_PLACE_WORDS}
-      {after.map((words) => (
-        // The space lets the words wrap to a line of their own on a phone.
-        <Fragment key={words}>
-          {" "}
-          <b>{words}</b>
-        </Fragment>
-      ))}
+      {/* The space lets the words wrap to a line of their own on a phone. */}
+      {after && " "}
+      {after && <b>{after}</b>}
+      {statusMark(card)}
     </p>
   );
 }
@@ -162,8 +160,9 @@ function YearSections({ cards, id, children }: { cards: readonly PublicTimelineC
 /**
  * The list of dates of one venue (HSA-676; drawings `ShadyGrove`, `ShadyGrovePhone`): under each
  * year heading, one row a band, the band at the left (above its dates on a phone) and its dates
- * across, five to a line on a wide screen and two on a phone. The marks follow the date. `aside`
- * gives the small words after a date, such as the other name of the venue ("as The Door").
+ * across, five to a line on a wide screen and two on a phone. The marks follow the date, then the
+ * small words: `aside` (the other name of the venue, "as The Door"), a doubtful place, an unusual
+ * kind of show and a status, as the other lists say them (`kindAndStatus`).
  */
 export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id = "dates" }: { cards: readonly T[]; aside: (card: T) => string | null; id?: string }) {
   return (
@@ -175,12 +174,13 @@ export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id =
               <p>{shows[0].band?.name ?? NO_BAND_WORDS}</p>
               <ul role="list">
                 {shows.map((card) => {
-                  const words = aside(card);
+                  const words = [aside(card), placeDoubt(card.placeCertainty), ...kindAndStatus(card)].filter(Boolean).join(" · ");
                   return (
                     <li key={card.id}>
                       {dateLink(card, card.timeText && ` ${card.timeText}`)}
                       {marks(card)}
                       {words && <small>{` ${words}`}</small>}
+                      {statusMark(card)}
                     </li>
                   );
                 })}

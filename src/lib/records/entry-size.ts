@@ -2,7 +2,8 @@
  * The size rule of the Song and Place pages (user, 2026-12-29): a page changes with the number
  * of entries it lists (a song's performances, a place's shows).
  * - `none`: no entry.
- * - `one`: a feature block, with no key facts and no table.
+ * - `one`: the one entry in full, with no key facts and no table: a feature block on a song page,
+ *   the show with its setlist on a place page.
  * - `few` (2 to 5): a plain list, with no key facts.
  * - `many` (6 or more): the key facts and the full list.
  * A band page uses it too (HSA-675): only a `many` band has the key facts and the two tabs; any
