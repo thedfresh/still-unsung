@@ -453,7 +453,7 @@ body {
   @apply font-display text-group font-semibold text-ink;
 }
 .line-group > span {
-  @apply text-small text-body;
+  @apply shrink-0 whitespace-nowrap text-small text-body;
 }
 .line-month {
   display: none;

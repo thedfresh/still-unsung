@@ -130,7 +130,8 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
     return query.order === "name" ? tail : Prisma.sql`${a}.rank, ${tail}`;
   };
   // The title rule reads the shared titles and the credits of the hits in this one query: no query per row.
-  const sharedTitle = Prisma.sql`EXISTS (SELECT 1 FROM works o WHERE o.id <> t.id AND ${foldSql(Prisma.sql`o.title`)} = ${foldSql(Prisma.sql`t.label`)} AND ${visibleSql("work", "o.id", query.viewer)})`;
+  // The titles that two works share are read once, not once for each hit: a short text matches some hundreds of songs.
+  const sharedTitle = Prisma.sql`${foldSql(Prisma.sql`t.label`)} IN (SELECT ${foldSql(Prisma.sql`o.title`)} FROM works o WHERE ${visibleSql("work", "o.id", query.viewer)} GROUP BY 1 HAVING count(*) > 1)`;
   const writing = Prisma.sql`(SELECT coalesce(json_agg(json_build_object('role', r.name, 'kind', c.kind, 'name', p.name, 'lastName', p."lastName", 'isHunter', p.key = ${HUNTER_KEY}) ORDER BY c.position, c.id), '[]'::json)
     FROM credits c JOIN credit_roles r ON r.id = c."roleId" JOIN people p ON p.id = c."personId"
     WHERE c."workId" = t.id AND c."passageId" IS NULL AND c."versionId" IS NULL AND ${visibleSql("credit", "c.id", query.viewer)} AND ${visibleSql("person", "p.id", query.viewer)})`;

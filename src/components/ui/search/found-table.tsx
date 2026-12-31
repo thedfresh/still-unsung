@@ -9,7 +9,7 @@ import { NAME_KEY, nextDir, sortRows, type InstantColumn, type InstantRow, type 
 
 const COLUMNS: InstantColumn[] = [
   { key: NAME_KEY, label: FOUND_COLUMNS.name, firstDir: "asc", className: LIST_ROW_TYPE, phone: "name" },
-  { key: "kind", label: FOUND_COLUMNS.kind, firstDir: "asc", className: "sm:w-64", phone: "hidden" },
+  { key: "kind", label: FOUND_COLUMNS.kind, firstDir: "asc", className: "sm:w-64 sm:leading-6", phone: "hidden" },
   { key: "shows", label: FOUND_COLUMNS.shows, firstDir: "desc", align: "end", className: `sm:w-20 ${LIST_ROW_TYPE}`, phone: "count" },
   { key: "first", label: FOUND_COLUMNS.first, firstDir: "asc", className: "whitespace-nowrap sm:w-44", phone: "hidden" },
   { key: "last", label: FOUND_COLUMNS.last, firstDir: "desc", className: "whitespace-nowrap sm:w-44", phone: "hidden" },
