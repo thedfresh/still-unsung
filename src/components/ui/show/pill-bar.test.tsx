@@ -70,17 +70,17 @@ describe("the shows page's pill row (HSA-593)", () => {
     const bar = list();
     expect(listed()).toEqual([1, 2, 3, 4]);
     expect(count()).toBe("4 shows");
-    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Dates", "Band", "Kind of show", "Has a setlist", "Has a recording"]);
+    // HSA-679: Band or player picks a band, so the band groups' button is gone from a plain address.
+    expect(within(bar).getAllByRole("button").map(nameOf)).toEqual(["Dates", "Band or player", "Place", "Song", "Kind of show", "Has a setlist", "Has a recording"]);
     expect(within(bar).queryByRole("combobox")).toBeNull();
   });
 
-  it("ticks bands and kinds in their panels; none ticked means all", () => {
-    const bar = list();
-    fireEvent.click(within(bar).getByRole("button", { name: /^Band/ }));
-    const bands = screen.getByRole("dialog", { name: "Band" });
-    fireEvent.click(within(bands).getByRole("checkbox", { name: /^Comfort/ }));
+  it("keeps an old address's band groups in their panel, ticks kinds in theirs; none ticked means all", () => {
+    const bar = list("band=comfort");
     expect(listed()).toEqual([2]);
     expect(within(bar).getByRole("button", { name: /^Comfort/ })).toBeTruthy();
+    fireEvent.click(within(bar).getByRole("button", { name: /^Comfort/ }));
+    const bands = screen.getByRole("dialog", { name: "Band" });
     fireEvent.click(within(bands).getByRole("checkbox", { name: /^Solo/ }));
     expect(within(bar).getByRole("button", { name: /^2 bands/ })).toBeTruthy();
     expect(listed()).toEqual([1, 2, 3, 4]);
@@ -105,10 +105,10 @@ describe("the shows page's pill row (HSA-593)", () => {
 
   it("closes a panel on Done, on Escape, on a click outside and on its pill, and gives the focus back to the pill", () => {
     const bar = list();
-    const pill = within(bar).getByRole("button", { name: /^Band/ });
+    const pill = within(bar).getByRole("button", { name: /^Kind of show/ });
     fireEvent.click(pill);
     expect(document.activeElement?.getAttribute("type")).toBe("checkbox");
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Band" })).getByRole("button", { name: "Done" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Kind of show" })).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(pill);
     fireEvent.click(pill);
@@ -134,17 +134,41 @@ describe("the shows page's pill row (HSA-593)", () => {
     const bar = list("who=band:comfort&song=tiger-song&spoken=only", links, 40);
     expect(listed()).toEqual([4]);
     expect(count()).toBe("1 of 40 shows");
+    // HSA-679: each name is in its picker's button, with a link beside it to the list without it.
+    expect(within(bar).getByRole("button", { name: /^Song: Tiger Song/ })).toBeTruthy();
     const song = within(bar).getByRole("link", { name: "Remove Song: Tiger Song" });
-    expect(song.textContent).toBe("Tiger Song×");
+    expect(song.textContent).toBe("×");
     expect(song.getAttribute("href")).toBe("/shows?who=band%3Acomfort&kind=spoken");
-    // In the row's order: the names, then the kinds.
-    expect([...bar.querySelectorAll("[data-pill]")].map((one) => one.getAttribute("data-pill"))).toEqual(["dates", "bands", "who", "song", "kinds"]);
+    // In the row's order: the pickers, then the kinds.
+    expect([...bar.querySelectorAll("[data-pill]")].map((one) => one.getAttribute("data-pill"))).toEqual(["dates", "who", "who-remove", "place", "song", "song-remove", "kinds"]);
     expect(within(bar).getByRole("link", { name: "Clear all" }).getAttribute("href")).toBe("/shows");
     // A pill keeps the names in the address it writes, and in the address of each name's link.
     fireEvent.click(within(bar).getByRole("button", { name: "Has a setlist" }));
     settle();
     expect(here()).toBe("/shows?who=band%3Acomfort&song=tiger-song&kind=spoken&setlist=1");
     expect(within(bar).getByRole("link", { name: "Remove Band or player: Comfort" }).getAttribute("href")).toBe("/shows?song=tiger-song&kind=spoken&setlist=1");
+  });
+
+  it("opens a picker that loads its names with the whole filter, narrows as you type, and keeps a pick that leaves no show (HSA-679)", async () => {
+    vi.useRealTimers();
+    const names = [
+      { value: "tiger-song", label: "Tiger Song", count: 0 },
+      { value: "other-song", label: "Other Song", count: 3 },
+    ];
+    const fetched: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (href: string) => (fetched.push(href), new Response(JSON.stringify(names), { status: 200 }))));
+    const links: LinkFilters = { ...NO_LINK_FILTERS, picks: [{ key: "song", value: "tiger-song", label: "Tiger Song", found: 1 }] };
+    const bar = list("song=tiger-song&setlist=1", links, 40);
+    fireEvent.click(within(bar).getByRole("button", { name: /^Song: Tiger Song/ }));
+    const panel = screen.getByRole("dialog", { name: "Song" });
+    expect(await within(panel).findByText("No show matches this name and the other filters.")).toBeTruthy();
+    expect(fetched).toEqual(["/api/show-picks?song=tiger-song&setlist=1&pick=song"]);
+    const box = within(panel).getByRole("combobox");
+    fireEvent.focus(box);
+    expect(within(panel).getAllByRole("option").map((one) => one.textContent)).toEqual(["Tiger Song0", "Other Song3"]);
+    fireEvent.change(box, { target: { value: "oth" } });
+    expect(within(panel).getAllByRole("option").map((one) => one.textContent)).toEqual(["Other Song3"]);
+    vi.unstubAllGlobals();
   });
 
   it("says in the page that no show passes the filters together, and takes it back (HSA-674)", () => {
@@ -292,10 +316,10 @@ describe("the pill row on a phone (HSA-598)", () => {
 
   it("opens a pill's panel as a bottom sheet over a dimmed page, with a grab bar and the filter's name", () => {
     const bar = list();
-    fireEvent.click(within(bar).getByRole("button", { name: /^Band/ }));
-    const sheet = screen.getByRole("dialog", { name: "Band" });
+    fireEvent.click(within(bar).getByRole("button", { name: /^Kind of show/ }));
+    const sheet = screen.getByRole("dialog", { name: "Kind of show" });
     expect(sheet.querySelector("[data-grab-bar]")).not.toBeNull();
-    expect(within(sheet).getByRole("heading", { name: "Band" })).toBeTruthy();
+    expect(within(sheet).getByRole("heading", { name: "Kind of show" })).toBeTruthy();
     expect(document.querySelector("[data-sheet-shade]")).not.toBeNull();
     expect(document.body.style.overflow).toBe("hidden");
     expect(within(sheet).queryByRole("button", { name: "Done" })).toBeNull();
@@ -303,12 +327,12 @@ describe("the pill row on a phone (HSA-598)", () => {
 
   it("ends with a Show N shows button: the list has already changed, and the button closes the sheet", () => {
     const bar = list();
-    const pill = within(bar).getByRole("button", { name: /^Band/ });
+    const pill = within(bar).getByRole("button", { name: /^Kind of show/ });
     fireEvent.click(pill);
-    const sheet = screen.getByRole("dialog", { name: "Band" });
+    const sheet = screen.getByRole("dialog", { name: "Kind of show" });
     expect(within(sheet).getByRole("button", { name: "Show 4 shows" })).toBeTruthy();
-    fireEvent.click(within(sheet).getByRole("checkbox", { name: /^Comfort/ }));
-    expect(listed()).toEqual([2]);
+    fireEvent.click(within(sheet).getByRole("checkbox", { name: /^Interviews/ }));
+    expect(listed()).toEqual([3]);
     fireEvent.click(within(sheet).getByRole("button", { name: "Show 1 show" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(pill);

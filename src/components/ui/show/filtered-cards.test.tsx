@@ -72,7 +72,7 @@ function pickYear(bar: HTMLElement, year: number) {
 describe("the plain shows page's pill row (HSA-608)", () => {
   it("shows every card with no filter, and draws no style", () => {
     const bar = open();
-    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Dates", "Band", "Kind of show", "Has a setlist", "Has a recording"]);
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Dates", "Band or player", "Place", "Song", "Kind of show", "Has a setlist", "Has a recording"]);
     expect(status()).toBe("5 shows");
     expect(document.querySelector("style")).toBeNull();
   });
@@ -94,10 +94,8 @@ describe("the plain shows page's pill row (HSA-608)", () => {
     expect(address()).toBe("/shows");
   });
 
-  it("filters by band and by kind of show", () => {
-    const bar = open();
-    fireEvent.click(within(bar).getByRole("button", { name: /^Band/ }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Band" })).getByRole("checkbox", { name: /^Comfort/ }));
+  it("filters by an old address's band group and by kind of show", () => {
+    const bar = open("band=comfort");
     expect(showing()).toEqual([2, 4]);
     expect(hiddenYears()).toEqual(["null", "1980"]);
     fireEvent.click(within(bar).getByRole("button", { name: /^Kind of show/ }));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseShowListQuery } from "@/lib/validation/show-list";
-import { hasLinkFilters, linkFiltersOf, linkPills, listFilterHref, NO_LINK_FILTERS, songMarkStyle, unknownLines, type LinkFilters, type ListPick } from "./link-filters";
+import { hasLinkFilters, linkFiltersOf, linkPills, listFilterHref, NO_LINK_FILTERS, pickHref, pickOptionsHref, songMarkStyle, unknownLines, type LinkFilters, type ListPick } from "./link-filters";
 import { listCrumb, listHeadingName, listThemeGroup, listTitle } from "./list-title";
 import { listFilterOf, NO_BROWSER_FILTER, type BrowserFilter } from "./show-filters";
 import { yearPeriod } from "./period";
@@ -17,6 +17,18 @@ const unknown: ListPick = { key: "song", value: "zzz", label: "“zzz”", found
 const links = (...picks: ListPick[]): LinkFilters => ({ ...NO_LINK_FILTERS, picks });
 const filter = (change: Partial<BrowserFilter> = {}): BrowserFilter => ({ ...NO_BROWSER_FILTER, ...change });
 const in1978 = { dates: yearPeriod(1978) };
+
+describe("the pickers' addresses (HSA-679)", () => {
+  it("puts a pick in the place of the old one of its key, and keeps every other filter", () => {
+    expect(pickHref("song", "other-song", filter(in1978), links(band, song))).toBe("/shows/1978?who=band%3Acomfort&song=other-song");
+    expect(pickHref("place", "test-hall", filter({ rec: true }))).toBe("/shows?place=test-hall&rec=1");
+  });
+
+  it("asks for a picker's names with the list's whole filter, its own pick and the dates too", () => {
+    expect(pickOptionsHref("who", filter({ ...in1978, setlist: true }), links(band, hall))).toBe("/api/show-picks?date=1978&place=test-hall&who=band%3Acomfort&setlist=1&pick=who");
+    expect(pickOptionsHref("song", filter())).toBe("/api/show-picks?pick=song");
+  });
+});
 
 describe("the address of a combination", () => {
   it("holds every filter, and reads back the same", () => {
