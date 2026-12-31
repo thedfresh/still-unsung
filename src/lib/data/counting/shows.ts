@@ -4,7 +4,7 @@ import { showIndex } from "@/lib/data/order";
 import { allOf, hiddenWhere, visibleWhere } from "@/lib/data/visibility";
 import { playedOrHeardMark, type HeardWord } from "./heard";
 import type { ShowStatus } from "@/generated/prisma/enums";
-import { countedShowWhere, HUNTER_ABSENT, listedShowWhere, listedShowWithPlayWhere, playedOrHeardWhere, showThatWasNotWhere } from "./where";
+import { countedShowWhere, HUNTER_ABSENT, listedPlayWhere, listedShowWhere, listedShowWithPlayWhere, playedOrHeardWhere, showThatWasNotWhere } from "./where";
 
 /**
  * The counts of shows (HSA-292), on the one counted-show rule (`countedShowWhere`). A raw query
@@ -35,6 +35,14 @@ export async function listedShowIds(db: PrismaClient): Promise<number[]> {
 /** The IDs of the listed shows where any of these works is played (`listedShowWithPlayWhere`): the show list's song filter. One query. */
 export async function listedShowsWithWorks(db: PrismaClient, workIds: number[]): Promise<number[]> {
   return (await db.show.findMany({ where: listedShowWithPlayWhere({ workId: { in: workIds } }), select: { id: true } })).map((row) => row.id);
+}
+
+/** The listed shows of each work played at one (`listedPlayWhere`): the show list's song filter, for every work at once. One query. */
+export async function listedShowsOfEachWork(db: PrismaClient): Promise<Map<number, Set<number>>> {
+  const rows = await db.segment.findMany({ where: listedPlayWhere(), select: { workId: true, set: { select: { showId: true } } } });
+  const out = new Map<number, Set<number>>();
+  for (const row of rows) if (row.workId !== null) out.set(row.workId, (out.get(row.workId) ?? new Set<number>()).add(row.set.showId));
+  return out;
 }
 
 /** A listed show (item 189): a page lists every one and counts every one (item 224). */

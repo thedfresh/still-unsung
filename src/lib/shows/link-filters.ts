@@ -84,6 +84,29 @@ export function listFilterHref(filter: BrowserFilter, links: LinkFilters = NO_LI
   return unread ? `${href}${href.includes("?") ? "&" : "?"}${unread}` : href;
 }
 
+/**
+ * The list's address with one picker's name picked (HSA-679): the new pick takes the place of the
+ * old one of its key, and every other filter stays. A pick is a link: the server loads its shows.
+ */
+export function pickHref(key: PickKey, value: string, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
+  const others = links.picks.filter((pick) => pick.key !== key);
+  return listFilterHref(filter, { ...links, picks: [...others, { key, value, label: value, found: 1 }] });
+}
+
+/** The path of the pickers' names (`src/app/api/show-picks/route.ts`). */
+export const SHOW_PICKS_PATH = "/api/show-picks";
+
+/**
+ * The address of one picker's names (HSA-679): the list's whole filter, the browser's too, so each
+ * count is what the list shows after the pick. The picker's own pick stays, so it is always offered.
+ */
+export function pickOptionsHref(key: PickKey, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
+  const picked = Object.fromEntries(links.picks.map((pick) => [pick.key, pick.value]));
+  const own = withBrowserFilter({ ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: links.date, on: links.on }, filter);
+  const href = listHref({ ...SHOWS_LIST, path: SHOW_PICKS_PATH }, own);
+  return `${href}${href.includes("?") ? "&" : "?"}pick=${key}`;
+}
+
 /** One of the server's filters as a pill that is on: its name, and the list without it. */
 export interface LinkPill {
   /** One of its own per pill of the row. */

@@ -5,8 +5,9 @@ import { useRef } from "react";
 import { PanelBox, usePanels } from "@/components/ui/filter-panels";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
-import type { LinkPill } from "@/lib/shows/link-filters";
-import { sheetButtonWords, shownOfWords } from "@/lib/shows/show-list";
+import { PICK_KEYS, pickHref, pickOptionsHref, type LinkFilters, type LinkPill, type PickKey } from "@/lib/shows/link-filters";
+import { sheetButtonWords, SHOW_PICK_WORDS, shownOfWords } from "@/lib/shows/show-list";
+import { PickerPanel } from "./show-pickers";
 import { bandCounts, kindCounts, NO_BROWSER_FILTER, pillWords, sameFilter, shownIds, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import type { YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
@@ -22,7 +23,10 @@ export interface PillScope {
   total?: number;
 }
 
-type PanelKey = "dates" | "bands" | "kinds";
+type PanelKey = "dates" | "bands" | "kinds" | PickKey;
+
+/** True for the panel of a picker: Band or player, Place or Song. */
+const isPickKey = (key: PanelKey): key is PickKey => (PICK_KEYS as readonly string[]).includes(key);
 
 /** Toggle one value in a list. */
 function toggled<V>(values: readonly V[], value: V): V[] {
@@ -71,13 +75,19 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * phone as a bottom sheet. The steps to the year before and after are in the page's header
  * (`ListHero`), not here.
  */
-export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands = true }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; links?: readonly LinkPill[]; clearHref: string; bands?: boolean }) {
+export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands = true, server }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; links?: readonly LinkPill[]; clearHref: string; bands?: boolean; server?: LinkFilters }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panels = usePanels<PanelKey>(rootRef);
   const { open } = panels;
   const words = pillWords(filter);
   const shown = shownIds(scope.flags, filter).size;
   const filtered = links.length > 0 || !sameFilter(filter, NO_BROWSER_FILTER);
+  // With the pickers (the shows page, HSA-679), a picked name is in its picker's button, and the
+  // band groups' button shows only for an old address that holds one: Band or player picks a band.
+  const pickPills = server ? links.filter((link) => (PICK_KEYS as readonly string[]).includes(link.key)) : [];
+  const otherPills = links.filter((link) => !pickPills.includes(link));
+  const showBands = bands && (!server || filter.bands.length > 0);
+  const sheet = panels.phone ? sheetButtonWords(shown) : null;
 
   const opener = (key: PanelKey, on: boolean, label: string) => (
     <Pill on={on} {...panels.opener(key)}>
@@ -86,12 +96,32 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
     </Pill>
   );
 
+  const picker = (key: PickKey) => {
+    const pick = server?.picks.find((one) => one.key === key);
+    const remove = pickPills.find((link) => link.key === key);
+    const label = SHOW_PICK_WORDS.label[key];
+    return (
+      // On a phone a picked name comes first in the row, as drawn.
+      <span key={key} className={`flex shrink-0 items-center gap-1 ${pick ? "max-sm:order-first" : ""}`}>
+        {opener(key, pick !== undefined, pick ? `${label}: ${pick.label}` : label)}
+        {remove && (
+          <Link href={remove.href} prefetch={false} scroll={false} aria-label={`Remove ${remove.spoken}`} data-pill={`${key}-remove`} className={`${PILL} ${PILL_ON} px-2 hover:bg-gold-dark`}>
+            <span aria-hidden="true" className="text-lead leading-none font-normal">
+              ×
+            </span>
+          </Link>
+        )}
+      </span>
+    );
+  };
+
   return (
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
       <div className="flex items-center gap-2 overflow-x-auto py-1 sm:flex-wrap sm:overflow-visible">
         {(scope.span || filter.dates || filter.on) && <DatesPill words={words.dates} set={filter.dates !== null || filter.on !== null} opener={panels.opener("dates")} onClear={() => onFilter({ ...filter, dates: null, on: null })} />}
-        {bands && opener("bands", filter.bands.length > 0, words.bands)}
-        {links.map((link) => (
+        {server && PICK_KEYS.map(picker)}
+        {showBands && opener("bands", filter.bands.length > 0, words.bands)}
+        {otherPills.map((link) => (
           <LinkPillLink key={link.key} link={link} />
         ))}
         {opener("kinds", tidyKinds(filter.kinds).length > 0, words.kinds)}
@@ -123,7 +153,19 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
       </div>
       {open && (
         <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
-          <OpenPanel open={open} id={panels.panelId} scope={scope} filter={filter} sheet={panels.phone ? sheetButtonWords(shown) : null} onFilter={onFilter} onDone={() => panels.close(true)} />
+          {isPickKey(open) ? (
+            <PickerPanel
+              id={panels.panelId}
+              pick={open}
+              href={pickOptionsHref(open, filter, server)}
+              picked={server?.picks.find((one) => one.key === open)?.value ?? null}
+              sheet={sheet}
+              onPick={(value) => window.location.assign(pickHref(open, value, filter, server))}
+              onDone={() => panels.close(true)}
+            />
+          ) : (
+            <OpenPanel open={open} id={panels.panelId} scope={scope} filter={filter} sheet={sheet} onFilter={onFilter} onDone={() => panels.close(true)} />
+          )}
         </PanelBox>
       )}
     </div>
