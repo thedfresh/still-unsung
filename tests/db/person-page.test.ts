@@ -8,7 +8,7 @@ import { getPublicShow } from "@/lib/data/public/show";
 import { find } from "@/lib/data/search/find";
 import { suggest } from "@/lib/data/search/suggest";
 import { resolveLinks } from "@/lib/data/text/render";
-import { allOf, personPageSql, personPageWhere } from "@/lib/data/visibility";
+import { allOf, performerPageWhere, personPageSql, personPageWhere } from "@/lib/data/visibility";
 import { findWho } from "@/lib/data/shows/public-list-find";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -99,6 +99,21 @@ async function withPageByPrisma(): Promise<Set<number>> {
 }
 
 describe("a person's page follows from the person's links", () => {
+  it("the short rule for people found performing agrees with the whole rule", async () => {
+    // A member of a band, the usual lineup entry.
+    const member = await entity("PERSON");
+    await query(`INSERT INTO people (id, name, key, slug, "updatedAt") VALUES ($1, 'Pagetest member', $2, $2, now())`, [member, `pagetest-member-${tag}`]);
+    const band = await entity("BAND");
+    await query(`INSERT INTO bands (id, name, slug, "updatedAt") VALUES ($1, 'Pagetest Band', $2, now())`, [band, `pagetest-band-${tag}`]);
+    await query(`INSERT INTO lineup_entries (id, "personId", "bandId", "updatedAt") VALUES ($1, $2, $3, now())`, [await entity("LINEUP_ENTRY"), member, band]);
+    const performers = [member, ...(["lineup", "vocal", "singer", "privatePerson"] satisfies Kind[]).flatMap((kind) => ids.get(kind) ?? [])];
+    const read = async (where: Prisma.PersonWhereInput) => (await db.person.findMany({ where: allOf(where, { id: { in: performers } }), select: { id: true }, orderBy: { id: "asc" } })).map((row) => row.id);
+    expect(performers).toHaveLength(5);
+    const paged = await read(performerPageWhere());
+    expect(paged).toContain(member);
+    expect(paged).toEqual(await read(personPageWhere()));
+  });
+
   it.each(WITH_PAGE)("a person with a %s link keeps the page", async (kind) => {
     expect(await resolve(`/people/${slugOf(kind)}`, db)).toMatchObject({ type: "record", kind: "Person", id: ids.get(kind) });
     expect((await getPublicPersonPage(slugOf(kind), db))?.name).toBe(nameOf(kind));

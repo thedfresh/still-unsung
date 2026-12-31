@@ -152,6 +152,28 @@ describe("a lead of one part (HSA-365)", () => {
   });
 });
 
+describe("a read that fails", () => {
+  it.each(["the lineup", "the sets"])("%s: the call fails, and no other promise is left unhandled", async (which) => {
+    const plays = await songPerformances(db);
+    expect(plays.length).toBeGreaterThan(0);
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    const fail = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error("connection lost")), ms));
+    // The lineup is the one raw query; the sets' places are the first read of `set`.
+    const failing = new Proxy(db, {
+      get: (target, name) => {
+        if (name === "$queryRaw") return () => fail(which === "the lineup" ? 0 : 60);
+        if (name === "set") return { findMany: () => fail(which === "the lineup" ? 60 : 0) };
+        return Reflect.get(target, name);
+      },
+    });
+    await expect(performersOf(failing, plays)).rejects.toThrow("connection lost");
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+});
+
 describe("several lead singers (HSA-459)", () => {
   async function lead(segmentId: number, personId: number, scope: { passageId?: number } = {}) {
     await query(`INSERT INTO vocal_entries (id, "segmentId", "personId", role, "passageId", "updatedAt") VALUES ($1, $2, $3, 'LEAD', $4, now())`, [await entity("VOCAL_ENTRY"), segmentId, personId, scope.passageId ?? null]);

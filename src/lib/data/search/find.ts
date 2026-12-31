@@ -53,16 +53,12 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   if (text.trim() === "") return NOTHING;
   const date = parseDate(text);
   if (date) return { ...NOTHING, date: dateTarget(text), shows: await showResults(db, { date }, { limit: EVERY }) };
-  const names = { text, kinds: PUBLIC_KINDS, viewer: "public", limit: EVERY, pagesOnly: true } as const;
-  // The names a public page shows say which records match by a whole name; the other names only find a record.
-  const [hits, shown] = await Promise.all([matchNames(db, { ...names, scope: "all" }), matchNames(db, { ...names, scope: "shown" })]);
-  const keyOf = (hit: NameHit) => `${hit.kind}-${hit.id}`;
-  const whole = new Set(shown.filter((hit) => hit.rank === 0).map(keyOf));
+  const hits = await matchNames(db, { text, kinds: PUBLIC_KINDS, viewer: "public", scope: "all", limit: EVERY, pagesOnly: true });
   const events = hits.filter((hit) => hit.kind === "event");
   const listed = events.slice(0, FIND_LIMIT);
   const shows = await showResults(db, { eventNames: listed.map((event) => event.label) }, { limit: EVERY });
   const groups = PUBLIC_KINDS.filter((kind) => kind !== "event").flatMap((kind) => {
-    const items = hits.filter((hit) => hit.kind === kind).map((hit) => ({ ...suggestionOf(hit), id: hit.id, slug: hit.slug, rank: matchRank(text, hit.label, whole.has(keyOf(hit))) }));
+    const items = hits.filter((hit) => hit.kind === kind).map((hit) => ({ ...suggestionOf(hit), id: hit.id, slug: hit.slug, rank: matchRank(text, hit.label, hit.whole) }));
     return items.length > 0 ? [{ kind, items }] : [];
   });
   return {

@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Delivery, PrismaClient } from "@/generated/prisma/client";
 import { showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import { cardMarkOf } from "./card-marks";
@@ -15,6 +15,8 @@ export interface SongPerformance {
   segmentId: number;
   setId: number;
   showId: number;
+  /** The segment's own delivery; null when it has the work's default. The singer rule reads it. */
+  delivery: Delivery | null;
   /**
    * Null for a counted play (`countedPlayWhere`). Else how the song was heard: a heard word, or the
    * type of a show that does not count, in lower case ("studio session"; item 189).
@@ -33,23 +35,23 @@ const HEARD_ORDER: readonly HeardWord[] = ["fragment", "quote", "aborted", "soun
  */
 export async function songPerformances(db: PrismaClient): Promise<SongPerformance[]> {
   const [segments, quotes, sets] = await Promise.all([
-    db.segment.findMany({ where: allOf(performedAtListedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }), select: { id: true, workId: true, setId: true, extent: true } }),
+    db.segment.findMany({ where: allOf(performedAtListedShowWhere(), { workId: { not: null }, work: visibleWhere("work") }), select: { id: true, workId: true, setId: true, extent: true, delivery: true } }),
     db.reference.findMany({ where: allOf(quotedWhere(null), { to: { work: { is: visibleWhere("work") } } }), select: { toId: true, fromId: true, from: { select: { segment: { select: { setId: true } } } } } }),
     db.set.findMany({ select: { id: true, showId: true, setType: { select: { includeInStats: true } }, show: { select: { showType: { select: { name: true, includeInStats: true } } } } } }),
   ]);
   const setOf = new Map(sets.map((set) => [set.id, set]));
   const out: SongPerformance[] = [];
-  for (const { id, workId, setId, extent } of segments) {
+  for (const { id, workId, setId, extent, delivery } of segments) {
     const set = setOf.get(setId);
     if (workId === null || !set) continue;
     const { name, includeInStats: showCounts } = set.show.showType;
     const mark = cardMarkOf(extent, { setCounts: set.setType.includeInStats, showCounts });
     const heard = !showCounts ? name.toLowerCase() : mark === "played" ? null : mark;
-    out.push({ workId, segmentId: id, setId, showId: set.showId, heard, quoted: false });
+    out.push({ workId, segmentId: id, setId, showId: set.showId, delivery, heard, quoted: false });
   }
   for (const { toId, fromId, from } of quotes) {
     const set = from.segment ? setOf.get(from.segment.setId) : undefined;
-    if (set) out.push({ workId: toId, segmentId: fromId, setId: set.id, showId: set.showId, heard: "quote", quoted: true });
+    if (set) out.push({ workId: toId, segmentId: fromId, setId: set.id, showId: set.showId, delivery: null, heard: "quote", quoted: true });
   }
   return out;
 }

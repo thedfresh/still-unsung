@@ -42,6 +42,8 @@ export interface NameHit {
   via: NameVia;
   /** 0: the whole name; 1: the start of the name; 2: inside the name. */
   rank: 0 | 1 | 2;
+  /** True when the text is one whole name that a public page shows (the names of scope `shown`), whichever name `matched` holds. */
+  whole: boolean;
 }
 
 export interface NameQuery {
@@ -62,51 +64,51 @@ export interface NameQuery {
 /** A row of the match query: the hit, and for a work what its title rule reads. */
 type FoundRow = Omit<NameHit, "matched"> & { name: string; shared: boolean | null; traditional: boolean | null; workKind: string | null; credits: (TitleCredit & { isHunter: boolean })[] | null };
 
-/** The name rows of every kind asked for: `kind, id, label, slug, name, via`. Table names here are fixed words. */
+/** The name rows of every kind asked for: `kind, id, label, slug, name, via, shown` (`shown`: a public page shows the name). Table names here are fixed words. */
 function nameRows(kinds: readonly NameKind[], viewer: Viewer, scope: NameScope): Prisma.Sql[] {
   // The first row of a UNION names the columns. It is empty, so every other row may leave them unnamed.
   const rows: Prisma.Sql[] = [
-    Prisma.sql`SELECT NULL::text AS kind, NULL::int AS id, NULL::text AS label, NULL::text AS slug, NULL::text AS name, NULL::text AS via WHERE FALSE`,
+    Prisma.sql`SELECT NULL::text AS kind, NULL::int AS id, NULL::text AS label, NULL::text AS slug, NULL::text AS name, NULL::text AS via, NULL::boolean AS shown WHERE FALSE`,
   ];
   const wider = scope !== "shown";
   if (kinds.includes("work")) {
     const visible = visibleSql("work", "w.id", viewer);
-    rows.push(Prisma.sql`SELECT 'work' AS kind, w.id, w.title AS label, w.slug, w.title AS name, 'name' AS via FROM works w WHERE ${visible}`);
+    rows.push(Prisma.sql`SELECT 'work' AS kind, w.id, w.title AS label, w.slug, w.title AS name, 'name' AS via, TRUE AS shown FROM works w WHERE ${visible}`);
     const others = wider ? Prisma.sql`w."otherNames"` : Prisma.sql`w."shownOtherNames"`;
-    rows.push(Prisma.sql`SELECT 'work', w.id, w.title, w.slug, o, 'other' FROM works w CROSS JOIN LATERAL unnest(${others}) AS o WHERE ${visible}`);
-    if (wider) rows.push(Prisma.sql`SELECT 'work', w.id, w.title, w.slug, o, 'spelling' FROM works w CROSS JOIN LATERAL unnest(w."matchSpellings") AS o WHERE ${visible}`);
+    rows.push(Prisma.sql`SELECT 'work', w.id, w.title, w.slug, o, 'other', o = ANY(w."shownOtherNames") FROM works w CROSS JOIN LATERAL unnest(${others}) AS o WHERE ${visible}`);
+    if (wider) rows.push(Prisma.sql`SELECT 'work', w.id, w.title, w.slug, o, 'spelling', FALSE FROM works w CROSS JOIN LATERAL unnest(w."matchSpellings") AS o WHERE ${visible}`);
     if (scope === "editor") {
-      rows.push(Prisma.sql`SELECT 'work', w.id, w.title, w.slug, va.name, 'variant' FROM variants va JOIN versions v ON v.id = va."versionId" JOIN works w ON w.id = v."workId" WHERE ${visible}`);
+      rows.push(Prisma.sql`SELECT 'work', w.id, w.title, w.slug, va.name, 'variant', FALSE FROM variants va JOIN versions v ON v.id = va."versionId" JOIN works w ON w.id = v."workId" WHERE ${visible}`);
     }
   }
   if (kinds.includes("person")) {
     const visible = visibleSql("person", "t.id", viewer);
-    rows.push(Prisma.sql`SELECT 'person', t.id, t.name, t.slug, t.name, 'name' FROM people t WHERE ${visible}`);
-    if (wider) rows.push(Prisma.sql`SELECT 'person', t.id, t.name, t.slug, o, 'other' FROM people t CROSS JOIN LATERAL unnest(t."otherNames") AS o WHERE ${visible}`);
+    rows.push(Prisma.sql`SELECT 'person', t.id, t.name, t.slug, t.name, 'name', TRUE FROM people t WHERE ${visible}`);
+    if (wider) rows.push(Prisma.sql`SELECT 'person', t.id, t.name, t.slug, o, 'other', FALSE FROM people t CROSS JOIN LATERAL unnest(t."otherNames") AS o WHERE ${visible}`);
   }
   if (kinds.includes("band")) {
     const visible = visibleSql("band", "t.id", viewer);
-    rows.push(Prisma.sql`SELECT 'band', t.id, t.name, t.slug, t.name, 'name' FROM bands t WHERE ${visible}`);
-    rows.push(Prisma.sql`SELECT 'band', t.id, t.name, t.slug, t."displayName", 'name' FROM bands t WHERE t."displayName" IS NOT NULL AND ${visible}`);
+    rows.push(Prisma.sql`SELECT 'band', t.id, t.name, t.slug, t.name, 'name', TRUE FROM bands t WHERE ${visible}`);
+    rows.push(Prisma.sql`SELECT 'band', t.id, t.name, t.slug, t."displayName", 'name', TRUE FROM bands t WHERE t."displayName" IS NOT NULL AND ${visible}`);
   }
   if (kinds.includes("place")) {
     // The label is the main name the viewer may see (item 194); any visible name matches.
-    rows.push(Prisma.sql`SELECT 'place', p.id, ${mainNameSql("p", viewer)}, p.slug, pn.name, 'name' FROM place_names pn JOIN places p ON p.id = pn."placeId" WHERE ${visibleSql("placeName", "pn.id", viewer)}`);
+    rows.push(Prisma.sql`SELECT 'place', p.id, ${mainNameSql("p", viewer)}, p.slug, pn.name, 'name', TRUE FROM place_names pn JOIN places p ON p.id = pn."placeId" WHERE ${visibleSql("placeName", "pn.id", viewer)}`);
   }
   if (kinds.includes("event")) {
     // An event is a name on its shows (item 147), with no record of its own: one hit for each
     // name that a show the viewer may see holds. Its ID is the first such show's, only to tell
     // the hits apart; its shows are picked by the name.
-    rows.push(Prisma.sql`SELECT 'event', min(s.id), s."eventName", NULL::text, s."eventName", 'name' FROM shows s WHERE s."eventName" IS NOT NULL AND ${visibleSql("show", "s.id", viewer)} GROUP BY s."eventName"`);
+    rows.push(Prisma.sql`SELECT 'event', min(s.id), s."eventName", NULL::text, s."eventName", 'name', TRUE FROM shows s WHERE s."eventName" IS NOT NULL AND ${visibleSql("show", "s.id", viewer)} GROUP BY s."eventName"`);
   }
   // Sources and subjects have no public page yet: only the admin and the agent look for them.
   if (viewer === "admin" && kinds.includes("source")) {
-    rows.push(Prisma.sql`SELECT 'source', t.id, t.title, NULL::text, t.title, 'name' FROM sources t`);
-    if (wider) rows.push(Prisma.sql`SELECT 'source', t.id, t.title, NULL::text, o, 'other' FROM sources t CROSS JOIN LATERAL unnest(t."otherNames") AS o`);
+    rows.push(Prisma.sql`SELECT 'source', t.id, t.title, NULL::text, t.title, 'name', TRUE FROM sources t`);
+    if (wider) rows.push(Prisma.sql`SELECT 'source', t.id, t.title, NULL::text, o, 'other', FALSE FROM sources t CROSS JOIN LATERAL unnest(t."otherNames") AS o`);
   }
   if (viewer === "admin" && kinds.includes("subject")) {
-    rows.push(Prisma.sql`SELECT 'subject', t.id, t.name, t.slug, t.name, 'name' FROM subjects t`);
-    if (wider) rows.push(Prisma.sql`SELECT 'subject', t.id, t.name, t.slug, o, 'other' FROM subjects t CROSS JOIN LATERAL unnest(t."otherNames") AS o`);
+    rows.push(Prisma.sql`SELECT 'subject', t.id, t.name, t.slug, t.name, 'name', TRUE FROM subjects t`);
+    if (wider) rows.push(Prisma.sql`SELECT 'subject', t.id, t.name, t.slug, o, 'other', FALSE FROM subjects t CROSS JOIN LATERAL unnest(t."otherNames") AS o`);
   }
   return rows;
 }
@@ -142,18 +144,19 @@ export async function matchNames(db: PrismaClient, query: NameQuery): Promise<Na
   // Without that filter, a public hit of a person or a band with no page has no slug, so no reader's link leads to a page that does not exist.
   const slug = query.viewer === "public" && !pagesOnly ? Prisma.sql`CASE WHEN ${hasPage("t")} THEN t.slug END` : Prisma.sql`t.slug`;
   const found = await db.$queryRaw<FoundRow[]>(Prisma.sql`
-    SELECT t.kind, t.id, t.label, ${slug} AS slug, t.name, t.via, t.rank,
+    SELECT t.kind, t.id, t.label, ${slug} AS slug, t.name, t.via, t.rank, t.whole,
       CASE WHEN t.kind = 'work' THEN ${sharedTitle} END AS shared,
       CASE WHEN t.kind = 'work' THEN (SELECT w.traditional FROM works w WHERE w.id = t.id) END AS traditional,
       CASE WHEN t.kind = 'work' THEN (SELECT k.name FROM works w JOIN work_kinds k ON k.id = w."workKindId" WHERE w.id = t.id) END AS "workKind",
       CASE WHEN t.kind = 'work' THEN ${writing} END AS credits
     FROM (
-      SELECT d.kind, d.id, d.label, d.slug, d.name, d.via, d.rank
+      SELECT d.kind, d.id, d.label, d.slug, d.name, d.via, d.rank, d.whole
       FROM (
-        SELECT DISTINCT ON (m.kind, m.id) m.kind, m.id, m.label, m.slug, m.name, m.via, m.rank
+        SELECT DISTINCT ON (m.kind, m.id) m.kind, m.id, m.label, m.slug, m.name, m.via, m.rank, m.whole
         FROM (
           SELECT n.kind, n.id, n.label, n.slug, n.name, n.via,
-            CASE WHEN x.f = ${text} THEN 0 WHEN x.f LIKE ${starts} THEN 1 ELSE 2 END AS rank
+            CASE WHEN x.f = ${text} THEN 0 WHEN x.f LIKE ${starts} THEN 1 ELSE 2 END AS rank,
+            bool_or(n.shown AND x.f = ${text}) OVER (PARTITION BY n.kind, n.id) AS whole
           FROM (${Prisma.join(rows, " UNION ALL ")}) n
           CROSS JOIN LATERAL (SELECT ${foldSql(Prisma.sql`n.name`)} AS f) x
           WHERE x.f LIKE ${inside} AND n.label IS NOT NULL

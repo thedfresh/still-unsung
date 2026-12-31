@@ -3,7 +3,7 @@ import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { neighboursOf } from "@/lib/works/neighbours";
 import { showBandTheme } from "@/lib/band-theme";
-import { workPlaysAndSummary } from "@/lib/data/counting";
+import { workPlaysAndSummary, type WorkPlay } from "@/lib/data/counting";
 import { getTimelineCards, readShowDates, type ShowDateRow } from "@/lib/data/cards";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
 import { groupOfBand, showFlagsOf, spokenWordShows } from "@/lib/data/shows/public-list";
@@ -17,6 +17,18 @@ import { spanOf } from "./chosen-shows";
 import { recordFilters } from "./record-shows";
 import { loadShowSegments, type ShowSegmentRow } from "./work-plays";
 import type { PublicPerformance, PublicPerformanceRow, PublicPerformances, PublicSongPerformances, SongPageList } from "./work-types";
+
+/** A row's kind in words: a row at a show whose type does not count is named by that type ("studio session", item 189). */
+const rowKind = (play: WorkPlay): string => (play.kind === "uncounted show" ? (play.showType ?? "show").toLowerCase() : play.kind);
+
+/**
+ * The rows of a song's page in short, in the show order: each show and how the song was played
+ * there, and how many count. For the search page, which draws the shows as cards. No date or place is read.
+ */
+export async function getPublicWorkRows(workId: number, db: PrismaClient = getPrisma()): Promise<{ total: number; rows: { showId: number; kind: string }[] }> {
+  const { plays, summary } = await workPlaysAndSummary(db, workId);
+  return { total: summary.timesPlayed, rows: plays.map((play) => ({ showId: play.showId, kind: rowKind(play) })) };
+}
 
 /** A song's performances, with the shows of its rows as the one read of them gave them. */
 interface SongRead {
@@ -45,8 +57,7 @@ async function readSong(workId: number, db: PrismaClient): Promise<SongRead> {
         show: show.label,
         segmentId: play.segmentId,
         gap: play.gap,
-        // A row at a show whose type does not count is named by that type ("studio session", item 189).
-        kind: uncounted ? (play.showType ?? "show").toLowerCase() : play.kind,
+        kind: rowKind(play),
         showKind: uncounted && play.showType ? showTypeNote(play.showType) : null,
         mark: play.mark,
         showBand: showBandTheme(show.band),

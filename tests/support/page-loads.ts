@@ -26,6 +26,7 @@ import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
+import { readSearchPage } from "@/lib/data/public/search-shows";
 import { find, suggest } from "@/lib/data/search";
 import { renderText } from "@/lib/data/text";
 import { visibleWhere } from "@/lib/data/visibility";
@@ -127,7 +128,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Show page, Complete view", kind: "record", load: () => showPage(biggestShow.slug, "complete") },
     { name: "Show page, Sources view", kind: "record", load: () => showPage(biggestShow.slug, "sources") },
     { name: "Show page, year-only show", kind: "record", load: () => showPage(yearOnlyShow.slug, "compact") },
-    { name: "Song list", kind: "pass", load: () => listPublicSongs(songs, db) },
+    { name: "Song list", kind: "pass", limit: { queries: 18, rows: 15_500 }, load: () => listPublicSongs(songs, db) },
     { name: "Song list, searched for the leak text", kind: "pass", load: () => listPublicSongs(parseQuery(songListParamsSchema, { q: LEAK_MARK }), db) },
     { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", limit: { queries: 18, rows: 3800 }, load: () => workPage(busiestWork) },
     { name: `Song page, most played, Full setlists tab (${works[0][1]} segments)`, kind: "record", limit: { queries: 30, rows: 11_500 }, load: () => workPage(busiestWork, "setlists") },
@@ -143,6 +144,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Hunter on tape, no setlist or recording (HSA-666)", kind: "pass", load: () => readTapesWanted("none", db) },
     { name: "Recent updates, the last 90 days (HSA-655)", kind: "pass", load: () => readRecentUpdates({ kind: "all", days: 90 }, db) },
     // Search and the header box's suggestions (HSA-319): the leak text, and a private venue's name.
+    { name: "Search results, for the most played song", kind: "pass", limit: { queries: 31, rows: 15_500 }, load: () => readSearchPage(plan.works[busiestWork].title, {}, db) },
     { name: "Search results, for the leak text", kind: "pass", load: () => find(LEAK_MARK, db) },
     { name: "Search results, for a private venue's name", kind: "pass", load: () => find("Private Venue", db) },
     { name: "Search suggestions, for the leak text", kind: "record", load: () => suggest(LEAK_MARK, db) },
