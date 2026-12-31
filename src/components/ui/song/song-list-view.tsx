@@ -14,7 +14,7 @@ const SongTable = island("instant-table", InstantTable);
 
 /**
  * A date column. Under 1024 px its cells wrap at a space ("(Late)", "to 1963-05-19"), so the table
- * fits an iPad in portrait; the width keeps a date on one line (HSA-682).
+ * fits an iPad in portrait; the width holds one date, and `Cell` never breaks inside a date (HSA-682).
  */
 const DATE_COLUMN = "sm:min-w-28 lg:whitespace-nowrap";
 

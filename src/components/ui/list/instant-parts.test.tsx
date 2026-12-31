@@ -29,4 +29,10 @@ describe("Cell", () => {
     expect(container.textContent).toBe("Hunter/Garcia/Lesh");
     expect(container.querySelectorAll("wbr")).toHaveLength(2);
   });
+
+  it("never breaks a line inside a date, and keeps the text and the link's name whole (HSA-682)", () => {
+    const { container } = render(<Cell cell={[{ text: "1963-05-17 to 1963-05-19", href: "/shows/invented" }]} />);
+    expect(screen.getByRole("link", { name: "1963-05-17 to 1963-05-19" })).toBeTruthy();
+    expect([...container.querySelectorAll(".whitespace-nowrap")].map((date) => date.textContent)).toEqual(["1963-05-17", "1963-05-19"]);
+  });
 });

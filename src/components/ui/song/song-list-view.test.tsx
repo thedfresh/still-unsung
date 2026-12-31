@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 // HSA-682: a date cell that never wraps ("1963-05-17 to 1963-05-19", "1978-07-22 (Midnight)") pushes
 // the table wider than an iPad in portrait. jsdom has no layout, so this reads the cells' classes.
-it("lets the two date columns wrap under 1024 px, with room for a whole date on a line", () => {
+it("lets the two date columns wrap under 1024 px", () => {
   const list: PublicSongList = {
     rows: [{ id: 1, title: "Invented Song", slug: "invented-song", plays: 2, first: null, last: null, firstPosition: 1, lastPosition: 2, writtenBy: { text: "Ames", names: [{ label: "Ames", doubt: null }] }, otherNames: [], heardOnly: [] }],
     total: 1,

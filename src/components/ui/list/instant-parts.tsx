@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useAddressQuery, type AddressQuery } from "@/components/ui/page-address";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { BUTTON, CONTROL, FIELD, LIST_LINK, MUTED_LIST_LINK, PILL } from "@/components/ui/styles";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
@@ -30,6 +30,25 @@ export interface PickOption {
 /** A name of a pick list with its count, for a select with no JavaScript: "Ohio (12)". */
 const withCount = (option: PickOption) => (option.count === undefined ? option.label : `${option.label} (${option.count})`);
 
+const DATES = /(\d{4}-\d{2}(?:-\d{2})?)/;
+
+/**
+ * A text whose line breaks only at its spaces, never inside a date: a browser may break
+ * "1963-05-17 to 1963-05-19" after a hyphen (HSA-682). A text with no space or no date stays as it is.
+ */
+function wholeDates(text: string): ReactNode {
+  if (!text.includes(" ") || !DATES.test(text)) return text;
+  return text.split(DATES).map((piece, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {piece}
+      </span>
+    ) : (
+      piece
+    ),
+  );
+}
+
 /**
  * One cell: text or a number, or pieces (a link, words for a screen reader) joined by ", ". A link
  * does not prefetch: a whole list in view would fetch hundreds of pages, and a filter would fetch
@@ -50,11 +69,11 @@ export function Cell({ cell, muted = false }: { cell: InstantCell; muted?: boole
           )}
           {part.href ? (
             <Link href={part.href} prefetch={false} className={muted ? MUTED_LIST_LINK : LIST_LINK}>
-              {part.text}
+              {wholeDates(part.text)}
               {part.sr && <span className="sr-only">{part.sr}</span>}
             </Link>
           ) : (
-            part.text
+            wholeDates(part.text)
           )}
           <UncertainMark doubt={part.doubt} />
           {part.pill && <span className={`ml-1.5 ${PILL}`}>{part.pill}</span>}
