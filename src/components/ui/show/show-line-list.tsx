@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { TITLE_LINK } from "@/components/ui/styles";
+import { groupThemeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { monthDayWords } from "@/lib/data/wording";
 import { rolledIds, rollUp } from "@/lib/shows/roll-up";
-import type { CardSection } from "@/lib/shows/show-filters";
+import { NO_BROWSER_FILTER, type CardSection } from "@/lib/shows/show-filters";
+import { listFilterHref, NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
+import { listThemeGroup } from "@/lib/shows/list-title";
+import { yearPeriod } from "@/lib/shows/period";
 import { showCountWords } from "@/lib/shows/show-list";
 import { cardGroups, type CardGroup } from "./card-groups";
 import { CardListKey } from "./setlist-key";
@@ -46,15 +50,17 @@ export function lineSections(cards: readonly PublicTimelineCard[]): CardSection[
 /**
  * A heading of the list (drawings `Year1976`, `Shows`): the title, the count of its shows in grey,
  * then a rule to the right edge. A filter's style swaps the count for the count left
- * (`data-count-of`).
+ * (`data-count-of`). A year's link keeps the names of the address (`links`: a song, a place, a band
+ * or player).
  */
-function groupHeading(group: CardGroup, level: "year" | "month") {
+function groupHeading(group: CardGroup, level: "year" | "month", links = NO_LINK_FILTERS) {
   const count = group.cards.length;
+  const { dateYear } = group.cards[0].date;
   return (
     <div className={level === "year" ? "line-group" : "line-group line-month"} {...{ [level === "year" ? "data-year-heading" : "data-month-heading"]: "" }}>
       <h2 id={`shows-${group.key}`}>
-        {level === "year" && group.href ? (
-          <Link href={group.href} prefetch={false} className={TITLE_LINK}>
+        {level === "year" && dateYear !== null ? (
+          <Link href={listFilterHref({ ...NO_BROWSER_FILTER, dates: yearPeriod(dateYear) }, links)} prefetch={false} className={TITLE_LINK}>
             {group.title}
             <span className="sr-only">, open the page of this year</span>
           </Link>
@@ -74,15 +80,17 @@ function groupHeading(group: CardGroup, level: "year" | "month") {
  * and its months, each with its heading and count, and each month's shows as rows (`showLine`).
  * The list draws both headings; the page shows the years' and hides the months', and a filter
  * inside one year shows the months' instead (`listHeadings`). Shows roll up within a month only,
- * so a row never crosses a heading. A band's own page leaves the band out of each row (`withBand`).
+ * so a row never crosses a heading. `links` is the filters the server applied: the year links keep
+ * them, and the key takes the colour of a picked band. A band's own page leaves the band out of each row (`withBand`).
  */
-export function ShowLineList({ cards, withBand = true }: { cards: readonly PublicTimelineCard[]; withBand?: boolean }) {
+export function ShowLineList({ cards, withBand = true, links = NO_LINK_FILTERS }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; links?: LinkFilters }) {
+  const theme = links.picks.some((pick) => pick.group) ? groupThemeClass(listThemeGroup(NO_BROWSER_FILTER, links)) : undefined;
   return (
     <div data-card-list className="flex flex-col">
-      <CardListKey cards={cards} />
+      <CardListKey cards={cards} className={theme} />
       {yearsOfLines(cards).map(({ year, months }) => (
         <section key={year.key} data-card-group={year.key} aria-labelledby={`shows-${year.key}`}>
-          {groupHeading(year, "year")}
+          {groupHeading(year, "year", links)}
           {/* A month is a plain block, not a named section: hundreds of months would each be a landmark. */}
           {months.map(({ group, rows }) => (
             <div key={group.key} data-card-group={group.key}>

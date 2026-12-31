@@ -67,7 +67,7 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * link to the list without it (HSA-674). A page passes the shows it filters (`scope`) and the filter, and gets each change at
  * once: no apply button. A page with no dated show has no Dates pill. A page of one band leaves out
  * the Band pill (`bands` false). One panel is open at a time (`usePanels`); Done closes it too. The
- * row scrolls sideways on a narrow screen; the panel opens under it, inside the screen, and on a
+ * row scrolls sideways on a phone and wraps on a wider screen; the panel opens under it, inside the screen, and on a
  * phone as a bottom sheet. The steps to the year before and after are in the page's header
  * (`ListHero`), not here.
  */
@@ -88,7 +88,7 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
 
   return (
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
-      <div className="flex items-center gap-2 overflow-x-auto py-1">
+      <div className="flex items-center gap-2 overflow-x-auto py-1 sm:flex-wrap sm:overflow-visible">
         {(scope.span || filter.dates || filter.on) && <DatesPill words={words.dates} set={filter.dates !== null || filter.on !== null} opener={panels.opener("dates")} onClear={() => onFilter({ ...filter, dates: null, on: null })} />}
         {bands && opener("bands", filter.bands.length > 0, words.bands)}
         {links.map((link) => (

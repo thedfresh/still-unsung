@@ -58,6 +58,7 @@ export const PLAIN_SHOW_LIST: ShowListQuery = {
   kind: [],
   rec: false,
   setlist: false,
+  unread: [],
   page: 1,
 };
 
@@ -65,7 +66,7 @@ export const PLAIN_SHOW_LIST: ShowListQuery = {
 export const SHOWS_LIST: ListAddress<ShowListQuery> = {
   path: "/shows",
   defaults: PLAIN_SHOW_LIST,
-  filters: ["band", "date", "on", "place", "who", "song", "all", "kind", "rec", "setlist"],
+  filters: ["band", "date", "on", "place", "who", "song", "all", "kind", "rec", "setlist", "unread"],
 };
 
 /**

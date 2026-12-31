@@ -118,7 +118,7 @@ describe("the plain shows page's tinted header follows the address's filter (HSA
 describe("a filtered address (HSA-674)", () => {
   const paths = () => {
     const song = `song=${fixture.slugs.alpha}`;
-    return [`/shows?${song}`, `/shows?who=band%3A${fixture.slugs.bandA}&${song}`, `/shows/${YEAR}?${song}&setlist=1`, `/shows?place=${fixture.slugs.hall}&rec=1`, "/shows?song=no-such-song", "/shows?date=soon", "/shows?all=1"];
+    return [`/shows?${song}`, `/shows?who=band%3A${fixture.slugs.bandA}&${song}`, `/shows/${YEAR}?${song}&setlist=1`, `/shows?place=${fixture.slugs.hall}&rec=1`, "/shows?song=no-such-song", "/shows?date=soon", "/shows?band=nonsense", "/shows?all=1"];
   };
 
   it("is one page on both servers: the same rows, filter row and header, with no script", async () => {
@@ -144,6 +144,8 @@ describe("a filtered address (HSA-674)", () => {
     expect(cardIds(page)).toHaveLength(1);
     expect([...page.querySelectorAll("main style")].map((one) => one.textContent).join("")).toContain(`.card-set a[href="/songs/${fixture.slugs.alpha}"]`);
     expect(page.querySelector(`main .card-set a[href="/songs/${fixture.slugs.alpha}"]`)).not.toBeNull();
+    // The heading of a year keeps the names.
+    expect(page.querySelector("main [data-year-heading] a")?.getAttribute("href")).toBe(`/shows/${YEAR}?who=band%3A${fixture.slugs.bandA}&song=${fixture.slugs.alpha}`);
     const hrefs = [...page.querySelectorAll('main [role="search"] a')].map((a) => a.getAttribute("href"));
     expect(hrefs).toEqual([`/shows?song=${fixture.slugs.alpha}`, `/shows?who=band%3A${fixture.slugs.bandA}`, "/shows"]);
   }, 60_000);

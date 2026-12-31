@@ -46,9 +46,11 @@ export interface LinkFilters {
   date: string;
   /** A day of the year the list cannot read, as given; empty for none. */
   on: string;
+  /** The band and kind values the list does not know, as in the address: "band=nonsense". */
+  unread: string[];
 }
 
-export const NO_LINK_FILTERS: LinkFilters = { picks: [], all: false, date: "", on: "" };
+export const NO_LINK_FILTERS: LinkFilters = { picks: [], all: false, date: "", on: "", unread: [] };
 
 /** True when the server must choose the shows of this address. */
 export function hasLinkFilters(query: ShowListQuery): boolean {
@@ -57,8 +59,14 @@ export function hasLinkFilters(query: ShowListQuery): boolean {
 
 /** The server's filters of an address, with the names its records have (`picks`). */
 export function linkFiltersOf(query: ShowListQuery, picks: ListPick[]): LinkFilters {
-  const { all, date, on } = serverQueryOf(query);
-  return { picks, all, date, on };
+  const { all, date, on, unread } = serverQueryOf(query);
+  return { picks, all, date, on, unread };
+}
+
+/** "band=nonsense" as its key and its value. */
+function unreadParts(text: string): [string, string] {
+  const at = text.indexOf("=");
+  return [text.slice(0, at), text.slice(at + 1)];
 }
 
 /**
@@ -71,12 +79,15 @@ export function listFilterHref(filter: BrowserFilter, links: LinkFilters = NO_LI
   const picked = Object.fromEntries(links.picks.map((pick) => [pick.key, pick.value]));
   // A date the list can read takes the place of one it cannot.
   const own = { ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: filter.dates ? "" : links.date, on: links.on };
-  return listHref({ ...SHOWS_LIST, path }, withBrowserFilter(own, { ...filter, dates: null }));
+  const href = listHref({ ...SHOWS_LIST, path }, withBrowserFilter(own, { ...filter, dates: null }));
+  const unread = new URLSearchParams(links.unread.map(unreadParts)).toString();
+  return unread ? `${href}${href.includes("?") ? "&" : "?"}${unread}` : href;
 }
 
 /** One of the server's filters as a pill that is on: its name, and the list without it. */
 export interface LinkPill {
-  key: PickKey | "all" | "date" | "on";
+  /** One of its own per pill of the row. */
+  key: string;
   label: string;
   /** What the filter is, for a screen reader: "Song: Box Of Rain". */
   spoken: string;
@@ -94,6 +105,10 @@ export function linkPills(links: LinkFilters, filter: BrowserFilter): LinkPill[]
     ...(links.on ? [pill("on", "Day", `“${links.on}”`, { on: "" })] : []),
     ...links.picks.map((pick) => pill(pick.key, PICK_WORDS[pick.key], pick.label, { picks: links.picks.filter((one) => one !== pick) })),
     ...(links.all ? [pill("all", null, "With the shows that weren't", { all: false })] : []),
+    ...links.unread.map((text) => {
+      const [key, value] = unreadParts(text);
+      return pill(text, key === "band" ? "Band" : "Kind of show", `“${value}”`, { unread: links.unread.filter((one) => one !== text) });
+    }),
   ];
 }
 
@@ -108,6 +123,10 @@ export function unknownLines(links: LinkFilters): string[] {
   return [
     ...(links.date ? [`The list cannot read the date “${links.date}”.`] : []),
     ...(links.on ? [`The list cannot read the day “${links.on}”.`] : []),
+    ...links.unread.map((text) => {
+      const [key, value] = unreadParts(text);
+      return key === "band" ? `The list has no band group “${value}”.` : `The list has no kind of show “${value}”.`;
+    }),
     ...links.picks.filter((pick) => pick.found === 0).map((pick) => `${UNKNOWN_WORDS[pick.key]} ${pick.label}.`),
   ];
 }

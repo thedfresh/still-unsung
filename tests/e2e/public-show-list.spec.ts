@@ -77,7 +77,7 @@ test.describe("public show lists", () => {
     test.slow();
     const fixture = await seedShowList();
     const year = fixture.year;
-    const row = (n: 1 | 2 | 3 | 4 | 5) => page.locator(`[data-show-card] a[href="/shows/${fixture.shows[n]}"]`).first();
+    const row = (n: 1 | 2 | 3 | 4 | 5) => page.locator(`[data-show-card]:visible a[href="/shows/${fixture.shows[n]}"]`).first();
     await page.goto("/shows");
     const bar = filterBar(page);
     // The plain page lists every show, by year, and is indexed.
@@ -129,17 +129,17 @@ test.describe("public show lists", () => {
     await expect(bar.getByRole("link", { name: `Remove Place: ${fixture.names.testville}` })).toHaveAttribute("href", "/shows");
     await expect(bar.getByRole("link", { name: "Clear all" })).toHaveAttribute("href", "/shows");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-    await expect(row(3)).toHaveCount(0);
+    await expect(row(3)).toBeHidden();
     // Filters combine (HSA-674): the title names them, and removing one keeps the other.
     await page.goto(`/shows?place=${fixture.slugs.hall}&song=${fixture.slugs.alpha}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${fixture.names.alpha} at ${fixture.names.hall}`);
     await expect(row(2)).toBeVisible();
-    await expect(row(5)).toHaveCount(0);
+    await expect(row(5)).toBeHidden();
     await bar.getByRole("link", { name: `Remove Song: ${fixture.names.alpha}` }).click();
     await expect(page).toHaveURL(new RegExp(`/shows\\?place=${fixture.slugs.hall}$`));
     await expect(row(5)).toBeVisible();
     await page.goBack();
-    await expect(row(5)).toHaveCount(0);
+    await expect(row(5)).toBeHidden();
     await checkPage(page, "/shows?band=comfort&setlist=1");
   });
 

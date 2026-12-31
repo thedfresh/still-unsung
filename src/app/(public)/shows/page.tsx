@@ -43,7 +43,7 @@ export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
   );
   return (
     <StreamedArticle className={SHOWS_ARTICLE_CLASS} hero={hero}>
-      <Resolved value={Promise.all([list, heading])} render={([one, { theme }]) => <ShowCards list={one} theme={theme} />} />
+      <Resolved value={list} render={(one) => <ShowCards list={one} />} />
     </StreamedArticle>
   );
 }

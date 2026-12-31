@@ -97,14 +97,13 @@ const PillRow = island("filtered-cards", FilteredCards);
  * year's address. The pills hide rows and empty years in the browser; the server draws the address's
  * filter (its period too) as the same style, so each address shows its shows with no script. The
  * pill row marks a picked song in each setlist. `cards` stands in for the cards: the plain
- * server's slot for its stored cards (HSA-632, `src/public-server/stored-list.tsx`). `theme` colours
- * the key.
+ * server's slot for its stored cards (HSA-632, `src/public-server/stored-list.tsx`).
  */
-export function ShowCards({ list, theme = THEME, cards }: { list: ShowCardList; theme?: string; cards?: ReactNode }) {
+export function ShowCards({ list, cards }: { list: ShowCardList; cards?: ReactNode }) {
   return (
-    <div className={`${theme} ${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
+    <div className={`${THEME} ${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
       <PillRow base={{ flags: packFlags(list.flags), span: list.span, groups: lineSections(list.cards), total: list.total, links: list.links }} />
-      {cards ?? (list.cards.length > 0 && <ShowLineList cards={list.cards} />)}
+      {cards ?? (list.cards.length > 0 && <ShowLineList cards={list.cards} links={list.links} />)}
     </div>
   );
 }
@@ -121,7 +120,7 @@ export function ShowsBody({ list, period = null, filter, cards }: { list: ShowCa
     <>
       {period && <PeriodCrumbs period={period} />}
       <Hero heading={heading} />
-      <ShowCards list={list} theme={heading.theme} cards={cards} />
+      <ShowCards list={list} cards={cards} />
     </>
   );
 }

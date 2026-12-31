@@ -39,7 +39,8 @@ export function SetlistKey({ sets, className }: { sets: readonly SetlistSet[]; c
 /**
  * The one key above a list of show cards: every style, whatever the cards use (item 204), so it
  * reads the same on every list. The cards have none of their own. A list with no setlist has no key.
+ * `className` can be a band's theme: the "Colored title" is then in the band's colour.
  */
-export function CardListKey({ cards }: { cards: readonly PublicTimelineCard[] }) {
-  return cards.some((card) => card.listed) ? <KeyLine styles={KEY_STYLES} of="list" /> : null;
+export function CardListKey({ cards, className }: { cards: readonly PublicTimelineCard[]; className?: string }) {
+  return cards.some((card) => card.listed) ? <KeyLine styles={KEY_STYLES} of="list" className={className} /> : null;
 }

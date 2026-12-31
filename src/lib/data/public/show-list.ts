@@ -28,11 +28,11 @@ async function resolve(query: ShowListQuery, db: PrismaClient): Promise<{ filter
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
   const { workIds, placeIds, who, picks } = await picksOnce(query.who, query.place, query.song, db);
-  const unread = (query.date !== "" && !period) || (query.on !== "" && !on);
+  const unread = (query.date !== "" && !period) || (query.on !== "" && !on) || query.unread.length > 0;
   return {
     filter: {
       all: query.all,
-      // A date or a day the list cannot read matches no show, rather than every show.
+      // A date, a day, a band or a kind the list cannot read matches no show, rather than every show.
       date: unread ? "never" : period ? { from: period.from, to: period.to } : null,
       onDay: on,
       placeIds,

@@ -221,10 +221,10 @@ describe("the show list", () => {
   });
 
   it("drops no filter without a word: an unknown name or date lists no show and keeps its text (HSA-674)", async () => {
-    for (const query of [{ song: "no-such-song" }, { place: "no-such-place" }, { who: "band:no-such-band" }, { who: "person:no-such-person" }, { song: "!!" }, { date: "1977-99" }, { date: "soon" }, { on: "13-45" }]) {
+    for (const query of [{ song: "no-such-song" }, { place: "no-such-place" }, { who: "band:no-such-band" }, { who: "person:no-such-person" }, { song: "!!" }, { date: "1977-99" }, { date: "soon" }, { on: "13-45" }, { band: "nonsense" }, { kind: "nonsense" }]) {
       const page = await listShowCards(parseShowListQuery({ ...query, setlist: "1" }), db);
       expect(page.cards, JSON.stringify(query)).toEqual([]);
-      expect(page.links.picks.length > 0 || page.links.date !== "" || page.links.on !== "", JSON.stringify(query)).toBe(true);
+      expect(page.links.picks.length > 0 || page.links.date !== "" || page.links.on !== "" || page.links.unread.length > 0, JSON.stringify(query)).toBe(true);
       // The count beside the filters is of the whole list.
       expect(page.total).toBe(5);
     }

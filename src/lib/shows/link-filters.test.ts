@@ -34,6 +34,20 @@ describe("the address of a combination", () => {
     for (const params of [{}, { date: "1978-05" }, { on: "05-08" }, { band: "comfort", kind: "studio", rec: "1", setlist: "1" }]) expect(hasLinkFilters(parseShowListQuery(params)), JSON.stringify(params)).toBe(false);
   });
 
+  it("keeps a band or a kind the list does not know, with a name and a line of its own", () => {
+    const query = parseShowListQuery({ band: ["comfort", "nonsense"], kind: "x y", song: "tiger-song" });
+    expect(hasLinkFilters(parseShowListQuery({ band: "nonsense" }))).toBe(true);
+    const unread = linkFiltersOf(query, [song]);
+    const own = listFilterOf("/shows", query);
+    expect(listFilterHref(own, unread)).toBe("/shows?band=comfort&song=tiger-song&band=nonsense&kind=x+y");
+    expect(unknownLines(unread)).toEqual(["The list has no band group “nonsense”.", "The list has no kind of show “x y”."]);
+    expect(linkPills(unread, own).map((pill) => [pill.spoken, pill.href])).toEqual([
+      ["Song: Tiger Song", "/shows?band=comfort&band=nonsense&kind=x+y"],
+      ["Band: “nonsense”", "/shows?band=comfort&song=tiger-song&kind=x+y"],
+      ["Kind of show: “x y”", "/shows?band=comfort&song=tiger-song&band=nonsense"],
+    ]);
+  });
+
   it("keeps a date the list cannot read, until a date takes its place", () => {
     const unread = linkFiltersOf(parseShowListQuery({ date: "soon", song: "tiger-song" }), [song]);
     expect(unread).toMatchObject({ date: "soon", on: "" });
