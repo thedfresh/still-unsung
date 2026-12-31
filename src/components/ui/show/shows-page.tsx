@@ -13,7 +13,7 @@ import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
 import { isPlainList } from "@/lib/lists/address";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { isSingle, isWholeYears, periodInSentence, periodPath, periodWords, type Period } from "@/lib/shows/period";
-import { songMarkStyle, type LinkFilters } from "@/lib/shows/link-filters";
+import type { LinkFilters } from "@/lib/shows/link-filters";
 import { listTitle } from "@/lib/shows/list-title";
 import { browserFilterOf, NO_BROWSER_FILTER, packFlags, type BrowserFilter } from "@/lib/shows/show-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
@@ -95,17 +95,15 @@ const PillRow = island("filtered-cards", FilteredCards);
  * The show list under its header (HSA-608, HSA-674): the pill row over every show the server loaded,
  * as rows with their setlists (HSA-671), in sections by year, each year's heading a link to its
  * year's address. The pills hide rows and empty years in the browser; the server draws the address's
- * filter (its period too) as the same style, so each address shows its shows with no script. A picked
- * song is marked in each setlist (`songMarkStyle`). `cards` stands in for the cards: the plain
+ * filter (its period too) as the same style, so each address shows its shows with no script. The
+ * pill row marks a picked song in each setlist. `cards` stands in for the cards: the plain
  * server's slot for its stored cards (HSA-632, `src/public-server/stored-list.tsx`). `theme` colours
  * the key.
  */
 export function ShowCards({ list, theme = THEME, cards }: { list: ShowCardList; theme?: string; cards?: ReactNode }) {
-  const mark = songMarkStyle(list.links);
   return (
     <div className={`${theme} ${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
       <PillRow base={{ flags: packFlags(list.flags), span: list.span, groups: lineSections(list.cards), total: list.total, links: list.links }} />
-      {mark && <style>{mark}</style>}
       {cards ?? (list.cards.length > 0 && <ShowLineList cards={list.cards} />)}
     </div>
   );

@@ -54,7 +54,7 @@ function groupHeading(group: CardGroup, level: "year" | "month") {
     <div className={level === "year" ? "line-group" : "line-group line-month"} {...{ [level === "year" ? "data-year-heading" : "data-month-heading"]: "" }}>
       <h2 id={`shows-${group.key}`}>
         {level === "year" && group.href ? (
-          <Link href={group.href} className={TITLE_LINK}>
+          <Link href={group.href} prefetch={false} className={TITLE_LINK}>
             {group.title}
             <span className="sr-only">, open the page of this year</span>
           </Link>

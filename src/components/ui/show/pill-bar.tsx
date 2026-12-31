@@ -46,10 +46,10 @@ function OpenPanel({ open, id, scope, filter, sheet, onFilter, onDone }: { open:
   );
 }
 
-/** A filter the server applied, as a pill that is on: a click anywhere on it removes the filter. */
+/** A filter the server applied, as a pill that is on: a click anywhere on it removes the filter. No prefetch: each link is a whole list. */
 function LinkPillLink({ link }: { link: LinkPill }) {
   return (
-    <Link href={link.href} scroll={false} aria-label={`Remove ${link.spoken}`} data-pill={link.key} className={`${PILL} ${PILL_ON} hover:bg-gold-dark`}>
+    <Link href={link.href} prefetch={false} scroll={false} aria-label={`Remove ${link.spoken}`} data-pill={link.key} className={`${PILL} ${PILL_ON} hover:bg-gold-dark`}>
       {link.label}
       <span aria-hidden="true" className="text-lead leading-none font-normal">
         ×
@@ -105,6 +105,7 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
           // One link clears every filter. With no filter of the server's, the pills clear in place, with no page load.
           <Link
             href={clearHref}
+            prefetch={false}
             scroll={false}
             onClick={(event) => {
               if (links.length > 0) return;

@@ -2,12 +2,12 @@
 
 import { useCallback, useMemo } from "react";
 import { useListHeader } from "@/components/ui/list/list-hero";
-import { linkPills, listFilterHref, unknownLines, type LinkFilters } from "@/lib/shows/link-filters";
+import { linkPills, listFilterHref, songMarkStyle, unknownLines, type LinkFilters } from "@/lib/shows/link-filters";
 import { SHOWS_LIST } from "@/lib/shows/show-list";
 import { listFilterOf, unpackFlags, type BrowserFilter, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
-import { CardsStyle } from "./cards-style";
+import { CardsStyle, PageStyle } from "./cards-style";
 import { PillBar } from "./pill-bar";
 
 /** What the server sends the plain shows page's pill row (HSA-608). */
@@ -41,6 +41,7 @@ export function FilteredCards({ base }: { base: FilteredCardsBase }) {
   const [filter, setFilter] = useAddressFilter((path, params) => listFilterOf(path, parseShowListQuery(params, base.span ?? undefined)), hrefOf);
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
   const unknown = unknownLines(links);
+  const mark = songMarkStyle(links);
   // The tab's title and the tinted header follow the filter (HSA-670).
   useListHeader(flags, links, filter, setFilter);
   return (
@@ -51,6 +52,7 @@ export function FilteredCards({ base }: { base: FilteredCardsBase }) {
           {line}
         </p>
       ))}
+      {mark && <PageStyle css={mark} />}
       <CardsStyle flags={flags} filter={filter} sections={base.groups} />
     </>
   );

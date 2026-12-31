@@ -96,6 +96,7 @@ function Step({ step, rel }: { step: PeriodStep | null; rel: "prev" | "next" }) 
   return (
     <Link
       href={step.href}
+      prefetch={false}
       rel={rel}
       scroll={false}
       aria-label={`${before ? "Before" : "After"}: ${step.words}`}
