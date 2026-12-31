@@ -2,7 +2,6 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { bandGroup } from "@/lib/band-group";
 import { addressOf, resolve } from "@/lib/data/addresses";
 import { nameToldApart, tree } from "@/lib/data/places";
-import { matchNames } from "@/lib/data/search/names";
 import { visibleWhere } from "@/lib/data/visibility";
 import { isVenueKind } from "@/lib/data/wording";
 import { foldName } from "@/lib/fold-name";
@@ -43,13 +42,12 @@ async function recordAt(db: PrismaClient, kind: PickedKind, slug: string): Promi
 /** A filter whose text names several records, or none: the text in quotes. */
 const asText = (key: PickKey, text: string, found: number): ListPick => ({ key, value: text, label: `“${text}”`, found });
 
-/** The label of a song as a pick from a list: its title, told apart from another song of that title. */
+/** A song by its plain title, as on its own page (`src/lib/data/labels/work-title.ts`): it stands in the page's title. */
 async function songPick(db: PrismaClient, id: number): Promise<ListPick | null> {
   const work = await db.work.findUnique({ where: { id }, select: { title: true, slug: true } });
   if (!work?.slug) return null;
-  const hits = await matchNames(db, { text: work.title, kinds: ["work"], viewer: "public", scope: "shown", limit: 100 });
   const page = publicHref("Work", work.slug);
-  return { key: "song", value: work.slug, label: hits.find((hit) => hit.id === id)?.label ?? work.title, found: 1, songs: page ? [page] : [] };
+  return { key: "song", value: work.slug, label: work.title, found: 1, songs: page ? [page] : [] };
 }
 
 async function placePick(db: PrismaClient, id: number): Promise<ListPick | null> {

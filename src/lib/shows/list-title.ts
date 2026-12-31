@@ -21,9 +21,15 @@ function named(links: LinkFilters, key: PickKey) {
   return links.picks.find((pick) => pick.key === key && pick.found > 0) ?? null;
 }
 
+/** The names of the band groups picked, without one that repeats the picked band's own name ("Comfort"). */
+function groupNames(filter: BrowserFilter, links: LinkFilters): string[] {
+  const picked = named(links, "who")?.label;
+  return filter.bands.map((group) => BAND_GROUP_LABELS[group]).filter((label) => label !== picked);
+}
+
 /** The parts of a title, each null when its filter is not set. */
 function partsOf(filter: BrowserFilter, links: LinkFilters) {
-  const bands = joined(filter.bands.map((group) => BAND_GROUP_LABELS[group]), "or");
+  const bands = joined(groupNames(filter, links), "or");
   const player = named(links, "who")?.label ?? "";
   const place = named(links, "place");
   const kinds = joined(tidyKinds(filter.kinds).map((kind) => KIND_NAMES[kind]), "and");
@@ -80,7 +86,7 @@ export function listTitle(filter: BrowserFilter, links: LinkFilters = NO_LINK_FI
 export function listCrumb(filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string | null {
   const names = [
     datesWords(filter),
-    ...filter.bands.map((group) => BAND_GROUP_LABELS[group]),
+    ...groupNames(filter, links),
     ...links.picks.map((pick) => pick.label),
     ...tidyKinds(filter.kinds).map((kind) => KIND_NAMES[kind]),
     filter.setlist ? "Has a setlist" : null,

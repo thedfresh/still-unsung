@@ -78,6 +78,8 @@ describe("the title and the breadcrumb of a combination", () => {
     ["Comfort playing Tiger Song", filter(), links(band, song), "Comfort, Tiger Song"],
     ["Comfort playing Tiger Song", filter({ bands: ["comfort"] }), links(song), "Comfort, Tiger Song"],
     ["Comfort with Jane Player playing Tiger Song at Test Hall in 1978", filter({ ...in1978, bands: ["comfort"] }), links(player, hall, song), "1978, Comfort, Jane Player, Test Hall, Tiger Song"],
+    // The Band button and the picked band can name one band: the title says it once.
+    ["Comfort playing Tiger Song", filter({ bands: ["comfort"] }), links(band, song), "Comfort, Tiger Song"],
     ["Tiger Song in Testville, OR", filter(), links(town, song), "Testville, OR, Tiger Song"],
     ["Testville, OR", filter(), links(town), "Testville, OR"],
     ["Shows in Testville, OR in 1978", filter(in1978), links(town), "1978, Testville, OR"],

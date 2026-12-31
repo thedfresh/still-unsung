@@ -8,8 +8,9 @@ import { getPrisma } from "@/lib/db";
 import { getShowCards } from "@/lib/data/public/cards";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
-import { countedShowIds } from "@/lib/data/counting";
+import { countedShowIds, personAppearances } from "@/lib/data/counting";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 import { query } from "../support/auth-fixtures";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { parseQuery } from "@/lib/lists/query";
@@ -175,6 +176,14 @@ describe("the show list", () => {
     const none = await list({ who: "nobody at all by this name" });
     expect(none.total).toBe(0);
     expect(none.links.picks).toMatchObject([{ key: "who", label: "“nobody at all by this name”", found: 0 }]);
+  });
+
+  it("finds Hunter at every listed show, as his own page counts them (item 127)", async () => {
+    const id = await entity("PERSON");
+    await row("people", ["id", "name", "key", "slug"], [id, "Robert Hunter", HUNTER_KEY, "robert-hunter"]);
+    const own = await list({ who: "person:robert-hunter" });
+    expect(own.cards.map((card) => card.slug)).toEqual(shows(1, 2, 3, 4, 5));
+    expect(own.total).toBe((await personAppearances(db, id)).length);
   });
 
   it("filters by song, by title or shown other name; a fragment is not a play (A2.6)", async () => {
