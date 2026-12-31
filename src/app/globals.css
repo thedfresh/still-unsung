@@ -449,7 +449,7 @@ body {
 .line-group {
   @apply mt-8 mb-2 flex items-center gap-3 after:h-0.5 after:flex-1 after:bg-band-bar;
 }
-.line-group > h2 {
+.line-group > :is(h2, h3) {
   @apply font-display text-group font-semibold text-ink;
 }
 .line-group > span {
@@ -752,8 +752,8 @@ body {
 }
 
 /*
- * The shows page's slim rows (HSA-593): one short class per part, for the same reason as the
- * cards above. /shows draws every show, about 800 rows. The list (`show-rows`) holds the columns
+ * The slim rows of the home, tapes and updates pages (HSA-593): one short class per part, for the
+ * same reason as the cards above. The list (`show-rows`) holds the columns
  * and each row takes them as a subgrid, so the date column is as wide as the list's longest date
  * ("1979-09-24 (Early)") and the columns still line up down the list. Every cell lines up with the
  * first line of its row, at every width (plan log, 2026-12-29: rows in a public list are top aligned).
@@ -859,16 +859,6 @@ body {
   font-size: var(--text-small);
   line-height: var(--text-small--line-height);
   color: var(--color-muted);
-}
-
-@utility row-rec {
-  display: inline-block;
-  width: 1rem;
-  height: 1rem;
-  margin-left: 0.375rem;
-  vertical-align: -0.125rem;
-  flex-shrink: 0;
-  color: var(--band-ink);
 }
 
 /* A card off screen skips layout and paint until it nears the view; its text is still found by find-in-page. */

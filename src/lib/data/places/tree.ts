@@ -95,6 +95,17 @@ export function townAndRegion(places: PlaceTree<TreePlace>, id: number): { town:
 }
 
 /**
+ * Where a place is, nearest first: its town and its region (`townAndRegion`); with no region above
+ * it, its country. What the search results say after a place's kind (`placeKindLine`).
+ */
+export function placeWithin(places: PlaceTree<TreePlace>, id: number): Named[] {
+  const { town, region } = townAndRegion(places, id);
+  const top = publicChain(places, id).at(-1);
+  const country = !region && top && top.id !== town?.id ? { id: top.id, name: top.name, slug: top.slug } : null;
+  return [town, region, country].filter((one): one is Named => one !== null && one.id !== id);
+}
+
+/**
  * The direct and total counts of every place (HSA-185): the shows the counting rule gives each
  * place, rolled up the tree. The admin asks for `every` show, the public pages for the `counted`
  * shows; the tree and the roll-up are the same. Two queries (one when the tree is already read).

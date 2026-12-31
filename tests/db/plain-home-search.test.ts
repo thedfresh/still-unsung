@@ -7,6 +7,8 @@ import { headFacts, mainHtml, pageDocument, withoutReactIds } from "../support/p
 import { expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, islandScripts } from "../support/plain-record-pages";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 import { resetDatabase } from "../support/reset-database";
+import { query } from "../support/auth-fixtures";
+import { addShow } from "../support/show-builder";
 
 // The plain public server's home page and search page (HSA-613), against Next.js's, on invented
 // shows: one on today's month and day, so "On this day" shows. The same HTML inside <main> and the
@@ -23,6 +25,9 @@ const plainPage = async (path: string) => pageDocument(await servers.html(server
 beforeAll(async () => {
   await resetDatabase(db);
   fixture = await seedShowList({ year: YEAR, on: todayMonthDay() });
+  // Three shows of the year before at the Hall: Testville has six, so its shows have a filter row.
+  const [hall] = await query<{ id: number }>(`SELECT id FROM places WHERE slug = $1`, [fixture.slugs.hall]);
+  for (const day of [1, 2, 3]) await addShow({ slug: `${YEAR - 1}-06-0${day}-${fixture.tag}`, year: YEAR - 1, month: 6, day, placeId: hall.id });
   servers = await startPlainServers();
 }, 120_000);
 
@@ -111,21 +116,40 @@ describe("the home and search pages need no JavaScript", () => {
     expect(page.documentElement.outerHTML).not.toContain("/_next/");
   }, 60_000);
 
-  it("the search page holds its results and the found shows, and loads only the search box and found-shows islands", async () => {
-    const byName = (await plainPage(`/search?q=${encodeURIComponent(fixture.names.alpha)}`)).querySelector("main")!;
+  it("the search page holds its results, and loads only the islands it needs", async () => {
+    const named = await plainPage(`/search?q=${encodeURIComponent(fixture.names.alpha)}`);
+    const byName = named.querySelector("main")!;
     expect(byName.querySelector<HTMLInputElement>('form[role="search"] input[name="q"]')?.value).toBe(fixture.names.alpha);
     expect([...byName.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain(`/songs/${fixture.slugs.alpha}`);
+    expect(new Set(islandKinds(named))).toEqual(new Set(["search-box", "found-table"]));
+    // The setlists mark the song that is the best match.
+    expect(named.documentElement.outerHTML).toContain(`.card-set a[href="/songs/${fixture.slugs.alpha}"]`);
     const byDate = await plainPage(`/search?q=${YEAR}-03-01`);
     expect([...byDate.querySelectorAll("main a[href]")].map((a) => a.getAttribute("href"))).toContain(`/shows/${fixture.shows[2]}`);
-    expect(new Set(islandKinds(byDate))).toEqual(new Set(["search-box", "found-shows"]));
+    expect(new Set(islandKinds(byDate))).toEqual(new Set(["search-box"]));
     expect(new Set(islandKinds(await plainPage("/search")))).toEqual(new Set(["search-box"]));
     for (const secret of fixture.secret) expect(byDate.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+
+  it("a year lists all its shows with their setlists and one link to the year's page, with no filter row", async () => {
+    const main = (await plainPage(`/search?q=${YEAR}`)).querySelector("main")!;
+    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    // Show 6 was canceled: it is in the list with its notice, and not in the count. Show 7 is private.
+    for (const n of [1, 2, 3, 4, 5, 6] as const) expect(hrefs, `show ${n}`).toContain(`/shows/${fixture.shows[n]}`);
+    expect(hrefs.filter((href) => href === `/shows/${YEAR}`)).toHaveLength(1);
+    expect(main.querySelector("#results-date")?.parentElement?.textContent).toBe(`Shows in ${YEAR}5 shows`);
+    expect(main.textContent).toContain("Canceled");
+    expect(main.textContent).not.toContain("Full setlists on the");
+    expect(main.querySelector('[aria-label="Find shows"]')).toBeNull();
+    // The year's own page says the same number.
+    expect((await plainPage(`/shows/${YEAR}`)).querySelector('main [role="status"]')?.textContent).toMatch(/^5 (of \d+ )?shows/);
   }, 60_000);
 
   it("a name search lists the records, then the best match's shows under the page's one filter row (HSA-678)", async () => {
     const main = (await plainPage(`/search?q=${encodeURIComponent(fixture.names.testville)}`)).querySelector("main")!;
     expect(main.querySelectorAll('[aria-label="Find shows"]')).toHaveLength(1);
-    expect(main.querySelector("#results-best")?.textContent).toContain(`Shows in ${fixture.names.testville}`);
+    expect(main.querySelector("#results-places")?.closest("section")?.querySelector("tbody tr")?.textContent).toContain("Venue");
+    expect(main.querySelector("#results-best")?.textContent).toContain(`${fixture.names.testville}`);
     const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
     expect(hrefs).toContain(`/places/testville-${fixture.tag}`);
     expect(hrefs).toContain(`/shows/${fixture.shows[2]}`);

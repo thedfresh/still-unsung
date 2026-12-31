@@ -8,7 +8,8 @@ import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
 import { foundSomething, SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
 import { find } from "@/lib/data/search";
-import { bestShows, foundRecords } from "@/lib/data/public/search-shows";
+import { foundRecords } from "@/lib/data/public/search-records";
+import { bestShows, dateShows, eventShows } from "@/lib/data/public/search-shows";
 import type { SearchParams } from "@/lib/lists/query";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
@@ -36,15 +37,15 @@ export function searchText(raw: string | readonly string[] | null | undefined): 
   return first?.slice(0, MAX_SEARCH) ?? "";
 }
 
-/** The box (which records the search) and the results of a search that has text: the records with their totals, and the best match's shows. */
+/** The box (which records the search) and the results of a search that has text: the records with their totals, the events, and the shows of the best match or of the date. */
 async function ResultsFor({ searched, params }: { searched: string; params: SearchParams }) {
   const found = await find(searched);
-  const records = await foundRecords(found.groups.flatMap((group) => group.items));
-  const best = await bestShows(records, searched, params);
+  const { groups, best } = await foundRecords(found);
+  const [shows, events, date] = await Promise.all([bestShows(best, searched, params), eventShows(found.events), dateShows(found)]);
   return (
     <>
       <AgainBox key={searched} name="Search again" initial={searched} result={foundSomething(found) ? "found" : "none"} />
-      <SearchResults text={searched} found={found} records={records} best={best} />
+      <SearchResults text={searched} found={found} groups={groups} events={events} best={shows} date={date} />
     </>
   );
 }
@@ -55,11 +56,11 @@ async function Results({ text, params }: { text: Promise<string>; params: Promis
   const empty = searched.trim() === "";
   return (
     <>
-      <div className={`${PAGE_COLUMN} flex flex-col gap-4 py-6`}>
+      <div className={`${PAGE_COLUMN} flex flex-col py-6`}>
         {empty ? (
           <>
             <AgainBox key={searched} name="Search again" initial={searched} />
-            <p className="text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
+            <p className="mt-4 text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
           </>
         ) : (
           <ResultsFor searched={searched} params={await params} />

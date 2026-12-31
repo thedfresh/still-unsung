@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linkPills, listFilterHref, NO_LINK_FILTERS, barHref, parseFixedRecord, pickFind, pickHref, pickLabel, pickOptionsHref, type LinkFilters } from "./link-filters";
 import { yearPeriod } from "./period";
-import { bandBar, barQuery, filteredShows, placeBar, songBar, type RecordFilters } from "./record-bars";
+import { bandBar, barQuery, filteredShows, placeBar, searchBar, songBar, type RecordFilters } from "./record-bars";
 import { browserFilterOf, NO_BROWSER_FILTER } from "./show-filters";
 
 // The filter row of a record page (HSA-676): its controls, and the page and tab its addresses keep. Invented names.
@@ -98,5 +98,28 @@ describe("the shows the server's filters leave", () => {
     expect(filteredShows(shows, filters(new Set([2, 99]))).flags.map((one) => one.id)).toEqual([2]);
     expect(filteredShows(shows, filters(null)).rows).toHaveLength(2);
     expect(filteredShows(shows, null).rows).toHaveLength(2);
+  });
+});
+
+describe("the search page's row over the best match (HSA-678)", () => {
+  const rows = 9;
+  const bar = (kind: "Place" | "Band" | "Work" | "Person", isVenue = false) => searchBar({ record: { kind, slug: "invented" }, isVenue, rows }, "a & b")!;
+
+  it("has the controls of the record's own page, and none for a few shows", () => {
+    expect(bar("Place").filters).toEqual(setlists.filters);
+    expect(pickLabel("place", bar("Place"))).toBe("Venue");
+    expect(bar("Place", true).filters).toEqual(placeBar(hall, "setlists")!.filters);
+    expect(bar("Band").filters).toEqual(bandBar(band, "setlists")!.filters);
+    expect(bar("Work").filters).toEqual(songBar({ slug: "invented", rows }, "setlists")!.filters);
+    expect(bar("Person").filters).toContain("who");
+    expect(searchBar({ record: { kind: "Place", slug: "invented" }, isVenue: false, rows: 5 }, "a")).toBeNull();
+  });
+
+  it("keeps the searched text, escaped, in a pick, in its × and in \"Clear all\"", () => {
+    const town = bar("Place");
+    expect(pickHref("song", "tiger-song", filter, who, town)).toBe("/search?date=1978&who=band%3Acomfort&song=tiger-song&rec=1&q=a+%26+b");
+    expect(linkPills(who, NO_BROWSER_FILTER, town).map((pill) => pill.href)).toEqual(["/search?q=a+%26+b"]);
+    expect(barHref(town)).toBe("/search?q=a+%26+b");
+    expect(new URL(pickHref("song", "tiger-song", filter, who, town), "https://example.test").searchParams.get("q")).toBe("a & b");
   });
 });

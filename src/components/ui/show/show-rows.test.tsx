@@ -10,15 +10,13 @@ function row(over: Partial<ShowRow> = {}): ShowRow {
   return { id: 1, href: "/shows/invented-show", date: "1961-07", time: null, place: "Invented Hall, Testville, XX", placeHref: "/places/invented-hall", kind: null, status: null, dateDoubt: null, band: "Invented Band", theme: "band-comfort", ...over };
 }
 
-const cells = (one: ShowRow, rec = false) => [...render(<ul><li>{showRowCells(one, rec)}</li></ul>).container.querySelectorAll("li > span")];
+const cells = (one: ShowRow) => [...render(<ul><li>{showRowCells(one)}</li></ul>).container.querySelectorAll("li > span")];
 
 // User, 2026-12-23: one show line for every list of shows.
 describe("a slim show row", () => {
   it("draws its parts in the order of every list: the date with its marks, the place, the band with the kind", () => {
-    const [date, place, band] = cells(row({ kind: "Studio session", dateDoubt: "possible date" }), true);
+    const [date, place, band] = cells(row({ kind: "Studio session", dateDoubt: "possible date" }));
     expect(date.querySelector("a")?.getAttribute("href")).toBe("/shows/invented-show");
-    // The "?" is about the date, so it comes before the recording mark.
-    expect([...date.querySelectorAll("[data-uncertain], [data-has-recording]")].map((mark) => mark.hasAttribute("data-uncertain"))).toEqual([true, false]);
     expect(date.querySelector("[data-uncertain]")?.getAttribute("title")).toBe("Possible date");
     expect(place.textContent).toBe("Invented Hall, Testville, XX");
     expect(band.textContent).toBe("Invented Band · Studio session");
@@ -39,9 +37,8 @@ describe("a slim show row", () => {
     expect(links[0].querySelector("[data-uncertain]")?.getAttribute("title")).toBe("Possible");
   });
 
-  it("draws no recording mark unless asked, plain text for a place with no page, and says a place is not known", () => {
-    const [date, place] = cells(row({ placeHref: null }));
-    expect(date.querySelector("[data-has-recording]")).toBeNull();
+  it("draws plain text for a place with no page, and says a place is not known", () => {
+    const [, place] = cells(row({ placeHref: null }));
     expect(place.querySelector("a")).toBeNull();
     cleanup();
     expect(cells(row({ place: "", placeHref: null }))[1].textContent).toBe("Place not known");

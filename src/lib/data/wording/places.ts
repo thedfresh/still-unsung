@@ -62,6 +62,15 @@ export function isTownKind(kind: string | null): boolean {
   return kind !== null && TOWN_KINDS.has(kind);
 }
 
+/**
+ * What a place is and where it is, beside its name in the search results (HSA-678): "Town, MA";
+ * "Venue, Boston, MA". `within` is the places it is in, nearest first (`placeWithin`).
+ */
+export function placeKindLine(kind: string | null, within: readonly { name: string }[]): string {
+  const word = isTownKind(kind) ? "Town" : isVenueKind(kind) ? "Venue" : kind === "country" ? "Country" : "State or region";
+  return [word, ...within.map((place) => place.name)].join(", ");
+}
+
 /** After a date of a show that used another name of the venue (HSA-665, HSA-676): "as The Door". */
 export function asNameText(name: string): string {
   return `as ${name}`;

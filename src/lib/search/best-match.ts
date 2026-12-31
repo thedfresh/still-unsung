@@ -6,24 +6,43 @@
  * The rule, in order:
  * 1. Only a place, a band, a person or a song with at least one show can be the best match. An
  *    event is listed with its own shows, so it is never the best match.
- * 2. A whole-name match wins over the start of a name, and the start of a name over a match inside it.
+ * 2. How the text matches (`matchRank`): a whole public name; then a word of the name the page shows
+ *    starts with the text; then the text is inside a word of it; then only another name matches.
  * 3. Then the record with the most shows.
  * 4. A tie: a place, then a band, then a person, then a song; then the name sort (`compareNames`).
  */
+import { foldName } from "@/lib/fold-name";
 import { compareNames } from "@/lib/order/names";
 
 /** The kinds of record that can be the best match. */
 export type BestMatchKind = "place" | "band" | "person" | "work";
+
+/** 0: a whole public name; 1: a word of the shown name starts with the text; 2: inside a word of it; 3: only another name holds it. */
+export type MatchRank = 0 | 1 | 2 | 3;
 
 /** One record a search found, as the rule reads it. */
 export interface MatchCandidate {
   kind: BestMatchKind;
   /** The record's name, as the page shows it. */
   label: string;
-  /** 0: the whole name; 1: the start of a name; 2: inside a name (`NameHit.rank`). */
-  rank: 0 | 1 | 2;
+  /** How the searched text matches it. */
+  rank: MatchRank;
   /** The record's shows, by the counting module. */
   shows: number;
+}
+
+/**
+ * How a text matches a record: `whole` says that it is one whole public name of the record (a
+ * venue's former name too). Any other match reads only `label`, the name the page shows, so a name
+ * the page does not show never lifts a record. The names compare folded (`foldName`).
+ */
+export function matchRank(text: string, label: string, whole: boolean): MatchRank {
+  if (whole) return 0;
+  const typed = foldName(text);
+  // A word starts after a space or a sign, but not after an apostrophe: "Lupo's" is one word.
+  const starts = [...label.matchAll(/[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu)].map((word) => word.index);
+  if (starts.some((at) => foldName(label.slice(at)).startsWith(typed))) return 1;
+  return foldName(label).includes(typed) ? 2 : 3;
 }
 
 /** The order of the kinds in a tie. */

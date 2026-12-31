@@ -1,104 +1,100 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { getTimelineCards } from "@/lib/data/cards/read";
-import { workPlaysAndSummary } from "@/lib/data/counting";
+import { getTimelineCards } from "@/lib/data/cards";
+import type { Found, ShowResult } from "@/lib/data/search";
+import { performancesCountNote } from "@/lib/data/wording";
 import { getPrisma } from "@/lib/db";
-import { isoDateText } from "@/lib/data/wording";
 import type { SearchParams } from "@/lib/lists/query";
-import type { RecordShows } from "@/components/ui/list/full-setlists";
-import { bestMatch, type BestMatchKind } from "@/lib/search/best-match";
-import type { FilterBar, FixedRecord } from "@/lib/shows/link-filters";
-import type { RecordFilters } from "@/lib/shows/record-bars";
-import type { FoundItem } from "@/lib/data/search";
+import type { BestMatchKind } from "@/lib/search/best-match";
+import type { FixedRecord } from "@/lib/shows/link-filters";
+import { searchBar, type RecordFilters } from "@/lib/shows/record-bars";
+import { yearInstead } from "@/lib/shows/date-picker";
+import { parsePeriod, periodPath, yearPeriod, type Period } from "@/lib/shows/period";
+import { listFacts, NO_BROWSER_FILTER, shownIds, yearsWithShows, type ShowFlags } from "@/lib/shows/show-filters";
+import type { PublicTimelineCard } from "./card-types";
 import { flagsOfShowIds } from "./chosen-shows";
 import { listedShowsOf, recordFilters } from "./record-shows";
-import { loadPublicWorkRow } from "./work-queries";
+import type { FoundRecord } from "./search-records";
+import { listedShowFlags } from "./show-list";
+import { getPublicWorkPerformances } from "./work-performances";
 
 /**
- * The search page's records with their totals, and the shows of the best match (HSA-678). The
- * totals come from the counting module: a place's, a band's or a person's listed shows, and a
- * song's counted plays (`WorkSummary`), so a fragment or a quote is listed but not counted.
+ * The shows of the search results page (HSA-678), as the show list's cards: those of the best
+ * match, of each event found, and of a typed date. The totals come from the shared modules.
  */
-
-/** A found record with its totals, as a row of the results. */
-export interface FoundRecord extends FoundItem {
-  shows: number;
-  first: string | null;
-  last: string | null;
-}
 
 /** The best match's shows under the filter row. */
 export interface BestShows {
   record: FixedRecord;
+  /** The record's name in the heading; a place that shares its name says where it is. */
   label: string;
   kind: BestMatchKind;
-  shows: RecordShows;
+  isVenue: boolean;
+  /** The record's total, as its row says it. */
+  total: number;
+  shows: { rows: PublicTimelineCard[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
+  /** The filter row; null for a record with a few shows, as on its own page. */
   filters: RecordFilters | null;
+  /** A song's line when some of its shows do not count ("157 performances, 1 more as a fragment"). */
+  countNote: string | null;
 }
 
 const RECORD_OF: Record<BestMatchKind, FixedRecord["kind"]> = { place: "Place", band: "Band", person: "Person", work: "Work" };
 
-const isMatchKind = (kind: string): kind is BestMatchKind => kind in RECORD_OF;
-
-/** The fixed record of a found item; null for an event or a record with no page. */
-function fixedOf(item: FoundItem): FixedRecord | null {
-  if (item.slug === null) return null;
-  switch (item.kind) {
-    case "place":
-    case "band":
-    case "person":
-    case "work":
-      return { kind: RECORD_OF[item.kind], slug: item.slug };
-    default:
-      return null;
-  }
+/** The shows of the best match, with its filter row; null with no best match. */
+export async function bestShows(best: FoundRecord | null, text: string, params: SearchParams, db: PrismaClient = getPrisma()): Promise<BestShows | null> {
+  if (!best || best.slug === null) return null;
+  const record: FixedRecord = { kind: RECORD_OF[best.kind], slug: best.slug };
+  const ids = (await listedShowsOf(record, db)).map((row) => row.showId);
+  const bar = searchBar({ record, isVenue: best.isVenue, rows: ids.length }, text);
+  const [rows, facts, filters, plays] = await Promise.all([getTimelineCards(ids, db), flagsOfShowIds(ids, db), recordFilters(bar, params, db), best.kind === "work" ? getPublicWorkPerformances(best.id, db) : null]);
+  return { record, label: best.fullName, kind: best.kind, isVenue: best.isVenue, total: best.shows, shows: { rows, ...facts }, filters, countNote: plays && performancesCountNote(plays) };
 }
 
-/** The date of each show, in the quotable form. */
-async function datesOf(db: PrismaClient, ids: readonly number[]): Promise<Map<number, string | null>> {
-  if (ids.length === 0) return new Map();
-  const rows = await db.show.findMany({ where: { id: { in: [...ids] } }, select: { id: true, dateYear: true, dateMonth: true, dateDay: true } });
-  return new Map(rows.map((row) => [row.id, isoDateText(row)]));
+/** The cards of shows a search found, in their order. A show that does not count has its notice as its status (item 149). */
+async function noticedCards(shows: readonly ShowResult[], db: PrismaClient): Promise<PublicTimelineCard[]> {
+  const notices = new Map(shows.map((show) => [show.id, show.notice]));
+  return (await getTimelineCards([...notices.keys()], db)).map((card) => ({ ...card, statusWords: notices.get(card.id) ?? card.statusWords }));
 }
 
-/** The shows a record counts, and its first and last show. */
-async function totalsOf(record: FixedRecord, db: PrismaClient): Promise<{ shows: number; firstId: number | null; lastId: number | null }> {
-  if (record.kind === "Work") {
-    const work = await loadPublicWorkRow(db, record.slug);
-    if (!work) return { shows: 0, firstId: null, lastId: null };
-    const { summary } = await workPlaysAndSummary(db, work.id);
-    return { shows: summary.timesPlayed, firstId: summary.first, lastId: summary.last };
-  }
-  const rows = await listedShowsOf(record, db);
-  return { shows: rows.length, firstId: rows[0]?.showId ?? null, lastId: rows.at(-1)?.showId ?? null };
+/** An event found, with its shows as cards. */
+export interface EventShows {
+  id: number;
+  label: string;
+  cards: PublicTimelineCard[];
 }
 
-/** Each found record with its totals, in the order found. An event or a record with no page has no totals. */
-export async function foundRecords(items: readonly FoundItem[], db: PrismaClient = getPrisma()): Promise<FoundRecord[]> {
-  const totals = await Promise.all(items.map((item) => {
-    const record = fixedOf(item);
-    return record ? totalsOf(record, db) : Promise.resolve({ shows: 0, firstId: null, lastId: null });
-  }));
-  const dates = await datesOf(db, totals.flatMap((one) => [one.firstId, one.lastId].filter((id): id is number => id !== null)));
-  return items.map((item, i) => {
-    const one = totals[i] ?? { shows: 0, firstId: null, lastId: null };
-    return { ...item, shows: one.shows, first: one.firstId === null ? null : (dates.get(one.firstId) ?? null), last: one.lastId === null ? null : (dates.get(one.lastId) ?? null) };
-  });
+/** The events found, each with its shows. The cards load once for all of them. */
+export async function eventShows(events: Found["events"], db: PrismaClient = getPrisma()): Promise<EventShows[]> {
+  const cards = new Map((await noticedCards(events.flatMap((event) => event.shows), db)).map((card) => [card.id, card]));
+  return events.map((event) => ({ id: event.id, label: event.label, cards: event.shows.flatMap((show) => cards.get(show.id) ?? []) }));
 }
 
-/** The filter row of the search page: the best match is fixed, and every address keeps the search text. */
-export function searchBar(record: FixedRecord, text: string): FilterBar {
-  return { path: "/search", view: null, record, filters: record.kind === "Work" ? ["dates", "who", "place", "kinds", "setlist", "rec"] : ["dates", "who", "place", "song", "kinds", "setlist", "rec"], keep: [["q", text]] };
+/** The shows of a typed date. */
+export interface DateShows {
+  words: string;
+  href: string;
+  /** True for a full day ("on May 17, 1963"). */
+  on: boolean;
+  /** Every public show of the date, also the ones that do not count. */
+  cards: PublicTimelineCard[];
+  /** The shows that the date's own page lists and counts. */
+  counted: ReadonlySet<number>;
+  /** The number of shows, as the date's own page says it (`listFacts`). */
+  total: number;
+  /** The year to offer when the date has no show that counts (`yearInstead`). */
+  year: { year: number; href: string } | null;
 }
 
-/** The best match among the found records, with its shows and the filter row; null when no record found has a show. */
-export async function bestShows(records: readonly FoundRecord[], text: string, params: SearchParams, db: PrismaClient = getPrisma()): Promise<BestShows | null> {
-  const candidates = records.flatMap((one) => {
-    const record = fixedOf(one);
-    return record && isMatchKind(one.kind) ? [{ ...one, kind: one.kind, record }] : [];
-  });
-  const best = bestMatch(candidates);
-  if (!best) return null;
-  const ids = (await listedShowsOf(best.record, db)).map((row) => row.showId);
-  const [rows, facts, filters] = await Promise.all([getTimelineCards(ids, db), flagsOfShowIds(ids, db), recordFilters(searchBar(best.record, text), params, db)]);
-  return { record: best.record, label: best.label, kind: best.kind, shows: { rows, ...facts }, filters };
+/**
+ * The shows of a typed date: every public one, with the count of the date's own page. The count
+ * and the page read the same facts (`listedShowFlags`) under the same filter.
+ */
+export async function dateShows(found: Pick<Found, "date" | "shows">, db: PrismaClient = getPrisma()): Promise<DateShows | null> {
+  if (!found.date) return null;
+  const dates: Period | null = parsePeriod(found.date.href.split("/").at(-1) ?? "");
+  const [{ flags }, cards] = await Promise.all([listedShowFlags(db), noticedCards(found.shows, db)]);
+  const filter = { ...NO_BROWSER_FILTER, dates };
+  const { shows: total } = listFacts(flags, filter);
+  const year = total === 0 ? yearInstead(filter, yearsWithShows(flags)) : null;
+  return { ...found.date, cards, counted: shownIds(flags, filter), total, year: year === null ? null : { year, href: periodPath(yearPeriod(year)) } };
 }
