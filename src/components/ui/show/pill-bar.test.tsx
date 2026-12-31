@@ -172,6 +172,26 @@ describe("the shows page's pill row (HSA-593)", () => {
     vi.unstubAllGlobals();
   });
 
+  it("the search box has the focus as soon as it is on the page, so its list never shows late", async () => {
+    vi.useRealTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ value: "one-rain", label: "One Rain", count: 2 }]), { status: 200 })));
+    fireEvent.click(within(list("", NO_LINK_FILTERS, 40)).getByRole("button", { name: "Song" }));
+    const panel = screen.getByRole("dialog", { name: "Song" });
+    // The observer runs right after the change of the page, before React's later effects.
+    const focused = new Promise<boolean>((resolve) => {
+      const watch = new MutationObserver(() => {
+        const box = panel.querySelector('[role="combobox"]');
+        if (!box) return;
+        watch.disconnect();
+        resolve(document.activeElement === box);
+      });
+      watch.observe(panel, { childList: true, subtree: true });
+    });
+    await within(panel).findByRole("combobox");
+    expect(await focused).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it("says nothing false about an old address whose text names several records (HSA-679)", async () => {
     vi.useRealTimers();
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ value: "one-rain", label: "One Rain", count: 2 }]), { status: 200 })));
