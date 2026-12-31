@@ -68,8 +68,8 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     const search = new URLSearchParams(window.location.search);
     if (value) search.set(name, value);
     else search.delete(name);
-    // A pick and a quick choice that clears it are never both on: the pick clears the choice.
-    if (value && choices?.clears.includes(name)) search.delete(choices.name);
+    // A pick and a quick choice that clears it are never both on: a new pick, or its ×, clears the choice.
+    if (choices?.clears.includes(name)) search.delete(choices.name);
     const href = instantHref(path, `?${search.toString()}`, latest.current, defaults);
     startTransition(() => reloadAt(href));
   }

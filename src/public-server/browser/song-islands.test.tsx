@@ -138,6 +138,14 @@ describe("the instant table island (the song list)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("clears a quick choice with the writer it stands in for, so clearing a writer turns no choice on (HSA-682)", async () => {
+    const choices = { name: "group", label: "Who wrote it", on: null, clears: ["wrote"], options: [{ value: "hunter", label: "Hunter", count: 1 }] };
+    await serverPage("instant-table", InstantTable, { ...LIST, choices }, "/songs?group=hunter&wrote=ada-ames&sang=sam-other");
+    await start("instant-table", InstantTable);
+    fireEvent.click(screen.getByRole("button", { name: "Clear Written by" }));
+    expect(pageLoads.replace).toHaveBeenCalledWith("/songs?sang=sam-other");
+  });
+
   it("names the pick on its pill, and clears it with the button beside the pill", async () => {
     await serverPage("instant-table", InstantTable, LIST, "/songs?sang=jane-singer");
     await start("instant-table", InstantTable);
