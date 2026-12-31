@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { PlaceInside, PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes } from "@/components/ui/place/place-sections";
+import { PlaceInside, PlaceNameLines, PlaceShows, PlaceViewTabs, placeKeyFacts, placeNotes, placeTabbed } from "@/components/ui/place/place-sections";
+import { LIST_SIZE_HEADINGS } from "@/components/ui/section-heading";
+import type { BandView } from "@/lib/bands/band-views";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { OutsideLinks } from "@/components/ui/record/outside-links";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
@@ -40,10 +42,15 @@ export function placePageMetadata(place: PublicPlacePage | null): Promise<Metada
  * the other names, and from six shows the key facts. No kind label, and the visible breadcrumb is
  * only "Places": the line under the title holds the chain. The body: the page text, the places
  * inside, the notes, "written about" and the outside links, then the shows by the size rule. Only
- * the cite line follows them. No Names section and no chart.
+ * the cite line follows them. No Names section and no chart. From six shows (the size rule) the
+ * header has the key facts and two tabs (HSA-676): "Shows", the list of dates, and "Full
+ * setlists" at `?view=setlists`, the pill row over the shows with their setlists. With fewer
+ * shows there are no tabs and the setlists are on the page.
  */
-export function PlaceArticle({ place }: { place: PublicPlacePage }) {
+export function PlaceArticle({ place, view = "dates" }: { place: PublicPlacePage; view?: BandView }) {
   const facts = placeKeyFacts(place);
+  const tabbed = placeTabbed(place);
+  const shown: BandView = tabbed ? view : "dates";
   const about = "the place";
   return (
     <RecordPage
@@ -51,7 +58,7 @@ export function PlaceArticle({ place }: { place: PublicPlacePage }) {
       record={place}
       name={place.name}
       jsonLd={(url) => placeJsonLd(place, url)}
-      theme={bandThemeClass({ slug: "robert-hunter" })}
+      theme={`${bandThemeClass({ slug: "robert-hunter" })} ${LIST_SIZE_HEADINGS}`}
       about={about}
       chain={place.chain.map((one) => ({ name: one.name, path: publicHref("Place", one.slug) }))}
       chainInHeader={false}
@@ -66,18 +73,23 @@ export function PlaceArticle({ place }: { place: PublicPlacePage }) {
         </div>
       }
       facts={facts.length > 0 ? <FactTiles tiles={facts} /> : undefined}
+      belowFacts={tabbed ? <PlaceViewTabs place={place} view={shown} /> : undefined}
       foot={null}
     >
-      <PlaceInside places={place.children} />
-      <RecordSections
-        notes={placeNotes(place)}
-        notesId="place-notes"
-        narrow={[
-          { key: "written-about", shown: place.writtenAbout.length > 0 || place.mentionedIn.length > 0, section: <WrittenAbout writtenAbout={place.writtenAbout} mentionedIn={place.mentionedIn} /> },
-          { key: "outside", shown: place.links.length > 0, section: <OutsideLinks links={place.links} about={about} /> },
-        ]}
-      />
-      <PlaceShows place={place} />
+      {shown === "dates" && (
+        <>
+          <PlaceInside places={place.children} />
+          <RecordSections
+            notes={placeNotes(place)}
+            notesId="place-notes"
+            narrow={[
+              { key: "written-about", shown: place.writtenAbout.length > 0 || place.mentionedIn.length > 0, section: <WrittenAbout writtenAbout={place.writtenAbout} mentionedIn={place.mentionedIn} /> },
+              { key: "outside", shown: place.links.length > 0, section: <OutsideLinks links={place.links} about={about} /> },
+            ]}
+          />
+        </>
+      )}
+      <PlaceShows place={place} view={shown} />
     </RecordPage>
   );
 }

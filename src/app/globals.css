@@ -508,6 +508,32 @@ body {
 .date-entry > [data-place] > b {
   @apply font-semibold whitespace-nowrap text-band-ink;
 }
+/*
+ * A venue's list of dates (HSA-676, `VenueDateList`; drawings `ShadyGrove`, `ShadyGrovePhone`): one
+ * row a band, the band's colour on its left edge, the band left of its dates from `sm` up and above
+ * them on a phone. The dates run across: two to a line on a phone, five on a wide screen.
+ */
+.band-dates {
+  @apply grid gap-x-2.5 gap-y-1 border-b border-b-line py-2.5 pl-3.5 text-small text-ink sm:grid-cols-[10.5rem_minmax(0,1fr)];
+}
+.band-dates > p {
+  @apply font-semibold text-band-ink;
+}
+.band-dates > ul {
+  @apply grid grid-cols-2 gap-x-4 lg:grid-cols-5;
+}
+.band-dates > ul > li {
+  @apply flex flex-wrap items-baseline gap-x-1.5;
+}
+.band-dates a {
+  @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums list-link;
+}
+.band-dates [data-marks] {
+  @apply inline-flex gap-1.5;
+}
+.band-dates small {
+  @apply text-show-small text-body;
+}
 .date-key {
   @apply mt-4 flex flex-wrap gap-x-5 text-small text-body;
 }

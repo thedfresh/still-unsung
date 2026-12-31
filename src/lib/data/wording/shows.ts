@@ -70,6 +70,9 @@ export const DATE_LIST_KEY = { setlist: "setlist", recording: "recording" } as c
 /** A show with no public place, in a list of shows (plan log, 2026-12-23: one show line for every list view). */
 export const NO_PLACE_WORDS = "Place not known";
 
+/** The band of a venue's row of dates when the show has no public band (HSA-676). */
+export const NO_BAND_WORDS = "Band not known";
+
 /** What a row of the show list says on the right when its show has no setlist (HSA-671; drawings `Parts`, `Year1976`). */
 export const ROW_NO_SETLIST = "No setlist known";
 

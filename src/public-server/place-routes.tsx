@@ -6,6 +6,7 @@ import { paramsOf, parseQuery } from "@/lib/lists/query";
 import { placeListParamsSchema } from "@/lib/validation/place-list";
 import type { PageRoute } from "@/public-server/pages";
 import { recordPageRoute } from "@/public-server/record-route";
+import { BAND_VIEW_KEY, bandViewOf } from "@/lib/bands/band-views";
 
 /** The query keys the place list reads: its search, its sort and its four pills. */
 const PLACE_LIST_KEYS: readonly string[] = Object.keys(placeListParamsSchema.shape);
@@ -30,10 +31,14 @@ export const PLACES_ROUTE: PageRoute = {
   },
 };
 
-/** The place page on the plain server (HSA-610): `PlaceArticle`, for a public place at its own address. */
+/**
+ * The place page on the plain server (HSA-610): `PlaceArticle`, for a public place at its own
+ * address. It reads one query key, the tab (`view`, HSA-676); its shows have no sort.
+ */
 export const PLACE_ROUTE: PageRoute = recordPageRoute<PublicPlacePage>({
   kind: "Place",
   read: getPublicPlacePage,
   metadata: placePageMetadata,
-  Page: ({ record }) => <PlaceArticle place={record} />,
+  Page: ({ record, query }) => <PlaceArticle place={record} view={bandViewOf(query)} />,
+  reads: [BAND_VIEW_KEY],
 });

@@ -1,7 +1,7 @@
 import { DateList } from "@/components/ui/list/date-list";
 import { FullSetlists } from "@/components/ui/list/full-setlists";
-import { viewTabClass } from "@/components/ui/styles";
-import { BAND_VIEW_LABELS, BAND_VIEWS, bandViewHref, type BandView } from "@/lib/bands/band-views";
+import { ViewTabs } from "@/components/ui/record/view-tabs";
+import { bandViewHref, type BandView } from "@/lib/bands/band-views";
 import type { PublicBandPage } from "@/lib/data/public/band-types";
 import { publicHref } from "@/lib/record-links";
 
@@ -12,16 +12,7 @@ function bandPath(band: PublicBandPage): string {
 
 /** The two tabs at the foot of the tinted header (drawing `Comfort`), each a plain link to its own address. */
 export function BandViewTabs({ band, view }: { band: PublicBandPage; view: BandView }) {
-  const path = bandPath(band);
-  return (
-    <nav aria-label="Views of the page" className="mt-5 flex flex-wrap items-end gap-x-6">
-      {BAND_VIEWS.map((one) => (
-        <a key={one} href={bandViewHref(path, one)} aria-current={one === view ? "page" : undefined} className={viewTabClass(one === view)}>
-          {BAND_VIEW_LABELS[one]}
-        </a>
-      ))}
-    </nav>
-  );
+  return <ViewTabs path={bandPath(band)} view={view} />;
 }
 
 /**

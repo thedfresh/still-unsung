@@ -4,7 +4,7 @@ import { RecordingMark } from "@/components/ui/show/recording-mark";
 import { dateLink } from "@/components/ui/show/show-line";
 import { bandStripeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
-import { DATE_LIST_KEY, HAS_SETLIST, NO_PLACE_WORDS, cardKindWords, yearSpanText } from "@/lib/data/wording";
+import { DATE_LIST_KEY, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, cardKindWords, yearSpanText } from "@/lib/data/wording";
 import { dateEntries, dateYears, type DateYears } from "@/lib/shows/date-entries";
 import { showCountWords } from "@/lib/shows/show-list";
 
@@ -101,6 +101,64 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
   );
 }
 
+/** A year heading of the list, with its count of shows. */
+function yearsHeading(group: DateYears<PublicTimelineCard>, id: string): ReactNode {
+  return (
+    <div className="line-group">
+      <h2 id={`${id}-${group.key}`}>{yearsTitle(group)}</h2>
+      <span>{showCountWords(group.shows.length)}</span>
+    </div>
+  );
+}
+
+/** The shows of one year group by band, each band once, in the order of its first show there. */
+function byBand<T extends PublicTimelineCard>(shows: readonly T[]): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const show of shows) {
+    const key = show.band ? `band ${show.band.slug ?? show.band.name}` : "none";
+    groups.set(key, [...(groups.get(key) ?? []), show]);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The list of dates of one venue (HSA-676; drawings `ShadyGrove`, `ShadyGrovePhone`): under each
+ * year heading, one row a band, the band at the left (above its dates on a phone) and its dates
+ * across, five to a line on a wide screen and two on a phone. The marks follow the date. `aside`
+ * gives the small words after a date, such as the other name of the venue ("as The Door").
+ */
+export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id = "dates" }: { cards: readonly T[]; aside: (card: T) => string | null; id?: string }) {
+  return (
+    <div className="flex w-full flex-col">
+      {listKey(cards)}
+      {dateYears(cards).map((group) => (
+        <section key={group.key} aria-labelledby={`${id}-${group.key}`}>
+          {yearsHeading(group, id)}
+          <ul role="list">
+            {byBand(group.shows as T[]).map((shows) => (
+              <li key={shows[0].id} className={`band-dates ${bandStripeClass(shows[0].band)}`}>
+                <p>{shows[0].band?.name ?? NO_BAND_WORDS}</p>
+                <ul role="list">
+                  {shows.map((card) => {
+                    const words = aside(card);
+                    return (
+                      <li key={card.id}>
+                        {dateLink(card, card.timeText && ` ${card.timeText}`)}
+                        {marks(card)}
+                        {words && <small>{` ${words}`}</small>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The list of dates of `cards`, in their order, under year headings (`dateYears`), each with its
  * count. `withBand` adds the band after the venue, for a page of shows by several bands; a band's
@@ -112,10 +170,7 @@ export function DateList({ cards, withBand = false, id = "dates" }: { cards: rea
       {listKey(cards)}
       {dateYears(cards).map((group) => (
         <section key={group.key} aria-labelledby={`${id}-${group.key}`}>
-          <div className="line-group">
-            <h2 id={`${id}-${group.key}`}>{yearsTitle(group)}</h2>
-            <span>{showCountWords(group.shows.length)}</span>
-          </div>
+          {yearsHeading(group, id)}
           <ul role="list" className="date-entries">
             {dateEntries(group.shows).map((cards) => entry(cards, withBand))}
           </ul>
