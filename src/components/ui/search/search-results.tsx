@@ -5,6 +5,7 @@ import { island } from "@/components/ui/island";
 import { FullSetlists } from "@/components/ui/list/full-setlists";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { FoundShows } from "@/components/ui/show/found-shows";
+import { ShowRows } from "@/components/ui/show/show-rows";
 import { LINK, LIST_LINK } from "@/components/ui/styles";
 import type { BestShows, FoundRecord } from "@/lib/data/public/search-shows";
 import { countNote } from "@/lib/data/wording/record-groups";
@@ -160,7 +161,8 @@ export function SearchResults({ text, found, records, best }: { text: string; fo
           {found.events.map((event) => (
             <div key={event.id} className="flex flex-col gap-2">
               <h3 className="font-semibold text-ink">{event.label}</h3>
-              <ShowsFound rows={event.listing.rows} packed={packFlags(event.listing.flags)} span={event.listing.span} />
+              {/* Plain rows: the page has one filter row, the best match's. */}
+              <ShowRows rows={event.listing.rows} flags={event.listing.flags} shown={new Set(event.listing.rows.map((row) => row.id))} />
             </div>
           ))}
         </section>

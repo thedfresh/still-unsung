@@ -32,7 +32,16 @@ afterAll(async () => {
 });
 
 /** The pages under test: the home page, the empty search, a name, a date and a search with no result. */
-const paths = () => ["/", "/search", `/search?q=${encodeURIComponent(fixture.names.alpha)}`, `/search?q=${YEAR}-03-01`, `/search?q=${YEAR}`, "/search?q=nothing-matches-this"];
+const paths = () => [
+  "/",
+  "/search",
+  `/search?q=${encodeURIComponent(fixture.names.alpha)}`,
+  `/search?q=${encodeURIComponent(fixture.names.testville)}`,
+  `/search?q=${YEAR}-03-01`,
+  `/search?q=${YEAR}`,
+  `/search?q=${YEAR}-02-02`,
+  "/search?q=nothing-matches-this",
+];
 
 describe("the plain server draws the home and search pages as Next.js does", () => {
   it("the same HTML inside <main>, apart from React's own ids", async () => {
@@ -112,13 +121,31 @@ describe("the home and search pages need no JavaScript", () => {
     expect(new Set(islandKinds(await plainPage("/search")))).toEqual(new Set(["search-box"]));
     for (const secret of fixture.secret) expect(byDate.documentElement.outerHTML, secret).not.toContain(secret);
   }, 60_000);
+
+  it("a name search lists the records, then the best match's shows under the page's one filter row (HSA-678)", async () => {
+    const main = (await plainPage(`/search?q=${encodeURIComponent(fixture.names.testville)}`)).querySelector("main")!;
+    expect(main.querySelectorAll('[aria-label="Find shows"]')).toHaveLength(1);
+    expect(main.querySelector("#results-best")?.textContent).toContain(`Shows in ${fixture.names.testville}`);
+    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain(`/places/testville-${fixture.tag}`);
+    expect(hrefs).toContain(`/shows/${fixture.shows[2]}`);
+  }, 60_000);
+
+  it("a day with no show says so in one line, with its year, and lists no shows", async () => {
+    // February 2 has no show in the fixture; show 3 is on today's month and day.
+    const main = (await plainPage(`/search?q=${YEAR}-02-02`)).querySelector("main")!;
+    expect([...main.querySelectorAll('p[role="status"]')].map((p) => p.textContent)).toContain(`No show is known on this date. See all of ${YEAR}`);
+    expect([...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain(`/shows/${YEAR}`);
+    expect(main.querySelector('[aria-label="Find shows"]')).toBeNull();
+  }, 60_000);
 });
 
 describe("the requests the plain server leaves to Next.js", () => {
-  it("draws / with any query and /search with q only; another key on /search goes to Next.js", async () => {
+  it("draws / with any query and /search with q and its filter row's keys; another key on /search goes to Next.js", async () => {
     expect(await servers.answeredByPlain("/")).toBe(true);
     expect(await servers.answeredByPlain("/?utm_source=x")).toBe(true);
     expect(await servers.answeredByPlain("/search?q=alpha")).toBe(true);
+    expect(await servers.answeredByPlain("/search?q=alpha&who=band%3Ax&setlist=1")).toBe(true);
     expect(await servers.answeredByPlain("/search?q=alpha&utm_source=x")).toBe(false);
     expect(await servers.answeredByPlain("/search?page=2")).toBe(false);
   }, 60_000);
