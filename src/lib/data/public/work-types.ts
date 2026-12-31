@@ -216,6 +216,18 @@ export interface PublicSongList {
    * counted play and their years. Null with no name picked: the header gives the archive's.
    */
   picked: { setlists: number; span: { first: number; last: number } | null } | null;
+  /** The four quick "who wrote it" choices, each with its count, and the one on. */
+  groups: SongListGroups;
+}
+
+/**
+ * The song list's quick "who wrote it" choices, by `writerKind`: Hunter alone, Hunter with
+ * others, others only, traditional. Each has the songs it leaves among the other filters. `on` is
+ * the group applied, or null. A writer picked in "Written by" turns every group off.
+ */
+export interface SongListGroups {
+  options: (SongListName & { count: number })[];
+  on: string | null;
 }
 
 /** A name a pill of the song list picks: its value in the address, the name, and the heading of its group. */

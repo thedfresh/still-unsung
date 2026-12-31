@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WRITER_KINDS } from "@/lib/data/labels/work-title";
 import { dirParam, searchParam } from "@/lib/lists/query";
 
 /** How the song list sorts: by title (a leading article ignored), the writers, documented setlists, first or last documented show. */
@@ -12,6 +13,8 @@ export const songListParamsSchema = z.object({
   dir: dirParam,
   /** The writer picked: a person's key, or "traditional". A value that is not a name of the list is no filter. */
   wrote: searchParam,
+  /** Who wrote it, as a group (`writerKind`). A writer picked in `wrote` wins over it. */
+  group: z.enum(WRITER_KINDS).or(z.literal("")).catch(""),
   /** The singer picked: a person's slug. */
   sang: searchParam,
   /** The band or person picked: "band:" or "person:" and the slug. */

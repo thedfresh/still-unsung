@@ -7,6 +7,7 @@ import { dateInSentence, publicCertaintyNote, publicDate } from "./dates";
 import { joinWords } from "./shows";
 import { FINAL_LABEL, FIRST_LABEL, ONLY_LABEL } from "./show-page";
 import type { PlayMark } from "@/lib/counting";
+import type { WriterKind } from "@/lib/data/labels/work-title";
 import { entrySize } from "@/lib/records/entry-size";
 
 /** One line of credits: a role and the people in it, "Words: Robert Hunter and Jane Doe (possible)". */
@@ -212,7 +213,17 @@ export const SONG_LIST_FORM_WORDS = {
   sangFind: "Find a singer",
   with: "Band or player",
   withFind: "Find a band or a person",
+  /** The name of the row of quick "who wrote it" choices, for a screen reader. */
+  groups: "Who wrote it",
 } as const;
+
+/** The song list's quick "who wrote it" choices (`writerKind`), in the order they show (user, 2026-12-31). */
+export const WRITER_GROUP_WORDS = {
+  hunter: "Hunter",
+  "hunter-and-others": "Hunter with others",
+  others: "Non-Hunter",
+  traditional: "Traditional",
+} as const satisfies Record<WriterKind, string>;
 
 
 /** The link under a song's title to a page with its words (item 121): "Lyrics and notes on Whitegum". */

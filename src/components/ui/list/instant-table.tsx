@@ -4,6 +4,7 @@ import { useAddressQuery, useReloadAt } from "@/components/ui/page-address";
 import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { DataTable, type DataColumn, type DataRow } from "@/components/ui/data-table";
 import { countedShown, holdsSearch, instantHref, nextDir, searchKey, sortRows, type InstantColumn, type InstantRow, type InstantState, type SortDir } from "@/lib/lists/instant";
+import { ChoiceLinks, choiceSearch, type ChoiceField } from "./choice-links";
 import { FilterBar } from "./filter-bar";
 import { Cell, NoScriptForm, PhoneLine, useAddressState, type PickField } from "./instant-parts";
 
@@ -25,6 +26,8 @@ export interface InstantTableProps {
   noun: [string, string];
   /** A short note over the table, such as what the counts cover (HSA-442). */
   note?: string;
+  /** Quick choices under the filter bar, as links (HSA-682): the server reads the list again. */
+  choices?: ChoiceField;
 }
 
 /**
@@ -38,7 +41,7 @@ export interface InstantTableProps {
  * The server renders the same view first, so the table is in the HTML with no JavaScript: the form
  * is then a plain GET form, and selects stand in for the pills and the heading buttons.
  */
-export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, picks = [], noun, note }: InstantTableProps) {
+export function InstantTable({ path, caption, searchLabel, columns, rows, defaults, picks = [], noun, note, choices }: InstantTableProps) {
   const reloadAt = useReloadAt();
   const params = useAddressQuery();
   const [state, setState] = useState(useAddressState(columns, defaults));
@@ -65,6 +68,8 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
     const search = new URLSearchParams(window.location.search);
     if (value) search.set(name, value);
     else search.delete(name);
+    // A pick and a quick choice that clears it are never both on: a new pick, or its ×, clears the choice.
+    if (choices?.clears.includes(name)) search.delete(choices.name);
     const href = instantHref(path, `?${search.toString()}`, latest.current, defaults);
     startTransition(() => reloadAt(href));
   }
@@ -80,14 +85,14 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   // The name each pick pill holds: the address's value, when it is one of the pill's names.
   const picked = new Map(picks.map((field) => [field.name, field.options.find((option) => option.value === params.get(field.name))]));
   // Any search, sort or pick away from the plain list: "Reset all filters" shows.
-  const filtered = state.q !== "" || state.sort !== defaults.sort || [...picked.values()].some((option) => option !== undefined);
+  const filtered = state.q !== "" || state.sort !== defaults.sort || [...picked.values()].some((option) => option !== undefined) || (choices?.on ?? null) !== null;
 
   /** Back to the plain list: a pick needs a reload, the rest only the state. */
   function reset() {
     const plain = { q: "", sort: defaults.sort, dir: defaults.dir };
     latest.current = { ...latest.current, ...plain };
     setState(latest.current);
-    if (picks.some((field) => (params.get(field.name) ?? "") !== "")) startTransition(() => reloadAt(path));
+    if ([...picks.map((field) => field.name), ...(choices ? [choices.name] : [])].some((name) => (params.get(name) ?? "") !== "")) startTransition(() => reloadAt(path));
     else window.history.replaceState(null, "", path);
   }
 
@@ -118,8 +123,21 @@ export function InstantTable({ path, caption, searchLabel, columns, rows, defaul
   return (
     <div className="flex flex-col gap-3">
       <FilterBar id={id} formId={formId} caption={caption} searchLabel={searchLabel} q={state.q} picks={picks} picked={picked} count={count} noun={noun} resetHref={filtered ? path : null} onSearch={(q) => update({ q })} onPick={pickName} onReset={reset} />
+      {choices && (
+        <ChoiceLinks
+          field={choices}
+          hrefOf={(value) => instantHref(path, choiceSearch(choices, value, params.toString()), state, defaults)}
+          onChoose={(value) => {
+            // The address now, with the search typed since the page drew: the server reads the list again.
+            const href = instantHref(path, choiceSearch(choices, value, window.location.search), latest.current, defaults);
+            startTransition(() => reloadAt(href));
+          }}
+        />
+      )}
       {/* With no JavaScript: the selects that stand in for the pills and the headings. The search field belongs to this form too (`form`). */}
       <form id={formId} action={path} method="get" aria-busy={pending || undefined} onSubmit={(event) => event.preventDefault()}>
+        {/* The choice on stays on when the form sends a sort or a pick; a pick it clears wins on the server. */}
+        {choices?.on && <input type="hidden" name={choices.name} value={choices.on} />}
         <NoScriptForm id={id} columns={columns} state={state} picks={picks} values={params} />
       </form>
       {note && <p className="text-small text-body">{note}</p>}

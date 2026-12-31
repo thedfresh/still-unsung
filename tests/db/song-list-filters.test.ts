@@ -5,6 +5,9 @@ import { listPublicSongs } from "@/lib/data/public/work-list";
 import { getPrisma } from "@/lib/db";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
+import { WRITER_KINDS } from "@/lib/data/labels";
+import { isPlainList } from "@/lib/lists/address";
+import { SONGS_LIST } from "@/lib/works/song-list";
 import { query } from "../support/auth-fixtures";
 import { resetDatabase } from "../support/reset-database";
 import { addSetlist, addShow, addSong, entity, listValue, row, songWorkKind } from "../support/show-builder";
@@ -98,6 +101,61 @@ describe("the song list", () => {
       { value: "traditional", label: "Traditional", count: 1 },
     ]);
     expect(await titles({ wrote: "hunter-and-others" })).toEqual(await titles({}));
+  });
+
+  describe("the quick \"who wrote it\" choices (HSA-682)", () => {
+    const list = (params: Record<string, string>) => listPublicSongs(parseQuery(songListParamsSchema, params), db);
+    const counts = async (params: Record<string, string>) => Object.fromEntries((await list(params)).groups.options.map((one) => [one.value, one.count]));
+
+    it("puts each song with a writer in one group: Hunter alone finds only the songs he wrote alone", async () => {
+      expect(await titles({ group: "hunter" })).toEqual(["Alpha Hunter", "Eta Quoted", "Zeta Fragment"]);
+      expect(await titles({ group: "hunter-and-others" })).toEqual(["Beta Both"]);
+      expect(await titles({ group: "others" })).toEqual(["Gamma Other"]);
+      expect(await titles({ group: "traditional" })).toEqual(["Delta Trad"]);
+      const grouped = (await Promise.all(WRITER_KINDS.map((group) => titles({ group })))).flat().sort();
+      expect(grouped).toEqual(await titles({}));
+      // A value that is not a group is no filter.
+      expect(await titles({ group: "hunter-alone" })).toEqual(await titles({}));
+    });
+
+    it("gives the four groups in order with their words, their counts, and the one on", async () => {
+      const plain = await list({});
+      expect(plain.groups).toEqual({
+        options: [
+          // Hunter's fragment and quote do not count beside a song with a counted play, as beside the box.
+          { value: "hunter", label: "Hunter", count: 1 },
+          { value: "hunter-and-others", label: "Hunter with others", count: 1 },
+          { value: "others", label: "Non-Hunter", count: 1 },
+          { value: "traditional", label: "Traditional", count: 1 },
+        ],
+        on: null,
+      });
+      expect((await list({ group: "others" })).groups.on).toBe("others");
+      // A group is the "Written by" pill's other form: its counts ignore it, and follow the other pills.
+      expect(await counts({ group: "others" })).toEqual(await counts({}));
+      expect(await counts({ with: "band:comfort" })).toEqual({ hunter: 0, "hunter-and-others": 1, others: 0, traditional: 1 });
+      expect(await counts({ sang: "sam-singer" })).toEqual({ hunter: 0, "hunter-and-others": 1, others: 0, traditional: 0 });
+    });
+
+    it("combines a group with the search, \"Sung by\" and \"Band or player\"", async () => {
+      expect(await titles({ group: "hunter-and-others", with: "band:comfort" })).toEqual(["Beta Both"]);
+      expect(await titles({ group: "traditional", with: "person:sam-singer" })).toEqual(["Delta Trad"]);
+      expect(await titles({ group: "traditional", sang: "sam-singer" })).toEqual([]);
+      expect(await titles({ group: "hunter", q: "alpha" })).toEqual(["Alpha Hunter"]);
+      // The header's setlists and years follow the group: Gamma, once in 1980.
+      expect((await list({ group: "others" })).picked).toEqual({ setlists: 1, span: { first: 1980, last: 1980 } });
+    });
+
+    it("never has a writer and a group both on: a writer picked wins, and the group is off", async () => {
+      const both = await list({ group: "hunter", wrote: "pat-other" });
+      expect(both.rows.map((song) => song.title).sort()).toEqual(["Beta Both", "Gamma Other"]);
+      expect(both.groups.on).toBeNull();
+    });
+
+    it("keeps a filtered address out of the search index", () => {
+      expect(isPlainList(SONGS_LIST, parseQuery(songListParamsSchema, { group: "hunter" }))).toBe(false);
+      expect(isPlainList(SONGS_LIST, parseQuery(songListParamsSchema, {}))).toBe(true);
+    });
   });
 
   it("gives the header the setlists and years of the picked plays only, and none with no name picked (HSA-673)", async () => {

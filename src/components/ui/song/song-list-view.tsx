@@ -63,7 +63,8 @@ function songRows(list: PublicSongList): InstantRow[] {
  * documented setlists and the first and last documented show. A song only heard is muted, with a
  * pill of how (HSA-581). It opens sorted by count, most first, and every column sorts. The search
  * and the sort run in the browser. "Written by", "Sung by" and "Band or player" pick a name from a
- * list; the server reads the list again.
+ * list; the server reads the list again. Four links under the bar pick who wrote it as a group
+ * (HSA-682): Hunter, Hunter with others, Non-Hunter, Traditional. A group and a writer clear each other.
  */
 export function SongListView({ list }: { list: PublicSongList }) {
   return (
@@ -79,6 +80,7 @@ export function SongListView({ list }: { list: PublicSongList }) {
         { name: "sang", label: SONG_LIST_FORM_WORDS.sang, find: SONG_LIST_FORM_WORDS.sangFind, options: list.names.sang },
         { name: "with", label: SONG_LIST_FORM_WORDS.with, find: SONG_LIST_FORM_WORDS.withFind, options: list.names.with },
       ]}
+      choices={{ name: "group", label: SONG_LIST_FORM_WORDS.groups, options: list.groups.options, on: list.groups.on, clears: ["wrote"] }}
       noun={["song", "songs"]}
       note={SETLIST_COUNT_NOTE}
     />
