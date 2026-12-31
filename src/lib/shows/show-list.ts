@@ -116,4 +116,7 @@ export const SHOW_PICK_WORDS = {
   noShow: "No show matches this name and the other filters.",
   loading: "Loading the names…",
   failed: "The names did not load. Close the picker and open it again.",
+  /** The Venue button of a place's bar (HSA-676): its label, and its search box for `count` venues. */
+  venue: "Venue",
+  findVenue: (count: number) => `Search ${count} ${count === 1 ? "venue" : "venues"}`,
 } as const;

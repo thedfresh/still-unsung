@@ -2,13 +2,11 @@
 
 import { useCallback, useMemo } from "react";
 import { useListHeader } from "@/components/ui/list/list-hero";
-import { linkPills, listFilterHref, songMarkStyle, unknownLines, type LinkFilters } from "@/lib/shows/link-filters";
-import { SHOWS_LIST } from "@/lib/shows/show-list";
-import { listFilterOf, shownIds, unpackFlags, type BrowserFilter, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
+import { listFilterHref, type LinkFilters } from "@/lib/shows/link-filters";
+import { listFilterOf, unpackFlags, type BrowserFilter, type CardSection, type PackedFlags } from "@/lib/shows/show-filters";
 import { parseShowListQuery, type YearSpan } from "@/lib/validation/show-list";
 import { useAddressFilter } from "./address-filter";
-import { CardsStyle, PageStyle } from "./cards-style";
-import { PillBar } from "./pill-bar";
+import { FilterRow } from "./filter-row";
 
 /** What the server sends the plain shows page's pill row (HSA-608). */
 export interface FilteredCardsBase {
@@ -40,22 +38,7 @@ export function FilteredCards({ base }: { base: FilteredCardsBase }) {
   const hrefOf = useCallback((next: BrowserFilter) => listFilterHref(next, links), [links]);
   const [filter, setFilter] = useAddressFilter((path, params) => listFilterOf(path, parseShowListQuery(params, base.span ?? undefined)), hrefOf);
   const flags = useMemo(() => unpackFlags(base.flags), [base.flags]);
-  // On a phone the row's count can be out of view, so an empty list says it in the page too.
-  const unknown = unknownLines(links);
-  const lines = unknown.length > 0 || shownIds(flags, filter).size > 0 ? unknown : ["No show in the archive matches these filters."];
-  const mark = songMarkStyle(links);
   // The tab's title and the tinted header follow the filter (HSA-670).
   useListHeader(flags, links, filter, setFilter);
-  return (
-    <>
-      <PillBar scope={{ flags, span: base.span, total: base.total }} filter={filter} onFilter={setFilter} links={linkPills(links, filter)} clearHref={SHOWS_LIST.path} server={links} />
-      {lines.map((line) => (
-        <p key={line} className="text-ink">
-          {line}
-        </p>
-      ))}
-      {mark && <PageStyle css={mark} />}
-      <CardsStyle flags={flags} filter={filter} sections={base.groups} />
-    </>
-  );
+  return <FilterRow scope={{ flags, span: base.span, total: base.total }} groups={base.groups} links={links} filter={filter} onFilter={setFilter} />;
 }

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PublicShowLine } from "@/lib/data/public/card-types";
 import type { PublicPersonShow } from "@/lib/data/public/band-types";
 import type { PublicPerformance, PublicShowLabel } from "@/lib/data/public/work-types";
 import type { DetailsRow } from "@/lib/shows/details";
 import { sortRows, type SortDir } from "@/lib/lists/instant";
 import { personShowRows } from "@/components/ui/person/person-show-table";
-import { placeShowRows } from "@/components/ui/place/place-show-table";
 import { setRows } from "@/components/ui/show/verbose-view";
 import { performanceRows } from "@/components/ui/song/performance-table";
 import type { SortRow } from "./sort-table";
@@ -108,20 +106,6 @@ describe("a person page's table: every column sorts, the place too", () => {
 
   it("has no songs-sung column: the setlists stay on the show pages", () => {
     expect(rows.every((row) => !("sang" in row.cells) && !("sang" in row.values))).toBe(true);
-  });
-});
-
-describe("a place page's table: every column sorts", () => {
-  const card = (id: number, venue: string, band: string | null) =>
-    ({ id, slug: `show-${id}`, kind: null, band: band ? { name: band, slug: null, isHunterBand: false } : null, placeLine: [{ name: venue }], placeCertainty: "CONFIRMED", date }) as unknown as PublicShowLine;
-  const rows = placeShowRows([card(1, "Hall C", "Zed Band"), card(2, "Hall A", null), card(3, "Hall B", "Alpha Band")], "invented-town");
-  const by = (sort: string, dir: SortDir) => order(rows, sort, dir, "date");
-
-  it("sorts by date, band and venue, both ways; a show with no band sorts last", () => {
-    expect(by("date", "desc")).toEqual(["3", "2", "1"]);
-    expect(by("band", "asc")).toEqual(["3", "1", "2"]);
-    expect(by("band", "desc")).toEqual(["1", "3", "2"]);
-    expect(by("venue", "asc")).toEqual(["2", "3", "1"]);
   });
 });
 

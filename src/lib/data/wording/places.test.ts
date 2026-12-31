@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { asNameText, nameNoteJoin, otherNameWords, placesInsideHeading, yearShowsCaption } from "@/lib/data/wording";
+import { asNameText, nameNoteJoin, otherNameWords } from "@/lib/data/wording";
 
-// The place page's words (HSA-665): the three kinds of name line, the heading of the places
-// inside, and the year groups. Names are invented.
+// The place page's words (HSA-665): the three kinds of name line, and a show under
+// another name. Names are invented.
 
 describe("the line of another name of a place", () => {
   it("says \"Also called\" for a name that no show uses", () => {
@@ -23,22 +23,5 @@ describe("the line of another name of a place", () => {
 
   it("marks a show under the other name", () => {
     expect(asNameText("The Invented Door")).toBe("as The Invented Door");
-  });
-});
-
-describe("the heading of the places inside", () => {
-  it("gives their number and their sort", () => {
-    expect(placesInsideHeading(["hall", "club", null])).toBe("3 venues");
-    expect(placesInsideHeading(["hall"])).toBe("1 venue");
-    expect(placesInsideHeading(["city", "village"])).toBe("2 towns");
-    expect(placesInsideHeading(["region"])).toBe("1 region");
-    expect(placesInsideHeading(["city", "hall"])).toBe("2 places");
-  });
-});
-
-describe("a year group of a venue's shows", () => {
-  it("names its table by the year", () => {
-    expect(yearShowsCaption("1978")).toBe("Shows in 1978");
-    expect(yearShowsCaption("Year not known")).toBe("Shows, year not known");
   });
 });

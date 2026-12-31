@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, render, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateList } from "@/components/ui/list/date-list";
 import { bandViewHref, bandViewOf } from "@/lib/bands/band-views";
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import type { PublicSet } from "@/lib/data/public/show-types";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
+import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
+import { bandBar } from "@/lib/shows/record-bars";
 import type { ShowFlags } from "@/lib/shows/show-filters";
 import { set, song } from "@/lib/shows/test-objects";
 import { BandMembers } from "./band-sections";
@@ -17,6 +19,7 @@ import { BandShows } from "./band-shows";
 // list of dates on band and place pages"; drawings `Comfort`, `ComfortSetlists`). Invented shows
 // of an invented band at invented places.
 
+vi.mock("@/components/ui/page-address", () => import("@/public-server/browser/page-address"));
 afterEach(cleanup);
 
 const CLUB = [
@@ -96,7 +99,7 @@ describe("the list of dates", () => {
     const css = readFileSync(join(__dirname, "../../../app/globals.css"), "utf8");
     const rule = /\.date-entry \{([^}]*)\}/.exec(css)?.[1] ?? "";
     // One width at every screen size: never a width that follows the content.
-    expect(rule.match(/grid-cols-\[[^\]]*\]/g)).toEqual(["grid-cols-[11.25rem_minmax(0,1fr)]"]);
+    expect(rule.match(/grid-cols-\[[^\]]*\]/g)).toEqual(["grid-cols-[11.75rem_minmax(0,1fr)]"]);
   });
 
   it("draws a range of dates as two parts, so it wraps after \"to\" and never inside a date", () => {
@@ -122,23 +125,24 @@ describe("the band page's tabs", () => {
   });
 
   it("the Shows tab is the list of dates, with no filter bar", () => {
-    const page = render(<BandShows band={band(CARDS)} view="dates" tabbed />).container;
+    const page = render(<BandShows band={band(CARDS)} view="dates" tabbed filters={null} />).container;
     expect(page.querySelectorAll("li.date-entry").length).toBeGreaterThan(0);
     expect(within(page).queryByRole("search")).toBeNull();
   });
 
   it("the Full setlists tab has the filter bar, with no Band pill, over rows that leave the band out", () => {
-    const page = render(<BandShows band={band(CARDS)} view="setlists" tabbed />).container;
+    const page = render(<BandShows band={band(CARDS)} view="setlists" tabbed filters={{ bar: bandBar({ slug: "invented-band", totalShows: 7 }, "setlists")!, links: NO_LINK_FILTERS, passing: null }} />).container;
     const bar = within(page).getByRole("search");
     expect(within(bar).queryByRole("button", { name: "Band" })).toBeNull();
-    expect(within(bar).getByRole("button", { name: "Has a setlist" })).toBeTruthy();
+    expect([...bar.querySelectorAll("button[data-pill], button")].map((one) => one.textContent?.trim()).filter(Boolean)).toEqual(expect.arrayContaining(["Dates", "Place", "Song", "Has a setlist", "Has a recording"]));
+    expect(within(bar).queryByRole("button", { name: "Band or player" })).toBeNull();
     expect(page.querySelectorAll("li.show-line").length).toBeGreaterThan(0);
     expect(page.querySelector("[data-card-band] b")).toBeNull();
     expect(page.textContent).not.toMatch(/\d+\s+songs?\b/i);
   });
 
   it("a band with a few shows has its setlists on the page, with no filter bar", () => {
-    const page = render(<BandShows band={band(CARDS.slice(0, 3))} view="dates" tabbed={false} />).container;
+    const page = render(<BandShows band={band(CARDS.slice(0, 3))} view="dates" tabbed={false} filters={null} />).container;
     expect(page.querySelectorAll("li.show-line").length).toBeGreaterThan(0);
     expect(page.querySelector("li.date-entry")).toBeNull();
     expect(within(page).queryByRole("search")).toBeNull();

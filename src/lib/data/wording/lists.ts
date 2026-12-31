@@ -80,9 +80,3 @@ export function countLabel(label: string, count: number): string {
   return /ies$/.test(label) ? label.replace(/ies$/, "y") : label.replace(/s$/, "");
 }
 
-/** The headings of a place page's table of shows, by column key. */
-export const PLACE_SHOW_COLUMNS = {
-  date: "Date",
-  band: "Band",
-  venue: "Venue",
-} as const;

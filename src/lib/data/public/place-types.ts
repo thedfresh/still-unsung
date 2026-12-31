@@ -4,7 +4,8 @@
  */
 import type { PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
-import type { PublicShowLine } from "./card-types";
+import type { PublicTimelineCard } from "./card-types";
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A place named in a line, with the shows counted at it and inside it. */
@@ -80,8 +81,10 @@ export interface PublicPlaceName {
   notes: PublicNote[];
 }
 
-/** One show on a place page: its show line, and the other name it used (HSA-665). */
-export type PlaceShowLine = PublicShowLine & {
+/** One show on a place page: its timeline card, the place it was at, and the other name it used (HSA-665, HSA-676). */
+export type PlaceShowLine = PublicTimelineCard & {
+  /** The place the show was at: this place, or a place inside it. */
+  placeId: number;
   /**
    * The name of this place that the show used, when it is not the main name: "The Door". Null for
    * a show under the main name, and for a show at a place inside this one.
@@ -112,10 +115,10 @@ export interface PublicPlacePage {
   /** The years of the first and the last listed show that has a year; null when none has one. */
   firstYear: number | null;
   lastYear: number | null;
-  /** The places directly inside this one that have a show, each with its own count: most shows first, then by name. */
-  children: PublicPlaceLink[];
-  /** Every listed show as a line (`getShowLines`): the date, the band, the place line and the type. */
-  shows: { rows: PlaceShowLine[] };
+  /** The venues inside this place (`showsByVenue`, HSA-676), a room's shows in its building: most shows first, then by name. Two of one name are told apart. */
+  venues: PublicPlaceLink[];
+  /** Every listed show as a timeline card (`getTimelineCards`), with what the pill row filters by (`flagsOfShowIds`). */
+  shows: { rows: PlaceShowLine[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];

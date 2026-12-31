@@ -1,12 +1,13 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { RecordingMark } from "@/components/ui/show/recording-mark";
-import { dateLink } from "@/components/ui/show/show-line";
+import { dateLink, kindAndStatus, statusMark } from "@/components/ui/show/show-line";
 import { bandStripeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
-import { DATE_LIST_KEY, HAS_SETLIST, NO_PLACE_WORDS, cardKindWords, yearSpanText } from "@/lib/data/wording";
+import { DATE_LIST_KEY, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, placeDoubt, yearSpanText } from "@/lib/data/wording";
 import { dateEntries, dateYears, type DateYears } from "@/lib/shows/date-entries";
 import { showCountWords } from "@/lib/shows/show-list";
+import type { CardSection } from "@/lib/shows/show-filters";
 
 /**
  * The list of dates (HSA-675; plan log, 2026-12-30, "One design: the list of dates on band and
@@ -39,35 +40,37 @@ function marks(card: PublicTimelineCard): ReactNode {
  */
 function dateLine(card: PublicTimelineCard): ReactNode {
   return (
-    <p key={card.id}>
+    <p key={card.id} data-show-card={card.id}>
       {marks(card)}
       {dateLink(card, card.timeText && ` ${card.timeText}`)}
     </p>
   );
 }
 
-/** The venue of an entry, with an unusual kind of show or a status after it; the band too on a page that is not the band's. */
+/** The venue of an entry, then "Band · Studio session": the band on a page that is not the band's, an unusual kind of show and a status (`kindAndStatus`). */
 function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
-  const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords, withBand ? (card.band?.name ?? null) : null].filter((words): words is string => Boolean(words));
+  const band = withBand ? card.band?.name : null;
+  const after = [...(band ? [band] : []), ...kindAndStatus(card)].join(" · ");
   return (
     <p data-place="">
       {card.placeLine.length > 0 ? cardPlaceLine(card.placeLine, card.placeCertainty) : NO_PLACE_WORDS}
-      {after.map((words) => (
-        // The space lets the words wrap to a line of their own on a phone.
-        <Fragment key={words}>
-          {" "}
-          <b>{words}</b>
-        </Fragment>
-      ))}
+      {/* The space lets the words wrap to a line of their own on a phone. */}
+      {after && " "}
+      {after && <b>{after}</b>}
+      {statusMark(card)}
     </p>
   );
 }
 
-/** One entry: its dates on the left, the venue on the right, the band's colour on the left edge. */
+/**
+ * One entry: its dates on the left, the venue on the right, the band's colour on the left edge. A
+ * filter hides a date by its show (`data-show-card`), and the entry when it hides every date of it
+ * (`data-roll`, `dateSections`).
+ */
 function entry(cards: readonly PublicTimelineCard[], withBand: boolean): ReactNode {
   const first = cards[0];
   return (
-    <li key={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
+    <li key={first.id} data-roll={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
       <div data-dates="">{cards.map(dateLine)}</div>
       {placeOf(first, withBand)}
     </li>
@@ -85,7 +88,7 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
   const recording = cards.some((card) => card.hasRecording);
   if (!setlist && !recording) return null;
   return (
-    <p className="date-key">
+    <p className="date-key" data-setlist-key="list">
       <span className="sr-only">Key: </span>
       {setlist && (
         <span>
@@ -101,6 +104,95 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
   );
 }
 
+/** A year heading of the list, with its count of shows; a filter's style swaps the count for the count left (`data-count-of`). */
+function yearsHeading(group: DateYears<PublicTimelineCard>, id: string): ReactNode {
+  return (
+    <div className="line-group">
+      <h2 id={`${id}-${group.key}`}>{yearsTitle(group)}</h2>
+      <span data-count-of={group.key}>
+        <span>{showCountWords(group.shows.length)}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * The sections of the list of dates for the pill row's style (`hiddenCardsStyle`, HSA-676): each
+ * year heading with its shows, and each entry as a roll of its shows, so a filter hides an entry
+ * when it hides every date of it, and a year when it hides every show of it.
+ */
+export function dateSections(cards: readonly PublicTimelineCard[]): CardSection[] {
+  return dateYears(cards).map((group) => ({
+    key: group.key,
+    ids: group.shows.map((card) => card.id),
+    rolls: dateEntries(group.shows).map((one) => one.map((card) => card.id)),
+  }));
+}
+
+/** The shows of one year group by band, each band once, in the order of its first show there. */
+function byBand<T extends PublicTimelineCard>(shows: readonly T[]): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const show of shows) {
+    const key = show.band ? `band ${show.band.slug ?? show.band.name}` : "none";
+    groups.set(key, [...(groups.get(key) ?? []), show]);
+  }
+  return [...groups.values()];
+}
+
+/**
+ * The key, then each year heading of `cards` (`dateYears`) with its shows under it, drawn by
+ * `children`. A year is a section the pill row can hide (`data-card-group`, `dateSections`).
+ */
+function YearSections({ cards, id, children }: { cards: readonly PublicTimelineCard[]; id: string; children: (shows: readonly PublicTimelineCard[]) => ReactNode }) {
+  return (
+    <div className="flex w-full flex-col">
+      {listKey(cards)}
+      {dateYears(cards).map((group) => (
+        <section key={group.key} aria-labelledby={`${id}-${group.key}`} data-card-group={group.key}>
+          {yearsHeading(group, id)}
+          {children(group.shows)}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The list of dates of one venue (HSA-676; drawings `ShadyGrove`, `ShadyGrovePhone`): under each
+ * year heading, one row a band, the band at the left (above its dates on a phone) and its dates
+ * across, five to a line on a wide screen and two on a phone. The marks follow the date, then the
+ * small words: `aside` (the other name of the venue, "as The Door"), a doubtful place, an unusual
+ * kind of show and a status, as the other lists say them (`kindAndStatus`).
+ */
+export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id = "dates" }: { cards: readonly T[]; aside: (card: T) => string | null; id?: string }) {
+  return (
+    <YearSections cards={cards} id={id}>
+      {(group) => (
+        <ul role="list">
+          {byBand(group as T[]).map((shows) => (
+            <li key={shows[0].id} className={`band-dates ${bandStripeClass(shows[0].band)}`}>
+              <p>{shows[0].band?.name ?? NO_BAND_WORDS}</p>
+              <ul role="list">
+                {shows.map((card) => {
+                  const words = [aside(card), placeDoubt(card.placeCertainty), ...kindAndStatus(card)].filter(Boolean).join(" · ");
+                  return (
+                    <li key={card.id}>
+                      {dateLink(card, card.timeText && ` ${card.timeText}`)}
+                      {marks(card)}
+                      {words && <small>{` ${words}`}</small>}
+                      {statusMark(card)}
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      )}
+    </YearSections>
+  );
+}
+
 /**
  * The list of dates of `cards`, in their order, under year headings (`dateYears`), each with its
  * count. `withBand` adds the band after the venue, for a page of shows by several bands; a band's
@@ -108,19 +200,12 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
  */
 export function DateList({ cards, withBand = false, id = "dates" }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string }) {
   return (
-    <div className="flex w-full flex-col">
-      {listKey(cards)}
-      {dateYears(cards).map((group) => (
-        <section key={group.key} aria-labelledby={`${id}-${group.key}`}>
-          <div className="line-group">
-            <h2 id={`${id}-${group.key}`}>{yearsTitle(group)}</h2>
-            <span>{showCountWords(group.shows.length)}</span>
-          </div>
-          <ul role="list" className="date-entries">
-            {dateEntries(group.shows).map((cards) => entry(cards, withBand))}
-          </ul>
-        </section>
-      ))}
-    </div>
+    <YearSections cards={cards} id={id}>
+      {(shows) => (
+        <ul role="list" className="date-entries">
+          {dateEntries(shows).map((one) => entry(one, withBand))}
+        </ul>
+      )}
+    </YearSections>
   );
 }

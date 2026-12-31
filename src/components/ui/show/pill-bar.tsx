@@ -5,8 +5,8 @@ import { Fragment, useRef } from "react";
 import { PanelBox, usePanels } from "@/components/ui/filter-panels";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
-import { PICK_KEYS, pickHref, pickOptionsHref, type LinkFilters, type LinkPill, type PickKey } from "@/lib/shows/link-filters";
-import { sheetButtonWords, SHOW_PICK_WORDS, shownOfWords } from "@/lib/shows/show-list";
+import { PICK_KEYS, pickHref, pickLabel, pickOptionsHref, type FilterBar, type FilterKey, type LinkFilters, type LinkPill, type PickKey } from "@/lib/shows/link-filters";
+import { sheetButtonWords, shownOfWords } from "@/lib/shows/show-list";
 import { PickerPanel } from "./show-pickers";
 import { bandCounts, kindCounts, NO_BROWSER_FILTER, pillWords, sameFilter, shownIds, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import type { YearSpan } from "@/lib/validation/show-list";
@@ -25,8 +25,21 @@ export interface PillScope {
 
 type PanelKey = "dates" | "bands" | "kinds" | PickKey;
 
-/** True for the panel of a picker: Band or player, Place or Song. */
-const isPickKey = (key: PanelKey): key is PickKey => (PICK_KEYS as readonly string[]).includes(key);
+/** The controls of a row with no pickers (the search results). */
+const PLAIN_FILTERS: readonly FilterKey[] = ["dates", "kinds", "setlist", "rec"];
+
+interface PillBarProps {
+  scope: PillScope;
+  filter: BrowserFilter;
+  onFilter: (next: BrowserFilter) => void;
+  links?: readonly LinkPill[];
+  clearHref: string;
+  /** The row's controls and where it is, with the filters the server applied: a row with pickers. */
+  server?: { bar: FilterBar; links: LinkFilters };
+}
+
+/** True for a picker: Band or player, Place or Song. */
+const isPickKey = (key: string): key is PickKey => (PICK_KEYS as readonly string[]).includes(key);
 
 /** Toggle one value in a list. */
 function toggled<V>(values: readonly V[], value: V): V[] {
@@ -69,16 +82,16 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * off. Then "Clear all" (only when a filter is set) and the count. A filter the server applied (a
  * band or player, a place, a song; `links`) is a pill that is on, with its name and an × that is a
  * link to the list without it (HSA-674). A page passes the shows it filters (`scope`) and the filter, and gets each change at
- * once: no apply button. A page with no dated show has no Dates pill. A page of one band leaves out
- * the Band pill (`bands` false). One panel is open at a time (`usePanels`); Done closes it too. The
+ * once: no apply button. A page with no dated show has no Dates pill. One panel is open at a time (`usePanels`); Done closes it too. The
  * row scrolls sideways on a phone, over a line with the count and "Clear all", and wraps on a wider screen; the panel opens under it, inside the screen, and on a
- * phone as a bottom sheet. On the shows page (`server`, HSA-679) the row has a picker for Band or
- * player, Place and Song after Dates: each opens a list that loads its names (`PickerPanel`), a pick
+ * phone as a bottom sheet. On the shows page and a record page (`server`, HSA-679, HSA-676) the
+ * row's own list (`FilterBar`) says its controls, with a picker for Band or player, Place (a
+ * town's "Venue") and Song after Dates: each opens a list that loads its names (`PickerPanel`), a pick
  * is a link, and a picked name stays in its button with an × that removes it. The band groups'
  * button then shows only for an old address that holds one. The steps to the year before and after are in the page's header
  * (`ListHero`), not here.
  */
-export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands = true, server }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; links?: readonly LinkPill[]; clearHref: string; bands?: boolean; server?: LinkFilters }) {
+export function PillBar({ scope, filter, onFilter, links = [], clearHref, server }: PillBarProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panels = usePanels<PanelKey>(rootRef);
   const { open } = panels;
@@ -87,9 +100,11 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
   const filtered = links.length > 0 || !sameFilter(filter, NO_BROWSER_FILTER);
   // With the pickers (the shows page, HSA-679), a picked name is in its picker's button, and the
   // band groups' button shows only for an old address that holds one: Band or player picks a band.
-  const pickPills = server ? links.filter((link) => (PICK_KEYS as readonly string[]).includes(link.key)) : [];
+  const pickPills = server ? links.filter((link) => isPickKey(link.key)) : [];
   const otherPills = links.filter((link) => !pickPills.includes(link));
-  const showBands = bands && (!server || filter.bands.length > 0);
+  const showBands = !server || filter.bands.length > 0;
+  const filters = server?.bar.filters ?? PLAIN_FILTERS;
+  const isLead = (key: FilterKey) => key === "dates" || isPickKey(key);
   const sheet = panels.phone ? sheetButtonWords(shown) : null;
 
   const opener = (key: PanelKey, on: boolean, label: string) => (
@@ -100,9 +115,9 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
   );
 
   const picker = (key: PickKey) => {
-    const pick = server?.picks.find((one) => one.key === key);
+    const pick = server?.links.picks.find((one) => one.key === key);
     const remove = pickPills.find((link) => link.key === key);
-    const label = SHOW_PICK_WORDS.label[key];
+    const label = pickLabel(key, server?.bar);
     if (!pick || !remove) return <Fragment key={key}>{opener(key, false, label)}</Fragment>;
     return (
       // The name alone, as drawn; a screen reader hears what it is. On a phone it comes first in the row.
@@ -118,24 +133,40 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
     );
   };
 
+  const control = (key: FilterKey) => {
+    switch (key) {
+      case "dates":
+        return (scope.span || filter.dates || filter.on) && <DatesPill key={key} words={words.dates} set={filter.dates !== null || filter.on !== null} opener={panels.opener("dates")} onClear={() => onFilter({ ...filter, dates: null, on: null })} />;
+      case "kinds":
+        return <Fragment key={key}>{opener("kinds", tidyKinds(filter.kinds).length > 0, words.kinds)}</Fragment>;
+      case "setlist":
+        return (
+          <Pill key={key} on={filter.setlist} aria-pressed={filter.setlist} onClick={() => onFilter({ ...filter, setlist: !filter.setlist })}>
+            Has a setlist
+          </Pill>
+        );
+      case "rec":
+        return (
+          <Pill key={key} on={filter.rec} aria-pressed={filter.rec} onClick={() => onFilter({ ...filter, rec: !filter.rec })}>
+            Has a recording
+          </Pill>
+        );
+      default:
+        return picker(key);
+    }
+  };
+
   return (
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
       <div className="flex flex-wrap items-center gap-2 py-1">
         {/* On a phone the pills are one row that scrolls sideways, with the count and "Clear all" on a line of their own under it, as drawn. */}
         <div className="flex items-center gap-2 max-sm:w-full max-sm:overflow-x-auto sm:contents">
-        {(scope.span || filter.dates || filter.on) && <DatesPill words={words.dates} set={filter.dates !== null || filter.on !== null} opener={panels.opener("dates")} onClear={() => onFilter({ ...filter, dates: null, on: null })} />}
-        {server && PICK_KEYS.map(picker)}
+        {filters.filter(isLead).map(control)}
         {showBands && opener("bands", filter.bands.length > 0, words.bands)}
         {otherPills.map((link) => (
           <LinkPillLink key={link.key} link={link} />
         ))}
-        {opener("kinds", tidyKinds(filter.kinds).length > 0, words.kinds)}
-        <Pill on={filter.setlist} aria-pressed={filter.setlist} onClick={() => onFilter({ ...filter, setlist: !filter.setlist })}>
-          Has a setlist
-        </Pill>
-        <Pill on={filter.rec} aria-pressed={filter.rec} onClick={() => onFilter({ ...filter, rec: !filter.rec })}>
-          Has a recording
-        </Pill>
+        {filters.filter((key) => !isLead(key)).map(control)}
         </div>
         {filtered && (
           // One link clears every filter. With no filter of the server's, the pills clear in place, with no page load.
@@ -159,17 +190,18 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
       </div>
       {open && (
         <PanelBox phone={panels.phone} onShade={() => panels.close(true)}>
-          {isPickKey(open) ? (
+          {server && isPickKey(open) ? (
             <PickerPanel
               id={panels.panelId}
+              bar={server.bar}
               pick={open}
-              href={pickOptionsHref(open, filter, server)}
-              picked={server?.picks.find((one) => one.key === open)?.value ?? null}
+              href={pickOptionsHref(open, filter, server.links, server.bar)}
+              picked={server.links.picks.find((one) => one.key === open)?.value ?? null}
               sheet={sheet}
               onPick={(value) => {
                 // Closed first, so Back does not come back to an open panel.
                 panels.close(true);
-                window.location.assign(pickHref(open, value, filter, server));
+                window.location.assign(pickHref(open, value, filter, server.links, server.bar));
               }}
               onDone={() => panels.close(true)}
             />

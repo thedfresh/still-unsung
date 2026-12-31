@@ -14,22 +14,28 @@ test.describe("public place pages", () => {
     }
   });
 
-  test("a town page lists its venues, and its shows in a table with the venue of each", async ({ page }) => {
+  test("a town page has a Venue button that lists its venues, over its list of dates with the venue of each show", async ({ page }) => {
     const fixture = await seedPublicPlaces();
     await page.goto(`/places/${fixture.slugs.city}`);
-    const venues = page.getByRole("region", { name: "2 venues" });
-    await expect(venues.getByRole("link", { name: fixture.names.hallNew, exact: true })).toBeVisible();
-    await expect(venues.getByRole("link", { name: fixture.names.club, exact: true })).toBeVisible();
-    const table = page.getByRole("table", { name: `Shows at ${fixture.names.city}` });
-    // A header and 7 shows: the 6 counted ones and the hall's studio date, listed and marked (item 189).
-    await expect(table.getByRole("row")).toHaveCount(8);
+    // The block of venue links is gone (HSA-676): the Venue button lists them, with the focus in its search box.
+    await expect(page.getByRole("region", { name: /^\d+ venues?$/ })).toHaveCount(0);
+    await page.getByRole("search", { name: "Find shows" }).getByRole("button", { name: "Venue", exact: true }).click();
+    const search = page.getByPlaceholder(/^Search \d+ venues?$/);
+    await expect(search).toBeFocused();
+    await expect(page.getByRole("option", { name: new RegExp(fixture.names.club) })).toBeVisible();
+    await expect(page.getByRole("option", { name: new RegExp(fixture.names.hallNew) })).toBeVisible();
+    await search.fill(fixture.names.club);
+    await expect(page.getByRole("option", { name: new RegExp(fixture.names.hallNew) })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    // The list of dates: 7 shows, the 6 counted ones and the hall's studio date, listed and marked (item 189).
+    const shows = page.locator("#shows-section");
+    await expect(shows.locator("[data-show-card]")).toHaveCount(7);
     // The type reads as on a show card, with a capital (`cardKindWords`).
-    await expect(table.getByText(`Studio ${fixture.tag}`, { exact: true })).toBeVisible();
-    await expect(table.getByRole("columnheader", { name: "Venue" })).toBeAttached();
-    await expect(table.getByRole("link", { name: "1978-05-01" })).toHaveAttribute("href", `/shows/${fixture.showSlugs.club}`);
-    // A venue page has no venue column: every show is at the venue.
+    await expect(shows.getByText(new RegExp(`Studio ${fixture.tag}$`)).first()).toBeVisible();
+    await expect(shows.getByRole("link", { name: /^1978-05-01/ })).toHaveAttribute("href", `/shows/${fixture.showSlugs.club}`);
+    // A venue page has no filter bar.
     await page.goto(`/places/${fixture.slugs.hall}`);
-    await expect(page.getByRole("table").getByRole("columnheader", { name: "Venue" })).toHaveCount(0);
+    await expect(page.getByRole("search", { name: "Find shows" })).toHaveCount(0);
     // The other name is one line under the title, and no Names section (HSA-665); the cite line is on the page.
     await expect(page.getByText(`Called ${fixture.names.hallOld} in 1977`)).toBeVisible();
     await expect(page.getByRole("heading", { name: /^Names?\b/ })).toHaveCount(0);

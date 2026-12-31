@@ -71,21 +71,30 @@ function dateLine(card: PublicTimelineCard, own: boolean): ReactNode {
   );
 }
 
+/** An unusual kind of show ("Studio session"), then its status, in plain words: what every list of shows says after the band. */
+export function kindAndStatus(card: PublicTimelineCard): string[] {
+  return [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
+}
+
+/** The "?" of a doubtful status, after its words. The doubt of a show that took place goes after its date (`dateLink`). */
+export function statusMark(card: PublicTimelineCard): ReactNode {
+  return card.statusWords && !card.tookPlace && card.statusDoubt ? <UncertainMark doubt={card.statusDoubt} /> : null;
+}
+
 /**
  * The band in its dark colour, with an unusual kind of show or a status after it in plain words. A
  * rolled-up row draws it once. A band's own page leaves the band out (`withBand` false): the kind
  * and the status stay.
  */
 function bandLine(card: PublicTimelineCard, withBand: boolean): ReactNode {
-  const after = [card.kind ? cardKindWords(card.kind) : null, card.statusWords].filter((words): words is string => Boolean(words));
-  const statusDoubt = card.statusWords && !card.tookPlace ? card.statusDoubt : null;
+  const after = kindAndStatus(card);
   const band = withBand ? card.band : null;
   if (!band && after.length === 0) return null;
   return (
     <p data-card-band="">
       {band ? <b>{band.name}</b> : null}
       {after.length > 0 && <span>{(band ? after.map((words) => ` · ${words}`) : [after.join(" · ")]).join("")}</span>}
-      {statusDoubt ? <UncertainMark doubt={statusDoubt} /> : null}
+      {statusMark(card)}
     </p>
   );
 }

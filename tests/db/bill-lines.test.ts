@@ -155,6 +155,6 @@ describe("lists show only records with shows or credits", () => {
     // The page of a place with no show still exists; the page of the city lists its venues, with counts.
     expect(await getPublicPlacePage(`empty-hall-${tag}`, db)).not.toBeNull();
     const city = await getPublicPlacePage(places.slugs.city, db);
-    expect(city?.children.map((row) => row.slug).sort()).toEqual([places.slugs.club, places.slugs.hall].sort());
+    expect(city?.venues.map((row) => row.slug).sort()).toEqual([places.slugs.club, places.slugs.hall].sort());
   });
 });

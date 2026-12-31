@@ -76,8 +76,9 @@ export function timeParts(show: ShowTime, date: string): { label: string | null;
 /**
  * What a list, a grid or a link says beside a show's date: its label ("Early", "Late", a custom
  * one), which tells the shows of one date apart. Never a clock time: that shows only on the show's
- * own page (`timeParts`; user, 2026-12-22).
+ * own page (`timeParts`; user, 2026-12-22). It starts with a capital, so all labels read alike.
  */
 export function timeText(show: Pick<ShowTime, "timeLabel">): string | null {
-  return show.timeLabel?.trim() || null;
+  const label = show.timeLabel?.trim();
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : null;
 }

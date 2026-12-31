@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { linkPills, listFilterHref, NO_LINK_FILTERS, barHref, parseFixedRecord, pickFind, pickHref, pickLabel, pickOptionsHref, type LinkFilters } from "./link-filters";
+import { yearPeriod } from "./period";
+import { bandBar, barQuery, filteredShows, placeBar, type RecordFilters } from "./record-bars";
+import { browserFilterOf, NO_BROWSER_FILTER } from "./show-filters";
+
+// The filter row of a record page (HSA-676): its controls, and the page and tab its addresses keep. Invented names.
+
+const town = { slug: "testville", isVenue: false, totalShows: 9 };
+const hall = { slug: "test-hall", isVenue: true, totalShows: 9 };
+const band = { slug: "comfort", totalShows: 9 };
+const setlists = placeBar(town, "setlists")!;
+const dates = placeBar(town, "dates")!;
+const who: LinkFilters = { ...NO_LINK_FILTERS, picks: [{ key: "who", value: "band:comfort", label: "Comfort", found: 1 }] };
+const filter = { ...NO_BROWSER_FILTER, dates: yearPeriod(1978), rec: true };
+
+describe("which pages have a row, and its controls", () => {
+  it("a town has it on both tabs, its places called Venue", () => {
+    for (const bar of [dates, setlists]) expect(bar.filters).toEqual(["dates", "who", "place", "song", "kinds", "setlist", "rec"]);
+    expect(pickLabel("place", dates)).toBe("Venue");
+    expect(pickFind("place", 26, dates)).toBe("Search 26 venues");
+    expect(pickLabel("place")).toBe("Place");
+  });
+
+  it("a venue and a band have it on Full setlists only, without the record's own kind", () => {
+    expect(placeBar(hall, "dates")).toBeNull();
+    expect(placeBar(hall, "setlists")?.filters).not.toContain("place");
+    expect(bandBar(band, "dates")).toBeNull();
+    expect(bandBar(band, "setlists")?.filters).toEqual(["dates", "place", "song", "kinds", "setlist", "rec"]);
+    expect(pickLabel("place", bandBar(band, "setlists")!)).toBe("Place");
+  });
+
+  it("a page with a few shows has none", () => {
+    expect(placeBar({ ...town, totalShows: 5 }, "dates")).toBeNull();
+    expect(bandBar({ ...band, totalShows: 5 }, "setlists")).toBeNull();
+  });
+});
+
+describe("the addresses of a record page's row", () => {
+  it("a pick keeps the page, the tab and the browser's filters", () => {
+    expect(pickHref("song", "tiger-song", filter, who, setlists)).toBe("/places/testville?date=1978&who=band%3Acomfort&song=tiger-song&rec=1&view=setlists");
+    expect(pickHref("place", "test-hall", NO_BROWSER_FILTER, NO_LINK_FILTERS, dates)).toBe("/places/testville?place=test-hall");
+  });
+
+  it("the × of a pick and \"Clear all\" keep the tab", () => {
+    expect(linkPills(who, NO_BROWSER_FILTER, setlists).map((pill) => [pill.label, pill.href])).toEqual([["Comfort", "/places/testville?view=setlists"]]);
+    expect(barHref(setlists)).toBe("/places/testville?view=setlists");
+    expect(barHref(dates)).toBe("/places/testville");
+  });
+
+  it("reads back what it wrote", () => {
+    const query = barQuery(setlists, Object.fromEntries(new URLSearchParams(listFilterHref(filter, who, setlists).split("?")[1])));
+    expect(browserFilterOf(query)).toEqual(filter);
+    expect(query.who).toBe("band:comfort");
+  });
+
+  it("asks for a picker's names with the page's record", () => {
+    const href = pickOptionsHref("place", NO_BROWSER_FILTER, who, setlists);
+    const params = new URL(href, "https://example.test").searchParams;
+    expect(Object.fromEntries(params)).toEqual({ who: "band:comfort", pick: "place", record: "place:testville" });
+    expect(parseFixedRecord(params.get("record")!)).toEqual({ kind: "Place", slug: "testville" });
+    for (const text of ["", "song:x", "place:", "constructor:x", "place:A b"]) expect(parseFixedRecord(text), text).toBeNull();
+  });
+});
+
+describe("the filters a row reads", () => {
+  it("passes over a filter it has no control for", () => {
+    const query = barQuery(bandBar(band, "setlists")!, { who: "band:other", place: "test-hall", band: "comfort", all: "1", kind: ["studio", "zzz"] });
+    expect([query.who, query.place, query.band, query.all, query.kind, query.unread]).toEqual(["", "test-hall", [], false, ["studio"], ["kind=zzz"]]);
+  });
+});
+
+describe("the shows the server's filters leave", () => {
+  const flag = (id: number) => ({ id, year: 1978, month: 5, day: id, group: "ad-hoc" as const, kind: "other" as const, spoken: false, rec: false, setlist: false });
+  const shows = { rows: [{ id: 1 }, { id: 2 }], flags: [flag(1), flag(2)] };
+  const filters = (passing: RecordFilters["passing"]): RecordFilters => ({ bar: dates, links: who, passing });
+
+  it("are the record's own that pass, in their order; all of them with no name picked", () => {
+    expect(filteredShows(shows, filters(new Set([2, 99]))).rows).toEqual([{ id: 2 }]);
+    expect(filteredShows(shows, filters(new Set([2, 99]))).flags.map((one) => one.id)).toEqual([2]);
+    expect(filteredShows(shows, filters(null)).rows).toHaveLength(2);
+    expect(filteredShows(shows, null).rows).toHaveLength(2);
+  });
+});
