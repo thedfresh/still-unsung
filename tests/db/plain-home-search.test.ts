@@ -28,6 +28,7 @@ beforeAll(async () => {
   // Three shows of the year before at the Hall: Testville has six, so its shows have a filter row.
   const [hall] = await query<{ id: number }>(`SELECT id FROM places WHERE slug = $1`, [fixture.slugs.hall]);
   for (const day of [1, 2, 3]) await addShow({ slug: `${YEAR - 1}-06-0${day}-${fixture.tag}`, year: YEAR - 1, month: 6, day, placeId: hall.id });
+  await query(`UPDATE shows SET "eventName" = $1 WHERE slug = $2`, [`${fixture.names.testville} Jamboree`, fixture.shows[4]]);
   servers = await startPlainServers();
 }, 120_000);
 
@@ -129,6 +130,21 @@ describe("the home and search pages need no JavaScript", () => {
     expect(new Set(islandKinds(byDate))).toEqual(new Set(["search-box"]));
     expect(new Set(islandKinds(await plainPage("/search")))).toEqual(new Set(["search-box"]));
     for (const secret of fixture.secret) expect(byDate.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+
+  it("an event's shows are over the best match, and the best match's filter never hides them", async () => {
+    const page = await plainPage(`/search?q=${encodeURIComponent(fixture.names.testville)}&song=${fixture.slugs.alpha}`);
+    const main = page.querySelector("main")!;
+    const headings = [...main.querySelectorAll("h1, h2, h3, h4")].map((heading) => Number(heading.tagName[1]));
+    // No heading goes down more than one level, and the sections are all level 2.
+    headings.slice(1).forEach((level, n) => expect(level - headings[n], headings.join(" ")).toBeLessThanOrEqual(1));
+    const event = main.querySelector("#results-events")!.closest("section")!;
+    expect(event.querySelector("h3")?.textContent).toBe(`${fixture.names.testville} Jamboree`);
+    expect(event.querySelector(`a[href="/shows/${fixture.shows[4]}"]`)).not.toBeNull();
+    // The filter hides rows by these marks: the best match's rows have them, the event's have none.
+    const marks = "[data-show-card], [data-roll]";
+    expect(event.querySelectorAll(marks)).toHaveLength(0);
+    expect(main.querySelector("#results-best")!.closest("section")!.querySelectorAll(marks).length).toBeGreaterThan(0);
   }, 60_000);
 
   it("a year lists all its shows with their setlists and one link to the year's page, with no filter row", async () => {

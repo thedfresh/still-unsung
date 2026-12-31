@@ -44,6 +44,8 @@ describe("the search page's table of records island", () => {
     expect(cells[1].className).toContain("max-sm:hidden");
     expect(cells.at(-1)?.className).toContain("sm:hidden");
     expect(cells.at(-1)?.textContent).toBe("Town, BA");
+    // The drawing of a phone has no heading words over the records.
+    expect(document.querySelector("main table")?.closest(".max-sm\\:\\[\\&_thead\\]\\:hidden")).not.toBeNull();
   });
 
   it("starts with no hydration error and sorts by every column in place, with no page load", async () => {

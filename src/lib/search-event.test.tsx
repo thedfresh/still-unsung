@@ -103,6 +103,13 @@ describe("the search box", () => {
       rerender(<SearchBox name="Search again" initial="ripple" result="none" />);
       expect(track).toHaveBeenCalledTimes(1);
     });
+    it("records a new search made on the open page", () => {
+      from("");
+      const { rerender } = open("/search?q=ripple");
+      window.history.replaceState(null, "", "/search?q=boston");
+      rerender(<SearchBox name="Search again" initial="boston" result="found" />);
+      expect(track).toHaveBeenCalledTimes(2);
+    });
   });
   it("records a search with no result", () => {
     render(<SearchBox name="Search again" initial="zzzz" result="none" />);

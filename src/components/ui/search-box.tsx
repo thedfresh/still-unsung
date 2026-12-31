@@ -63,11 +63,11 @@ export function SearchBox({ name = "Site", large = false, initial = "", result }
   const noSuggestion = rows !== null && rows.length === 0;
 
   // The results page records its own search, once (HSA-54): when it opens, and not when its filter
-  // row opens it again. Next.js keeps the box when only a filter changes, so the box remembers that it recorded.
-  const opened = useRef(false);
+  // row opens it again. Next.js keeps the box when only a filter changes, so the box remembers the words.
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (opened.current) return;
-    opened.current = true;
+    if (opened.current === initial) return;
+    opened.current = initial;
     if (result && !isSameSearchAgain(initial)) trackSearch({ words: initial, found: result === "found", how: "results" });
   }, [initial, result]);
 
