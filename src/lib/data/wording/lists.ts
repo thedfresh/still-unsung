@@ -55,13 +55,6 @@ export function yearSpanText(first: number | null, last: number | null): string 
   return `${first}–${last}`;
 }
 
-/** The labels of the stat tiles of a place page and a band page. */
-export const RECORD_FACT_LABELS = {
-  shows: "Shows",
-  years: "Years",
-  members: "Members",
-} as const;
-
 /** The labels of the key facts of a list page (HSA-670): Shows, a period, Songs and Places. Plural; `countLabel` makes "Show" under 1. */
 export const LIST_FACT_LABELS = {
   shows: "Shows",
