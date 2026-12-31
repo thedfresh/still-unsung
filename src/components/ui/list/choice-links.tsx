@@ -56,7 +56,13 @@ export function ChoiceLinks({ field, hrefOf, onChoose }: { field: ChoiceField; h
                 className={`${PILL} ${on ? PILL_ON : PILL_OFF}`}
               >
                 {option.label}
-                {option.count !== undefined && <span className={on ? "" : "text-body"}>{option.count}</span>}
+                {/* The space keeps the name and the count apart for a screen reader ("Hunter 3"); the flex gap draws it. */}
+                {option.count !== undefined && (
+                  <>
+                    {" "}
+                    <span className={on ? "" : "text-body"}>{option.count}</span>
+                  </>
+                )}
               </a>
             </li>
           );

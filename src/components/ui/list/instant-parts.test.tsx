@@ -23,4 +23,10 @@ describe("Cell", () => {
     expect(link.className).not.toContain("text-gold-darker");
     expect(screen.queryByText("fragment")).toBeNull();
   });
+
+  it("lets a line break after each joiner, so writers with no space wrap (HSA-682)", () => {
+    const { container } = render(<Cell cell={[{ text: "Hunter" }, { text: "Garcia", before: "/" }, { text: "Lesh", before: "/" }]} />);
+    expect(container.textContent).toBe("Hunter/Garcia/Lesh");
+    expect(container.querySelectorAll("wbr")).toHaveLength(2);
+  });
 });
