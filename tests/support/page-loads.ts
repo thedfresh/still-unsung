@@ -41,7 +41,7 @@ export interface PageLoad {
   name: string;
   kind: "pass" | "record";
   load: () => Promise<unknown>;
-  /** The most the page may read. A change that passes it fails the speed check: cut the reads, do not raise the limit. */
+  /** The most the page may ask of the database. A change that passes it fails the speed check: cut the reads, do not raise the limit. */
   limit?: PageLimit;
 }
 

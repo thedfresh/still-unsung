@@ -17,10 +17,10 @@ interface MarkedRow {
 }
 
 /**
- * The word for a segment that `heardWhere` passed: a segment of a set that does not count is a
+ * The word for a segment that was heard and not played: a segment of a set that does not count is a
  * soundcheck; otherwise its extent says fragment or aborted.
  */
-export function heardWord(row: MarkedRow): Exclude<HeardWord, "quote"> {
+function heardWord(row: MarkedRow): Exclude<HeardWord, "quote"> {
   if (!row.set.setType.includeInStats) return "soundcheck";
   return row.extent === "ABORTED" ? "aborted" : "fragment";
 }

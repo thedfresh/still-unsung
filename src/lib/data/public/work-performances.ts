@@ -130,7 +130,7 @@ async function listOf(workId: number, read: SongRead, setlists: boolean, db: Pri
 
 /**
  * Everything a song page reads of the song's performances, for its size, tab and filters: the page
- * and the speed check both call this, so the check measures what the page reads. A page with many
+ * and the speed check both call this, so the check sees the reads of the same tab. A page with many
  * rows has the tabs and the filter row; one with a few always lists their setlists.
  */
 export async function getPublicSongPerformances(work: { id: number; slug: string | null }, params: SearchParams, db: PrismaClient = getPrisma()): Promise<PublicSongPerformances> {

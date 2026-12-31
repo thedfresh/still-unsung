@@ -56,7 +56,8 @@ the code deletes its entries. Never add an entry; move the code instead.
   - *Leak test:* no public page load, and no page the plain server draws, shows a private record
     or a `PRIVATE` field (section 13, *What the curator keeps private*).
   - *Speed check:* each page load against its budget (5 ms a record query, 15 ms a whole-archive
-    pass, 40 ms and 15 queries a page). It reports only, until `ENFORCE_SPEED_BUDGETS` is set.
+    pass, 40 ms and 15 queries a page). The budgets report only, until `ENFORCE_SPEED_BUDGETS`
+    is set. A page with a `limit` on its queries and rows fails.
   - *Song numbers:* on every show, the numbered rows are the counted plays of `countedIn`.
   - A new public page adds its load to `tests/support/page-loads.ts`.
 - **One render per request** (`tests/db/render-once.test.ts`). Keep `partialPrefetching` off in
@@ -492,10 +493,11 @@ the files they import too (HSA-619).
   CLS ≤ 0.1. (unchecked)
 - Server response for a page ≤ 200 ms on the droplet. (unchecked)
 - A page makes a fixed number of database queries, never one per row. (speed check; review: R9)
-- **A page has a limit on the queries it makes and the rows it reads** (`limit` in
+- **A page has a limit on its queries and on the rows the database sends** (`limit` in
   `tests/support/page-loads.ts`), once its reads are cut to what it shows. No single query makes a
   page slow: many small reads do. A page over its limit fails the test: cut the reads, do not raise
-  the limit. The song page has one; each other page gets one when its reads are cut. (speed check)
+  the limit. It does not see rows a query scans and leaves out, or a joined relation (review: R9).
+  The song page has one; each other page gets one when its reads are cut. (speed check)
 - A list longer than 200 rows is cut into pages, except an instant list: one plain table that
   the browser searches and sorts, with no groups above it and its rows on the page edge
   (`InstantTable`, `src/lib/lists/instant.ts`; the song and place lists). A pill that picks a

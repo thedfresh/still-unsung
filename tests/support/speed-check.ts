@@ -10,15 +10,20 @@ import { NO_JIT } from "@/lib/db";
  * public page's data load on the generated archive and prints a table.
  *
  * It reports the budgets for now. A later ticket (C9) speeds up the reads that are not counting and
- * sets this to `true`; then a page over a budget fails the test. The limits of `PAGE_LIMITS` fail it
- * already: they count queries and rows, which are the same on every computer.
+ * sets this to `true`; then a page over a budget fails the test. A page with a `limit` (`page-loads.ts`)
+ * fails the test already: it counts queries and rows, which are the same on every computer.
  */
 export const ENFORCE_SPEED_BUDGETS = false;
 
 /** The budgets of the design. */
 export const BUDGETS = { recordQueryMs: 5, passMs: 15, pageMs: 40, pageQueries: 15 };
 
-/** The most a page may read. A page has a limit once its reads are cut to what it shows. */
+/**
+ * The most a page's data load may ask of the database. A page has a limit once its reads are cut to
+ * what it shows. `rows` are the rows the database sends: it does not see the rows a query reads and
+ * leaves out, or a relation joined into its parent's row (`JOIN`). The load runs outside a request,
+ * so a read that a request shares can count twice: the numbers are a tripwire, not the page's own.
+ */
 export interface PageLimit {
   queries: number;
   rows: number;
@@ -41,6 +46,7 @@ export interface PageResult extends PageRun {
   over: string[];
   /** What passes the page's own limit; it fails the test. */
   broken: string[];
+  limit?: PageLimit;
 }
 
 /** What the timing client saw: the database time of each query, and the rows of all of them. */
@@ -116,17 +122,17 @@ export async function measurePage(
   const broken: string[] = [];
   if (limit && result.queries > limit.queries) broken.push(`${result.queries} queries, limit ${limit.queries}`);
   if (limit && result.rows > limit.rows) broken.push(`${result.rows} rows, limit ${limit.rows}`);
-  return { ...result, over, broken };
+  return { ...result, over, broken, limit };
 }
 
 /** The report as a Markdown table. */
 export function speedReport(results: PageResult[]): string {
   const rows = results.map(
-    (r) => `| ${r.name} | ${r.queries} | ${r.rows} | ${r.dbMs.toFixed(1)} | ${r.slowestMs.toFixed(1)} | ${r.wallMs.toFixed(1)} | ${r.over.length === 0 ? "within" : `over: ${r.over.join(", ")}`} |`,
+    (r) => `| ${r.name} | ${r.queries}${r.limit ? ` (limit ${r.limit.queries})` : ""} | ${r.rows}${r.limit ? ` (limit ${r.limit.rows})` : ""} | ${r.dbMs.toFixed(1)} | ${r.slowestMs.toFixed(1)} | ${r.wallMs.toFixed(1)} | ${r.over.length === 0 ? "within" : `over: ${r.over.join(", ")}`} |`,
   );
   return [
     `Speed check on the generated archive (median of 5 runs; budgets: ${BUDGETS.recordQueryMs} ms a record query, ${BUDGETS.passMs} ms a whole-archive pass, ${BUDGETS.pageMs} ms and ${BUDGETS.pageQueries} queries a page).`,
-    `${ENFORCE_SPEED_BUDGETS ? "Enforcing." : "Report only: it does not fail the build."}`,
+    `${ENFORCE_SPEED_BUDGETS ? "Enforcing the budgets." : "The budgets are a report only. A page with a limit fails the build when it passes it."}`,
     "",
     "| Page data load | Queries | Rows | Database ms | Slowest query ms | Wall ms | Budget |",
     "|---|---|---|---|---|---|---|",

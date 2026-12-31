@@ -21,7 +21,7 @@ import { createTimingClient, ENFORCE_SPEED_BUDGETS, measurePage, publishReport, 
 // data load, and every page the plain public server draws, for a private record or a private
 // field: once for each of the seven kinds the curator keeps private, and once for the generic rule
 // (HSA-319). The speed check times the same loads against the design's budgets, and only reports
-// until `ENFORCE_SPEED_BUDGETS` is set.
+// until `ENFORCE_SPEED_BUDGETS` is set; a page over its own `limit` fails.
 
 const db = getPrisma();
 const timing = createTimingClient(process.env.DATABASE_URL!);
