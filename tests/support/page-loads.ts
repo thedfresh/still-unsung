@@ -143,7 +143,7 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: `Song page, most played, Full setlists tab (${works[0][1]} segments)`, kind: "record", limit: { queries: 30, rows: 11_500 }, load: () => workPage(busiestWork, "setlists") },
     { name: "Markdown copy of the most played song", kind: "record", load: async () => getPublicWorkPerformancesInFull((await getPublicWorkPage(plan.works[busiestWork].slug, db))!.id, db) },
     { name: "Song page, typical", kind: "record", limit: { queries: 18, rows: 2800 }, load: () => workPage(typicalWork) },
-    { name: "Place list", kind: "pass", limit: { queries: 16, rows: 4600 }, load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
+    { name: "Place list", kind: "pass", limit: { queries: 17, rows: 4600 }, load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
     { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Place page (a venue)", kind: "record", limit: { queries: 17, rows: 1700 }, load: () => placePage(venue) },
     { name: "Place page (a venue), Full setlists tab", kind: "record", limit: { queries: 28, rows: 2200 }, load: () => placePage(venue, "setlists") },

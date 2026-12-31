@@ -28,6 +28,7 @@ export function whoNames(db: PrismaClient, all = false): Promise<WhoName[]> {
 /**
  * The names of `whoNames` that find a listed show, for the place list. A person's shows come from
  * the public lineup, which gives a page, so the cheap page rule is enough (`performerPageWhere`).
+ * Only these names are told apart: a name that is not offered marks no other.
  */
 export function whoNamesWithShows(db: PrismaClient): Promise<WhoName[]> {
   return namesOf(db, false, true);
