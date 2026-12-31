@@ -51,6 +51,12 @@ describe("the plain frame", () => {
     expect(plain.querySelector('header a[href="/"] img[src="/images/still-unsung-logo.png"]')).not.toBeNull();
   });
 
+  it("gives the main area no tabindex, so Back keeps the reader's place on iOS (HSA-662)", () => {
+    const frame = parse(renderToStaticMarkup(<PlainFrame nav={ITEMS} pathname="/">page</PlainFrame>));
+    expect(frame.querySelector('a[href="#main"]')).not.toBeNull();
+    expect(frame.querySelector("main#main")?.hasAttribute("tabindex")).toBe(false);
+  });
+
   it("opens its menu on a phone with no script: a checkbox whose label is the menu button, and the list shows while it is ticked", () => {
     const frame = parse(renderToStaticMarkup(<PlainFrame nav={ITEMS} pathname="/">page</PlainFrame>));
     const nav = frame.querySelector('nav[aria-label="Main"]')!;
