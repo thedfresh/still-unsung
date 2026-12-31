@@ -50,6 +50,7 @@ describe("placeLinesIn", () => {
     shown,
     name: shown ? name : null,
     mainName: name,
+    publicNames: shown && name ? [name] : [],
   });
   const places = treeOf([
     place(1, null, "USA", "country"),

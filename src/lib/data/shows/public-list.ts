@@ -160,7 +160,7 @@ export async function showsOfEachWho(db: PrismaClient, personIds: readonly numbe
 }
 
 /** The public bands of each visible show: the billed band, and the band of each public set. Only the "who" filter reads them; the chips use the show's own band. */
-function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; bandId: number }[], bands: Map<number, PublicBand>) {
+function bandsOfShows(shows: readonly IndexedShow[], sets: readonly { showId: number; bandId: number }[], bands: Map<number, PublicBand>) {
   const out = new Map<number, Set<number>>();
   const add = (showId: number, bandId: number) => out.set(showId, (out.get(showId) ?? new Set<number>()).add(bandId));
   const visible = new Set(shows.map((show) => show.id));

@@ -14,10 +14,14 @@ import {
   publicPlaceExists as placeExists,
   type PublicPlaceRowData,
 } from "./place-queries";
-import type { PublicPlaceName, PublicPlacePage } from "./place-types";
+import type { PublicPlaceName, PublicPlacePage, PublicPlaceShows, ShowPlaceHere } from "./place-types";
 import { endShowIds } from "./cards";
-import { getTimelineCards } from "@/lib/data/cards";
-import { flagsOfShowIds } from "./chosen-shows";
+import { bandViewOf } from "@/lib/bands/band-views";
+import type { SearchParams } from "@/lib/lists/query";
+import { entrySize } from "@/lib/records/entry-size";
+import { placeBar } from "@/lib/shows/record-bars";
+import { readListedShows } from "./chosen-shows";
+import { recordFilters } from "./record-shows";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -69,9 +73,10 @@ function otherNameByShow(names: PublicPlaceName[], direct: PlaceShowRow[]): Map<
 const placeNameUses = (place: PublicPlaceRowData, direct: DatedPlaceShow[]) => nameUse(place.names.map((n) => n.id), direct, place.mainNameId);
 
 /**
- * Everything a place page needs, by slug. Null when no public place has the slug. Every
- * show, in date order, from the places inside as well (the roll-up of HSA-185), as timeline cards with their setlists and filter flags. A
- * fixed number of queries, whatever the number of shows, names or places inside; the count is in
+ * Everything a place page needs but its shows' rows, by slug. Null when no public place has the
+ * slug. `listed` holds every show, in date order, from the places inside as well (the roll-up of
+ * HSA-185); `getPublicPlaceShows` reads what the page draws of them. A fixed number
+ * of queries, whatever the number of shows, names or places inside; the count is in
  * `tests/db/public-places.test.ts`.
  */
 async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<PublicPlacePage | null> {
@@ -95,18 +100,14 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   // The years of the page skip a show with no year, which the show order puts first.
   const years = order.flatMap((row) => row.dateYear ?? []);
 
-  // The shows that need a label: the first and last. The page's shows are timeline cards, with the flags the pill row filters by (HSA-676).
-  const showIds = listed.map((row) => row.showId);
-  const [labelRows, cards, facts] = await Promise.all([loadPlaceShowLabels(db, [...endShowIds(order)]), getTimelineCards(showIds, db), flagsOfShowIds(showIds, db)]);
-  const labelByShow = await showLabelsFor(db, labelRows);
+  // The shows that need a label: the first and last.
+  const labelByShow = await showLabelsFor(db, await loadPlaceShowLabels(db, [...endShowIds(order)]));
 
   const notes = new Map<number, { id: number; body: string }[]>();
   for (const row of noteRows) notes.set(row.entityId, [...(notes.get(row.entityId) ?? []), row.note]);
 
   const names = buildNames(place, direct, notes);
   const others = otherNameByShow(names, direct);
-  const placeOfShow = new Map(order.map((row) => [row.showId, row.placeId]));
-  const shows = cards.map((card) => ({ ...card, placeId: placeOfShow.get(card.id) ?? place.id, otherName: others.get(card.id) ?? null }));
 
   const kind = place.placeKind?.name ?? null;
   const name = currentName(place) ?? "Unnamed place";
@@ -134,7 +135,7 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
     venues: byShows(venues),
-    shows: { rows: shows, ...facts },
+    listed: order.map(({ showId, placeId }) => ({ showId, placeId, otherName: others.get(showId) ?? null })),
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),
@@ -149,6 +150,21 @@ const placePageOnce = cache(readPublicPlacePage);
 /** The place page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
 export function getPublicPlacePage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicPlacePage | null> {
   return placePageOnce(slug, db);
+}
+
+/**
+ * What a place page reads of its shows, for its size, tab and filters: the page and the speed
+ * check both call this. Only a page with many shows has tabs (`entrySize`); its "Shows" tab reads
+ * no setlist. A page with a few always lists their setlists.
+ */
+export async function getPublicPlaceShows(place: PublicPlacePage, params: SearchParams, db: PrismaClient = getPrisma()): Promise<PublicPlaceShows> {
+  const tab = entrySize(place.totalShows) === "many" ? bandViewOf(params) : null;
+  const [list, filters] = await Promise.all([readListedShows(place.listed.map((row) => row.showId), tab !== "dates", db), recordFilters(placeBar(place, tab ?? "dates"), params, db)]);
+  const where = new Map(place.listed.map(({ showId, placeId, otherName }) => [showId, { placeId, otherName }]));
+  const here = <Show extends { id: number }>(row: Show): Show & ShowPlaceHere => ({ ...row, ...(where.get(row.id) ?? { placeId: place.id, otherName: null }) });
+  // Each kind is mapped on its own: the type of its rows goes with it.
+  if (list.kind === "dates") return { tab, filters, list: { kind: "dates", shows: { ...list.shows, rows: list.shows.rows.map(here) } } };
+  return { tab, filters, list: { kind: "setlists", shows: { ...list.shows, rows: list.shows.rows.map(here) } } };
 }
 
 /** True when a public place has this slug, for the proxy's 404. */

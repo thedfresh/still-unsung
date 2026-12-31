@@ -7,8 +7,8 @@ import type { FactTile } from "@/components/ui/record/fact-tiles";
 import { ViewTabs } from "@/components/ui/record/view-tabs";
 import type { BandView } from "@/lib/bands/band-views";
 import { placeLineInside } from "@/lib/data/labels/card";
-import type { RecordFilters } from "@/lib/shows/record-bars";
-import type { PublicPlaceName, PublicPlacePage, PlaceShowLine } from "@/lib/data/public/place-types";
+import type { ListedShows } from "@/lib/data/public/card-types";
+import type { PlaceShowDate, PublicPlaceName, PublicPlacePage, PublicPlaceShows } from "@/lib/data/public/place-types";
 import { LIST_FACT_LABELS, asNameText, atPlaceText, countLabel, nameNoteJoin, otherNameWords } from "@/lib/data/wording";
 import { entrySize } from "@/lib/records/entry-size";
 import { listFacts } from "@/lib/shows/show-filters";
@@ -82,14 +82,14 @@ export function placeTabbed(place: Pick<PublicPlacePage, "totalShows">): boolean
  * with six or more shows. The show list's facts (shows, setlists, with a recording), then above a
  * venue the venues inside (`showsByVenue`), then the years.
  */
-export function placeKeyFacts(place: PublicPlacePage): FactTile[] {
+export function placeKeyFacts(place: PublicPlacePage, { flags, span }: Pick<ListedShows, "flags" | "span">): FactTile[] {
   if (!placeTabbed(place)) return [];
-  const tiles = showListTiles(listFacts(place.shows.flags), place.shows.span);
+  const tiles = showListTiles(listFacts(flags), span);
   if (place.isVenue) return tiles;
   const venues = place.venues.length;
   const tile = { label: countLabel(LIST_FACT_LABELS.venues, venues), value: venues.toLocaleString("en-US") };
   // The years are the last tile when the shows have any.
-  const at = place.shows.span ? tiles.length - 1 : tiles.length;
+  const at = span ? tiles.length - 1 : tiles.length;
   return [...tiles.slice(0, at), tile, ...tiles.slice(at)];
 }
 
@@ -107,7 +107,7 @@ export function PlaceViewTabs({ place, view }: { place: PublicPlacePage; view: B
  * The small words after a date on a venue's list: the other name the show used ("as The Door"), or
  * the place inside the venue where it was ("at the Annex").
  */
-export function venueAside(row: PlaceShowLine, placeId: number): string | null {
+export function venueAside(row: PlaceShowDate, placeId: number): string | null {
   if (row.otherName) return asNameText(row.otherName);
   return row.placeId !== placeId && row.placeName ? atPlaceText(row.placeName) : null;
 }
@@ -116,7 +116,7 @@ export function venueAside(row: PlaceShowLine, placeId: number): string | null {
  * The place line of a show on this page. Above a venue it names only what is inside this place. A
  * show at the place itself has no link: it would lead to the page it is on.
  */
-function lineHere(row: PlaceShowLine, place: PublicPlacePage, here: ReadonlySet<string | null>): PlaceShowLine["placeLine"] {
+function lineHere(row: PlaceShowDate, place: PublicPlacePage, here: ReadonlySet<string | null>): PlaceShowDate["placeLine"] {
   if (row.placeId === place.id) return row.placeLine.map((part) => ({ ...part, slug: null }));
   return place.isVenue ? row.placeLine : placeLineInside(row.placeLine, here);
 }
@@ -127,20 +127,20 @@ function lineHere(row: PlaceShowLine, place: PublicPlacePage, here: ReadonlySet<
  * (`VenueDateList`), a town's, region's or country's with the venue and the band (`DateList`) under
  * the filter row; "Full setlists" is the same shows with their setlists under the filter row
  * (`placeBar`). With no tabs, the shows are on the page with their setlists, with no filter row.
+ * The read chose the list (`getPublicPlaceShows`).
  */
-export function PlaceShows({ place, view, filters }: { place: PublicPlacePage; view: BandView; filters: RecordFilters | null }) {
-  if (place.shows.rows.length === 0) return <p className="text-body">No show here is listed yet.</p>;
+export function PlaceShows({ place, list, filters }: { place: PublicPlacePage } & Pick<PublicPlaceShows, "list" | "filters">) {
+  if (list.shows.rows.length === 0) return <p className="text-body">No show here is listed yet.</p>;
   const here = new Set([place.slug, ...place.chain.map((one) => one.slug)]);
-  const rows = place.shows.rows.map((row) => ({ ...row, placeLine: lineHere(row, place, here) }));
-  const shows = { ...place.shows, rows };
+  const inPlace = <Show extends PlaceShowDate>(shows: ListedShows<Show>) => ({ ...shows, rows: shows.rows.map((row) => ({ ...row, placeLine: lineHere(row, place, here) })) });
   return (
     <section id={SHOWS_ANCHOR} aria-label="Shows" className="flex w-full flex-col">
-      {placeTabbed(place) && place.isVenue && view === "dates" ? (
-        <VenueDateList cards={rows} aside={(row) => venueAside(row, place.id)} id="place-years" />
-      ) : filters && view === "dates" ? (
-        <FilteredDates shows={shows} filters={filters} venues={place.venues} />
+      {list.kind === "setlists" ? (
+        <FullSetlists shows={inPlace(list.shows)} filters={filters} ofOneBand={false} />
+      ) : filters ? (
+        <FilteredDates shows={inPlace(list.shows)} filters={filters} venues={place.venues} />
       ) : (
-        <FullSetlists shows={shows} filters={filters} ofOneBand={false} />
+        <VenueDateList cards={inPlace(list.shows).rows} aside={(row) => venueAside(row, place.id)} id="place-years" />
       )}
     </section>
   );

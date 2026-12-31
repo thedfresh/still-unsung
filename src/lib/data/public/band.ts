@@ -16,7 +16,7 @@ import {
   publicBandExists as bandExists,
   type BandLineRow,
 } from "./band-queries";
-import type { PublicBandList, PublicBandPage, PublicBillAct } from "./band-types";
+import type { PublicBandList, PublicBandPage, PublicBandShows, PublicBillAct } from "./band-types";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
@@ -28,9 +28,13 @@ import { isShown } from "@/lib/data/visibility";
 import { bandSection } from "@/lib/band-group";
 import { allActsOnBills, billLinesFor } from "@/lib/data/bills";
 import { buildBill } from "./bill";
-import { getTimelineCards } from "@/lib/data/cards";
+import { bandViewOf } from "@/lib/bands/band-views";
+import type { SearchParams } from "@/lib/lists/query";
+import { entrySize } from "@/lib/records/entry-size";
+import { bandBar } from "@/lib/shows/record-bars";
 import { endShowIds } from "./cards";
-import { flagsOfShowIds } from "./chosen-shows";
+import { readListedShows } from "./chosen-shows";
+import { recordFilters } from "./record-shows";
 
 /** The acts that shared a bill with Hunter's act, public ones only, by name. */
 async function listBillActs(db: PrismaClient, bands: BandLineRow[]): Promise<PublicBillAct[]> {
@@ -68,8 +72,9 @@ export async function listPublicBands(db: PrismaClient = getPrisma()): Promise<P
 }
 
 /**
- * Everything a band page needs, by slug. Null when no public band has the slug. Every show
- * in date order, as show cards. A fixed number of queries, whatever the number of shows or
+ * Everything a band page needs but its shows' rows, by slug. Null when no public band has the
+ * slug. `listed` holds every show in date order; `getPublicBandShows` reads what the page draws of
+ * them. A fixed number of queries, whatever the number of shows or
  * members; the count is in `tests/db/public-bands.test.ts`.
  */
 async function readPublicBandPage(slug: string, db: PrismaClient): Promise<PublicBandPage | null> {
@@ -86,13 +91,11 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
     loadMentions(db, band.id),
     loadWorkLinks(db, band.id),
   ]);
-  // The shows that need a label: the first and last, and the shared bills. The page's shows are cards.
+  // The shows that need a label: the first and last, and the shared bills.
   // The page lists every listed show (item 189); its total, first and last count every one (item 224).
   const order = listed;
   const wanted = new Set([...endShowIds(order), ...billLines.sharedShowIds, ...setOnlyIds]);
-  const showIds = listed.map((row) => row.showId);
-  const [labelRows, shows, facts] = await Promise.all([loadBandShowLabels(db, [...wanted]), getTimelineCards(showIds, db), flagsOfShowIds(showIds, db)]);
-  const labels = await showLabelsFor(db, labelRows);
+  const labels = await showLabelsFor(db, await loadBandShowLabels(db, [...wanted]));
   const labelOf1 = (id: number | undefined) => labels.get(id ?? -1) ?? null;
   const bill = buildBill(billLines, labelOf1);
   return {
@@ -111,7 +114,7 @@ async function readPublicBandPage(slug: string, db: PrismaClient): Promise<Publi
     totalShows: order.length,
     first: labelOf1(order[0]?.showId),
     last: labelOf1(order.at(-1)?.showId),
-    shows: { rows: shows, ...facts },
+    listed: listed.map((row) => row.showId),
     setOnlyShows: setOnlyIds.flatMap((id) => {
       const show = labelOf1(id);
       return show ? [show] : [];
@@ -134,6 +137,17 @@ const bandPageOnce = cache(readPublicBandPage);
 /** The band page, read once per request: `generateMetadata` and the page share the one read (HSA-301). */
 export function getPublicBandPage(slug: string, db: PrismaClient = getPrisma()): Promise<PublicBandPage | null> {
   return bandPageOnce(slug, db);
+}
+
+/**
+ * What a band page reads of its shows, for its size, tab and filters: the page and the speed check
+ * both call this. Only a page with many shows has tabs (`entrySize`); its "Shows" tab reads no
+ * setlist. A page with a few always lists their setlists.
+ */
+export async function getPublicBandShows(band: PublicBandPage, params: SearchParams, db: PrismaClient = getPrisma()): Promise<PublicBandShows> {
+  const tab = entrySize(band.totalShows) === "many" ? bandViewOf(params) : null;
+  const [list, filters] = await Promise.all([readListedShows(band.listed, tab !== "dates", db), recordFilters(bandBar(band, tab ?? "dates"), params, db)]);
+  return { tab, list, filters };
 }
 
 /** True when a public band has this slug, for the proxy's 404. */

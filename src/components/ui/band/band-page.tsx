@@ -13,11 +13,8 @@ import { RecordNotes } from "@/components/ui/record-notes";
 import { BillSection } from "@/components/ui/record/bill-section";
 import { LIST_SIZE_HEADINGS } from "@/components/ui/section-heading";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
-import { bandViewOf, type BandView } from "@/lib/bands/band-views";
-import { recordFilters } from "@/lib/data/public/record-shows";
+import { getPublicBandShows } from "@/lib/data/public/band";
 import type { SearchParams } from "@/lib/lists/query";
-import { bandBar } from "@/lib/shows/record-bars";
-import { entrySize } from "@/lib/records/entry-size";
 
 // The band page, as one module that both servers draw (HSA-611): the Next.js route
 // (`src/app/(public)/bands/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
@@ -64,9 +61,7 @@ function HunterLink({ band }: { band: PublicBandPage }) {
  * shows are on the page with their setlists.
  */
 export async function BandArticle({ band, params }: { band: PublicBandPage; params: SearchParams }) {
-  const tabbed = entrySize(band.totalShows) === "many";
-  const shown: BandView = tabbed ? bandViewOf(params) : "dates";
-  const filters = await recordFilters(bandBar(band, shown), params);
+  const { tab, list, filters } = await getPublicBandShows(band, params);
   return (
     <RecordPage
       kind="Band"
@@ -77,10 +72,10 @@ export async function BandArticle({ band, params }: { band: PublicBandPage; para
       jsonLd={(url) => bandJsonLd({ ...band, name: bandTitle(band) }, url)}
       theme={`${bandThemeClass(band)} ${LIST_SIZE_HEADINGS}`}
       about={isHunterSolo(band) ? "his solo shows" : "the band"}
-      facts={tabbed ? <BandTiles band={band} /> : undefined}
-      belowFacts={tabbed ? <BandViewTabs band={band} view={shown} /> : undefined}
+      facts={tab ? <BandTiles shows={list.shows} /> : undefined}
+      belowFacts={tab ? <BandViewTabs band={band} view={tab} /> : undefined}
     >
-      {shown === "dates" && (
+      {tab !== "setlists" && (
         <>
           <BandMembers members={band.members} />
           <BandWorks band={band} />
@@ -88,8 +83,8 @@ export async function BandArticle({ band, params }: { band: PublicBandPage; para
           <RecordNotes notes={band.notes} id="band-notes" />
         </>
       )}
-      <BandShows band={band} view={shown} tabbed={tabbed} filters={filters} />
-      {shown === "dates" && <BandSetOnlyShows band={band} />}
+      <BandShows list={list} filters={filters} />
+      {tab !== "setlists" && <BandSetOnlyShows band={band} />}
     </RecordPage>
   );
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/show-picks/route";
-import { getPublicPlacePage } from "@/lib/data/public/place";
+import { getPublicPlacePage, getPublicPlaceShows } from "@/lib/data/public/place";
 import { recordFilters } from "@/lib/data/public/record-shows";
 import { showPickOptions } from "@/lib/data/public/show-list-picks";
 import { getPrisma } from "@/lib/db";
@@ -44,8 +44,8 @@ const record = (): FixedRecord => ({ kind: "Place", slug: fixture.slugs.city });
 /** The shows a town's page lists under an address's query. */
 async function shownWith(params: SearchParams) {
   const page = await cityPage();
-  const filters = await recordFilters(placeBar(page, "dates"), params, db);
-  return { page, links: filters!.links, ids: filteredShows(page.shows, filters).rows.map((row) => row.id) };
+  const { list, filters } = await getPublicPlaceShows(page, params, db);
+  return { page, links: filters!.links, ids: filteredShows<{ id: number }>(list.shows, filters).rows.map((row) => row.id) };
 }
 
 /** The names a town's picker offers under an address's query. */

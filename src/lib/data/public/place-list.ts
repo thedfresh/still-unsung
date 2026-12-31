@@ -1,17 +1,16 @@
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { countedShowsAtPlaces } from "@/lib/data/counting";
-import { placeCounts, publicChain, townAndRegion, tree, type PlaceTree, type TreePlace } from "@/lib/data/places";
+import { placeCounts, isPublicPlace, publicChain, townAndRegion, tree, type PlaceTree, type TreePlace } from "@/lib/data/places";
 import { holdsName } from "@/lib/data/search/fold";
-import { whoNames, type WhoName } from "@/lib/data/shows/who-names";
+import { whoNamesWithShows, type WhoName } from "@/lib/data/shows/who-names";
 import { isVenueKind } from "@/lib/data/wording";
 import { sortByName } from "@/lib/order/names";
 import { chainOf, rollUp, spansOf } from "@/lib/places/tree";
 import { placeList } from "@/lib/places/place-list";
 import type { PlaceListQuery } from "@/lib/validation/place-list";
 import { showLabelOf } from "@/lib/data/labels";
-import { lineOf } from "./place-lines";
-import { loadAllPlaces } from "./place-queries";
+import { treeLineOf } from "./place-lines";
 import { loadShowLines } from "./selects";
 import type { PlaceListName, PublicPlaceList, PublicPlaceRef, PublicPlaceRow } from "./place-types";
 
@@ -19,9 +18,9 @@ import type { PlaceListName, PublicPlaceList, PublicPlaceRef, PublicPlaceRow } f
 const PLACE_PICKS = ["country", "state", "town"] as const;
 type PlacePick = (typeof PLACE_PICKS)[number];
 
-/** The names of the "Band or player" pill (`whoNames`), each with its counted shows at a public place. Only names with one are offered, so every name finds a venue. */
+/** The names of the "Band or player" pill (`whoNamesWithShows`), each with its counted shows at a public place. Only names with one are offered, so every name finds a venue. */
 async function whoPicks(db: PrismaClient, atPlaces: ReadonlySet<number>): Promise<WhoName[]> {
-  return (await whoNames(db)).map((name) => ({ ...name, shows: new Set([...name.shows].filter((id) => atPlaces.has(id))) })).filter((name) => name.shows.size > 0);
+  return (await whoNamesWithShows(db)).map((name) => ({ ...name, shows: new Set([...name.shows].filter((id) => atPlaces.has(id))) })).filter((name) => name.shows.size > 0);
 }
 
 /** A venue of the list before its pills apply: its line, its places above, and its other names. */
@@ -32,16 +31,17 @@ interface Venue {
 }
 
 /** The venues with a counted show (`counts`), each with its town, region and country. */
-function venuesOf(places: Awaited<ReturnType<typeof loadAllPlaces>>, placeTree: PlaceTree<TreePlace>, counts: Map<number, number>): Venue[] {
-  return places.flatMap((place) => {
-    const line = lineOf(place, counts);
-    if (!line || line.shows === 0 || !isVenueKind(line.kind)) return [];
+function venuesOf(placeTree: PlaceTree<TreePlace>, counts: Map<number, number>): Venue[] {
+  return [...placeTree.byId.values()].sort((a, b) => a.id - b.id).flatMap((place) => {
+    if (!isPublicPlace(place) || !isVenueKind(place.kind)) return [];
+    const line = treeLineOf(place, counts);
+    if (line.shows === 0) return [];
     const { town, region } = townAndRegion(placeTree, place.id);
     const top = publicChain(placeTree, place.id).at(-1);
-    const otherNames = [...new Set(place.names.map((name) => name.name).filter((name) => name !== line.name))];
+    const otherNames = [...new Set(place.publicNames.filter((name) => name !== line.name))];
     // A venue with no public place above it is its own root, and has no country to pick.
     const country = top && top.id !== town?.id && top.id !== region?.id ? { id: top.id, name: top.name, slug: top.slug } : null;
-    return [{ row: { ...line, town, region, otherNames, rootId: top?.id ?? place.id }, above: { country, state: region, town }, searched: [...place.names.map((name) => name.name), town?.name ?? "", region?.name ?? ""] }];
+    return [{ row: { ...line, town, region, otherNames, rootId: top?.id ?? place.id }, above: { country, state: region, town }, searched: [...place.publicNames, town?.name ?? "", region?.name ?? ""] }];
   });
 }
 
@@ -97,7 +97,7 @@ function countBy(venues: readonly Venue[], nameOf: (venue: Venue) => readonly (s
  * queries, whatever the number of places.
  */
 export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient = getPrisma()): Promise<PublicPlaceList> {
-  const [places, placeTree, counts, atPlaces] = await Promise.all([loadAllPlaces(db), tree(db), placeCounts(db), countedShowsAtPlaces(db)]);
+  const [placeTree, counts, atPlaces] = await Promise.all([tree(db), placeCounts(db), countedShowsAtPlaces(db)]);
   const who = await whoPicks(db, new Set(atPlaces.map((one) => one.showId)));
   const picked = who.find((name) => name.value === query.with);
   const shows = picked ? atPlaces.filter((one) => picked.shows.has(one.showId)) : atPlaces;
@@ -107,8 +107,8 @@ export async function listPublicPlaces(query: PlaceListQuery, db: PrismaClient =
   const totals = new Map([...(picked ? rollUp(perPlace, placeTree) : counts)].map(([id, count]) => [id, count.total]));
   const spans = spansOf(shows, placeTree);
   // Every venue with a counted show, with no pill applied: the names of the place pills come from them.
-  const everyVenue = venuesOf(places, placeTree, new Map([...counts].map(([id, count]) => [id, count.total])));
-  const venues = picked ? venuesOf(places, placeTree, totals) : everyVenue;
+  const everyVenue = venuesOf(placeTree, new Map([...counts].map(([id, count]) => [id, count.total])));
+  const venues = picked ? venuesOf(placeTree, totals) : everyVenue;
   // A pick applies when it is one of all the names of its pill, whatever the other pills hold; any other value is no filter.
   const all = Object.fromEntries(PLACE_PICKS.map((pick) => [pick, placeNames(everyVenue, pick)])) as Record<PlacePick, PlaceListName[]>;
   const chosen = Object.fromEntries(PLACE_PICKS.map((pick) => [pick, all[pick].some((name) => name.value === query[pick]) ? query[pick] : null])) as Record<PlacePick, string | null>;

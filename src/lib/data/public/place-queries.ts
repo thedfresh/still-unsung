@@ -31,15 +31,9 @@ export function loadPublicPlaceRow(db: PrismaClient, slug: string) {
   });
 }
 
-/** Every place, for the flat list and its towns and regions. A few thousand rows at most. */
-export function loadAllPlaces(db: PrismaClient) {
-  return db.place.findMany({ ...JOIN, orderBy: { id: "asc" }, select: PLACE_LINE });
-}
-
 /** The date, name used and place of public shows, for a line that names and links a show. */
 export const loadPlaceShowLabels = loadShowLines;
 
-export type PlaceLineRow = Awaited<ReturnType<typeof loadAllPlaces>>[number];
 export type PublicPlaceRowData = NonNullable<Awaited<ReturnType<typeof loadPublicPlaceRow>>>;
 export type PlaceShowLabelRow = Awaited<ReturnType<typeof loadPlaceShowLabels>>[number];
 

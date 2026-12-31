@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlaceShowLine, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
+import type { ListedShows } from "@/lib/data/public/card-types";
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import type { PublicSet } from "@/lib/data/public/show-types";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
@@ -62,8 +63,11 @@ const flagOf = (one: PlaceShowLine): ShowFlags => ({ id: one.id, year: one.date.
 
 const label = (show: PlaceShowLine): PublicShowLabel => ({ id: show.id, slug: show.slug, date: show.date, placeName: show.placeName, placeLine: show.placeLine, placeCertainty: show.placeCertainty, timeText: null });
 
+/** A place page with its shows, as the page reads both. */
+type Page = PublicPlacePage & { shows: ListedShows<PlaceShowLine> };
+
 /** A place page with `count` shows: a venue, or with `town` the town above it. */
-function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.from({ length: count }, (_, i) => row(i + 1))): PublicPlacePage {
+function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.from({ length: count }, (_, i) => row(i + 1))): Page {
   const years = rows.flatMap((one) => one.date.dateYear ?? []);
   return {
     id: HALL_ID,
@@ -82,6 +86,7 @@ function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
     venues: [],
+    listed: rows.map((one) => ({ showId: one.id, placeId: one.placeId, otherName: one.otherName })),
     shows: { rows, flags: rows.map(flagOf), span: years.length > 0 ? { first: years[0], last: years.at(-1)! } : null },
     notes: [],
     writtenAbout: [],
@@ -107,20 +112,24 @@ function filtersOf(page: PublicPlacePage, view: "dates" | "setlists", passing: n
   return bar && { bar, links: NO_LINK_FILTERS, passing: passing && new Set(passing) };
 }
 
-const shows = (page: PublicPlacePage, view: "dates" | "setlists" = "dates", passing: number[] | null = null) => <PlaceShows place={page} view={view} filters={filtersOf(page, view, passing)} />;
-const draw = (page: PublicPlacePage, view: "dates" | "setlists" = "dates", passing: number[] | null = null) => render(shows(page, view, passing)).container;
+const shows = (page: Page, view: "dates" | "setlists" = "dates", passing: number[] | null = null) => (
+  // A page with a few shows has no tabs: its list is the setlists (`getPublicPlaceShows`).
+  <PlaceShows place={page} list={{ kind: placeTabbed(page) ? view : "setlists", shows: page.shows }} filters={filtersOf(page, view, passing)} />
+);
+const keyFacts = (page: Page) => placeKeyFacts(page, page.shows);
+const draw = (page: Page, view: "dates" | "setlists" = "dates", passing: number[] | null = null) => render(shows(page, view, passing)).container;
 
 describe("a venue's shows, by their number", () => {
   it("none: the empty line, and no key facts", () => {
     expect(draw(place(0)).textContent).toContain("No show here is listed yet.");
-    expect(placeKeyFacts(place(0))).toEqual([]);
+    expect(keyFacts(place(0))).toEqual([]);
   });
 
   it.each([1, 5])("%i: no tabs and no key facts; the shows with their setlists, with no filter bar", (count) => {
     const rows = Array.from({ length: count }, (_, i) => row(i + 1, { sets: SETLIST }));
     const page = place(count, {}, rows);
     expect(placeTabbed(page)).toBe(false);
-    expect(placeKeyFacts(page)).toEqual([]);
+    expect(keyFacts(page)).toEqual([]);
     const root = draw(page);
     expect(root.querySelectorAll("li.show-line")).toHaveLength(count);
     expect(root.textContent).toContain("Invented Song");
@@ -132,7 +141,7 @@ describe("a venue's shows, by their number", () => {
     const rows = [row(1, { sets: SETLIST, hasRecording: true }), row(2), row(3), row(4), row(5, { band: { name: "Other Band", slug: "other-band", isHunterBand: true } }), row(6)];
     const page = place(6, {}, rows);
     expect(placeTabbed(page)).toBe(true);
-    expect(placeKeyFacts(page)).toEqual([
+    expect(keyFacts(page)).toEqual([
       { label: "Shows", value: "6" },
       { label: "Setlist", value: "1" },
       { label: "With a recording", value: "1" },
@@ -173,8 +182,8 @@ describe("a town's shows", () => {
   const rows = [at(1, "Invented Club", 2), at(2, "Invented Club", 2), at(3, "Invented Barn", 3), at(4, "Invented Barn", 3), at(5, "Invented Park", 4), at(6, "Invented Club", 2)];
 
   it("6: the key facts count the venues before the years", () => {
-    expect(placeKeyFacts(town(rows)).map((tile) => tile.label)).toEqual(["Shows", "Setlists", "With a recording", "Venues", "Years"]);
-    expect(placeKeyFacts(town(rows)).find((tile) => tile.label === "Venues")?.value).toBe("3");
+    expect(keyFacts(town(rows)).map((tile) => tile.label)).toEqual(["Shows", "Setlists", "With a recording", "Venues", "Years"]);
+    expect(keyFacts(town(rows)).find((tile) => tile.label === "Venues")?.value).toBe("3");
   });
 
   it("6: the Shows tab is the list of dates, with the venue as a link and the band, and the town left out of each line", () => {

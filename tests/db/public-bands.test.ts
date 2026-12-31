@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
+import { getPublicBandPage, getPublicBandShows, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage } from "@/lib/data/public/person";
 import { getPrisma } from "@/lib/db";
 import { visibleWhere } from "@/lib/data/visibility";
@@ -16,17 +16,10 @@ import { seedPublicBands, type PublicBandFixture } from "../support/public-band-
 const db = getPrisma();
 
 /**
- * The queries of one band page with every show card (HSA-316, HSA-557): 13 before the cards (HSA-425),
- * 19 with them (one is the sets and segments Hunter sat out, HSA-400), 22 since the cards draw the
- * show page's notes (HSA-585: the segments' notes, the lineup and the quotes). A band of 100 shows
- * or more takes the batched segment read: two more. 23 since the notes and quotes start from the
- * segments' IDs alone, one small query, so they need not wait for the full segment rows (HSA-600).
- * Still 23 with the timeline cards (HSA-601): eleven plain queries with the place tree, for any
- * number of shows, with no batched read. 31 with the facts of the key facts and the pill row
- * (HSA-675, `flagsOfShowIds`): the show index, the public bands, the three kinds of show, the
- * recordings and the sets of the band's shows, still for any number of shows.
+ * The queries of one band page with its setlists: the band's own reads, its shows with their place
+ * lines and their two facts, and the timeline cards' fixed set of reads (`getTimelineCards`).
  */
-const BAND_PAGE_QUERIES = 31;
+const BAND_PAGE_QUERIES = 26;
 
 let fixture: PublicBandFixture;
 
@@ -42,6 +35,13 @@ async function bandPage(slug: string) {
   return band!;
 }
 
+/** The shows of a band page with their setlists. */
+async function showsOf(slug: string) {
+  const { list } = await getPublicBandShows(await bandPage(slug), { view: "setlists" }, db);
+  if (list.kind !== "setlists") throw new Error("the shows with their setlists");
+  return list.shows.rows;
+}
+
 async function personPage(slug: string) {
   const person = await getPublicPersonPage(slug, db);
   expect(person).not.toBeNull();
@@ -54,7 +54,7 @@ describe("the band pages: one counting rule (item 80)", () => {
     // The show of band B has one set by band A: it counts for B, and A lists it, uncounted.
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.totalShows).toBe(4);
-    expect(a.shows.rows.map((row) => row.slug)).toEqual([fixture.showSlugs.first, fixture.showSlugs.guest, fixture.showSlugs.absent, fixture.showSlugs.late]);
+    expect((await showsOf(fixture.slugs.bandA)).map((row) => row.slug)).toEqual([fixture.showSlugs.first, fixture.showSlugs.guest, fixture.showSlugs.absent, fixture.showSlugs.late]);
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
     expect(a.last?.slug).toBe(fixture.showSlugs.late);
     expect(a.setOnlyShows.map((show) => show.slug)).toEqual([fixture.showSlugs.sitIn]);
@@ -126,7 +126,7 @@ describe("a band page in the round 3 style", () => {
   it("lists an invented band's members and its shows as cards, grouped by year", async () => {
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.members.map((member) => member.person.name)).toEqual([fixture.names.jane]);
-    const years = cardGroups(a.shows.rows, "year").map((group) => [group.title, group.cards.map((card) => card.slug)]);
+    const years = cardGroups(await showsOf(fixture.slugs.bandA), "year").map((group) => [group.title, group.cards.map((card) => card.slug)]);
     expect(years).toEqual([
       ["1977", [fixture.showSlugs.first]],
       ["1978", [fixture.showSlugs.guest, fixture.showSlugs.absent]],
@@ -138,12 +138,12 @@ describe("a band page in the round 3 style", () => {
   it("reads a fixed number of queries, whatever the number of shows", async () => {
     const counter = queryCounter();
     try {
-      await getPublicBandPage(fixture.slugs.bandB, counter.client);
-      const one = counter.count();
-      counter.reset();
-      await getPublicBandPage(fixture.slugs.bandA, counter.client);
-      expect(counter.count()).toBe(one);
-      expect(one).toBe(BAND_PAGE_QUERIES);
+      // Two bands with a few shows: each page lists its setlists.
+      for (const slug of [fixture.slugs.bandB, fixture.slugs.bandA]) {
+        counter.reset();
+        await getPublicBandShows((await getPublicBandPage(slug, counter.client))!, {}, counter.client);
+        expect(counter.count()).toBe(BAND_PAGE_QUERIES);
+      }
     } finally {
       await counter.client.$disconnect();
     }
@@ -188,12 +188,13 @@ describe("studio sessions and interviews on the band and person pages (item 189)
 
     const a = await bandPage(fixture.slugs.bandA);
     expect(a.totalShows).toBe(5);
-    expect(a.shows.rows).toHaveLength(5);
+    const rows = await showsOf(fixture.slugs.bandA);
+    expect(rows).toHaveLength(5);
     // The band list counts the session too.
     const card = (await listPublicBands(db)).other.find((band) => band.slug === fixture.slugs.bandA);
     expect(card).toMatchObject({ shows: 5, first: 1977, last: 1979 });
     expect(a.first?.slug).toBe(fixture.showSlugs.first);
-    expect(a.shows.rows.find((card) => card.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
+    expect(rows.find((card) => card.slug === slug)?.kind).toBe(`Studio Session ${fixture.tag}`);
 
     // Jane was a member on that date: the row is hers, marked, and her totals include it.
     const jane = await personPage(fixture.slugs.jane);

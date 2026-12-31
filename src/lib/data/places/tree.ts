@@ -25,6 +25,8 @@ export interface TreePlace {
   name: string | null;
   /** The main name, public or not: the label the admin reads. Null when the place has no name. */
   mainName: string | null;
+  /** Every public name, oldest first; empty for a private place. */
+  publicNames: string[];
 }
 
 /** Every place in one query: a few hundred rows. */
@@ -44,14 +46,16 @@ async function readTree(db: PrismaClient): Promise<PlaceTree<TreePlace>> {
   return treeOf(
     rows.map((row) => {
       const shown = isShown(row);
+      const publicNames = shown ? row.names.filter((name) => isShown(name)) : [];
       return {
         id: row.id,
         parentId: row.parentId,
         kind: row.placeKind?.name ?? null,
         slug: row.slug,
         shown,
-        name: shown ? (mainPlaceName(row.names.filter((name) => isShown(name)), row.mainNameId)?.name ?? null) : null,
+        name: mainPlaceName(publicNames, row.mainNameId)?.name ?? null,
         mainName: mainPlaceName(row.names, row.mainNameId)?.name ?? null,
+        publicNames: publicNames.map((name) => name.name),
       };
     }),
   );
@@ -68,7 +72,7 @@ export function tree(db: PrismaClient = getPrisma()): Promise<PlaceTree<TreePlac
 }
 
 /** True when a public reader may see the place: public, with a public name. */
-const isPublicPlace = (place: TreePlace | undefined): place is TreePlace & { name: string } => place !== undefined && place.shown && place.name !== null;
+export const isPublicPlace = (place: TreePlace | undefined): place is TreePlace & { name: string } => place !== undefined && place.shown && place.name !== null;
 
 /** The public places above a place, nearest first. A private place is skipped; the walk goes on above it. */
 export function publicChain(places: PlaceTree<TreePlace>, id: number): (TreePlace & { name: string })[] {

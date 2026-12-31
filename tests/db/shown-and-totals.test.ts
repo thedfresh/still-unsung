@@ -64,7 +64,7 @@ describe("places and show totals", () => {
     expect(named(`Mixed Hall ${tag}`)?.shows).toBe(3);
     const page = await getPublicPlacePage(`mixed-${tag}`, db);
     expect(page?.totalShows).toBe(3);
-    expect(page?.shows.rows).toHaveLength(3);
+    expect(page?.listed).toHaveLength(3);
   });
 });
 
@@ -171,7 +171,7 @@ describe("band and person totals", () => {
 
     const bandPage = await getPublicBandPage(`totals-band-${tag}`, db);
     expect(bandPage?.totalShows).toBe(2);
-    expect(bandPage?.shows.rows).toHaveLength(2);
+    expect(bandPage?.listed).toHaveLength(2);
     const personPage = await getPublicPersonPage(`totals-person-${tag}`, db);
     expect(personPage?.totalShows).toBe(2);
     expect(personPage?.shows.rows).toHaveLength(2);
