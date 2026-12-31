@@ -1,6 +1,7 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
 import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listPublicBands } from "@/lib/data/public/band";
 import { readListedShowFacts } from "@/lib/data/public/list-facts";
 import { getPrisma } from "@/lib/db";
 import { headFacts, pageDocument } from "../support/page-html";
@@ -124,6 +125,8 @@ describe("the plain people and band pages need no JavaScript", () => {
     const { facts } = await readListedShowFacts(db);
     expect(tiles.reduce((sum, [, count]) => sum + count, 0)).toBe(facts.shows);
     expect(tiles[2][1]).toBeGreaterThan(0);
+    // The fact and the section with the same name count the same shows.
+    expect(tiles[2][1]).toBe((await listPublicBands(db)).sitIn.reduce((sum, band) => sum + band.shows, 0));
   }, 60_000);
 
   it("a band page holds its members, every show card and its notes as links and text", async () => {

@@ -78,10 +78,17 @@ describe("the Shows header", () => {
 
 describe("the Bands facts", () => {
   it("count each show once: solo, with a band, guest appearances", () => {
-    const counts = bandListFacts(new Map([["robert-hunter", 2], ["comfort", 1], ["ad-hoc", 1], ["guest-appearances", 1]]));
-    expect(counts).toEqual({ solo: 2, withBand: 2, guest: 1 });
+    const counts = bandListFacts([
+      { band: { slug: "robert-hunter", isHunterBand: true }, shows: 2, first: 1977 },
+      { band: { slug: "comfort", isHunterBand: true }, shows: 1, first: 1978 },
+      // An early band not flagged as his is under "Early and ad hoc bands", so it is no guest appearance.
+      { band: { slug: "invented-early-band", isHunterBand: false }, shows: 4, first: 1962 },
+      { band: { slug: "invented-guest-band", isHunterBand: false }, shows: 1, first: 1980 },
+      { band: undefined, shows: 1, first: null },
+    ]);
+    expect(counts).toEqual({ solo: 2, withBand: 6, guest: 1 });
     const { container } = render(<ListFacts tiles={bandListTiles(counts)} />);
-    expect(facts(container)).toEqual(["2 Solo shows", "2 With a band", "1 Guest appearance"]);
+    expect(facts(container)).toEqual(["2 Solo shows", "6 With a band", "1 Guest appearance"]);
   });
 
   it("are the header's facts, beside the title Bands", () => {

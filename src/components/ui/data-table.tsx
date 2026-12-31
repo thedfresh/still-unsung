@@ -165,7 +165,7 @@ export function DataTable({
               className={`${stack ? "border-b border-line uppercase tracking-wider text-muted" : "border-b-2 border-gold text-body"} px-3 py-2 ${phoneOnly("max-sm:border-b-0 max-sm:px-0")} text-label font-semibold ${column.align === "end" ? "text-right" : "text-left"}`}
             >
               {column.sort?.onSort ? (
-                <button type="button" onClick={column.sort.onSort} className={`inline-flex min-h-6 items-center gap-1 underline-offset-3 hover:underline ${stack ? "uppercase tracking-wider" : column.sort.sorted ? "text-gold-darker" : ""}`}>
+                <button type="button" onClick={column.sort.onSort} className={`inline-flex min-h-6 items-center gap-1 underline-offset-3 hover:underline ${column.align === "end" ? "" : "text-left"} ${stack ? "uppercase tracking-wider" : column.sort.sorted ? "text-gold-darker" : ""}`}>
                   {column.label}
                   <SortMark sorted={column.sort.sorted} />
                 </button>

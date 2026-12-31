@@ -8,7 +8,7 @@ import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group
 import { hasYearBoxes, parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
 import type { SearchParams } from "@/lib/lists/query";
 import { countByGroup, countByYear, filterShows, flagsOfShows, showYears, type ShowListFilter } from "@/lib/data/shows/public-list";
-import { serverQueryOf, type ShowFlags } from "@/lib/shows/show-filters";
+import { serverQueryOf, type ShowFlags, type ShowsOfBand } from "@/lib/shows/show-filters";
 import { pickedRecords } from "@/lib/data/shows/public-list-picks";
 import { hasLinkFilters, linkFiltersOf, NO_LINK_FILTERS, type LinkFilters } from "@/lib/shows/link-filters";
 import { getTimelineCards } from "@/lib/data/cards";
@@ -149,12 +149,17 @@ export async function listedShowFlags(db: PrismaClient = getPrisma()): Promise<{
 }
 
 /**
- * How many of the listed shows each band group has (HSA-681): what the band list's key facts count.
- * The same shows as the plain `/shows`, without the reads of their other facts (`flagsOfShows`).
+ * The listed shows of each band, by the show's own band (HSA-681): what the band list's key facts
+ * count. The same shows as the plain `/shows`, without the reads of their other facts (`flagsOfShows`).
  */
-export async function listedShowsByGroup(db: PrismaClient = getPrisma()): Promise<Map<BandGroup, number>> {
+export async function listedShowsByBand(db: PrismaClient = getPrisma()): Promise<ShowsOfBand[]> {
   const { shows, bands } = await listedShows(db);
-  return countByGroup(shows, bands);
+  const out = new Map<number | null, ShowsOfBand>();
+  for (const { bandId, dateYear } of shows) {
+    const one = out.get(bandId) ?? { band: bandId === null ? undefined : bands.get(bandId), shows: 0, first: null };
+    out.set(bandId, { ...one, shows: one.shows + 1, first: dateYear === null ? one.first : Math.min(dateYear, one.first ?? dateYear) });
+  }
+  return [...out.values()];
 }
 
 /**

@@ -7,7 +7,7 @@
  * (HSA-672). The filters the server applies (a band or player, a place, a song, the shows that weren't)
  * are in `link-filters.ts`: they choose which shows load. Pure: no database, no React.
  */
-import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
+import { BAND_GROUPS, BAND_GROUP_LABELS, bandGroup, bandSection, type BandGroup, type GroupedBand } from "@/lib/band-group";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import type { BandChip } from "@/lib/data/public/show-list-types";
 import type { ShowTypeKind } from "@/lib/data/wording/shows";
@@ -240,17 +240,24 @@ export interface BandListFacts {
   guest: number;
 }
 
+/** The listed shows of one band: how many, and the year of the first. `band` is undefined for the shows with no public band. */
+export interface ShowsOfBand {
+  band: GroupedBand | undefined;
+  shows: number;
+  first: number | null;
+}
+
 /**
- * The band list's facts, from the shows of each band group (`countByGroup`): Solo is Robert Hunter
- * solo; a guest appearance is a band not his own; every other group (Roadhog, Comfort, Dinosaurs,
- * Ad Hoc) is a show with a band. A show has one group, so each show counts once.
+ * The band list's facts, by the page's own sections (`bandSection`): Solo is Robert Hunter solo; a
+ * guest appearance is a show of a band in the section "Guest appearances"; every other show is with
+ * a band, also one of an early band that is not flagged as his. A show has one band, so it counts once.
  */
-export function bandListFacts(groups: ReadonlyMap<BandGroup, number>): BandListFacts {
+export function bandListFacts(bands: readonly ShowsOfBand[]): BandListFacts {
   const facts: BandListFacts = { solo: 0, withBand: 0, guest: 0 };
-  for (const [group, count] of groups) {
-    if (group === "robert-hunter") facts.solo += count;
-    else if (group === "guest-appearances") facts.guest += count;
-    else facts.withBand += count;
+  for (const { band, shows, first } of bands) {
+    if (band && bandGroup(band) === "robert-hunter") facts.solo += shows;
+    else if (band && bandSection({ ...band, first }) === "sit-in") facts.guest += shows;
+    else facts.withBand += shows;
   }
   return facts;
 }
