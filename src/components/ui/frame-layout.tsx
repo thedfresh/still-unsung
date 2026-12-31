@@ -39,7 +39,8 @@ export function FrameLayout({ nav, children, counted = true }: { nav: ReactNode;
           </div>
         </div>
       </header>
-      <main id="main" tabIndex={-1} className="flex flex-1 flex-col focus:outline-none">
+      {/* No `tabIndex`: with one, iOS puts the focus here on a tap and scrolls to its top on Back (HSA-662). The skip link works without it. */}
+      <main id="main" className="flex flex-1 flex-col">
         {children}
       </main>
       <SiteFooter />
