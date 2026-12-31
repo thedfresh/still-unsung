@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { PickList, type PickOption } from "@/components/ui/list/instant-parts";
 import { pickFind, pickLabel, type FilterBar, type PickKey } from "@/lib/shows/link-filters";
 import { SHOW_PICK_WORDS } from "@/lib/shows/show-list";
@@ -29,9 +29,10 @@ export function PickerPanel({ id, bar, pick, href, picked, sheet, onPick, onDone
     return () => stop.abort();
   }, [href]);
   // The names came: the search box takes the focus, so the list shows at once, as on Songs and
-  // Places. Not when the reader has moved the focus out of the panel.
+  // Places. Not when the reader has moved the focus out of the panel. A layout effect: the
+  // focus moves in the same step as the box appears.
   const ready = names.href === href && names.names.state === "ready";
-  useEffect(() => {
+  useLayoutEffect(() => {
     const active = document.activeElement;
     if (ready && (active === document.body || document.getElementById(id)?.contains(active))) document.getElementById(`${id}-${pick}`)?.focus();
   }, [ready, id, pick]);
