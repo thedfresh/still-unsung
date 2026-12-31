@@ -26,7 +26,7 @@ export type FilterKey = "dates" | PickKey | "kinds" | "setlist" | "rec";
 
 /** The record whose page a filter row is on (HSA-676): its shows are the ones the row filters. */
 export interface FixedRecord {
-  kind: "Band" | "Place";
+  kind: "Band" | "Place" | "Work";
   slug: string;
 }
 
@@ -139,14 +139,24 @@ export function pickHref(key: PickKey, value: string, filter: BrowserFilter, lin
 /** The key of a picker's names that holds the record of the page (`fixedRecordText`). */
 export const PICK_RECORD_KEY = "record";
 
-/** A page's record as the pickers' address holds it: "place:testville". */
-const fixedRecordText = (record: FixedRecord): string => `${record.kind.toLowerCase()}:${record.slug}`;
+/** Each record kind's word in the pickers' address: a song page says "song", as its own address does. */
+const RECORD_WORDS: Record<FixedRecord["kind"], string> = { Band: "band", Place: "place", Work: "song" };
+
+/** A page's record as the pickers' address holds it: "place:testville", "song:ripple". */
+const fixedRecordText = (record: FixedRecord): string => `${RECORD_WORDS[record.kind]}:${record.slug}`;
 
 /** The record a pickers' address holds, or null for text that names none. */
 export function parseFixedRecord(text: string): FixedRecord | null {
-  const [, kind, slug] = /^(band|place):([a-z0-9-]+)$/.exec(text) ?? [];
-  if (!kind || !slug) return null;
-  return { kind: kind === "band" ? "Band" : "Place", slug };
+  const [, word, slug] = /^(band|place|song):([a-z0-9-]+)$/.exec(text) ?? [];
+  if (!word || !slug) return null;
+  switch (word) {
+    case "band":
+      return { kind: "Band", slug };
+    case "place":
+      return { kind: "Place", slug };
+    default:
+      return { kind: "Work", slug };
+  }
 }
 
 /** The path of the pickers' names (`src/app/api/show-picks/route.ts`). */
@@ -225,7 +235,12 @@ export function unknownLines(links: LinkFilters): string[] {
  * line. The rows carry nothing for it, so the stored list stays as it is. Null with no song picked.
  */
 export function songMarkStyle(links: LinkFilters): string | null {
-  const pages = links.picks.flatMap((pick) => pick.songs ?? []).filter((page) => /^\/songs\/[a-z0-9-]+$/.test(page));
+  return songPagesMarkStyle(links.picks.flatMap((pick) => pick.songs ?? []));
+}
+
+/** The style that marks the links to these song pages in each setlist: a song page marks its own song (HSA-677). Null with none. */
+export function songPagesMarkStyle(songPages: readonly string[]): string | null {
+  const pages = songPages.filter((page) => /^\/songs\/[a-z0-9-]+$/.test(page));
   if (pages.length === 0) return null;
   return `${pages.map((page) => `.card-set a[href="${page}"]`).join(",")}{background:var(--color-hit);font-weight:600;padding:1px 4px;margin:0 -2px;border-radius:3px}`;
 }

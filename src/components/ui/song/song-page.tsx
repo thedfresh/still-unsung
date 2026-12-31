@@ -4,9 +4,13 @@ import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
 import { RecordSections, type NarrowSection } from "@/components/ui/record/record-sections";
 import { WrittenAbout } from "@/components/ui/record/written-about";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
-import { Performances, songKeyFacts } from "@/components/ui/song/performances";
+import { Performances, SongViewTabs, songKeyFacts } from "@/components/ui/song/performances";
 import { LyricsLinks, Releases, SongHeaderLines, SuiteParts } from "@/components/ui/song/song-sections";
-import { YearChartBars } from "@/components/ui/song/year-chart";
+import { bandViewOf, type BandView } from "@/lib/bands/band-views";
+import { recordFilters } from "@/lib/data/public/record-shows";
+import type { SearchParams } from "@/lib/lists/query";
+import { entrySize } from "@/lib/records/entry-size";
+import { songBar } from "@/lib/shows/record-bars";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
@@ -44,10 +48,13 @@ function narrowSections(work: PublicWorkPage): NarrowSection[] {
  * the cite line follows them. No lyrics and no versions of the words: the text policy holds until
  * the lyrics work (HSA-199, item 88); the read keeps the versions for it.
  */
-export async function SongArticle({ work }: { work: PublicWorkPage }) {
+export async function SongArticle({ work, params }: { work: PublicWorkPage; params: SearchParams }) {
   const plays = await getPublicWorkPerformances(work.id);
   const facts = songKeyFacts(plays);
   const reading = work.links.some((link) => link.forReading);
+  const tabbed = entrySize(plays.rows.length) === "many" && work.slug !== null;
+  const shown: BandView = tabbed ? bandViewOf(params) : "dates";
+  const filters = work.slug ? await recordFilters(songBar({ slug: work.slug, rows: plays.rows.length }, shown), params) : null;
   return (
     <RecordPage
       kind="Work"
@@ -56,14 +63,14 @@ export async function SongArticle({ work }: { work: PublicWorkPage }) {
       header={<SongHeaderLines work={work} />}
       titleAside={reading ? <LyricsLinks work={work} /> : undefined}
       facts={facts.length > 0 ? <FactTiles tiles={facts} /> : undefined}
-      belowFacts={plays.yearChart ? <YearChartBars chart={plays.yearChart} /> : undefined}
+      belowFacts={tabbed && work.slug ? <SongViewTabs slug={work.slug} view={shown} /> : undefined}
       jsonLd={(url) => workJsonLd(work, url)}
       theme={bandThemeClass({ slug: "robert-hunter" })}
       about="the song"
       foot={null}
     >
-      <RecordSections notes={work.notes} notesId="song-notes" narrow={narrowSections(work)} />
-      <Performances plays={plays} />
+      {shown === "dates" && <RecordSections notes={work.notes} notesId="song-notes" narrow={narrowSections(work)} />}
+      <Performances slug={work.slug ?? ""} plays={plays} view={shown} filters={filters} />
     </RecordPage>
   );
 }

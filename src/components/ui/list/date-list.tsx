@@ -38,12 +38,34 @@ function marks(card: PublicTimelineCard): ReactNode {
  * One date of an entry: the marks, then the date as the link to the show, with its label
  * ("Midnight") and, for a screen reader, the venue: each date is heard with its place.
  */
-function dateLine(card: PublicTimelineCard): ReactNode {
+function dateLine(card: PublicTimelineCard, note: DateNote | undefined): ReactNode {
+  const words = note?.(card).words;
   return (
     <p key={card.id} data-show-card={card.id}>
       {marks(card)}
       {dateLink(card, card.timeText && ` ${card.timeText}`)}
+      {words && <small data-kind="">{words}</small>}
     </p>
+  );
+}
+
+/**
+ * What a song page adds to each date (HSA-677): `gap`, the number at the right (the gap since the
+ * last time), and `words`, the kind of a row that does not count ("fragment"), after the date.
+ */
+export type DateNote = (card: PublicTimelineCard) => { gap: string | null; words: string | null };
+
+/** The gaps of an entry's dates, one under another at the right, each on its date's line. */
+function gapLines(cards: readonly PublicTimelineCard[], note: DateNote): ReactNode {
+  return (
+    <div data-gaps="">
+      {cards.map((card) => (
+        <p key={card.id} data-show-card={card.id}>
+          {note(card).gap !== null && <span className="sr-only">{`${DATE_LIST_KEY.gap} `}</span>}
+          {note(card).gap}
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -67,13 +89,24 @@ function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
  * filter hides a date by its show (`data-show-card`), and the entry when it hides every date of it
  * (`data-roll`, `dateSections`).
  */
-function entry(cards: readonly PublicTimelineCard[], withBand: boolean): ReactNode {
+function entry(cards: readonly PublicTimelineCard[], withBand: boolean, note: DateNote | undefined): ReactNode {
   const first = cards[0];
   return (
     <li key={first.id} data-roll={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
-      <div data-dates="">{cards.map(dateLine)}</div>
+      <div data-dates="">{cards.map((card) => dateLine(card, note))}</div>
       {placeOf(first, withBand)}
+      {note && gapLines(cards, note)}
     </li>
+  );
+}
+
+/** The small "Gap" heading over the right edge of each column of the list: one on a phone, two on a wide screen. */
+function gapHeadings(): ReactNode {
+  return (
+    <div className="gap-heads" aria-hidden="true">
+      <span>{DATE_LIST_KEY.gap}</span>
+      <span>{DATE_LIST_KEY.gap}</span>
+    </div>
   );
 }
 
@@ -198,13 +231,16 @@ export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id =
  * count. `withBand` adds the band after the venue, for a page of shows by several bands; a band's
  * own page leaves it out. `id` prefixes the headings' IDs.
  */
-export function DateList({ cards, withBand = false, id = "dates" }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string }) {
+export function DateList({ cards, withBand = false, id = "dates", note }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string; note?: DateNote }) {
   return (
     <YearSections cards={cards} id={id}>
       {(shows) => (
-        <ul role="list" className="date-entries">
-          {dateEntries(shows).map((one) => entry(one, withBand))}
-        </ul>
+        <>
+          {note && gapHeadings()}
+          <ul role="list" className="date-entries">
+            {dateEntries(shows).map((one) => entry(one, withBand, note))}
+          </ul>
+        </>
       )}
     </YearSections>
   );

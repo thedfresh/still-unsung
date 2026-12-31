@@ -86,6 +86,11 @@ export function bandListedShows(db: PrismaClient, bandId: number): Promise<Liste
   return listedShowsInOrder(db, { bandId, band: visibleWhere("band") });
 }
 
+/** The listed shows where one work is played (`listedShowWithPlayWhere`, the show list's song filter), in the show order. */
+export function workListedShows(db: PrismaClient, workId: number): Promise<ListedShowRow[]> {
+  return listedShowsInOrder(db, listedShowWithPlayWhere({ workId }));
+}
+
 /** The listed shows of another band where this public band played a public set, in the show order. Never counted for the band. */
 export async function bandSetOnlyListedShowIds(db: PrismaClient, bandId: number): Promise<number[]> {
   const rows = await listedShowsInOrder(db, {

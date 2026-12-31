@@ -6,7 +6,7 @@ import { filteredShows, type RecordFilters } from "@/lib/shows/record-bars";
 import { publicHref } from "@/lib/record-links";
 import { packFlags, type CardSection, type ShowFlags } from "@/lib/shows/show-filters";
 import { SHOW_PICK_WORDS } from "@/lib/shows/show-list";
-import { DateList, dateSections } from "./date-list";
+import { DateList, dateSections, type DateNote } from "./date-list";
 import { FilteredLines } from "./filtered-lines";
 
 /** The filter row, an island: the rows stay server HTML after it (HSA-606). */
@@ -30,7 +30,7 @@ function recordRow(shows: RecordShows, flags: readonly ShowFlags[], filters: Rec
  * pick in Band or player, Venue or Song loads the page with the shows it leaves. With no
  * JavaScript a plain list of links to the venues stands in for the Venue button.
  */
-export function FilteredDates({ shows, filters, venues }: { shows: RecordShows; filters: RecordFilters; venues: readonly PublicPlaceLink[] }) {
+export function FilteredDates({ shows, filters, venues = [], note, id = "place-years" }: { shows: RecordShows; filters: RecordFilters; venues?: readonly PublicPlaceLink[]; note?: DateNote; id?: string }) {
   const { rows, flags } = filteredShows(shows, filters);
   // The list's key has its own space above it, which the gap takes the place of.
   return (
@@ -50,7 +50,7 @@ export function FilteredDates({ shows, filters, venues }: { shows: RecordShows; 
           </ul>
         </noscript>
       )}
-      <DateList cards={rows} withBand id="place-years" />
+      <DateList cards={rows} withBand id={id} note={note} />
     </div>
   );
 }

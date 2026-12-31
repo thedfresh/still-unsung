@@ -1,5 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { bandListedShows, listedShowsAtPlaces, type ListedShowRow } from "@/lib/data/counting";
+import { bandListedShows, listedShowsAtPlaces, workListedShows, type ListedShowRow } from "@/lib/data/counting";
+import { loadPublicWorkRow } from "./work-queries";
 import { insideOf, tree } from "@/lib/data/places";
 import { filterShows } from "@/lib/data/shows/public-list";
 import { getPrisma } from "@/lib/db";
@@ -27,6 +28,10 @@ export async function listedShowsOf(record: FixedRecord, db: PrismaClient): Prom
     case "Band": {
       const band = await loadPublicBandRow(db, record.slug);
       return band ? bandListedShows(db, band.id) : [];
+    }
+    case "Work": {
+      const work = await loadPublicWorkRow(db, record.slug);
+      return work ? workListedShows(db, work.id) : [];
     }
   }
 }

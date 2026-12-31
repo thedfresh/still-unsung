@@ -1,11 +1,16 @@
 import type { ReactNode } from "react";
 import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
-import { GAP_NOTE, NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_KEY_FACTS, countLabel, longestGapLabel, onePerformanceHeading, showsText } from "@/lib/data/wording";
+import { NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_KEY_FACTS, countLabel, gapCellText, longestGapLabel, mutedRowLabel, onePerformanceHeading, showsText } from "@/lib/data/wording";
 import { bandThemeClass } from "@/lib/band-theme";
+import type { BandView } from "@/lib/bands/band-views";
+import { publicHref } from "@/lib/record-links";
 import { entrySize } from "@/lib/records/entry-size";
-import { island } from "@/components/ui/island";
-import { ListSection } from "@/components/ui/list/list-section";
+import { songPagesMarkStyle } from "@/lib/shows/link-filters";
+import type { RecordFilters } from "@/lib/shows/record-bars";
+import type { DateNote } from "@/components/ui/list/date-list";
+import { FilteredDates, FullSetlists } from "@/components/ui/list/full-setlists";
 import { RecordName } from "@/components/ui/list/record-name";
+import { ViewTabs } from "@/components/ui/record/view-tabs";
 import { ShowDateLink } from "@/components/ui/list/show-date";
 import { PlaceLineLink } from "@/components/ui/list/venue-line";
 import type { FactTile } from "@/components/ui/record/fact-tiles";
@@ -13,14 +18,13 @@ import { FeatureBlock } from "@/components/ui/record/feature-block";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { SMALL_LINK } from "@/components/ui/styles";
 import Link from "next/link";
-import { setOf, shownPerformanceKeys } from "./performance-columns";
-import { PerformanceTable } from "./performance-table";
+import { setOf } from "./performance-columns";
 
-/** The performances table: an island on the plain public server (HSA-609), so it sorts in the page. */
-const Table = island("performance-table", PerformanceTable);
-
-/** The id of the performances section: the no-script sort form comes back to it. */
+/** The id of the performances section. */
 const PERFORMANCES_ANCHOR = "performances-section";
+
+/** The tabs' names on a song page: the list of dates is "Performances" (drawing `Ripple`). */
+const SONG_VIEW_LABELS: Record<BandView, string> = { dates: PERFORMANCES_TITLE, setlists: "Full setlists" };
 
 /**
  * The key facts of a song page with six or more rows (the size rule `many`, HSA-664), from the
@@ -121,25 +125,51 @@ function OnePerformance({ row }: { row: PublicPerformance }) {
 }
 
 /**
- * Every time the song was played, by the size rule (`entrySize`, HSA-664): none, the existing
- * empty line; one, the feature block; two or more, the table of every instance, the counted plays
- * and the rows that do not count (fragments, quotes, teases, soundchecks, aborted starts, a studio
- * session). A row that does not count is muted and says its kind in a small label by its date.
- * Every column sorts in the browser (`PerformanceTable`, HSA-557); a column with no value in any
- * row is left out, and the short line on the gap shows only with the Gap column.
+ * What the list of dates says by each show of a song (`DateNote`, HSA-677): the gap of its counted
+ * row at the right, and the kind of a row that does not count ("fragment") after the date. A show
+ * whose type does not count (a studio session) says its type after the band, so not here too.
  */
-export function Performances({ plays }: { plays: PublicPerformances }) {
+export function songDateNote(rows: readonly PublicPerformance[]): DateNote {
+  const played = new Map<number, PublicPerformance>();
+  const other = new Map<number, PublicPerformance>();
+  for (const row of rows) {
+    const into = row.kind === "played" ? played : other;
+    if (!into.has(row.show.id)) into.set(row.show.id, row);
+  }
+  return (card) => {
+    const counted = played.get(card.id);
+    if (counted) return { gap: counted.gap === null ? null : gapCellText(counted.gap), words: null };
+    const row = other.get(card.id);
+    return { gap: null, words: row && !row.showKind ? mutedRowLabel(row) : null };
+  };
+}
+
+/** The tabs of a song page with many rows (drawing `Ripple`): "Performances" and "Full setlists", each a plain link to its own address. */
+export function SongViewTabs({ slug, view }: { slug: string; view: BandView }) {
+  return <ViewTabs path={publicHref("Work", slug) ?? "/songs"} view={view} labels={SONG_VIEW_LABELS} />;
+}
+
+/**
+ * Every time the song was played, by the size rule (`entrySize`, HSA-664, HSA-677): none, the
+ * empty line; one, the feature block; a few, the shows with their setlists, the song marked in
+ * each. Many: with the tab "Performances", the list of dates (`DateList`) with the gap at the right;
+ * with "Full setlists", the shows with their setlists. Both have the filter row (`songBar`). A
+ * row that does not count (a fragment, a quote, a soundcheck, a studio session) says its kind.
+ */
+export function Performances({ slug, plays, view, filters }: { slug: string; plays: PublicPerformances; view: BandView; filters: RecordFilters | null }) {
   const size = entrySize(plays.rows.length);
+  if (size === "none") return <p className="text-body">{NO_PERFORMANCE_LINE}</p>;
   if (size === "one") return <OnePerformance row={plays.rows[0]} />;
-  const hasGap = shownPerformanceKeys(plays.rows).includes("gap");
+  // The song is marked in each setlist. Plain server CSS: it holds with JavaScript off too.
+  const mark = songPagesMarkStyle([publicHref("Work", slug) ?? ""]);
   return (
-    <ListSection
-      id={PERFORMANCES_ANCHOR}
-      title={PERFORMANCES_TITLE}
-      total={plays.rows.length}
-      empty={NO_PERFORMANCE_LINE}
-      aside={hasGap ? GAP_NOTE : undefined}
-      table={<Table rows={plays.rows} anchor={PERFORMANCES_ANCHOR} />}
-    />
+    <section id={PERFORMANCES_ANCHOR} aria-label={PERFORMANCES_TITLE} className="flex w-full flex-col">
+      {mark && <style dangerouslySetInnerHTML={{ __html: mark }} />}
+      {size === "many" && view === "dates" && filters ? (
+        <FilteredDates shows={plays.shows} filters={filters} note={songDateNote(plays.rows)} id="song-years" />
+      ) : (
+        <FullSetlists shows={plays.shows} filters={filters} ofOneBand={false} />
+      )}
+    </section>
   );
 }
