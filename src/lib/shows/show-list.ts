@@ -100,3 +100,20 @@ export function shownOfWords(shown: number, total: number): string {
 export function sheetButtonWords(shown: number): string {
   return shown === 0 ? "No show matches" : `Show ${showCountWords(shown)}`;
 }
+
+/**
+ * The words of the show list's pickers (HSA-679): each button's name, the words in its search
+ * box, the groups of the Band or player list, and the mark on a name that a band and a person share.
+ */
+export const SHOW_PICK_WORDS = {
+  label: { who: "Band or player", place: "Place", song: "Song" },
+  find: { who: "Find a band or a player", place: "Find a place", song: "Find a song" },
+  bands: "Bands",
+  people: "People",
+  asBand: (name: string) => `${name} (band)`,
+  asPerson: (name: string) => `${name} (person)`,
+  /** The line of a picker whose pick leaves no show among the other filters. */
+  noShow: "No show matches this name and the other filters.",
+  loading: "Loading the names…",
+  failed: "The names did not load. Close the picker and open it again.",
+} as const;

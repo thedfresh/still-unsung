@@ -48,7 +48,7 @@ export function FilteredCards({ base }: { base: FilteredCardsBase }) {
   useListHeader(flags, links, filter, setFilter);
   return (
     <>
-      <PillBar scope={{ flags, span: base.span, total: base.total }} filter={filter} onFilter={setFilter} links={linkPills(links, filter)} clearHref={SHOWS_LIST.path} />
+      <PillBar scope={{ flags, span: base.span, total: base.total }} filter={filter} onFilter={setFilter} links={linkPills(links, filter)} clearHref={SHOWS_LIST.path} server={links} />
       {lines.map((line) => (
         <p key={line} className="text-ink">
           {line}

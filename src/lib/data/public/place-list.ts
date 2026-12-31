@@ -3,11 +3,8 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { countedShowsAtPlaces } from "@/lib/data/counting";
 import { placeCounts, publicChain, townAndRegion, tree, type PlaceTree, type TreePlace } from "@/lib/data/places";
 import { holdsName } from "@/lib/data/search/fold";
-import { publicBands } from "@/lib/data/shows/public-list-find";
-import { showsOfEachWho } from "@/lib/data/shows/public-list";
-import { personPageWhere } from "@/lib/data/visibility";
+import { whoNames, type WhoName } from "@/lib/data/shows/who-names";
 import { isVenueKind } from "@/lib/data/wording";
-import { HUNTER_KEY } from "@/lib/people/hunter";
 import { sortByName } from "@/lib/order/names";
 import { chainOf, rollUp, spansOf } from "@/lib/places/tree";
 import { placeList } from "@/lib/places/place-list";
@@ -22,26 +19,9 @@ import type { PlaceListName, PublicPlaceList, PublicPlaceRef, PublicPlaceRow } f
 const PLACE_PICKS = ["country", "state", "town"] as const;
 type PlacePick = (typeof PLACE_PICKS)[number];
 
-/** A name of the "Band or player" pill, with the counted shows at a public place it finds. */
-interface WhoPick extends PlaceListName {
-  shows: ReadonlySet<number>;
-}
-
-/**
- * The names of the "Band or player" pill (HSA-673): the public bands, then the people with a page
- * other than Hunter, each with the shows the show list's "who" filter gives it (`showsOfEachWho`).
- * Only names with a counted show at a public place are offered, so every name finds a venue.
- */
-async function whoPicks(db: PrismaClient, atPlaces: ReadonlySet<number>): Promise<WhoPick[]> {
-  const [bands, people] = await Promise.all([publicBands(db), db.person.findMany({ where: personPageWhere(), select: { id: true, name: true, slug: true, key: true } })]);
-  const named = sortByName(people.filter((person) => person.slug !== null && person.key !== HUNTER_KEY), (person) => person.name);
-  const shows = await showsOfEachWho(db, named.map((person) => person.id));
-  const found = (ids: ReadonlySet<number> | undefined) => new Set([...(ids ?? [])].filter((id) => atPlaces.has(id)));
-  const picks: WhoPick[] = [
-    ...sortByName(bands.filter((band) => band.slug !== null), (band) => band.displayName ?? band.name).map((band) => ({ value: `band:${band.slug}`, label: band.displayName ?? band.name, group: "Bands", shows: found(shows.bands.get(band.id)) })),
-    ...named.map((person) => ({ value: `person:${person.slug}`, label: person.name, group: "People", shows: found(shows.people.get(person.id)) })),
-  ];
-  return picks.filter((pick) => pick.shows.size > 0);
+/** The names of the "Band or player" pill (`whoNames`), each with its counted shows at a public place. Only names with one are offered, so every name finds a venue. */
+async function whoPicks(db: PrismaClient, atPlaces: ReadonlySet<number>): Promise<WhoName[]> {
+  return (await whoNames(db)).map((name) => ({ ...name, shows: new Set([...name.shows].filter((id) => atPlaces.has(id))) })).filter((name) => name.shows.size > 0);
 }
 
 /** A venue of the list before its pills apply: its line, its places above, and its other names. */

@@ -7,7 +7,7 @@ import { yearPeriod } from "@/lib/shows/period";
 import { showCountWords } from "@/lib/shows/show-list";
 import { SMALL_LINK } from "@/components/ui/styles";
 import { PillPanel } from "./pill-panels";
-import { Chevron, Pill, PILL, PILL_ON } from "./pill";
+import { Chevron, Pill, PICKED, PICKED_OPENER, PICKED_REMOVE } from "./pill";
 
 // The Dates pill of the pill row and its picker (HSA-672; plan log, 2026-12-30, "Dates"). It
 // replaces the two year pickers and the year chart (HSA-618). Every choice filters in place.
@@ -35,12 +35,12 @@ export function DatesPill({ words, set, opener, onClear }: { words: string; set:
     requestAnimationFrame(() => row?.querySelector<HTMLElement>('[data-pill="dates"]')?.focus());
   };
   return (
-    <span className={`${PILL} ${PILL_ON} gap-0 px-0`}>
-      <button type="button" {...opener} className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-l-pill pr-1 pl-3">
+    <span className={PICKED}>
+      <button type="button" {...opener} className={PICKED_OPENER}>
         {words}
         <Chevron />
       </button>
-      <button type="button" aria-label={`Remove ${words}`} title="Remove" onClick={clear} className="inline-flex min-h-9 min-w-8 cursor-pointer items-center justify-center rounded-r-pill pr-2 pl-1 text-lead leading-none font-normal hover:bg-gold-dark">
+      <button type="button" aria-label={`Remove ${words}`} title="Remove" onClick={clear} className={PICKED_REMOVE}>
         <span aria-hidden="true">×</span>
       </button>
     </span>

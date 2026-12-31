@@ -166,9 +166,8 @@ describe("the show list's header follows the pills (HSA-670)", () => {
     expect(crumb()).toBe("Shows›1978, Has a recording");
     expect(facts()).toEqual(["1 Show", "1 Setlist", "1 With a recording"]);
     cleanup();
-    const plain = openCards("/shows");
-    fireEvent.click(within(plain).getByRole("button", { name: /^Band/ }));
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Band" })).getByRole("checkbox", { name: /^Comfort/ }));
+    // An old address's band group (HSA-679: new picks go through Band or player).
+    openCards("/shows", "band=comfort");
     expect(title()).toBe("Comfort");
     expect(facts()).toEqual(["2 Shows", "0 Setlists", "1 With a recording", "1978–1984 Years"]);
     expect(hero().classList).toContain("band-comfort");

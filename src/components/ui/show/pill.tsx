@@ -25,3 +25,8 @@ export function Pill({ on, children, ...rest }: { on: boolean; children: ReactNo
     </button>
   );
 }
+
+// A pill that holds a name or a date, in two parts: the words open its panel, the × removes them.
+export const PICKED = `inline-flex shrink-0 items-center whitespace-nowrap rounded-pill border text-small font-medium ${PILL_ON}`;
+export const PICKED_OPENER = "inline-flex min-h-[calc(2.25rem-2px)] cursor-pointer items-center gap-1 rounded-l-pill pr-1 pl-3";
+export const PICKED_REMOVE = "inline-flex min-h-[calc(2.25rem-2px)] min-w-8 cursor-pointer items-center justify-center rounded-r-pill pr-2 pl-1 text-lead leading-none font-normal hover:bg-gold-dark";

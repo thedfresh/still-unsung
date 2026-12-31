@@ -4,12 +4,13 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 
 /**
  * One suggestion of a combobox. `key` is unique in the list; `detail` is a small second line or a
- * kind word. `group` is a heading ("Songs") that shows above the first option of a run with it.
+ * kind word; `count` is a number at the right of the name, on a phone too (HSA-679). `group` is a heading ("Songs") that shows above the first option of a run with it.
  */
 export interface ComboOption {
   key: string;
   label: string;
   detail?: string;
+  count?: number;
   group?: string;
 }
 
@@ -49,6 +50,10 @@ export function useSuggestions<T>(text: string, fetcher: (text: string, signal: 
   }, [text, blank, wait]);
   return blank || got.text !== text ? { items: null, problem: null } : { items: got.items, problem: got.problem };
 }
+
+/** An option's layout: its detail under the name on a phone, at the right on a wider screen; a count is always at the right. */
+const DETAIL_ROW = "flex-col justify-center gap-0.5 sm:flex-row sm:flex-wrap sm:content-center sm:items-baseline sm:justify-between sm:gap-3";
+const COUNT_ROW = "items-center justify-between gap-3";
 
 /** The heading of a group, above the first option of a run with the same `group`, or null. */
 function groupHeading(option: ComboOption, before: ComboOption | undefined): ReactNode {
@@ -216,9 +221,10 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
                 role="option"
                 aria-selected={index === current}
                 onClick={() => choose(option)}
-                className={`flex min-h-11 cursor-pointer hover:bg-band-bg flex-col justify-center gap-0.5 rounded-control px-2 py-1 text-small text-ink sm:flex-row sm:flex-wrap sm:content-center sm:items-baseline sm:justify-between sm:gap-3 ${index === current ? "bg-band-bg" : ""}`}
+                className={`flex min-h-11 cursor-pointer hover:bg-band-bg rounded-control px-2 py-1 text-small text-ink ${option.count === undefined ? DETAIL_ROW : COUNT_ROW} ${index === current ? "bg-band-bg" : ""}`}
               >
                 <span className="min-w-0 break-words">{option.label}</span>
+                {option.count === undefined ? null : <span className="text-body tabular-nums">{option.count}</span>}
                 {option.detail ? <span className="text-body">{option.detail}</span> : null}
               </li>,
             ])}

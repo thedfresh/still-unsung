@@ -146,10 +146,10 @@ const lineupFactsOf = (shows: readonly IndexedShow[], bands: Map<number, PublicB
 /**
  * The listed shows of each public band and of each of these people, by the rules of the show
  * list's "who" filter (HSA-673): a band's own shows and sets, a person's appearances. The place
- * list's "Band or player" reads them, so a venue's count is the shows the show list finds.
+ * list's "Band or player" reads them, so a venue's count is the shows the show list finds. `withAll`: every visible show, the shows that weren't too.
  */
-export async function showsOfEachWho(db: PrismaClient, personIds: readonly number[]): Promise<{ bands: Map<number, Set<number>>; people: Map<number, Set<number>> }> {
-  const all = await filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
+export async function showsOfEachWho(db: PrismaClient, personIds: readonly number[], withAll = false): Promise<{ bands: Map<number, Set<number>>; people: Map<number, Set<number>> }> {
+  const all = await filterShows(db, { all: withAll, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
   const bands = new Map<number, Set<number>>();
   for (const [showId, ids] of all.bandsOfShow) for (const id of ids) bands.set(id, (bands.get(id) ?? new Set<number>()).add(showId));
   return { bands, people: await showsOfEachPerson(db, personIds, lineupFactsOf(all.listed, all.bands)) };

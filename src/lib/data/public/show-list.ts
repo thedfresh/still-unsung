@@ -23,8 +23,8 @@ import { indexedShows, spanOf } from "./chosen-shows";
 /** The records an address names, once per request: the page's head and its body both read them. */
 const picksOnce = cache((who: string, place: string, song: string, db: PrismaClient) => pickedRecords({ who, place, song }, db));
 
-/** Turn the query into IDs and parts: the filters that name a record find it first (`pickedRecords`). */
-async function resolve(query: ShowListQuery, db: PrismaClient): Promise<{ filter: ShowListFilter; links: LinkFilters }> {
+/** Turn the query into IDs and parts: the filters that name a record find it first (`pickedRecords`). The pickers' counts read it too (`showPickOptions`). */
+export async function resolve(query: ShowListQuery, db: PrismaClient): Promise<{ filter: ShowListFilter; links: LinkFilters }> {
   const period = query.date ? parsePeriod(query.date) : null;
   const on = query.on ? parseMonthDay(query.on) : null;
   const { workIds, placeIds, who, picks } = await picksOnce(query.who, query.place, query.song, db);

@@ -3,14 +3,15 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { songsByTitle } from "@/lib/works/song-list";
-import { personPageWhere, visibleWhere } from "@/lib/data/visibility";
+import { personPageWhere } from "@/lib/data/visibility";
 import { listTitles, showLabelOf, TRADITIONAL, writtenBy, writerLabels, writtenByText, type WriterCredit } from "@/lib/data/labels";
 import { showIndex } from "@/lib/data/order";
 import { songPerformances, summariesOfSongs } from "@/lib/data/counting";
 import { performersOf, type Performers } from "@/lib/data/membership";
 import { publicBands, type PublicBand } from "@/lib/data/shows/public-list-find";
-import { HUNTER_KEY, isHunterKey } from "@/lib/people/hunter";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 import { sortByName } from "@/lib/order/names";
+import { publicWorksWithCredits } from "@/lib/data/labels/public-works";
 import { loadShowLabels } from "./work-plays";
 import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
 
@@ -43,34 +44,13 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
   const [works, performed, people, bands] = await Promise.all([
-    db.work.findMany({
-      // Every public work, of any kind: a title is shared with any other public work.
-      where: visibleWhere("work"),
-      select: {
-        id: true,
-        title: true,
-        slug: true,
-        shownOtherNames: true,
-        traditional: true,
-        workKind: { select: { tickedByDefault: true, name: true } },
-        credits: {
-          where: { ...visibleWhere("credit"), person: visibleWhere("person"), passageId: null, versionId: null },
-          orderBy: [{ position: "asc" }, { id: "asc" }],
-          select: { kind: true, certainty: true, role: { select: { name: true } }, person: { select: { name: true, lastName: true, key: true } } },
-        },
-      },
-    }),
+    publicWorksWithCredits(db),
     songPerformances(db).then(async (all) => ({ all, performers: await performersOf(db, all) })),
     pagePeople(db),
     publicBands(db),
   ]);
-  const withCredits = works.map((work) => ({
-    ...work,
-    kind: work.workKind.name,
-    credits: work.credits.map((credit) => ({ role: credit.role.name, kind: credit.kind, certainty: credit.certainty, name: credit.person.name, lastName: credit.person.lastName, key: credit.person.key, isHunter: isHunterKey(credit.person.key) })),
-  }));
-  const ofWork = new Map(withCredits.map((work) => [work.id, work]));
-  const titles = listTitles(withCredits);
+  const ofWork = new Map(works.map((work) => [work.id, work]));
+  const titles = listTitles(works);
   // Only the performances of a listed song: every name of the two pills must find one.
   const songs = new Set(works.flatMap((work) => (work.workKind.tickedByDefault ? [work.id] : [])));
   const performances = performed.all.flatMap((one) => {
@@ -102,7 +82,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   };
   const summaries = await summariesOfSongs(db, kept);
   // A song only heard or played only at a studio session is listed with no plays: a search finds it, no count holds it.
-  const matching = withCredits.filter((work) => summaries.has(work.id) && holdsName([work.title, ...work.shownOtherNames], query.q));
+  const matching = works.filter((work) => summaries.has(work.id) && holdsName([work.title, ...work.shownOtherNames], query.q));
   const showIds = [...new Set(matching.flatMap((work) => {
     const summary = summaries.get(work.id);
     return summary ? [summary.first, summary.last] : [];

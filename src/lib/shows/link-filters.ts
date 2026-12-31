@@ -14,7 +14,7 @@ import { isPlainList, listHref } from "@/lib/lists/address";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { periodPath } from "./period";
 import { serverQueryOf, withBrowserFilter, type BrowserFilter } from "./show-filters";
-import { PLAIN_SHOW_LIST, SHOWS_LIST } from "./show-list";
+import { PLAIN_SHOW_LIST, SHOW_PICK_WORDS, SHOWS_LIST } from "./show-list";
 
 /** The filters that name records, in the filter row's order. */
 export const PICK_KEYS = ["who", "place", "song"] as const;
@@ -69,6 +69,11 @@ function unreadParts(text: string): [string, string] {
   return [text.slice(0, at), text.slice(at + 1)];
 }
 
+/** An address with more parameters at its end. */
+function withParams(href: string, params: [string, string][]): string {
+  return params.length > 0 ? `${href}${href.includes("?") ? "&" : "?"}${new URLSearchParams(params)}` : href;
+}
+
 /**
  * The one address of the show list under its filters (HSA-631, HSA-674): the date span as the path
  * (one year, month or day: `/shows/1979`; whole years: `/shows/1977-1979`; any other range:
@@ -80,8 +85,30 @@ export function listFilterHref(filter: BrowserFilter, links: LinkFilters = NO_LI
   // A date the list can read takes the place of one it cannot.
   const own = { ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: filter.dates ? "" : links.date, on: links.on };
   const href = listHref({ ...SHOWS_LIST, path }, withBrowserFilter(own, { ...filter, dates: null }));
-  const unread = new URLSearchParams(links.unread.map(unreadParts)).toString();
-  return unread ? `${href}${href.includes("?") ? "&" : "?"}${unread}` : href;
+  return withParams(href, links.unread.map(unreadParts));
+}
+
+/**
+ * The list's address with one picker's name picked (HSA-679): the new pick takes the place of the
+ * old one of its key, and every other filter stays. A pick is a link: the server loads its shows.
+ */
+export function pickHref(key: PickKey, value: string, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
+  const others = links.picks.filter((pick) => pick.key !== key);
+  return listFilterHref(filter, { ...links, picks: [...others, { key, value, label: value, found: 1 }] });
+}
+
+/** The path of the pickers' names (`src/app/api/show-picks/route.ts`). */
+export const SHOW_PICKS_PATH = "/api/show-picks";
+
+/**
+ * The address of one picker's names (HSA-679): the list's whole filter, the browser's too, so each
+ * count is what the list shows after the pick. The picker's own pick stays, so it is always offered.
+ */
+export function pickOptionsHref(key: PickKey, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
+  const picked = Object.fromEntries(links.picks.map((pick) => [pick.key, pick.value]));
+  const own = withBrowserFilter({ ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: links.date, on: links.on }, filter);
+  const href = listHref({ ...SHOWS_LIST, path: SHOW_PICKS_PATH }, own);
+  return withParams(href, [...links.unread.map(unreadParts), ["pick", key]]);
 }
 
 /** One of the server's filters as a pill that is on: its name, and the list without it. */
@@ -94,8 +121,6 @@ export interface LinkPill {
   href: string;
 }
 
-const PICK_WORDS: Record<PickKey, string> = { who: "Band or player", place: "Place", song: "Song" };
-
 /** The pills of the server's filters (HSA-674). Each pill's address drops its own filter and keeps every other one. */
 export function linkPills(links: LinkFilters, filter: BrowserFilter): LinkPill[] {
   const without = (change: Partial<LinkFilters>) => listFilterHref(filter, { ...links, ...change });
@@ -103,7 +128,7 @@ export function linkPills(links: LinkFilters, filter: BrowserFilter): LinkPill[]
   return [
     ...(links.date ? [pill("date", "Date", `“${links.date}”`, { date: "" })] : []),
     ...(links.on ? [pill("on", "Day", `“${links.on}”`, { on: "" })] : []),
-    ...links.picks.map((pick) => pill(pick.key, PICK_WORDS[pick.key], pick.label, { picks: links.picks.filter((one) => one !== pick) })),
+    ...links.picks.map((pick) => pill(pick.key, SHOW_PICK_WORDS.label[pick.key], pick.label, { picks: links.picks.filter((one) => one !== pick) })),
     ...(links.all ? [pill("all", null, "With the shows that weren't", { all: false })] : []),
     ...links.unread.map((text) => {
       const [key, value] = unreadParts(text);
