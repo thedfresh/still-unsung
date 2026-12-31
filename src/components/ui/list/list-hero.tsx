@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
-import { FactTiles } from "@/components/ui/record/fact-tiles";
-import { EmptyCrumbs, PageHero } from "@/components/ui/record/page-hero";
+import { ListFacts, ListHeader } from "@/components/ui/list/list-header";
 import { PILL } from "@/components/ui/show/pill";
 import { parsePeriod } from "@/lib/shows/period";
 import type { LinkFilters } from "@/lib/shows/link-filters";
@@ -114,33 +113,46 @@ function Step({ step, rel }: { step: PeriodStep | null; rel: "prev" | "next" }) 
 }
 
 /**
- * The header's top row (HSA-672; the drawings `Year1978`, `Year1978Phone`): the breadcrumb, and for
- * a single year, month or day the steps to the period before and after at its right ("‹ 1977",
- * "1979 ›"). With no breadcrumb, the empty row every title starts under.
+ * The breadcrumb of a filtered Shows page (HSA-681): its steps ("Shows ›") in the title's row,
+ * before the title, which names the filters. The last step is for a screen reader only. None with
+ * no filter.
  */
-export function ListTop({ heading }: { heading: ListHeading }) {
-  const crumbs = heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.crumb ?? heading.name} tinted /> : <EmptyCrumbs />;
-  if (!heading.around) return crumbs;
+export function ListCrumbs({ heading }: { heading: ListHeading }) {
+  return heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.crumb ?? heading.name} tinted hideCurrent /> : null;
+}
+
+/**
+ * The steps beside the title (HSA-672, HSA-681): for a single year, month or day, the period before
+ * and after ("‹ 1977", "1979 ›"). None for any other filter.
+ */
+export function ListSteps({ heading }: { heading: ListHeading }) {
+  if (!heading.around) return null;
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      {crumbs}
-      <span className="flex gap-2">
-        <Step step={heading.around.before} rel="prev" />
-        <Step step={heading.around.after} rel="next" />
-      </span>
-    </div>
+    <span className="flex gap-2">
+      <Step step={heading.around.before} rel="prev" />
+      <Step step={heading.around.after} rel="next" />
+    </span>
   );
 }
 
 /**
- * The show list's tinted header (`PageHero`): the top row (`ListTop`), the title and the key facts
- * of `heading`, which the server works out from the address. After the pill row sends a heading,
- * the header draws that one. On Next.js, `title`, `top` and `facts` are the parts that stream; the
- * plain server gives none.
+ * The show list's one-row header (`ListHeader`): the breadcrumb (`ListCrumbs`), the title, the
+ * steps (`ListSteps`) and the key facts of `heading`, which the server works out from the address.
+ * After the pill row sends a heading, the header draws that one. On Next.js, `title`, `before`,
+ * `after` and `facts` are the parts that stream; the plain server gives none.
  */
-export function ListHero({ heading, title, top, facts }: { heading: ListHeading; title?: ReactNode; top?: ReactNode; facts?: ReactNode }) {
+export function ListHero({ heading, title, before, after, facts }: { heading: ListHeading; title?: ReactNode; before?: ReactNode; after?: ReactNode; facts?: ReactNode }) {
   const sent = useSentHeading();
   const shown = sent ?? heading;
-  const crumbs = useMemo(() => <ListTop heading={shown} />, [shown]);
-  return <PageHero theme={shown.theme} name={shown.name} title={sent ? undefined : title} top={sent ? crumbs : (top ?? crumbs)} facts={sent || facts === undefined ? <FactTiles tiles={shown.tiles} /> : facts} />;
+  const streamed = sent === null;
+  return (
+    <ListHeader
+      theme={shown.theme}
+      name={shown.name}
+      title={streamed ? title : undefined}
+      before={streamed && before !== undefined ? before : <ListCrumbs heading={shown} />}
+      after={streamed && after !== undefined ? after : <ListSteps heading={shown} />}
+      facts={streamed && facts !== undefined ? facts : <ListFacts tiles={shown.tiles} />}
+    />
+  );
 }

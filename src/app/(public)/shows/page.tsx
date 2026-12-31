@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { showListHeading } from "@/components/ui/list/list-facts";
-import { ListTop } from "@/components/ui/list/list-hero";
-import { FactTiles } from "@/components/ui/record/fact-tiles";
-import { EmptyCrumbs } from "@/components/ui/record/page-hero";
+import { ListCrumbs, ListSteps } from "@/components/ui/list/list-hero";
+import { ListFacts } from "@/components/ui/list/list-header";
 import { ShowCards, SHOWS_ARTICLE_CLASS, ShowsShellHeader, showsPageMetadata } from "@/components/ui/show/shows-page";
 import { Resolved, StreamedArticle, StreamedPart } from "@/components/ui/page-loading";
 import { listShowCards, readShowListQuery, showListLinks } from "@/lib/data/public/show-list";
@@ -37,8 +36,9 @@ export default function ShowsRoute({ searchParams }: PageProps<"/shows">) {
   const hero = (
     <ShowsShellHeader
       title={<StreamedPart value={heading} render={(one) => one.name} fallback={listHeadingName(NO_BROWSER_FILTER)} />}
-      top={<StreamedPart value={heading} render={(one) => <ListTop heading={one} />} fallback={<EmptyCrumbs />} />}
-      facts={<StreamedPart value={heading} render={(one) => <FactTiles tiles={one.tiles} />} />}
+      before={<StreamedPart value={heading} render={(one) => <ListCrumbs heading={one} />} />}
+      after={<StreamedPart value={heading} render={(one) => <ListSteps heading={one} />} />}
+      facts={<StreamedPart value={heading} render={(one) => <ListFacts tiles={one.tiles} />} />}
     />
   );
   return (

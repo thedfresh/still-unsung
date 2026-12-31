@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 import type { PublicPlaceList } from "@/lib/data/public/place-types";
 import { RecordListJsonLd } from "@/components/ui/json-ld-blocks";
 import { placeListTiles } from "@/components/ui/list/list-facts";
-import { FactTiles } from "@/components/ui/record/fact-tiles";
-import { PageHero } from "@/components/ui/record/page-hero";
+import { ListFacts, ListHeader } from "@/components/ui/list/list-header";
 import { PAGE_COLUMN } from "@/components/ui/styles";
 import { PlaceListView } from "@/components/ui/place/place-list-view";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -42,12 +41,12 @@ export function placesPageMetadata(query: PlaceListQuery): Promise<Metadata> {
 }
 
 /**
- * The tinted header (HSA-670), the record pages' own part (`PageHero`), with the venues, towns and
- * countries that have a counted show as its key facts (`PlaceFacts`). On Next.js the header is in
- * the shell and only the facts stream. No standing line: the description is only in the metadata.
+ * The one-row header (HSA-681, `ListHeader`), with the venues, towns and countries that have a
+ * counted show as its key facts (`PlaceFacts`). On Next.js the header is in the shell and only the
+ * facts stream. No standing line: the description is only in the metadata.
  */
 export function PlacesHeader({ facts }: { facts: ReactNode }) {
-  return <PageHero theme={THEME} name="Places" facts={facts} />;
+  return <ListHeader theme={THEME} name="Places" facts={facts} />;
 }
 
 /** What the page reads at request time: the query and the list. */
@@ -67,7 +66,7 @@ export async function readPlaceList(query: PlaceListQuery): Promise<PlacePageDat
 
 /** The header's key facts: the venues listed, and their towns and countries, so a pick narrows them too. */
 export function PlaceFacts({ data }: { data: PlacePageData }) {
-  return <FactTiles tiles={placeListTiles(data.list.totals)} />;
+  return <ListFacts tiles={placeListTiles(data.list.totals)} />;
 }
 
 /** The list under the header. The plain list carries the venues as an ItemList (SEO rules, "List and browse pages"); a search or a pick is not indexed. */

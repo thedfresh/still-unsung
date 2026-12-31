@@ -12,7 +12,7 @@ import { HUNTER_KEY } from "@/lib/people/hunter";
 export const BAND_LIST_WORDS = {
   main: "Hunter's bands",
   other: "Early and ad hoc bands",
-  sitIn: "Sit-ins",
+  sitIn: "Guest appearances",
   sitInText: "Bands he joined as a guest.",
   acts: "Shared bills",
   actsText: "Openers, headliners and co-headliners, with the number of shows when there is more than one. Only the bills recorded so far.",

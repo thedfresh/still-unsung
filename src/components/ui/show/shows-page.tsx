@@ -71,11 +71,11 @@ const Hero = island("list-hero", ListHero);
  * Next.js's `/shows` header (HSA-670): the header and its title are in the page's shell, outside
  * Suspense (SEO rules: "Keep title, summary and the main list out of Suspense"). The parts that
  * read the request stream inside it: the title's words under a filter (`title`, with "Shows" as
- * the fallback), the breadcrumb (`top`) and the key facts (`facts`). A picked band's colour comes
- * with the pill row's own heading (`useListHeader`).
+ * the fallback), the breadcrumb (`before`), the ‹ › steps (`after`) and the key facts (`facts`). A
+ * picked band's colour comes with the pill row's own heading (`useListHeader`).
  */
-export function ShowsShellHeader({ title, top, facts }: { title: ReactNode; top: ReactNode; facts: ReactNode }) {
-  return <Hero heading={showListHeading([], NO_BROWSER_FILTER)} title={title} top={top} facts={facts} />;
+export function ShowsShellHeader({ title, before, after, facts }: { title: ReactNode; before: ReactNode; after: ReactNode; facts: ReactNode }) {
+  return <Hero heading={showListHeading([], NO_BROWSER_FILTER)} title={title} before={before} after={after} facts={facts} />;
 }
 
 /** A date address's breadcrumb JSON-LD (HSA-603): Shows, then the period. */
@@ -110,7 +110,7 @@ export function ShowCards({ list, cards }: { list: ShowCardList; cards?: ReactNo
 
 /**
  * The show list's page body, at `/shows` or at a date address (`period`). `filter` is the
- * address's filter (`listFilterOf`): the tinted header (`PageHero`) draws it by the list's one rule
+ * address's filter (`listFilterOf`): the one-row header (`ListHero`) draws it by the list's one rule
  * (`showListHeading`), as the pill row does, and then follows the pills in the browser. No standing
  * line: the description is only in the metadata.
  */

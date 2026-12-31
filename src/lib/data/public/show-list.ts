@@ -149,6 +149,15 @@ export async function listedShowFlags(db: PrismaClient = getPrisma()): Promise<{
 }
 
 /**
+ * How many of the listed shows each band group has (HSA-681): what the band list's key facts count.
+ * The same shows as the plain `/shows`, without the reads of their other facts (`flagsOfShows`).
+ */
+export async function listedShowsByGroup(db: PrismaClient = getPrisma()): Promise<Map<BandGroup, number>> {
+  const { shows, bands } = await listedShows(db);
+  return countByGroup(shows, bands);
+}
+
+/**
  * The show list with no server filter (HSA-608): every listed show as a timeline card, in the show
  * order, with the facts the pill row compares. The cards come in one pass (`getTimelineCards`), a
  * fixed number of queries for any number of shows.
