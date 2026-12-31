@@ -8,8 +8,9 @@
  *    event is listed with its own shows, so it is never the best match.
  * 2. A whole-name match wins over the start of a name, and the start of a name over a match inside it.
  * 3. Then the record with the most shows.
- * 4. A tie: a place, then a band, then a person, then a song; then the name, A to Z.
+ * 4. A tie: a place, then a band, then a person, then a song; then the name sort (`compareNames`).
  */
+import { compareNames } from "@/lib/order/names";
 
 /** The kinds of record that can be the best match. */
 export type BestMatchKind = "place" | "band" | "person" | "work";
@@ -30,7 +31,7 @@ export const BEST_MATCH_KINDS: readonly BestMatchKind[] = ["place", "band", "per
 
 /** Negative when `a` is the better match. */
 export function compareMatches(a: MatchCandidate, b: MatchCandidate): number {
-  return a.rank - b.rank || b.shows - a.shows || BEST_MATCH_KINDS.indexOf(a.kind) - BEST_MATCH_KINDS.indexOf(b.kind) || a.label.localeCompare(b.label, "en");
+  return a.rank - b.rank || b.shows - a.shows || BEST_MATCH_KINDS.indexOf(a.kind) - BEST_MATCH_KINDS.indexOf(b.kind) || compareNames(a.label, b.label);
 }
 
 /** The best match of the records found; null when none of them has a show. */
