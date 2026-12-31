@@ -17,7 +17,7 @@ const db = getPrisma();
  * more than once: the place's own reads, then its shows, their place lines and their two facts. The
  * setlists are the timeline cards' fixed set of reads on top (`getTimelineCards`).
  */
-const PLACE_PAGE_QUERIES = { dates: 16, setlists: 27 };
+const PLACE_PAGE_QUERIES = { dates: 16, setlists: 24 };
 
 let fixture: PublicPlaceFixture;
 

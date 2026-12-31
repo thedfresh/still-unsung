@@ -16,7 +16,6 @@ import { JOIN, loadShowLines } from "./selects";
 const PLACE_LINE = {
   id: true,
   slug: true,
-  parentId: true,
   placeKind: { select: { name: true } },
   ...ENTITY_FLAG,
   ...PUBLIC_MAIN_PLACE_NAME,

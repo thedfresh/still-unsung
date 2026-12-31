@@ -19,7 +19,7 @@ const db = getPrisma();
  * The queries of one band page with its setlists: the band's own reads, its shows with their place
  * lines and their two facts, and the timeline cards' fixed set of reads (`getTimelineCards`).
  */
-const BAND_PAGE_QUERIES = 26;
+const BAND_PAGE_QUERIES = 24;
 
 let fixture: PublicBandFixture;
 

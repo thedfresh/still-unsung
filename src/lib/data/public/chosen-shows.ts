@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
-import { getTimelineCards, readShowDates, type ShowDateRow } from "@/lib/data/cards";
+import { readCardsAndDates, readShowDates, type ShowDateRow } from "@/lib/data/cards";
 import { showIndex } from "@/lib/data/order";
 import { flagsOfShows, groupOfBand, showFlagsOf, showsWithSetlist, spokenWordShows } from "@/lib/data/shows/public-list";
 import { publicBands } from "@/lib/data/shows/public-list-find";
@@ -57,10 +57,13 @@ export function flagsOfDates(shows: readonly ShowDateRow[], { spoken, setlist }:
  */
 export async function readListedShows(ids: readonly number[], setlists: boolean, db: PrismaClient): Promise<ShowsOrDates> {
   if (ids.length === 0) return { kind: "dates", shows: { rows: [], flags: [], span: null } };
-  const [read, spoken, setlist, cards] = await Promise.all([readShowDates(ids, db), spokenWordShows(db, ids), showsWithSetlist(db, ids), setlists ? getTimelineCards([...ids], db) : null]);
+  if (setlists) {
+    const [{ cards, dates }, spoken] = await Promise.all([readCardsAndDates(ids, db), spokenWordShows(db, ids)]);
+    const flags = flagsOfDates(ids.flatMap((id) => dates.get(id) ?? []), { spoken, setlist: new Set(cards.flatMap((card) => (card.listed ? [card.id] : []))) });
+    return { kind: "setlists", shows: { rows: cards, flags, span: spanOf(flags) } };
+  }
+  const [read, spoken, setlist] = await Promise.all([readShowDates(ids, db), spokenWordShows(db, ids), showsWithSetlist(db, ids)]);
   const shows = ids.flatMap((id) => read.get(id) ?? []);
   const flags = flagsOfDates(shows, { spoken, setlist });
-  const facts = { flags, span: spanOf(flags) };
-  if (cards) return { kind: "setlists", shows: { rows: cards, ...facts } };
-  return { kind: "dates", shows: { rows: shows.map(({ date }) => ({ ...date, listed: setlist.has(date.id) })), ...facts } };
+  return { kind: "dates", shows: { rows: shows.map(({ date }) => ({ ...date, listed: setlist.has(date.id) })), flags, span: spanOf(flags) } };
 }
