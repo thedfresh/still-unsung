@@ -146,6 +146,33 @@ test.describe("public show lists", () => {
     await checkPage(page, "/shows?band=comfort&setlist=1");
   });
 
+  test("the pickers: a picker lists names with counts and a pick is a link; the count reads whole at 768 px (HSA-679)", async ({ page }) => {
+    const fixture = await seedShowList();
+    await page.goto(`/shows?place=${fixture.slugs.hall}`);
+    const bar = filterBar(page);
+    await expect(bar.getByRole("button", { name: `Place: ${fixture.names.hall}` })).toBeVisible();
+    // The Song picker loads its names under the place, and narrows as the reader types.
+    await bar.getByRole("button", { name: "Song", exact: true }).click();
+    const panel = page.getByRole("dialog", { name: "Song" });
+    const box = panel.getByRole("combobox", { name: "Find a song" });
+    await box.fill(fixture.names.alpha);
+    const alpha = panel.getByRole("option", { name: new RegExp(`^${fixture.names.alpha}`) }).first();
+    await expect(alpha).toContainText("2");
+    await alpha.click();
+    await expect(page).toHaveURL(new RegExp(`place=${fixture.slugs.hall}&song=${fixture.slugs.alpha}$`));
+    await expect(bar.getByRole("button", { name: `Song: ${fixture.names.alpha}` })).toBeVisible();
+    // The count is whole at 768 px: nothing of it is cut at the row's edge.
+    await page.setViewportSize({ width: 768, height: 900 });
+    const count = bar.getByRole("status");
+    await expect(count).toHaveText(/shows?$/);
+    const cut = await count.evaluate((element) => element.scrollWidth > element.clientWidth || element.getBoundingClientRect().right > window.innerWidth);
+    expect(cut).toBe(false);
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.screenshot({ path: test.info().outputPath(`shows-pickers-${width}.png`) });
+    }
+  });
+
   test("the server draws the address's filters, the old finder's addresses too", async ({ request }) => {
     const fixture = await seedShowList();
     const html = await (await request.get("/shows")).text();
