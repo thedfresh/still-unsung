@@ -16,9 +16,11 @@ describe("Cell", () => {
     expect(screen.getByText("fragment")).toBeTruthy();
   });
 
-  it("keeps the gold link and no pill in a plain row", () => {
+  it("has a plain ink link and no pill in a plain row", () => {
     render(<Cell cell={[{ text: "Invented Song", href: "/songs/invented-song" }]} />);
-    expect(screen.getByRole("link", { name: "Invented Song" }).className).toContain("text-gold-darker");
+    const link = screen.getByRole("link", { name: "Invented Song" });
+    expect(link.className).toContain("text-ink");
+    expect(link.className).not.toContain("text-gold-darker");
     expect(screen.queryByText("fragment")).toBeNull();
   });
 });

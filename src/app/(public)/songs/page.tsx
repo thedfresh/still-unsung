@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { SONGS_ARTICLE_CLASS, SongList, SongsHeader, songsPageMetadata } from "@/components/ui/song/songs-page";
+import { Resolved, StreamedArticle, StreamedPart } from "@/components/ui/page-loading";
+import { readSongPage, SONGS_ARTICLE_CLASS, SongFacts, SongListBody, SongsHeader, songsPageMetadata } from "@/components/ui/song/songs-page";
 import { parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
 
@@ -9,19 +9,17 @@ export async function generateMetadata({ searchParams }: PageProps<"/songs">): P
   return songsPageMetadata(parseQuery(songListParamsSchema, await searchParams));
 }
 
-/** The list reads at request time: it reads the query string, and the build has no database. */
-async function SongListOfQuery({ searchParams }: Pick<PageProps<"/songs">, "searchParams">) {
-  return <SongList query={parseQuery(songListParamsSchema, await searchParams)} />;
-}
-
-/** The song list (A3.1, HSA-252). The page itself is in `songs-page`, which the plain public server draws too (HSA-609). */
+/**
+ * The song list (A3.1, HSA-252). The page itself is in `songs-page`, which the plain public server
+ * draws too (HSA-609). The list reads at request time: it reads the query string, and the build has
+ * no database. The header and its title are in the shell (HSA-670); its key facts and the list
+ * stream, from one read.
+ */
 export default function SongsRoute({ searchParams }: PageProps<"/songs">) {
+  const data = searchParams.then((params) => readSongPage(parseQuery(songListParamsSchema, params)));
   return (
-    <article className={SONGS_ARTICLE_CLASS}>
-      <SongsHeader />
-      <Suspense fallback={<p>Loading…</p>}>
-        <SongListOfQuery searchParams={searchParams} />
-      </Suspense>
-    </article>
+    <StreamedArticle className={SONGS_ARTICLE_CLASS} hero={<SongsHeader facts={<StreamedPart value={data} render={(one) => <SongFacts data={one} />} />} />}>
+      <Resolved value={data} render={(one) => <SongListBody data={one} />} />
+    </StreamedArticle>
   );
 }

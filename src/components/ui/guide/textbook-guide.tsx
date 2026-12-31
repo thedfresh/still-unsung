@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import Link from "next/link";
 import { PublicText } from "@/components/ui/public-text";
 import { ServiceLinks } from "@/components/ui/service-icon";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { bandThemeClass } from "@/lib/band-theme";
 import { getGuideFacts, type GuideFacts } from "@/lib/data/public/guide-blocks";
 import type { AlbumListening } from "@/lib/data/sources/listening";
@@ -162,42 +163,49 @@ export async function TextbookGuide({ title, body, preview = false }: { title: s
   const facts = await getGuideFacts(guide);
   return (
     <article className={`guide ${bandThemeClass({ slug: "robert-hunter" })}`}>
-      <div className="guide-opening">
-        <div>
-          <h1>{title}</h1>
-          <PublicText source={guide.opening} />
-          {preview && guide.misplaced > 0 ? <Missing words="Readers do not see a recording or further study placed before the first chapter. Move it below a chapter heading." /> : null}
+      {/* Each part sits in the page column, so its text starts at every page's left edge (HSA-670). */}
+      <div className={PAGE_COLUMN}>
+        <div className="guide-opening">
+          <div>
+            <h1>{title}</h1>
+            <PublicText source={guide.opening} />
+            {preview && guide.misplaced > 0 ? <Missing words="Readers do not see a recording or further study placed before the first chapter. Move it below a chapter heading." /> : null}
+          </div>
+          <nav aria-label="Contents">
+            <h2>Contents</h2>
+            <ol>
+              {guide.chapters.map((chapter, i) => (
+                <li key={chapter.id}>
+                  <a href={`#${chapter.id}`}>
+                    <span className="guide-count">{i + 1}</span>
+                    <span>{chapter.title}</span>
+                    <span>{chapter.years}</span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
         </div>
-        <nav aria-label="Contents">
-          <h2>Contents</h2>
+      </div>
+      <nav className="guide-run" aria-label="Chapters by year">
+        <div className={PAGE_COLUMN}>
           <ol>
-            {guide.chapters.map((chapter, i) => (
+            {guide.chapters.map((chapter) => (
               <li key={chapter.id}>
-                <a href={`#${chapter.id}`}>
-                  <span className="guide-count">{i + 1}</span>
-                  <span>{chapter.title}</span>
-                  <span>{chapter.years}</span>
+                <a href={`#${chapter.id}`} title={chapter.title}>
+                  {chapter.years ?? chapter.title}
                 </a>
               </li>
             ))}
           </ol>
-        </nav>
-      </div>
-      <nav className="guide-run" aria-label="Chapters by year">
-        <ol>
-          {guide.chapters.map((chapter) => (
-            <li key={chapter.id}>
-              <a href={`#${chapter.id}`} title={chapter.title}>
-                {chapter.years ?? chapter.title}
-              </a>
-            </li>
-          ))}
-        </ol>
+        </div>
       </nav>
-      <div className="guide-body">
-        {guide.chapters.map((chapter, i) => (
-          <Chapter key={chapter.id} chapter={chapter} number={i + 1} facts={facts} preview={preview} />
-        ))}
+      <div className={PAGE_COLUMN}>
+        <div className="guide-body">
+          {guide.chapters.map((chapter, i) => (
+            <Chapter key={chapter.id} chapter={chapter} number={i + 1} facts={facts} preview={preview} />
+          ))}
+        </div>
       </div>
     </article>
   );

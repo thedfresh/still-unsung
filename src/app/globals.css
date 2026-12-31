@@ -60,6 +60,8 @@
   --color-kind-sources-tint: #e4eefb;
   --color-kind-facts: #5a4a2a;
   --color-kind-facts-tint: #f1ebe0;
+  /* The mark on the picked song in a setlist (HSA-674). */
+  --color-hit: #fbe9b7;
   /* A list or panel card: 12 px; a card inside a panel: 10 px; an admin button: 8 px. */
   --radius-admin-card: 12px;
   --radius-inner-card: 10px;
@@ -109,9 +111,7 @@
   --shadow-card: 0 1px 3px rgb(0 0 0 / 0.1);
   --shadow-raised: 0 4px 12px rgb(0 0 0 / 0.15);
 
-  /* Widest page content. */
-  --container-site: 87.5rem;
-  /* The column of a record page under its band hero (round 3's 1200 px). */
+  /* The column of every public page (round 3's 1200 px; `PAGE_COLUMN`, HSA-670). */
   --container-page: 75rem;
 
   /* The date in a show's heading (direction C, HSA-570: 34 px; 28 px on a phone). */
@@ -127,6 +127,11 @@
   /* The show page's section headings, in the serif (direction C: 19 px). */
   --text-show-heading: 1.1875rem;
   --text-show-heading--line-height: 1.25;
+  /* The show list (HSA-671, drawings of 2026-12-30): a row's date in the serif, 17 px; a year's or a month's heading, 22 px. */
+  --text-row-date: 1.0625rem;
+  --text-row-date--line-height: 1.4375rem;
+  --text-group: 1.375rem;
+  --text-group--line-height: 1.75rem;
   /* The show page's text (direction C: 15 px; its small labels 13 px). */
   --text-show: 0.9375rem;
   --text-show--line-height: 1.55;
@@ -138,6 +143,10 @@
   --text-setlist--line-height: 1.8;
   --text-setlist-phone: 1rem;
   --text-setlist-phone--line-height: 1.75;
+
+  /* The name and the count of a row of the song and place lists, in the serif (HSA-673: 17 px on 23 px). */
+  --text-list-row: 1.0625rem;
+  --text-list-row--line-height: 1.4375rem;
 
   /* The homepage's welcome sentence, in the serif (round 3: 21 px; 18.5 px on a phone, HSA-390). */
   --text-welcome: 1.3125rem;
@@ -164,7 +173,8 @@
    bar, bar2 and border at least 3:1 with bg and with white.
    Values that changed from the design system, for contrast (HSA-176, HSA-377):
    - Robert Hunter: border and bar #b8913d -> #a98538.
-   - Roadhog: border and bar #d4a017 -> #b28613; ink #cc6600 -> #af5800.
+   - Roadhog: border and bar #d4a017 -> #af5800, an orange: the gold was too close to Robert
+     Hunter's (HSA-670); ink #cc6600 -> #af5800.
    - Comfort: ink #8b7355 -> #4a6617 (the design system's green-dark).
    - Dinosaurs: border #00d9ff -> #0098b3; ink #7b2cbf -> #581c87 (sing keeps #7b2cbf). */
 :root,
@@ -178,9 +188,9 @@
 }
 .band-roadhog {
   --band-bg: #fef5e7;
-  --band-bar: #b28613;
-  --band-bar2: #b28613;
-  --band-border: #b28613;
+  --band-bar: #af5800;
+  --band-bar2: #af5800;
+  --band-border: #af5800;
   --band-ink: #af5800;
   --band-sing: #af5800;
 }
@@ -274,6 +284,16 @@ body {
 }
 
 /*
+ * A name or a date that is a link in a list (plan log, 2026-12-30, "plain links, for now"): it looks
+ * like the text around it, and gets its underline on hover and on keyboard focus. The one style of
+ * Songs, Places, search results, the rows of shows and the lists of dates: change the look of all of
+ * them here. The song titles of a setlist are not names in a list: they have their own rule.
+ */
+@utility list-link {
+  @apply underline-offset-3 hover:underline focus-visible:underline;
+}
+
+/*
  * A show card's links and marks (HSA-590): one short class each, not a chain of utilities. A list
  * of shows draws hundreds of cards and thousands of links, and every class is sent twice (in the
  * page and in React's copy of it).
@@ -346,6 +366,220 @@ body {
 }
 .card-notes > p {
   @apply text-show-small text-body;
+}
+
+/*
+ * A row of the show list (HSA-671, `show-line.tsx`): the date, the band and the place on the left,
+ * the setlist on the right from `lg` up, under them on a phone; the band's colour on the left edge
+ * (`band-stripe`). As with the card, only the containers carry a class. The left part wraps: the
+ * band beside the date, or under it when the two do not fit (drawing `Year1978`, `.hd`). A row of
+ * two or three shows (`data-lines`) is a grid instead: the dates in the first column, one under
+ * another, and the band beside the first date left (row 1), so a filter that hides the first date
+ * still shows the band. The place line is a line of its own.
+ */
+.show-line {
+  @apply grid gap-x-6 gap-y-1.5 border-b border-b-line py-2.5 pr-1 pl-3.5 lg:grid-cols-[18rem_minmax(0,1fr)];
+}
+.line-head {
+  @apply flex min-w-0 flex-wrap content-start items-baseline gap-x-2.5;
+}
+.line-head[data-lines] {
+  @apply grid grid-cols-[max-content_minmax(0,1fr)];
+}
+.line-head > h3 {
+  @apply col-start-1 font-display text-row-date font-semibold whitespace-nowrap text-ink tabular-nums;
+}
+/* A range of dates may wrap before "to"; each of its dates stays on one line. */
+.line-head > h3[data-range] {
+  @apply whitespace-normal;
+}
+.line-head > h3[data-range] :is([data-from], [data-upto]) {
+  @apply whitespace-nowrap;
+}
+.line-head > h3 > a {
+  @apply list-link text-ink;
+}
+/* In a row of two or three shows the dates stand one under another: each is a target of at least 24 px (WCAG 2.2, target size). */
+.line-head[data-lines] > h3 > a {
+  @apply inline-block min-h-6 leading-6;
+}
+/* The time of a show ("Early") has the date's own font, and does not wrap (user, 2026-12-29). */
+.line-head > h3 small {
+  @apply text-small font-normal whitespace-nowrap text-body;
+}
+.line-head > [data-card-band] {
+  @apply min-w-0 text-small text-body;
+}
+.line-head[data-lines] > [data-card-band] {
+  @apply col-start-2 row-start-1;
+}
+.line-head > [data-card-band] > b {
+  @apply font-bold text-band-ink;
+}
+.line-head > [data-place] {
+  @apply col-span-2 basis-full text-small text-ink;
+}
+.line-head > [data-place] a {
+  @apply list-link;
+}
+.line-body {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+.line-body .card-notes {
+  @apply mt-0.5 border-t-0 pt-0;
+}
+/* Every date of a row of four or more shows, in columns, each the link to its show. */
+.line-dates {
+  @apply mt-1 grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-4 gap-y-0.5;
+}
+.line-dates a {
+  @apply font-display text-show font-semibold whitespace-nowrap text-ink tabular-nums list-link;
+}
+/* A rolled-up row's words for each count of shows: the whole row's by default; a filter's style picks another (`rollUpStyle`). */
+[data-from] > :not(:first-child),
+[data-to] > :not(:last-child),
+[data-count] > :not(:last-child) {
+  display: none;
+}
+/*
+ * The heading of a year or a month of the show list (drawings `Year1976`, `Shows`): the serif
+ * title, its count of shows in grey, then a rule to the right edge. The page shows the years'
+ * headings; a filter inside one year shows the months' instead (`listHeadings`, `hiddenCardsStyle`).
+ */
+.line-group {
+  @apply mt-8 mb-2 flex items-center gap-3 after:h-0.5 after:flex-1 after:bg-band-bar;
+}
+.line-group > :is(h2, h3) {
+  @apply font-display text-group font-semibold text-ink;
+}
+.line-group > span {
+  @apply shrink-0 whitespace-nowrap text-small text-body;
+}
+.line-month {
+  display: none;
+}
+/* A month's rows: one short class, as the list draws hundreds of months. */
+.line-rows {
+  @apply flex min-w-0 flex-col;
+}
+
+/*
+ * The list of dates (HSA-675, `date-list.tsx`; drawings `Comfort`, `ComfortPhone`): entries in two
+ * columns from `lg` up, one on a phone. An entry is a grid: the dates in a column of one fixed
+ * width, so every venue starts at the same point; the venue beside them. The column has room for
+ * the marks, the date and its longest label ("1978-05-12 Afternoon"). A range of dates wraps after "to".
+ * The band's colour is the left edge (`band-stripe`), with no line between the date and the venue.
+ * The marks sit left of the date in a box of one width, so every date starts at the same point too.
+ */
+.date-entries {
+  @apply lg:columns-2 lg:gap-x-12;
+}
+.date-entry {
+  @apply grid break-inside-avoid grid-cols-[11.75rem_minmax(0,1fr)] gap-x-2.5 border-b border-b-line py-1.5 pl-1.5 text-small text-ink;
+}
+.date-entry > [data-dates] > p {
+  @apply flex items-baseline gap-1.5;
+}
+.date-entry [data-marks] {
+  @apply mt-1.5 inline-flex w-8.5 shrink-0 justify-end gap-1 self-start;
+}
+.date-entry [data-marks] .rec-mark {
+  @apply ml-0;
+}
+.date-entry > [data-dates] [data-uncertain] {
+  @apply ml-0;
+}
+/* Each date is a target of at least 24 px, so dates one under another stay apart (WCAG 2.2, target size). */
+.date-entry > [data-dates] a {
+  @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums list-link;
+}
+/* Each date of a range stays on one line. */
+.date-entry > [data-dates] [data-day] {
+  @apply whitespace-nowrap;
+}
+/* The time of a show has the date's own font, in both lists of dates (user, 2026-12-29). */
+.date-entry > [data-dates] small,
+.band-dates a small {
+  @apply text-show-small font-normal whitespace-nowrap text-body;
+}
+.date-entry > [data-place] {
+  @apply min-w-0 pt-0.5;
+}
+/*
+ * A song page's gaps (HSA-677; drawing `Ripple`): each entry keeps a strip at its right edge. A gap
+ * is in its date's line and takes its height from there (no `top`), so it stays level with its date
+ * when a date above it wraps.
+ */
+.gap-entries > .date-entry {
+  @apply relative pr-8;
+}
+.date-entry [data-gap] {
+  @apply absolute right-1 self-start leading-6 tabular-nums;
+}
+/* The kind of a row that does not count ("fragment"), after the date; when the line is full it goes under the date, not under the marks (their box, 2.125rem, and the gap hang in the padding). */
+.date-entry > [data-dates] > p:has(> small[data-kind]) {
+  @apply flex-wrap gap-y-0 pl-10;
+}
+.date-entry > [data-dates] > p:has(> small[data-kind]) > [data-marks] {
+  @apply -ml-10;
+}
+.date-entry > [data-dates] small[data-kind] {
+  @apply font-sans italic;
+}
+/* The "Gap" heading over the right edge of each column with shows: one on a phone, up to two from `lg` (`.date-entries`). */
+.gap-heads {
+  @apply grid text-right text-small text-body lg:grid-cols-2 lg:gap-x-12;
+}
+.gap-heads > span {
+  @apply pr-1;
+}
+.gap-heads > span + span {
+  @apply hidden lg:block;
+}
+.date-entry > [data-place] a {
+  @apply list-link;
+}
+/* A short band name goes to the next line whole; a name longer than the line wraps in it. */
+.date-entry > [data-place] > b {
+  @apply inline-block max-w-full font-semibold text-band-ink;
+}
+/*
+ * A venue's list of dates (HSA-676, `VenueDateList`; drawings `ShadyGrove`, `ShadyGrovePhone`): one
+ * row a band, the band's colour on its left edge, the band left of its dates from `sm` up and above
+ * them on a phone. The dates run across: two to a line on a phone, five on a wide screen.
+ */
+.band-dates {
+  @apply grid gap-x-2.5 gap-y-1 border-b border-b-line py-2.5 pl-3.5 text-small text-ink sm:grid-cols-[10.5rem_minmax(0,1fr)];
+}
+.band-dates > p {
+  @apply font-semibold text-band-ink;
+}
+.band-dates > ul {
+  @apply grid grid-cols-2 gap-x-4 lg:grid-cols-5;
+}
+.band-dates > ul > li {
+  @apply flex flex-wrap items-baseline gap-x-1.5;
+}
+.band-dates a {
+  @apply inline-block min-h-6 font-display text-show leading-6 font-semibold text-ink tabular-nums list-link;
+}
+.band-dates [data-marks] {
+  @apply inline-flex gap-1.5;
+}
+.band-dates li > small {
+  @apply text-show-small text-body;
+}
+.date-key {
+  @apply mt-4 flex flex-wrap gap-x-5 text-small text-body;
+}
+/* What a gap is, at the right of the key's line (drawing `Ripple`). */
+.date-key > [data-gap-note] {
+  @apply ml-auto;
+}
+/* The setlist mark (`date-list.tsx`): three lines, one drawing for every entry, as a mask in the band's ink. */
+.set-mark {
+  @apply inline-block size-3.5 shrink-0 align-baseline bg-band-ink;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /*
@@ -518,8 +752,8 @@ body {
 }
 
 /*
- * The shows page's slim rows (HSA-593): one short class per part, for the same reason as the
- * cards above. /shows draws every show, about 800 rows. The list (`show-rows`) holds the columns
+ * The slim rows of the home, tapes and updates pages (HSA-593): one short class per part, for the
+ * same reason as the cards above. The list (`show-rows`) holds the columns
  * and each row takes them as a subgrid, so the date column is as wide as the list's longest date
  * ("1979-09-24 (Early)") and the columns still line up down the list. Every cell lines up with the
  * first line of its row, at every width (plan log, 2026-12-29: rows in a public list are top aligned).
@@ -627,16 +861,6 @@ body {
   color: var(--color-muted);
 }
 
-@utility row-rec {
-  display: inline-block;
-  width: 1rem;
-  height: 1rem;
-  margin-left: 0.375rem;
-  vertical-align: -0.125rem;
-  flex-shrink: 0;
-  color: var(--band-ink);
-}
-
 /* A card off screen skips layout and paint until it nears the view; its text is still found by find-in-page. */
 @utility card-lazy {
   content-visibility: auto;
@@ -658,10 +882,12 @@ body {
 .guide a {
   @apply underline decoration-tan underline-offset-3 hover:decoration-current;
 }
+/* The guide's parts sit in the page column (`PAGE_COLUMN`, HSA-670), so their text starts at every
+   page's left edge. Each keeps the guide's measure; the room left over is on the right. */
 .guide-opening,
 .guide-body,
 .guide-run ol {
-  @apply mx-auto w-full max-w-[64.25rem] px-4 sm:px-8;
+  @apply w-full max-w-[60.25rem];
 }
 .guide-opening {
   @apply grid items-start pt-7 pb-6 md:pt-11 md:pb-8;
@@ -688,8 +914,9 @@ body {
 .guide-run {
   @apply sticky top-0 z-10 border-y border-line bg-paper font-sans text-small;
 }
+/* The links' own padding is outside the column's edge, so the first year starts at that edge. */
 .guide-run ol {
-  @apply flex justify-between overflow-x-auto px-2 sm:px-6;
+  @apply -mx-2.5 flex justify-between overflow-x-auto;
 }
 .guide-run a {
   @apply flex min-h-11 items-center px-2.5 whitespace-nowrap text-body tabular-nums no-underline hover:underline;

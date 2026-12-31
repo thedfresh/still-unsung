@@ -3,7 +3,14 @@
  * list's form. One place, so every page looks the same.
  */
 
-/** The title of a list page (Bands, Songs, Places): the heading serif, one size (user, 2026-12-23). */
+/**
+ * The column of every public page (HSA-670): the site header, the tinted header, the body, the
+ * cite line and the footer. One width and one padding, so the left edge is the same on every page
+ * and the site header lines up with it. A narrow page keeps this column and limits its text inside it.
+ */
+export const PAGE_COLUMN = "mx-auto w-full max-w-page px-4 sm:px-6 lg:px-10";
+
+/** The title of a text page (About, Bands): the heading serif, one size (user, 2026-12-23). A list page has the large title of `PageHero`. */
 export const PAGE_TITLE = "font-display text-title font-semibold text-ink";
 /** The heading of a section of a list page, in the heading serif. */
 export const LIST_HEADING = "font-display text-2xl font-semibold text-ink";
@@ -17,8 +24,12 @@ export const CARD_HEADING = `mb-3 ${SMALL_HEADING}`;
 export const LINK = "text-gold-darker underline";
 /** A link in a short line of facts: at least 24 pixels high, so it is a large enough tap target. */
 export const SMALL_LINK = `${LINK} inline-flex min-h-6 items-center`;
-/** `SMALL_LINK` in a muted row (a song only heard, HSA-581): grey, with the underline kept. */
-export const MUTED_SMALL_LINK = "inline-flex min-h-6 items-center text-muted underline hover:text-ink";
+/** A name or a date that is a link in a list: plain ink, underlined on hover and focus (`list-link` in `globals.css`), at least 24 pixels high. */
+export const LIST_LINK = "list-link inline-flex min-h-6 items-center text-ink";
+/** `LIST_LINK` in a muted row (a song only heard, HSA-581): grey. */
+export const MUTED_LIST_LINK = "list-link inline-flex min-h-6 items-center text-muted hover:text-ink";
+/** The name and the count of a row of the song and place lists (HSA-673): 17 px, semibold, in the serif, as drawn. */
+export const LIST_ROW_TYPE = "font-display text-list-row font-semibold";
 /** A small pill beside a fact, such as "fragment" or "Incomplete". */
 export const PILL = "inline-flex items-center rounded-pill border border-line bg-paper px-2 text-label font-medium text-muted";
 

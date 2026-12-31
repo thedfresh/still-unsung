@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useSuggestions, type ComboOption } from "@/components/ui/combobox";
 import { useGoTo } from "@/components/ui/page-address";
 import { SearchField } from "@/components/ui/search-field";
-import { SETTLE_MS, trackSearch } from "@/lib/search-event";
+import { isSameSearchAgain, SETTLE_MS, trackSearch } from "@/lib/search-event";
 
 interface Suggestions {
   date: { words: string; href: string; on: boolean } | null;
@@ -62,9 +62,13 @@ export function SearchBox({ name = "Site", large = false, initial = "", result }
 
   const noSuggestion = rows !== null && rows.length === 0;
 
-  // The results page records its own search, once (HSA-54).
+  // The results page records its own search, once (HSA-54): when it opens, and not when its filter
+  // row opens it again. Next.js keeps the box when only a filter changes, so the box remembers the words.
+  const opened = useRef<string | null>(null);
   useEffect(() => {
-    if (result) trackSearch({ words: initial, found: result === "found", how: "results" });
+    if (opened.current === initial) return;
+    opened.current = initial;
+    if (result && !isSameSearchAgain(initial)) trackSearch({ words: initial, found: result === "found", how: "results" });
   }, [initial, result]);
 
   // A typed text with no suggestion that stays as it is for a pause counts as one search that found nothing.

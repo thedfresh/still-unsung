@@ -7,7 +7,7 @@ import { countSongs } from "@/lib/data/setlist/numbers";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import { set, show, song } from "@/lib/shows/test-objects";
 import { SetlistView } from "./setlist-view";
-import { ShowTimeline } from "./show-timeline";
+import { ShowLineList } from "./show-line-list";
 import { TimelineCard } from "./timeline-card";
 
 afterEach(cleanup);
@@ -167,7 +167,7 @@ describe("TimelineCard setlist", () => {
     expect(page.querySelector("[data-set-line]")?.textContent).toBe("Set: Alpha (reported from someone's memory), Beta† (partial), Gamma");
     expect(page.querySelector("[data-setlist-key]")).toBeNull();
     // The list's key covers every style, whatever its cards use (item 204).
-    const keys = (cards: PublicShowCard[]) => [...render(<ShowTimeline cards={cards} by="year" />).container.querySelectorAll("[data-setlist-key]")].map((key) => key.textContent);
+    const keys = (cards: PublicShowCard[]) => [...render(<ShowLineList cards={cards} />).container.querySelectorAll("[data-setlist-key]")].map((key) => key.textContent);
     expect(keys([one, card([set([song(4, "Delta")])], { id: 8 })])).toEqual([
       "Key: Colored title: sung by someone else · Italics: reported from someone's memory · //: tape cut, songs may be missing · †: partial",
     ]);

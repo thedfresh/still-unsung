@@ -155,6 +155,29 @@ describe("the stored show list", () => {
     }
   });
 
+  it("draws a song's own list while the store is on, the same as with it off, and hands the pickers' names to Next.js (HSA-679)", async () => {
+    const on = await plainServer();
+    const off = await plainServer(false);
+    try {
+      const reads = cardReads();
+      const path = `/shows?song=${fixture.slugs.alpha}`;
+      const drawn = async (origin: string) => (await page(origin, path)).replaceAll(origin, "http://site.test");
+      const stored = await drawn(on.origin);
+      // Alpha is played at shows 2 and 4; show 3 has Beta only.
+      expect(stored).toContain(`/shows/${fixture.shows[2]}`);
+      expect(stored).not.toContain(`/shows/${fixture.shows[3]}"`);
+      expect(stored).toBe(await drawn(off.origin));
+      // A song's list loads its own shows: never the stored whole list.
+      expect(cardReads()).toBe(reads);
+      const picks = await fetch(`${on.origin}/api/show-picks?pick=song`);
+      expect(picks.status).toBe(299);
+      expect(forwarded).toContain("/api/show-picks?pick=song");
+    } finally {
+      await on.stop();
+      await off.stop();
+    }
+  });
+
   it("is used with tracking keys and filters, with no redirect", async () => {
     const plain = await plainServer();
     try {

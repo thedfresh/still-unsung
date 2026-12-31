@@ -7,6 +7,8 @@ import { headFacts, mainHtml, pageDocument, withoutReactIds } from "../support/p
 import { expectNextAnswers, expectRouterRequestsForwarded, expectSameHead, islandScripts } from "../support/plain-record-pages";
 import { seedShowList, type ShowListFixture } from "../support/public-show-list-seed";
 import { resetDatabase } from "../support/reset-database";
+import { query } from "../support/auth-fixtures";
+import { addShow } from "../support/show-builder";
 
 // The plain public server's home page and search page (HSA-613), against Next.js's, on invented
 // shows: one on today's month and day, so "On this day" shows. The same HTML inside <main> and the
@@ -23,6 +25,10 @@ const plainPage = async (path: string) => pageDocument(await servers.html(server
 beforeAll(async () => {
   await resetDatabase(db);
   fixture = await seedShowList({ year: YEAR, on: todayMonthDay() });
+  // Three shows of the year before at the Hall: Testville has six, so its shows have a filter row.
+  const [hall] = await query<{ id: number }>(`SELECT id FROM places WHERE slug = $1`, [fixture.slugs.hall]);
+  for (const day of [1, 2, 3]) await addShow({ slug: `${YEAR - 1}-06-0${day}-${fixture.tag}`, year: YEAR - 1, month: 6, day, placeId: hall.id });
+  await query(`UPDATE shows SET "eventName" = $1 WHERE slug = $2`, [`${fixture.names.testville} Jamboree`, fixture.shows[4]]);
   servers = await startPlainServers();
 }, 120_000);
 
@@ -32,7 +38,16 @@ afterAll(async () => {
 });
 
 /** The pages under test: the home page, the empty search, a name, a date and a search with no result. */
-const paths = () => ["/", "/search", `/search?q=${encodeURIComponent(fixture.names.alpha)}`, `/search?q=${YEAR}-03-01`, `/search?q=${YEAR}`, "/search?q=nothing-matches-this"];
+const paths = () => [
+  "/",
+  "/search",
+  `/search?q=${encodeURIComponent(fixture.names.alpha)}`,
+  `/search?q=${encodeURIComponent(fixture.names.testville)}`,
+  `/search?q=${YEAR}-03-01`,
+  `/search?q=${YEAR}`,
+  `/search?q=${YEAR}-02-02`,
+  "/search?q=nothing-matches-this",
+];
 
 describe("the plain server draws the home and search pages as Next.js does", () => {
   it("the same HTML inside <main>, apart from React's own ids", async () => {
@@ -102,23 +117,75 @@ describe("the home and search pages need no JavaScript", () => {
     expect(page.documentElement.outerHTML).not.toContain("/_next/");
   }, 60_000);
 
-  it("the search page holds its results and the found shows, and loads only the search box and found-shows islands", async () => {
-    const byName = (await plainPage(`/search?q=${encodeURIComponent(fixture.names.alpha)}`)).querySelector("main")!;
+  it("the search page holds its results, and loads only the islands it needs", async () => {
+    const named = await plainPage(`/search?q=${encodeURIComponent(fixture.names.alpha)}`);
+    const byName = named.querySelector("main")!;
     expect(byName.querySelector<HTMLInputElement>('form[role="search"] input[name="q"]')?.value).toBe(fixture.names.alpha);
     expect([...byName.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain(`/songs/${fixture.slugs.alpha}`);
+    expect(new Set(islandKinds(named))).toEqual(new Set(["search-box", "found-table"]));
+    // The setlists mark the song that is the best match.
+    expect(named.documentElement.outerHTML).toContain(`.card-set a[href="/songs/${fixture.slugs.alpha}"]`);
     const byDate = await plainPage(`/search?q=${YEAR}-03-01`);
     expect([...byDate.querySelectorAll("main a[href]")].map((a) => a.getAttribute("href"))).toContain(`/shows/${fixture.shows[2]}`);
-    expect(new Set(islandKinds(byDate))).toEqual(new Set(["search-box", "found-shows"]));
+    expect(new Set(islandKinds(byDate))).toEqual(new Set(["search-box"]));
     expect(new Set(islandKinds(await plainPage("/search")))).toEqual(new Set(["search-box"]));
     for (const secret of fixture.secret) expect(byDate.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+
+  it("an event's shows are over the best match, and the best match's filter never hides them", async () => {
+    const page = await plainPage(`/search?q=${encodeURIComponent(fixture.names.testville)}&song=${fixture.slugs.alpha}`);
+    const main = page.querySelector("main")!;
+    const headings = [...main.querySelectorAll("h1, h2, h3, h4")].map((heading) => Number(heading.tagName[1]));
+    // No heading goes down more than one level, and the sections are all level 2.
+    headings.slice(1).forEach((level, n) => expect(level - headings[n], headings.join(" ")).toBeLessThanOrEqual(1));
+    const event = main.querySelector("#results-events")!.closest("section")!;
+    expect(event.querySelector("h3")?.textContent).toBe(`${fixture.names.testville} Jamboree`);
+    expect(event.querySelector(`a[href="/shows/${fixture.shows[4]}"]`)).not.toBeNull();
+    // The filter hides rows by these marks: the best match's rows have them, the event's have none.
+    const marks = "[data-show-card], [data-roll]";
+    expect(event.querySelectorAll(marks)).toHaveLength(0);
+    expect(main.querySelector("#results-best")!.closest("section")!.querySelectorAll(marks).length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it("a year lists all its shows with their setlists and one link to the year's page, with no filter row", async () => {
+    const main = (await plainPage(`/search?q=${YEAR}`)).querySelector("main")!;
+    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    // Show 6 was canceled: it is in the list with its notice, and not in the count. Show 7 is private.
+    for (const n of [1, 2, 3, 4, 5, 6] as const) expect(hrefs, `show ${n}`).toContain(`/shows/${fixture.shows[n]}`);
+    expect(hrefs.filter((href) => href === `/shows/${YEAR}`)).toHaveLength(1);
+    expect(main.querySelector("#results-date")?.parentElement?.textContent).toBe(`Shows in ${YEAR}5 shows`);
+    expect(main.textContent).toContain("Canceled");
+    expect(main.textContent).not.toContain("Full setlists on the");
+    expect(main.querySelector('[aria-label="Find shows"]')).toBeNull();
+    // The year's own page says the same number.
+    expect((await plainPage(`/shows/${YEAR}`)).querySelector('main [role="status"]')?.textContent).toMatch(/^5 (of \d+ )?shows/);
+  }, 60_000);
+
+  it("a name search lists the records, then the best match's shows under the page's one filter row (HSA-678)", async () => {
+    const main = (await plainPage(`/search?q=${encodeURIComponent(fixture.names.testville)}`)).querySelector("main")!;
+    expect(main.querySelectorAll('[aria-label="Find shows"]')).toHaveLength(1);
+    expect(main.querySelector("#results-places")?.closest("section")?.querySelector("tbody tr")?.textContent).toContain("Venue");
+    expect(main.querySelector("#results-best")?.textContent).toContain(`${fixture.names.testville}`);
+    const hrefs = [...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain(`/places/testville-${fixture.tag}`);
+    expect(hrefs).toContain(`/shows/${fixture.shows[2]}`);
+  }, 60_000);
+
+  it("a day with no show says so in one line, with its year, and lists no shows", async () => {
+    // February 2 has no show in the fixture; show 3 is on today's month and day.
+    const main = (await plainPage(`/search?q=${YEAR}-02-02`)).querySelector("main")!;
+    expect([...main.querySelectorAll('p[role="status"]')].map((p) => p.textContent)).toContain(`No show is known on this date. See all of ${YEAR}`);
+    expect([...main.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"))).toContain(`/shows/${YEAR}`);
+    expect(main.querySelector('[aria-label="Find shows"]')).toBeNull();
   }, 60_000);
 });
 
 describe("the requests the plain server leaves to Next.js", () => {
-  it("draws / with any query and /search with q only; another key on /search goes to Next.js", async () => {
+  it("draws / with any query and /search with q and its filter row's keys; another key on /search goes to Next.js", async () => {
     expect(await servers.answeredByPlain("/")).toBe(true);
     expect(await servers.answeredByPlain("/?utm_source=x")).toBe(true);
     expect(await servers.answeredByPlain("/search?q=alpha")).toBe(true);
+    expect(await servers.answeredByPlain("/search?q=alpha&who=band%3Ax&setlist=1")).toBe(true);
     expect(await servers.answeredByPlain("/search?q=alpha&utm_source=x")).toBe(false);
     expect(await servers.answeredByPlain("/search?page=2")).toBe(false);
   }, 60_000);

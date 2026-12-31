@@ -126,6 +126,6 @@ describe("places: one tree, one roll-up (HSA-274)", () => {
     expect(admin?.showCount).toBe(3);
     const page = await getPublicPlacePage(fixture.citySlug, db);
     expect([page?.totalShows, page?.directShows]).toEqual([2, 1]);
-    expect(page?.children.map((child) => [child.id, child.shows])).toEqual([[venue, 1]]);
+    expect(page?.venues.map((child) => [child.id, child.shows])).toEqual([[venue, 1]]);
   });
 });

@@ -15,7 +15,7 @@
 //
 // Needs: REMOTE, BRANCH, TICKET, START_SHA, RUN_ID, AGENT_TMP, REFERENCE_DIR; PR_FOUND may be empty.
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, appendFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, appendFileSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
 const { REMOTE, BRANCH, TICKET, START_SHA, RUN_ID, AGENT_TMP, REFERENCE_DIR, PR_FOUND, GITHUB_OUTPUT } = process.env;
@@ -126,7 +126,12 @@ function commitLeftovers(head) {
   const index = join(AGENT_TMP, "save-index");
   mkdirSync(AGENT_TMP, { recursive: true });
   const own = git(["rev-parse", "--git-path", "index"]).out;
-  if (existsSync(own)) copyFileSync(own, index);
+  if (existsSync(own)) {
+    copyFileSync(own, index);
+    // Git reads again each file that is not older than the index. A copy with a newer time would hide an edit made in the same second.
+    const time = Math.floor(statSync(own).mtimeMs / 1000);
+    utimesSync(index, time, time);
+  }
   const env = { GIT_INDEX_FILE: index };
   const added = git(["add", "-A", "--", ".", ":(exclude)reference"], env);
   if (!added.ok) {

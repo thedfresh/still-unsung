@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { dateShows, eventShows } from "@/lib/data/public/search-shows";
 import { adminSearch, find, suggest } from "@/lib/data/search";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -93,18 +94,16 @@ describe("shows found by an event name", () => {
     expect(shows.map((show) => show.notice)).toEqual(["Canceled", null]);
   });
 
-  it("gives the same shows as slim rows with the facts the pill row filters (HSA-597)", async () => {
-    const { listing } = (await find("invented festival", db)).events[0];
-    expect(listing.rows.map((row) => row.id)).toEqual([ids.canceled, ids.festival]);
-    expect(listing.flags.map((one) => one.id)).toEqual([ids.canceled, ids.festival]);
-    expect(listing.rows[0].status).toBe("Canceled");
+  it("gives the same shows as cards, each with its notice when it does not count", async () => {
+    const [event] = await eventShows((await find("invented festival", db)).events, db);
+    expect(event.cards.map((card) => [card.id, card.statusWords])).toEqual([[ids.canceled, "Canceled"], [ids.festival, null]]);
   });
 
-  it("keeps the notice of a show Hunter did not perform at on its slim row", async () => {
+  it("keeps the notice of a show Hunter did not perform at on its card", async () => {
     const found = await find("1980-03-01", db);
     const notice = found.shows.find((show) => show.id === ids.absent)?.notice;
     expect(notice).toBeTruthy();
-    expect(found.listing.rows.find((row) => row.id === ids.absent)?.status).toBe(notice);
+    expect((await dateShows(found, db))?.cards.find((card) => card.id === ids.absent)?.statusWords).toBe(notice);
   });
 
   it("never finds an event name that only private shows hold", async () => {

@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { PageLoading } from "@/components/ui/page-loading";
+import { listFilterOf } from "@/lib/shows/show-filters";
 import { SHOWS_ARTICLE_CLASS, ShowsBody, showsPageMetadata } from "@/components/ui/show/shows-page";
-import { listEveryShowCard } from "@/lib/data/public/show-list";
-import { parsePeriod, periodText, type Period } from "@/lib/shows/period";
+import { listShowCards, showListLinks } from "@/lib/data/public/show-list";
+import { parsePeriod, periodPath, periodText, type Period } from "@/lib/shows/period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /**
@@ -22,20 +24,27 @@ async function periodOf(params: PageProps<"/years/[period]">["params"]): Promise
 export async function generateMetadata({ params, searchParams }: PageProps<"/years/[period]">): Promise<Metadata> {
   const period = await periodOf(params);
   if (!period) return { title: "Not found" };
-  return showsPageMetadata(parseShowListQuery(await searchParams), period);
+  const query = { ...parseShowListQuery(await searchParams), date: "" };
+  return showsPageMetadata(query, period, await showListLinks(query));
 }
 
-async function PeriodPage({ params }: Pick<PageProps<"/years/[period]">, "params">) {
+/**
+ * The page, inside Suspense: its period is the path, which Next.js reads at request time. The
+ * header draws the address's filter (`listFilterOf`), as the pill row reads it.
+ */
+async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[period]">, "params" | "searchParams">) {
   const period = await periodOf(params);
   if (!period) notFound();
-  return <ShowsBody list={await listEveryShowCard()} period={period} />;
+  // The path gives the dates: a date in the query says nothing.
+  const query = { ...parseShowListQuery(await searchParams), date: "" };
+  return <ShowsBody list={await listShowCards(query)} period={period} filter={listFilterOf(periodPath(period), query)} />;
 }
 
-export default function PeriodRoute({ params }: PageProps<"/years/[period]">) {
+export default function PeriodRoute({ params, searchParams }: PageProps<"/years/[period]">) {
   return (
     <article className={SHOWS_ARTICLE_CLASS}>
-      <Suspense fallback={<p>Loading…</p>}>
-        <PeriodPage params={params} />
+      <Suspense fallback={<PageLoading />}>
+        <PeriodPage params={params} searchParams={searchParams} />
       </Suspense>
     </article>
   );

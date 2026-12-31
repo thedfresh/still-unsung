@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CiteCopyButton } from "@/components/ui/cite-copy-button";
 import { island } from "@/components/ui/island";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { dayIso, SERVER_ZONE } from "@/lib/cite";
 import { OUTSIDE_LINK_NOTE } from "@/lib/data/wording";
 import { OUTSIDE_LINK } from "@/lib/outside-link";
@@ -25,7 +26,7 @@ export function CiteLine({ url, title }: { url: string; title: string }) {
   return (
     <div data-cite-band="" className="mt-auto">
       <div className="border-t border-line bg-surface">
-        <details data-testid="cite-line" className="group mx-auto w-full max-w-site px-4 py-2 text-small text-muted sm:px-6 print:[&:not([open])]:hidden">
+        <details data-testid="cite-line" className={`group ${PAGE_COLUMN} py-2 text-small text-muted print:[&:not([open])]:hidden`}>
           <summary className="inline-flex min-h-6 cursor-pointer list-none items-center gap-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
             <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-90">
               ▸

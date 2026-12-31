@@ -3,8 +3,8 @@
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
 import type { PlayMark } from "@/lib/counting";
-import type { YearChart } from "@/lib/data/counting/year-chart";
-import type { WriterKind } from "@/lib/data/labels";
+import type { ShowFlags } from "@/lib/shows/show-filters";
+import type { PublicTimelineCard } from "./card-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -131,8 +131,6 @@ export interface PublicPerformance {
   kind: string;
   /** The show's type when it is not the usual one ("Studio Session"), for the words after the band; else null. */
   showKind: string | null;
-  /** The show has a public recording: the headphones mark beside the date. */
-  hasRecording: boolean;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
@@ -152,8 +150,13 @@ export interface PublicPerformances {
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** Every instance, counted or not, in the show order. */
   rows: PublicPerformance[];
-  /** The bars of the year chart (`yearChart`), or null when the rows do not meet its rule. */
-  yearChart: YearChart | null;
+}
+
+/** Each show with a row on a song page, once, in the show order, as show cards with their facts: the list of dates and the full setlists (HSA-677). */
+export interface PublicWorkShows {
+  rows: PublicTimelineCard[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
 }
 
 /** One row of the song list. */
@@ -167,8 +170,11 @@ export interface PublicSongRow {
   /** The places of the first and the last show in the show index: for the sort only, never shown. */
   firstPosition: number | null;
   lastPosition: number | null;
-  /** Who wrote it (`writerKind`): the list's tabs. Null when no credit says. */
-  wrote: WriterKind | null;
+  /**
+   * The "Written by" column (`writtenBy`): the writers' names, words first, each with its doubt,
+   * and the same as one text for the sort ("Hunter/Garcia"). Empty when no credit says.
+   */
+  writtenBy: { text: string; names: { label: string; doubt: string | null }[] };
   /** The other names switched on to show: the search matches them too. */
   otherNames: string[];
   /**
@@ -183,6 +189,11 @@ export interface PublicSongList {
   rows: PublicSongRow[];
   total: number;
   names: SongListNames;
+  /**
+   * With a name picked, the header's facts of the plays that pass (HSA-673): the shows with a
+   * counted play and their years. Null with no name picked: the header gives the archive's.
+   */
+  picked: { setlists: number; span: { first: number; last: number } | null } | null;
 }
 
 /** A name a pill of the song list picks: its value in the address, the name, and the heading of its group. */
@@ -190,10 +201,13 @@ export interface SongListName {
   value: string;
   label: string;
   group?: string;
+  /** The songs the name leaves among the other picks (HSA-673): shown beside the name. */
+  count?: number;
 }
 
-/** The names of the song list's two pills: who sang a song, and the bands and people it was played with. */
+/** The names of the song list's three pills: who wrote a song, who sang it, and the bands and people it was played with. */
 export interface SongListNames {
+  wrote: SongListName[];
   sang: SongListName[];
   with: SongListName[];
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ShowArticle, showPageMetadata } from "@/components/ui/show/show-page";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { getPublicShow } from "@/lib/data/public/show";
 import { DEFAULT_SHOW_VIEW, showViewOf, type ShowView } from "@/lib/shows/show-views";
 import { mayViewSources } from "@/lib/shows/sources-access";
@@ -33,7 +34,7 @@ async function ShowPage({ params, searchParams }: Pick<PageProps<"/shows/[slug]"
 
 export default function ShowRoute({ params, searchParams }: PageProps<"/shows/[slug]">) {
   return (
-    <Suspense fallback={<p className="mx-auto w-full max-w-page p-8">Loading…</p>}>
+    <Suspense fallback={<p className={`${PAGE_COLUMN} py-8`}>Loading…</p>}>
       <ShowPage params={params} searchParams={searchParams} />
     </Suspense>
   );

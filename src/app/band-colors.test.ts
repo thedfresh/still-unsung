@@ -29,6 +29,23 @@ describe("band colors", () => {
   });
 });
 
+describe("the band's left edge (`band-stripe`)", () => {
+  // `border-line` colours all four sides, so on a row it paints the band's edge grey: a row colours one side (`border-b-line`).
+  it.each(["show-line", "date-entry"])("keeps the band's colour on .%s", (name) => {
+    const rule = CSS.match(new RegExp(`\\.${name} \\{([^}]*)\\}`))?.[1] ?? "";
+    expect(rule).toContain("border-b-line");
+    expect(rule).not.toMatch(/\sborder-line(?=[\s;])/);
+  });
+});
+
+describe("Roadhog (HSA-670)", () => {
+  // An orange, because its gold was too close to Robert Hunter's. The test above checks its contrast: 4.5:1 as text, 3:1 as a bar.
+  it("is the orange #af5800 for its text and its bars", () => {
+    const colors = bandColors("roadhog");
+    expect([colors.ink, colors.sing, colors.bar, colors.bar2, colors.border]).toEqual(Array(5).fill("#af5800"));
+  });
+});
+
 describe("the status colours (HSA-455)", () => {
   const colour = (name: string) => CSS.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`))?.[1] ?? "";
 

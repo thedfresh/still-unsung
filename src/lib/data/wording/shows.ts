@@ -61,6 +61,39 @@ export function cardKindWords(typeName: string): string {
 /** The name of a show card's headphones mark: the show has a public recording (HSA-585). */
 export const HAS_RECORDING = "Has a recording";
 
+/** The name of the list of dates' setlist mark: the show has a known setlist (HSA-675). */
+export const HAS_SETLIST = "Has a setlist";
+
+/** The key above a list of dates (HSA-675; drawing `Comfort`): what its two marks mean. */
+export const DATE_LIST_KEY = { setlist: "setlist", recording: "recording", gap: "Gap" } as const;
+
+/** A show with no public place, in a list of shows (plan log, 2026-12-23: one show line for every list view). */
+export const NO_PLACE_WORDS = "Place not known";
+
+/** The band of a venue's row of dates when the show has no public band (HSA-676). */
+export const NO_BAND_WORDS = "Band not known";
+
+/** What a row of the show list says on the right when its show has no setlist (HSA-671; drawings `Parts`, `Year1976`). */
+export const ROW_NO_SETLIST = "No setlist known";
+
+/**
+ * What a row of several shows with no setlist says on the right (HSA-671): "3 shows, no setlist
+ * known". One show left in the row, under a filter, says what a show's own row says.
+ */
+export function rolledNoSetlistWords(count: number): string {
+  return count === 1 ? ROW_NO_SETLIST : `${count} shows, no setlist known`;
+}
+
+/**
+ * The end of the date range of a row of four or more shows (HSA-671), after "to": the last date
+ * without the year it shares with the row's first date ("1976-04-02 to 04-17"). It reads against
+ * the row's first show, so it stays true when a filter hides the first shows of the row.
+ */
+export function rollEndText(first: string, last: string): string {
+  const year = /^\d{4}-/.exec(first)?.[0];
+  return year && last.startsWith(year) ? last.slice(year.length) : last;
+}
+
 /** True for the usual show type, a public performance: a new show from the admin show list takes it (HSA-347). */
 export function isUsualShowType(typeName: string): boolean {
   return typeName.trim().toLowerCase() === "public performance";

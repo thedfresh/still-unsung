@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
 import { createElement } from "react";
-import { SHOWS_ARTICLE_CLASS, ShowsBody } from "@/components/ui/show/shows-page";
-import { ShowTimeline } from "@/components/ui/show/show-timeline";
+import { SHOWS_ARTICLE_CLASS, ShowsBody, showsPageMetadata } from "@/components/ui/show/shows-page";
+import { ShowLineList } from "@/components/ui/show/show-line-list";
 import { lastAppliedChange } from "@/lib/data/changes/last-change";
-import { listEveryShowCard } from "@/lib/data/public/show-list";
-import type { EveryShowCard } from "@/lib/data/public/show-list-types";
+import { listEveryShowCard, listShowCards } from "@/lib/data/public/show-list";
+import type { ShowCardList } from "@/lib/data/public/show-list-types";
 import type { Period } from "@/lib/shows/period";
+import { hasLinkFilters } from "@/lib/shows/link-filters";
+import type { BrowserFilter } from "@/lib/shows/show-filters";
+import type { ShowListQuery } from "@/lib/validation/show-list";
 import type { PlainPage, StoredHtml } from "@/public-server/pages";
 import { renderPage } from "@/public-server/render";
 import { currentRequest, inRequest } from "@/public-server/request-context";
@@ -27,8 +29,8 @@ const CARDS_SLOT_TAG = "stored-cards";
 export const CARDS_SLOT = `<${CARDS_SLOT_TAG}></${CARDS_SLOT_TAG}>`;
 
 interface BuiltList {
-  list: EveryShowCard;
-  /** The cards' HTML: `ShowTimeline` by year, as the page draws it. */
+  list: ShowCardList;
+  /** The rows' HTML: `ShowLineList`, as the page draws it. */
   cards: Buffer;
 }
 
@@ -39,12 +41,17 @@ interface BuiltList {
 async function buildList(): Promise<BuiltList> {
   const list = await listEveryShowCard();
   const islands = currentRequest()?.islands;
-  const cards = await inRequest(new URL("http://localhost/shows"), new Headers(), () => renderPage(<ShowTimeline cards={list.cards} by="year" />), islands);
+  const cards = await inRequest(new URL("http://localhost/shows"), new Headers(), () => renderPage(<ShowLineList cards={list.cards} />), islands);
   return { list, cards };
 }
 
-/** The list for one request: from the store when there is one, else read for this request. */
-async function showList(store: PartStore | null): Promise<{ list: EveryShowCard; stored?: StoredHtml }> {
+/**
+ * The list for one request: from the store when there is one, else read for this request. A list
+ * the server filters (a song, a place, a band or player; HSA-674) is never stored: it loads its own
+ * shows only.
+ */
+async function showList(store: PartStore | null, query: ShowListQuery): Promise<{ list: ShowCardList; stored?: StoredHtml }> {
+  if (hasLinkFilters(query)) return { list: await listShowCards(query) };
   if (!store) return { list: await listEveryShowCard() };
   const built = await store.part(LIST_KEY, lastAppliedChange, buildList, (one) => one.cards.length);
   return { list: built.list, stored: { slot: CARDS_SLOT, html: built.cards } };
@@ -52,16 +59,19 @@ async function showList(store: PartStore | null): Promise<{ list: EveryShowCard;
 
 /**
  * The show list's page on the plain server, at `/shows` (no `period`) or at a date address, with
- * the route's head (`showsPageMetadata`). With a store, the body holds the slot, and the server
- * puts the stored cards there after the render. The HTML is the same with and without the store.
+ * its head (`showsPageMetadata`) and the address's filter (`filter`, `listFilterOf`), which
+ * the header draws. With a store, the body holds the slot, and the server puts the stored cards
+ * there after the render. The HTML is the same with and without the store.
  */
-export async function showListPage(store: PartStore | null, head: Promise<Metadata>, period: Period | null): Promise<PlainPage> {
-  const [metadata, { list, stored }] = await Promise.all([head, showList(store)]);
+export async function showListPage(store: PartStore | null, query: ShowListQuery, period: Period | null, filter: BrowserFilter): Promise<PlainPage> {
+  const { list, stored } = await showList(store, query);
+  // A date in the query is the same view as its date address (HSA-631): the head names it.
+  const metadata = await showsPageMetadata(query, period ?? filter.dates, list.links);
   return {
     metadata,
     body: (
       <article className={SHOWS_ARTICLE_CLASS}>
-        <ShowsBody list={list} period={period} cards={stored && createElement(CARDS_SLOT_TAG)} />
+        <ShowsBody list={list} period={period} filter={filter} cards={stored && createElement(CARDS_SLOT_TAG)} />
       </article>
     ),
     stored,

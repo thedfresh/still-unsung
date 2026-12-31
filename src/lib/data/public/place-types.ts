@@ -4,7 +4,8 @@
  */
 import type { PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
-import type { PublicShowLine } from "./card-types";
+import type { PublicTimelineCard } from "./card-types";
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A place named in a line, with the shows counted at it and inside it. */
@@ -39,23 +40,26 @@ export interface PublicPlaceRow extends PublicPlaceLink, PublicPlaceSpan {
   region: PublicPlaceRef | null;
   /** The venue's other public names: the search matches them too. */
   otherNames: string[];
-  /** The top public place above the venue (its country): the browse group it belongs to. Null when none. */
+  /** The top public place above the venue (its country); the venue itself when none is above it. */
   rootId: number;
 }
 
-/** A top place of the tree (a country) in the browse list, with its span for the sort. */
-export interface PublicPlaceRoot extends PublicPlaceLink {
-  firstAt: number | null;
-  lastAt: number | null;
+/** A name a pill of the place list picks: its value in the address, the name, and the heading of its group. */
+export interface PlaceListName {
+  value: string;
+  label: string;
+  group?: string;
+  /** The venues the name leaves among the other picks (HSA-673): shown beside the name. */
+  count?: number;
 }
 
 /** The whole place list, most shows first: no paging (HSA-443). */
 export interface PublicPlaceList {
   rows: PublicPlaceRow[];
   total: number;
-  /** The top places (countries) with a counted show, most shows first. */
-  roots: PublicPlaceRoot[];
-  /** The counts of the totals line: venues, towns and countries with a counted show. */
+  /** The names of the four pills (HSA-673), with their counts: each finds a venue among the other picks, but the picked name is always there. */
+  names: { country: PlaceListName[]; state: PlaceListName[]; town: PlaceListName[]; with: PlaceListName[] };
+  /** The header's counts: the venues listed, and their towns and countries. */
   totals: { venues: number; towns: number; countries: number };
 }
 
@@ -77,8 +81,10 @@ export interface PublicPlaceName {
   notes: PublicNote[];
 }
 
-/** One show on a place page: its show line, and the other name it used (HSA-665). */
-export type PlaceShowLine = PublicShowLine & {
+/** One show on a place page: its timeline card, the place it was at, and the other name it used (HSA-665, HSA-676). */
+export type PlaceShowLine = PublicTimelineCard & {
+  /** The place the show was at: this place, or a place inside it. */
+  placeId: number;
   /**
    * The name of this place that the show used, when it is not the main name: "The Door". Null for
    * a show under the main name, and for a show at a place inside this one.
@@ -109,10 +115,10 @@ export interface PublicPlacePage {
   /** The years of the first and the last listed show that has a year; null when none has one. */
   firstYear: number | null;
   lastYear: number | null;
-  /** The places directly inside this one that have a show, each with its own count: most shows first, then by name. */
-  children: PublicPlaceLink[];
-  /** Every listed show as a line (`getShowLines`): the date, the band, the place line and the type. */
-  shows: { rows: PlaceShowLine[] };
+  /** The venues inside this place (`showsByVenue`, HSA-676), a room's shows in its building: most shows first, then by name. Two of one name are told apart. */
+  venues: PublicPlaceLink[];
+  /** Every listed show as a timeline card (`getTimelineCards`), with what the pill row filters by (`flagsOfShowIds`). */
+  shows: { rows: PlaceShowLine[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];

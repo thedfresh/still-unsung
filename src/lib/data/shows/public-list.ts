@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { groupsOfBands, type BandGroup } from "@/lib/band-group";
-import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs } from "@/lib/data/counting";
+import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs, withHunterShows } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { publicPlacesInside, tree } from "@/lib/data/places";
 import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
@@ -120,18 +120,39 @@ function yearSpanOf(shows: readonly IndexedShow[]): { first: number; last: numbe
   return first && last ? { first: first.year, last: last.year } : null;
 }
 
-/** The IDs of the shows of these people, by the lineup rules of their pages (`appearancesOf`). */
-async function showsOfPeople(db: PrismaClient, personIds: number[], facts: ShowFact[]): Promise<Set<number>> {
-  const out = new Set<number>();
+/** The IDs of the shows of each of these people, by the rules of their pages: the lineup (`appearancesOf`), and Hunter at every show (`withHunterShows`). */
+async function showsOfEachPerson(db: PrismaClient, personIds: readonly number[], facts: ShowFact[]): Promise<Map<number, Set<number>>> {
+  const out = new Map<number, Set<number>>();
   if (personIds.length === 0) return out;
   // Only the matched people's entries are read, not every entry of the archive.
-  const entries = await loadLineupFacts(db, [...new Set(personIds)]);
+  const wanted = [...new Set(personIds)];
+  const [entries, people] = await Promise.all([loadLineupFacts(db, wanted), db.person.findMany({ where: { id: { in: wanted } }, select: { id: true, key: true } })]);
   const byBand = showsByBand(facts);
   const ids = new Set(facts.map((fact) => fact.id));
-  for (const personId of new Set(personIds)) {
-    for (const appearance of appearancesOf(entries.filter((entry) => entry.personId === personId), byBand, ids)) out.add(appearance.showId);
-  }
+  const ofPerson = new Map<number, typeof entries>();
+  for (const entry of entries) ofPerson.set(entry.personId, [...(ofPerson.get(entry.personId) ?? []), entry]);
+  for (const person of people) out.set(person.id, new Set(withHunterShows(person, appearancesOf(ofPerson.get(person.id) ?? [], byBand, ids), facts).map((one) => one.showId)));
   return out;
+}
+
+/** The IDs of the shows of these people, by the lineup rules of their pages (`appearancesOf`). */
+async function showsOfPeople(db: PrismaClient, personIds: number[], facts: ShowFact[]): Promise<Set<number>> {
+  return new Set([...(await showsOfEachPerson(db, personIds, facts)).values()].flatMap((ids) => [...ids]));
+}
+
+/** The facts the lineup rules read about each show: its band, and whether that band is Hunter's. */
+const lineupFactsOf = (shows: readonly IndexedShow[], bands: Map<number, PublicBand>): ShowFact[] => shows.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }));
+
+/**
+ * The listed shows of each public band and of each of these people, by the rules of the show
+ * list's "who" filter (HSA-673): a band's own shows and sets, a person's appearances. The place
+ * list's "Band or player" reads them, so a venue's count is the shows the show list finds. `withAll`: every visible show, the shows that weren't too.
+ */
+export async function showsOfEachWho(db: PrismaClient, personIds: readonly number[], withAll = false): Promise<{ bands: Map<number, Set<number>>; people: Map<number, Set<number>> }> {
+  const all = await filterShows(db, { all: withAll, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null });
+  const bands = new Map<number, Set<number>>();
+  for (const [showId, ids] of all.bandsOfShow) for (const id of ids) bands.set(id, (bands.get(id) ?? new Set<number>()).add(showId));
+  return { bands, people: await showsOfEachPerson(db, personIds, lineupFactsOf(all.listed, all.bands)) };
 }
 
 /** The public bands of each visible show: the billed band, and the band of each public set. Only the "who" filter reads them; the chips use the show's own band. */
@@ -168,7 +189,7 @@ export async function filterShows(db: PrismaClient, filter: ShowListFilter, know
   const [inPlaces, played, ofPeople, kindSets, recorded, withSetlist] = await Promise.all([
     filter.placeIds ? tree(db).then((places) => publicPlacesInside(places, filter.placeIds ?? [])) : null,
     filter.workIds ? listedShowsWithWorks(db, filter.workIds).then((ids) => new Set(ids)) : null,
-    filter.who ? showsOfPeople(db, filter.who.personIds, base.map((show) => ({ ...show, isHunterBand: bands.get(show.bandId ?? -1)?.isHunterBand ?? false }))) : null,
+    filter.who ? showsOfPeople(db, filter.who.personIds, lineupFactsOf(base, bands)) : null,
     kinds ? showKindSets(db) : null,
     filter.withRecording ? showsWithRecording(db) : null,
     filter.withSetlist ? showsWithSetlist(db) : null,
@@ -224,8 +245,10 @@ export async function showYears(db: PrismaClient): Promise<number[]> {
  * filters above (`groupOfShow`, `showsOfTypeKinds`, `showsWithRecording`, `showsWithSetlist`), so a
  * filter in the browser lists the same shows as the server would. Five queries.
  */
-export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow[], bands: Map<number, PublicBand>): Promise<ShowFlags[]> {
-  const [{ studio, interviews, spoken }, recorded, withSetlist] = await Promise.all([showKindSets(db), showsWithRecording(db), showsWithSetlist(db)]);
+export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow[], bands: Map<number, PublicBand>, options: { onlyThese?: boolean } = {}): Promise<ShowFlags[]> {
+  // A page of a few chosen shows (a band's, HSA-675) reads the recordings and sets of those shows only.
+  const ids = options.onlyThese ? shows.map((show) => show.id) : undefined;
+  const [{ studio, interviews, spoken }, recorded, withSetlist] = await Promise.all([showKindSets(db), showsWithRecording(db, ids), showsWithSetlist(db, ids)]);
   return shows.map((show) => ({
     id: show.id,
     year: show.dateYear,

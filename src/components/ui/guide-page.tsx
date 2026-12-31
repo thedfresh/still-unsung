@@ -1,4 +1,4 @@
-import { PAGE_TITLE } from "@/components/ui/styles";
+import { PAGE_COLUMN, PAGE_TITLE } from "@/components/ui/styles";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { TextbookGuide } from "@/components/ui/guide/textbook-guide";
@@ -52,7 +52,7 @@ async function GuideByLayout({ slug }: { slug: string | Promise<string> }) {
 }
 
 /** One column of text, for a guide with no blocks and for the fixed pages. */
-const COLUMN = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6`;
+const COLUMN = `${bandThemeClass({ slug: "robert-hunter" })} ${PAGE_COLUMN} flex flex-col gap-4 py-6 *:max-w-3xl`;
 
 /** A guide's title and text in the layout its text asks for. The admin's preview draws it too. */
 export function GuideBody({ title, body, preview }: { title: string; body: string; preview?: boolean }) {

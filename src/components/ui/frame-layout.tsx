@@ -4,6 +4,7 @@ import { Suspense, type ReactNode } from "react";
 import { island } from "@/components/ui/island";
 import { SearchBox } from "@/components/ui/search-box";
 import { SiteFooter } from "@/components/ui/site-footer";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { TrafficScript } from "@/components/ui/traffic-script";
 import { SITE_LOGO_PATH, SITE_NAME } from "@/lib/site-config";
 
@@ -26,7 +27,8 @@ export function FrameLayout({ nav, children, counted = true }: { nav: ReactNode;
         Skip to main content
       </a>
       <header className="relative z-20 border-b border-tan bg-cream">
-        <div className="mx-auto flex w-full max-w-site flex-wrap items-center gap-x-8 gap-y-2 px-4 py-2.5 sm:px-6 lg:h-18 lg:flex-nowrap lg:py-0">
+        {/* The page column (`PAGE_COLUMN`): the logo starts at the left edge of every page under it (HSA-670). */}
+        <div data-site-header-row className={`${PAGE_COLUMN} flex flex-wrap items-center gap-x-8 gap-y-2 py-2.5 lg:h-18 lg:flex-nowrap lg:py-0`}>
           <Link href="/" className="shrink-0 rounded-control">
             {/* The file is 385 by 276 pixels; it shows 42 or 54 pixels high. */}
             <Image src={SITE_LOGO_PATH} alt={`${SITE_NAME} home`} width={385} height={276} preload className="h-10.5 w-auto lg:h-13.5" />

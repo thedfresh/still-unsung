@@ -34,7 +34,7 @@ const hrefsIn = (root: ParentNode, selector = "a[href]") => [...root.querySelect
 
 beforeAll(async () => {
   await resetDatabase(db);
-  fixture = await seedPublicBands({ venues: true, twoBands: true });
+  fixture = await seedPublicBands({ venues: true, twoBands: true, many: true });
   // An old address of Jane and of band A, and one of a deleted person and a deleted band.
   const jane = await db.person.findFirstOrThrow({ where: { slug: fixture.slugs.jane } });
   await addOldAndGoneAddresses(db, { list: "/people", kind: "PERSON", entityId: jane.id, old: `old-jane-${fixture.tag}`, gone: `gone-${fixture.tag}` });
@@ -56,7 +56,10 @@ afterAll(async () => {
   await resetDatabase(db);
 });
 
-/** The pages compared: two people and a sort, the band list, and both bands. */
+/** The setlists tab of a band page (HSA-675). */
+const setlistsPath = (slug: string) => `${bandPath(slug)}?view=setlists`;
+
+/** The pages compared: two people and a sort, the band list, three bands, and both tabs of the band with many shows. */
 const PATHS = () => [
   personPath(fixture.slugs.jane),
   `${personPath(fixture.slugs.jane)}?sort=venue&dir=desc`,
@@ -64,6 +67,9 @@ const PATHS = () => [
   "/bands",
   bandPath(fixture.slugs.bandA),
   bandPath(fixture.slugs.bandB),
+  bandPath(fixture.many.slug),
+  setlistsPath(fixture.many.slug),
+  `${bandPath(fixture.many.slug)}?song=no-such-song&view=setlists`,
 ];
 
 describe("the plain server draws the people and band lists and pages as Next.js does", () => {
@@ -77,6 +83,8 @@ describe("the plain server draws the people and band lists and pages as Next.js 
     const band = headFacts(await plainPage(bandPath(fixture.slugs.bandA)));
     expect(band.lines).toContain(`canonical=${servers.next.origin}${bandPath(fixture.slugs.bandA)}`);
     expect(band.jsonLd.length).toBeGreaterThan(0);
+    // The setlists tab points search engines to the band's page (HSA-675).
+    expect(headFacts(await plainPage(setlistsPath(fixture.many.slug))).lines).toContain(`canonical=${servers.next.origin}${bandPath(fixture.many.slug)}`);
   }, 120_000);
 });
 
@@ -121,6 +129,41 @@ describe("the plain people and band pages need no JavaScript", () => {
     // Band B lists Jane as a member too.
     expect(hrefsIn((await plainPage(bandPath(fixture.slugs.bandB))).querySelector("main")!)).toContain(personPath(fixture.slugs.jane));
   }, 60_000);
+
+  it("a band with a few shows has no tabs and no key facts, and shows its setlists (HSA-675)", async () => {
+    const main = (await plainPage(bandPath(fixture.slugs.bandA))).querySelector("main")!;
+    expect(main.querySelector('nav[aria-label="Views of the page"]')).toBeNull();
+    expect(main.querySelector("[data-key-facts]")).toBeNull();
+    expect(main.querySelectorAll("li.show-line").length).toBeGreaterThan(0);
+    expect(main.querySelector("li.date-entry")).toBeNull();
+    expect(main.querySelector('[role="search"]')).toBeNull();
+    expect(main.textContent).toContain(fixture.names.song);
+  }, 60_000);
+
+  it("a band with many shows: both tabs show every show and link with no script, and no song counts (HSA-675)", async () => {
+    const shows = (main: Element) => fixture.many.showSlugs.filter((slug) => hrefsIn(main).some((href) => href.startsWith(`/shows/${slug}`)));
+    const dates = (await plainPage(bandPath(fixture.many.slug))).querySelector("main")!;
+    const tabs = [...dates.querySelectorAll('nav[aria-label="Views of the page"] a')];
+    expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href"), tab.getAttribute("aria-current")])).toEqual([
+      ["Shows", bandPath(fixture.many.slug), "page"],
+      ["Full setlists", setlistsPath(fixture.many.slug), null],
+    ]);
+    expect(dates.querySelector("[data-key-facts]")).not.toBeNull();
+    expect(shows(dates)).toEqual(fixture.many.showSlugs);
+    // Shows in a row at one venue share an entry; the dates tab has no filter bar and no setlists.
+    expect([...dates.querySelectorAll("li.date-entry")].map((entry) => entry.querySelectorAll("[data-dates] > p").length)).toEqual([3, 1, 1, 2]);
+    expect(dates.querySelector('[role="search"]')).toBeNull();
+    expect(dates.textContent).not.toContain(fixture.many.song);
+    // Each date is heard with its venue.
+    expect(dates.querySelector(`a[href^="/shows/${fixture.many.showSlugs[1]}"]`)?.textContent).toBe(`1980-05-02 Midnight, Long Hall ${fixture.tag}`);
+
+    const setlists = (await plainPage(setlistsPath(fixture.many.slug))).querySelector("main")!;
+    expect(setlists.querySelector('nav[aria-label="Views of the page"] a[aria-current="page"]')?.textContent).toBe("Full setlists");
+    expect(shows(setlists)).toEqual(fixture.many.showSlugs);
+    expect(setlists.querySelector('[role="search"]')).not.toBeNull();
+    expect(setlists.textContent).toContain(fixture.many.song);
+    for (const main of [dates, setlists]) expect(drawnText(main)).not.toMatch(/\d+\s+songs?\b/i);
+  }, 60_000);
 });
 
 describe("the person and band pages carry no standing text (HSA-663)", () => {
@@ -145,10 +188,11 @@ describe("the person and band pages carry no standing text (HSA-663)", () => {
   }, 60_000);
 
   it("a band page: no summary sentence, the summary in the metadata, each total once, and the band's colour as the rule", async () => {
-    for (const slug of [fixture.slugs.bandA, fixture.slugs.bandB]) {
+    for (const slug of [fixture.slugs.bandA, fixture.slugs.bandB, fixture.many.slug]) {
       const page = await plainPage(bandPath(slug));
       expectNoStandingText(page);
-      expectEachTotalOnce(page);
+      // Only a band with many shows has key facts (HSA-675).
+      if (slug === fixture.many.slug) expectEachTotalOnce(page);
       const hero = page.querySelector("main [data-band-hero]")!;
       // The bar is the band's own: the hero sits on the band's theme class.
       expect(hero.className).toContain("border-band-bar");
@@ -178,12 +222,14 @@ describe("the plain people and band pages load only the needed islands", () => {
   it("the band list: only the search box; a band page: the search box and the Edit link", async () => {
     expect(islandScripts(await plainPage("/bands"))).toEqual(["search-box", PLAIN_ISLANDS["search-box"]]);
     expect(islandScripts(await plainPage(bandPath(fixture.slugs.bandA)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
+    // The setlists tab adds its pill row (HSA-675).
+    expect(islandScripts(await plainPage(setlistsPath(fixture.many.slug)))).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "filtered-lines", PLAIN_ISLANDS["filtered-lines"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 });
 
 describe("the plain people and band pages leave these requests to Next.js", () => {
   it("draws the lists for every key they read, and the person page with a sort", async () => {
-    for (const path of [personPath(fixture.slugs.jane), `${personPath(fixture.slugs.jane)}?sort=role&dir=desc`, "/bands", bandPath(fixture.slugs.bandA)]) {
+    for (const path of [personPath(fixture.slugs.jane), `${personPath(fixture.slugs.jane)}?sort=role&dir=desc`, "/bands", bandPath(fixture.slugs.bandA), setlistsPath(fixture.many.slug)]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);

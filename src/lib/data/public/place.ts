@@ -2,12 +2,12 @@ import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isVenueKind } from "@/lib/data/wording";
+import { showsByVenue } from "@/lib/places/venues";
 import { byShows } from "@/lib/places/place-list";
 import { listedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
-import { insideOf, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
-import { currentName, lineOf, treeLineOf } from "./place-lines";
+import { insideOf, nameToldApart, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
+import { currentName, treeLineOf } from "./place-lines";
 import {
-  loadChildPlaces,
   loadPlaceShowLabels,
   loadPublicPlaceAddresses,
   loadPublicPlaceRow,
@@ -15,7 +15,9 @@ import {
   type PublicPlaceRowData,
 } from "./place-queries";
 import type { PublicPlaceName, PublicPlacePage } from "./place-types";
-import { endShowIds, getShowLines } from "./cards";
+import { endShowIds } from "./cards";
+import { getTimelineCards } from "@/lib/data/cards";
+import { flagsOfShowIds } from "./chosen-shows";
 import { buildMentions, buildWrittenAbout } from "./show-more";
 import { loadMentions, loadWrittenAbout } from "./show-more-queries";
 import { loadPublicNotes } from "./show-queries";
@@ -23,7 +25,6 @@ import { buildLinks } from "./work";
 import { loadWorkLinks } from "./work-queries";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { placeLine } from "@/lib/data/labels/place-line";
-import { showsWithRecording } from "@/lib/data/shows/public-list";
 
 /** A show at the place or inside it, with its year. */
 type DatedPlaceShow = PlaceShowRow & { dateYear: number | null };
@@ -69,7 +70,7 @@ const placeNameUses = (place: PublicPlaceRowData, direct: DatedPlaceShow[]) => n
 
 /**
  * Everything a place page needs, by slug. Null when no public place has the slug. Every
- * show, in date order, from the places inside as well (the roll-up of HSA-185), as show lines (no setlist). A
+ * show, in date order, from the places inside as well (the roll-up of HSA-185), as timeline cards with their setlists and filter flags. A
  * fixed number of queries, whatever the number of shows, names or places inside; the count is in
  * `tests/db/public-places.test.ts`.
  */
@@ -77,9 +78,8 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   const place = await loadPublicPlaceRow(db, slug);
   if (!place || place.slug === null) return null;
   const nameIds = place.names.map((name) => name.id);
-  const [places, children, countRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+  const [places, countRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     tree(db),
-    loadChildPlaces(db, place.id),
     placeCounts(db),
     loadPublicNotes(db, [place.id, ...nameIds]),
     loadWrittenAbout(db, place.id),
@@ -95,8 +95,9 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   // The years of the page skip a show with no year, which the show order puts first.
   const years = order.flatMap((row) => row.dateYear ?? []);
 
-  // The shows that need a label: the first and last. The page's shows are lines.
-  const [labelRows, lines, recorded] = await Promise.all([loadPlaceShowLabels(db, [...endShowIds(order)]), getShowLines(listed, db), showsWithRecording(db, listed.map((row) => row.showId))]);
+  // The shows that need a label: the first and last. The page's shows are timeline cards, with the flags the pill row filters by (HSA-676).
+  const showIds = listed.map((row) => row.showId);
+  const [labelRows, cards, facts] = await Promise.all([loadPlaceShowLabels(db, [...endShowIds(order)]), getTimelineCards(showIds, db), flagsOfShowIds(showIds, db)]);
   const labelByShow = await showLabelsFor(db, labelRows);
 
   const notes = new Map<number, { id: number; body: string }[]>();
@@ -104,11 +105,17 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
 
   const names = buildNames(place, direct, notes);
   const others = otherNameByShow(names, direct);
-  const shows = lines.map((line) => ({ ...line, hasRecording: recorded.has(line.id), otherName: others.get(line.id) ?? null }));
+  const placeOfShow = new Map(order.map((row) => [row.showId, row.placeId]));
+  const shows = cards.map((card) => ({ ...card, placeId: placeOfShow.get(card.id) ?? place.id, otherName: others.get(card.id) ?? null }));
 
   const kind = place.placeKind?.name ?? null;
   const name = currentName(place) ?? "Unnamed place";
-  const inside = byShows(children.flatMap((row) => lineOf(row, counts) ?? []).filter((line) => line.shows > 0));
+  // The venues inside, each once with its listed shows; two of one name say the place each is in.
+  const venues = [...showsByVenue(places, listed, place.id)].flatMap(([id, inVenue]) => {
+    const label = nameToldApart(places, id);
+    const node = places.byId.get(id);
+    return node && label ? [{ id, slug: node.slug, name: label, kind: node.kind, shows: inVenue.length }] : [];
+  });
   // The places above, nearest first: the place line's order.
   const above = publicChain(places, place.id).map((row) => treeLineOf(row, counts));
   return {
@@ -126,8 +133,8 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
-    children: inside,
-    shows: { rows: shows },
+    venues: byShows(venues),
+    shows: { rows: shows, ...facts },
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),
     mentionedIn: buildMentions(mentionRows),

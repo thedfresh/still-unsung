@@ -13,9 +13,9 @@ export interface RecordPageParts<R> {
   /** The page's metadata, as the Next.js route's `generateMetadata` gives it. */
   metadata: (record: R) => Promise<Metadata>;
   /** The page inside `<main>`: the shared component the Next.js route draws (`SongArticle`). */
-  Page: ComponentType<{ record: R }>;
+  Page: ComponentType<{ record: R; query: URLSearchParams }>;
   /**
-   * The query keys the page reads: the sort of its tables (`sort`, `dir`). An address with any
+   * The query keys the page reads: the sort of its tables (`sort`, `dir`), a band page's tab (`view`). An address with any
    * other key goes to Next.js, which answers it as it always has.
    */
   reads?: readonly string[];
@@ -40,7 +40,7 @@ export function recordPageRoute<R>({ kind, read, metadata, Page, reads = SORT_KE
       if (answer.type !== "record" || answer.kind !== kind) return null;
       const record = await read(match[1]);
       if (!record) return null;
-      return { metadata: await metadata(record), body: <Page record={record} /> };
+      return { metadata: await metadata(record), body: <Page record={record} query={url.searchParams} /> };
     },
   };
 }

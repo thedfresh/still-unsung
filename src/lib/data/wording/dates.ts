@@ -175,6 +175,13 @@ export function dateDoubt(date: Pick<DateParts, "dateCertainty">): string | null
   return words === "possible" ? "possible date" : `date ${words}`;
 }
 
+/** The doubt of a show's place in words, for a list on the place's own page, which has no place line for a "?": "possible place" or "place not known". */
+export function placeDoubt(certainty: string | null | undefined): string | null {
+  const words = publicCertaintyWords(certainty);
+  if (!words) return null;
+  return words === "possible" ? "possible place" : `place ${words}`;
+}
+
 /**
  * A show date for a heading (round 3): the ISO form as far as it is known, with a range's end and
  * the doubt in words, as `publicDate` gives them: "1983-02-22", "1983-02 (possible)",

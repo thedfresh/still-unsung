@@ -151,10 +151,10 @@ describe("lists show only records with shows or credits", () => {
     await query(`INSERT INTO place_names (id, "placeId", name, position, "updatedAt") VALUES ($1, $2, $3, 1, now())`, [await entity("PLACE_NAME"), empty, `Empty Hall ${tag}`]);
     const venues = await listPublicPlaces(parseQuery(placeListParamsSchema, { q: tag }), db);
     expect(venues.rows.map((row) => row.slug)).not.toContain(`empty-hall-${tag}`);
-    expect(venues.roots.map((row) => row.slug)).toEqual([places.slugs.country]);
+    expect(venues.names.country.map((name) => name.value)).toEqual([places.slugs.country]);
     // The page of a place with no show still exists; the page of the city lists its venues, with counts.
     expect(await getPublicPlacePage(`empty-hall-${tag}`, db)).not.toBeNull();
     const city = await getPublicPlacePage(places.slugs.city, db);
-    expect(city?.children.map((row) => row.slug).sort()).toEqual([places.slugs.club, places.slugs.hall].sort());
+    expect(city?.venues.map((row) => row.slug).sort()).toEqual([places.slugs.club, places.slugs.hall].sort());
   });
 });

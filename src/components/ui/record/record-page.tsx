@@ -5,8 +5,9 @@ import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { CiteLine } from "@/components/ui/cite-line";
 import { EditLink } from "@/components/ui/edit-link";
 import { island } from "@/components/ui/island";
-import { BandHero } from "@/components/ui/band-hero";
 import { PublicText } from "@/components/ui/public-text";
+import { PAGE_COLUMN } from "@/components/ui/styles";
+import { PageHero } from "./page-hero";
 import { WrittenAbout } from "./written-about";
 import type { PublicMention, PublicWrittenAbout } from "@/lib/data/public/show-types";
 import { breadcrumbJsonLd, jsonLdText } from "@/lib/json-ld";
@@ -32,12 +33,9 @@ export interface FramedRecord {
   links: OutsideLink[];
 }
 
-/** A title longer than this many characters gets the smaller size, so it wraps in fewer lines (HSA-663). */
-const LONG_TITLE = 30;
-
 /**
- * The record-page frame (HSA-663): the JSON-LD, then the tinted band of the show page
- * (`BandHero`) across the whole width, under the site header. In it, in order: the breadcrumb,
+ * The record-page frame (HSA-663): the JSON-LD, then the tinted header (`PageHero`) across the
+ * whole width, under the site header. In it, in order: the breadcrumb,
  * the kind's label with the Edit link, the name in the heading serif, the page's own lines and
  * the key facts in one row. The band's colour is the top rule: a band page's own, else Robert
  * Hunter's. Then the body: page text and the page's own sections in `children`, each as wide as
@@ -81,7 +79,7 @@ export async function RecordPage({
   chainInHeader?: boolean;
   /** The key facts at the foot of the header: one row (`FactTiles`). */
   facts?: ReactNode;
-  /** What fills the bottom of the header under the key facts, on its bottom edge (the song's year chart). None: a small space. */
+  /** What fills the bottom of the header under the key facts, on its bottom edge (a song's, place's or band's tabs). None: a small space. */
   belowFacts?: ReactNode;
   /** Beside the title, at the right on a wide screen and under the header's lines on a phone (the song's lyrics link). */
   titleAside?: ReactNode;
@@ -99,40 +97,23 @@ export async function RecordPage({
     end: <OutsideLinks links={record.links} about={about} />,
   });
 
-  const titleSize = name.length > LONG_TITLE ? "text-title sm:text-4xl lg:text-5xl" : "text-record-phone sm:text-record";
-  const title = (
-    // Beside an aside, the title takes the free width and shrinks first, so the aside stays at its right while both fit.
-    <div className={`flex min-w-0 flex-col gap-2 ${titleAside ? "flex-[1_1_32rem]" : ""}`}>
-      <h1 className={`break-words font-display font-semibold tracking-tight text-ink ${titleSize}`}>{name}</h1>
-      {header}
-    </div>
-  );
-
   return (
     <>
       <article className={`${theme} w-full`}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(jsonLd(url)) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(crumbs) }} />
-        <BandHero
+        <PageHero
           theme={theme}
-          band={label}
+          name={name}
+          label={label}
           top={<Breadcrumbs steps={chainInHeader ? steps : [list]} current={name} tinted />}
           actions={<RecordEditLink type={kind} id={record.id} />}
-          heading={
-            titleAside ? (
-              <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4">
-                {title}
-                {titleAside}
-              </div>
-            ) : (
-              title
-            )
-          }
-          facts={facts ? <div className="mt-4">{facts}</div> : null}
-        >
-          {belowFacts ?? <div className="pb-5" />}
-        </BandHero>
-        <div data-record-body className="mx-auto w-full max-w-page px-4 py-6 sm:px-6 lg:px-10">
+          header={header}
+          titleAside={titleAside}
+          facts={facts}
+          belowFacts={belowFacts}
+        />
+        <div data-record-body className={`${PAGE_COLUMN} py-6`}>
           {/* Each section is as wide as its content (HSA-663), never wider than the column: a heading's rule ends with its section. A long list takes the whole column (`ListSection`). */}
           <div className="flex flex-col items-start gap-6 *:max-w-full">
             {record.pageText ? <PublicText source={record.pageText} /> : null}
@@ -175,7 +156,7 @@ export function SideBySide({ children }: { children: ReactNode }) {
 export function recordRoute<P extends object>(Page: (props: P) => Promise<ReactNode>) {
   return function RecordRoute(props: P) {
     return (
-      <Suspense fallback={<p className="mx-auto w-full max-w-page p-8">Loading…</p>}>
+      <Suspense fallback={<p className={`${PAGE_COLUMN} py-8`}>Loading…</p>}>
         <Page {...props} />
       </Suspense>
     );

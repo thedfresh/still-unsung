@@ -62,48 +62,21 @@ export function isTownKind(kind: string | null): boolean {
   return kind !== null && TOWN_KINDS.has(kind);
 }
 
-/** The noun of each sort of place, one and many: a list of places inside names them by their sort. */
-const PLACE_NOUNS = {
-  venue: ["venue", "venues"],
-  town: ["town", "towns"],
-  region: ["region", "regions"],
-  place: ["place", "places"],
-} as const;
-
-/** The sort of a place for the heading of a list: a venue, a town, a region, else a place. */
-function placeSort(kind: string | null): keyof typeof PLACE_NOUNS {
-  if (isVenueKind(kind)) return "venue";
-  if (isTownKind(kind)) return "town";
-  return kind === "region" ? "region" : "place";
-}
-
 /**
- * The heading of the places inside a place (HSA-665): their number and their sort, "15 venues",
- * "3 towns", "1 region". Places of mixed sorts are "places".
+ * What a place is and where it is, beside its name in the search results (HSA-678): "Town, MA";
+ * "Venue, Boston, MA". `within` is the places it is in, nearest first (`placeWithin`).
  */
-export function placesInsideHeading(kinds: readonly (string | null)[]): string {
-  const sorts = new Set(kinds.map(placeSort));
-  const [one, many] = PLACE_NOUNS[sorts.size === 1 ? [...sorts][0] : "place"];
-  return `${kinds.length} ${kinds.length === 1 ? one : many}`;
+export function placeKindLine(kind: string | null, within: readonly { name: string }[]): string {
+  const word = isTownKind(kind) ? "Town" : isVenueKind(kind) ? "Venue" : kind === "country" ? "Country" : "State or region";
+  return [word, ...within.map((place) => place.name)].join(", ");
 }
 
-/** The heading over the one show of a place (the size rule `one`, HSA-665). */
-export const ONE_SHOW_HEADING = "One show";
-
-/** The heading of the year group of a venue's shows that have no year (HSA-665). */
-export const NO_YEAR_HEADING = "Year not known";
-
-/** The table name of one year group of a venue's shows: "Shows in 1978". */
-export function yearShowsCaption(year: string): string {
-  return year === NO_YEAR_HEADING ? "Shows, year not known" : `Shows in ${year}`;
-}
-
-/** After the band of a show that used another name of the venue (HSA-665): "as The Door". */
+/** After a date of a show that used another name of the venue (HSA-665, HSA-676): "as The Door". */
 export function asNameText(name: string): string {
   return `as ${name}`;
 }
 
-/** After the band of a venue's show at a place inside the venue (a stage of a campus): "at Main Stage". */
+/** After a date of a venue's show at a place inside the venue (a stage of a campus): "at Main Stage". */
 export function atPlaceText(name: string): string {
   return `at ${name}`;
 }
@@ -125,16 +98,6 @@ export function otherNameWords(use: { shows: number; firstYear: number | null; l
  */
 export function nameNoteJoin(note: string): string {
   return /^[a-z]/.test(note.trim()) ? ", " : ". ";
-}
-
-/** The caption of the table of shows at a place. */
-export function placeShowsCaption(name: string): string {
-  return `Shows at ${name}`;
-}
-
-/** For a screen reader, what the count of a place inside opens: "the shows at Invented Hall". */
-export function placeShowsOpens(name: string): string {
-  return `the shows at ${name}`;
 }
 
 /** "12 shows", "1 show", "No shows". */
@@ -243,23 +206,21 @@ export function placeSummary(facts: SummaryFacts): string {
   return `${what} The archive records ${facts.totalShows} shows ${here}, from ${publicDate(facts.first).text} to ${publicDate(facts.last).text}.`;
 }
 
-/** The place list's words (HSA-443): its table's name, its search box and its column headings. */
+/** The place list's words (HSA-443, HSA-673): its table's name, its search box, its pills and its column headings, as drawn. */
 export const PLACE_LIST_WORDS = {
   caption: "Venues",
-  search: "Search venues, towns and regions",
+  search: "Search venues and towns",
   colPlace: "Venue",
-  colTown: "Town and region",
+  colTown: "Town",
   colShows: "Shows",
-  colFirst: "First show",
-  colLast: "Last show",
-  /** The heading over the table, under the browse list. */
-  table: "All venues",
-  browse: "Browse by place",
-  browseIntro: "Open a country, then its regions, towns and venues. The list follows the search and the sort below.",
+  colFirst: "First",
+  colLast: "Last",
+  country: "Country",
+  countryFind: "Find a country",
+  state: "State",
+  stateFind: "Find a state or region",
+  town: "Town",
+  townFind: "Find a town",
+  with: "Band or player",
+  withFind: "Find a band or a person",
 } as const;
-
-/** The totals line of the place list (HSA-489): "369 venues in 210 towns and 9 countries". */
-export function placeTotalsText(totals: { venues: number; towns: number; countries: number }): string {
-  const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
-  return `${n(totals.venues, "venue", "venues")} in ${n(totals.towns, "town", "towns")} and ${n(totals.countries, "country", "countries")}, each with at least one show.`;
-}

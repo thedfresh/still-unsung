@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { RecordListJsonLd } from "@/components/ui/json-ld-blocks";
-import { PAGE_TITLE } from "@/components/ui/styles";
+import { PAGE_COLUMN, PAGE_TITLE } from "@/components/ui/styles";
 import { BandListView } from "@/components/ui/band/band-list-view";
 import { RECORD_KINDS } from "@/components/ui/record/record-kinds";
 import { bandThemeClass } from "@/lib/band-theme";
@@ -15,7 +15,7 @@ import { SITE_NAME } from "@/lib/site-config";
 const BANDS_PATH = RECORD_KINDS.Band.list.path;
 
 /** The class of the page's `<article>`. */
-export const BANDS_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-9 px-4 py-6 sm:px-6`;
+export const BANDS_ARTICLE_CLASS = `${bandThemeClass({ slug: "robert-hunter" })} ${PAGE_COLUMN} flex flex-col gap-9 py-6`;
 
 /** The band list's metadata (A5.1, HSA-254). It has one address, and that address is indexed. */
 export function bandsPageMetadata(): Promise<Metadata> {

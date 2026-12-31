@@ -7,4 +7,5 @@ export * from "./people";
 export * from "./performances";
 export * from "./plays";
 export * from "./shows";
+export * from "./spans";
 export * from "./where";

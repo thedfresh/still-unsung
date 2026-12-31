@@ -36,7 +36,7 @@ const SortContext = createContext<SortControl | null>(null);
 
 /** The sort the address holds, and a tap that sorts in the page and writes the address (`history.replaceState`). */
 function useSort({ columns, defaults }: SortSetup): SortControl {
-  const address = useAddressState(columns, defaults, "tab", [""]);
+  const address = useAddressState(columns, defaults);
   const [state, setState] = useState<Sort>({ sort: address.sort, dir: address.dir });
   return {
     state,
@@ -77,7 +77,7 @@ function SortControls({ setup, control }: { setup: SortSetup; control: SortContr
         {keptParams(params.toString()).map(([name, value]) => (
           <input key={`${name}=${value}`} type="hidden" name={name} value={value} />
         ))}
-        <NoScriptForm id={id} columns={setup.columns} state={{ q: "", tab: "", ...state }} picks={[]} />
+        <NoScriptForm id={id} columns={setup.columns} state={{ q: "", ...state }} picks={[]} />
       </form>
     </>
   );

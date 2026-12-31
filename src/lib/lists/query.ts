@@ -10,7 +10,8 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 
 /** The fields of an address, as the address parser reads them: each key with every value it has. */
 export function paramsOf(entries: Iterable<[string, string]>): SearchParams {
-  const params: Record<string, string[]> = {};
+  // No prototype: "constructor" and "__proto__" are names like any other in an address.
+  const params = Object.create(null) as Record<string, string[]>;
   for (const [name, value] of entries) (params[name] ??= []).push(value);
   return params;
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PLAIN_SHOW_LIST } from "./show-list";
-import { browserFilterOf, kindCounts, linkChips, listFilterHref, listFilterOf, NO_BROWSER_FILTER, packFlags, periodOfPath, pillWords, sameFilter, shownIds, unpackFlags, withBrowserFilter, yearBars, yearChoices, yearsWithShows, type BrowserFilter, type ShowFlags } from "./show-filters";
+import { browserFilterOf, datesInSentence, kindCounts, listFilterOf, NO_BROWSER_FILTER, packFlags, periodOfPath, pillWords, sameFilter, serverQueryOf, shownIds, unpackFlags, withBrowserFilter, yearCounts, yearsWithShows, type BrowserFilter, type ShowFlags } from "./show-filters";
+import { listFilterHref } from "./link-filters";
+import { listHeadingName, listTitle } from "./list-title";
 import { monthPeriod, parsePeriod, periodSteps, yearPeriod, yearsPeriod } from "./period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
@@ -44,41 +46,51 @@ describe("the pill row's filters (HSA-593)", () => {
     ]);
   });
 
-  it("draws a bar for every year of the span, counted under every filter but the dates; a year with no show is a gap", () => {
-    expect(yearBars(FLAGS, { ...NO_BROWSER_FILTER, dates: yearPeriod(1980), setlist: true }, { first: 1978, last: 1982 })).toEqual([
-      { year: 1978, count: 1, hasShows: true },
-      { year: 1979, count: 0, hasShows: false },
-      { year: 1980, count: 0, hasShows: true },
-      { year: 1981, count: 0, hasShows: false },
-      { year: 1982, count: 1, hasShows: true },
-    ]);
-  });
-
-  it("lists only the years with shows in the year pickers, each with its count under every filter but the dates (HSA-618)", () => {
-    const choices = yearChoices(FLAGS, { ...NO_BROWSER_FILTER, dates: monthPeriod(1980, 2), setlist: true });
-    expect(choices).toEqual([
-      { year: 1978, count: 1 },
-      { year: 1980, count: 0 },
+  it("filters by a day of any year, by the server's rule: only a show with that month and day (HSA-672)", () => {
+    const may13 = { ...NO_BROWSER_FILTER, on: { month: 5, day: 13 } };
+    expect([...shownIds(FLAGS, may13)]).toEqual([1]);
+    expect([...shownIds(FLAGS, { ...may13, dates: yearPeriod(1980) })]).toEqual([]);
+    expect([...shownIds(FLAGS, { ...NO_BROWSER_FILTER, on: { month: 5, day: 14 } })]).toEqual([]);
+    // The years' counts leave out the dates, the day too.
+    expect(yearCounts(FLAGS, may13)).toEqual([
+      { year: 1978, count: 2 },
+      { year: 1980, count: 1 },
       { year: 1982, count: 1 },
     ]);
-    expect(yearChoices(FLAGS, NO_BROWSER_FILTER).map((one) => one.count)).toEqual([2, 1, 1]);
-    // An old address's span may end in a year with no show: the pickers keep it, at 0.
-    expect(yearChoices(FLAGS, NO_BROWSER_FILTER, [1975, 1980]).map((one) => one.year)).toEqual([1975, 1978, 1980, 1982]);
     expect(yearsWithShows(FLAGS)).toEqual([1978, 1980, 1982]);
   });
 
   it("names a pill's value when it is in use", () => {
-    expect(pillWords(NO_BROWSER_FILTER)).toEqual({ years: "Years", bands: "Band", kinds: "Kind of show" });
-    expect(pillWords({ ...NO_BROWSER_FILTER, dates: yearsPeriod(1976, 1978), bands: ["comfort"], kinds: ["studio"] })).toEqual({ years: "1976–1978", bands: "Comfort", kinds: "Studio sessions" });
-    expect(pillWords({ ...NO_BROWSER_FILTER, dates: yearPeriod(1978), bands: ["comfort", "roadhog"], kinds: ["concerts", "spoken"] })).toEqual({ years: "1978", bands: "2 bands", kinds: "2 kinds" });
-    expect(pillWords(dated("1978-05")).years).toBe("May 1978");
+    expect(pillWords(NO_BROWSER_FILTER)).toEqual({ dates: "Dates", bands: "Band", kinds: "Kind of show" });
+    expect(pillWords({ ...NO_BROWSER_FILTER, dates: yearsPeriod(1976, 1978), bands: ["comfort"], kinds: ["studio"] })).toEqual({ dates: "1976–1978", bands: "Comfort", kinds: "Studio sessions" });
+    expect(pillWords({ ...NO_BROWSER_FILTER, dates: yearPeriod(1978), bands: ["comfort", "roadhog"], kinds: ["concerts", "spoken"] })).toEqual({ dates: "1978", bands: "2 bands", kinds: "2 kinds" });
+    expect(pillWords(dated("1978-05")).dates).toBe("May 1978");
+    expect(pillWords({ ...NO_BROWSER_FILTER, on: { month: 5, day: 8 } }).dates).toBe("May 8");
     expect(pillWords({ ...NO_BROWSER_FILTER, kinds: ["concerts", "studio", "interviews", "spoken"] }).kinds).toBe("Kind of show");
+  });
+
+  it("names the dates in the title and the heading: a period, a day of any year, or both (HSA-672)", () => {
+    expect(listTitle(NO_BROWSER_FILTER)).toBe("Shows – StillUnsung");
+    expect(listTitle({ ...NO_BROWSER_FILTER, dates: yearPeriod(1978), on: null })).toBe("Shows in 1978 – StillUnsung");
+    expect(listTitle({ ...NO_BROWSER_FILTER, dates: null, on: { month: 5, day: 8 } })).toBe("Shows on May 8 – StillUnsung");
+    expect(listTitle({ ...NO_BROWSER_FILTER, dates: yearsPeriod(1977, 1979), on: { month: 5, day: 8 } })).toBe("Shows on May 8 from 1977 to 1979 – StillUnsung");
+    expect(listHeadingName({ ...NO_BROWSER_FILTER, on: { month: 5, day: 8 } })).toBe("May 8");
+    expect(listHeadingName(dated("1978-04"))).toBe("April 1978");
+    expect(datesInSentence({ dates: monthPeriod(1966, 4), on: null })).toBe("in April 1966");
   });
 
   it("reads the address into the pills and writes the pills back, keeping a link's filters", () => {
     const query = parseShowListQuery({ date: "1976--1978", band: ["roadhog", "comfort"], kind: "studio", rec: "1", place: "Testville" });
     const filter = browserFilterOf(query);
-    expect(filter).toEqual({ dates: yearsPeriod(1976, 1978), bands: ["roadhog", "comfort"], kinds: ["studio"], rec: true, setlist: false });
+    expect(filter).toEqual({ dates: yearsPeriod(1976, 1978), on: null, bands: ["roadhog", "comfort"], kinds: ["studio"], rec: true, setlist: false });
+    // A day of any year is a pill's filter too (HSA-672): it reads and writes back as `on`.
+    const day = browserFilterOf(parseShowListQuery({ on: "05-08", band: "comfort" }));
+    expect(day.on).toEqual({ month: 5, day: 8 });
+    expect(withBrowserFilter(PLAIN_SHOW_LIST, day).on).toBe("05-08");
+    expect(withBrowserFilter(PLAIN_SHOW_LIST, NO_BROWSER_FILTER).on).toBe("");
+    // The server loads every show for it, as for a date: the browser hides the rest.
+    expect(serverQueryOf(parseShowListQuery({ on: "05-08", song: "Tiger Rose" }))).toMatchObject({ on: "", song: "Tiger Rose" });
+    expect(sameFilter(day, { ...day, on: { month: 5, day: 9 } })).toBe(false);
     // The address keeps the fixed orders: the groups' order and the kinds' order.
     const back = withBrowserFilter(query, { ...filter, kinds: ["spoken", "concerts"], bands: ["comfort", "robert-hunter"] });
     expect([back.band, back.kind, back.place, back.date]).toEqual([["robert-hunter", "comfort"], ["concerts", "spoken"], "Testville", "1976-1978"]);
@@ -87,13 +99,6 @@ describe("the pill row's filters (HSA-593)", () => {
     expect(sameFilter(dated("1978"), dated("1978-05"))).toBe(false);
   });
 
-  it("shows a chip only for a filter that a link sets, its address keeping the pills", () => {
-    // Every readable date is the Years pill's (HSA-631), a month too.
-    expect(linkChips({ ...PLAIN_SHOW_LIST, date: "1978-05", band: ["comfort"], rec: true })).toEqual([]);
-    const chips = linkChips({ ...PLAIN_SHOW_LIST, date: "1978-13", song: "Tiger Rose", band: ["comfort"], kind: ["concerts"] });
-    expect(chips.map((chip) => chip.label)).toEqual(["Date: “1978-13”", "Song: Tiger Rose"]);
-    expect(chips[1].href).toBe("/shows?band=comfort&date=1978-13&kind=concerts");
-  });
 });
 
 describe("the show list's address follows its filter (HSA-631)", () => {

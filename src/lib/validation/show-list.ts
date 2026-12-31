@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseBandGroup, type BandGroup } from "@/lib/band-group";
 import { pageParam, parseQuery, searchParam, type SearchParams } from "@/lib/lists/query";
-import { kindsOfOldAddress, parseKinds, type KindKey } from "@/lib/shows/show-kinds";
+import { isKindKey, kindsOfOldAddress, parseKinds, type KindKey } from "@/lib/shows/show-kinds";
 
 const text = searchParam;
 
@@ -11,15 +11,15 @@ const text = searchParam;
  * `parseShowListQuery`, with the switches and the year boxes (HSA-584).
  */
 export const showListParamsSchema = z.object({
-  /** A year, month, date or range, as in the period addresses: "1978", "1978-05", "1978--1980". */
-  date: z.string().trim().max(30).regex(/^[0-9-]+$/).catch(""),
-  /** A month and day of any year, "05-13": the shows on this day. */
-  on: z.string().trim().regex(/^\d{2}-\d{2}$/).catch(""),
-  /** Part of a place name: a venue, a town, a region or a country. */
+  /** A year, month, date or range, as in the period addresses: "1978", "1978-05", "1978--1980". Any other text stays: the page says it cannot read it (HSA-674). */
+  date: text,
+  /** A month and day of any year, "05-13": the shows on this day. Any other text stays, as for `date`. */
+  on: text,
+  /** A place's slug, or part of a place name: a venue, a town, a region or a country (`pickedRecords`). */
   place: text,
-  /** Part of a band's or a person's name. */
+  /** "band:" or "person:" and the slug, or part of a band's or a person's name. */
   who: text,
-  /** Part of a song's title or one of its other names. */
+  /** A song's slug, or part of its title or of one of its other names. */
   song: text,
   /** "1": also list the shows that do not count (canceled, spurious, a studio date). */
   all: z.string().catch("").transform((value) => value === "1"),
@@ -38,6 +38,8 @@ export type ShowListQuery = z.infer<typeof showListParamsSchema> & {
   rec: boolean;
   /** Only the shows with a known setlist: a public segment (`setlist=1`). */
   setlist: boolean;
+  /** The `band` and `kind` values the list does not know, each as in the address ("band=nonsense"): the page says so (HSA-674). */
+  unread: string[];
 };
 
 /**
@@ -101,6 +103,12 @@ export function hasYearBoxes(params: SearchParams): boolean {
   return yearOf(params, "from") !== null || yearOf(params, "to") !== null;
 }
 
+/** The values of `band` or `kind` that the list does not know, as "band=nonsense". */
+function unreadValues(params: SearchParams, key: "band" | "kind", known: (value: string) => boolean): string[] {
+  const values = valuesOf(params, key).map((value) => value.trim());
+  return [...new Set(values.filter((value) => value !== "" && !known(value)))].map((value) => `${key}=${value}`);
+}
+
 /** The ticked kinds: the `kind` values, else the old keys of HSA-592. */
 function kindOf(params: SearchParams): KindKey[] {
   const values = valuesOf(params, "kind");
@@ -109,7 +117,8 @@ function kindOf(params: SearchParams): KindKey[] {
 }
 
 /**
- * Parse the show list's `searchParams`. A band value that is not one of the six groups drops out.
+ * Parse the show list's `searchParams`. A band value that is not one of the six groups, or a kind
+ * that is not one of the four, goes to `unread`: no show matches it, and the page says so.
  * The Years boxes (`from`, `to`, sent by the form with no JavaScript) replace `date`.
  */
 export function parseShowListQuery(params: SearchParams, span?: YearSpan): ShowListQuery {
@@ -123,5 +132,6 @@ export function parseShowListQuery(params: SearchParams, span?: YearSpan): ShowL
     kind: kindOf(params),
     rec: switchOf(params, "rec", false),
     setlist: switchOf(params, "setlist", false),
+    unread: [...unreadValues(params, "band", (value) => parseBandGroup(value) !== null), ...unreadValues(params, "kind", isKindKey)],
   };
 }

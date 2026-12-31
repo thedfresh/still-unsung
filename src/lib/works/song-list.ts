@@ -7,7 +7,7 @@ import type { ListAddress } from "@/lib/lists/address";
 import { compareNames } from "@/lib/order/names";
 import type { SongListQuery } from "@/lib/validation/song-list";
 
-/** The song list: `/songs`, sorted by documented setlists, most first (user, 2026-12-23). A search, a tab or a filter is not indexed. */
+/** The song list: `/songs`, sorted by documented setlists, most first (user, 2026-12-23). A search or a picked name is not indexed. */
 export const SONGS_LIST: ListAddress<SongListQuery> = {
   path: "/songs",
   defaults: { q: "", sort: "plays", dir: "", wrote: "", sang: "", with: "" },
@@ -15,6 +15,6 @@ export const SONGS_LIST: ListAddress<SongListQuery> = {
 };
 
 /** Every song, in title order (a leading article ignored: "The Wheel" sorts under W). */
-export function songsByTitle(rows: PublicSongRow[], names: SongListNames = { sang: [], with: [] }): PublicSongList {
-  return { rows: [...rows].sort((a, b) => compareNames(a.title, b.title)), total: rows.filter((row) => row.plays > 0).length, names };
+export function songsByTitle(rows: PublicSongRow[], names: SongListNames = { wrote: [], sang: [], with: [] }, picked: PublicSongList["picked"] = null): PublicSongList {
+  return { rows: [...rows].sort((a, b) => compareNames(a.title, b.title)), total: rows.filter((row) => row.plays > 0).length, names, picked };
 }

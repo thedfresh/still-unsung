@@ -38,6 +38,26 @@ function bound(year: number, month: number | null, day: number | null): DateBoun
   return parseBound(text);
 }
 
+/** A month and a day with no year. */
+export interface DayOfYear {
+  month: number;
+  day: number;
+}
+
+/**
+ * A day of any year typed with its month's name: "May 8", "8 May", "May 8th". Null for any other
+ * text or an impossible day (February 29 is a day). The Dates picker reads it (HSA-672).
+ */
+export function parseDayOfYear(query: string): DayOfYear | null {
+  const words = query.trim().replace(/,/g, "").replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi, "$1").split(/\s+/);
+  if (words.length !== 2) return null;
+  const month = words.map(monthOf).find((value) => value !== null) ?? null;
+  const day = words.find((word) => /^\d{1,2}$/.test(word));
+  if (month === null || day === undefined) return null;
+  // 2000 is a leap year, so February 29 is a real day.
+  return bound(2000, month, Number(day)) ? { month, day: Number(day) } : null;
+}
+
 /** The date in the text, or null when the text is not a date. */
 export function parseDate(query: string): DateBound | null {
   const text = query.trim().replace(/\s+/g, " ");

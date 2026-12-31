@@ -1,22 +1,21 @@
 /**
- * The shows list's browser filters (HSA-591, HSA-593): the pills of the pill row (Years, Band,
+ * The shows list's browser filters (HSA-591, HSA-593): the pills of the pill row (Dates, Band,
  * Kind of show, Has a recording, Has a setlist). The server works out a few facts about each show
  * once (`ShowFlags`, by the rules of `src/lib/data/shows/public-list.ts`); the page then hides and
  * shows rows by comparing those facts, with no request to the server. The date span is any period
- * the address names: a year, a month, a day or a range (HSA-631). The filters a link sets (a song,
- * a band or person, a place, a day of the year, the shows that weren't) stay on the server: they
- * choose which shows load. Pure: no database, no React.
+ * the address names: a year, a month, a day or a range (HSA-631); the day of any year is one too
+ * (HSA-672). The filters the server applies (a band or player, a place, a song, the shows that weren't)
+ * are in `link-filters.ts`: they choose which shows load. Pure: no database, no React.
  */
 import { BAND_GROUPS, BAND_GROUP_LABELS, type BandGroup } from "@/lib/band-group";
-import type { ShowListQuery, YearSpan } from "@/lib/validation/show-list";
+import type { ShowListQuery } from "@/lib/validation/show-list";
 import type { BandChip } from "@/lib/data/public/show-list-types";
 import type { ShowTypeKind } from "@/lib/data/wording/shows";
-import { listHref } from "@/lib/lists/address";
-import { liesWithin } from "@/lib/order/date-range";
-import { SITE_NAME } from "@/lib/site-config";
-import { isWholeYears, parsePeriod, periodPath, periodText, periodTitle, periodWords, type Period } from "./period";
-import { PLAIN_SHOW_LIST, SHOWS_LIST, showListChips, yearsWords, type ShowListChip } from "./show-list";
+import { fallsOnDay, liesWithin } from "@/lib/order/date-range";
+import { isWholeYears, parsePeriod, periodInSentence, periodText, periodWords, type Period } from "./period";
+import { monthDayText, monthDayWords, parseMonthDay, showCountWords, yearsWords, type MonthDay } from "./show-list";
 import { KIND_KEYS, KIND_NAMES, isOfKind, kindPasses, tidyKinds, type KindKey, type ShowKinds } from "./show-kinds";
+import { rollUpStyle } from "./roll-up";
 
 /**
  * Show facts packed for the browser (HSA-600): one short word per show, not a labelled record, so
@@ -96,6 +95,11 @@ export interface BrowserFilter {
    * passes when its whole known date lies inside (`passes`). Null: every date.
    */
   dates: Period | null;
+  /**
+   * A day of any year (`on=05-08`, HSA-672): a show passes when its month and day are this one
+   * (`fallsOnDay`). Null: every day.
+   */
+  on: MonthDay | null;
   bands: BandGroup[];
   /** The kinds ticked; none means every kind. */
   kinds: KindKey[];
@@ -104,16 +108,21 @@ export interface BrowserFilter {
 }
 
 /** No browser filter: every loaded show shows. */
-export const NO_BROWSER_FILTER: BrowserFilter = { dates: null, bands: [], kinds: [], rec: false, setlist: false };
+export const NO_BROWSER_FILTER: BrowserFilter = { dates: null, on: null, bands: [], kinds: [], rec: false, setlist: false };
 
 /** The date span of a `date` value: any period an address can name; null for none, or for a date the list cannot read. */
 function datesOf(date: string): Period | null {
   return date ? parsePeriod(date) : null;
 }
 
-/** The browser filters of an address's query. Every readable date is one of them (HSA-631). */
+/** The day of an `on` value; null for none, or for a day the list cannot read. */
+function dayOf(on: string): MonthDay | null {
+  return on ? parseMonthDay(on) : null;
+}
+
+/** The browser filters of an address's query. Every readable date (HSA-631) and day of the year (HSA-672) is one of them. */
 export function browserFilterOf(query: ShowListQuery): BrowserFilter {
-  return { dates: datesOf(query.date), bands: [...query.band], kinds: [...query.kind], rec: query.rec, setlist: query.setlist };
+  return { dates: datesOf(query.date), on: dayOf(query.on), bands: [...query.band], kinds: [...query.kind], rec: query.rec, setlist: query.setlist };
 }
 
 /**
@@ -136,30 +145,31 @@ export function listFilterOf(path: string, query: ShowListQuery): BrowserFilter 
   return { ...filter, dates: periodOfPath(path) ?? filter.dates };
 }
 
-/**
- * The one address of the show list under a filter (HSA-631): the date span as the path (one year,
- * month or day: `/shows/1979`; whole years: `/shows/1977-1979`; any other range:
- * `/shows/1978-05--1978-08`; no date: `/shows`), the other filters in the query.
- */
-export function listFilterHref(filter: BrowserFilter): string {
-  const path = filter.dates ? periodPath(filter.dates) : SHOWS_LIST.path;
-  return listHref({ ...SHOWS_LIST, path }, withBrowserFilter(PLAIN_SHOW_LIST, { ...filter, dates: null }));
-}
+/** The date parts of a filter: the period and the day of any year. */
+export type DateFilter = Pick<BrowserFilter, "dates" | "on">;
 
 /**
- * The show list's whole `<title>` for a date span (HSA-631): "Shows in 1978 – StillUnsung", "Shows
- * from 1977 to 1979 – StillUnsung", or "Shows – StillUnsung" with no date. The server's head and
- * the page's own title after a filter change use it.
+ * The words of a filter's dates (HSA-672): the period ("1978", "May 1978", "1977 to 1979"), the day
+ * of any year ("May 8"), or both ("May 8 in 1978"). Null with no date.
  */
-export function listTitle(dates: Period | null): string {
-  return `${dates ? periodTitle(dates) : "Shows"} – ${SITE_NAME}`;
+export function datesWords({ dates, on }: DateFilter): string | null {
+  if (on) return dates ? `${monthDayWords(on)} ${periodInSentence(dates)}` : monthDayWords(on);
+  return dates ? periodWords(dates) : null;
 }
 
-/** The address's query with these browser filters in place of its own. A date the list cannot read stays. */
+/** The dates inside a sentence: "in 1978", "on May 13, 1978", "from 1977 to 1979", "on May 8", "on May 8 in 1978". */
+export function datesInSentence({ dates, on }: DateFilter): string | null {
+  if (on) return `on ${datesWords({ dates, on })}`;
+  return dates ? periodInSentence(dates) : null;
+}
+
+/** The address's query with these browser filters in place of its own. A date or a day the list cannot read stays. */
 export function withBrowserFilter(query: ShowListQuery, filter: BrowserFilter): ShowListQuery {
   const ownDate = query.date && !datesOf(query.date) ? query.date : "";
   const date = filter.dates ? periodText(filter.dates) : ownDate;
-  return { ...query, date, band: BAND_GROUPS.filter((group) => filter.bands.includes(group)), kind: tidyKinds(filter.kinds), rec: filter.rec, setlist: filter.setlist, page: 1 };
+  const ownDay = query.on && !dayOf(query.on) ? query.on : "";
+  const on = filter.on ? monthDayText(filter.on) : ownDay;
+  return { ...query, date, on, band: BAND_GROUPS.filter((group) => filter.bands.includes(group)), kind: tidyKinds(filter.kinds), rec: filter.rec, setlist: filter.setlist, page: 1 };
 }
 
 /** The query the server loads by: the address's query with no browser filter. */
@@ -169,7 +179,7 @@ export function serverQueryOf(query: ShowListQuery): ShowListQuery {
 
 /** True when the two filters are the same. */
 export function sameFilter(a: BrowserFilter, b: BrowserFilter): boolean {
-  const dates = (f: BrowserFilter) => (f.dates ? periodText(f.dates) : "");
+  const dates = (f: BrowserFilter) => `${f.dates ? periodText(f.dates) : ""} ${f.on ? monthDayText(f.on) : ""}`;
   const set = (values: readonly string[]) => [...values].sort().join();
   return dates(a) === dates(b) && set(a.bands) === set(b.bands) && set(tidyKinds(a.kinds)) === set(tidyKinds(b.kinds)) && a.rec === b.rec && a.setlist === b.setlist;
 }
@@ -185,14 +195,16 @@ type Skip = "dates" | "bands" | "kinds";
 /**
  * True when the show passes the filter: the one rule of the browser and of the style the server
  * draws (`hiddenCardsStyle`). The date span uses the archive's partial-date rule (`liesWithin`): a
- * show dated "1978" is in 1978 but not in May 1978. `skip` leaves one filter out, for that pill's
- * own counts.
+ * show dated "1978" is in 1978 but not in May 1978. The day of any year uses the server's "on this
+ * day" rule (`fallsOnDay`). `skip` leaves one filter out, for that pill's own counts; "dates"
+ * leaves out the period and the day.
  */
 export function passes(show: ShowFlags, filter: BrowserFilter, skip?: Skip): boolean {
   if (skip !== "kinds" && !kindPasses(kindsOf(show), filter.kinds)) return false;
   if (filter.rec && !show.rec) return false;
   if (filter.setlist && !show.setlist) return false;
   if (skip !== "dates" && filter.dates && !liesWithin(show, filter.dates.from, filter.dates.to)) return false;
+  if (skip !== "dates" && filter.on && !fallsOnDay({ dateMonth: show.month, dateDay: show.day }, filter.on.month, filter.on.day)) return false;
   if (skip !== "bands" && filter.bands.length > 0 && !filter.bands.includes(show.group)) return false;
   return true;
 }
@@ -202,26 +214,98 @@ export function shownIds(shows: readonly ShowFlags[], filter: BrowserFilter): Se
   return new Set(shows.flatMap((show) => (passes(show, filter) ? [show.id] : [])));
 }
 
-/** A section of server-drawn cards (a year of the shows page) and the shows in it. */
-export interface CardSection {
-  key: string;
-  ids: number[];
+/** The counts of a list page's key facts (HSA-670). */
+export interface ListFacts {
+  shows: number;
+  /** The shows with a known setlist. */
+  setlists: number;
+  /** The shows with a public recording. */
+  recordings: number;
 }
 
 /**
- * The style that hides server-drawn cards in place (HSA-594, HSA-608): each card whose show is not
- * shown (`data-show-card`), each section left with no card (`data-card-group`), and the list's key
- * when no section is left (`data-setlist-key`, HSA-638). Null when
- * nothing hides. The server draws it too, so a filtered address works with no script.
+ * The key facts of a show list (HSA-670): the shows that pass the filter, and how many of them have
+ * a known setlist and a public recording. The same rule as the list's own filters (`passes`), so
+ * the header of `/shows/1978` counts the shows the list shows with no other filter.
  */
-export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[]): string | null {
-  const empty = sections.filter((section) => section.ids.every((id) => !shown.has(id)));
+export function listFacts(shows: readonly ShowFlags[], filter: BrowserFilter = NO_BROWSER_FILTER): ListFacts {
+  const shown = shows.filter((show) => passes(show, filter));
+  return { shows: shown.length, setlists: shown.filter((show) => show.setlist).length, recordings: shown.filter((show) => show.rec).length };
+}
+
+/**
+ * A section of server-drawn cards (a year of the shows page) and the shows in it. A year of the
+ * show list holds its months (HSA-671): then its shows are its months' shows, and `ids` is empty.
+ */
+export interface CardSection {
+  key: string;
+  ids: number[];
+  /** The rows of the section that hold more than one show (`rolledIds`), each by its shows' IDs. */
+  rolls?: number[][];
+  /** True when the section has a small heading over each of its two columns (a song page's gaps). */
+  columnHeads?: boolean;
+  /** The months of a year of the show list, each a section of its own, in the list's order. */
+  months?: CardSection[];
+}
+
+/** The shows of a section: its own, or its months'. */
+function sectionIds(section: CardSection): number[] {
+  return section.months ? section.months.flatMap(sectionIds) : section.ids;
+}
+
+/**
+ * Which headings the show list shows for a filter (HSA-671; plan log, 2026-12-30): a heading for
+ * each month when the filter's dates lie inside one year, else a heading for each year. The same
+ * rule on both servers and in the browser: it decides the style (`hiddenCardsStyle`).
+ */
+export function listHeadings(filter: BrowserFilter): "year" | "month" {
+  return filter.dates && filter.dates.from.year === filter.dates.to.year ? "month" : "year";
+}
+
+/**
+ * The style of a section's heading count when a filter hides some of its shows: the count the
+ * server drew hides, and the count left shows in its place (`data-count-of`).
+ */
+function countStyle(section: CardSection, left: number): string {
+  const count = `[data-count-of="${section.key}"]`;
+  return `${count}>*{display:none!important}${count}::after{content:"${showCountWords(left)}"}`;
+}
+
+/**
+ * The style that hides server-drawn shows in place (HSA-594, HSA-608): each show that is not
+ * shown (`data-show-card`), each section left with no show (`data-card-group`), and the list's key
+ * when no section is left (`data-setlist-key`, HSA-638). A rolled-up row keeps the dates and the
+ * count of the shows left in it (`rollUpStyle`, HSA-671). The show list's headings (HSA-671) are
+ * its months' with `headings` "month" (`listHeadings`), else its years'; each counts the shows
+ * left. Null when nothing changes. The server draws it too, so a filtered address works with no
+ * script.
+ */
+export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet<number>, sections: readonly CardSection[], headings: "year" | "month" = "year"): string | null {
+  const months = sections.flatMap((section) => section.months ?? []);
+  const empty = sections.filter((section) => sectionIds(section).every((id) => !shown.has(id)));
   const hidden = [
     ...flags.filter((one) => !shown.has(one.id)).map((one) => `[data-show-card="${one.id}"]`),
-    ...empty.map((section) => `[data-card-group="${section.key}"]`),
+    ...[...empty, ...months.filter((month) => month.ids.every((id) => !shown.has(id)))].map((section) => `[data-card-group="${section.key}"]`),
     ...(empty.length > 0 && empty.length === sections.length ? ['[data-setlist-key="list"]'] : []),
   ];
-  return hidden.length > 0 ? `${hidden.join(",")}{display:none}` : null;
+  const rolls = rollUpStyle(
+    [...sections, ...months].flatMap((section) => section.rolls ?? []),
+    shown,
+  );
+  const counts = [...sections, ...months].flatMap((section) => {
+    const ids = sectionIds(section);
+    const left = ids.filter((id) => shown.has(id)).length;
+    return left > 0 && left < ids.length ? [countStyle(section, left)] : [];
+  });
+  // One entry left fills one column: the second column's heading goes.
+  const heads = sections
+    .filter((section) => section.columnHeads && (section.rolls ?? []).filter((roll) => roll.some((id) => shown.has(id))).length === 1)
+    .map((section) => `[data-card-group="${section.key}"] .gap-heads>span+span{display:none!important}`);
+  // The list draws the years' headings; the months' show in their place (`line-month` in `globals.css`).
+  const level = headings === "month" && months.length > 0 ? ["[data-year-heading]{display:none!important}[data-month-heading]{display:flex!important}"] : [];
+  // "!important": a row's own class sets its display (`show-line`), and must not win.
+  const rules = [...(hidden.length > 0 ? [`${hidden.join(",")}{display:none!important}`] : []), ...rolls, ...counts, ...heads, ...level];
+  return rules.length > 0 ? rules.join("") : null;
 }
 
 /** Each year's count of shows under every filter but the dates, in year order. Years with no show that passes are left out. */
@@ -231,39 +315,9 @@ export function yearCounts(shows: readonly ShowFlags[], filter: BrowserFilter): 
   return [...counts].sort(([a], [b]) => a - b).map(([year, count]) => ({ year, count }));
 }
 
-/** One year of the Years pill: its count of shows under every filter but the dates. */
-export interface YearCount {
-  year: number;
-  count: number;
-}
-
-/** Every year with a show, earliest first: the steps of a year's ‹ › (`periodSteps`). */
+/** Every year with a show, earliest first: the Dates picker's years, and the steps of a year's header (`periodSteps`). */
 export function yearsWithShows(shows: readonly ShowFlags[]): number[] {
   return [...new Set(shows.flatMap((show) => (show.year === null ? [] : [show.year])))].sort((a, b) => a - b);
-}
-
-/**
- * The year chart's bars (HSA-593, HSA-618): every year of the span, earliest first, each with its
- * count under every filter but the dates. A year with no show that passes keeps its place at 0, so
- * the bars stay put while the other filters change. `hasShows` is false for a year with no show at
- * all: the chart draws a gap there, with no link.
- */
-export function yearBars(shows: readonly ShowFlags[], filter: BrowserFilter, span: YearSpan): (YearCount & { hasShows: boolean })[] {
-  const counts = new Map(yearCounts(shows, filter).map((one) => [one.year, one.count]));
-  const years = new Set(shows.map((show) => show.year));
-  return Array.from({ length: span.last - span.first + 1 }, (_, i) => span.first + i).map((year) => ({ year, count: counts.get(year) ?? 0, hasShows: years.has(year) }));
-}
-
-/**
- * The choices of the Years pill's two pickers (HSA-618): only the years that have a show, earliest
- * first, each with its count under every filter but the dates. `keep` adds years the pickers must
- * hold, such as the ends of a span an old address chose; they count 0 when no show is in them.
- */
-export function yearChoices(shows: readonly ShowFlags[], filter: BrowserFilter, keep: readonly number[] = []): YearCount[] {
-  const counts = new Map(yearCounts(shows, filter).map((one) => [one.year, one.count]));
-  const years = new Set(keep);
-  for (const show of shows) if (show.year !== null) years.add(show.year);
-  return [...years].sort((a, b) => a - b).map((year) => ({ year, count: counts.get(year) ?? 0 }));
 }
 
 /** The six band groups, each with its count under every filter but the band choice. */
@@ -281,26 +335,15 @@ export function kindCounts(shows: readonly ShowFlags[], filter: BrowserFilter): 
 
 /**
  * The words of the pills (HSA-593): a pill in use names its value ("1976–1978", "May 1978",
- * "Comfort", "2 bands", "Studio sessions", "2 kinds"); a pill not in use names its filter.
+ * "May 8", "Comfort", "2 bands", "Studio sessions", "2 kinds"); a pill not in use names its filter
+ * ("Dates", HSA-672).
  */
-export function pillWords(filter: BrowserFilter): { years: string; bands: string; kinds: string } {
+export function pillWords(filter: BrowserFilter): { dates: string; bands: string; kinds: string } {
   const kinds = tidyKinds(filter.kinds);
-  const { dates } = filter;
+  const { dates, on } = filter;
   return {
-    years: !dates ? "Years" : isWholeYears(dates) ? yearsWords({ from: dates.from.year, to: dates.to.year }) : periodWords(dates),
+    dates: dates && !on && isWholeYears(dates) ? yearsWords({ from: dates.from.year, to: dates.to.year }) : (datesWords(filter) ?? "Dates"),
     bands: filter.bands.length === 0 ? "Band" : filter.bands.length === 1 ? BAND_GROUP_LABELS[filter.bands[0]] : `${filter.bands.length} bands`,
     kinds: kinds.length === 0 ? "Kind of show" : kinds.length === 1 ? KIND_NAMES[kinds[0]] : `${kinds.length} kinds`,
   };
-}
-
-/** The keys of the chips that only a link sets: no pill has them. */
-const LINK_CHIP_KEYS = ["song", "who", "place", "on", "all"];
-
-/**
- * The chips of the filters that only a link sets (HSA-593), for beside Clear: a song, a band or
- * person, a place, a day of the year, a date the list cannot read, the shows that weren't. Each
- * chip's address drops its own filter and keeps the pills' filters.
- */
-export function linkChips(query: ShowListQuery): ShowListChip[] {
-  return showListChips(query).filter((chip) => LINK_CHIP_KEYS.includes(chip.key) || (chip.key === "date" && !datesOf(query.date)));
 }

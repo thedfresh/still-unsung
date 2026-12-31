@@ -95,6 +95,17 @@ export function townAndRegion(places: PlaceTree<TreePlace>, id: number): { town:
 }
 
 /**
+ * Where a place is, nearest first: its town and its region (`townAndRegion`); with no region above
+ * it, its country. What the search results say after a place's kind (`placeKindLine`).
+ */
+export function placeWithin(places: PlaceTree<TreePlace>, id: number): Named[] {
+  const { town, region } = townAndRegion(places, id);
+  const top = publicChain(places, id).at(-1);
+  const country = !region && top && top.id !== town?.id ? { id: top.id, name: top.name, slug: top.slug } : null;
+  return [town, region, country].filter((one): one is Named => one !== null && one.id !== id);
+}
+
+/**
  * The direct and total counts of every place (HSA-185): the shows the counting rule gives each
  * place, rolled up the tree. The admin asks for `every` show, the public pages for the `counted`
  * shows; the tree and the roll-up are the same. Two queries (one when the tree is already read).
@@ -112,4 +123,18 @@ export async function placeCounts(db: PrismaClient = getPrisma(), rule: ShowRule
 export async function placeSpans(db: PrismaClient = getPrisma()): Promise<Map<number, PlaceSpan>> {
   const [places, shows] = await Promise.all([tree(db), countedShowsAtPlaces(db)]);
   return spansOf(shows, places);
+}
+
+/**
+ * A place's public name for a list of filters (HSA-674): its main name, and the place it is in when
+ * another public place has the same name ("Portland, OR"; "Capitol Theatre, Concord"). Null when the
+ * place has no public name. The place list tells the names of one pill apart in the same way.
+ */
+export function nameToldApart(places: PlaceTree<TreePlace>, id: number): string | null {
+  const place = places.byId.get(id);
+  if (!isPublicPlace(place)) return null;
+  const shared = [...places.byId.values()].some((other) => other.id !== id && isPublicPlace(other) && other.name === place.name);
+  if (!shared) return place.name;
+  const above = publicChain(places, id).find((one) => one.id !== id && one.name !== place.name);
+  return above ? `${place.name}, ${above.name}` : place.name;
 }

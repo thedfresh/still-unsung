@@ -55,22 +55,21 @@ export function yearSpanText(first: number | null, last: number | null): string 
   return `${first}–${last}`;
 }
 
-/** The labels of the stat tiles of a place page and a band page. */
-export const RECORD_FACT_LABELS = {
+/** The labels of the key facts of a list page (HSA-670): Shows, a period, Songs and Places. Plural; `countLabel` makes "Show" under 1. */
+export const LIST_FACT_LABELS = {
   shows: "Shows",
+  setlists: "Setlists",
+  recordings: "With a recording",
   years: "Years",
-  yearsActive: "Years active",
-  members: "Members",
+  songs: "Songs",
+  venues: "Venues",
+  towns: "Towns",
+  countries: "Countries",
 } as const;
 
 /** The label under a counted figure: "Shows" under 34, "Show" under 1. The figure itself is the bare number (HSA-663). */
 export function countLabel(label: string, count: number): string {
-  return count === 1 ? label.replace(/s$/, "") : label;
+  if (count !== 1) return label;
+  return /ies$/.test(label) ? label.replace(/ies$/, "y") : label.replace(/s$/, "");
 }
 
-/** The headings of a place page's table of shows, by column key. */
-export const PLACE_SHOW_COLUMNS = {
-  date: "Date",
-  band: "Band",
-  venue: "Venue",
-} as const;

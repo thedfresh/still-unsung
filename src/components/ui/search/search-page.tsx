@@ -1,11 +1,16 @@
-import { PAGE_TITLE } from "@/components/ui/styles";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { island } from "@/components/ui/island";
+import { StreamedArticle, StreamedPart } from "@/components/ui/page-loading";
+import { EmptyCrumbs, PageHero, TitleWords } from "@/components/ui/record/page-hero";
+import { PAGE_COLUMN } from "@/components/ui/styles";
 import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
 import { foundSomething, SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
-import { find, type Found } from "@/lib/data/search";
+import { find } from "@/lib/data/search";
+import { foundRecords } from "@/lib/data/public/search-records";
+import { bestShows, dateShows, eventShows } from "@/lib/data/public/search-shows";
+import type { SearchParams } from "@/lib/lists/query";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
 
@@ -15,6 +20,8 @@ import { SITE_NAME } from "@/lib/site-config";
 
 /** The "Search again" box: the header box's island on the plain public server (HSA-613). */
 const AgainBox = island<SearchBoxProps>("search-box", SearchBox);
+
+const THEME = bandThemeClass({ slug: "robert-hunter" });
 
 /** The longest search text the page reads; the rest is cut. */
 const MAX_SEARCH = 100;
@@ -30,40 +37,61 @@ export function searchText(raw: string | readonly string[] | null | undefined): 
   return first?.slice(0, MAX_SEARCH) ?? "";
 }
 
-/** The box (which records the search) and the results of a search that has text. */
-function ResultsFor({ searched, found }: { searched: string; found: Found }) {
+/** The box (which records the search) and the results of a search that has text: the records with their totals, the events, and the shows of the best match or of the date. */
+async function ResultsFor({ searched, params }: { searched: string; params: SearchParams }) {
+  const found = await find(searched);
+  const { groups, best } = await foundRecords(found);
+  const [shows, events, date] = await Promise.all([bestShows(best, searched, params), eventShows(found.events), dateShows(found)]);
   return (
     <>
       <AgainBox key={searched} name="Search again" initial={searched} result={foundSomething(found) ? "found" : "none"} />
-      <SearchResults text={searched} found={found} />
+      <SearchResults text={searched} found={found} groups={groups} events={events} best={shows} date={date} />
     </>
   );
 }
 
-async function Results({ text }: { text: Promise<string> }) {
+/** The box and the results, in the page column under the header. */
+async function Results({ text, params }: { text: Promise<string>; params: Promise<SearchParams> }) {
   const searched = await text;
+  const empty = searched.trim() === "";
   return (
     <>
-      {searched.trim() === "" ? (
-        <>
-          <AgainBox key={searched} name="Search again" initial={searched} />
-          <p className="text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
-        </>
-      ) : (
-        <ResultsFor searched={searched} found={await find(searched)} />
-      )}
+      <div className={`${PAGE_COLUMN} flex flex-col py-6`}>
+        {empty ? (
+          <>
+            <AgainBox key={searched} name="Search again" initial={searched} />
+            <p className="mt-4 text-body">Type part of a name, or a date such as 1978-07-15, 7/15/78 or July 15 1978.</p>
+          </>
+        ) : (
+          <ResultsFor searched={searched} params={await params} />
+        )}
+      </div>
     </>
   );
 }
 
-/** The results page's body: the heading, the box with the searched text, and the results. */
-export function SearchArticle({ text }: { text: Promise<string> }) {
+/** The title of a search: the searched words, or "Search" with none. */
+const titleOf = (searched: string) => (searched.trim() === "" ? SEARCH_TITLE : searched);
+const SEARCH_TITLE = "Search";
+
+/**
+ * The results page's body: the tinted header (HSA-670), the record pages' own part (`PageHero`),
+ * then the box with the searched text and the results. With a search, the searched words are the
+ * title, under the breadcrumb "Search"; with none, the title is "Search". The header is in the
+ * shell on Next.js, and only the searched words stream into it, with "Search" as the fallback.
+ */
+export function SearchArticle({ text, params }: { text: Promise<string>; params: Promise<SearchParams> }) {
+  const hero = (
+    <PageHero
+      theme={THEME}
+      name={SEARCH_TITLE}
+      title={<StreamedPart value={text} render={(searched) => <TitleWords name={titleOf(searched)} />} fallback={SEARCH_TITLE} />}
+      top={<StreamedPart value={text} render={(searched) => (searched.trim() === "" ? <EmptyCrumbs /> : <Breadcrumbs steps={[]} current={SEARCH_TITLE} tinted />)} fallback={<EmptyCrumbs />} />}
+    />
+  );
   return (
-    <article className={`${bandThemeClass({ slug: "robert-hunter" })} mx-auto flex w-full max-w-site flex-col gap-4 px-4 py-6 sm:px-6`}>
-      <h1 className={PAGE_TITLE}>Search</h1>
-      <Suspense fallback={<p>Loading…</p>}>
-        <Results text={text} />
-      </Suspense>
-    </article>
+    <StreamedArticle className={`${THEME} w-full`} hero={hero}>
+      <Results text={text} params={params} />
+    </StreamedArticle>
   );
 }

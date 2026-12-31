@@ -184,6 +184,14 @@ export function listedShowWithPlayWhere(segment: Prisma.SegmentWhereInput = {}):
 }
 
 /**
+ * A played segment of a work at a listed show, by the rule of `listedShowWithPlayWhere` seen from
+ * the segment: the show list's Song picker counts each song's shows from these (HSA-679).
+ */
+export function listedPlayWhere(): Prisma.SegmentWhereInput {
+  return allOf(segmentLevel(false, { extent: { in: [...PLAYED_EXTENTS] }, workId: { not: null } }), { set: allOf(setLevel(), { show: listedShowWhere() }) });
+}
+
+/**
  * A performed song segment at a listed show whose type does not count (item 189): a studio
  * session, an interview. Any extent and any set type. The song page lists it, marked with the show
  * type; it counts in nothing.

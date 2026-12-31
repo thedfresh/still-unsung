@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { prerenderToNodeStream } from "react-dom/static";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FilteredCards, type FilteredCardsBase } from "@/components/ui/show/filtered-cards";
+import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
 import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import { hydrateIslands } from "@/public-server/browser/hydrate";
 import { pageLoads, useAddressPath, useAddressQuery, useGoTo } from "@/public-server/browser/page-address";
@@ -66,7 +67,7 @@ const GROUPS = [
   { key: "1978", ids: [1, 2, 3] },
   { key: "1980", ids: [4] },
 ];
-const BASE: FilteredCardsBase = { flags: packFlags(EVERY), span: { first: 1975, last: 1980 }, groups: GROUPS };
+const BASE: FilteredCardsBase = { flags: packFlags(EVERY), span: { first: 1975, last: 1980 }, groups: GROUPS, total: EVERY.length, links: NO_LINK_FILTERS };
 
 /** The page as the plain server sends it from `address`: the island (its HTML, props and script), then every card. */
 async function serverPage(address: string): Promise<void> {
@@ -92,13 +93,18 @@ const bar = () => screen.getByRole("search", { name: "Find shows" });
 const hiddenRules = () => document.querySelector("style")?.textContent ?? "";
 
 describe("the pill row island at a date address (HSA-631)", () => {
-  it("is drawn with no script: only the period's shows, its ‹ › links, its props and its bundle", async () => {
+  it("is drawn with no script: only the period's shows, its Dates pill, its props and its bundle", async () => {
     await serverPage("/shows/1978?setlist=1");
     const root = document.querySelector('[data-island="filtered-cards"]')!;
-    expect(within(root as HTMLElement).getByRole("link", { name: "After: 1980" }).getAttribute("href")).toBe("/shows/1980?setlist=1");
+    expect(root.querySelector('[data-pill="dates"]')?.textContent).toBe("1978");
+    // The ‹ › steps are the header's (HSA-672), not the row's.
+    expect(within(root as HTMLElement).queryAllByRole("link", { name: /^(Before|After):/ })).toEqual([]);
     expect(JSON.parse(root.nextElementSibling?.textContent ?? "")).toEqual({ base: BASE });
     expect(document.querySelector('script[type="module"]')?.getAttribute("src")).toBe(BUNDLE);
-    expect(hiddenRules()).toBe('[data-show-card="5"],[data-show-card="2"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none}');
+    // The year's heading counts the shows left (HSA-671).
+    expect(hiddenRules()).toBe(
+      '[data-show-card="5"],[data-show-card="2"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none!important}[data-count-of="1978"]>*{display:none!important}[data-count-of="1978"]::after{content:"2 shows"}',
+    );
     expect(root.querySelector("[data-show-card]")).toBeNull();
   });
 
@@ -115,30 +121,34 @@ describe("the pill row island at a date address (HSA-631)", () => {
     expect(screen.getByRole("status").textContent).toBe("1 of 5 shows");
     // The cards follow a frame later (HSA-618).
     act(() => vi.runAllTimers());
-    expect(hiddenRules()).toBe('[data-show-card="5"],[data-show-card="2"],[data-show-card="3"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none}');
+    expect(hiddenRules()).toBe(
+      '[data-show-card="5"],[data-show-card="2"],[data-show-card="3"],[data-show-card="4"],[data-card-group="1975"],[data-card-group="1980"]{display:none!important}[data-count-of="1978"]>*{display:none!important}[data-count-of="1978"]::after{content:"1 show"}',
+    );
     expect(window.location.pathname + window.location.search).toBe("/shows/1978?rec=1&setlist=1");
-    expect(within(bar()).getByRole("link", { name: "Before: 1975" }).getAttribute("href")).toBe("/shows/1975?rec=1&setlist=1");
-    fireEvent.click(within(bar()).getByRole("link", { name: "Clear filters" }));
+    expect(bar().querySelector('[data-pill="dates"]')?.textContent).toBe("1978");
+    fireEvent.click(within(bar()).getByRole("link", { name: "Clear all" }));
     expect(screen.getByRole("status").textContent).toBe("5 shows");
     act(() => vi.runAllTimers());
     expect(document.querySelector("style")).toBeNull();
     expect(window.location.pathname + window.location.search).toBe("/shows");
   });
 
-  it("filters a step and a span of years in place, with no page load", async () => {
+  it("filters a year and a span of years from the Dates picker in place, with no page load (HSA-672)", async () => {
     await serverPage("/shows/1978");
     await act(async () => void hydrateIslands("filtered-cards", FilteredCards));
-    fireEvent.click(within(bar()).getByRole("link", { name: "After: 1980" }));
+    fireEvent.click(bar().querySelector('[data-pill="dates"]') as HTMLElement);
+    const year = (one: number) => within(screen.getByRole("dialog", { name: "Dates" })).getByRole("button", { name: new RegExp(`^${one}, `) });
+    fireEvent.click(year(1980));
     act(() => vi.runAllTimers());
-    expect(window.location.pathname).toBe("/shows/1980");
+    expect(window.location.pathname).toBe("/shows/1978-1980");
+    expect(screen.getByRole("status").textContent).toBe("4 of 5 shows");
+    fireEvent.click(year(1975));
+    act(() => vi.runAllTimers());
+    expect(window.location.pathname).toBe("/shows/1975");
     expect(screen.getByRole("status").textContent).toBe("1 of 5 shows");
-    fireEvent.change(within(bar()).getByLabelText("From year"), { target: { value: "1975" } });
+    fireEvent.click(year(1975));
     act(() => vi.runAllTimers());
     expect(window.location.pathname).toBe("/shows");
-    fireEvent.change(within(bar()).getByLabelText("To year"), { target: { value: "1978" } });
-    act(() => vi.runAllTimers());
-    expect(window.location.pathname).toBe("/shows/1975-1978");
-    expect(screen.getByRole("status").textContent).toBe("4 of 5 shows");
     expect(pageLoads.assign).not.toHaveBeenCalled();
   });
 });
