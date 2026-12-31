@@ -113,16 +113,19 @@ test.describe("public show lists", () => {
     await expect(row(2)).toBeHidden();
     await kinds.getByRole("checkbox", { name: /^Interviews/ }).uncheck();
     await closePanel(kinds);
-    // Bands: several at once.
-    await chooseBand(page, "Guest Appearances");
-    await chooseBand(page, "Ad Hoc");
-    await expect(page).toHaveURL(/band=ad-hoc&band=guest-appearances/);
-    await expect(bar.locator('[data-pill="bands"]')).toHaveText(/^2 bands/);
+    // HSA-679: Band or player picks a band; the band groups' button is gone from a new address.
+    await expect(bar.getByRole("button", { name: "Band or player", exact: true })).toBeVisible();
+    await expect(bar.locator('[data-pill="bands"]')).toHaveCount(0);
     // Clear goes back to the plain page.
     await bar.getByRole("link", { name: "Clear all" }).click();
     await expect(page).toHaveURL(/\/shows$/);
     await expect(row(1)).toBeVisible();
     expect(loads).toEqual([]);
+    // An old address with a band group still works, and its button ticks several at once.
+    await page.goto("/shows?band=guest-appearances");
+    await chooseBand(page, "Ad Hoc");
+    await expect(page).toHaveURL(/band=ad-hoc&band=guest-appearances/);
+    await expect(bar.locator('[data-pill="bands"]')).toHaveText(/^2 bands/);
 
     // A place in the address lists at once, shows by name in the row, and the view is not indexed.
     await page.goto(`/shows?place=${encodeURIComponent(fixture.names.testville)}`);
@@ -171,8 +174,7 @@ test.describe("public show lists", () => {
     await expect(page.locator(`#shows-${fixture.year} a`)).toHaveAttribute("href", `/shows/${fixture.year}`);
     // Every show is on the page with no year chosen, and the Band panel filters it in place.
     await expect(page.locator(`a[href="/shows/${fixture.shows[2]}"]`).first()).toBeVisible();
-    await chooseBand(page, "Guest Appearances");
-    await expect(page).toHaveURL(/band=guest-appearances/);
+    await page.goto("/shows?band=guest-appearances");
     await expect(page.locator(`a[href="/shows/${fixture.shows[2]}"]`)).toHaveCount(0);
     // A year heading keeps the chosen band: the year page shows only that band (HSA-424).
     await page.locator(`#shows-${fixture.year} a`).click();

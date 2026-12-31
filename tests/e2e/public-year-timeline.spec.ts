@@ -1,7 +1,7 @@
 import { expect, test } from "../support/e2e";
 import { checkPage } from "../support/public-page";
 import { addTimelineFacts, seedShowList } from "../support/public-show-list-seed";
-import { chooseBand, closePanel, datesPill, filterBar, openPill } from "../support/show-filters";
+import { closePanel, datesPill, filterBar, openPill } from "../support/show-filters";
 
 // The year list as a timeline (HSA-385). Each test runs at phone, tablet and desktop widths (the
 // projects in playwright.config.ts); `checkPage` adds 1440 px and 390 px. Other tests write
@@ -81,7 +81,8 @@ test.describe("the year list's timeline", () => {
     const cards = page.locator("[data-show-card]:visible");
     await expect(cards).toHaveCount(5);
     // The invented bands fall in two groups: Hunter's other bands (Ad Hoc) and a band he sat in with.
-    await chooseBand(page, "Guest Appearances");
+    // An old address's band group (HSA-679: new picks go through Band or player).
+    await page.goto(`${path}?band=guest-appearances`);
     await expect(page).toHaveURL(new RegExp(`${path}\\?band=guest-appearances$`));
     await expect(filterBar(page).getByRole("status")).toHaveText(/^1 of \d+ shows$/);
     await expect(cards).toHaveCount(1);
