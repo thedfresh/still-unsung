@@ -4,17 +4,15 @@ import { prerenderToNodeStream } from "react-dom/static";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IslandKind } from "@/components/ui/island";
 import { InstantTable, type InstantTableProps } from "@/components/ui/list/instant-table";
-import { PerformanceTable } from "@/components/ui/song/performance-table";
-import type { PublicPerformance, PublicShowLabel } from "@/lib/data/public/work-types";
 import { startIsland as start } from "@/public-server/browser/island-test-page";
 import { pageLoads } from "@/public-server/browser/page-address";
 import { inRequest } from "@/public-server/request-context";
 import { island } from "@/public-server/stubs/island";
 
-// The song list's instant table and the song page's performances table as islands of the plain
-// server (HSA-609): drawn whole with no script (every row, the sort and search forms), then
-// hydrated from their JSON props with no hydration error. Then the list filters as you type and
-// the table sorts in place, each writing the address. The island code reads the plain-browser
+// The song list's instant table as an island of the plain server (HSA-609): drawn whole with no
+// script (every row, the sort and search forms), then hydrated from its JSON props with no
+// hydration error. Then the list filters as you type and the table sorts in place, each writing
+// the address. The island code reads the plain-browser
 // router parts and link, as `npm run build:public` builds it. All names are invented.
 vi.mock("@/components/ui/page-address", () => import("@/public-server/browser/page-address"));
 vi.mock("next/link", () => import("@/public-server/browser/next-link"));
@@ -153,43 +151,5 @@ describe("the instant table island (the song list)", () => {
     await start("instant-table", InstantTable);
     expect(screen.getByRole("button", { name: "Sung by" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Clear Sung by" })).toBeNull();
-  });
-});
-
-const date = { dateYear: 1980, dateMonth: 1, dateDay: 1, dateEndYear: null, dateEndMonth: null, dateEndDay: null, dateAsWritten: null, dateCertainty: "CONFIRMED" as const };
-
-function play(id: number, venue: string, band: string, gap: number | null, kind = "played"): PublicPerformance {
-  const show: PublicShowLabel = { id, slug: `show-${id}`, date: { ...date, dateMonth: id }, placeName: venue, placeLine: [{ name: venue, slug: null }], placeCertainty: "CONFIRMED", timeText: null };
-  return { show, segmentId: id * 10, before: null, after: { title: "Next Song", href: "/songs/next-song" }, gap, kind, showKind: null, hasRecording: false, mark: null, band: { name: band, slug: null }, showBand: null, set: "Set 1" };
-}
-
-/** Three invented plays in the show order; the second is a soundcheck. */
-const PLAYS = [play(1, "Hall C", "Zed Band", null), play(2, "Hall A", "Alpha Band", null, "soundcheck"), play(3, "Hall B", "Middle Band", 4)];
-const TABLE = { rows: PLAYS, anchor: "performances-section" };
-
-describe("the performances table island (the song page)", () => {
-  it("is drawn whole in the address's sort, with the no-script sort form and plain data as props", async () => {
-    await serverPage("performance-table", PerformanceTable, TABLE, "/songs/invented?sort=band&dir=asc");
-    const root = document.querySelector('[data-island="performance-table"]')!;
-    expect(JSON.parse(root.nextElementSibling?.textContent ?? "")).toEqual(TABLE);
-    expect(root.querySelectorAll("tbody tr")).toHaveLength(3);
-    expect([...root.querySelectorAll("tbody tr")].map((row) => row.textContent)).toEqual([expect.stringContaining("Alpha Band"), expect.stringContaining("Middle Band"), expect.stringContaining("Zed Band")]);
-    expect(root.querySelector("form")?.getAttribute("action")).toBe("/songs/invented#performances-section");
-    expect(root.querySelector('a[href="/songs/next-song"]')).not.toBeNull();
-  });
-
-  it("starts with no hydration error and sorts in place by a heading, writing the address", async () => {
-    // Six rows: a song with fewer has no Gap column (HSA-664).
-    const six = { ...TABLE, rows: [...PLAYS, play(4, "Hall D", "Zed Band", 1), play(5, "Hall E", "Zed Band", 0), play(6, "Hall F", "Zed Band", 2)] };
-    await serverPage("performance-table", PerformanceTable, six, "/songs/invented");
-    await start("performance-table", PerformanceTable);
-    const venues = () => [...document.querySelectorAll("tbody tr")].map((row) => /Hall [A-F]/.exec(row.textContent ?? "")?.[0]);
-    expect(venues()).toEqual(["Hall C", "Hall A", "Hall B", "Hall D", "Hall E", "Hall F"]);
-    fireEvent.click(within(screen.getByRole("columnheader", { name: /Venue/ })).getByRole("button"));
-    expect(venues()).toEqual(["Hall A", "Hall B", "Hall C", "Hall D", "Hall E", "Hall F"]);
-    expect(window.location.search).toBe("?sort=venue&dir=asc");
-    fireEvent.click(within(screen.getByRole("columnheader", { name: /Gap/ })).getByRole("button"));
-    expect(venues()[0]).toBe("Hall B");
-    expect(pageLoads.assign).not.toHaveBeenCalled();
   });
 });

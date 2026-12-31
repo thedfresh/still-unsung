@@ -10,13 +10,12 @@ import {
   SONG_FACT_LABELS,
   SONG_LIST_WORDS,
   creditView,
-  longestGapLabel,
   onePerformanceHeading,
-  gapCellText,
   performanceNotes,
   playsText,
   setlistsText,
   songSummary,
+  uncountedRowsText,
 } from "@/lib/data/wording";
 import { usualWorkKindId } from "@/lib/data/wording/songs";
 
@@ -61,10 +60,14 @@ describe("creditView (item 67)", () => {
 });
 
 describe("the song page's key facts and one-row heading (HSA-664)", () => {
-  it("names the years of the longest gap, once when both shows are in one year", () => {
-    expect(longestGapLabel(1976, 1978)).toBe("Longest gap, 1976 to 1978");
-    expect(longestGapLabel(1978, 1978)).toBe("Longest gap, 1978");
-    expect(longestGapLabel(null, 1978)).toBe("Longest gap");
+  it("says how many listed shows do not count, and what they are", () => {
+    expect(uncountedRowsText(6, [])).toBeNull();
+    expect(uncountedRowsText(2, ["quote", "fragment", "fragment", "quote"])).toBe("2 performances, 4 more as a fragment or quote");
+    expect(uncountedRowsText(1, ["fragment"])).toBe("1 performance, 1 more as a fragment");
+    expect(uncountedRowsText(5, ["soundcheck", "fragment", "studio session", "aborted"])).toBe("5 performances, 4 more that do not count: aborted starts, fragments, soundchecks, studio sessions");
+    expect(uncountedRowsText(5, ["studio session"])).toBe("5 performances, 1 more that does not count: studio session");
+    expect(uncountedRowsText(0, ["fragment", "quote"])).toBe("No performance that counts, 2 as a fragment or quote");
+    expect(uncountedRowsText(0, ["fragment", "soundcheck"])).toBe("No performance that counts, 2 that do not count: fragments, soundchecks");
   });
 
   it("heads one counted row 'Performed once', and one row that does not count by its kind", () => {
@@ -79,7 +82,6 @@ describe("the performance table's words", () => {
     expect(performanceNotes({ kind: "played", mark: "only" })).toEqual(["Only documented performance"]);
     expect(performanceNotes({ kind: "aborted", mark: null })).toEqual(["aborted start"]);
     expect(performanceNotes({ kind: "played", mark: null })).toEqual([]);
-    expect([gapCellText(null), gapCellText(0), gapCellText(12)]).toEqual(["—", "0", "12"]);
   });
 });
 
@@ -108,7 +110,7 @@ describe("the documented wording (HSA-442)", () => {
       only: "Only documented performance",
     });
     expect([FIRST_LABEL, FINAL_LABEL, ONLY_LABEL]).toEqual(["First documented performance", "Last documented performance", "Only documented performance"]);
-    expect(GAP_NOTE).toContain("shows with a documented setlist");
+    expect(GAP_NOTE).toBe("Gap: setlists since the last time");
   });
 
   it("counts plays as documented setlists", () => {

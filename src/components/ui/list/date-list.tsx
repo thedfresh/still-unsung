@@ -4,7 +4,7 @@ import { RecordingMark } from "@/components/ui/show/recording-mark";
 import { dateLink, kindAndStatus, statusMark } from "@/components/ui/show/show-line";
 import { bandStripeClass } from "@/lib/band-theme";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
-import { DATE_LIST_KEY, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, placeDoubt, yearSpanText } from "@/lib/data/wording";
+import { DATE_LIST_KEY, GAP_NOTE, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, placeDoubt, yearSpanText } from "@/lib/data/wording";
 import { dateEntries, dateYears, type DateYears } from "@/lib/shows/date-entries";
 import { showCountWords } from "@/lib/shows/show-list";
 import type { CardSection } from "@/lib/shows/show-filters";
@@ -24,11 +24,11 @@ function setlistMark(): ReactNode {
   return <span role="img" aria-label={HAS_SETLIST} title={HAS_SETLIST} className="set-mark" />;
 }
 
-/** The two marks of a show, in a box of one width, so every date starts at the same point. */
-function marks(card: PublicTimelineCard): ReactNode {
+/** The marks of a show, in a box of one width, so every date starts at the same point. Every show of a song has a setlist, so its list (`ofSong`) leaves that mark out. */
+function marks(card: PublicTimelineCard, ofSong = false): ReactNode {
   return (
     <span data-marks="">
-      {card.listed && setlistMark()}
+      {card.listed && !ofSong && setlistMark()}
       {card.hasRecording && <RecordingMark />}
     </span>
   );
@@ -36,16 +36,32 @@ function marks(card: PublicTimelineCard): ReactNode {
 
 /**
  * One date of an entry: the marks, then the date as the link to the show, with its label
- * ("Midnight") and, for a screen reader, the venue: each date is heard with its place.
+ * ("Midnight") and, for a screen reader, the venue: each date is heard with its place. On a song
+ * page (`note`) the date's gap is in its line, drawn at the entry's right edge (`gap-entries`), so
+ * the two stay level when a date wraps, and a filter hides them together.
  */
-function dateLine(card: PublicTimelineCard): ReactNode {
+function dateLine(card: PublicTimelineCard, note: DateNote | undefined): ReactNode {
+  const { gap = null, words = null } = note?.(card) ?? {};
   return (
     <p key={card.id} data-show-card={card.id}>
-      {marks(card)}
+      {marks(card, note !== undefined)}
       {dateLink(card, card.timeText && ` ${card.timeText}`)}
+      {words && <small data-kind="">{words}</small>}
+      {gap !== null && (
+        <span data-gap="">
+          <span className="sr-only">{`${DATE_LIST_KEY.gap} `}</span>
+          {gap}
+        </span>
+      )}
     </p>
   );
 }
+
+/**
+ * What a song page adds to each date (HSA-677): `gap`, the number at the right (the gap since the
+ * last time), and `words`, the kind of a row that does not count ("fragment"), after the date.
+ */
+export type DateNote = (card: PublicTimelineCard) => { gap: string | null; words: string | null };
 
 /** The venue of an entry, then "Band · Studio session": the band on a page that is not the band's, an unusual kind of show and a status (`kindAndStatus`). */
 function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
@@ -67,13 +83,27 @@ function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
  * filter hides a date by its show (`data-show-card`), and the entry when it hides every date of it
  * (`data-roll`, `dateSections`).
  */
-function entry(cards: readonly PublicTimelineCard[], withBand: boolean): ReactNode {
+function entry(cards: readonly PublicTimelineCard[], withBand: boolean, note: DateNote | undefined): ReactNode {
   const first = cards[0];
   return (
     <li key={first.id} data-roll={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
-      <div data-dates="">{cards.map(dateLine)}</div>
+      <div data-dates="">{cards.map((card) => dateLine(card, note))}</div>
       {placeOf(first, withBand)}
     </li>
+  );
+}
+
+/**
+ * The small "Gap" heading over the right edge of each column of the list that has shows: one on a
+ * phone, two on a wide screen. A year with one entry fills one column, so it has one heading; a
+ * filter that leaves one entry hides the second (`columnHeads`, `hiddenCardsStyle`).
+ */
+function gapHeadings(entries: number): ReactNode {
+  return (
+    <div className="gap-heads" aria-hidden="true">
+      <span>{DATE_LIST_KEY.gap}</span>
+      {entries > 1 && <span>{DATE_LIST_KEY.gap}</span>}
+    </div>
   );
 }
 
@@ -82,11 +112,17 @@ function yearsTitle(group: DateYears<PublicTimelineCard>): string {
   return yearSpanText(group.first, group.last) ?? "Date not known";
 }
 
-/** The key above the list: what the two marks mean. None when no show has either. */
-function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
-  const setlist = cards.some((card) => card.listed);
+/** True when a song's list has a gap to show: a song only heard, or played once, has none, so its list says nothing of gaps. */
+function hasGaps(cards: readonly PublicTimelineCard[], note: DateNote | undefined): boolean {
+  return note !== undefined && cards.some((card) => note(card).gap !== null);
+}
+
+/** The key above the list: what the marks mean and, for a song (`note`), what a gap is, at the right. None with nothing to explain. */
+function listKey(cards: readonly PublicTimelineCard[], note: DateNote | undefined): ReactNode {
+  const setlist = !note && cards.some((card) => card.listed);
   const recording = cards.some((card) => card.hasRecording);
-  if (!setlist && !recording) return null;
+  const gap = hasGaps(cards, note);
+  if (!setlist && !recording && !gap) return null;
   return (
     <p className="date-key" data-setlist-key="list">
       <span className="sr-only">Key: </span>
@@ -100,6 +136,7 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
           <RecordingMark /> {DATE_LIST_KEY.recording}
         </span>
       )}
+      {gap && <span data-gap-note="">{GAP_NOTE}</span>}
     </p>
   );
 }
@@ -119,13 +156,15 @@ function yearsHeading(group: DateYears<PublicTimelineCard>, id: string): ReactNo
 /**
  * The sections of the list of dates for the pill row's style (`hiddenCardsStyle`, HSA-676): each
  * year heading with its shows, and each entry as a roll of its shows, so a filter hides an entry
- * when it hides every date of it, and a year when it hides every show of it.
+ * when it hides every date of it, and a year when it hides every show of it. `ofSong`: each year
+ * has the "Gap" headings.
  */
-export function dateSections(cards: readonly PublicTimelineCard[]): CardSection[] {
+export function dateSections(cards: readonly PublicTimelineCard[], ofSong = false): CardSection[] {
   return dateYears(cards).map((group) => ({
     key: group.key,
     ids: group.shows.map((card) => card.id),
     rolls: dateEntries(group.shows).map((one) => one.map((card) => card.id)),
+    ...(ofSong && { columnHeads: true }),
   }));
 }
 
@@ -143,10 +182,10 @@ function byBand<T extends PublicTimelineCard>(shows: readonly T[]): T[][] {
  * The key, then each year heading of `cards` (`dateYears`) with its shows under it, drawn by
  * `children`. A year is a section the pill row can hide (`data-card-group`, `dateSections`).
  */
-function YearSections({ cards, id, children }: { cards: readonly PublicTimelineCard[]; id: string; children: (shows: readonly PublicTimelineCard[]) => ReactNode }) {
+function YearSections({ cards, id, note, children }: { cards: readonly PublicTimelineCard[]; id: string; note?: DateNote; children: (shows: readonly PublicTimelineCard[]) => ReactNode }) {
   return (
     <div className="flex w-full flex-col">
-      {listKey(cards)}
+      {listKey(cards, note)}
       {dateYears(cards).map((group) => (
         <section key={group.key} aria-labelledby={`${id}-${group.key}`} data-card-group={group.key}>
           {yearsHeading(group, id)}
@@ -196,16 +235,24 @@ export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id =
 /**
  * The list of dates of `cards`, in their order, under year headings (`dateYears`), each with its
  * count. `withBand` adds the band after the venue, for a page of shows by several bands; a band's
- * own page leaves it out. `id` prefixes the headings' IDs.
+ * own page leaves it out. `note` is a song page's: the gap and the kind of each date. `id`
+ * prefixes the headings' IDs.
  */
-export function DateList({ cards, withBand = false, id = "dates" }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string }) {
+export function DateList({ cards, withBand = false, id = "dates", note }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string; note?: DateNote }) {
+  const gaps = hasGaps(cards, note);
   return (
-    <YearSections cards={cards} id={id}>
-      {(shows) => (
-        <ul role="list" className="date-entries">
-          {dateEntries(shows).map((one) => entry(one, withBand))}
-        </ul>
-      )}
+    <YearSections cards={cards} id={id} note={note}>
+      {(shows) => {
+        const entries = dateEntries(shows);
+        return (
+          <>
+            {gaps && gapHeadings(entries.length)}
+            <ul role="list" className={gaps ? "date-entries gap-entries" : "date-entries"}>
+              {entries.map((one) => entry(one, withBand, note))}
+            </ul>
+          </>
+        );
+      }}
     </YearSections>
   );
 }

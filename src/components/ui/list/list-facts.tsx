@@ -24,12 +24,17 @@ function years(span: Span): TextTile[] {
   return span && text ? [{ label: countLabel(LIST_FACT_LABELS.years, span.last - span.first + 1), value: text }] : [];
 }
 
+/** The two counts that a show list and a song page share: Setlists and With a recording. */
+export function setlistTiles(facts: Pick<ListFacts, "setlists" | "recordings">): TextTile[] {
+  return [counted(LIST_FACT_LABELS.setlists, facts.setlists), counted(LIST_FACT_LABELS.recordings, facts.recordings)];
+}
+
 /**
  * The key facts of a show list (HSA-670): Shows, Setlists, With a recording, and the Years when
  * given (the whole list; a period's own page leaves them out).
  */
 export function showListTiles(facts: ListFacts, span: Span = null): TextTile[] {
-  return [counted(LIST_FACT_LABELS.shows, facts.shows), counted(LIST_FACT_LABELS.setlists, facts.setlists), counted(LIST_FACT_LABELS.recordings, facts.recordings), ...years(span)];
+  return [counted(LIST_FACT_LABELS.shows, facts.shows), ...setlistTiles(facts), ...years(span)];
 }
 
 /** The key facts of the song list: its songs, the archive's setlists and its years. */

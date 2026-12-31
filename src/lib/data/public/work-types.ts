@@ -3,7 +3,8 @@
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
 import type { PlayMark } from "@/lib/counting";
-import type { YearChart } from "@/lib/data/counting/year-chart";
+import type { ShowFlags } from "@/lib/shows/show-filters";
+import type { PublicTimelineCard } from "./card-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -130,8 +131,6 @@ export interface PublicPerformance {
   kind: string;
   /** The show's type when it is not the usual one ("Studio Session"), for the words after the band; else null. */
   showKind: string | null;
-  /** The show has a public recording: the headphones mark beside the date. */
-  hasRecording: boolean;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
@@ -151,8 +150,13 @@ export interface PublicPerformances {
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** Every instance, counted or not, in the show order. */
   rows: PublicPerformance[];
-  /** The bars of the year chart (`yearChart`), or null when the rows do not meet its rule. */
-  yearChart: YearChart | null;
+}
+
+/** Each show with a row on a song page, once, in the show order, as show cards with their facts: the list of dates and the full setlists (HSA-677). */
+export interface PublicWorkShows {
+  rows: PublicTimelineCard[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
 }
 
 /** One row of the song list. */

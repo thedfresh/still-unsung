@@ -65,7 +65,7 @@ export const HAS_RECORDING = "Has a recording";
 export const HAS_SETLIST = "Has a setlist";
 
 /** The key above a list of dates (HSA-675; drawing `Comfort`): what its two marks mean. */
-export const DATE_LIST_KEY = { setlist: "setlist", recording: "recording" } as const;
+export const DATE_LIST_KEY = { setlist: "setlist", recording: "recording", gap: "Gap" } as const;
 
 /** A show with no public place, in a list of shows (plan log, 2026-12-23: one show line for every list view). */
 export const NO_PLACE_WORDS = "Place not known";

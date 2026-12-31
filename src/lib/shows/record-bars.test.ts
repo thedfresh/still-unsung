@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { linkPills, listFilterHref, NO_LINK_FILTERS, barHref, parseFixedRecord, pickFind, pickHref, pickLabel, pickOptionsHref, type LinkFilters } from "./link-filters";
 import { yearPeriod } from "./period";
-import { bandBar, barQuery, filteredShows, placeBar, type RecordFilters } from "./record-bars";
+import { bandBar, barQuery, filteredShows, placeBar, songBar, type RecordFilters } from "./record-bars";
 import { browserFilterOf, NO_BROWSER_FILTER } from "./show-filters";
 
 // The filter row of a record page (HSA-676): its controls, and the page and tab its addresses keep. Invented names.
@@ -59,7 +59,25 @@ describe("the addresses of a record page's row", () => {
     const params = new URL(href, "https://example.test").searchParams;
     expect(Object.fromEntries(params)).toEqual({ who: "band:comfort", pick: "place", record: "place:testville" });
     expect(parseFixedRecord(params.get("record")!)).toEqual({ kind: "Place", slug: "testville" });
-    for (const text of ["", "song:x", "place:", "constructor:x", "place:A b"]) expect(parseFixedRecord(text), text).toBeNull();
+    for (const text of ["", "work:x", "place:", "constructor:x", "place:A b"]) expect(parseFixedRecord(text), text).toBeNull();
+  });
+
+  it("names a song page's record as its address does: song:<slug>", () => {
+    const bar = songBar({ slug: "tiger-song", rows: 9 }, "setlists")!;
+    const params = new URL(pickOptionsHref("who", NO_BROWSER_FILTER, NO_LINK_FILTERS, bar), "https://example.test").searchParams;
+    expect(params.get("record")).toBe("song:tiger-song");
+    expect(parseFixedRecord("song:tiger-song")).toEqual({ kind: "Work", slug: "tiger-song" });
+  });
+});
+
+describe("a song page's row (HSA-677)", () => {
+  it("is on both tabs, with Dates, Band or player, Place and Has a recording, and no Song", () => {
+    for (const view of ["dates", "setlists"] as const) expect(songBar({ slug: "tiger-song", rows: 6 }, view)?.filters).toEqual(["dates", "who", "place", "rec"]);
+    expect(barHref(songBar({ slug: "tiger-song", rows: 6 }, "setlists")!)).toBe("/songs/tiger-song?view=setlists");
+  });
+
+  it("is not on a song with a few rows", () => {
+    expect(songBar({ slug: "tiger-song", rows: 5 }, "dates")).toBeNull();
   });
 });
 

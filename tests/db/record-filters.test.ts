@@ -6,7 +6,10 @@ import { showPickOptions } from "@/lib/data/public/show-list-picks";
 import { getPrisma } from "@/lib/db";
 import type { SearchParams } from "@/lib/lists/query";
 import type { FixedRecord, PickKey } from "@/lib/shows/link-filters";
-import { barQuery, filteredShows, placeBar } from "@/lib/shows/record-bars";
+import { barQuery, filteredShows, placeBar, songBar } from "@/lib/shows/record-bars";
+import { getPublicWorkPage } from "@/lib/data/public/work";
+import { getPublicWorkPerformances, getPublicWorkShows } from "@/lib/data/public/work-performances";
+import { seedSongWithManyRows } from "../support/public-song-seed";
 import { seedPublicPlaces, place, show, type PublicPlaceFixture } from "../support/public-place-seed";
 import { resetDatabase } from "../support/reset-database";
 import { listValue } from "../support/show-builder";
@@ -105,11 +108,51 @@ describe("a town's shows under its filter row", () => {
   });
 });
 
+describe("a song's shows under its filter row (HSA-677)", () => {
+  /** The song's page under an address's query: the shows it lists, and the names of a picker. */
+  async function songPage(slug: string) {
+    const work = (await getPublicWorkPage(slug, db))!;
+    const plays = await getPublicWorkPerformances(work.id, db);
+    const shows = await getPublicWorkShows(plays, db);
+    const bar = songBar({ slug, rows: 7 }, "dates")!;
+    return {
+      plays,
+      shown: async (params: SearchParams) => filteredShows(shows, await recordFilters(bar, params, db)).rows.map((row) => row.id),
+      options: (key: PickKey) => showPickOptions(key, barQuery(bar, {}), db, { kind: "Work", slug }),
+    };
+  }
+
+  it("each picker counts the rows the page then shows, a fragment and a quote too; the song's own count leaves them out", async () => {
+    const song = await seedSongWithManyRows(fixture.tag);
+    const { plays, shown, options } = await songPage(song.slug);
+    // One row for each show: the show with a play and a fragment has the counted row.
+    expect(plays.rows.map((row) => row.kind)).toEqual(["played", "played", "fragment", "played", "quote", "played", "played"]);
+    expect(plays.total).toBe(5);
+    expect((await options("who")).map((one) => [one.value, one.count])).toEqual([[song.band, 4]]);
+    expect((await options("place")).map((one) => [one.value, one.count])).toEqual([[song.place, 4]]);
+    for (const key of ["who", "place"] as const) {
+      for (const { value, count } of await options(key)) expect(await shown({ [key]: value }), `${key}=${value}`).toHaveLength(count);
+    }
+  });
+
+  it("the pickers are not empty for a song that was only heard", async () => {
+    const song = await seedSongWithManyRows(fixture.tag);
+    const work = await db.work.findFirstOrThrow({ where: { slug: song.slug } });
+    await db.segment.updateMany({ where: { workId: work.id }, data: { extent: "FRAGMENT" } });
+    const { plays, options } = await songPage(song.slug);
+    expect([plays.total, plays.rows.length]).toEqual([0, 7]);
+    expect((await options("who")).map((one) => one.count)).toEqual([4]);
+    expect((await options("place")).map((one) => one.count)).toEqual([4]);
+  });
+});
+
 describe("the pickers' address with a record", () => {
   const ask = (search: string) => GET(new Request(`https://example.test/api/show-picks?${search}`));
 
   it("gives no name for an unknown record, and an error for text that names none", async () => {
     expect(await (await ask("pick=place&record=place:no-such-place")).json()).toEqual([]);
-    for (const text of ["song:x", "constructor", "place:"]) expect((await ask(`pick=who&record=${text}`)).status, text).toBe(400);
+    // A song page names its song as its address does (HSA-677).
+    expect(await (await ask("pick=place&record=song:no-such-song")).json()).toEqual([]);
+    for (const text of ["work:x", "constructor", "place:"]) expect((await ask(`pick=who&record=${text}`)).status, text).toBe(400);
   });
 });

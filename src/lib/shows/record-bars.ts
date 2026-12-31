@@ -31,6 +31,12 @@ export function bandBar(band: { slug: string; totalShows: number }, view: BandVi
   return { path: publicHref("Band", band.slug) ?? "/bands", view, record: { kind: "Band", slug: band.slug }, filters: ["dates", "place", "song", "kinds", "setlist", "rec"] };
 }
 
+/** A song page's row (HSA-677; drawings `Ripple`, `RippleSetlists`), on both tabs: the song is fixed, so it has no Song picker. */
+export function songBar(work: { slug: string; rows: number }, view: BandView): FilterBar | null {
+  if (entrySize(work.rows) !== "many") return null;
+  return { path: publicHref("Work", work.slug) ?? "/songs", view, record: { kind: "Work", slug: work.slug }, filters: ["dates", "who", "place", "rec"] };
+}
+
 /** The address keys a record page's row can read, its tab too. A page passes over a key its own row does not have. */
 export const RECORD_BAR_KEYS: readonly string[] = [BAND_VIEW_KEY, "date", "on", ...PICK_KEYS, "kind", "setlist", "rec"];
 

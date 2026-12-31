@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { PublicPersonShow } from "@/lib/data/public/band-types";
-import type { PublicPerformance, PublicShowLabel } from "@/lib/data/public/work-types";
+import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import type { DetailsRow } from "@/lib/shows/details";
 import { sortRows, type SortDir } from "@/lib/lists/instant";
 import { personShowRows } from "@/components/ui/person/person-show-table";
 import { setRows } from "@/components/ui/show/verbose-view";
-import { performanceRows } from "@/components/ui/song/performance-table";
 import type { SortRow } from "./sort-table";
 
 // HSA-557: every column of every public table sorts. Each test sorts one table by each of its
@@ -21,57 +20,6 @@ const date = { dateYear: 1980, dateMonth: 1, dateDay: 1, dateEndYear: null, date
 function show(id: number, venue: string): PublicShowLabel {
   return { id, slug: `show-${id}`, date, placeName: venue, placeLine: [{ name: venue }, { name: "Invented Town" }], placeCertainty: "CONFIRMED", timeText: null } as unknown as PublicShowLabel;
 }
-
-describe("the song page's table: every column sorts, next song too", () => {
-  const play = (id: number, over: Partial<PublicPerformance>): PublicPerformance => ({
-    show: show(id, "Hall B"),
-    segmentId: id * 10,
-    before: null,
-    after: null,
-    gap: null,
-    kind: "played",
-    showKind: null,
-    hasRecording: false,
-    mark: null,
-    band: null,
-    showBand: null,
-    set: null,
-    ...over,
-  });
-  // In the show order: 1, 2, 3. The second is a soundcheck: it sorts with the others and stays muted.
-  const rows = performanceRows([
-    play(1, { show: show(1, "Hall C"), band: { name: "Zed Band", slug: null }, set: "Set 2", before: { title: "Gamma", href: null }, after: { title: "Beta", href: null }, mark: "first" }),
-    play(2, { show: show(2, "Hall A"), band: { name: "Alpha Band", slug: null }, set: "Set 1", before: { title: "Alpha", href: null }, after: { title: "Delta", href: null }, kind: "soundcheck" }),
-    play(3, { show: show(3, "The Hall B"), band: { name: "The Middle Band", slug: null }, set: "Encore", after: { title: "Alpha", href: null }, gap: 4 }),
-  ]);
-  const by = (sort: string, dir: SortDir) => order(rows, sort, dir, "date").map((key) => key.split("-")[0]);
-
-  it("sorts by date, band, venue and set, both ways", () => {
-    expect(by("date", "asc")).toEqual(["1", "2", "3"]);
-    expect(by("date", "desc")).toEqual(["3", "2", "1"]);
-    expect(by("band", "asc")).toEqual(["2", "3", "1"]);
-    expect(by("band", "desc")).toEqual(["1", "3", "2"]);
-    expect(by("venue", "asc")).toEqual(["2", "3", "1"]);
-    expect(by("set", "asc")).toEqual(["3", "2", "1"]);
-  });
-
-  it("sorts by the previous and the next song; a row with no song sorts last both ways", () => {
-    expect(by("before", "asc")).toEqual(["2", "1", "3"]);
-    expect(by("before", "desc")).toEqual(["1", "2", "3"]);
-    expect(by("after", "asc")).toEqual(["3", "1", "2"]);
-    expect(by("after", "desc")).toEqual(["2", "1", "3"]);
-  });
-
-  it("sorts by gap, an empty value last; the table has no Notes sort (HSA-658), so an old sort falls to the date", () => {
-    expect(by("gap", "desc")).toEqual(["3", "1", "2"]);
-    expect(by("notes", "desc")).toEqual(["1", "2", "3"]);
-  });
-
-  it("keeps the soundcheck muted and each row's band stripe", () => {
-    expect(rows.map((row) => row.muted)).toEqual([false, true, false]);
-    expect(rows.every((row) => row.band === null)).toBe(true);
-  });
-});
 
 describe("a person page's table: every column sorts, the place too", () => {
   const appearance = (id: number, venue: string, over: Partial<PublicPersonShow>): PublicPersonShow => ({

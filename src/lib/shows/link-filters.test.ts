@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseShowListQuery } from "@/lib/validation/show-list";
-import { hasLinkFilters, linkFiltersOf, linkPills, listFilterHref, NO_LINK_FILTERS, pickHref, pickOptionsHref, songMarkStyle, unknownLines, type LinkFilters, type ListPick } from "./link-filters";
+import { hasLinkFilters, linkFiltersOf, linkPills, listFilterHref, NO_LINK_FILTERS, pickHref, pickOptionsHref, songMarkStyle, songPageMarkStyle, unknownLines, type LinkFilters, type ListPick } from "./link-filters";
 import { listCrumb, listHeadingName, listThemeGroup, listTitle } from "./list-title";
 import { listFilterOf, NO_BROWSER_FILTER, type BrowserFilter } from "./show-filters";
 import { yearPeriod } from "./period";
@@ -123,6 +123,9 @@ describe("the mark on the picked song", () => {
   it("marks the links to its page in a set's line, and nothing with no song", () => {
     expect(songMarkStyle(links(song))).toMatch(/^\.card-set a\[href="\/songs\/tiger-song"\]\{background:var\(--color-hit\)/);
     expect(songMarkStyle(links(band, unknown))).toBeNull();
+    // A song page's own mark is in the notes too.
+    expect(songPageMarkStyle("/songs/tiger-song")).toMatch(/^\.card-set a\[href="\/songs\/tiger-song"\],\.card-notes a\[href="\/songs\/tiger-song"\]\{/);
+    expect(songPageMarkStyle("")).toBeNull();
     // Only a plain address goes in the style.
     expect(songMarkStyle(links({ ...song, songs: ['/songs/x"]{}'] }))).toBeNull();
   });

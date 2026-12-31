@@ -243,7 +243,7 @@ describe("the song list (HSA-531)", () => {
 
   it("reads 9 shows for a song played at 9 shows, the same number as its public page", async () => {
     const row = (await songs()).rows.find((one) => one.id === qq.played)!;
-    const { summary } = await workPlaysAndSummary(db, qq.played, { anyKind: true });
+    const { summary } = await workPlaysAndSummary(db, qq.played);
     expect(summary.timesPlayed).toBe(9);
     expect(row.shows).toBe(9);
   });

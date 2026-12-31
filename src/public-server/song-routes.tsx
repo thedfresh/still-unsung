@@ -6,6 +6,7 @@ import { paramsOf, parseQuery } from "@/lib/lists/query";
 import { songListParamsSchema } from "@/lib/validation/song-list";
 import type { PageRoute } from "@/public-server/pages";
 import { recordPageRoute } from "@/public-server/record-route";
+import { RECORD_BAR_KEYS } from "@/lib/shows/record-bars";
 
 /** The query keys the song list reads: its search, tab, sort and the two name boxes. */
 const SONG_LIST_KEYS: readonly string[] = Object.keys(songListParamsSchema.shape);
@@ -31,10 +32,14 @@ export const SONGS_ROUTE: PageRoute = {
   },
 };
 
-/** The song page on the plain server (HSA-609): `SongArticle`, for a public song at its own address. */
+/**
+ * The song page on the plain server (HSA-609): `SongArticle`, for a public song at its own address.
+ * It reads the tab (`view`) and the filters of its filter row (HSA-677).
+ */
 export const SONG_ROUTE: PageRoute = recordPageRoute<PublicWorkPage>({
   kind: "Work",
   read: getPublicWorkPage,
   metadata: songPageMetadata,
-  Page: ({ record }) => <SongArticle work={record} />,
+  Page: ({ record, query }) => <SongArticle work={record} params={paramsOf(query)} />,
+  reads: RECORD_BAR_KEYS,
 });
