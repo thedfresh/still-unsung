@@ -386,8 +386,10 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   may need JavaScript. A script never takes over moving between pages: links are plain
   `<a href>`. (test: the `tests/db/plain-*.test.ts` files read the pages with no script;
   `src/public-server/plain-document.test.tsx`; `tests/e2e/seo.spec.ts`; review: R9)
-- The main area (`<main>`) has no `tabindex`: with one, Back on iOS goes to its top, not to the
-  reader's place. (test: `src/public-server/plain-document.test.tsx`)
+- The main area (`<main>`) and the scrolling box of a `DataTable` have no `tabindex`: with one, Back on
+  iOS goes to its top, not to the reader's place. Such a box holds a link or a button: from
+  there the arrow keys scroll it. (test:
+  `src/public-server/plain-document.test.tsx`, `src/components/ui/phone-table.test.tsx`)
 - A value that a `"use client"` module exports reaches a server component of Next.js as a client
   reference, not as the value. A server module takes a constant from a plain module, or passes it
   to the client component as a prop. (test: `tests/db/plain-song-pages.test.ts` compares the HTML
