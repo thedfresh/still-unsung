@@ -78,10 +78,8 @@ describe("the Shows header", () => {
 
 describe("the Bands facts", () => {
   it("count each show once: solo, with a band, guest appearances", () => {
-    const shows = [show(1, 1977), show(2, 1978, { group: "comfort" }), show(3, 1979, { group: "ad-hoc" }), show(4, 1980, { group: "guest-appearances" }), show(5, 1981)];
-    const counts = bandListFacts(shows);
+    const counts = bandListFacts(new Map([["robert-hunter", 2], ["comfort", 1], ["ad-hoc", 1], ["guest-appearances", 1]]));
     expect(counts).toEqual({ solo: 2, withBand: 2, guest: 1 });
-    expect(counts.solo + counts.withBand + counts.guest).toBe(shows.length);
     const { container } = render(<ListFacts tiles={bandListTiles(counts)} />);
     expect(facts(container)).toEqual(["2 Solo shows", "2 With a band", "1 Guest appearance"]);
   });

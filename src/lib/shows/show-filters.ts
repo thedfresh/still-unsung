@@ -241,16 +241,16 @@ export interface BandListFacts {
 }
 
 /**
- * The band list's facts, by the show list's band groups (`group`): Solo is Robert Hunter solo; a
- * guest appearance is a band not his own; every other group (Roadhog, Comfort, Dinosaurs, Ad Hoc)
- * is a show with a band. A show has one group, so each show counts once.
+ * The band list's facts, from the shows of each band group (`countByGroup`): Solo is Robert Hunter
+ * solo; a guest appearance is a band not his own; every other group (Roadhog, Comfort, Dinosaurs,
+ * Ad Hoc) is a show with a band. A show has one group, so each show counts once.
  */
-export function bandListFacts(shows: readonly ShowFlags[]): BandListFacts {
+export function bandListFacts(groups: ReadonlyMap<BandGroup, number>): BandListFacts {
   const facts: BandListFacts = { solo: 0, withBand: 0, guest: 0 };
-  for (const show of shows) {
-    if (show.group === "robert-hunter") facts.solo += 1;
-    else if (show.group === "guest-appearances") facts.guest += 1;
-    else facts.withBand += 1;
+  for (const [group, count] of groups) {
+    if (group === "robert-hunter") facts.solo += count;
+    else if (group === "guest-appearances") facts.guest += count;
+    else facts.withBand += count;
   }
   return facts;
 }

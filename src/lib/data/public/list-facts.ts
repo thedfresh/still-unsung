@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db";
 import { bandListFacts, listFacts, type BandListFacts, type ListFacts } from "@/lib/shows/show-filters";
-import { listedShowFlags } from "./show-list";
+import { listedShowFlags, listedShowsByGroup } from "./show-list";
 
 /**
  * The archive's show facts for a list page that does not list shows (HSA-670, the Songs page):
@@ -19,6 +19,5 @@ export async function readListedShowFacts(db: PrismaClient = getPrisma()): Promi
  * its count of shows.
  */
 export async function readBandListFacts(db: PrismaClient = getPrisma()): Promise<BandListFacts> {
-  const { flags } = await listedShowFlags(db);
-  return bandListFacts(flags);
+  return bandListFacts(await listedShowsByGroup(db));
 }
