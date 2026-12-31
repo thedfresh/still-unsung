@@ -31,11 +31,6 @@ export function loadPublicPlaceRow(db: PrismaClient, slug: string) {
   });
 }
 
-/** Every place directly inside a place (or every top-level place, with `null`), public or not. */
-export function loadChildPlaces(db: PrismaClient, parentId: number | null) {
-  return db.place.findMany({ ...JOIN, where: { parentId }, orderBy: { id: "asc" }, select: PLACE_LINE });
-}
-
 /** Every place, for the flat list and its towns and regions. A few thousand rows at most. */
 export function loadAllPlaces(db: PrismaClient) {
   return db.place.findMany({ ...JOIN, orderBy: { id: "asc" }, select: PLACE_LINE });

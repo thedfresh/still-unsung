@@ -11,10 +11,10 @@ const db = getPrisma();
 
 /**
  * The queries of one place page with every show as a timeline card (HSA-316, HSA-676), outside a
- * request, so the place tree is read more than once: 13 before the shows, then the cards' fixed
+ * request, so the place tree is read more than once: 12 before the shows, then the cards' fixed
  * set of reads with their setlists (`getTimelineCards`) and the shows' filter flags (`flagsOfShowIds`).
  */
-const PLACE_PAGE_QUERIES = 32;
+const PLACE_PAGE_QUERIES = 31;
 
 let fixture: PublicPlaceFixture;
 
@@ -89,8 +89,8 @@ describe("a place's names in order, with use derived from the shows (item 81)", 
 describe("a town page in the round 3 style", () => {
   it("lists both venues of an invented town, and every show at them and at the town, as lines", async () => {
     const city = await pageOf(fixture.slugs.city);
-    expect(city.children.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());
-    expect(city.children.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(5);
+    expect(city.venues.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());
+    expect(city.venues.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(5);
     expect(city.shows.rows.map((card) => card.slug)).toEqual([
       fixture.showSlugs.hallOld1,
       fixture.showSlugs.hallOld2,

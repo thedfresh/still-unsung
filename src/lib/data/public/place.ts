@@ -2,12 +2,12 @@ import { cache } from "react";
 import { getPrisma } from "@/lib/db";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { isVenueKind } from "@/lib/data/wording";
+import { showsByVenue } from "@/lib/places/venues";
 import { byShows } from "@/lib/places/place-list";
 import { listedShowsAtPlaces, type PlaceShowRow } from "@/lib/data/counting";
-import { insideOf, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
-import { currentName, lineOf, treeLineOf } from "./place-lines";
+import { insideOf, nameToldApart, nameUse, placeCounts, publicChain, tree } from "@/lib/data/places";
+import { currentName, treeLineOf } from "./place-lines";
 import {
-  loadChildPlaces,
   loadPlaceShowLabels,
   loadPublicPlaceAddresses,
   loadPublicPlaceRow,
@@ -78,9 +78,8 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   const place = await loadPublicPlaceRow(db, slug);
   if (!place || place.slug === null) return null;
   const nameIds = place.names.map((name) => name.id);
-  const [places, children, countRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
+  const [places, countRows, noteRows, aboutRows, mentionRows, linkRows] = await Promise.all([
     tree(db),
-    loadChildPlaces(db, place.id),
     placeCounts(db),
     loadPublicNotes(db, [place.id, ...nameIds]),
     loadWrittenAbout(db, place.id),
@@ -111,11 +110,11 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
 
   const kind = place.placeKind?.name ?? null;
   const name = currentName(place) ?? "Unnamed place";
-  const inside = byShows(children.flatMap((row) => lineOf(row, counts) ?? []).filter((line) => line.shows > 0));
-  // Every public place inside where a show was, by its main public name, for the Venue button (HSA-676).
-  const venues = [...new Set(order.map((row) => row.placeId))].flatMap((id) => {
-    const node = id === place.id ? undefined : places.byId.get(id);
-    return node?.shown && node.name ? [treeLineOf({ ...node, name: node.name }, counts)] : [];
+  // The venues inside, each once with its listed shows; two of one name say the place each is in.
+  const venues = [...showsByVenue(places, listed, place.id)].flatMap(([id, inVenue]) => {
+    const label = nameToldApart(places, id);
+    const node = places.byId.get(id);
+    return node && label ? [{ id, slug: node.slug, name: label, kind: node.kind, shows: inVenue.length }] : [];
   });
   // The places above, nearest first: the place line's order.
   const above = publicChain(places, place.id).map((row) => treeLineOf(row, counts));
@@ -134,7 +133,6 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     last: labelByShow.get(order.at(-1)?.showId ?? -1) ?? null,
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
-    children: inside,
     venues: byShows(venues),
     shows: { rows: shows, ...facts },
     notes: notes.get(place.id) ?? [],
