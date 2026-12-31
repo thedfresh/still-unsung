@@ -11,10 +11,22 @@ export interface Crumb {
  * on. Each step with a page is a link, at least 24 pixels high. The JSON-LD of the trail is the
  * page's own (`breadcrumbJsonLd`), so this draws only what the reader sees. On a tinted
  * background (the show page's band hero), `tinted` draws the steps in the body colour: the grey
- * would fall below the 4.5:1 contrast there. With no `current`, the trail ends at its last ›: the
- * title beside it names the page (the list header, HSA-681).
+ * would fall below the 4.5:1 contrast there. `hideCurrent` keeps the last step for a screen reader
+ * only: in the list header the title beside the trail names the page (HSA-681).
  */
-export function Breadcrumbs({ steps, current, className = "", tinted = false }: { steps: readonly Crumb[]; current?: string; className?: string; tinted?: boolean }) {
+export function Breadcrumbs({
+  steps,
+  current,
+  className = "",
+  tinted = false,
+  hideCurrent = false,
+}: {
+  steps: readonly Crumb[];
+  current: string;
+  className?: string;
+  tinted?: boolean;
+  hideCurrent?: boolean;
+}) {
   return (
     <nav aria-label="Breadcrumb" className={`text-small ${tinted ? "text-body" : "text-muted"} ${className}`.trim()}>
       <ol className="flex flex-wrap items-center gap-x-1.5">
@@ -30,11 +42,9 @@ export function Breadcrumbs({ steps, current, className = "", tinted = false }: 
             <span aria-hidden="true">›</span>
           </li>
         ))}
-        {current !== undefined && (
-          <li aria-current="page" className="inline-flex min-h-6 items-center">
-            {current}
-          </li>
-        )}
+        <li aria-current="page" className={hideCurrent ? "sr-only" : "inline-flex min-h-6 items-center"}>
+          {current}
+        </li>
       </ol>
     </nav>
   );

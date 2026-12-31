@@ -1,6 +1,7 @@
 // First: it mocks the Next-only imports with the plain server's stand-ins.
 import { PLAIN_ISLANDS, startPlainServers, type PlainServers } from "../support/plain-servers";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { readListedShowFacts } from "@/lib/data/public/list-facts";
 import { getPrisma } from "@/lib/db";
 import { headFacts, pageDocument } from "../support/page-html";
 import {
@@ -113,6 +114,16 @@ describe("the plain people and band pages need no JavaScript", () => {
     for (const slug of [fixture.slugs.bandA, fixture.slugs.bandB]) expect(links, slug).toContain(bandPath(slug));
     expect(links).not.toContain(bandPath(fixture.slugs.hiddenBand));
     for (const secret of fixture.secret) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
+  }, 60_000);
+
+  it("the band list's header has the three facts, and each listed show counts once (HSA-681)", async () => {
+    const header = (await plainPage("/bands")).querySelector("main [data-list-header]")!;
+    expect(header.querySelector("h1")?.textContent).toBe("Bands");
+    const tiles = [...header.querySelectorAll("[data-key-facts] > div")].map((item) => [item.querySelector("dt")?.textContent ?? "", Number(item.querySelector("dd")?.textContent?.replace(/,/g, ""))] as const);
+    expect(tiles.map(([label]) => label.replace(/s$/, ""))).toEqual(["Solo show", "With a band", "Guest appearance"]);
+    const { facts } = await readListedShowFacts(db);
+    expect(tiles.reduce((sum, [, count]) => sum + count, 0)).toBe(facts.shows);
+    expect(tiles[2][1]).toBeGreaterThan(0);
   }, 60_000);
 
   it("a band page holds its members, every show card and its notes as links and text", async () => {

@@ -29,6 +29,15 @@ describe("band colors", () => {
   });
 });
 
+describe("the list header (HSA-681)", () => {
+  // The title is the band's ink (checked above); the figures are the ink and the labels the body grey, on the band's tint.
+  const token = (name: string) => CSS.match(new RegExp(`--color-${name}:\\s*(#[0-9a-f]{6});`))![1];
+  it.each(BAND_THEMES.map((band) => band.slug))("keeps the figures and labels readable on the tint of %s", (slug) => {
+    const { bg } = bandColors(slug);
+    for (const text of ["ink", "body"]) expect(contrastRatio(token(text), bg)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe("the band's left edge (`band-stripe`)", () => {
   // `border-line` colours all four sides, so on a row it paints the band's edge grey: a row colours one side (`border-b-line`).
   it.each(["show-line", "date-entry"])("keeps the band's colour on .%s", (name) => {

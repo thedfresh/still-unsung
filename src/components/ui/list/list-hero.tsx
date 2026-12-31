@@ -114,10 +114,11 @@ function Step({ step, rel }: { step: PeriodStep | null; rel: "prev" | "next" }) 
 
 /**
  * The breadcrumb of a filtered Shows page (HSA-681): its steps ("Shows ›") in the title's row,
- * before the title, which names the filters. None with no filter.
+ * before the title, which names the filters. The last step is for a screen reader only. None with
+ * no filter.
  */
 export function ListCrumbs({ heading }: { heading: ListHeading }) {
-  return heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} tinted /> : null;
+  return heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.crumb ?? heading.name} tinted hideCurrent /> : null;
 }
 
 /**
