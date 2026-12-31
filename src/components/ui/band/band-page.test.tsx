@@ -4,8 +4,8 @@ import { cleanup, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateList } from "@/components/ui/list/date-list";
 import { bandViewHref, bandViewOf } from "@/lib/bands/band-views";
-import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
-import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { PublicBandMember } from "@/lib/data/public/band-types";
+import type { ListedShows, PublicTimelineCard } from "@/lib/data/public/card-types";
 import type { PublicSet } from "@/lib/data/public/show-types";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
@@ -68,8 +68,8 @@ const CARDS = [
   card(7, 17),
 ];
 
-/** A band page with these shows, as the band page's sections read it. */
-const band = (cards: PublicTimelineCard[]) => ({ slug: "invented-band", shows: { rows: cards, flags: cards.map(flagOf), span: { first: 1978, last: 1978 } } }) as unknown as PublicBandPage;
+/** These shows with their facts, as the band page reads them. */
+const showsOf = (cards: PublicTimelineCard[]): ListedShows => ({ rows: cards, flags: cards.map(flagOf), span: { first: 1978, last: 1978 } });
 
 describe("the list of dates", () => {
   it("puts shows in a row at one venue in one entry, each date on its own line, with the band's colour on the left edge", () => {
@@ -125,13 +125,13 @@ describe("the band page's tabs", () => {
   });
 
   it("the Shows tab is the list of dates, with no filter bar", () => {
-    const page = render(<BandShows band={band(CARDS)} view="dates" tabbed filters={null} />).container;
+    const page = render(<BandShows list={{ kind: "dates", shows: showsOf(CARDS) }} filters={null} />).container;
     expect(page.querySelectorAll("li.date-entry").length).toBeGreaterThan(0);
     expect(within(page).queryByRole("search")).toBeNull();
   });
 
   it("the Full setlists tab has the filter bar, with no Band pill, over rows that leave the band out", () => {
-    const page = render(<BandShows band={band(CARDS)} view="setlists" tabbed filters={{ bar: bandBar({ slug: "invented-band", totalShows: 7 }, "setlists")!, links: NO_LINK_FILTERS, passing: null }} />).container;
+    const page = render(<BandShows list={{ kind: "setlists", shows: showsOf(CARDS) }} filters={{ bar: bandBar({ slug: "invented-band", totalShows: 7 }, "setlists")!, links: NO_LINK_FILTERS, passing: null }} />).container;
     const bar = within(page).getByRole("search");
     expect(within(bar).queryByRole("button", { name: "Band" })).toBeNull();
     expect([...bar.querySelectorAll("button[data-pill], button")].map((one) => one.textContent?.trim()).filter(Boolean)).toEqual(expect.arrayContaining(["Dates", "Place", "Song", "Has a setlist", "Has a recording"]));
@@ -142,7 +142,7 @@ describe("the band page's tabs", () => {
   });
 
   it("a band with a few shows has its setlists on the page, with no filter bar", () => {
-    const page = render(<BandShows band={band(CARDS.slice(0, 3))} view="dates" tabbed={false} filters={null} />).container;
+    const page = render(<BandShows list={{ kind: "setlists", shows: showsOf(CARDS.slice(0, 3)) }} filters={null} />).container;
     expect(page.querySelectorAll("li.show-line").length).toBeGreaterThan(0);
     expect(page.querySelector("li.date-entry")).toBeNull();
     expect(within(page).queryByRole("search")).toBeNull();

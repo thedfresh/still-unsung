@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import type { ShowFact } from "@/lib/people/appearances";
 import { showIndex } from "@/lib/data/order";
@@ -27,9 +28,11 @@ export async function countedShowIds(db: PrismaClient): Promise<number[]> {
   return (await db.show.findMany({ where: countedShowWhere(), select: { id: true } })).map((row) => row.id);
 }
 
-/** The IDs of the listed shows (item 189), in no order: the show lists' rows. One query. */
-export async function listedShowIds(db: PrismaClient): Promise<number[]> {
-  return (await db.show.findMany({ where: listedShowWhere(), select: { id: true } })).map((row) => row.id);
+const listedIdsOnce = cache(async (db: PrismaClient): Promise<readonly number[]> => (await db.show.findMany({ where: listedShowWhere(), select: { id: true } })).map((row) => row.id));
+
+/** The IDs of the listed shows (item 189), in no order: the show lists' rows. One query, once per request (React `cache`): the public reads alone use it, never a save. */
+export function listedShowIds(db: PrismaClient): Promise<readonly number[]> {
+  return listedIdsOnce(db);
 }
 
 /** The IDs of the listed shows where any of these works is played (`listedShowWithPlayWhere`): the show list's song filter. One query. */
@@ -320,15 +323,19 @@ export async function bandShowSpans(db: PrismaClient): Promise<Map<number, ShowS
 /**
  * The public band of each public set, with the set's show. It feeds the "who" filter only, never a
  * count: a show counts under its own band. A band comes from a public set only, and a private band
- * gives none. One query. The show's own band is read from the show index (`IndexedShow.bandId`).
+ * gives none. One query, once per request (React `cache`). The show's own band is read from the show index (`IndexedShow.bandId`).
  */
-export async function setBandPairs(db: PrismaClient): Promise<{ showId: number; bandId: number }[]> {
+export function setBandPairs(db: PrismaClient): Promise<readonly { showId: number; bandId: number }[]> {
+  return setBandsOnce(db);
+}
+
+const setBandsOnce = cache(async (db: PrismaClient): Promise<readonly { showId: number; bandId: number }[]> => {
   const sets = await db.set.findMany({
     where: allOf(visibleWhere("set"), { bandId: { not: null }, band: visibleWhere("band") }),
     select: { showId: true, bandId: true },
   });
   return sets.flatMap((set) => (set.bandId === null ? [] : [{ showId: set.showId, bandId: set.bandId }]));
-}
+});
 
 /** How a segment counts in its show: a counted play, a heard word, or not at all (talk, a recording played, a private part). */
 export type CountingMark = "played" | Exclude<HeardWord, "quote">;

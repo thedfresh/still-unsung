@@ -80,7 +80,11 @@ export interface ShowDateRow {
 export async function readShowDates(ids: readonly number[], db: PrismaClient = getPrisma()): Promise<Map<number, ShowDateRow>> {
   if (ids.length === 0) return new Map();
   const rows = await cardShowsSql(db, ids);
-  const labels = await showLabelsFor(db, rows.map(labelFactsOf));
+  return datesOf(rows, await showLabelsFor(db, rows.map(labelFactsOf)));
+}
+
+/** The shows as a list of dates draws them, by ID, from their rows and labels. Pure. */
+function datesOf(rows: readonly CardShowSql[], labels: ReadonlyMap<number, PublicShowLabel>): Map<number, ShowDateRow> {
   return new Map(
     rows.flatMap((row) => {
       const label = labels.get(row.id);
@@ -133,6 +137,13 @@ async function readAll(db: PrismaClient, ids: number[]) {
 export async function getTimelineCards(ids: number[], db: PrismaClient = getPrisma()): Promise<PublicTimelineCard[]> {
   if (ids.length === 0) return [];
   return buildTimelineCards(ids, await readCardRows(ids, db));
+}
+
+/** The cards of `getTimelineCards` and the shows of `readShowDates`, from one read: for a page that needs both. */
+export async function readCardsAndDates(ids: readonly number[], db: PrismaClient = getPrisma()): Promise<{ cards: PublicTimelineCard[]; dates: Map<number, ShowDateRow> }> {
+  if (ids.length === 0) return { cards: [], dates: new Map() };
+  const rows = await readCardRows([...ids], db);
+  return { cards: buildTimelineCards([...ids], rows), dates: datesOf(rows[0], rows[8]) };
 }
 
 /** The rows of the cards of these shows, as the queries give them (`readAll`). The measure of `/shows` times this read apart. */

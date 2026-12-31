@@ -3,6 +3,7 @@ import type { ShowBill } from "@/lib/bills/lines";
 import type { CompactSetlist } from "@/lib/data/setlist/compact";
 import type { SongCount } from "@/lib/data/setlist/numbers";
 import type { ShowSetlist } from "@/lib/shows/setlist";
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { PublicCertainty, PublicDateParts, PublicShow } from "./show-types";
 
 /**
@@ -63,6 +64,16 @@ export type PublicTimelineCard = Pick<
 
 /** One show in a list of dates (`DateList`): a timeline card with no setlist lines, so a song's list of dates reads no setlist (`readShowDates`). */
 export type PublicShowDate = Omit<PublicTimelineCard, "lines">;
+
+/** A record page's listed shows, in the show order, with the facts its filter row and key facts read (`ShowFlags`) and the ends of their years. */
+export interface ListedShows<Show extends PublicShowDate = PublicTimelineCard> {
+  rows: Show[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
+}
+
+/** What a page lists, with only what that list draws: the list of dates, or the shows with their setlists. `More` is what the page adds to each show. */
+export type ShowsOrDates<More = unknown> = { kind: "dates"; shows: ListedShows<PublicShowDate & More> } | { kind: "setlists"; shows: ListedShows<PublicTimelineCard & More> };
 
 /**
  * One show as a line of a record's table (HSA-557), such as a place's shows: the card's date, place,

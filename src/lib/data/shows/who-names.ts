@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { personPageWhere } from "@/lib/data/visibility";
+import { performerPageWhere, personPageWhere } from "@/lib/data/visibility";
 import { foldName } from "@/lib/fold-name";
 import { sortByName } from "@/lib/order/names";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -21,11 +21,27 @@ export interface WhoName {
  * with the shows the show list's "who" filter gives it (`showsOfEachWho`). A band and a person
  * whose names read alike say which each is. With `all`, the shows that weren't count too.
  */
-export async function whoNames(db: PrismaClient, all = false): Promise<WhoName[]> {
-  const [bands, people] = await Promise.all([publicBands(db), db.person.findMany({ where: personPageWhere(), select: { id: true, name: true, slug: true, key: true } })]);
-  const groups = bands.filter((band) => band.slug !== null).map((band) => ({ id: band.id, slug: band.slug, name: band.displayName ?? band.name }));
-  const players = people.filter((person) => person.slug !== null && person.key !== HUNTER_KEY);
-  const shows = await showsOfEachWho(db, players.map((person) => person.id), all);
+export function whoNames(db: PrismaClient, all = false): Promise<WhoName[]> {
+  return namesOf(db, all, false);
+}
+
+/**
+ * The names of `whoNames` that find a listed show, for the place list. A person's shows come from
+ * the public lineup, which gives a page, so the cheap page rule is enough (`performerPageWhere`).
+ * Only these names are told apart: a name with no listed show marks no other.
+ */
+export function whoNamesWithShows(db: PrismaClient): Promise<WhoName[]> {
+  return namesOf(db, false, true);
+}
+
+async function namesOf(db: PrismaClient, all: boolean, withShows: boolean): Promise<WhoName[]> {
+  const [bands, people] = await Promise.all([publicBands(db), db.person.findMany({ where: withShows ? performerPageWhere() : personPageWhere(), select: { id: true, name: true, slug: true, key: true } })]);
+  const allGroups = bands.filter((band) => band.slug !== null).map((band) => ({ id: band.id, slug: band.slug, name: band.displayName ?? band.name }));
+  const allPlayers = people.filter((person) => person.slug !== null && person.key !== HUNTER_KEY);
+  const shows = await showsOfEachWho(db, allPlayers.map((person) => person.id), all);
+  const listed = (one: { id: number }, of: ReadonlyMap<number, ReadonlySet<number>>) => !withShows || (of.get(one.id)?.size ?? 0) > 0;
+  const groups = allGroups.filter((band) => listed(band, shows.bands));
+  const players = allPlayers.filter((person) => listed(person, shows.people));
   const bandNames = new Set(groups.map((band) => foldName(band.name)));
   const playerNames = new Set(players.map((person) => foldName(person.name)));
   return [

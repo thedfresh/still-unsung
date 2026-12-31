@@ -3,10 +3,9 @@
  * them (HSA-252). Every value is safe to show: no match spelling, no wording, no lyrics.
  */
 import type { PlayMark } from "@/lib/counting";
-import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { BandView } from "@/lib/bands/band-views";
 import type { RecordFilters } from "@/lib/shows/record-bars";
-import type { PublicShowDate, PublicTimelineCard } from "./card-types";
+import type { ListedShows, PublicShowDate, PublicTimelineCard } from "./card-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -159,11 +158,7 @@ export interface PublicPerformances<Row extends PublicPerformanceRow = PublicPer
 }
 
 /** Each show with a row on a song page, once, in the show order, with the facts its filter row and key facts read (HSA-677). */
-export interface PublicWorkShows<Show extends PublicShowDate = PublicTimelineCard> {
-  rows: Show[];
-  flags: ShowFlags[];
-  span: { first: number; last: number } | null;
-}
+export type PublicWorkShows<Show extends PublicShowDate = PublicTimelineCard> = ListedShows<Show>;
 
 /**
  * What a song page lists, by its size (`entrySize`) and its tab, with only what that list draws:

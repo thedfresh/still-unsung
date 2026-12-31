@@ -4,8 +4,9 @@
  */
 import type { PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
-import type { PublicTimelineCard } from "./card-types";
-import type { ShowFlags } from "@/lib/shows/show-filters";
+import type { BandView } from "@/lib/bands/band-views";
+import type { RecordFilters } from "@/lib/shows/record-bars";
+import type { PublicShowDate, PublicTimelineCard, ShowsOrDates } from "./card-types";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
 
 /** A place named in a line, with the shows counted at it and inside it. */
@@ -81,8 +82,8 @@ export interface PublicPlaceName {
   notes: PublicNote[];
 }
 
-/** One show on a place page: its timeline card, the place it was at, and the other name it used (HSA-665, HSA-676). */
-export type PlaceShowLine = PublicTimelineCard & {
+/** Where a show on a place page was: the place, and the other name it used (HSA-665). */
+export interface ShowPlaceHere {
   /** The place the show was at: this place, or a place inside it. */
   placeId: number;
   /**
@@ -90,7 +91,11 @@ export type PlaceShowLine = PublicTimelineCard & {
    * a show under the main name, and for a show at a place inside this one.
    */
   otherName: string | null;
-};
+}
+
+/** One show in a place page's list of dates, and with its setlist (HSA-676). */
+export type PlaceShowDate = PublicShowDate & ShowPlaceHere;
+export type PlaceShowLine = PublicTimelineCard & ShowPlaceHere;
 
 export interface PublicPlacePage {
   id: number;
@@ -117,11 +122,20 @@ export interface PublicPlacePage {
   lastYear: number | null;
   /** The venues inside this place (`showsByVenue`, HSA-676), a room's shows in its building: most shows first, then by name. Two of one name are told apart. */
   venues: PublicPlaceLink[];
-  /** Every listed show as a timeline card (`getTimelineCards`), with what the pill row filters by (`flagsOfShowIds`). */
-  shows: { rows: PlaceShowLine[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
+  /** Every listed show at the place and inside it, in the show order. The page reads what its tab draws of them (`getPublicPlaceShows`). */
+  listed: ({ showId: number } & ShowPlaceHere)[];
   notes: PublicNote[];
   writtenAbout: PublicWrittenAbout[];
   mentionedIn: PublicMention[];
   links: PublicOuterLink[];
   updatedAt: Date;
+}
+
+/** What a place page reads of its shows, for its size, tab and filters (`getPublicPlaceShows`). */
+export interface PublicPlaceShows {
+  /** The tab shown; null for a page with no tabs. */
+  tab: BandView | null;
+  list: ShowsOrDates<ShowPlaceHere>;
+  /** The filter row with the address's filters; null for a page or a tab with no row. */
+  filters: RecordFilters | null;
 }

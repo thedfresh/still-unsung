@@ -3,9 +3,9 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { allWorkSummaries, playIndex, workPlays, type PlayIndex } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
 import { forShow } from "@/lib/data/setlist";
-import { listPublicBandAddresses, getPublicBandPage, listPublicBands } from "@/lib/data/public/band";
+import { listPublicBandAddresses, getPublicBandPage, getPublicBandShows, listPublicBands } from "@/lib/data/public/band";
 import { getPublicPersonPage, listPublicPersonAddresses } from "@/lib/data/public/person";
-import { getPublicPlacePage, listPublicPlaceAddresses } from "@/lib/data/public/place";
+import { getPublicPlacePage, getPublicPlaceShows, listPublicPlaceAddresses } from "@/lib/data/public/place";
 import { listPublicPlaces } from "@/lib/data/public/place-list";
 import { getAdjacentPublicShows, getPublicShow, listPublicShowAddresses } from "@/lib/data/public/show";
 import { getPublicSegmentDetails, getPublicShowGaps, getPublicTalkWords } from "@/lib/data/public/show-details";
@@ -93,6 +93,15 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     return { work, performances: work && (await getPublicSongPerformances(work, { [BAND_VIEW_KEY]: view }, db)) };
   };
 
+  const placePage = async (index: number, view: BandView = "dates") => {
+    const place = await getPublicPlacePage(plan.places[index].slug, db);
+    return { place, shows: place && (await getPublicPlaceShows(place, { [BAND_VIEW_KEY]: view }, db)) };
+  };
+  const bandPage = async (view: BandView = "dates") => {
+    const record = await getPublicBandPage(plan.bands[band].slug, db);
+    return { band: record, shows: record && (await getPublicBandShows(record, { [BAND_VIEW_KEY]: view }, db)) };
+  };
+
   // The two reads of HSA-290 on their own: every public band, and the segments of the biggest show.
   let biggestSetIds: number[] | null = null;
   const biggestShowSegments = async () => {
@@ -134,10 +143,12 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: `Song page, most played, Full setlists tab (${works[0][1]} segments)`, kind: "record", limit: { queries: 30, rows: 11_500 }, load: () => workPage(busiestWork, "setlists") },
     { name: "Markdown copy of the most played song", kind: "record", load: async () => getPublicWorkPerformancesInFull((await getPublicWorkPage(plan.works[busiestWork].slug, db))!.id, db) },
     { name: "Song page, typical", kind: "record", limit: { queries: 18, rows: 2800 }, load: () => workPage(typicalWork) },
-    { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
+    { name: "Place list", kind: "pass", limit: { queries: 17, rows: 4600 }, load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
     { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
-    { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, db) },
-    { name: "Place page (the country)", kind: "record", load: () => getPublicPlacePage(plan.places[0].slug, db) },
+    { name: "Place page (a venue)", kind: "record", limit: { queries: 17, rows: 1700 }, load: () => placePage(venue) },
+    { name: "Place page (a venue), Full setlists tab", kind: "record", limit: { queries: 26, rows: 2200 }, load: () => placePage(venue, "setlists") },
+    { name: "Place page (the country)", kind: "record", limit: { queries: 17, rows: 3900 }, load: () => placePage(0) },
+    { name: "Place page (the country), Full setlists tab", kind: "record", limit: { queries: 26, rows: 16_000 }, load: () => placePage(0, "setlists") },
     { name: "Shows that weren't", kind: "pass", load: () => listShowsThatWereNot(db) },
     { name: "Hunter on tape, the Recordings view (HSA-666)", kind: "pass", load: () => readTapesWanted("recordings", db) },
     { name: "Hunter on tape, the setlist view (HSA-666)", kind: "pass", load: () => readTapesWanted("setlist", db) },
@@ -158,7 +169,8 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
       },
     },
     { name: "Band list", kind: "pass", load: () => listPublicBands(db) },
-    { name: "Band page", kind: "record", load: () => getPublicBandPage(plan.bands[band].slug, db) },
+    { name: "Band page", kind: "record", limit: { queries: 19, rows: 2400 }, load: () => bandPage() },
+    { name: "Band page, Full setlists tab", kind: "record", limit: { queries: 28, rows: 3800 }, load: () => bandPage("setlists") },
     { name: "Person page", kind: "record", load: () => getPublicPersonPage(plan.people[person].slug, db) },
     {
       name: "Sitemap",

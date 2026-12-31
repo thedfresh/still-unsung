@@ -55,6 +55,16 @@ describe("the place list's pills (HSA-673)", () => {
     expect(await venues({ country: far.country, town: fixture.slugs.city })).toEqual([]);
   });
 
+  it("offers only the names with a show, and tells apart only those", async () => {
+    // A person of the band's name, with a page of its own (page text) and no show.
+    const person = await entity("PERSON");
+    await row("people", ["id", "key", "name", "slug"], [person, `roving-person-${fixture.tag}`, `Roving Band ${fixture.tag}`, `roving-person-${fixture.tag}`]);
+    await query(`UPDATE entities SET "pageText" = 'Invented text.' WHERE id = $1`, [person]);
+    const labels = (await list({})).names.with.map((name) => name.label);
+    expect(labels).toContain(`Roving Band ${fixture.tag}`);
+    expect(labels.filter((label) => label.startsWith(`Roving Band ${fixture.tag}`))).toHaveLength(1);
+  });
+
   it("reads a value that is not a name of the pill as no filter", async () => {
     const all = await venues({});
     expect(await venues({ country: "nowhere" })).toEqual(all);

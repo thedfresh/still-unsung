@@ -5,7 +5,7 @@ import { applyAdminPreview, saveAdminChanges } from "@/lib/data/changes/admin-sa
 import { undoAsAdmin } from "@/lib/data/changes/undo";
 import { getPlaceEditData } from "@/lib/data/places/edit";
 import { tree } from "@/lib/data/places/tree";
-import { getPublicPlacePage } from "@/lib/data/public/place";
+import { getPublicPlacePage, getPublicPlaceShows } from "@/lib/data/public/place";
 import { fillPlaceName } from "@/lib/data/rules/show-rules";
 import { matchNames } from "@/lib/data/search/names";
 import { addUser } from "@/lib/data/users";
@@ -114,7 +114,7 @@ describe("a place's main name", () => {
 
     const page = (await getPublicPlacePage("invented-cellar-door", db))!;
     expect(page.name).toBe("Invented Cellar Door");
-    const nameOf = new Map(page.shows.rows.map((card) => [card.id, card.placeName]));
+    const nameOf = new Map((await getPublicPlaceShows(page, {}, db)).list.shows.rows.map((card) => [card.id, card.placeName]));
     expect([nameOf.get(early), nameOf.get(late), nameOf.get(unnamed)]).toEqual(["Invented Cellar Door", "Invented Door", "Invented Cellar Door"]);
     // When each name was in use: the unnamed show counts under the main name, the 1981 show under its own.
     expect(page.names.map((n) => [n.name, n.main, n.shows])).toEqual([["Invented Cellar Door", true, 2], ["Invented Door", false, 1]]);

@@ -1,20 +1,23 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { getPublicPlacePage } from "@/lib/data/public/place";
+import { getTimelineCards } from "@/lib/data/cards";
+import { flagsOfShowIds } from "@/lib/data/public/chosen-shows";
+import { getPublicPlacePage, getPublicPlaceShows } from "@/lib/data/public/place";
 import { getPrisma } from "@/lib/db";
 import { placeJsonLd } from "@/lib/json-ld";
 import { publicDate } from "@/lib/data/wording";
 import { queryCounter } from "../support/query-counter";
 import { resetDatabase } from "../support/reset-database";
+import { addSetlist, addSong, entity, row, testSetType } from "../support/show-builder";
 import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-place-seed";
 
 const db = getPrisma();
 
 /**
- * The queries of one place page with every show as a timeline card (HSA-316, HSA-676), outside a
- * request, so the place tree is read more than once: 12 before the shows, then the cards' fixed
- * set of reads with their setlists (`getTimelineCards`) and the shows' filter flags (`flagsOfShowIds`).
+ * The queries of one place page, by the tab it draws, outside a request, so the place tree is read
+ * more than once: the place's own reads, then its shows, their place lines and their two facts. The
+ * setlists are the timeline cards' fixed set of reads on top (`getTimelineCards`).
  */
-const PLACE_PAGE_QUERIES = 31;
+const PLACE_PAGE_QUERIES = { dates: 16, setlists: 24 };
 
 let fixture: PublicPlaceFixture;
 
@@ -29,6 +32,9 @@ async function pageOf(slug: string) {
   expect(place).not.toBeNull();
   return place!;
 }
+
+/** The shows of a place page with their setlists. */
+const showsOf = async (slug: string) => (await getPublicPlaceShows(await pageOf(slug), { view: "setlists" }, db)).list.shows;
 
 describe("the place tree: one counting rule at each level (item 80, HSA-185)", () => {
   it("counts a venue's counted shows, and a town, region and country the shows inside them", async () => {
@@ -46,14 +52,15 @@ describe("the place tree: one counting rule at each level (item 80, HSA-185)", (
   it("lists the studio date, marked by its type, and counts it in the totals (items 189, 224)", async () => {
     const hall = await pageOf(fixture.slugs.hall);
     expect(hall.totalShows).toBe(5);
-    expect(hall.shows.rows).toHaveLength(5);
-    const studio = hall.shows.rows.find((card) => card.slug === `1982-01-01-place-studio-${fixture.tag}`);
+    const { rows } = await showsOf(fixture.slugs.hall);
+    expect(rows).toHaveLength(5);
+    const studio = rows.find((card) => card.slug === `1982-01-01-place-studio-${fixture.tag}`);
     expect(studio?.kind).toBe(`studio ${fixture.tag}`);
     // First and last include it too.
     expect(hall.last?.slug).toBe(`1982-01-01-place-studio-${fixture.tag}`);
     const city = await pageOf(fixture.slugs.city);
     expect(city.totalShows).toBe(7);
-    expect(city.shows.rows).toHaveLength(7);
+    expect((await showsOf(fixture.slugs.city)).rows).toHaveLength(7);
   });
 
   it("gives the chain from the outermost place to the nearest", async () => {
@@ -91,7 +98,8 @@ describe("a town page in the round 3 style", () => {
     const city = await pageOf(fixture.slugs.city);
     expect(city.venues.map((one) => one.name).sort()).toEqual([fixture.names.club, fixture.names.hallNew].sort());
     expect(city.venues.find((one) => one.slug === fixture.slugs.hall)?.shows).toBe(5);
-    expect(city.shows.rows.map((card) => card.slug)).toEqual([
+    const { rows, flags } = await showsOf(fixture.slugs.city);
+    expect(rows.map((card) => card.slug)).toEqual([
       fixture.showSlugs.hallOld1,
       fixture.showSlugs.hallOld2,
       fixture.showSlugs.club,
@@ -101,10 +109,10 @@ describe("a town page in the round 3 style", () => {
       fixture.showSlugs.city,
     ]);
     // Each row is a timeline card (HSA-676): its venue line names the venue, and it knows the place it was at.
-    const club = city.shows.rows.find((card) => card.slug === fixture.showSlugs.club)!;
+    const club = rows.find((card) => card.slug === fixture.showSlugs.club)!;
     expect(club.placeLine.map((part) => part.name)).toEqual([fixture.names.club, fixture.names.city, fixture.names.region]);
     expect(club.placeId).not.toBe(city.id);
-    expect(city.shows.flags).toHaveLength(city.shows.rows.length);
+    expect(flags).toHaveLength(rows.length);
   });
 
   it("gives the town and region line under the name, nearest first, with no country next to a region", async () => {
@@ -115,13 +123,16 @@ describe("a town page in the round 3 style", () => {
 
   it("reads a fixed number of queries, whatever the number of shows", async () => {
     const counter = queryCounter();
-    try {
-      await getPublicPlacePage(fixture.slugs.club, counter.client);
-      const one = counter.count();
+    const queriesOf = async (slug: string, view: "dates" | "setlists") => {
       counter.reset();
-      await getPublicPlacePage(fixture.slugs.city, counter.client);
-      expect(counter.count()).toBe(one);
-      expect(one).toBe(PLACE_PAGE_QUERIES);
+      await getPublicPlaceShows((await getPublicPlacePage(slug, counter.client))!, { view }, counter.client);
+      return counter.count();
+    };
+    try {
+      // The club has one show, so its setlist is on the page with no tabs; the city has seven, so it has both tabs.
+      expect(await queriesOf(fixture.slugs.club, "dates")).toBe(PLACE_PAGE_QUERIES.setlists);
+      expect(await queriesOf(fixture.slugs.city, "setlists")).toBe(PLACE_PAGE_QUERIES.setlists);
+      expect(await queriesOf(fixture.slugs.city, "dates")).toBe(PLACE_PAGE_QUERIES.dates);
     } finally {
       await counter.client.$disconnect();
     }
@@ -139,5 +150,27 @@ describe("what else a place page holds", () => {
       sameAs: [`https://example.test/place/hall-${fixture.tag}`],
     });
     expect(placeJsonLd(await pageOf(fixture.slugs.city), "https://example.test/x")).toMatchObject({ "@type": "Place" });
+  });
+
+  it("lists the dates with the same shows and facts as the full setlists, and reads no setlist for them", async () => {
+    const idOf = async (slug: string) => (await db.show.findFirstOrThrow({ where: { slug }, select: { id: true } })).id;
+    const [listed, hidden, recorded] = await Promise.all([idOf(fixture.showSlugs.club), idOf(fixture.showSlugs.hallNew), idOf(fixture.showSlugs.city)]);
+    const [setType, workId] = [await testSetType(fixture.tag), await addSong(`Invented Song ${fixture.tag}`)];
+    await addSetlist(listed, setType, [{ workId }]);
+    // A private set is no setlist: the show gets no mark.
+    const { setId } = await addSetlist(hidden, setType, [{ workId }]);
+    await db.entity.update({ where: { id: setId }, data: { isPublic: false } });
+    await row("recordings", ["id", "showId"], [await entity("RECORDING"), recorded]);
+
+    const city = await pageOf(fixture.slugs.city);
+    const { tab, list } = await getPublicPlaceShows(city, {}, db);
+    expect([tab, list.kind]).toEqual(["dates", "dates"]);
+    const ids = city.listed.map((one) => one.showId);
+    const where = new Map(city.listed.map(({ showId, placeId, otherName }) => [showId, { placeId, otherName }]));
+    const cards = await getTimelineCards(ids, db);
+    expect(list.shows.rows).toEqual(cards.map((card) => ({ ...Object.fromEntries(Object.entries(card).filter(([key]) => key !== "lines")), ...where.get(card.id) })));
+    expect({ flags: list.shows.flags, span: list.shows.span }).toEqual(await flagsOfShowIds(ids, db));
+    expect(list.shows.rows.filter((one) => one.listed).map((one) => one.id)).toEqual([listed]);
+    expect(list.shows.rows.filter((one) => one.hasRecording).map((one) => one.id)).toEqual([recorded]);
   });
 });

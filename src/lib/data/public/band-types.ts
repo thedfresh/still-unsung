@@ -4,9 +4,10 @@
  * name, no private note.
  */
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
-import type { PublicTimelineCard } from "./card-types";
+import type { BandView } from "@/lib/bands/band-views";
+import type { RecordFilters } from "@/lib/shows/record-bars";
+import type { ShowsOrDates } from "./card-types";
 import type { PublicOuterLink, PublicShowLabel } from "./work-types";
-import type { ShowFlags } from "@/lib/shows/show-filters";
 
 /** A band named in a line, with its counted shows. */
 export interface PublicBandLink {
@@ -84,17 +85,23 @@ export interface PublicBandPage extends PublicRecordTail {
   totalShows: number;
   first: PublicShowLabel | null;
   last: PublicShowLabel | null;
-  /**
-   * Every listed show as a timeline card (`getTimelineCards`, as the year list), in show order,
-   * with the facts the pill row and the key facts read (`flagsOfShowIds`) and the ends of their years.
-   */
-  shows: { rows: PublicTimelineCard[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
+  /** Every listed show of the band, in the show order. The page reads what its tab draws of them (`getPublicBandShows`). */
+  listed: number[];
   /** Listed shows of another band where this band played a set only. They are not in `totalShows`. */
   setOnlyShows: PublicShowLabel[];
   worksWrittenFor: PublicBandWork[];
   bill: PublicBill;
   /** The band only shared a bill with Hunter: it is only under "Shared bills" in the band list. */
   billAct: boolean;
+}
+
+/** What a band page reads of its shows, for its size, tab and filters (`getPublicBandShows`). */
+export interface PublicBandShows {
+  /** The tab shown; null for a page with no tabs. */
+  tab: BandView | null;
+  list: ShowsOrDates;
+  /** The filter row with the address's filters; null for a page or a tab with no row. */
+  filters: RecordFilters | null;
 }
 
 /** What every record page ends with: notes, the sources that write about it, mentions and outside links. */

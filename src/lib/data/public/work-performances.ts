@@ -6,14 +6,14 @@ import { showBandTheme } from "@/lib/band-theme";
 import { workPlaysAndSummary, type WorkPlay } from "@/lib/data/counting";
 import { getTimelineCards, readShowDates, type ShowDateRow } from "@/lib/data/cards";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
-import { groupOfBand, showFlagsOf, spokenWordShows } from "@/lib/data/shows/public-list";
-import { showTypeKind, showTypeNote } from "@/lib/data/wording";
+import { spokenWordShows } from "@/lib/data/shows/public-list";
+import { showTypeNote } from "@/lib/data/wording";
 import { bandViewOf } from "@/lib/bands/band-views";
 import type { SearchParams } from "@/lib/lists/query";
 import { entrySize } from "@/lib/records/entry-size";
 import { songBar } from "@/lib/shows/record-bars";
 import type { ShowFlags } from "@/lib/shows/show-filters";
-import { spanOf } from "./chosen-shows";
+import { flagsOfDates, spanOf } from "./chosen-shows";
 import { recordFilters } from "./record-shows";
 import { loadShowSegments, type ShowSegmentRow } from "./work-plays";
 import type { PublicPerformance, PublicPerformanceRow, PublicPerformances, PublicSongPerformances, SongPageList } from "./work-types";
@@ -115,16 +115,10 @@ export async function getPublicWorkPerformancesInFull(workId: number, db: Prisma
   return { ...read.plays, rows: await withSetlistPlace(workId, read, db) };
 }
 
-/**
- * The facts the filter row and the key facts read of the page's shows (`flagsOfShowIds` gives the
- * same), from the read of the shows and one query. Each show has a public segment in a public set,
- * the song's own row, so each has a setlist.
- */
+/** The facts the filter row and the key facts read of the page's shows. Each show has a public segment in a public set, the song's own row, so each has a setlist. One query. */
 async function flagsOf(shows: readonly ShowDateRow[], db: PrismaClient): Promise<ShowFlags[]> {
-  const spoken = await spokenWordShows(db, shows.map((show) => show.date.id));
-  return shows.map(({ date, band, showType }) =>
-    showFlagsOf({ id: date.id, ...date.date }, { group: groupOfBand(band), kind: showTypeKind(showType), spoken: spoken.has(date.id), rec: date.hasRecording, setlist: true }),
-  );
+  const ids = shows.map((show) => show.date.id);
+  return flagsOfDates(shows, { spoken: await spokenWordShows(db, ids), setlist: new Set(ids) });
 }
 
 /** What the page lists (`SongPageList`): the setlists are read only for a page that draws them. */

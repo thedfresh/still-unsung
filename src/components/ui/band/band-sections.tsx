@@ -1,4 +1,5 @@
 import type { PublicBandMember, PublicBandPage } from "@/lib/data/public/band-types";
+import type { ListedShows } from "@/lib/data/public/card-types";
 import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { isHunterSolo, publicCertaintyWords, membershipText } from "@/lib/data/wording";
 import { ShowLine } from "@/components/ui/list/show-date";
@@ -12,8 +13,7 @@ import { listFacts } from "@/lib/shows/show-filters";
  * The band's key facts (HSA-675; drawing `Comfort`): its shows, setlists and shows with a recording,
  * and its years, by the show list's own rule (`listFacts`). The page gives no member count.
  */
-export function BandTiles({ band }: { band: PublicBandPage }) {
-  const { flags, span } = band.shows;
+export function BandTiles({ shows: { flags, span } }: { shows: Pick<ListedShows, "flags" | "span"> }) {
   return <FactTiles tiles={showListTiles(listFacts(flags), span)} />;
 }
 
