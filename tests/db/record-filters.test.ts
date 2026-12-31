@@ -110,6 +110,8 @@ describe("the pickers' address with a record", () => {
 
   it("gives no name for an unknown record, and an error for text that names none", async () => {
     expect(await (await ask("pick=place&record=place:no-such-place")).json()).toEqual([]);
-    for (const text of ["song:x", "constructor", "place:"]) expect((await ask(`pick=who&record=${text}`)).status, text).toBe(400);
+    // A song page names its song as its address does (HSA-677).
+    expect(await (await ask("pick=place&record=song:no-such-song")).json()).toEqual([]);
+    for (const text of ["work:x", "constructor", "place:"]) expect((await ask(`pick=who&record=${text}`)).status, text).toBe(400);
   });
 });
