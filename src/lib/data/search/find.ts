@@ -1,7 +1,8 @@
 import { getPrisma } from "@/lib/db";
+import { pathFor } from "@/lib/data/addresses/paths";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { parseDate } from "./dates";
-import { matchNames, type NameKind } from "./names";
+import { matchNames, type NameHit, type NameKind } from "./names";
 import { browserListOfShows } from "@/lib/data/public/show-list";
 import type { ShowRow } from "@/lib/data/public/show-list-types";
 import type { ShowFlags } from "@/lib/shows/show-filters";
@@ -11,9 +12,12 @@ import { dateTarget, PUBLIC_KINDS, suggestionOf, type Suggestion } from "./sugge
 /** The most records of one kind on the results page. */
 export const FIND_LIMIT = 20;
 
+/** A found record: its link, and what the best match reads (HSA-678): how its name matched and its slug. */
+export type FoundItem = Suggestion & Pick<NameHit, "rank" | "slug">;
+
 export interface FoundGroup {
   kind: NameKind;
-  items: Suggestion[];
+  items: FoundItem[];
 }
 
 /** Shows found, as slim rows and the facts the pill row filters (HSA-597). */
@@ -32,7 +36,7 @@ export interface FoundEvent {
 
 export interface Found {
   /** Set when the text is a date: the link to its page. The shows of that date are in `shows`. */
-  date: { words: string; href: string; on: boolean } | null;
+  date: { words: string; href: string; on: boolean; year: { words: string; href: string } | null } | null;
   /** Records by kind, best first (events are in `events`). */
   groups: FoundGroup[];
   /** Each event whose name matched, with its shows. */
@@ -70,7 +74,11 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   const date = parseDate(text);
   if (date) {
     const shows = await showResults(db, { date });
-    return { ...NOTHING, date: dateTarget(text), shows, listing: listingOf(await browserListOfShows(shows.map((show) => show.id), db), shows) };
+    const target = dateTarget(text);
+    // A month or a day with no show offers its year, when the year has a show (the Dates picker's `yearInstead`).
+    const yearHasShows = shows.length === 0 && date.month !== null && (await showResults(db, { date: { year: date.year, month: null, day: null } }, { limit: 1 })).length > 0;
+    const year = yearHasShows ? { words: String(date.year), href: pathFor("Show", String(date.year)) ?? "" } : null;
+    return { ...NOTHING, date: target && { ...target, year }, shows, listing: listingOf(await browserListOfShows(shows.map((show) => show.id), db), shows) };
   }
   // The limit applies to each kind, so a short text cannot fill the list with one kind.
   const perKind = await Promise.all(PUBLIC_KINDS.map((kind) => matchNames(db, { text, kinds: [kind], viewer: "public", scope: "all", limit: FIND_LIMIT, pagesOnly: true })));
@@ -79,7 +87,7 @@ export async function find(text: string, db: PrismaClient = getPrisma()): Promis
   const shows = await showResults(db, { eventNames: events.map((event) => event.label) });
   const all = await browserListOfShows(shows.map((show) => show.id), db);
   const groups = PUBLIC_KINDS.filter((kind) => kind !== "event").flatMap((kind) => {
-    const items = hits.filter((hit) => hit.kind === kind).slice(0, FIND_LIMIT).map(suggestionOf);
+    const items = hits.filter((hit) => hit.kind === kind).slice(0, FIND_LIMIT).map((hit) => ({ ...suggestionOf(hit), rank: hit.rank, slug: hit.slug }));
     return items.length > 0 ? [{ kind, items }] : [];
   });
   return {
