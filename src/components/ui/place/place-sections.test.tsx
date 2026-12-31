@@ -80,6 +80,7 @@ function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
     children: [],
+    venues: [],
     shows: { rows, flags: rows.map(flagOf), span: years.length > 0 ? { first: years[0], last: years.at(-1)! } : null },
     notes: [],
     writtenAbout: [],
@@ -90,7 +91,14 @@ function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.
   };
 }
 
-const town = (rows: PlaceShowLine[]) => place(rows.length, { id: 9, slug: TOWN, name: "Invented Town", kind: "city", isVenue: false }, rows);
+/** The venues of a town as the loader gives them: most shows first. */
+const VENUES = [
+  { id: 2, slug: "invented-club", name: "Invented Club", kind: "club", shows: 3 },
+  { id: 3, slug: "invented-barn", name: "Invented Barn", kind: "barn", shows: 2 },
+  { id: 4, slug: "invented-park", name: "Invented Park", kind: "park", shows: 1 },
+];
+
+const town = (rows: PlaceShowLine[]) => place(rows.length, { id: 9, slug: TOWN, name: "Invented Town", kind: "city", isVenue: false, venues: VENUES }, rows);
 
 const draw = (page: PublicPlacePage, view: "dates" | "setlists" = "dates") => render(<PlaceShows place={page} view={view} />).container;
 

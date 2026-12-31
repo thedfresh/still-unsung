@@ -79,7 +79,7 @@ const PATHS = () => [
   placePath(extra.lone),
   placePath(extra.six),
   placePath(fixture.slugs.city),
-  `${placePath(fixture.slugs.city)}?sort=venue&dir=desc`,
+  `${placePath(fixture.slugs.city)}?view=setlists`,
   placePath(extra.oneTown),
   placePath(fixture.slugs.country),
   placePath(emptySlug),

@@ -117,6 +117,8 @@ export interface PublicPlacePage {
   lastYear: number | null;
   /** The places directly inside this one that have a show, each with its own count: most shows first, then by name. */
   children: PublicPlaceLink[];
+  /** Every public place inside this one where a show was, at any depth, by its main name: most shows first, then by name (HSA-676). */
+  venues: PublicPlaceLink[];
   /** Every listed show as a timeline card (`getTimelineCards`), with what the pill row filters by (`flagsOfShowIds`). */
   shows: { rows: PlaceShowLine[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
   notes: PublicNote[];

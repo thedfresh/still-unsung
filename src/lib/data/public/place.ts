@@ -112,6 +112,11 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
   const kind = place.placeKind?.name ?? null;
   const name = currentName(place) ?? "Unnamed place";
   const inside = byShows(children.flatMap((row) => lineOf(row, counts) ?? []).filter((line) => line.shows > 0));
+  // Every public place inside where a show was, by its main public name, for the Venue button (HSA-676).
+  const venues = [...new Set(order.map((row) => row.placeId))].flatMap((id) => {
+    const node = id === place.id ? undefined : places.byId.get(id);
+    return node?.shown && node.name ? [treeLineOf({ ...node, name: node.name }, counts)] : [];
+  });
   // The places above, nearest first: the place line's order.
   const above = publicChain(places, place.id).map((row) => treeLineOf(row, counts));
   return {
@@ -130,6 +135,7 @@ async function readPublicPlacePage(slug: string, db: PrismaClient): Promise<Publ
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
     children: inside,
+    venues: byShows(venues),
     shows: { rows: shows, ...facts },
     notes: notes.get(place.id) ?? [],
     writtenAbout: buildWrittenAbout(aboutRows),

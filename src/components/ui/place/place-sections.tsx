@@ -11,7 +11,6 @@ import { placeLineInside } from "@/lib/data/labels/card";
 import type { PublicPlaceName, PublicPlacePage, PlaceShowLine } from "@/lib/data/public/place-types";
 import { LIST_FACT_LABELS, asNameText, atPlaceText, countLabel, nameNoteJoin, otherNameWords } from "@/lib/data/wording";
 import { entrySize } from "@/lib/records/entry-size";
-import { compareNames } from "@/lib/order/names";
 import { listFacts } from "@/lib/shows/show-filters";
 
 /** The id of the shows section: a count of shows on another page links to it. */
@@ -78,9 +77,9 @@ export function placeTabbed(place: Pick<PublicPlacePage, "totalShows">): boolean
   return entrySize(place.totalShows) === "many";
 }
 
-/** The places inside this one where a show was: the count of the "Venues" key fact. */
-export function venuesInside(place: Pick<PublicPlacePage, "id" | "shows">): number {
-  return new Set(place.shows.rows.map((row) => row.placeId).filter((id) => id !== place.id)).size;
+/** The public places inside this one where a show was: the count of the "Venues" key fact. */
+export function venuesInside(place: Pick<PublicPlacePage, "venues">): number {
+  return place.venues.length;
 }
 
 /**
@@ -111,18 +110,14 @@ export function PlaceViewTabs({ place, view }: { place: PublicPlacePage; view: B
 
 /**
  * The names of the Venue button above a venue (HSA-676; drawing `SanFranciscoVenues`): each place
- * inside this one where a show was, with its count of shows, most first, then by name. A pick
- * opens the venue's page, so `value` is its address. A place with no page is left out.
+ * inside this one where a show was (`venues`, most shows first), by its main name, with its count
+ * of shows. A pick opens the venue's page, so `value` is its address. A place with no page is left out.
  */
-export function venueOptions(place: Pick<PublicPlacePage, "id" | "shows">): PickOption[] {
-  const venues = new Map<number, PickOption & { count: number }>();
-  for (const row of place.shows.rows) {
-    const href = row.placeId === place.id ? null : publicHref("Place", row.placeLine[0]?.slug ?? null);
-    if (!href) continue;
-    const one = venues.get(row.placeId) ?? { value: href, label: row.placeLine[0].name, count: 0 };
-    venues.set(row.placeId, { ...one, count: one.count + 1 });
-  }
-  return [...venues.values()].sort((a, b) => b.count - a.count || compareNames(a.label, b.label));
+export function venueOptions(place: Pick<PublicPlacePage, "venues">): PickOption[] {
+  return place.venues.flatMap((venue) => {
+    const href = publicHref("Place", venue.slug);
+    return href ? [{ value: href, label: venue.name, count: venue.shows }] : [];
+  });
 }
 
 /**

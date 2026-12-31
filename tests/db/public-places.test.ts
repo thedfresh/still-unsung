@@ -10,11 +10,11 @@ import { seedPublicPlaces, type PublicPlaceFixture } from "../support/public-pla
 const db = getPrisma();
 
 /**
- * The queries of one place page with every show as a line (HSA-316, HSA-557), outside a request, so
- * the place tree is read more than once: 13 before the lines, 15 with them (the shows and their place
- * tree), 16 with the shows that have a recording (the headphones mark).
+ * The queries of one place page with every show as a timeline card (HSA-316, HSA-676), outside a
+ * request, so the place tree is read more than once: 13 before the shows, then the cards' fixed
+ * set of reads with their setlists (`getTimelineCards`) and the shows' filter flags (`flagsOfShowIds`).
  */
-const PLACE_PAGE_QUERIES = 16;
+const PLACE_PAGE_QUERIES = 32;
 
 let fixture: PublicPlaceFixture;
 
@@ -100,10 +100,11 @@ describe("a town page in the round 3 style", () => {
       `1982-01-01-place-studio-${fixture.tag}`,
       fixture.showSlugs.city,
     ]);
-    // Each row is a show line (HSA-557): its venue line names the venue; the table shows no setlist.
+    // Each row is a timeline card (HSA-676): its venue line names the venue, and it knows the place it was at.
     const club = city.shows.rows.find((card) => card.slug === fixture.showSlugs.club)!;
     expect(club.placeLine.map((part) => part.name)).toEqual([fixture.names.club, fixture.names.city, fixture.names.region]);
-    expect(club).not.toHaveProperty("setlist");
+    expect(club.placeId).not.toBe(city.id);
+    expect(city.shows.flags).toHaveLength(city.shows.rows.length);
   });
 
   it("gives the town and region line under the name, nearest first, with no country next to a region", async () => {
