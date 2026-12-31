@@ -202,7 +202,7 @@ describe("the timeline cards", () => {
     expect(await Promise.all(lean.map(html))).toEqual(await Promise.all(full.map(html)));
   });
 
-  it("reads a lineup entry on one song: only of a public song in a public set of the shows asked for", async () => {
+  it("reads a lineup entry on one song only for the shows asked for, and never for a hidden song or set", async () => {
     const onSongs = async (showIds: number[]) => (await cardLineupSql(db, { bandIds: [], showIds, setIds: [] })).flatMap((entry) => entry.segmentId ?? []);
     // Hunter sat out the last song of show 1.
     const [satOutSong] = (await query<{ id: number }>(`SELECT g.id FROM segments g JOIN sets s ON s.id = g."setId" WHERE s."showId" = $1 AND g."sortKey" = 'i'`, [ids[0]])).map((one) => one.id);

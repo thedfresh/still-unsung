@@ -86,7 +86,7 @@ const publicSetIds = (showIds: readonly number[]) => Prisma.sql`SELECT t.id FROM
 /**
  * True when `column` names a public segment of a public set of the shows: the segments
  * `cardSegmentsSql` gives with `shown`. A read of what hangs on the segments (vocal entries, notes,
- * quotes, lineup entries) starts from its own rows and tests only those, so it takes the show IDs,
+ * quotes) starts from its own rows and tests only those, so it takes the show IDs,
  * not thousands of segment IDs (HSA-630), and need not wait for the segments.
  */
 const publicSegment = (column: string, showIds: readonly number[]) =>

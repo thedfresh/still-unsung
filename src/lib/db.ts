@@ -56,7 +56,7 @@ export function readDatabaseLimits(env: Record<string, string | undefined>): Dat
  * queries are small: on the server, compiling took 0.4 to 0.8 seconds for queries that run in 13 to
  * 35 ms. So the web app's sessions turn it off.
  */
-const NO_JIT = "-c jit=off";
+export const NO_JIT = "-c jit=off";
 
 /**
  * Build a Prisma client for the given connection string (Postgres driver adapter). With no limits

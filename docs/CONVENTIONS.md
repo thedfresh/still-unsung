@@ -369,8 +369,8 @@ most 45 words for the decision and 70 for the row. (test: `scripts/guardrails/ca
   speed budget: `DB_STATEMENT_TIMEOUT_MS` (default 10000), `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`
   (120000, never below a save's own limit) and `DB_CONNECTION_WAIT_MS` (10000). `createPrismaClient` sets none: the import, seed,
   migrations, backups and scripts stay unlimited. A save, preview, undo or merge sets no longer
-  statement limit, as each statement is small. Its sessions turn off query compiling (JIT), which
-  takes longer than our queries run. (test: `tests/db/database-limits.test.ts`)
+  statement limit, as each statement is small. The web app's sessions turn off
+  query compiling (JIT), which takes longer than our queries run. (test: `tests/db/database-limits.test.ts`)
 - After a schema change, run `npm run db:content-model`. (test: `scripts/content-model/content-model.test.ts`)
 
 ## 7. Components, mobile and accessibility
