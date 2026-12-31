@@ -91,13 +91,13 @@ describe("the head follows the address (HSA-631)", () => {
       [`/shows/${YEAR}`, `Shows in ${YEAR}`, `/shows/${YEAR}`],
       [`/shows/${YEAR}-05`, `Shows in May ${YEAR}`, `/shows/${YEAR}-05`],
       [`/shows/${YEAR}-05-20`, `Shows on May 20, ${YEAR}`, `/shows/${YEAR}-05-20`],
-      [`/shows/${YEAR}-${LATER}?rec=1`, `Shows from ${YEAR} to ${LATER}`, `/shows/${YEAR}-${LATER}`],
+      [`/shows/${YEAR}-${LATER}?rec=1`, `Shows from ${YEAR} to ${LATER} with a recording`, `/shows/${YEAR}-${LATER}`],
     ];
     for (const [path, title, canonical] of cases) {
       const page = await plainPage(path);
       expect(page.title, path).toBe(`${title} – StillUnsung`);
-      // "Shows in May 1981" → "in May 1981": the description names the same period.
-      expect(page.querySelector('meta[name="description"]')?.getAttribute("content"), path).toContain(title.replace(/^Shows /, ""));
+      // "Shows in May 1981" → "in May 1981": the description names the same period, not the other filters.
+      expect(page.querySelector('meta[name="description"]')?.getAttribute("content"), path).toContain(title.replace(/^Shows | with a recording$/g, ""));
       expect(new URL(page.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "", "http://x").pathname, path).toBe(canonical);
     }
   }, 60_000);

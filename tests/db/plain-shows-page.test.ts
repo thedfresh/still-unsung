@@ -97,10 +97,10 @@ describe("the plain shows page draws every listed show's full card", () => {
 
 describe("the plain shows page's tinted header follows the address's filter (HSA-670)", () => {
   it("names the query's filters, as the date address does, and counts only their shows", async () => {
-    const [query, address, whole] = await Promise.all([plainPage(`/shows?date=${YEAR}&rec=1`), plainPage(`/shows/${YEAR}?rec=1`), plainPage("/shows")]);
-    expect(headerOf(query).title).toBe(`Shows in ${YEAR} with a recording`);
-    expect(headerOf(query).crumb).toBe(`Shows›${YEAR}, Has a recording`);
-    expect(headerOf(query).facts[0]).toBe("1 Show");
+    const [query, address, whole] = await Promise.all([plainPage(`/shows?date=${YEAR}&setlist=1`), plainPage(`/shows/${YEAR}?setlist=1`), plainPage("/shows")]);
+    expect(headerOf(query).title).toBe(`Shows in ${YEAR} with a setlist`);
+    expect(headerOf(query).crumb).toBe(`Shows›${YEAR}, Has a setlist`);
+    expect(headerOf(query).facts[0]).toBe("4 Shows");
     // The same header as the year's own address, by the same rule (`showListHeading`).
     expect(headerOf(query)).toEqual(headerOf(address));
     expect(headerOf(whole).title).toBe("Shows");
@@ -111,7 +111,7 @@ describe("the plain shows page's tinted header follows the address's filter (HSA
     // A day of any year names its day (HSA-672); a year has its steps in the header.
     const day = headerOf(await plainPage("/shows?on=05-13"));
     expect([day.title, day.crumb]).toEqual(["May 13", "Shows›May 13"]);
-    expect(address.querySelector('main [data-band-hero] a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${LATER}?rec=1`);
+    expect(address.querySelector('main [data-band-hero] a[rel="next"]')?.getAttribute("href")).toBe(`/shows/${LATER}?setlist=1`);
   }, 60_000);
 });
 

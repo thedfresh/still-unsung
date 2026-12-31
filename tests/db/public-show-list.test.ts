@@ -163,7 +163,7 @@ describe("the show list", () => {
   it("filters by place, with every place inside it (A2.4)", async () => {
     const result = await list({ place: fixture.names.testville });
     expect(result.cards.map((card) => card.slug)).toEqual(shows(2, 4, 5));
-    expect(result.links.picks).toEqual([{ key: "place", value: `testville-${fixture.tag}`, label: fixture.names.testville, found: 1, venue: false }]);
+    expect(result.links.picks).toEqual([{ key: "place", value: `testville-${fixture.tag}`, label: fixture.names.testville, found: 1, venue: true }]);
     expect(await slugsOf({ place: `club ${fixture.tag}` })).toEqual(shows(3));
   });
 

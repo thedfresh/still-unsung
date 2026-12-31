@@ -51,7 +51,8 @@ async function buildList(): Promise<BuiltList> {
  * shows only.
  */
 async function showList(store: PartStore | null, query: ShowListQuery): Promise<{ list: ShowCardList; stored?: StoredHtml }> {
-  if (!store || hasLinkFilters(query)) return { list: await listShowCards(query) };
+  if (hasLinkFilters(query)) return { list: await listShowCards(query) };
+  if (!store) return { list: await listEveryShowCard() };
   const built = await store.part(LIST_KEY, lastAppliedChange, buildList, (one) => one.cards.length);
   return { list: built.list, stored: { slot: CARDS_SLOT, html: built.cards } };
 }
