@@ -158,7 +158,16 @@ export function SongViewTabs({ slug, view }: { slug: string; view: BandView }) {
  */
 export function Performances({ slug, plays, view, filters }: { slug: string; plays: PublicPerformances; view: BandView; filters: RecordFilters | null }) {
   const size = entrySize(plays.rows.length);
-  if (size === "none") return <p className="text-body">{NO_PERFORMANCE_LINE}</p>;
+  if (size === "none") {
+    return (
+      <section aria-labelledby="performances-heading" id={PERFORMANCES_ANCHOR}>
+        <SectionHeading id="performances-heading" look="band">
+          {PERFORMANCES_TITLE}
+        </SectionHeading>
+        <p className="text-body">{NO_PERFORMANCE_LINE}</p>
+      </section>
+    );
+  }
   if (size === "one") return <OnePerformance row={plays.rows[0]} />;
   // The song is marked in each setlist. Plain server CSS: it holds with JavaScript off too.
   const mark = songPagesMarkStyle([publicHref("Work", slug) ?? ""]);
