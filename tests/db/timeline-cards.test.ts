@@ -4,6 +4,7 @@ import { prerender } from "react-dom/static";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { TimelineCard } from "@/components/ui/show/timeline-card";
 import { getTimelineCards } from "@/lib/data/cards";
+import { cardLineupSql } from "@/lib/data/cards/queries";
 import { atUncountedShowWhere, performedAtListedShowWhere, playedOrHeardWhere } from "@/lib/data/counting";
 import { getShowCards } from "@/lib/data/public/cards";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
@@ -199,6 +200,22 @@ describe("the timeline cards", () => {
   it("draws the same card as the full show card", async () => {
     const [lean, full] = await Promise.all([getTimelineCards(ids, db), getShowCards(ids, db)]);
     expect(await Promise.all(lean.map(html))).toEqual(await Promise.all(full.map(html)));
+  });
+
+  it("reads a lineup entry on one song: only of a public song in a public set of the shows asked for", async () => {
+    const onSongs = async (showIds: number[]) => (await cardLineupSql(db, { bandIds: [], showIds, setIds: [] })).flatMap((entry) => entry.segmentId ?? []);
+    // Hunter sat out the last song of show 1.
+    const [satOutSong] = (await query<{ id: number }>(`SELECT g.id FROM segments g JOIN sets s ON s.id = g."setId" WHERE s."showId" = $1 AND g."sortKey" = 'i'`, [ids[0]])).map((one) => one.id);
+    expect(await onSongs(ids)).toEqual([satOutSong]);
+    expect(await onSongs(ids.slice(1))).toEqual([]);
+    for (const hidden of [`id = ${satOutSong}`, `id = (SELECT "setId" FROM segments WHERE id = ${satOutSong})`]) {
+      await query(`UPDATE entities SET "isPublic" = false WHERE ${hidden}`);
+      try {
+        expect(await onSongs(ids)).toEqual([]);
+      } finally {
+        await query(`UPDATE entities SET "isPublic" = true WHERE ${hidden}`);
+      }
+    }
   });
 
   it("reads the cards in eleven queries, with the place tree, whatever the number of shows", async () => {

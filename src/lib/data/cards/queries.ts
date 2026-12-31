@@ -92,6 +92,14 @@ const publicSetIds = (showIds: readonly number[]) => Prisma.sql`SELECT t.id FROM
 const publicSegment = (column: string, showIds: readonly number[]) =>
   Prisma.sql`EXISTS (SELECT 1 FROM segments g WHERE g.id = ${Prisma.raw(column)} AND g."setId" = ANY(ARRAY(${publicSetIds(showIds)})) AND ${visibleWithinSql("segment", "set", "g.id")})`;
 
+/**
+ * The IDs of the same segments as `publicSegment`, as a list Postgres reads once. For a test beside
+ * an OR: there Postgres expects to run `publicSegment` again for each row, and its estimate was 12
+ * times higher than with this list.
+ */
+const publicSegmentIds = (showIds: readonly number[]) =>
+  Prisma.sql`ARRAY(SELECT g.id FROM segments g WHERE g."setId" = ANY(ARRAY(${publicSetIds(showIds)})) AND ${visibleWithinSql("segment", "set", "g.id")})`;
+
 /** One public set: its type, its own public band and why its setlist is incomplete. */
 export interface CardSetSql {
   id: number;
@@ -225,7 +233,7 @@ export function cardVocalsSql(db: PrismaClient, showIds: readonly number[]): Pro
     ORDER BY ve.id`;
 }
 
-/** Where the lineup entries of the cards can sit: the bands' members, the shows, the sets and the shows' public segments (`publicSegment`). */
+/** Where the lineup entries of the cards can sit: the bands' members, the shows, the sets and the shows' public segments (`publicSegmentIds`). */
 export interface CardLineupScope {
   bandIds: readonly number[];
   showIds: readonly number[];
@@ -260,7 +268,7 @@ export function cardLineupSql(db: PrismaClient, scope: CardLineupScope): Promise
     JOIN people p ON p.id = le."personId"
     CROSS JOIN LATERAL ${flag("lineupEntry", "le.id")} lv
     CROSS JOIN LATERAL ${flag("person", "p.id")} pv
-    WHERE (le."bandId" = ANY(${ids(scope.bandIds)}) OR le."showId" = ANY(${ids(scope.showIds)}) OR le."setId" = ANY(${ids(scope.setIds)}) OR (le."segmentId" IS NOT NULL AND ${publicSegment('le."segmentId"', scope.showIds)}))
+    WHERE (le."bandId" = ANY(${ids(scope.bandIds)}) OR le."showId" = ANY(${ids(scope.showIds)}) OR le."setId" = ANY(${ids(scope.setIds)}) OR le."segmentId" = ANY(${publicSegmentIds(scope.showIds)}))
       AND lv.shown AND pv.shown
     ORDER BY le.id`;
 }
