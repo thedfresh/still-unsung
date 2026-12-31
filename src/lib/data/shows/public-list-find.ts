@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { sortByName } from "@/lib/order/names";
 import { matchNames, type NameKind } from "@/lib/data/search/names";
@@ -28,14 +29,20 @@ export interface PublicBand {
   isHunterBand: boolean;
 }
 
-/** Every public band, in the one name sort. The slug is null for a band with no page (`bandPageWhere`). Two queries. */
-export async function publicBands(db: PrismaClient): Promise<PublicBand[]> {
+async function readPublicBands(db: PrismaClient): Promise<readonly PublicBand[]> {
   const [bands, paged] = await Promise.all([
     db.band.findMany({ where: visibleWhere("band"), select: { id: true, slug: true, name: true, displayName: true, isHunterBand: true } }),
     db.band.findMany({ where: bandPageWhere(), select: { id: true } }),
   ]);
   const withPage = new Set(paged.map((band) => band.id));
   return sortByName(bands.map((band) => ({ ...band, slug: withPage.has(band.id) ? band.slug : null })), (band) => band.name);
+}
+
+const bandsOnce = cache(readPublicBands);
+
+/** Every public band, in the one name sort, read once per request. The slug is null for a band with no page (`bandPageWhere`). Two queries. */
+export function publicBands(db: PrismaClient): Promise<readonly PublicBand[]> {
+  return bandsOnce(db);
 }
 
 /** Hits of every kind read in one query, so a filter with two kinds costs one query. */

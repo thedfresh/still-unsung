@@ -8,7 +8,7 @@ import { getPublicShow } from "@/lib/data/public/show";
 import { find } from "@/lib/data/search/find";
 import { suggest } from "@/lib/data/search/suggest";
 import { resolveLinks } from "@/lib/data/text/render";
-import { allOf, personPageSql, personPageWhere } from "@/lib/data/visibility";
+import { allOf, performerPageWhere, personPageSql, personPageWhere } from "@/lib/data/visibility";
 import { findWho } from "@/lib/data/shows/public-list-find";
 import { getPrisma } from "@/lib/db";
 import { HUNTER_KEY } from "@/lib/people/hunter";
@@ -99,6 +99,13 @@ async function withPageByPrisma(): Promise<Set<number>> {
 }
 
 describe("a person's page follows from the person's links", () => {
+  it("the short rule for people found performing agrees with the whole rule", async () => {
+    const performers = (["lineup", "vocal", "singer", "privatePerson"] satisfies Kind[]).flatMap((kind) => ids.get(kind) ?? []);
+    const read = async (where: Prisma.PersonWhereInput) => (await db.person.findMany({ where: allOf(where, { id: { in: performers } }), select: { id: true }, orderBy: { id: "asc" } })).map((row) => row.id);
+    expect(performers).toHaveLength(4);
+    expect(await read(performerPageWhere())).toEqual(await read(personPageWhere()));
+  });
+
   it.each(WITH_PAGE)("a person with a %s link keeps the page", async (kind) => {
     expect(await resolve(`/people/${slugOf(kind)}`, db)).toMatchObject({ type: "record", kind: "Person", id: ids.get(kind) });
     expect((await getPublicPersonPage(slugOf(kind), db))?.name).toBe(nameOf(kind));

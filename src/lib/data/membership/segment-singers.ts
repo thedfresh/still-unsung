@@ -1,10 +1,10 @@
-import type { PrismaClient } from "@/generated/prisma/client";
-import { countedPlayWhere, performedAtListedShowWhere } from "@/lib/data/counting";
+import type { Delivery, PrismaClient } from "@/generated/prisma/client";
+import { countedPlayWhere } from "@/lib/data/counting";
 import { allOf, ENTITY_FLAG, visibleWhere } from "@/lib/data/visibility";
 import type { LineupFact } from "@/lib/people/appearances";
 import { isSungDelivery, partSingers, singersOf } from "@/lib/membership/singers";
 import { partWordsOfVocal } from "./part-words";
-import { ids, placeInSet, readSetPlaces } from "./set-places";
+import { ids, placeInSet, readSetPlaces, type SetPlace } from "./set-places";
 
 export interface SegmentSinger {
   work: { id: number; title: string; slug: string | null };
@@ -26,26 +26,36 @@ interface WalkOptions {
   /** Which vocal entries count as singing besides the lead singers the rule names. */
   ownEntry: (vocal: { personId: number | null; role: string }) => boolean;
   /**
-   * True to read every performed segment at a listed show, a studio session or an interview too
-   * (item 222: a filter lists them), not only the counted plays. Only a filter sets it: a count
-   * never does.
+   * The segments to walk, in ID order, and the places of their sets, when the caller has read them:
+   * the song list's performances, a studio session or an interview too (item 222: a filter lists
+   * them). Unset, the walk reads the counted plays. Only a filter sets it: a count never does.
    */
-  performed?: boolean;
+  read?: { segments: readonly WalkedSegment[]; places: readonly SetPlace[] };
 }
 
-/** The counted segments of public works that the walk reads, with the caller's extra condition. */
-const walkedSegments = (where: object, performed: boolean) => allOf(performed ? performedAtListedShowWhere() : countedPlayWhere(), { work: visibleWhere("work") }, where);
+/** A segment as the walk reads it. */
+export interface WalkedSegment {
+  id: number;
+  delivery: Delivery | null;
+  workId: number | null;
+  setId: number;
+}
+
+/** The counted segments of public works, with the caller's extra condition. */
+const countedSegments = (db: PrismaClient, where: object): Promise<WalkedSegment[]> =>
+  db.segment.findMany({ where: allOf(countedPlayWhere(), { work: visibleWhere("work") }, where), orderBy: { id: "asc" }, select: { id: true, delivery: true, workId: true, setId: true } });
 
 /**
  * The walk's reads (HSA-620), all flat, in two rounds. First the segments, as plain columns, and
  * beside them the public vocal entries of the caller's segments (few; the walk keeps those of the
  * segments it read). Then the sets (with show and bands) and the works, by id. One nested read
  * built a JSON value for every segment, about 8,000 for Hunter: a plan costly enough for Postgres
- * to compile it first (JIT), about 150 ms. Five queries, whatever the number of segments.
+ * to compile it first (JIT), about 150 ms. Five queries, whatever the number of segments; two with
+ * the segments and the places of their sets given.
  */
-async function readWalk(db: PrismaClient, where: object, performed: boolean) {
+async function readWalk(db: PrismaClient, where: object, read: WalkOptions["read"]) {
   const [segments, vocals] = await Promise.all([
-    db.segment.findMany({ where: walkedSegments(where, performed), orderBy: { id: "asc" }, select: { id: true, delivery: true, workId: true, setId: true } }),
+    read?.segments ?? countedSegments(db, where),
     db.vocalEntry.findMany({
       where: allOf(visibleWhere("vocalEntry"), { segment: where }),
       orderBy: { id: "asc" },
@@ -53,7 +63,7 @@ async function readWalk(db: PrismaClient, where: object, performed: boolean) {
     }),
   ]);
   const [sets, works] = await Promise.all([
-    readSetPlaces(db, ids(segments.map((segment) => segment.setId))),
+    read?.places ?? readSetPlaces(db, ids(segments.map((segment) => segment.setId))),
     db.work.findMany({ where: { id: { in: ids(segments.map((segment) => segment.workId)) } }, select: { id: true, title: true, slug: true, defaultDelivery: true } }),
   ]);
   const vocalsOf = new Map<number, typeof vocals>();
@@ -96,7 +106,7 @@ function lineupOfWork(lineup: readonly LineupFact[], defaultSingersOf: (workId: 
  * song list's "Sung by" (`performersOf`) both use it, so they give one answer.
  */
 export async function singersOfCountedSegments(db: PrismaClient, options: WalkOptions): Promise<SegmentSinger[]> {
-  const [{ segments, sets, works, vocalsOf }, lineup] = await Promise.all([readWalk(db, options.where, options.performed ?? false), options.lineup]);
+  const [{ segments, sets, works, vocalsOf }, lineup] = await Promise.all([readWalk(db, options.where, options.read), options.lineup]);
   const lineupOf = lineupOfWork(lineup, options.defaultSingersOf, options.hunterId);
   const out: SegmentSinger[] = [];
   for (const segment of segments) {

@@ -39,6 +39,15 @@ export function personPageWhere(): Prisma.PersonWhereInput {
   }) as Prisma.PersonWhereInput;
 }
 
+/**
+ * `personPageWhere` for people the caller already found performing: in a public lineup or vocal entry,
+ * or as a default singer of a public work. Each of those gives a page, so only the person's own flag and
+ * slug are left to test. The full rule joins every such record of every person; a caller with the performers in hand skips that.
+ */
+export function performerPageWhere(): Prisma.PersonWhereInput {
+  return allOf(visibleWhere("person"), { slug: { not: null } }) as Prisma.PersonWhereInput;
+}
+
 /** True when the person whose ID is in `idColumn` (such as `t.id`) has a page: the SQL form of `personPageWhere`. */
 export function personPageSql(idColumn: string): Prisma.Sql {
   return Prisma.sql`EXISTS (SELECT 1 FROM people pp_p WHERE pp_p.id = ${columnRef(idColumn)} AND ${pageTestSql("pp_p")})`;

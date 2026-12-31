@@ -3,7 +3,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { songsByTitle } from "@/lib/works/song-list";
-import { personPageWhere } from "@/lib/data/visibility";
+import { allOf, performerPageWhere } from "@/lib/data/visibility";
 import { listTitles, showLabelOf, TRADITIONAL, writtenBy, writerLabels, writtenByText, type WriterCredit } from "@/lib/data/labels";
 import { showIndex } from "@/lib/data/order";
 import { songPerformances, summariesOfSongs } from "@/lib/data/counting";
@@ -43,10 +43,12 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * list is a few hundred works, in title order, with no pages.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
-  const [works, performed, people, bands] = await Promise.all([
+  const [works, performed, bands] = await Promise.all([
     publicWorksWithCredits(db),
-    songPerformances(db).then(async (all) => ({ all, performers: await performersOf(db, all) })),
-    pagePeople(db),
+    songPerformances(db).then(async (all) => {
+      const performers = await performersOf(db, all);
+      return { all, performers, people: await pagePeople(db, performers.values()) };
+    }),
     publicBands(db),
   ]);
   const ofWork = new Map(works.map((work) => [work.id, work]));
@@ -57,7 +59,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
     const by = performed.performers.get(one);
     return by && songs.has(one.workId) ? [{ one, by }] : [];
   });
-  const picks = songListNames(performances.map(({ by }) => by), people, bands);
+  const picks = songListNames(performances.map(({ by }) => by), performed.people, bands);
   // "Written by" picks a writer (the person's key) or "traditional", from the writers of every listed song.
   const listedWorks = [...new Set(performances.map(({ one }) => one.workId))].flatMap((id) => ofWork.get(id) ?? []);
   const writers = writerLabels(listedWorks);
@@ -162,7 +164,7 @@ function writerPicks(works: readonly WriterWork[], labels: ReadonlyMap<string, s
   return sortByName([...writers, ...traditional], (name) => name.label);
 }
 
-/** A person with a page (`personPageWhere`), for a list of names. */
+/** A person with a page (`performerPageWhere`), for a list of names. */
 interface PagePerson {
   id: number;
   name: string;
@@ -170,9 +172,11 @@ interface PagePerson {
   key: string;
 }
 
-/** Every person with a page. One query. */
-function pagePeople(db: PrismaClient): Promise<PagePerson[]> {
-  return db.person.findMany({ where: personPageWhere(), select: { id: true, name: true, slug: true, key: true } });
+/** The people with a page among those who sang or played these performances. One query. */
+function pagePeople(db: PrismaClient, performers: Iterable<Performers>): Promise<PagePerson[]> {
+  const found = new Set<number>();
+  for (const { singers, lineup } of performers) for (const some of [singers, lineup]) for (const id of some) found.add(id);
+  return db.person.findMany({ where: allOf({ id: { in: [...found] } }, performerPageWhere()), select: { id: true, name: true, slug: true, key: true } });
 }
 
 /** A name of a pill, and whether a performance passes it. */
@@ -199,13 +203,21 @@ function songListNames(
     bandIds.add(by.bandId);
   }
   const named = sortByName(people.filter((person) => person.slug !== null), (person) => person.name);
-  const slugOf = new Map(named.map((person) => [person.id, person.slug ?? ""]));
-  const bandSlugOf = new Map(bands.map((band) => [band.id, band.slug ?? ""]));
-  const slugs = (ids: Iterable<number | null>, of: ReadonlyMap<number, string>, prefix: string) => [...ids].flatMap((id) => (id !== null && of.get(id) ? [`${prefix}${of.get(id)}`] : []));
+  // Each name's value in the address, made once: the counts below ask for it at every performance.
+  const singerValue = new Map(named.map((person) => [person.id, person.slug ?? ""]));
+  const playerValue = new Map(named.map((person) => [person.id, `person:${person.slug}`]));
+  const bandValue = new Map(bands.flatMap((band) => (band.slug ? [[band.id, `band:${band.slug}`] as const] : [])));
+  const valuesOf = (ids: Iterable<number>, of: ReadonlyMap<number, string>, into: string[] = []) => {
+    for (const id of ids) {
+      const value = of.get(id);
+      if (value) into.push(value);
+    }
+    return into;
+  };
   return {
     // The values of the names a performance passes: what each name's count adds up.
-    sangOf: (by) => slugs(by.singers, slugOf, ""),
-    withOf: (by) => [...slugs([by.bandId], bandSlugOf, "band:"), ...slugs(by.lineup, slugOf, "person:")],
+    sangOf: (by) => valuesOf(by.singers, singerValue),
+    withOf: (by) => valuesOf(by.lineup, playerValue, valuesOf(by.bandId === null ? [] : [by.bandId], bandValue)),
     sang: named.filter((person) => singers.has(person.id)).map(({ id, slug, name }) => ({ value: slug ?? "", label: name, passes: (by) => by.singers.has(id) })),
     with: [
       ...bands.filter((band) => band.slug !== null && bandIds.has(band.id)).map(({ id, slug, name, displayName }) => ({ value: `band:${slug}`, label: displayName ?? name, group: "Bands", passes: (by: Performers) => by.bandId === id })),
