@@ -185,6 +185,20 @@ describe("a town's shows", () => {
     expect(within(root).getAllByRole("option").map((one) => one.textContent)).toEqual([expect.stringContaining("Invented Barn")]);
   });
 
+  it("the Shows tab has the pill row with its Venue button over the list of dates, and no block of venue links", () => {
+    const root = draw(town(rows));
+    const bar = within(root).getByRole("search");
+    expect(within(bar).getByRole("button", { name: "Venue" })).toBeTruthy();
+    expect(within(bar).getByRole("button", { name: "Has a setlist" })).toBeTruthy();
+    expect(root.querySelector("#inside-place")).toBeNull();
+  });
+
+  it("with no JavaScript, every venue is still a link", async () => {
+    const html = await prerender(<PlaceShows place={town(rows)} view="dates" />);
+    const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(html)?.[1] ?? "";
+    for (const slug of ["invented-club", "invented-barn", "invented-park"]) expect(noscript).toContain(`href="/places/${slug}"`);
+  });
+
   it("2: no tabs; the shows with their setlists", async () => {
     const html = await prerender(<PlaceShows place={town(rows.slice(0, 2))} view="dates" />);
     expect(html).toContain("show-line");

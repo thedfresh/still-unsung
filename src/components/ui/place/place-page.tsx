@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { VenueLine } from "@/components/ui/list/venue-line";
-import { PlaceInside, PlaceNameLines, PlaceShows, PlaceViewTabs, placeKeyFacts, placeNotes, placeTabbed } from "@/components/ui/place/place-sections";
+import { PlaceNameLines, PlaceShows, PlaceViewTabs, placeKeyFacts, placeNotes, placeTabbed } from "@/components/ui/place/place-sections";
 import { LIST_SIZE_HEADINGS } from "@/components/ui/section-heading";
 import type { BandView } from "@/lib/bands/band-views";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
@@ -40,8 +40,7 @@ export function placePageMetadata(place: PublicPlacePage | null): Promise<Metada
  * The page of one place (A4.2, HSA-253; redesigned in HSA-665), and one level of the place tree: a
  * country, a region, a town or a venue. The header: the title, the town and region line (linked),
  * the other names, and from six shows the key facts. No kind label, and the visible breadcrumb is
- * only "Places": the line under the title holds the chain. The body: the page text, the places
- * inside, the notes, "written about" and the outside links, then the shows by the size rule. Only
+ * only "Places": the line under the title holds the chain. The body: the page text, the notes, "written about" and the outside links, then the shows by the size rule. Only
  * the cite line follows them. No Names section and no chart. From six shows (the size rule) the
  * header has the key facts and two tabs (HSA-676): "Shows", the list of dates, and "Full
  * setlists" at `?view=setlists`, the pill row over the shows with their setlists. With fewer
@@ -78,7 +77,6 @@ export function PlaceArticle({ place, view = "dates" }: { place: PublicPlacePage
     >
       {shown === "dates" && (
         <>
-          <PlaceInside places={place.children} />
           <RecordSections
             notes={placeNotes(place)}
             notesId="place-notes"

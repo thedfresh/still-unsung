@@ -1,23 +1,20 @@
 import { PublicText } from "@/components/ui/public-text";
-import { CountLink } from "@/components/ui/list/count-link";
-import { DateList, VenueDateList } from "@/components/ui/list/date-list";
-import { FullSetlists } from "@/components/ui/list/full-setlists";
+import { VenueDateList } from "@/components/ui/list/date-list";
+import { FilteredDates, FullSetlists } from "@/components/ui/list/full-setlists";
 import type { PickOption } from "@/components/ui/list/instant-parts";
 import { showListTiles } from "@/components/ui/list/list-facts";
-import { QUIET_LINK } from "@/components/ui/styles";
 import { publicHref } from "@/lib/record-links";
-import { RecordName } from "@/components/ui/list/record-name";
 import type { FactTile } from "@/components/ui/record/fact-tiles";
 import { ViewTabs } from "@/components/ui/record/view-tabs";
-import { SectionHeading } from "@/components/ui/section-heading";
 import { bandViewHref, type BandView } from "@/lib/bands/band-views";
 import { placeLineInside } from "@/lib/data/labels/card";
-import type { PublicPlaceLink, PublicPlaceName, PublicPlacePage, PlaceShowLine } from "@/lib/data/public/place-types";
-import { LIST_FACT_LABELS, asNameText, atPlaceText, countLabel, nameNoteJoin, otherNameWords, placeShowsOpens, placesInsideHeading } from "@/lib/data/wording";
+import type { PublicPlaceName, PublicPlacePage, PlaceShowLine } from "@/lib/data/public/place-types";
+import { LIST_FACT_LABELS, asNameText, atPlaceText, countLabel, nameNoteJoin, otherNameWords } from "@/lib/data/wording";
 import { entrySize } from "@/lib/records/entry-size";
+import { compareNames } from "@/lib/order/names";
 import { listFacts } from "@/lib/shows/show-filters";
 
-/** The id of the shows section: a count of shows links to it. */
+/** The id of the shows section: a count of shows on another page links to it. */
 const SHOWS_ANCHOR = "shows-section";
 
 /** One other name of the place, in the header (HSA-665): "Called The Door in 1981", then its public notes in the curator's words. */
@@ -76,44 +73,6 @@ export function placeNotes(place: Pick<PublicPlacePage, "notes" | "names">): Pub
   return [...place.notes, ...place.names.filter((name) => name.main).flatMap((name) => name.notes)];
 }
 
-/** One place inside: its name as a link, and at the right its count of shows, a link to them (review R10). */
-function InsideLine({ place }: { place: PublicPlaceLink }) {
-  return (
-    <li className="flex break-inside-avoid justify-between gap-3 border-b border-line py-2">
-      <RecordName kind="Place" name={place.name} slug={place.slug} />
-      <CountLink
-        count={place.shows}
-        text={String(place.shows)}
-        path={publicHref("Place", place.slug)}
-        section={SHOWS_ANCHOR}
-        opens={placeShowsOpens(place.name)}
-        className={`font-semibold text-ink ${QUIET_LINK}`}
-        plainClassName="font-semibold text-ink"
-      />
-    </li>
-  );
-}
-
-/**
- * The places directly inside this one (HSA-665): busiest first, each with its count, in up to
- * three columns. The heading gives their number: "15 venues". A town's are its venues.
- */
-export function PlaceInside({ places }: { places: PublicPlaceLink[] }) {
-  if (places.length === 0) return null;
-  return (
-    <section aria-labelledby="inside-place" className="w-full">
-      <SectionHeading id="inside-place" look="band">
-        {placesInsideHeading(places.map((one) => one.kind))}
-      </SectionHeading>
-      <ul role="list" className="gap-12 sm:columns-2 lg:columns-3">
-        {places.map((child) => (
-          <InsideLine key={child.id} place={child} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** True when the place page has the key facts and the two tabs: by the size rule, from six shows (HSA-676). */
 export function placeTabbed(place: Pick<PublicPlacePage, "totalShows">): boolean {
   return entrySize(place.totalShows) === "many";
@@ -163,7 +122,7 @@ export function venueOptions(place: Pick<PublicPlacePage, "id" | "shows">): Pick
     const one = venues.get(row.placeId) ?? { value: href, label: row.placeLine[0].name, count: 0 };
     venues.set(row.placeId, { ...one, count: one.count + 1 });
   }
-  return [...venues.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return [...venues.values()].sort((a, b) => b.count - a.count || compareNames(a.label, b.label));
 }
 
 /**
@@ -195,7 +154,7 @@ export function PlaceShows({ place, view }: { place: PublicPlacePage; view: Band
         place.isVenue ? (
           <VenueDateList cards={rows} aside={(row) => venueAside(row, place.id)} id="place-years" />
         ) : (
-          <DateList cards={rows} withBand id="place-years" />
+          <FilteredDates cards={rows} flags={flags} span={span} clearHref={placePath(place)} venues={venueOptions(place)} />
         )
       ) : (
         <FullSetlists cards={rows} flags={flags} span={span} bar={tabbed} ofOneBand={false} clearHref={bandViewHref(placePath(place), "setlists")} venues={place.isVenue ? undefined : venueOptions(place)} />

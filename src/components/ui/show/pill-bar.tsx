@@ -26,6 +26,18 @@ export interface PillScope {
 
 type PanelKey = "dates" | "bands" | "kinds" | "venues" | PickKey;
 
+interface PillBarProps {
+  scope: PillScope;
+  filter: BrowserFilter;
+  onFilter: (next: BrowserFilter) => void;
+  links?: readonly LinkPill[];
+  clearHref: string;
+  bands?: boolean;
+  server?: LinkFilters;
+  /** A place's venues (HSA-676): the Venue button lists them, most shows first; a pick opens the venue's page (`value` is its address). */
+  venues?: readonly PickOption[];
+}
+
 /** True for the panel of a picker: Band or player, Place or Song. */
 const isPickKey = (key: PanelKey): key is PickKey => (PICK_KEYS as readonly string[]).includes(key);
 
@@ -54,16 +66,21 @@ function OpenPanel({ open, id, scope, filter, sheet, onFilter, onDone }: { open:
 /**
  * The panel of the Venue button (HSA-676; drawing `SanFranciscoVenues`): every venue of the place
  * with its count of shows, most first, in the pick lists' own list (`PickList`), which narrows as
- * the reader types. The list shows at once, with the focus in its search box.
+ * the reader types. The list shows at once, with the focus in its search box. A pick closes the
+ * panel first, so Back does not come back to an open panel, then opens the venue's page.
  */
-function VenuePanel({ id, venues, sheet, onPick, onDone }: { id: string; venues: readonly PickOption[]; sheet: string | null; onPick: (href: string) => void; onDone: () => void }) {
+function VenuePanel({ id, venues, sheet, onClose }: { id: string; venues: readonly PickOption[]; sheet: string | null; onClose: () => void }) {
   const searchId = `${id}-venue`;
   useEffect(() => {
     document.getElementById(searchId)?.focus();
   }, [searchId]);
+  const pick = (href: string) => {
+    onClose();
+    window.location.assign(href);
+  };
   return (
-    <PillPanel id={id} label={SHOW_PICK_WORDS.venue} sheet={sheet} onDone={onDone}>
-      <PickList id={searchId} field={{ name: "venue", label: SHOW_PICK_WORDS.venue, find: SHOW_PICK_WORDS.findVenue(venues.length), options: venues }} onPick={onPick} />
+    <PillPanel id={id} label={SHOW_PICK_WORDS.venue} sheet={sheet} onDone={onClose}>
+      <PickList id={searchId} field={{ name: "venue", label: SHOW_PICK_WORDS.venue, find: SHOW_PICK_WORDS.findVenue(venues.length), options: venues }} onPick={pick} />
     </PillPanel>
   );
 }
@@ -96,26 +113,7 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * button then shows only for an old address that holds one. The steps to the year before and after are in the page's header
  * (`ListHero`), not here.
  */
-export function PillBar({
-  scope,
-  filter,
-  onFilter,
-  links = [],
-  clearHref,
-  bands = true,
-  server,
-  venues = [],
-}: {
-  scope: PillScope;
-  filter: BrowserFilter;
-  onFilter: (next: BrowserFilter) => void;
-  links?: readonly LinkPill[];
-  clearHref: string;
-  bands?: boolean;
-  server?: LinkFilters;
-  /** A place's venues (HSA-676): the Venue button lists them, most shows first; a pick opens the venue's page (`value` is its address). */
-  venues?: readonly PickOption[];
-}) {
+export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands = true, server, venues = [] }: PillBarProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panels = usePanels<PanelKey>(rootRef);
   const { open } = panels;
@@ -212,17 +210,7 @@ export function PillBar({
               onDone={() => panels.close(true)}
             />
           ) : open === "venues" ? (
-            <VenuePanel
-              id={panels.panelId}
-              venues={venues}
-              sheet={sheet}
-              onPick={(href) => {
-                // Closed first, so Back does not come back to an open panel.
-                panels.close(true);
-                window.location.assign(href);
-              }}
-              onDone={() => panels.close(true)}
-            />
+            <VenuePanel id={panels.panelId} venues={venues} sheet={sheet} onClose={() => panels.close(true)} />
           ) : (
             <OpenPanel open={open} id={panels.panelId} scope={scope} filter={filter} sheet={sheet} onFilter={onFilter} onDone={() => panels.close(true)} />
           )}

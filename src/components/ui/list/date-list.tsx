@@ -7,6 +7,7 @@ import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { DATE_LIST_KEY, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, cardKindWords, yearSpanText } from "@/lib/data/wording";
 import { dateEntries, dateYears, type DateYears } from "@/lib/shows/date-entries";
 import { showCountWords } from "@/lib/shows/show-list";
+import type { CardSection } from "@/lib/shows/show-filters";
 
 /**
  * The list of dates (HSA-675; plan log, 2026-12-30, "One design: the list of dates on band and
@@ -39,7 +40,7 @@ function marks(card: PublicTimelineCard): ReactNode {
  */
 function dateLine(card: PublicTimelineCard): ReactNode {
   return (
-    <p key={card.id}>
+    <p key={card.id} data-show-card={card.id}>
       {marks(card)}
       {dateLink(card, card.timeText && ` ${card.timeText}`)}
     </p>
@@ -63,11 +64,15 @@ function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
   );
 }
 
-/** One entry: its dates on the left, the venue on the right, the band's colour on the left edge. */
+/**
+ * One entry: its dates on the left, the venue on the right, the band's colour on the left edge. A
+ * filter hides a date by its show (`data-show-card`), and the entry when it hides every date of it
+ * (`data-roll`, `dateSections`).
+ */
 function entry(cards: readonly PublicTimelineCard[], withBand: boolean): ReactNode {
   const first = cards[0];
   return (
-    <li key={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
+    <li key={first.id} data-roll={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
       <div data-dates="">{cards.map(dateLine)}</div>
       {placeOf(first, withBand)}
     </li>
@@ -85,7 +90,7 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
   const recording = cards.some((card) => card.hasRecording);
   if (!setlist && !recording) return null;
   return (
-    <p className="date-key">
+    <p className="date-key" data-setlist-key="list">
       <span className="sr-only">Key: </span>
       {setlist && (
         <span>
@@ -101,14 +106,29 @@ function listKey(cards: readonly PublicTimelineCard[]): ReactNode {
   );
 }
 
-/** A year heading of the list, with its count of shows. */
+/** A year heading of the list, with its count of shows; a filter's style swaps the count for the count left (`data-count-of`). */
 function yearsHeading(group: DateYears<PublicTimelineCard>, id: string): ReactNode {
   return (
     <div className="line-group">
       <h2 id={`${id}-${group.key}`}>{yearsTitle(group)}</h2>
-      <span>{showCountWords(group.shows.length)}</span>
+      <span data-count-of={group.key}>
+        <span>{showCountWords(group.shows.length)}</span>
+      </span>
     </div>
   );
+}
+
+/**
+ * The sections of the list of dates for the pill row's style (`hiddenCardsStyle`, HSA-676): each
+ * year heading with its shows, and each entry as a roll of its shows, so a filter hides an entry
+ * when it hides every date of it, and a year when it hides every show of it.
+ */
+export function dateSections(cards: readonly PublicTimelineCard[]): CardSection[] {
+  return dateYears(cards).map((group) => ({
+    key: group.key,
+    ids: group.shows.map((card) => card.id),
+    rolls: dateEntries(group.shows).map((one) => one.map((card) => card.id)),
+  }));
 }
 
 /** The shows of one year group by band, each band once, in the order of its first show there. */
@@ -169,7 +189,7 @@ export function DateList({ cards, withBand = false, id = "dates" }: { cards: rea
     <div className="flex w-full flex-col">
       {listKey(cards)}
       {dateYears(cards).map((group) => (
-        <section key={group.key} aria-labelledby={`${id}-${group.key}`}>
+        <section key={group.key} aria-labelledby={`${id}-${group.key}`} data-card-group={group.key}>
           {yearsHeading(group, id)}
           <ul role="list" className="date-entries">
             {dateEntries(group.shows).map((cards) => entry(cards, withBand))}
