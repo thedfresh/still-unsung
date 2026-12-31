@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
-import type { PublicPerformance, PublicPerformances } from "@/lib/data/public/work-types";
-import { NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_KEY_FACTS, countLabel, gapCellText, longestGapLabel, mutedRowLabel, onePerformanceHeading, showsText } from "@/lib/data/wording";
+import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkShows } from "@/lib/data/public/work-types";
+import { LIST_FACT_LABELS, NO_PERFORMANCE_LINE, PERFORMANCES_TITLE, SIDE_WORDS, SONG_FACT_LABELS, countLabel, mutedRowLabel, onePerformanceHeading, publicDateMark, showsText, uncountedRowsText, yearSpanText } from "@/lib/data/wording";
 import { bandThemeClass } from "@/lib/band-theme";
-import type { BandView } from "@/lib/bands/band-views";
+import { BAND_VIEW_LABELS, type BandView } from "@/lib/bands/band-views";
 import { publicHref } from "@/lib/record-links";
 import { entrySize } from "@/lib/records/entry-size";
-import { songPagesMarkStyle } from "@/lib/shows/link-filters";
+import { songPageMarkStyle } from "@/lib/shows/link-filters";
 import type { RecordFilters } from "@/lib/shows/record-bars";
+import { listFacts, type ShowFlags } from "@/lib/shows/show-filters";
+import { setlistTiles } from "@/components/ui/list/list-facts";
 import type { DateNote } from "@/components/ui/list/date-list";
 import { FilteredDates, FullSetlists } from "@/components/ui/list/full-setlists";
 import { RecordName } from "@/components/ui/list/record-name";
 import { ViewTabs } from "@/components/ui/record/view-tabs";
-import { ShowDateLink } from "@/components/ui/list/show-date";
+import { UncertainMark } from "@/components/ui/uncertain-mark";
 import { PlaceLineLink } from "@/components/ui/list/venue-line";
 import type { FactTile } from "@/components/ui/record/fact-tiles";
 import { FeatureBlock } from "@/components/ui/record/feature-block";
@@ -24,24 +26,54 @@ import { setOf } from "./performance-columns";
 const PERFORMANCES_ANCHOR = "performances-section";
 
 /** The tabs' names on a song page: the list of dates is "Performances" (drawing `Ripple`). */
-const SONG_VIEW_LABELS: Record<BandView, string> = { dates: PERFORMANCES_TITLE, setlists: "Full setlists" };
+const SONG_VIEW_LABELS: Record<BandView, string> = { ...BAND_VIEW_LABELS, dates: PERFORMANCES_TITLE };
 
 /**
- * The key facts of a song page with six or more rows (the size rule `many`, HSA-664), from the
- * counting module: the documented performances as a bare figure, the first and the last, and the
- * longest gap with its unit and its years. A song with one counted performance has one "only"
- * fact in place of first and last, and no gap. A longest gap of 0 shows has no fact. A page with
- * fewer rows, or with no counted performance, has no key facts: the one total stays the table's.
+ * The years of the counted performances as a key fact: "1976 ? – 2015", each end with the "?" of a
+ * doubtful date. One year has the "?" only when the first and the last date are both doubtful. None
+ * when no performance has a year.
  */
-export function songKeyFacts(plays: PublicPerformances): FactTile[] {
-  if (entrySize(plays.rows.length) !== "many" || plays.total === 0 || !plays.first || !plays.last) return [];
-  const tiles: FactTile[] = [{ label: countLabel(SONG_KEY_FACTS.played, plays.total), value: String(plays.total) }];
-  if (plays.total === 1) tiles.push({ label: SONG_KEY_FACTS.only, value: <ShowDateLink show={plays.first} /> });
-  else tiles.push({ label: SONG_KEY_FACTS.first, value: <ShowDateLink show={plays.first} /> }, { label: SONG_KEY_FACTS.last, value: <ShowDateLink show={plays.last} /> });
-  if (plays.longestGap && plays.longestGap.gap > 0) {
-    tiles.push({ label: longestGapLabel(plays.longestGap.from.date.dateYear, plays.longestGap.show.date.dateYear), value: showsText(plays.longestGap.gap) });
-  }
-  return tiles;
+function yearsTile(shows: readonly PublicShowLabel[]): FactTile[] {
+  const dated = shows.filter((show) => show.date.dateYear !== null);
+  const [start, end] = [dated[0], dated.at(-1)];
+  const [first, last] = [start?.date.dateYear ?? null, end?.date.dateYear ?? null];
+  if (!start || !end || first === null || last === null) return [];
+  const [from, to] = [start, end].map((show) => publicDateMark(show.date).doubt);
+  const value =
+    first === last || (!from && !to) ? (
+      <>
+        {yearSpanText(first, last)}
+        <UncertainMark doubt={to && from} />
+      </>
+    ) : (
+      <>
+        {first}
+        <UncertainMark doubt={from} /> – {last}
+        <UncertainMark doubt={to} />
+      </>
+    );
+  return [{ label: countLabel(LIST_FACT_LABELS.years, last - first + 1), value }];
+}
+
+/**
+ * The key facts of a song page with six or more rows (the size rule `many`; drawing `Ripple`):
+ * Setlists, With a recording, Years and Longest gap, all of the counted performances only
+ * (data-model item 189a): Setlists is the song's count on the Songs list (`plays.total`). The rows
+ * that do not count are in the list, and the line under the filter row says so
+ * (`uncountedRowsText`). A longest gap of 0 shows has no fact. A page with fewer rows, or with no
+ * counted performance, has no key facts. `flags` is the facts of the page's shows.
+ */
+export function songKeyFacts(plays: PublicPerformances, flags: readonly ShowFlags[]): FactTile[] {
+  if (entrySize(plays.rows.length) !== "many" || plays.total === 0) return [];
+  const counted = plays.rows.filter((row) => row.kind === "played").map((row) => row.show);
+  const ids = new Set(counted.map((show) => show.id));
+  const { recordings } = listFacts(flags.filter((flag) => ids.has(flag.id)));
+  const gap = plays.longestGap?.gap ?? 0;
+  return [
+    ...setlistTiles({ setlists: plays.total, recordings }),
+    ...yearsTile(counted),
+    ...(gap > 0 ? [{ label: SONG_FACT_LABELS.gap, value: showsText(gap) }] : []),
+  ];
 }
 
 /** A song next to the one row: a link to its page when it has one, else its title. */
@@ -127,20 +159,15 @@ function OnePerformance({ row }: { row: PublicPerformance }) {
 /**
  * What the list of dates says by each show of a song (`DateNote`, HSA-677): the gap of its counted
  * row at the right, and the kind of a row that does not count ("fragment") after the date. A show
- * whose type does not count (a studio session) says its type after the band, so not here too.
+ * whose type does not count (a studio session) says its type after the band, so not here too. The
+ * read gives one row for each show: the counted one when it has both.
  */
 export function songDateNote(rows: readonly PublicPerformance[]): DateNote {
-  const played = new Map<number, PublicPerformance>();
-  const other = new Map<number, PublicPerformance>();
-  for (const row of rows) {
-    const into = row.kind === "played" ? played : other;
-    if (!into.has(row.show.id)) into.set(row.show.id, row);
-  }
+  const byShow = new Map(rows.map((row) => [row.show.id, row]));
   return (card) => {
-    const counted = played.get(card.id);
-    if (counted) return { gap: counted.gap === null ? null : gapCellText(counted.gap), words: null };
-    const row = other.get(card.id);
-    return { gap: null, words: row && !row.showKind ? mutedRowLabel(row) : null };
+    const row = byShow.get(card.id);
+    if (!row) return { gap: null, words: null };
+    return { gap: row.gap === null ? null : String(row.gap), words: row.showKind ? null : mutedRowLabel(row) };
   };
 }
 
@@ -154,9 +181,10 @@ export function SongViewTabs({ slug, view }: { slug: string; view: BandView }) {
  * empty line; one, the feature block; a few, the shows with their setlists, the song marked in
  * each. Many: with the tab "Performances", the list of dates (`DateList`) with the gap at the right;
  * with "Full setlists", the shows with their setlists. Both have the filter row (`songBar`). A
- * row that does not count (a fragment, a quote, a soundcheck, a studio session) says its kind.
+ * row that does not count (a fragment, a quote, a soundcheck, a studio session) says its kind, and
+ * one line under the filter row says how many they are. `shows` is empty for no row or one row.
  */
-export function Performances({ slug, plays, view, filters }: { slug: string; plays: PublicPerformances; view: BandView; filters: RecordFilters | null }) {
+export function Performances({ slug, plays, shows, view, filters }: { slug: string; plays: PublicPerformances; shows: PublicWorkShows; view: BandView; filters: RecordFilters | null }) {
   const size = entrySize(plays.rows.length);
   if (size === "none") {
     return (
@@ -169,15 +197,14 @@ export function Performances({ slug, plays, view, filters }: { slug: string; pla
     );
   }
   if (size === "one") return <OnePerformance row={plays.rows[0]} />;
-  // The song is marked in each setlist. Plain server CSS: it holds with JavaScript off too.
-  const mark = songPagesMarkStyle([publicHref("Work", slug) ?? ""]);
+  const countNote = size === "many" ? uncountedRowsText(plays.total, plays.rows.filter((row) => row.kind !== "played").map((row) => row.kind)) : null;
+  const dates = size === "many" && view === "dates" && filters;
   return (
     <section id={PERFORMANCES_ANCHOR} aria-label={PERFORMANCES_TITLE} className="flex w-full flex-col">
-      {mark && <style dangerouslySetInnerHTML={{ __html: mark }} />}
-      {size === "many" && view === "dates" && filters ? (
-        <FilteredDates shows={plays.shows} filters={filters} note={songDateNote(plays.rows)} id="song-years" />
+      {dates ? (
+        <FilteredDates shows={shows} filters={filters} note={songDateNote(plays.rows)} countNote={countNote} id="song-years" />
       ) : (
-        <FullSetlists shows={plays.shows} filters={filters} ofOneBand={false} />
+        <FullSetlists shows={shows} filters={filters} ofOneBand={false} countNote={countNote} mark={songPageMarkStyle(publicHref("Work", slug) ?? "")} />
       )}
     </section>
   );

@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
-import type { PublicPerformance, PublicPerformances, PublicShowLabel } from "@/lib/data/public/work-types";
-import { NO_PERFORMANCE_LINE } from "@/lib/data/wording";
+import type { PublicPerformance, PublicPerformances, PublicShowLabel, PublicWorkShows } from "@/lib/data/public/work-types";
+import { GAP_NOTE, NO_PERFORMANCE_LINE } from "@/lib/data/wording";
 import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
 import { songBar } from "@/lib/shows/record-bars";
 import { buildShowSetlist } from "@/lib/shows/setlist";
@@ -39,7 +39,6 @@ function row(id: number, over: Partial<PublicPerformance> = {}): PublicPerforman
     gap: id === 1 ? null : 2,
     kind: "played",
     showKind: null,
-    hasRecording: false,
     mark: null,
     band: { name: "Invented Band", slug: null },
     showBand: { slug: "dinosaurs", isHunterBand: true },
@@ -49,7 +48,7 @@ function row(id: number, over: Partial<PublicPerformance> = {}): PublicPerforman
 }
 
 /** The show card of a row's show: a different venue for each, so each is an entry of its own. */
-function card(one: PublicPerformance): PublicTimelineCard {
+function card(one: PublicPerformance, over: Partial<PublicTimelineCard> = {}): PublicTimelineCard {
   return {
     id: one.show.id,
     slug: one.show.slug,
@@ -65,32 +64,47 @@ function card(one: PublicPerformance): PublicTimelineCard {
     statusDoubt: null,
     hasRecording: false,
     lines: buildShowSetlist([]),
-    listed: false,
+    listed: true,
+    ...over,
   };
 }
 
 /** The performances of `rows`, as the read gives them: counted rows are those played. */
 function plays(rows: PublicPerformance[]): PublicPerformances {
   const played = rows.filter((one) => one.kind === "played");
-  const cards = rows.map(card);
-  const flags = cards.map((one): ShowFlags => ({ id: one.id, year: 1978, month: 4, day: 1, group: "ad-hoc", kind: "other", spoken: false, rec: false, setlist: false }));
   return {
     total: played.length,
     first: played[0]?.show ?? null,
     last: played.at(-1)?.show ?? null,
     longestGap: played.length > 1 ? { gap: 2, from: show(1, 1976), show: show(2, 1978) } : null,
     rows,
-    shows: { rows: cards, flags, span: cards.length > 0 ? { first: 1978, last: 1978 } : null },
   };
+}
+
+/** The cards of the rows' shows, as `getPublicWorkShows` gives them. `recorded`: the shows with a recording. */
+function showsOf(rows: readonly PublicPerformance[], recorded: readonly number[] = [], over: Partial<PublicTimelineCard> = {}): PublicWorkShows {
+  const cards = rows.map((one) => card(one, { hasRecording: recorded.includes(one.show.id), ...over }));
+  const flags = cards.map((one): ShowFlags => ({ id: one.id, year: 1978, month: 4, day: 1, group: "ad-hoc", kind: "other", spoken: false, rec: one.hasRecording, setlist: one.listed }));
+  return { rows: cards, flags, span: cards.length > 0 ? { first: 1978, last: 1978 } : null };
+}
+
+/** The key facts as a reader sees them: each label with its value's words, the "?" as "?". */
+function factsOf(performances: PublicPerformances, recorded: readonly number[] = []): [string, string][] {
+  return songKeyFacts(performances, showsOf(performances.rows, recorded).flags).map(({ label, value }) => {
+    const box = document.createElement("div");
+    box.innerHTML = renderToStaticMarkup(<>{value}</>);
+    for (const words of box.querySelectorAll(".sr-only")) words.remove();
+    return [label, box.textContent ?? ""];
+  });
 }
 
 const rowsOf = (count: number) => Array.from({ length: count }, (_, i) => row(i + 1));
 
-function draw(performances: PublicPerformances, view: "dates" | "setlists" = "dates"): HTMLElement {
+function draw(performances: PublicPerformances, view: "dates" | "setlists" = "dates", shows = showsOf(performances.rows)): HTMLElement {
   const bar = songBar({ slug: "invented-song", rows: performances.rows.length }, view);
   const filters = bar && { bar, links: NO_LINK_FILTERS, passing: null };
   const page = document.createElement("div");
-  page.innerHTML = renderToStaticMarkup(<Performances slug="invented-song" plays={performances} view={view} filters={filters} />);
+  page.innerHTML = renderToStaticMarkup(<Performances slug="invented-song" plays={performances} shows={shows} view={view} filters={filters} />);
   return page;
 }
 
@@ -101,7 +115,7 @@ describe("the song page's performances, by the number of rows (HSA-664, HSA-677)
     const page = draw(plays([]));
     expect(heading(page)).toBe("Performances");
     expect(page.textContent).toContain(NO_PERFORMANCE_LINE);
-    expect(songKeyFacts(plays([]))).toEqual([]);
+    expect(factsOf(plays([]))).toEqual([]);
   });
 
   it("one counted: 'Performed once' and the feature block with the venue, then the band, the set and the songs on each side", () => {
@@ -113,7 +127,7 @@ describe("the song page's performances, by the number of rows (HSA-664, HSA-677)
     const lines = [...block.children].slice(1).map((line) => line.textContent);
     expect(lines).toEqual(["Invented Hall, Testville, CA", "Invented Band, set 1, between Before Song and After Song"]);
     expect(block.querySelector('a[href="/songs/before-song"]')).not.toBeNull();
-    expect(songKeyFacts(one)).toEqual([]);
+    expect(factsOf(one)).toEqual([]);
   });
 
   it("one studio session only: its kind as the heading, and its type said once", () => {
@@ -123,7 +137,7 @@ describe("the song page's performances, by the number of rows (HSA-664, HSA-677)
     const block = page.querySelector("[data-feature-block]")!;
     expect(block.textContent).not.toMatch(/studio session/i);
     expect(block.textContent).not.toContain("Before Song");
-    expect(songKeyFacts(plays([studio]))).toEqual([]);
+    expect(factsOf(plays([studio]))).toEqual([]);
   });
 
   it("five: the setlists with the song marked, no list of dates, no filter row and no key facts", () => {
@@ -133,19 +147,23 @@ describe("the song page's performances, by the number of rows (HSA-664, HSA-677)
     expect(page.querySelector("[data-feature-block]")).toBeNull();
     expect(page.querySelector("style")?.textContent).toContain('.card-set a[href="/songs/invented-song"]');
     expect(songBar({ slug: "invented-song", rows: 5 }, "dates")).toBeNull();
-    expect(songKeyFacts(five)).toEqual([]);
+    expect(factsOf(five)).toEqual([]);
   });
 
   it("six: the list of dates with a 'Gap' heading and the gap of each date at the right, and the key facts", () => {
     const six = plays(rowsOf(6));
     const page = draw(six);
     expect(page.querySelectorAll(".date-entry")).toHaveLength(6);
-    expect(page.querySelector(".gap-heads")?.textContent).toContain("Gap");
-    expect([...page.querySelectorAll("[data-gaps] p")].map((one) => one.textContent)).toEqual(["", "Gap 2", "Gap 2", "Gap 2", "Gap 2", "Gap 2"]);
-    const facts = songKeyFacts(six);
-    expect(facts.map((fact) => fact.label)).toEqual(["Documented performances", "First", "Last", "Longest gap, 1976 to 1978"]);
-    expect(facts[0].value).toBe("6");
-    expect(facts[3].value).toBe("2 shows");
+    expect(page.querySelector(".gap-heads")?.textContent).toBe("GapGap");
+    // Each gap is in its own date's line, so the two stay level when a date wraps.
+    expect([...page.querySelectorAll("[data-dates] > p")].map((one) => one.querySelector("[data-gap]")?.textContent ?? null)).toEqual([null, "Gap 2", "Gap 2", "Gap 2", "Gap 2", "Gap 2"]);
+    expect(page.querySelector(".date-key [data-gap-note]")?.textContent).toBe(GAP_NOTE);
+    expect(factsOf(six, [2, 3])).toEqual([
+      ["Setlists", "6"],
+      ["With a recording", "2"],
+      ["Year", "1978"],
+      ["Longest gap", "2 shows"],
+    ]);
   });
 
   it("six, 'Full setlists': the setlists with the song marked, and no list of dates", () => {
@@ -154,15 +172,57 @@ describe("the song page's performances, by the number of rows (HSA-664, HSA-677)
     expect(page.querySelector("style")?.textContent).toContain('.card-set a[href="/songs/invented-song"]');
   });
 
+  it("marks nothing on the list of dates, which draws no setlist", () => {
+    expect(draw(plays(rowsOf(6))).querySelector("style")).toBeNull();
+  });
+
+  it("shows the recording mark alone: every show of a song has a setlist", () => {
+    const rows = rowsOf(6);
+    const page = draw(plays(rows), "dates", showsOf(rows, [2]));
+    expect(page.querySelectorAll(".set-mark")).toHaveLength(0);
+    expect(page.querySelectorAll('[data-show-card="2"] [data-marks] > *')).toHaveLength(1);
+    expect(page.querySelector(".date-key")?.textContent).toBe(`Key:  recording${GAP_NOTE}`);
+  });
+
+  it("a year with one entry has one 'Gap' heading", () => {
+    // Year 1970 has one show; 1978 has six.
+    const rows = [row(7, { show: show(7, 1970) }), ...rowsOf(6)];
+    expect([...draw(plays(rows)).querySelectorAll(".gap-heads")].map((one) => one.textContent)).toEqual(["Gap", "GapGap"]);
+  });
+
+  it("the key facts leave out the rows that do not count; the list has them, and one line on both tabs says so", () => {
+    // Two that count, a fragment and three quotes; shows 1, 3 and 4 have a recording.
+    const rows = rowsOf(6).map((one, i) => (i < 2 ? one : { ...one, kind: i === 2 ? "fragment" : "quote", gap: null }));
+    expect(factsOf(plays(rows), [1, 3, 4]).slice(0, 2)).toEqual([
+      ["Setlists", "2"],
+      ["With a recording", "1"],
+    ]);
+    for (const view of ["dates", "setlists"] as const) {
+      const page = draw(plays(rows), view);
+      expect(page.querySelector('[role="status"]')?.textContent).toBe("6 shows");
+      expect(page.textContent).toContain("2 performances, 4 more as a fragment or quote");
+    }
+    expect(draw(plays(rowsOf(6))).textContent).not.toContain("performances,");
+  });
+
+  it("the years have the '?' of a doubtful first or last date", () => {
+    const at = (id: number, year: number, dateCertainty = "CONFIRMED") => row(id, { show: { ...show(id, year), date: { ...show(id, year).date, dateCertainty } } as PublicShowLabel });
+    const years = (rows: PublicPerformance[]) => factsOf(plays(rows)).find(([label]) => /^Years?$/.test(label))?.[1];
+    const rest = [at(3, 1980), at(4, 1981), at(5, 1982), at(6, 2015)];
+    expect(years([at(1, 1976), at(2, 1978), ...rest])).toBe("1976–2015");
+    expect(years([at(1, 1976, "POSSIBLE"), at(2, 1978), ...rest])).toBe("1976? – 2015");
+    expect(years([at(1, 1976, "POSSIBLE"), at(2, 1978), ...rest.slice(0, 3), at(6, 2015, "POSSIBLE")])).toBe("1976? – 2015?");
+  });
+
   it("six with no counted performance: no key facts", () => {
-    expect(songKeyFacts(plays(rowsOf(6).map((one) => ({ ...one, kind: "fragment", gap: null }))))).toEqual([]);
+    expect(factsOf(plays(rowsOf(6).map((one) => ({ ...one, kind: "fragment", gap: null }))))).toEqual([]);
   });
 });
 
 describe("what the list of dates says by each show of a song (`songDateNote`)", () => {
   it("gives a counted row its gap, and a row that does not count its kind with no gap", () => {
     const note = songDateNote([row(1), row(2, { gap: 14 }), row(3, { kind: "fragment", gap: null })]);
-    const cards = plays([row(1), row(2), row(3)]).shows.rows;
+    const cards = showsOf([row(1), row(2), row(3)]).rows;
     expect(note(cards[0])).toEqual({ gap: null, words: null });
     expect(note(cards[1])).toEqual({ gap: "14", words: null });
     expect(note(cards[2]).gap).toBeNull();
@@ -171,11 +231,6 @@ describe("what the list of dates says by each show of a song (`songDateNote`)", 
 
   it("says nothing more for a studio session: its type is after the band already", () => {
     const note = songDateNote([row(1, { kind: "studio session", showKind: "Studio Session", gap: null })]);
-    expect(note(plays([row(1)]).shows.rows[0])).toEqual({ gap: null, words: null });
-  });
-
-  it("keeps the gap of the counted row when the same show also has a fragment", () => {
-    const note = songDateNote([row(2, { kind: "fragment", gap: null }), row(2, { gap: 3 })]);
-    expect(note(plays([row(2)]).shows.rows[0])).toEqual({ gap: "3", words: null });
+    expect(note(card(row(1)))).toEqual({ gap: null, words: null });
   });
 });

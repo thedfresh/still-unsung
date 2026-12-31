@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PERFORMANCE_COLUMNS, bandSummary, bandTitle, mutedRowLabel, personSummary, songDescription } from "@/lib/data/wording";
+import { bandSummary, bandTitle, mutedRowLabel, personSummary, songDescription } from "@/lib/data/wording";
 
 const day = (year: number, month: number, dayOfMonth: number) => ({
   dateYear: year,
@@ -48,6 +48,5 @@ describe("the song page's description and muted rows (HSA-658)", () => {
 
   it("labels a muted row by what it was, and a counted play not at all", () => {
     expect([mutedRowLabel({ kind: "fragment" }), mutedRowLabel({ kind: "aborted" }), mutedRowLabel({ kind: "played" })]).toEqual(["fragment", "aborted start", null]);
-    expect(PERFORMANCE_COLUMNS).not.toHaveProperty("notes");
   });
 });

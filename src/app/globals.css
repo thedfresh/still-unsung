@@ -505,12 +505,16 @@ body {
 .date-entry > [data-place] {
   @apply min-w-0 pt-0.5;
 }
-/* A song page's gaps (HSA-677; drawing `Ripple`): a third column at the right, each gap on its date's line. */
-.date-entry:has(> [data-gaps]) {
-  @apply grid-cols-[11.75rem_minmax(0,1fr)_auto];
+/*
+ * A song page's gaps (HSA-677; drawing `Ripple`): each entry keeps a strip at its right edge. A gap
+ * is in its date's line and takes its height from there (no `top`), so it stays level with its date
+ * when a date above it wraps.
+ */
+.gap-entries > .date-entry {
+  @apply relative pr-8;
 }
-.date-entry > [data-gaps] > p {
-  @apply min-h-6 pr-1 text-right leading-6 tabular-nums;
+.date-entry [data-gap] {
+  @apply absolute right-1 self-start leading-6 tabular-nums;
 }
 /* The kind of a row that does not count ("fragment"), after the date; it goes under the date when the line is full. */
 .date-entry > [data-dates] > p:has(> small[data-kind]) {
@@ -519,7 +523,7 @@ body {
 .date-entry > [data-dates] small[data-kind] {
   @apply font-sans italic;
 }
-/* The "Gap" heading over the right edge of each column: one on a phone, two from `lg` (`.date-entries`). */
+/* The "Gap" heading over the right edge of each column with shows: one on a phone, up to two from `lg` (`.date-entries`). */
 .gap-heads {
   @apply grid text-right text-small text-body lg:grid-cols-2 lg:gap-x-12;
 }
@@ -564,6 +568,10 @@ body {
 }
 .date-key {
   @apply mt-4 flex flex-wrap gap-x-5 text-small text-body;
+}
+/* What a gap is, at the right of the key's line (drawing `Ripple`). */
+.date-key > [data-gap-note] {
+  @apply ml-auto;
 }
 /* The setlist mark (`date-list.tsx`): three lines, one drawing for every entry, as a mask in the band's ink. */
 .set-mark {

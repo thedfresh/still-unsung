@@ -34,7 +34,10 @@ test.describe("a song with many rows", () => {
     for (const name of ["Dates", "Band or player", "Place", "Has a recording"]) await expect(page.getByRole("button", { name, exact: true }).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Song", exact: true })).toHaveCount(0);
     await expect(page.locator(".gap-heads").first()).toContainText("Gap");
-    await expect(page.locator(".date-entry [data-gaps] p")).toHaveCount(7);
+    await expect(page.locator(".date-key [data-gap-note]")).toHaveText("Gap: setlists since the last time");
+    await expect(page.locator(".date-entry [data-dates] > p")).toHaveCount(7);
+    // Each gap is level with its own date; the first performance has none.
+    await expect(page.locator(".date-entry [data-gap]")).toHaveCount(6);
     await page.screenshot({ path: testInfo.outputPath("song-dates-1280.png"), fullPage: true });
     for (const width of [390, 768]) {
       await page.setViewportSize({ width, height: 900 });

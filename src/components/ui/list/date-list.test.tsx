@@ -66,6 +66,19 @@ describe("what a filter hides in the list of dates (`dateSections`)", () => {
     expect(hidden("[data-card-group]")).toHaveLength(1);
   });
 
+  it("a song's list: a filter that leaves one entry of a year hides the second 'Gap' heading there", () => {
+    const flags = CARDS.map((one): ShowFlags => ({ id: one.id, year: one.date.dateYear, month: 1, day: 1, group: "ad-hoc", kind: "other", spoken: false, rec: false, setlist: false }));
+    const css = hiddenCardsStyle(flags, new Set([1, 2, 7, 9]), dateSections(CARDS, true)) ?? "";
+    const root = render(<DateList cards={CARDS} note={() => ({ gap: "3", words: null })} />).container;
+    const style = document.createElement("style");
+    style.textContent = css;
+    root.append(style);
+    const shown = [...root.querySelectorAll(".gap-heads")].map((heads) => [...heads.children].filter((one) => getComputedStyle(one).display !== "none").length);
+    expect(shown).toEqual([1, 2]);
+    // A hidden date takes its gap with it.
+    expect(root.querySelectorAll('[data-show-card="3"] [data-gap]')).toHaveLength(1);
+  });
+
   it("corrects the year's count", () => {
     const { css } = filtered([3, 4]);
     const key = dateSections(CARDS)[0].key;

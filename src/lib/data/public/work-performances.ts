@@ -6,12 +6,11 @@ import { workPlaysAndSummary } from "@/lib/data/counting";
 import { getTimelineCards } from "@/lib/data/cards";
 import { bandOfSet, setLabelOf } from "@/lib/data/labels";
 import { showBandTheme } from "@/lib/band-theme";
-import { showsWithRecording } from "@/lib/data/shows/public-list";
 import { showTypeNote } from "@/lib/data/wording";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
 import { flagsOfShowIds } from "./chosen-shows";
 import { loadPerformanceShows, loadShowSegments, type ShowSegmentRow } from "./work-plays";
-import type { PublicPerformance, PublicPerformances } from "./work-types";
+import type { PublicPerformance, PublicPerformances, PublicWorkShows } from "./work-types";
 
 type ShowBand = Awaited<ReturnType<typeof loadPerformanceShows>>[number]["band"];
 
@@ -23,17 +22,16 @@ function setFacts(segment: ShowSegmentRow | undefined, showBand: ShowBand | unde
 
 /**
  * Every time the work was played, by the counting module (`workPlaysAndSummary`, one read; a work
- * of any kind counts its own readings): every instance, in the show order (the page's table sorts
- * them in the browser, HSA-557), with its band, set, the song before and after, the gap since the counted play before and
+ * of any kind counts its own readings): one row for each show, in the show order, with its band, set, the song before and after, the gap since the counted play before and
  * the mark (only, first, final). The instances that do not count (a fragment, an aborted
  * start, a quote, a tease, a soundcheck) are in the list, each marked by its kind, with no gap and
  * no effect on the gap of the next counted play. A fixed number of queries, whatever the number
  * of shows.
  */
 async function readPublicWorkPerformances(workId: number, db: PrismaClient): Promise<PublicPerformances> {
-  const { plays, summary } = await workPlaysAndSummary(db, workId, { anyKind: true });
+  const { plays, summary } = await workPlaysAndSummary(db, workId);
   const showIds = plays.map((play) => play.showId);
-  const [showRows, recorded] = await Promise.all([loadPerformanceShows(db, showIds), showsWithRecording(db, showIds)]);
+  const showRows = await loadPerformanceShows(db, showIds);
   const labels = await showLabelsFor(db, showRows);
   const bands = new Map(showRows.map((row) => [row.id, row.band]));
   // The plays come in the show order.
@@ -56,14 +54,10 @@ async function readPublicWorkPerformances(workId: number, db: PrismaClient): Pro
     gap: play.gap,
     kind: play.kind,
     showKind: play.showKind,
-    hasRecording: recorded.has(play.showId),
     mark: play.mark,
     ...setFacts(segmentById.get(play.segmentId), bands.get(play.showId)),
     showBand: showBandTheme(bands.get(play.showId)),
   }));
-  // The page's list of dates and its full setlists: each show with a row once, in the show order.
-  const shownIds = [...new Set(everyRow.map((row) => row.show.id))];
-  const [cards, facts] = await Promise.all([getTimelineCards(shownIds, db), flagsOfShowIds(shownIds, db)]);
   const gapShow = summary.longestGap && labels.get(summary.longestGap.showId);
   const gapFrom = summary.longestGap && labels.get(summary.longestGap.fromShowId);
   return {
@@ -72,7 +66,6 @@ async function readPublicWorkPerformances(workId: number, db: PrismaClient): Pro
     last: played[played.length - 1]?.show ?? null,
     longestGap: summary.longestGap && gapShow && gapFrom ? { gap: summary.longestGap.gap, from: gapFrom, show: gapShow } : null,
     rows: everyRow,
-    shows: { rows: cards, ...facts },
   };
 }
 
@@ -81,4 +74,14 @@ const performancesOnce = cache(readPublicWorkPerformances);
 /** Every time the work was played, read once per request: `generateMetadata` and the page share the one read. */
 export function getPublicWorkPerformances(workId: number, db: PrismaClient = getPrisma()): Promise<PublicPerformances> {
   return performancesOnce(workId, db);
+}
+
+/**
+ * The shows of the page's rows as cards with their facts, for the list of dates and the full
+ * setlists. Apart from the rows: the metadata, the Markdown copy and a song with one row draw none.
+ */
+export async function getPublicWorkShows(plays: Pick<PublicPerformances, "rows">, db: PrismaClient = getPrisma()): Promise<PublicWorkShows> {
+  const ids = plays.rows.map((row) => row.show.id);
+  const [rows, facts] = await Promise.all([getTimelineCards(ids, db), flagsOfShowIds(ids, db)]);
+  return { rows, ...facts };
 }

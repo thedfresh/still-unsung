@@ -235,12 +235,20 @@ export function unknownLines(links: LinkFilters): string[] {
  * line. The rows carry nothing for it, so the stored list stays as it is. Null with no song picked.
  */
 export function songMarkStyle(links: LinkFilters): string | null {
-  return songPagesMarkStyle(links.picks.flatMap((pick) => pick.songs ?? []));
+  return markStyle(links.picks.flatMap((pick) => pick.songs ?? []), [".card-set"]);
 }
 
-/** The style that marks the links to these song pages in each setlist: a song page marks its own song (HSA-677). Null with none. */
-export function songPagesMarkStyle(songPages: readonly string[]): string | null {
+/**
+ * The style that marks a song page's own song in each setlist (HSA-677): in a set's line, and in the
+ * notes under it, where a fragment or a quote is named. Null for a song with no page.
+ */
+export function songPageMarkStyle(songPage: string): string | null {
+  return markStyle([songPage], [".card-set", ".card-notes"]);
+}
+
+/** The style that marks the links to these song pages inside `parts` of a card. */
+function markStyle(songPages: readonly string[], parts: readonly string[]): string | null {
   const pages = songPages.filter((page) => /^\/songs\/[a-z0-9-]+$/.test(page));
   if (pages.length === 0) return null;
-  return `${pages.map((page) => `.card-set a[href="${page}"]`).join(",")}{background:var(--color-hit);font-weight:600;padding:1px 4px;margin:0 -2px;border-radius:3px}`;
+  return `${pages.flatMap((page) => parts.map((part) => `${part} a[href="${page}"]`)).join(",")}{background:var(--color-hit);font-weight:600;padding:1px 4px;margin:0 -2px;border-radius:3px}`;
 }

@@ -242,6 +242,8 @@ export interface CardSection {
   ids: number[];
   /** The rows of the section that hold more than one show (`rolledIds`), each by its shows' IDs. */
   rolls?: number[][];
+  /** True when the section has a small heading over each of its two columns (a song page's gaps). */
+  columnHeads?: boolean;
   /** The months of a year of the show list, each a section of its own, in the list's order. */
   months?: CardSection[];
 }
@@ -295,10 +297,14 @@ export function hiddenCardsStyle(flags: readonly ShowFlags[], shown: ReadonlySet
     const left = ids.filter((id) => shown.has(id)).length;
     return left > 0 && left < ids.length ? [countStyle(section, left)] : [];
   });
+  // One entry left fills one column: the second column's heading goes.
+  const heads = sections
+    .filter((section) => section.columnHeads && (section.rolls ?? []).filter((roll) => roll.some((id) => shown.has(id))).length === 1)
+    .map((section) => `[data-card-group="${section.key}"] .gap-heads>span+span{display:none!important}`);
   // The list draws the years' headings; the months' show in their place (`line-month` in `globals.css`).
   const level = headings === "month" && months.length > 0 ? ["[data-year-heading]{display:none!important}[data-month-heading]{display:flex!important}"] : [];
   // "!important": a row's own class sets its display (`show-line`), and must not win.
-  const rules = [...(hidden.length > 0 ? [`${hidden.join(",")}{display:none!important}`] : []), ...rolls, ...counts, ...level];
+  const rules = [...(hidden.length > 0 ? [`${hidden.join(",")}{display:none!important}`] : []), ...rolls, ...counts, ...heads, ...level];
   return rules.length > 0 ? rules.join("") : null;
 }
 

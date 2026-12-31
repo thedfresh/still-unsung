@@ -131,8 +131,6 @@ export interface PublicPerformance {
   kind: string;
   /** The show's type when it is not the usual one ("Studio Session"), for the words after the band; else null. */
   showKind: string | null;
-  /** The show has a public recording: the headphones mark beside the date. */
-  hasRecording: boolean;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
   /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
@@ -152,8 +150,13 @@ export interface PublicPerformances {
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** Every instance, counted or not, in the show order. */
   rows: PublicPerformance[];
-  /** Each show with a row, once, in the show order, as show cards with their facts: the list of dates and the full setlists (HSA-677). */
-  shows: { rows: PublicTimelineCard[]; flags: ShowFlags[]; span: { first: number; last: number } | null };
+}
+
+/** Each show with a row on a song page, once, in the show order, as show cards with their facts: the list of dates and the full setlists (HSA-677). */
+export interface PublicWorkShows {
+  rows: PublicTimelineCard[];
+  flags: ShowFlags[];
+  span: { first: number; last: number } | null;
 }
 
 /** One row of the song list. */

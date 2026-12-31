@@ -124,43 +124,33 @@ export const SONG_FACT_LABELS = {
   gapBetween: "between",
 } as const;
 
-/** The headings of the song page's performance table, by column key. */
-export const PERFORMANCE_COLUMNS = {
-  date: "Date",
-  band: "Band",
-  venue: "Venue",
-  set: "Set",
-  before: "Previous song",
-  after: "Next song",
-  gap: "Gap",
-} as const;
-
-/** The heading of the song page's list of every instance, and the table's caption. */
+/** The heading of the song page's list of every instance, and the name of its first tab. */
 export const PERFORMANCES_TITLE = "Performances";
 
-/** The short line beside that heading, only when the table has its Gap column: what the gap counts. */
-export const GAP_NOTE = "Gap: shows with a documented setlist since the last time";
+/** The note above a song page's list of dates, in the line of its key: what a gap counts. */
+export const GAP_NOTE = "Gap: setlists since the last time";
+
+/** The kinds of a row that are the song in passing, inside another performance: "as a fragment or quote". */
+const IN_PASSING: readonly string[] = ["fragment", "quote"];
+
+/**
+ * The line under a song page's filter row when the page lists more shows than the song's total
+ * (`counted`): "2 performances, 4 more as a fragment or quote"; with other kinds, "2 performances,
+ * 4 more that do not count: fragments, soundchecks". `kinds` is the kind of each row that does not
+ * count. Null when every row counts.
+ */
+export function uncountedRowsText(counted: number, kinds: readonly string[]): string | null {
+  if (kinds.length === 0) return null;
+  const words = [...new Set(kinds.map((kind) => performanceKindText({ kind }) ?? kind))].sort();
+  const total = counted === 0 ? "No performance that counts" : `${counted} ${counted === 1 ? "performance" : "performances"}`;
+  const others = counted === 0 ? String(kinds.length) : `${kinds.length} more`;
+  if (words.every((word) => IN_PASSING.includes(word))) return `${total}, ${others} as a ${words.join(" or ")}`;
+  const names = kinds.length === 1 ? words : words.map((word) => `${word}s`);
+  return `${total}, ${others} that ${kinds.length === 1 ? "does" : "do"} not count: ${names.join(", ")}`;
+}
 
 /** The empty line of the song page's performances, in the plain form of the other record pages. */
 export const NO_PERFORMANCE_LINE = "No performance is listed yet.";
-
-/**
- * The key facts of a song page with six or more rows (HSA-664): bare figures with short labels,
- * as in the drawings. The longest gap keeps its unit ("14 shows") and names its years.
- */
-export const SONG_KEY_FACTS = {
-  played: "Documented performances",
-  first: "First",
-  last: "Last",
-  only: "Only",
-  gap: "Longest gap",
-} as const;
-
-/** The label of the longest gap: "Longest gap, 1976 to 1978"; one year when both shows are in it; the label alone with no year. */
-export function longestGapLabel(fromYear: number | null, toYear: number | null): string {
-  if (fromYear === null || toYear === null) return SONG_KEY_FACTS.gap;
-  return fromYear === toYear ? `${SONG_KEY_FACTS.gap}, ${fromYear}` : `${SONG_KEY_FACTS.gap}, ${fromYear} to ${toYear}`;
-}
 
 /**
  * The heading of a song page's one row (the size rule `one`): "Performed once" for a counted
@@ -187,12 +177,6 @@ export const SONG_HEADER_LABELS = {
 
 /** The line under the credits when the only credit is the printed one (item 67). */
 export const PRINTED_CREDIT_NOTE = "As printed on a release or in a book.";
-
-/** The year chart's words (HSA-664): its name for a screen reader, and one bar's count. */
-export const YEAR_CHART_WORDS = {
-  name: (first: number, last: number) => `Performances by year, ${first} to ${last}`,
-  bar: (year: number, count: number) => `${year}: ${count} ${count === 1 ? "performance" : "performances"}`,
-} as const;
 
 /**
  * The song list's description and the headings of its counts: all say "documented" (HSA-442). The
@@ -256,11 +240,6 @@ export function performanceNotes(row: { kind: string; mark: PlayMark }): string[
 /** The small label by the date of a muted row of the table: "fragment", "quote", "aborted start". Null for a counted play. */
 export function mutedRowLabel(row: { kind: string }): string | null {
   return performanceKindText(row);
-}
-
-/** A gap in the table's Gap column: the number of shows, or a dash when the row has none (a debut, a heard row). */
-export function gapCellText(gap: number | null): string {
-  return gap === null ? "—" : String(gap);
 }
 
 /** "42 documented setlists": a count of plays, which are counted over documented setlists, never over dates. */

@@ -180,3 +180,40 @@ export async function seedPublicSongs(): Promise<PublicSongFixture> {
     secret: Object.values(secret),
   };
 }
+
+/** A song with many rows (HSA-677): its page has the key facts, the two tabs and the filter row. */
+export interface ManyRowsSong {
+  slug: string;
+  title: string;
+  /** Its seven shows, one a month of 1990, in date order: played at 1, 2, 4 and 7; a fragment at 3; a quote inside another song at 5; at 6 a play and a fragment. */
+  showSlugs: string[];
+  /** The band of shows 1 to 4, and the place of shows 3 to 6, as the pickers name them. */
+  band: string;
+  place: string;
+}
+
+/** Seed a song played at five shows, a fragment at one more and a quote at another. */
+export async function seedSongWithManyRows(tag: string): Promise<ManyRowsSong> {
+  const lists: Lists = { workKindId: await listValue("work_kinds", "name", `song ${tag}`, { tickedByDefault: true }), mainSet: await listValue("set_types", "name", `set ${tag}`, { displayName: "" }), soundcheck: 0 };
+  const title = `Many Song ${tag}`;
+  const slug = `many-song-${tag}`;
+  const many = await work(lists, title, slug);
+  const host = await work(lists, `Host Song ${tag}`, `host-song-${tag}`);
+  const showSlugs = [1, 2, 3, 4, 5, 6, 7].map((n) => `1990-0${n}-01-many-${tag}`);
+  const songs = [[{ workId: many }], [{ workId: many }], [{ workId: host }, { workId: many, extent: "FRAGMENT" }], [{ workId: many }], [{ workId: host }], [{ workId: many, extent: "FRAGMENT" }, { workId: many }], [{ workId: many }]];
+  const segments: number[][] = [];
+  for (const [i, played] of songs.entries()) segments.push(await show(lists, showSlugs[i], i + 1, played));
+  await query(`UPDATE shows SET "dateYear" = 1990 WHERE slug = ANY($1)`, [showSlugs]);
+  const quotes = await listValue("reference_kinds", "name", "quotes", { ruleKey: "quotes" });
+  await row("references", ["id", "fromId", "toId", "referenceKindId"], [await entity("REFERENCE"), segments[4][0], many, quotes]);
+  const band = `many-band-${tag}`;
+  const bandId = await entity("BAND");
+  await row("bands", ["id", "name", "slug"], [bandId, `Many Band ${tag}`, band]);
+  await query(`UPDATE shows SET "bandId" = $1 WHERE slug = ANY($2)`, [bandId, showSlugs.slice(0, 4)]);
+  const place = `many-hall-${tag}`;
+  const placeId = await entity("PLACE");
+  await row("places", ["id", "placeKindId", "slug"], [placeId, await listValue("place_kinds", "name", "hall"), place]);
+  await row("place_names", ["id", "placeId", "name", "position"], [await entity("PLACE_NAME"), placeId, `Many Hall ${tag}`, 1]);
+  await query(`UPDATE shows SET "placeId" = $1 WHERE slug = ANY($2)`, [placeId, showSlugs.slice(2, 6)]);
+  return { slug, title, showSlugs, band: `band:${band}`, place };
+}

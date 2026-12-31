@@ -79,7 +79,7 @@ export async function RecordPage({
   chainInHeader?: boolean;
   /** The key facts at the foot of the header: one row (`FactTiles`). */
   facts?: ReactNode;
-  /** What fills the bottom of the header under the key facts, on its bottom edge (the song's year chart). None: a small space. */
+  /** What fills the bottom of the header under the key facts, on its bottom edge (a song's, place's or band's tabs). None: a small space. */
   belowFacts?: ReactNode;
   /** Beside the title, at the right on a wide screen and under the header's lines on a phone (the song's lyrics link). */
   titleAside?: ReactNode;

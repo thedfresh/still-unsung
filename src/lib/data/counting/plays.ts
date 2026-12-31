@@ -248,11 +248,12 @@ export async function workSummary(db: PrismaClient, workId: number, options: Pic
 }
 
 /**
- * The work's plays with the heard rows, and its summary, from one read: the song page needs both,
- * so it never reads the rows twice.
+ * The rows of a work's own page, and its summary, from one read: a work of any kind, with a row for
+ * each show where it was played or only heard. The one row rule of the song page: its list and the
+ * counts of its pickers (`listedShowsOf`) both read it.
  */
-export async function workPlaysAndSummary(db: PrismaClient, workId: number, options: Pick<WorkPlayOptions, "anyKind"> = {}): Promise<{ plays: WorkPlay[]; summary: WorkSummary }> {
-  const { plays, playedSegments } = await readWork(db, workId, { ...options, includeHeard: true });
+export async function workPlaysAndSummary(db: PrismaClient, workId: number): Promise<{ plays: WorkPlay[]; summary: WorkSummary }> {
+  const { plays, playedSegments } = await readWork(db, workId, { anyKind: true, includeHeard: true });
   return { plays, summary: summaryOf(plays, playedSegments) };
 }
 
@@ -290,7 +291,7 @@ export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "count
 
 /**
  * For every work, public or not, of any kind: times played, the debut and the last play, by the
- * rule of the work's own page (`workPlaysAndSummary` with `anyKind`). A public work reads the same
+ * rule of the work's own page (`workPlaysAndSummary`). A public work reads the same
  * number as its public page. One whole-archive pass, for the admin song list (HSA-531).
  */
 export async function workPageSummaries(db: PrismaClient): Promise<Map<number, WorkPlaysSummary>> {
