@@ -6,9 +6,11 @@ import { filterShows } from "@/lib/data/shows/public-list";
 import { whoNames } from "@/lib/data/shows/who-names";
 import { getPrisma } from "@/lib/db";
 import { sortByName } from "@/lib/order/names";
-import type { PickKey } from "@/lib/shows/link-filters";
+import { showsByVenue } from "@/lib/places/venues";
+import type { FixedRecord, PickKey } from "@/lib/shows/link-filters";
 import { SHOW_PICK_WORDS } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
+import { listedShowsOf } from "./record-shows";
 import { resolve } from "./show-list";
 import { publicWorksWithCredits } from "@/lib/data/labels/public-works";
 
@@ -37,7 +39,7 @@ interface Candidate {
   shows: ReadonlySet<number> | readonly number[];
 }
 
-/** Every public place with a page, with the shows at it and at every place inside it. Two places of one name say the place they are in (`nameToldApart`). */
+/** Every public place with a page, with the shows at it and at every place inside it. */
 async function placeCandidates(db: PrismaClient, all: boolean): Promise<Candidate[]> {
   const [places, list] = await Promise.all([tree(db), filterShows(db, { all, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null })]);
   const shows = new Map<number, number[]>();
@@ -47,11 +49,23 @@ async function placeCandidates(db: PrismaClient, all: boolean): Promise<Candidat
     const chain = [...(own?.shown ? [show.placeId] : []), ...publicChain(places, show.placeId).map((place) => place.id)];
     for (const id of new Set(chain)) shows.set(id, [...(shows.get(id) ?? []), show.id]);
   }
+  return placeNames(places, shows);
+}
+
+/** Places as names of a picker, each with its shows. Two places of one name say the place they are in (`nameToldApart`). */
+function placeNames(places: Awaited<ReturnType<typeof tree>>, shows: ReadonlyMap<number, readonly number[]>): Candidate[] {
   return [...shows].flatMap(([id, ids]) => {
     const place = places.byId.get(id);
     const label = nameToldApart(places, id);
     return place?.slug && label ? [{ value: place.slug, label, shows: ids }] : [];
   });
+}
+
+/** The venues inside the place of the page, by the page's own rule (`showsByVenue`), with the page's shows. */
+async function venueCandidates(db: PrismaClient, slug: string, listed: readonly { showId: number; placeId: number | null }[]): Promise<Candidate[]> {
+  const places = await tree(db);
+  const root = [...places.byId.values()].find((place) => place.slug === slug);
+  return root ? placeNames(places, showsByVenue(places, listed, root.id)) : [];
 }
 
 /** Every public song with a page that a listed show played, by its title in lists: two songs of one title say their writers (`listTitles`). */
@@ -78,12 +92,16 @@ function candidatesOf(key: PickKey, all: boolean, db: PrismaClient): Promise<Can
 
 /**
  * The names of one picker, most shows first (the drawing `ShowsPick`), each with the shows it leaves among the address's other
- * filters. The picked name (the address's own value) is always offered, with its count.
+ * filters. The picked name (the address's own value) is always offered, with its count. On a record
+ * page (`record`, HSA-676) only that record's listed shows count, and a town's, region's or
+ * country's places are the venues inside it.
  */
-export async function showPickOptions(key: PickKey, query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<ShowPickOption[]> {
-  const { filter } = await resolve({ ...query, [key]: "" }, db);
-  const [{ shows }, candidates] = await Promise.all([filterShows(db, filter), candidatesOf(key, query.all, db)]);
-  const passing = new Set(shows.map((show) => show.id));
+export async function showPickOptions(key: PickKey, query: ShowListQuery, db: PrismaClient = getPrisma(), record: FixedRecord | null = null): Promise<ShowPickOption[]> {
+  const [{ filter }, listed] = await Promise.all([resolve({ ...query, [key]: "" }, db), record && listedShowsOf(record, db)]);
+  const names = record?.kind === "Place" && key === "place" ? venueCandidates(db, record.slug, listed ?? []) : candidatesOf(key, query.all, db);
+  const [{ shows }, candidates] = await Promise.all([filterShows(db, filter), names]);
+  const own = listed && new Set(listed.map((show) => show.showId));
+  const passing = new Set(shows.flatMap((show) => (own === null || own.has(show.id) ? [show.id] : [])));
   const picked = query[key];
   const options = candidates.flatMap(({ shows: found, ...name }) => {
     let count = 0;

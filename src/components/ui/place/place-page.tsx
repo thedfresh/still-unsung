@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { VenueLine } from "@/components/ui/list/venue-line";
 import { PlaceNameLines, PlaceShows, PlaceViewTabs, placeKeyFacts, placeNotes, placeTabbed } from "@/components/ui/place/place-sections";
 import { LIST_SIZE_HEADINGS } from "@/components/ui/section-heading";
-import type { BandView } from "@/lib/bands/band-views";
+import { bandViewOf, type BandView } from "@/lib/bands/band-views";
 import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { OutsideLinks } from "@/components/ui/record/outside-links";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
@@ -10,9 +10,12 @@ import { RecordSections } from "@/components/ui/record/record-sections";
 import { WrittenAbout } from "@/components/ui/record/written-about";
 import { bandThemeClass } from "@/lib/band-theme";
 import type { PublicPlacePage } from "@/lib/data/public/place-types";
+import { recordFilters } from "@/lib/data/public/record-shows";
 import { placeSummary } from "@/lib/data/wording";
 import { placeJsonLd } from "@/lib/json-ld";
+import type { SearchParams } from "@/lib/lists/query";
 import { publicHref } from "@/lib/record-links";
+import { placeBar } from "@/lib/shows/record-bars";
 
 // The place page, as one module that both servers draw (HSA-610): the Next.js route
 // (`src/app/(public)/places/[slug]/page.tsx`) and the plain public server (`src/public-server/`).
@@ -31,7 +34,7 @@ function summaryOf(place: PublicPlacePage): string {
   });
 }
 
-/** The page's metadata: every sort of the shows table carries a canonical link to the plain address. */
+/** The page's metadata: both tabs, under every filter, carry a canonical link to the place's plain address. */
 export function placePageMetadata(place: PublicPlacePage | null): Promise<Metadata> {
   return recordMetadata("Place", place && { name: place.name, slug: place.slug, summary: summaryOf(place) });
 }
@@ -43,13 +46,15 @@ export function placePageMetadata(place: PublicPlacePage | null): Promise<Metada
  * only "Places": the line under the title holds the chain. The body: the page text, the notes, "written about" and the outside links, then the shows by the size rule. Only
  * the cite line follows them. No Names section and no chart. From six shows (the size rule) the
  * header has the key facts and two tabs (HSA-676): "Shows", the list of dates, and "Full
- * setlists" at `?view=setlists`, the pill row over the shows with their setlists. With fewer
- * shows there are no tabs and the setlists are on the page.
+ * setlists" at `?view=setlists`, the shows with their setlists. With fewer
+ * shows there are no tabs and the setlists are on the page. `params` is the address's query: the tab
+ * and the filters of its filter row (`placeBar`). The header's facts stay the place's own.
  */
-export function PlaceArticle({ place, view = "dates" }: { place: PublicPlacePage; view?: BandView }) {
+export async function PlaceArticle({ place, params }: { place: PublicPlacePage; params: SearchParams }) {
   const facts = placeKeyFacts(place);
   const tabbed = placeTabbed(place);
-  const shown: BandView = tabbed ? view : "dates";
+  const shown: BandView = tabbed ? bandViewOf(params) : "dates";
+  const filters = await recordFilters(placeBar(place, shown), params);
   const about = "the place";
   return (
     <RecordPage
@@ -87,7 +92,7 @@ export function PlaceArticle({ place, view = "dates" }: { place: PublicPlacePage
           />
         </>
       )}
-      <PlaceShows place={place} view={shown} />
+      <PlaceShows place={place} view={shown} filters={filters} />
     </RecordPage>
   );
 }

@@ -13,7 +13,10 @@ import { RecordNotes } from "@/components/ui/record-notes";
 import { BillSection } from "@/components/ui/record/bill-section";
 import { LIST_SIZE_HEADINGS } from "@/components/ui/section-heading";
 import { RecordPage, recordMetadata } from "@/components/ui/record/record-page";
-import type { BandView } from "@/lib/bands/band-views";
+import { bandViewOf, type BandView } from "@/lib/bands/band-views";
+import { recordFilters } from "@/lib/data/public/record-shows";
+import type { SearchParams } from "@/lib/lists/query";
+import { bandBar } from "@/lib/shows/record-bars";
 import { entrySize } from "@/lib/records/entry-size";
 
 // The band page, as one module that both servers draw (HSA-611): the Next.js route
@@ -55,13 +58,15 @@ function HunterLink({ band }: { band: PublicBandPage }) {
  * The page of one band (A5.2, HSA-254, HSA-675). The page sits on the band's theme. The page text
  * (item 144) shows at the top. The band's colour is the header's rule (HSA-663). A band with many
  * shows (the size rule, `entrySize`) has the key facts and two tabs in the header: "Shows", the
- * members and the other sections over the list of dates, and "Full setlists", the pill row over the
- * shows with their setlists (`view`). A band with a few shows has no key facts and no tabs: its
+ * members and the other sections over the list of dates, and "Full setlists", the filter row
+ * (`bandBar`) over the shows with their setlists. `params` is the address's query: the tab and the
+ * row's filters. A band with a few shows has no key facts and no tabs: its
  * shows are on the page with their setlists.
  */
-export function BandArticle({ band, view = "dates" }: { band: PublicBandPage; view?: BandView }) {
+export async function BandArticle({ band, params }: { band: PublicBandPage; params: SearchParams }) {
   const tabbed = entrySize(band.totalShows) === "many";
-  const shown: BandView = tabbed ? view : "dates";
+  const shown: BandView = tabbed ? bandViewOf(params) : "dates";
+  const filters = await recordFilters(bandBar(band, shown), params);
   return (
     <RecordPage
       kind="Band"
@@ -83,7 +88,7 @@ export function BandArticle({ band, view = "dates" }: { band: PublicBandPage; vi
           <RecordNotes notes={band.notes} id="band-notes" />
         </>
       )}
-      <BandShows band={band} view={shown} tabbed={tabbed} />
+      <BandShows band={band} view={shown} tabbed={tabbed} filters={filters} />
       {shown === "dates" && <BandSetOnlyShows band={band} />}
     </RecordPage>
   );

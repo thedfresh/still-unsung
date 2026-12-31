@@ -69,6 +69,7 @@ const PATHS = () => [
   bandPath(fixture.slugs.bandB),
   bandPath(fixture.many.slug),
   setlistsPath(fixture.many.slug),
+  `${bandPath(fixture.many.slug)}?song=no-such-song&view=setlists`,
 ];
 
 describe("the plain server draws the people and band lists and pages as Next.js does", () => {

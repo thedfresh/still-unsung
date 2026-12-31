@@ -10,6 +10,7 @@
  * record whose name holds it. Pure: no database, no React.
  */
 import type { BandGroup } from "@/lib/band-group";
+import { BAND_VIEW_KEY, bandViewHref, type BandView } from "@/lib/bands/band-views";
 import { isPlainList, listHref } from "@/lib/lists/address";
 import type { ShowListQuery } from "@/lib/validation/show-list";
 import { periodPath } from "./period";
@@ -19,6 +20,41 @@ import { PLAIN_SHOW_LIST, SHOW_PICK_WORDS, SHOWS_LIST } from "./show-list";
 /** The filters that name records, in the filter row's order. */
 export const PICK_KEYS = ["who", "place", "song"] as const;
 export type PickKey = (typeof PICK_KEYS)[number];
+
+/** One control of a filter row. */
+export type FilterKey = "dates" | PickKey | "kinds" | "setlist" | "rec";
+
+/** The record whose page a filter row is on (HSA-676): its shows are the ones the row filters. */
+export interface FixedRecord {
+  kind: "Band" | "Place";
+  slug: string;
+}
+
+/**
+ * A filter row (HSA-676): where it is and what it has. The show list has one (`SHOWS_BAR`); a
+ * record page has one for each of its tabs with a row (`record-bars.ts`). The address keys are the
+ * same everywhere. Plain JSON: the browser gets it.
+ */
+export interface FilterBar {
+  /** The path of its page. */
+  path: string;
+  /** The tab it is on: every address of the row keeps it. Null for the show list, which has no tabs. */
+  view: BandView | null;
+  /** The record of the page; null for the show list. */
+  record: FixedRecord | null;
+  /** Its controls, in the row's order: the dates and the pickers, then the rest. */
+  filters: readonly FilterKey[];
+  /** True when its places are the venues inside the record: the button reads "Venue". */
+  venues?: boolean;
+}
+
+/** The show list's own row. */
+export const SHOWS_BAR: FilterBar = { path: SHOWS_LIST.path, view: null, record: null, filters: ["dates", "who", "place", "song", "kinds", "setlist", "rec"] };
+
+/** The address of a row with no filter: its page, at its tab. */
+export function barHref(bar: FilterBar): string {
+  return bar.view ? bandViewHref(bar.path, bar.view) : bar.path;
+}
 
 /** One filter that names a record, as the page shows it. Plain JSON: the browser gets it. */
 export interface ListPick {
@@ -75,26 +111,42 @@ function withParams(href: string, params: [string, string][]): string {
 }
 
 /**
- * The one address of the show list under its filters (HSA-631, HSA-674): the date span as the path
- * (one year, month or day: `/shows/1979`; whole years: `/shows/1977-1979`; any other range:
- * `/shows/1978-05--1978-08`; no date: `/shows`), every other filter in the query.
+ * The one address of a list under its filters. The show list (HSA-631, HSA-674) has the date span
+ * as the path (one year, month or day: `/shows/1979`; whole years: `/shows/1977-1979`; any other
+ * range: `/shows/1978-05--1978-08`; no date: `/shows`), every other filter in the query. A record
+ * page (`bar`, HSA-676) keeps its own path and its tab, with the dates in the query too.
  */
-export function listFilterHref(filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
-  const path = filter.dates ? periodPath(filter.dates) : SHOWS_LIST.path;
+export function listFilterHref(filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS, bar: FilterBar = SHOWS_BAR): string {
+  const inPath = bar.record === null && filter.dates !== null;
+  const path = inPath && filter.dates ? periodPath(filter.dates) : bar.path;
   const picked = Object.fromEntries(links.picks.map((pick) => [pick.key, pick.value]));
   // A date the list can read takes the place of one it cannot.
   const own = { ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: filter.dates ? "" : links.date, on: links.on };
-  const href = listHref({ ...SHOWS_LIST, path }, withBrowserFilter(own, { ...filter, dates: null }));
-  return withParams(href, links.unread.map(unreadParts));
+  const href = listHref({ ...SHOWS_LIST, path }, withBrowserFilter(own, inPath ? { ...filter, dates: null } : filter));
+  const view: [string, string][] = bar.view && bar.view !== "dates" ? [[BAND_VIEW_KEY, bar.view]] : [];
+  return withParams(href, [...links.unread.map(unreadParts), ...view]);
 }
 
 /**
  * The list's address with one picker's name picked (HSA-679): the new pick takes the place of the
  * old one of its key, and every other filter stays. A pick is a link: the server loads its shows.
  */
-export function pickHref(key: PickKey, value: string, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
+export function pickHref(key: PickKey, value: string, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS, bar: FilterBar = SHOWS_BAR): string {
   const others = links.picks.filter((pick) => pick.key !== key);
-  return listFilterHref(filter, { ...links, picks: [...others, { key, value, label: value, found: 1 }] });
+  return listFilterHref(filter, { ...links, picks: [...others, { key, value, label: value, found: 1 }] }, bar);
+}
+
+/** The key of a picker's names that holds the record of the page (`fixedRecordText`). */
+export const PICK_RECORD_KEY = "record";
+
+/** A page's record as the pickers' address holds it: "place:testville". */
+const fixedRecordText = (record: FixedRecord): string => `${record.kind.toLowerCase()}:${record.slug}`;
+
+/** The record a pickers' address holds, or null for text that names none. */
+export function parseFixedRecord(text: string): FixedRecord | null {
+  const [, kind, slug] = /^(band|place):([a-z0-9-]+)$/.exec(text) ?? [];
+  if (!kind || !slug) return null;
+  return { kind: kind === "band" ? "Band" : "Place", slug };
 }
 
 /** The path of the pickers' names (`src/app/api/show-picks/route.ts`). */
@@ -103,12 +155,24 @@ export const SHOW_PICKS_PATH = "/api/show-picks";
 /**
  * The address of one picker's names (HSA-679): the list's whole filter, the browser's too, so each
  * count is what the list shows after the pick. The picker's own pick stays, so it is always offered.
+ * On a record page the address names the record too: only its shows count.
  */
-export function pickOptionsHref(key: PickKey, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS): string {
+export function pickOptionsHref(key: PickKey, filter: BrowserFilter, links: LinkFilters = NO_LINK_FILTERS, bar: FilterBar = SHOWS_BAR): string {
   const picked = Object.fromEntries(links.picks.map((pick) => [pick.key, pick.value]));
   const own = withBrowserFilter({ ...PLAIN_SHOW_LIST, ...picked, all: links.all, date: links.date, on: links.on }, filter);
   const href = listHref({ ...SHOWS_LIST, path: SHOW_PICKS_PATH }, own);
-  return withParams(href, [...links.unread.map(unreadParts), ["pick", key]]);
+  const record: [string, string][] = bar.record ? [[PICK_RECORD_KEY, fixedRecordText(bar.record)]] : [];
+  return withParams(href, [...links.unread.map(unreadParts), ["pick", key], ...record]);
+}
+
+/** The name of a picker's button: "Venue" for the places inside a town, region or country. */
+export function pickLabel(key: PickKey, bar: FilterBar = SHOWS_BAR): string {
+  return key === "place" && bar.venues ? SHOW_PICK_WORDS.venue : SHOW_PICK_WORDS.label[key];
+}
+
+/** The words in a picker's search box; for the venues of a place, their number (`count`). */
+export function pickFind(key: PickKey, count: number, bar: FilterBar = SHOWS_BAR): string {
+  return key === "place" && bar.venues ? SHOW_PICK_WORDS.findVenue(count) : SHOW_PICK_WORDS.find[key];
 }
 
 /** One of the server's filters as a pill that is on: its name, and the list without it. */
@@ -122,13 +186,13 @@ export interface LinkPill {
 }
 
 /** The pills of the server's filters (HSA-674). Each pill's address drops its own filter and keeps every other one. */
-export function linkPills(links: LinkFilters, filter: BrowserFilter): LinkPill[] {
-  const without = (change: Partial<LinkFilters>) => listFilterHref(filter, { ...links, ...change });
+export function linkPills(links: LinkFilters, filter: BrowserFilter, bar: FilterBar = SHOWS_BAR): LinkPill[] {
+  const without = (change: Partial<LinkFilters>) => listFilterHref(filter, { ...links, ...change }, bar);
   const pill = (key: LinkPill["key"], kind: string | null, label: string, change: Partial<LinkFilters>): LinkPill => ({ key, label, spoken: kind ? `${kind}: ${label}` : label, href: without(change) });
   return [
     ...(links.date ? [pill("date", "Date", `“${links.date}”`, { date: "" })] : []),
     ...(links.on ? [pill("on", "Day", `“${links.on}”`, { on: "" })] : []),
-    ...links.picks.map((pick) => pill(pick.key, SHOW_PICK_WORDS.label[pick.key], pick.label, { picks: links.picks.filter((one) => one !== pick) })),
+    ...links.picks.map((pick) => pill(pick.key, pickLabel(pick.key, bar), pick.label, { picks: links.picks.filter((one) => one !== pick) })),
     ...(links.all ? [pill("all", null, "With the shows that weren't", { all: false })] : []),
     ...links.unread.map((text) => {
       const [key, value] = unreadParts(text);

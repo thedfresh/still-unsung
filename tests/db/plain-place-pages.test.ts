@@ -80,6 +80,10 @@ const PATHS = () => [
   placePath(extra.six),
   placePath(fixture.slugs.city),
   `${placePath(fixture.slugs.city)}?view=setlists`,
+  // The filter row's picks (HSA-676): a venue, on each tab, with a browser filter; a name nothing has.
+  `${placePath(fixture.slugs.city)}?place=${fixture.slugs.hall}&date=1977`,
+  `${placePath(fixture.slugs.city)}?place=${fixture.slugs.hall}&view=setlists`,
+  `${placePath(fixture.slugs.city)}?who=no-such-band`,
   placePath(extra.oneTown),
   placePath(fixture.slugs.country),
   placePath(emptySlug),

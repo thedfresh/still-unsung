@@ -31,7 +31,7 @@ test.describe("public place pages", () => {
     const shows = page.locator("#shows-section");
     await expect(shows.locator("[data-show-card]")).toHaveCount(7);
     // The type reads as on a show card, with a capital (`cardKindWords`).
-    await expect(shows.getByText(`Studio ${fixture.tag}`, { exact: true })).toBeVisible();
+    await expect(shows.getByText(new RegExp(`Studio ${fixture.tag}$`)).first()).toBeVisible();
     await expect(shows.getByRole("link", { name: /^1978-05-01/ })).toHaveAttribute("href", `/shows/${fixture.showSlugs.club}`);
     // A venue page has no filter bar.
     await page.goto(`/places/${fixture.slugs.hall}`);

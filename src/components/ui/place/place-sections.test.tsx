@@ -5,10 +5,12 @@ import type { PlaceShowLine, PublicPlaceName, PublicPlacePage } from "@/lib/data
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import type { PublicSet } from "@/lib/data/public/show-types";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
+import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
+import { placeBar, type RecordFilters } from "@/lib/shows/record-bars";
 import type { ShowFlags } from "@/lib/shows/show-filters";
 import { set, song } from "@/lib/shows/test-objects";
 import { inventedDate, prerender } from "@/public-server/browser/island-test-page";
-import { PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes, placeTabbed, venueOptions } from "./place-sections";
+import { PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes, placeTabbed } from "./place-sections";
 
 // The place page by its size (HSA-665, HSA-676; drawings `ShadyGrove`, `West165th`, `SanFrancisco`):
 // a venue with 0, 1, 5 and 6 shows, a show under another name and at a place inside the venue, a
@@ -79,7 +81,6 @@ function place(count: number, over: Partial<PublicPlacePage> = {}, rows = Array.
     last: rows.at(-1) ? label(rows.at(-1)!) : null,
     firstYear: years[0] ?? null,
     lastYear: years.at(-1) ?? null,
-    children: [],
     venues: [],
     shows: { rows, flags: rows.map(flagOf), span: years.length > 0 ? { first: years[0], last: years.at(-1)! } : null },
     notes: [],
@@ -100,7 +101,14 @@ const VENUES = [
 
 const town = (rows: PlaceShowLine[]) => place(rows.length, { id: 9, slug: TOWN, name: "Invented Town", kind: "city", isVenue: false, venues: VENUES }, rows);
 
-const draw = (page: PublicPlacePage, view: "dates" | "setlists" = "dates") => render(<PlaceShows place={page} view={view} />).container;
+/** The page's filter row, with the server's filters off, or the shows they leave (`passing`). */
+function filtersOf(page: PublicPlacePage, view: "dates" | "setlists", passing: number[] | null = null): RecordFilters | null {
+  const bar = placeBar(page, view);
+  return bar && { bar, links: NO_LINK_FILTERS, passing: passing && new Set(passing) };
+}
+
+const shows = (page: PublicPlacePage, view: "dates" | "setlists" = "dates", passing: number[] | null = null) => <PlaceShows place={page} view={view} filters={filtersOf(page, view, passing)} />;
+const draw = (page: PublicPlacePage, view: "dates" | "setlists" = "dates", passing: number[] | null = null) => render(shows(page, view, passing)).container;
 
 describe("a venue's shows, by their number", () => {
   it("none: the empty line, and no key facts", () => {
@@ -178,37 +186,56 @@ describe("a town's shows", () => {
     expect(root.textContent).not.toMatch(/\d+\s+songs?\b/i);
   });
 
-  it("the Venue button lists every venue with its count, most first, and narrows as the reader types", () => {
-    expect(venueOptions(town(rows))).toEqual([
-      { value: "/places/invented-club", label: "Invented Club", count: 3 },
-      { value: "/places/invented-barn", label: "Invented Barn", count: 2 },
-      { value: "/places/invented-park", label: "Invented Park", count: 1 },
-    ]);
+  it("the Venue button asks for the venues of this town, and says how many it can search", async () => {
+    const answer = [{ value: "invented-club", label: "Invented Club", count: 3 }, { value: "invented-barn", label: "Invented Barn", count: 2 }];
+    const ask = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(answer));
     const root = draw(town(rows), "setlists");
     fireEvent.click(within(within(root).getByRole("search")).getByRole("button", { name: "Venue" }));
-    const search = within(root).getByPlaceholderText("Search 3 venues");
-    expect(document.activeElement).toBe(search);
-    expect(within(root).getAllByRole("option")).toHaveLength(3);
-    fireEvent.change(search, { target: { value: "barn" } });
-    expect(within(root).getAllByRole("option").map((one) => one.textContent)).toEqual([expect.stringContaining("Invented Barn")]);
+    expect(await within(root).findByPlaceholderText("Search 2 venues")).toBeTruthy();
+    expect(String(ask.mock.calls[0][0])).toBe("/api/show-picks?pick=place&record=place%3Ainvented-town");
+    expect(within(root).getAllByRole("option")).toHaveLength(2);
+    ask.mockRestore();
+  });
+
+  it("the server's filters leave their shows; the row's total and the key facts stay the town's", () => {
+    const root = draw(town(rows), "dates", [3, 4]);
+    expect(root.querySelectorAll("[data-show-card]")).toHaveLength(2);
+    expect(within(root).getByRole("search").textContent).toContain("of 6");
+  });
+
+  it("a pick that finds nothing keeps the row and says that no show matches", () => {
+    for (const view of ["dates", "setlists"] as const) {
+      const root = draw(town(rows), view, []);
+      expect(within(root).getByRole("search")).toBeTruthy();
+      expect(root.textContent).toContain("No show matches these filters.");
+      expect(root.querySelectorAll("[data-show-card]")).toHaveLength(0);
+      cleanup();
+    }
+  });
+
+  it("a show at the town itself has no link to the page it is on", () => {
+    const here = row(7, { placeId: 9, placeName: "Invented Town", placeLine: [{ name: "Invented Town", slug: TOWN }] });
+    const place = [...draw(town([...rows, here])).querySelectorAll("[data-place]")].find((one) => one.textContent?.startsWith("Invented Town"));
+    expect(place).toBeTruthy();
+    expect(place!.querySelector("a")).toBeNull();
   });
 
   it("the Shows tab has the pill row with its Venue button over the list of dates, and no block of venue links", () => {
     const root = draw(town(rows));
     const bar = within(root).getByRole("search");
-    expect(within(bar).getByRole("button", { name: "Venue" })).toBeTruthy();
-    expect(within(bar).getByRole("button", { name: "Has a setlist" })).toBeTruthy();
+    const names = within(bar).getAllByRole("button").map((one) => one.textContent?.trim());
+    expect(names.slice(0, 7)).toEqual(["Dates", "Band or player", "Venue", "Song", "Kind of show", "Has a setlist", "Has a recording"]);
     expect(root.querySelector("#inside-place")).toBeNull();
   });
 
   it("with no JavaScript, every venue is still a link", async () => {
-    const html = await prerender(<PlaceShows place={town(rows)} view="dates" />);
+    const html = await prerender(shows(town(rows)));
     const noscript = /<noscript>([\s\S]*?)<\/noscript>/.exec(html)?.[1] ?? "";
     for (const slug of ["invented-club", "invented-barn", "invented-park"]) expect(noscript).toContain(`href="/places/${slug}"`);
   });
 
   it("2: no tabs; the shows with their setlists", async () => {
-    const html = await prerender(<PlaceShows place={town(rows.slice(0, 2))} view="dates" />);
+    const html = await prerender(shows(town(rows.slice(0, 2))));
     expect(html).toContain("show-line");
     expect(html).not.toContain("date-entry");
   });
