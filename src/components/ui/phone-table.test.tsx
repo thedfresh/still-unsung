@@ -39,6 +39,13 @@ describe("DataTable phone layout", () => {
   });
 });
 
+describe("DataTable scroll box", () => {
+  it("has a name and no tabindex, so Back keeps the reader's place on iOS (HSA-662)", () => {
+    const { getByRole } = render(<DataTable caption="Songs" columns={columns} rows={[]} layout="scroll" />);
+    expect(getByRole("region", { name: "Songs" }).hasAttribute("tabindex")).toBe(false);
+  });
+});
+
 describe("PhoneLine", () => {
   it("says what each date is to a screen reader and hides the separator", () => {
     const { container } = render(<PhoneLine line={[{ text: "1976", lead: "First documented" }, { text: " – ", sep: true }, { text: "2015-06-18", lead: "Last documented" }]} />);

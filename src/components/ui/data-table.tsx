@@ -138,7 +138,8 @@ export function DataTable({
   /**
    * "stack": under 640 px each row is a block (the default). "scroll": the table keeps its columns
    * and headings at every width and scrolls sideways in its box (an instant list, HSA-443). The box
-   * takes focus, so a keyboard can scroll it. It is `relative`, so an `sr-only` text in a cell
+   * takes no focus (HSA-662): with it, Back on iOS goes to its top. A keyboard scrolls it
+   * with the arrow keys from a heading or a link in it. It is `relative`, so an `sr-only` text in a cell
    * stays inside it and never widens the page. Its rows are lean, for a long list: the cell styles
    * sit once on the table, and a row has no band and no detail. A muted row (a song only heard,
    * HSA-581) marks itself, and the table's styles turn its cells grey.
@@ -188,7 +189,7 @@ export function DataTable({
   );
   if (stack) return <div className="overflow-hidden rounded-card border border-line bg-paper shadow-card">{table}</div>;
   return (
-    <div tabIndex={0} role="region" aria-label={typeof caption === "string" ? caption : undefined} className="relative overflow-x-auto">
+    <div role="region" aria-label={typeof caption === "string" ? caption : undefined} className="relative overflow-x-auto">
       {table}
     </div>
   );
