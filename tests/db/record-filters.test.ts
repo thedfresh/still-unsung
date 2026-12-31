@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/api/show-picks/route";
 import { getPublicPlacePage } from "@/lib/data/public/place";
 import { recordFilters } from "@/lib/data/public/record-shows";
@@ -13,6 +13,9 @@ import { listValue } from "../support/show-builder";
 
 // The filter row of a town's page (HSA-676): the page's own shows that pass a venue, a band or a
 // song, the counts in its pickers, and the venues inside it. Invented places.
+
+// `connection()` needs a request of Next.js.
+vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 
 const db = getPrisma();
 let fixture: PublicPlaceFixture;

@@ -124,6 +124,16 @@ describe("the plain place pages need no JavaScript", () => {
     for (const secret of fixture.secret) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
   }, 60_000);
 
+  it("a venue picked on a town page leaves its shows, keeps the town's facts and the plain canonical link", async () => {
+    const path = `${placePath(fixture.slugs.city)}?place=${fixture.slugs.club}`;
+    expect(await servers.answeredByPlain(path)).toBe(true);
+    const [all, picked] = [await plainPage(placePath(fixture.slugs.city)), await plainPage(path)];
+    expect(picked.querySelectorAll("#shows-section [data-show-card]")).toHaveLength(1);
+    expect(picked.querySelector("header h1")?.textContent).toBe(all.querySelector("header h1")?.textContent);
+    expect(picked.querySelector("main dl")?.textContent).toBe(all.querySelector("main dl")?.textContent);
+    expect(picked.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe(all.querySelector('link[rel="canonical"]')?.getAttribute("href"));
+  }, 60_000);
+
   it("a town page holds its venues and every show as links, with no script", async () => {
     const page = await plainPage(placePath(fixture.slugs.city));
     const main = page.querySelector("main")!;
@@ -247,9 +257,9 @@ describe("the plain place pages load only the needed islands", () => {
   it("a town's page: the search box, the curator's Edit link and the pill row over its list of dates", async () => {
     const page = await plainPage(placePath(fixture.slugs.city));
     expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "filtered-lines", PLAIN_ISLANDS["filtered-lines"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
-    // The pill row's props are the shows' flags and the venues, never a private fact.
+    // The filter row's props are the shows' flags and the row itself, never the places: a picker asks for its names.
     const props = page.querySelector('script[data-island-props="filtered-lines"]')?.textContent ?? "";
-    expect((JSON.parse(props) as { venues: unknown[] }).venues.length).toBeGreaterThan(0);
+    expect((JSON.parse(props) as { bar: { record: unknown } }).bar.record).toEqual({ kind: "Place", slug: fixture.slugs.city });
     for (const secret of fixture.secret) expect(props, secret).not.toContain(secret);
   }, 60_000);
 
