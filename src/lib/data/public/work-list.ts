@@ -4,7 +4,8 @@ import { holdsName } from "@/lib/data/search/fold";
 import type { SongListQuery } from "@/lib/validation/song-list";
 import { songsByTitle } from "@/lib/works/song-list";
 import { allOf, performerPageWhere } from "@/lib/data/visibility";
-import { listTitles, showLabelOf, TRADITIONAL, writtenBy, writerLabels, writtenByText, type WriterCredit } from "@/lib/data/labels";
+import { listTitles, showLabelOf, TRADITIONAL, WRITER_KINDS, writerKind, writtenBy, writerLabels, writtenByText, type WriterCredit } from "@/lib/data/labels";
+import { WRITER_GROUP_WORDS } from "@/lib/data/wording";
 import { showIndex } from "@/lib/data/order";
 import { songPerformances, summariesOfSongs } from "@/lib/data/counting";
 import { performersOf, type Performers } from "@/lib/data/membership";
@@ -31,6 +32,10 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * empty. Each name has the count of songs it leaves among the other pills (HSA-673), and a name
  * with none is not offered, except the picked one. Each row carries its "Written by" column.
  * With a name picked, `picked` holds the header's setlists and years of the plays that pass.
+ *
+ * The quick "who wrote it" choices (`group`, HSA-682) are the "Written by" pill's other form: four
+ * groups by `writerKind`, from the credits already read, so each song with a writer is in one.
+ * A writer picked wins over a group. Each group's count follows the same rule as the names'.
  *
  * "Sung by" and "Played with" work song by song, not show by show (user, 2026-12-29): a guest on
  * one song of a show finds that song only. They pick performances, and one performance must pass
@@ -66,16 +71,24 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   const wroteNames = writerPicks(listedWorks, writers);
   // A pick applies when it is one of all the names of its pill, whatever the other pills hold; any other value is no filter.
   const chosen = { wrote: wroteNames.find((name) => name.value === query.wrote), sang: picks.sang.find((name) => name.value === query.sang), with: picks.with.find((name) => name.value === query.with) };
+  // A quick "who wrote it" group (`writerKind`) is the "Written by" pill's other form: a writer picked wins, so both are never on.
+  const writerGroup = chosen.wrote || query.group === "" ? null : query.group;
+  const kindOf = new Map(works.map((work) => [work.id, writerKind(work)]));
   const pass = (pill: SongPill, { one, by }: (typeof performances)[number]) => {
-    if (pill === "wrote") return !chosen.wrote || chosen.wrote.passes(ofWork.get(one.workId));
+    if (pill === "wrote") return chosen.wrote ? chosen.wrote.passes(ofWork.get(one.workId)) : writerGroup === null || kindOf.get(one.workId) === writerGroup;
     const pick = chosen[pill];
     return !pick || pick.passes(by);
   };
   const passesBut = (but: SongPill | null) => performances.filter((performance) => SONG_PILLS.every((pill) => pill === but || pass(pill, performance)));
   const kept = passesBut(null).map(({ one }) => one);
   // The count beside each name: the songs it leaves among the other pills, as the count beside the box counts them.
+  const notWrote = passesBut("wrote");
+  const groupCounts = songCounts(notWrote, ({ one }) => {
+    const kind = kindOf.get(one.workId);
+    return kind ? [kind] : [];
+  });
   const nameCounts = {
-    wrote: songCounts(passesBut("wrote"), ({ one }) => {
+    wrote: songCounts(notWrote, ({ one }) => {
       const work = ofWork.get(one.workId);
       return work ? [...writtenBy(work, writers).map((writer) => writer.key), ...(work.traditional ? ["traditional"] : [])] : [];
     }),
@@ -111,14 +124,16 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   // With a name picked, the header's setlists and years are those of the counted plays that pass, never the archive's.
   const playedAt = new Set(kept.flatMap((one) => (one.heard === null ? [one.showId] : [])));
   const span = index.yearSpan(playedAt);
-  const facts = SONG_PILLS.some((pill) => chosen[pill]) ? { setlists: playedAt.size, span: span.first !== null && span.last !== null ? { first: span.first, last: span.last } : null } : null;
+  const facts = writerGroup !== null || SONG_PILLS.some((pill) => chosen[pill]) ? { setlists: playedAt.size, span: span.first !== null && span.last !== null ? { first: span.first, last: span.last } : null } : null;
   // A name that leaves no song is not offered, but the picked name always is, so its button keeps it.
   const shown = (pill: SongPill, names: readonly SongListName[]): SongListName[] =>
     names.flatMap(({ value, label, group }) => {
       const count = nameCounts[pill].get(value) ?? 0;
       return count > 0 || value === chosen[pill]?.value ? [{ value, label, ...(group ? { group } : {}), count }] : [];
     });
-  return songsByTitle(rows, { wrote: shown("wrote", wroteNames), sang: shown("sang", picks.sang), with: shown("with", picks.with) }, facts);
+  // The four groups always show, each with its count, so a reader sees what a click leaves.
+  const groups = { options: WRITER_KINDS.map((value) => ({ value, label: WRITER_GROUP_WORDS[value], count: groupCounts.get(value) ?? 0 })), on: writerGroup };
+  return songsByTitle(rows, { wrote: shown("wrote", wroteNames), sang: shown("sang", picks.sang), with: shown("with", picks.with) }, facts, groups);
 }
 
 /** The song list's three pills, by their names in the address. */

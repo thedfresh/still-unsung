@@ -41,7 +41,13 @@ export function Cell({ cell, muted = false }: { cell: InstantCell; muted?: boole
     <>
       {cell.map((part, i) => (
         <Fragment key={i}>
-          {i > 0 && (part.before ?? ", ")}
+          {/* A line may break after a joiner: "Hunter/Garcia/Lesh" has no space, and would push the table wider than an iPad (HSA-682). */}
+          {i > 0 && (
+            <>
+              {part.before ?? ", "}
+              <wbr />
+            </>
+          )}
           {part.href ? (
             <Link href={part.href} prefetch={false} className={muted ? MUTED_LIST_LINK : LIST_LINK}>
               {part.text}
