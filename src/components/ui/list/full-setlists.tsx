@@ -1,7 +1,7 @@
 import { island } from "@/components/ui/island";
 import { PageStyle } from "@/components/ui/show/cards-style";
 import { lineSections, ShowLineList } from "@/components/ui/show/show-line-list";
-import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { PublicShowDate, PublicTimelineCard } from "@/lib/data/public/card-types";
 import type { PublicPlaceLink } from "@/lib/data/public/place-types";
 import { filteredShows, type RecordFilters } from "@/lib/shows/record-bars";
 import { publicHref } from "@/lib/record-links";
@@ -13,15 +13,15 @@ import { FilteredLines } from "./filtered-lines";
 /** The filter row, an island: the rows stay server HTML after it (HSA-606). */
 const PillRow = island("filtered-lines", FilteredLines);
 
-/** A record page's listed shows, with their facts and the ends of their years. */
-export interface RecordShows {
-  rows: readonly PublicTimelineCard[];
+/** A record page's listed shows, with their facts and the ends of their years. A list of dates needs no setlist (`PublicShowDate`). */
+export interface RecordShows<Show extends PublicShowDate = PublicTimelineCard> {
+  rows: readonly Show[];
   flags: readonly ShowFlags[];
   span: { first: number; last: number } | null;
 }
 
 /** The filter row over a record page's shows, the ones that the server's filters left (`flags`). `shows` is every show of the record. */
-function recordRow(shows: RecordShows, flags: readonly ShowFlags[], filters: RecordFilters, groups: CardSection[]) {
+function recordRow(shows: RecordShows<PublicShowDate>, flags: readonly ShowFlags[], filters: RecordFilters, groups: CardSection[]) {
   return <PillRow packed={packFlags(flags)} span={shows.span} total={shows.rows.length} groups={groups} bar={filters.bar} links={filters.links} />;
 }
 
@@ -37,7 +37,7 @@ function countLine(words: string | null) {
  * JavaScript a plain list of links to the venues stands in for the Venue button. A song page gives
  * its gaps (`note`) and the line under the row (`countNote`, `uncountedRowsText`).
  */
-export function FilteredDates({ shows, filters, venues = [], note, countNote = null, id = "place-years" }: { shows: RecordShows; filters: RecordFilters; venues?: readonly PublicPlaceLink[]; note?: DateNote; countNote?: string | null; id?: string }) {
+export function FilteredDates({ shows, filters, venues = [], note, countNote = null, id = "place-years" }: { shows: RecordShows<PublicShowDate>; filters: RecordFilters; venues?: readonly PublicPlaceLink[]; note?: DateNote; countNote?: string | null; id?: string }) {
   const { rows, flags } = filteredShows(shows, filters);
   // The list's key has its own space above it, which the gap takes the place of. The "!" is needed:
   // the key's own rule is in no cascade layer, so it wins over a plain utility.

@@ -3,10 +3,11 @@ import { getPrisma } from "@/lib/db";
 import { showBandTheme } from "@/lib/band-theme";
 import { cardHeardIds, cardMarkOf, hunterSatOutIds, type CountingMark } from "@/lib/data/counting";
 import { showLabelsFor } from "@/lib/data/labels/place-chain";
-import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { PublicShowDate, PublicTimelineCard } from "@/lib/data/public/card-types";
 import type { CardSetRow } from "@/lib/data/public/show-card-queries";
 import { buildShowSets, byKey, inOrder, lineupBandIds, lineupByShow } from "@/lib/data/public/show-sets";
 import type { PublicCertainty } from "@/lib/data/public/show-types";
+import type { PublicShowLabel } from "@/lib/data/public/work-types";
 import { groupNotes } from "@/lib/data/setlist";
 import { cardStatusWords, showTypeNote, statusDoubtWords, tookPlace } from "@/lib/data/wording";
 import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
@@ -41,6 +42,51 @@ function workIdsOf(segments: readonly CardSegmentSql[]): number[] {
     if (row.tuneId !== null) ids.add(row.tuneId);
   }
   return [...ids];
+}
+
+/** What a card says of the show itself, from its own row and its label: all but its setlist. */
+function showDateOf(row: CardShowSql, label: PublicShowLabel): Omit<PublicShowDate, "listed"> {
+  const { band } = setsShowOf(row);
+  const theme = showBandTheme(band);
+  return {
+    id: row.id,
+    slug: row.slug,
+    date: label.date,
+    timeText: label.timeText,
+    placeName: label.placeName,
+    placeLine: label.placeLine,
+    placeCertainty: row.placeCertainty as PublicCertainty,
+    band: theme && band ? { name: band.name, ...theme } : null,
+    kind: showTypeNote(row.showType),
+    statusWords: cardStatusWords(row.status),
+    statusDoubt: statusDoubtWords(row.status, row.statusCertainty),
+    tookPlace: tookPlace(row.status),
+    hasRecording: row.hasRecording,
+  };
+}
+
+/** A show with no setlist read: its label, its own part of a card, its public band and its type's name. */
+export interface ShowDateRow {
+  label: PublicShowLabel;
+  date: Omit<PublicShowDate, "listed">;
+  band: ReturnType<typeof setsShowOf>["band"];
+  showType: string;
+}
+
+/**
+ * The public shows among `ids`, by ID, as a list of dates draws them: the cards' own read of the
+ * show and its place line, and nothing of its sets. One query and the place tree.
+ */
+export async function readShowDates(ids: readonly number[], db: PrismaClient = getPrisma()): Promise<Map<number, ShowDateRow>> {
+  if (ids.length === 0) return new Map();
+  const rows = await cardShowsSql(db, ids);
+  const labels = await showLabelsFor(db, rows.map(labelFactsOf));
+  return new Map(
+    rows.flatMap((row) => {
+      const label = labels.get(row.id);
+      return label ? [[row.id, { label, date: showDateOf(row, label), band: setsShowOf(row).band, showType: row.showType }] as const] : [];
+    }),
+  );
 }
 
 /** The lineup of the shows, their sets and their bands. */
@@ -114,21 +160,8 @@ export function buildTimelineCards(ids: number[], cardRows: CardRows): PublicTim
     const own = setsOf.get(id) ?? [];
     const rows = { ...parts, sets: own, structure: structureOf.get(id) ?? [], segments: segmentsOf.get(id) ?? [], lineupRows: lineupOf(id, lineupBandIds(show, own)) };
     const { sets: built } = buildShowSets(show, rows, { showLines: false });
-    const theme = showBandTheme(show.band);
     return {
-      id,
-      slug: row.slug,
-      date: label.date,
-      timeText: label.timeText,
-      placeName: label.placeName,
-      placeLine: label.placeLine,
-      placeCertainty: row.placeCertainty as PublicCertainty,
-      band: theme && show.band ? { name: show.band.name, ...theme } : null,
-      kind: showTypeNote(row.showType),
-      statusWords: cardStatusWords(row.status),
-      statusDoubt: statusDoubtWords(row.status, row.statusCertainty),
-      tookPlace: tookPlace(row.status),
-      hasRecording: row.hasRecording,
+      ...showDateOf(row, label),
       listed: hasSetlist(built),
       // The Complete view's own setlist and numbered notes (HSA-585). Stage talk is not on a card.
       lines: buildShowSetlist(built, new Map(), quotes, { stageTalk: false }),

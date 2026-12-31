@@ -5,8 +5,8 @@ import { getPrisma } from "@/lib/db";
 import { segmentOrderBy, showIndex } from "@/lib/data/order";
 import { allOf, visibleWhere } from "@/lib/data/visibility";
 import type { ShowRule, ShowSpan } from "./shows";
-import { HEARD_SELECT, heardWord, type HeardWord } from "./heard";
-import { atUncountedShowWhere, countedPlayWhere, heardWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
+import { HEARD_SELECT, playedOrHeardMark, type HeardWord } from "./heard";
+import { countedPlayWhere, performedAtListedShowWhere, quotedWhere, showWithCountedPlayWhere } from "./where";
 
 /**
  * The counts of works (HSA-292; the design's module 2.11), on the rules of `where.ts`:
@@ -95,13 +95,26 @@ function firstPerShow(rows: (ShowRow & { workId: number })[], into: Map<number, 
 /** A count of a work reads only a public work: a private work is in no public count. */
 const ofWorks = (workIds: number[]) => ({ workId: { in: workIds }, work: visibleWhere("work") });
 
-/** The rows of each work in `workIds`: the one read for one work or many. */
+/** What the read of a work's plays selects. */
+const PLAY_SELECT = { ...HEARD_SELECT, workId: true } as const;
+
+/** The same with the show's type, which tells a segment at an uncounted show. It costs a join a row, so a read of the plays alone leaves it out. */
+const ROW_SELECT = {
+  ...PLAY_SELECT,
+  set: { select: { ...HEARD_SELECT.set.select, show: { select: { showType: { select: { name: true, includeInStats: true } } } } } },
+} as const;
+
+/**
+ * The rows of each work in `workIds`: the one read for one work or many. With `includeHeard`, one
+ * query gives the plays, the heard segments and the segments at a show whose type does not count
+ * (`performedAtListedShowWhere`, the union of the three rules), and the row's own facts tell them
+ * apart; a second gives the quotes.
+ */
 async function readWorkRows(db: PrismaClient, workIds: number[], { includeHeard = false, anyKind = false }: WorkPlayOptions) {
   const orderBy = segmentOrderBy();
-  const select = { ...HEARD_SELECT, workId: true } as const;
-  const [played, heard, quotes, elsewhere] = await Promise.all([
-    db.segment.findMany({ where: allOf(countedPlayWhere({ anyKind }), ofWorks(workIds)), orderBy, select }),
-    includeHeard ? db.segment.findMany({ where: allOf(heardWhere({ anyKind }), ofWorks(workIds)), orderBy, select }) : [],
+  const [plays, segments, quotes] = await Promise.all([
+    includeHeard ? [] : db.segment.findMany({ where: allOf(countedPlayWhere({ anyKind }), ofWorks(workIds)), orderBy, select: PLAY_SELECT }),
+    includeHeard ? db.segment.findMany({ where: allOf(performedAtListedShowWhere({}, { anyKind }), ofWorks(workIds)), orderBy, select: ROW_SELECT }) : [],
     includeHeard
       ? db.reference.findMany({
           where: allOf(quotedWhere(workIds), { to: { work: { is: visibleWhere("work") } } }),
@@ -109,15 +122,22 @@ async function readWorkRows(db: PrismaClient, workIds: number[], { includeHeard 
           select: { fromId: true, toId: true, from: { select: { segment: { select: { playedCertainty: true, set: { select: { showId: true } } } } } } },
         })
       : [],
-    includeHeard
-      ? db.segment.findMany({ where: allOf(atUncountedShowWhere({ anyKind }), ofWorks(workIds)), orderBy, select: { ...select, set: { select: { showId: true, show: { select: { showType: { select: { name: true } } } } } } } })
-      : [],
   ]);
-  const byWork = new Map<number, Map<number, ShowRow>>();
+  const rowOf = (row: (typeof plays)[number], kind: WorkPlay["kind"]) => ({ workId: row.workId!, showId: row.set.showId, segmentId: row.id, kind, playedCertainty: row.playedCertainty });
+  const rows: (ShowRow & { workId: number })[] = [
+    ...plays.map((row) => rowOf(row, "played")),
+    ...segments.map((row) => {
+      const { name, includeInStats } = row.set.show.showType;
+      return includeInStats ? rowOf(row, playedOrHeardMark(row)) : { ...rowOf(row, "uncounted show"), showType: name };
+    }),
+  ];
+  const played = rows.filter((row) => row.kind === "played");
   const playedSegments = new Map<number, number>();
-  for (const row of played) playedSegments.set(row.workId!, (playedSegments.get(row.workId!) ?? 0) + 1);
-  firstPerShow(played.map((row) => ({ workId: row.workId!, showId: row.set.showId, segmentId: row.id, kind: "played", playedCertainty: row.playedCertainty })), byWork);
-  firstPerShow(heard.map((row) => ({ workId: row.workId!, showId: row.set.showId, segmentId: row.id, kind: heardWord(row), playedCertainty: row.playedCertainty })), byWork);
+  for (const row of played) playedSegments.set(row.workId, (playedSegments.get(row.workId) ?? 0) + 1);
+  // One row for each show: a play before a heard segment, and that before a quote.
+  const byWork = new Map<number, Map<number, ShowRow>>();
+  firstPerShow(played, byWork);
+  firstPerShow(rows.filter((row) => row.kind !== "played" && row.kind !== "uncounted show"), byWork);
   firstPerShow(
     quotes.flatMap((row) => {
       const segment = row.from.segment;
@@ -125,17 +145,14 @@ async function readWorkRows(db: PrismaClient, workIds: number[], { includeHeard 
     }),
     byWork,
   );
-  firstPerShow(
-    elsewhere.map((row) => ({ workId: row.workId!, showId: row.set.showId, segmentId: row.id, kind: "uncounted show" as const, playedCertainty: row.playedCertainty, showType: row.set.show.showType?.name ?? "Show" })),
-    byWork,
-  );
+  firstPerShow(rows.filter((row) => row.kind === "uncounted show"), byWork);
   return { byWork, playedSegments };
 }
 
 /**
  * The work's plays: one row per counted show with a counted play, in the show order, with its
- * gap, debut and last play. `includeHeard` adds the shows where the work was only heard. Four
- * queries at most (the plays, the heard segments, the quotes, the show index) and the play index.
+ * gap, debut and last play. `includeHeard` adds the shows where the work was only heard. Three
+ * queries at most (the segments, the quotes, the show index) and the play index.
  */
 export async function workPlays(db: PrismaClient, workId: number, options: WorkPlayOptions = {}): Promise<WorkPlay[]> {
   return (await readWork(db, workId, options)).plays;

@@ -20,7 +20,7 @@ async function indexedShows(ids: readonly number[], db: PrismaClient) {
 }
 
 /** The first and last known year of these shows; null when none has a year. */
-function spanOf(flags: readonly ShowFlags[]): { first: number; last: number } | null {
+export function spanOf(flags: readonly ShowFlags[]): { first: number; last: number } | null {
   const years = flags.flatMap((one) => (one.year === null ? [] : [one.year]));
   return years.length > 0 ? { first: Math.min(...years), last: Math.max(...years) } : null;
 }

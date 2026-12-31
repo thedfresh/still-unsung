@@ -1,5 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { groupsOfBands, type BandGroup } from "@/lib/band-group";
+import { groupsOfBands, type BandGroup, type GroupedBand } from "@/lib/band-group";
 import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs, withHunterShows } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { publicPlacesInside, tree } from "@/lib/data/places";
@@ -9,7 +9,7 @@ import { fallsOnDay, liesWithin, type PartialDateParts } from "@/lib/order/date-
 import { appearancesOf, showsByBand, type ShowFact } from "@/lib/people/appearances";
 import { publicBands, type PublicBand } from "./public-list-find";
 import type { ShowFlags } from "@/lib/shows/show-filters";
-import { isSpokenWord, kindPasses, type KindKey } from "@/lib/shows/show-kinds";
+import { isSpokenWord, kindPasses, READING_SET_TYPE, type KindKey } from "@/lib/shows/show-kinds";
 
 /**
  * The public show list (HSA-293; design 2.12): a filter on the show index, in the one show order.
@@ -55,9 +55,16 @@ async function showsOfTypeKinds(db: PrismaClient, kinds: readonly ShowTypeKind[]
   return new Set(rows.map((row) => row.id));
 }
 
-/** The IDs of the spoken word shows: every public set a Reading set (item 195, `isSpokenWord`). One query. */
-async function spokenWordShows(db: PrismaClient): Promise<Set<number>> {
-  const rows = await db.set.findMany({ where: visibleWhere("set"), select: { showId: true, setType: { select: { name: true } } } });
+/** The limit to some shows, first in a `where` (conventions, section 8); none for every show. */
+const onlyShows = (showIds: readonly number[] | undefined) => (showIds ? [{ showId: { in: [...showIds] } }] : []);
+
+/**
+ * The IDs of the spoken word shows: every public set a Reading set (item 195, `isSpokenWord`). One
+ * query, which reads only the sets of the shows that have a Reading set; `showIds` limits it to those shows.
+ */
+export async function spokenWordShows(db: PrismaClient, showIds?: readonly number[]): Promise<Set<number>> {
+  const reading = allOf(visibleWhere("set"), { setType: { name: READING_SET_TYPE } });
+  const rows = await db.set.findMany({ where: allOf(...onlyShows(showIds), visibleWhere("set"), { show: { sets: { some: reading } } }), select: { showId: true, setType: { select: { name: true } } } });
   const types = new Map<number, string[]>();
   for (const row of rows) {
     const list = types.get(row.showId);
@@ -72,9 +79,6 @@ async function showKindSets(db: PrismaClient): Promise<{ studio: Set<number>; in
   const [studio, interviews, spoken] = await Promise.all([showsOfTypeKinds(db, ["studio"]), showsOfTypeKinds(db, ["interview"]), spokenWordShows(db)]);
   return { studio, interviews, spoken };
 }
-
-/** The limit to some shows, first in a `where` (conventions, section 8); none for every show. */
-const onlyShows = (showIds: readonly number[] | undefined) => (showIds ? [{ showId: { in: [...showIds] } }] : []);
 
 /** The IDs of the shows with at least one public recording; `showIds` limits the read to those shows. One query. */
 export async function showsWithRecording(db: PrismaClient, showIds?: readonly number[]): Promise<Set<number>> {
@@ -170,9 +174,11 @@ function bandsOfShows(shows: readonly IndexedShow[], sets: { showId: number; ban
  * the bands of its sets add no group. A show with no public band is Ad Hoc.
  */
 export function groupOfShow(show: IndexedShow, bands: Map<number, PublicBand>): BandGroup {
-  const own = show.bandId === null ? undefined : bands.get(show.bandId);
-  return [...groupsOfBands(own ? [own] : [])][0];
+  return groupOfBand(show.bandId === null ? undefined : bands.get(show.bandId));
 }
+
+/** The band group of a show whose own public band is `band` (`groupOfShow`). */
+export const groupOfBand = (band: GroupedBand | null | undefined): BandGroup => [...groupsOfBands(band ? [band] : [])][0];
 
 /** The shows that pass the filter, in the show order. The filter runs in memory on the show index. */
 export async function filterShows(db: PrismaClient, filter: ShowListFilter, known?: PublicBand[]): Promise<ShowListResult> {
@@ -249,15 +255,24 @@ export async function flagsOfShows(db: PrismaClient, shows: readonly IndexedShow
   // A page of a few chosen shows (a band's, HSA-675) reads the recordings and sets of those shows only.
   const ids = options.onlyThese ? shows.map((show) => show.id) : undefined;
   const [{ studio, interviews, spoken }, recorded, withSetlist] = await Promise.all([showKindSets(db), showsWithRecording(db, ids), showsWithSetlist(db, ids)]);
-  return shows.map((show) => ({
+  return shows.map((show) =>
+    showFlagsOf(show, {
+      group: groupOfShow(show, bands),
+      kind: studio.has(show.id) ? "studio" : interviews.has(show.id) ? "interview" : "other",
+      spoken: spoken.has(show.id),
+      rec: recorded.has(show.id),
+      setlist: withSetlist.has(show.id),
+    }),
+  );
+}
+
+/** One show's facts for the browser filters, from its date and what its page's read already knows of it. Pure. */
+export function showFlagsOf(show: Pick<IndexedShow, "id" | "dateYear" | "dateMonth" | "dateDay">, facts: Pick<ShowFlags, "group" | "kind" | "spoken" | "rec" | "setlist">): ShowFlags {
+  return {
     id: show.id,
     year: show.dateYear,
     month: show.dateYear === null ? null : show.dateMonth,
     day: show.dateYear === null || show.dateMonth === null ? null : show.dateDay,
-    group: groupOfShow(show, bands),
-    kind: studio.has(show.id) ? "studio" : interviews.has(show.id) ? "interview" : "other",
-    spoken: spoken.has(show.id),
-    rec: recorded.has(show.id),
-    setlist: withSetlist.has(show.id),
-  }));
+    ...facts,
+  };
 }

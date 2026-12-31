@@ -3,7 +3,7 @@ import { cardPlaceLine } from "@/components/ui/list/venue-line";
 import { RecordingMark } from "@/components/ui/show/recording-mark";
 import { dateLink, kindAndStatus, statusMark } from "@/components/ui/show/show-line";
 import { bandStripeClass } from "@/lib/band-theme";
-import type { PublicTimelineCard } from "@/lib/data/public/card-types";
+import type { PublicShowDate } from "@/lib/data/public/card-types";
 import { DATE_LIST_KEY, GAP_NOTE, HAS_SETLIST, NO_BAND_WORDS, NO_PLACE_WORDS, placeDoubt, yearSpanText } from "@/lib/data/wording";
 import { dateEntries, dateYears, type DateYears } from "@/lib/shows/date-entries";
 import { showCountWords } from "@/lib/shows/show-list";
@@ -25,7 +25,7 @@ function setlistMark(): ReactNode {
 }
 
 /** The marks of a show, in a box of one width, so every date starts at the same point. Every show of a song has a setlist, so its list (`ofSong`) leaves that mark out. */
-function marks(card: PublicTimelineCard, ofSong = false): ReactNode {
+function marks(card: PublicShowDate, ofSong = false): ReactNode {
   return (
     <span data-marks="">
       {card.listed && !ofSong && setlistMark()}
@@ -40,7 +40,7 @@ function marks(card: PublicTimelineCard, ofSong = false): ReactNode {
  * page (`note`) the date's gap is in its line, drawn at the entry's right edge (`gap-entries`), so
  * the two stay level when a date wraps, and a filter hides them together.
  */
-function dateLine(card: PublicTimelineCard, note: DateNote | undefined): ReactNode {
+function dateLine(card: PublicShowDate, note: DateNote | undefined): ReactNode {
   const { gap = null, words = null } = note?.(card) ?? {};
   return (
     <p key={card.id} data-show-card={card.id}>
@@ -61,10 +61,10 @@ function dateLine(card: PublicTimelineCard, note: DateNote | undefined): ReactNo
  * What a song page adds to each date (HSA-677): `gap`, the number at the right (the gap since the
  * last time), and `words`, the kind of a row that does not count ("fragment"), after the date.
  */
-export type DateNote = (card: PublicTimelineCard) => { gap: string | null; words: string | null };
+export type DateNote = (card: PublicShowDate) => { gap: string | null; words: string | null };
 
 /** The venue of an entry, then "Band · Studio session": the band on a page that is not the band's, an unusual kind of show and a status (`kindAndStatus`). */
-function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
+function placeOf(card: PublicShowDate, withBand: boolean): ReactNode {
   const band = withBand ? card.band?.name : null;
   const after = [...(band ? [band] : []), ...kindAndStatus(card)].join(" · ");
   return (
@@ -83,7 +83,7 @@ function placeOf(card: PublicTimelineCard, withBand: boolean): ReactNode {
  * filter hides a date by its show (`data-show-card`), and the entry when it hides every date of it
  * (`data-roll`, `dateSections`).
  */
-function entry(cards: readonly PublicTimelineCard[], withBand: boolean, note: DateNote | undefined): ReactNode {
+function entry(cards: readonly PublicShowDate[], withBand: boolean, note: DateNote | undefined): ReactNode {
   const first = cards[0];
   return (
     <li key={first.id} data-roll={first.id} className={`date-entry ${bandStripeClass(first.band)}`}>
@@ -108,17 +108,17 @@ function gapHeadings(entries: number): ReactNode {
 }
 
 /** A heading's words: its year, its run of years ("1962–1975"), or "Date not known". */
-function yearsTitle(group: DateYears<PublicTimelineCard>): string {
+function yearsTitle(group: DateYears<PublicShowDate>): string {
   return yearSpanText(group.first, group.last) ?? "Date not known";
 }
 
 /** True when a song's list has a gap to show: a song only heard, or played once, has none, so its list says nothing of gaps. */
-function hasGaps(cards: readonly PublicTimelineCard[], note: DateNote | undefined): boolean {
+function hasGaps(cards: readonly PublicShowDate[], note: DateNote | undefined): boolean {
   return note !== undefined && cards.some((card) => note(card).gap !== null);
 }
 
 /** The key above the list: what the marks mean and, for a song (`note`), what a gap is, at the right. None with nothing to explain. */
-function listKey(cards: readonly PublicTimelineCard[], note: DateNote | undefined): ReactNode {
+function listKey(cards: readonly PublicShowDate[], note: DateNote | undefined): ReactNode {
   const setlist = !note && cards.some((card) => card.listed);
   const recording = cards.some((card) => card.hasRecording);
   const gap = hasGaps(cards, note);
@@ -142,7 +142,7 @@ function listKey(cards: readonly PublicTimelineCard[], note: DateNote | undefine
 }
 
 /** A year heading of the list, with its count of shows; a filter's style swaps the count for the count left (`data-count-of`). */
-function yearsHeading(group: DateYears<PublicTimelineCard>, id: string): ReactNode {
+function yearsHeading(group: DateYears<PublicShowDate>, id: string): ReactNode {
   return (
     <div className="line-group">
       <h2 id={`${id}-${group.key}`}>{yearsTitle(group)}</h2>
@@ -159,7 +159,7 @@ function yearsHeading(group: DateYears<PublicTimelineCard>, id: string): ReactNo
  * when it hides every date of it, and a year when it hides every show of it. `ofSong`: each year
  * has the "Gap" headings.
  */
-export function dateSections(cards: readonly PublicTimelineCard[], ofSong = false): CardSection[] {
+export function dateSections(cards: readonly PublicShowDate[], ofSong = false): CardSection[] {
   return dateYears(cards).map((group) => ({
     key: group.key,
     ids: group.shows.map((card) => card.id),
@@ -169,7 +169,7 @@ export function dateSections(cards: readonly PublicTimelineCard[], ofSong = fals
 }
 
 /** The shows of one year group by band, each band once, in the order of its first show there. */
-function byBand<T extends PublicTimelineCard>(shows: readonly T[]): T[][] {
+function byBand<T extends PublicShowDate>(shows: readonly T[]): T[][] {
   const groups = new Map<string, T[]>();
   for (const show of shows) {
     const key = show.band ? `band ${show.band.slug ?? show.band.name}` : "none";
@@ -182,7 +182,7 @@ function byBand<T extends PublicTimelineCard>(shows: readonly T[]): T[][] {
  * The key, then each year heading of `cards` (`dateYears`) with its shows under it, drawn by
  * `children`. A year is a section the pill row can hide (`data-card-group`, `dateSections`).
  */
-function YearSections({ cards, id, note, children }: { cards: readonly PublicTimelineCard[]; id: string; note?: DateNote; children: (shows: readonly PublicTimelineCard[]) => ReactNode }) {
+function YearSections({ cards, id, note, children }: { cards: readonly PublicShowDate[]; id: string; note?: DateNote; children: (shows: readonly PublicShowDate[]) => ReactNode }) {
   return (
     <div className="flex w-full flex-col">
       {listKey(cards, note)}
@@ -203,7 +203,7 @@ function YearSections({ cards, id, note, children }: { cards: readonly PublicTim
  * small words: `aside` (the other name of the venue, "as The Door"), a doubtful place, an unusual
  * kind of show and a status, as the other lists say them (`kindAndStatus`).
  */
-export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id = "dates" }: { cards: readonly T[]; aside: (card: T) => string | null; id?: string }) {
+export function VenueDateList<T extends PublicShowDate>({ cards, aside, id = "dates" }: { cards: readonly T[]; aside: (card: T) => string | null; id?: string }) {
   return (
     <YearSections cards={cards} id={id}>
       {(group) => (
@@ -238,7 +238,7 @@ export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id =
  * own page leaves it out. `note` is a song page's: the gap and the kind of each date. `id`
  * prefixes the headings' IDs.
  */
-export function DateList({ cards, withBand = false, id = "dates", note }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string; note?: DateNote }) {
+export function DateList({ cards, withBand = false, id = "dates", note }: { cards: readonly PublicShowDate[]; withBand?: boolean; id?: string; note?: DateNote }) {
   const gaps = hasGaps(cards, note);
   return (
     <YearSections cards={cards} id={id} note={note}>

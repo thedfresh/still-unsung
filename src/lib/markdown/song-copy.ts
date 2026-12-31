@@ -45,7 +45,7 @@ function countLines(plays: PublicPerformances): string[] {
  * lyrics or a private record (the page has none). `notes` are the song's public notes, with
  * their wikilinks already resolved (`renderText`).
  */
-export function songCopy(work: PublicWorkPage, plays: PublicPerformances, notes: readonly string[], origin: string, accessed: Date): string {
+export function songCopy(work: PublicWorkPage, plays: PublicPerformances<PublicPerformance>, notes: readonly string[], origin: string, accessed: Date): string {
   const url = canonicalUrl(origin, publicHref("Work", work.slug) ?? `/songs/${work.slug}`);
   const credits = creditLines(work);
   const counts = countLines(plays);

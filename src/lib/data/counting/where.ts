@@ -228,10 +228,11 @@ export function playedOrHeardWhere(set: Prisma.SetWhereInput = {}): Prisma.Segme
  * or `atUncountedShowWhere` passes. Those two rules share the segment and set levels and differ
  * only in the show: a counted show (a listed show whose type counts) or a listed show whose type
  * does not count. Every show type counts or not, so their union is the shared pieces at a listed
- * show: one rule, stated once (HSA-601). The show cards mark these segments. `set` limits the sets.
+ * show: one rule, stated once (HSA-601). The show cards mark these segments, and a song page's rows
+ * come from them (`readWorkRows`). `set` limits the sets.
  */
-export function performedAtListedShowWhere(set: Prisma.SetWhereInput = {}): Prisma.SegmentWhereInput {
-  return allOf(segmentLevel(false), { set: allOf(setLevel(set), { show: listedShowWhere() }) });
+export function performedAtListedShowWhere(set: Prisma.SetWhereInput = {}, { anyKind = false }: KindOption = {}): Prisma.SegmentWhereInput {
+  return allOf(segmentLevel(anyKind), { set: allOf(setLevel(set), { show: listedShowWhere() }) });
 }
 
 /** The rule key of the reference kind that says a segment quotes a work (item 80). */

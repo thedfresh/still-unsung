@@ -4,7 +4,9 @@
  */
 import type { PlayMark } from "@/lib/counting";
 import type { ShowFlags } from "@/lib/shows/show-filters";
-import type { PublicTimelineCard } from "./card-types";
+import type { BandView } from "@/lib/bands/band-views";
+import type { RecordFilters } from "@/lib/shows/record-bars";
+import type { PublicShowDate, PublicTimelineCard } from "./card-types";
 import type { PlaceLinePart } from "@/lib/data/labels/place-line";
 import type { PublicCertainty, PublicDateParts, PublicMention, PublicNote, PublicWrittenAbout } from "./show-types";
 
@@ -115,13 +117,11 @@ export interface PublicWorkPage {
   updatedAt: Date;
 }
 
-/** One performance on the song page: the show, the songs on each side, and the gap. */
-export interface PublicPerformance {
+/** One row of a song's performances: the show, how the song was played there, and the gap. */
+export interface PublicPerformanceRow {
   show: PublicShowLabel;
   /** The first counted segment of the work in the show: the link goes to it. */
   segmentId: number;
-  before: { title: string; href: string | null } | null;
-  after: { title: string; href: string | null } | null;
   /** Counted shows since the one before; null for the first performance and for a heard row. */
   gap: number | null;
   /**
@@ -133,15 +133,21 @@ export interface PublicPerformance {
   showKind: string | null;
   /** Only, first or final: the counting module's `playMark`. Null for any other row. */
   mark: PlayMark;
-  /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
-  band: { name: string; slug: string | null } | null;
   /** The show's own band (not the set's), for the row's colour: null when the show has no public band. */
   showBand: { slug: string | null; isHunterBand: boolean } | null;
+}
+
+/** A row with its place in the setlist, for a song's one performance and the Markdown copy: a list of dates draws none of it. */
+export interface PublicPerformance extends PublicPerformanceRow {
+  before: { title: string; href: string | null } | null;
+  after: { title: string; href: string | null } | null;
+  /** The band of the set the row is in (`bandOfSet`): its name and page. Null when no public band. */
+  band: { name: string; slug: string | null } | null;
   /** The name of the set the row is in ("Set 1", "Encore"). */
   set: string | null;
 }
 
-export interface PublicPerformances {
+export interface PublicPerformances<Row extends PublicPerformanceRow = PublicPerformanceRow> {
   /** Every counted show, so the summary can give the count, the first and the last. */
   total: number;
   first: PublicShowLabel | null;
@@ -149,14 +155,35 @@ export interface PublicPerformances {
   /** The longest gap between two plays (the counting module's `longestGap`), the show it starts after and the show that ends it. */
   longestGap: { gap: number; from: PublicShowLabel; show: PublicShowLabel } | null;
   /** Every instance, counted or not, in the show order. */
-  rows: PublicPerformance[];
+  rows: Row[];
 }
 
-/** Each show with a row on a song page, once, in the show order, as show cards with their facts: the list of dates and the full setlists (HSA-677). */
-export interface PublicWorkShows {
-  rows: PublicTimelineCard[];
+/** Each show with a row on a song page, once, in the show order, with the facts its filter row and key facts read (HSA-677). */
+export interface PublicWorkShows<Show extends PublicShowDate = PublicTimelineCard> {
+  rows: Show[];
   flags: ShowFlags[];
   span: { first: number; last: number } | null;
+}
+
+/**
+ * What a song page lists, by its size (`entrySize`) and its tab, with only what that list draws:
+ * nothing; the one performance with its place in the setlist; the list of dates; or the shows with
+ * their setlists.
+ */
+export type SongPageList =
+  | { kind: "none" }
+  | { kind: "one"; row: PublicPerformance }
+  | { kind: "dates"; shows: PublicWorkShows<PublicShowDate> }
+  | { kind: "setlists"; shows: PublicWorkShows };
+
+/** Everything a song page reads of the song's performances (`getPublicSongPerformances`). */
+export interface PublicSongPerformances {
+  plays: PublicPerformances;
+  /** The tab shown; null for a page with no tabs. */
+  tab: BandView | null;
+  list: SongPageList;
+  /** The filter row with the address's filters; null for a page with no row. */
+  filters: RecordFilters | null;
 }
 
 /** One row of the song list. */

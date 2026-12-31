@@ -98,7 +98,7 @@ describe("the markdown copy of a show", () => {
 function songTexts(label: Partial<PublicShowLabel>): string {
   const base: PublicShowLabel = { id: 1, slug: "s", date: show().date, placeName: "Test Hall", placeLine: [{ name: "Test Hall", slug: null }], placeCertainty: "CONFIRMED", timeText: null, ...label };
   const row = { show: base, kind: "played", mark: null, set: "Set 1", showKind: null } as unknown as PublicPerformance;
-  const plays = { total: 1, first: base, last: base, longestGap: null, rows: [row] } as unknown as PublicPerformances;
+  const plays = { total: 1, first: base, last: base, longestGap: null, rows: [row] } as unknown as PublicPerformances<PublicPerformance>;
   const work = { slug: "a-song", title: "A Song", workingTitle: false, alsoKnownAs: [], traditional: false, credits: [] } as unknown as PublicWorkPage;
   return songCopy(work, plays, [], ORIGIN, ACCESSED);
 }

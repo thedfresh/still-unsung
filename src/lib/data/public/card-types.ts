@@ -61,6 +61,9 @@ export type PublicTimelineCard = Pick<
   "id" | "slug" | "date" | "timeText" | "placeName" | "placeLine" | "placeCertainty" | "band" | "kind" | "statusWords" | "tookPlace" | "statusDoubt" | "hasRecording" | "listed" | "lines"
 >;
 
+/** One show in a list of dates (`DateList`): a timeline card with no setlist lines, so a song's list of dates reads no setlist (`readShowDates`). */
+export type PublicShowDate = Omit<PublicTimelineCard, "lines">;
+
 /**
  * One show as a line of a record's table (HSA-557), such as a place's shows: the card's date, place,
  * band and type, with no setlist, so a table of every show stays quick (`getShowLines`).

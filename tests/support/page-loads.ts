@@ -1,3 +1,4 @@
+import type { PageLimit } from "./speed-check";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { allWorkSummaries, playIndex, workPlays, type PlayIndex } from "@/lib/data/counting";
 import { showIndex } from "@/lib/data/order";
@@ -17,7 +18,8 @@ import { loadPublicSegments } from "@/lib/data/public/show-queries";
 import { getPublicShowSources } from "@/lib/data/public/show-sources";
 import { getPublicWorkPage, listPublicWorkAddresses } from "@/lib/data/public/work";
 import { listPublicSongs } from "@/lib/data/public/work-list";
-import { getPublicWorkPerformances, getPublicWorkShows } from "@/lib/data/public/work-performances";
+import { getPublicSongPerformances, getPublicWorkPerformancesInFull } from "@/lib/data/public/work-performances";
+import { BAND_VIEW_KEY, type BandView } from "@/lib/bands/band-views";
 import { getPublicGuidePage } from "@/lib/data/guide-pages";
 import { getPublicHome } from "@/lib/data/public/home";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
@@ -39,6 +41,8 @@ export interface PageLoad {
   name: string;
   kind: "pass" | "record";
   load: () => Promise<unknown>;
+  /** The most the page may read. A change that passes it fails the speed check: cut the reads, do not raise the limit. */
+  limit?: PageLimit;
 }
 
 /** The segments of each public show and of each public work, to pick a large page and a typical one. */
@@ -83,10 +87,9 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     ]);
     return { show, adjacent, details, gaps, sources, talk: talk ? [...talk.values()] : null };
   };
-  const workPage = async (index: number) => {
+  const workPage = async (index: number, view: BandView = "dates") => {
     const work = await getPublicWorkPage(plan.works[index].slug, db);
-    const plays = work && (await getPublicWorkPerformances(work.id, db));
-    return { work, plays, shows: plays && (await getPublicWorkShows(plays, db)) };
+    return { work, performances: work && (await getPublicSongPerformances(work, { [BAND_VIEW_KEY]: view }, db)) };
   };
 
   // The two reads of HSA-290 on their own: every public band, and the segments of the biggest show.
@@ -126,8 +129,10 @@ export function pageLoads(db: PrismaClient, archive: RealisticArchive): PageLoad
     { name: "Show page, year-only show", kind: "record", load: () => showPage(yearOnlyShow.slug, "compact") },
     { name: "Song list", kind: "pass", load: () => listPublicSongs(songs, db) },
     { name: "Song list, searched for the leak text", kind: "pass", load: () => listPublicSongs(parseQuery(songListParamsSchema, { q: LEAK_MARK }), db) },
-    { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", load: () => workPage(busiestWork) },
-    { name: "Song page, typical", kind: "record", load: () => workPage(typicalWork) },
+    { name: `Song page, most played (${works[0][1]} segments)`, kind: "record", limit: { queries: 18, rows: 3800 }, load: () => workPage(busiestWork) },
+    { name: `Song page, most played, Full setlists tab (${works[0][1]} segments)`, kind: "record", limit: { queries: 30, rows: 11_500 }, load: () => workPage(busiestWork, "setlists") },
+    { name: "Markdown copy of the most played song", kind: "record", load: async () => getPublicWorkPerformancesInFull((await getPublicWorkPage(plan.works[busiestWork].slug, db))!.id, db) },
+    { name: "Song page, typical", kind: "record", limit: { queries: 18, rows: 2800 }, load: () => workPage(typicalWork) },
     { name: "Place list", kind: "pass", load: async () => [await listPublicPlaces(parseQuery(placeListParamsSchema, {}), db)] },
     { name: "Place list, searched for the leak text", kind: "pass", load: () => listPublicPlaces(parseQuery(placeListParamsSchema, { q: LEAK_MARK }), db) },
     { name: "Place page (a venue)", kind: "record", load: () => getPublicPlacePage(plan.places[venue].slug, db) },

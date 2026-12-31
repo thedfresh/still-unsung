@@ -3,7 +3,7 @@ import { getPublicShowGaps } from "@/lib/data/public/show-details";
 import { splitJournalNotes } from "@/lib/shows/journal-notes";
 import { buildShowStats } from "@/lib/shows/show-stats";
 import type { PublicShow } from "@/lib/data/public/show-types";
-import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { getPublicWorkPerformancesInFull } from "@/lib/data/public/work-performances";
 import type { PublicWorkPage } from "@/lib/data/public/work-types";
 import { renderText } from "@/lib/data/text";
 import { showCopy } from "@/lib/markdown/show-copy";
@@ -35,7 +35,7 @@ export async function getShowMarkdown(show: PublicShow, origin: string, accessed
 
 /** The markdown copy of a public song, built from the data the song page reads. */
 export async function getSongMarkdown(work: PublicWorkPage, origin: string, accessed = new Date()): Promise<string> {
-  const plays = await getPublicWorkPerformances(work.id);
+  const plays = await getPublicWorkPerformancesInFull(work.id);
   const notes = await Promise.all(work.notes.map((note) => renderText(note.body)));
   return songCopy(work, plays, notes, origin, accessed);
 }

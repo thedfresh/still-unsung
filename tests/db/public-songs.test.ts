@@ -1,11 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { getTimelineCards } from "@/lib/data/cards";
+import { flagsOfShowIds } from "@/lib/data/public/chosen-shows";
 import { getPublicWorkPage } from "@/lib/data/public/work";
-import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { getPublicSongPerformances, getPublicWorkPerformances, getPublicWorkPerformancesInFull } from "@/lib/data/public/work-performances";
+import type { PublicPerformanceRow, PublicPerformances } from "@/lib/data/public/work-types";
+import type { ShowFlags } from "@/lib/shows/show-filters";
 import { getPrisma } from "@/lib/db";
 import { resetDatabase } from "../support/reset-database";
-import { seedPublicSongs, type PublicSongFixture } from "../support/public-song-seed";
+import { seedPublicSongs, seedSongWithManyRows, type PublicSongFixture } from "../support/public-song-seed";
 import { query } from "../support/auth-fixtures";
-import { addSet, addShow, addSegment, entity, row, testSetType } from "../support/show-builder";
+import { addSet, addShow, addSegment, entity, listValue, row, testSetType } from "../support/show-builder";
 
 const db = getPrisma();
 
@@ -18,7 +22,7 @@ beforeEach(async () => {
 
 
 /** The rows that count as plays: the list also holds the fragments and soundchecks. */
-function counted(plays: Awaited<ReturnType<typeof getPublicWorkPerformances>>) {
+function counted<Row extends PublicPerformanceRow>(plays: PublicPerformances<Row>): Row[] {
   return plays.rows.filter((row) => row.kind === "played");
 }
 
@@ -58,7 +62,7 @@ describe("the song page's facts and table", () => {
   });
 
   it("gives the longest gap and the show that ends it, marks the first and the final play, and names each row's set", async () => {
-    const plays = await getPublicWorkPerformances((await mainPage()).id, db);
+    const plays = await getPublicWorkPerformancesInFull((await mainPage()).id, db);
     expect(plays.longestGap).toMatchObject({ gap: 2, from: { slug: counted(plays)[0].show.slug }, show: { slug: fixture.showSlugs[3] } });
     expect(counted(plays).map((row) => row.mark)).toEqual(["first", "final"]);
     expect(counted(plays).map((row) => row.set)).toEqual([`set ${fixture.tag}`, `set ${fixture.tag}`]);
@@ -74,7 +78,7 @@ describe("the song page's facts and table", () => {
     // Both shows of the main song's two counted plays have the show band; the second one's set has its own.
     await query(`UPDATE shows SET "bandId" = $1 WHERE slug = ANY($2)`, [showBand, [fixture.showSlugs[0], fixture.showSlugs[3]]]);
     await query(`UPDATE sets SET "bandId" = $1 WHERE "showId" = (SELECT id FROM shows WHERE slug = $2)`, [setBand, fixture.showSlugs[3]]);
-    const plays = await getPublicWorkPerformances((await mainPage()).id, db);
+    const plays = await getPublicWorkPerformancesInFull((await mainPage()).id, db);
     expect(counted(plays).map((row) => row.band)).toEqual([
       { name: `Show Band ${fixture.tag}`, slug: `show-band-${fixture.tag}` },
       { name: `Set Band ${fixture.tag}`, slug: `set-band-${fixture.tag}` },
@@ -104,9 +108,72 @@ describe("the row's colour (HSA-420)", () => {
     await db.set.update({ where: { id: setId }, data: { bandId: b } });
     const work = await mainPage();
     await addSegment(setId, "a", { workId: work.id });
-    const plays = await getPublicWorkPerformances(work.id, db);
+    const plays = await getPublicWorkPerformancesInFull(work.id, db);
     const play = plays.rows.find((r) => r.show.slug === slug);
     expect(play?.showBand).toEqual({ slug: "roadhog", isHunterBand: true });
     expect(play?.band).toMatchObject({ name: `Band B ${fixture.tag}` });
+  });
+});
+
+describe("what a song page reads for its size and tab", () => {
+  /** A song played at `count` shows in two sets, at a place and with a band, the first one with a recording. */
+  async function songAt(count: number): Promise<{ id: number; slug: string }> {
+    const slug = `many-${count}-${fixture.tag}`;
+    const id = await entity("WORK");
+    await row("works", ["id", "title", "slug", "workKindId"], [id, `Many ${count} ${fixture.tag}`, slug, (await db.work.findFirstOrThrow({ select: { workKindId: true } })).workKindId]);
+    const band = await entity("BAND");
+    await row("bands", ["id", "name", "slug", "isHunterBand"], [band, `Band ${count} ${fixture.tag}`, `band-${count}-${fixture.tag}`, true]);
+    const reading = await listValue("set_types", "name", "Reading", { displayName: "Reading" });
+    for (let i = 1; i <= count; i++) {
+      const showId = await addShow({ slug: `1980-01-0${i}-${slug}`, year: 1980, month: 1, day: i, bandId: band });
+      const setId = await addSet(showId, i === 2 ? reading : await testSetType(fixture.tag));
+      await addSegment(setId, "a", { workId: id });
+    }
+    return { id, slug };
+  }
+
+  it("gives nothing, the one row in full, the setlists of a few, and for many the tab asked for", async () => {
+    const none = await songAt(0);
+    expect(await getPublicSongPerformances(none, {}, db)).toMatchObject({ tab: null, list: { kind: "none" } });
+    const one = await songAt(1);
+    expect(await getPublicSongPerformances(one, {}, db)).toMatchObject({ tab: null, list: { kind: "one", row: { set: "First set", band: { name: `Band 1 ${fixture.tag}` } } } });
+    const few = await songAt(3);
+    expect(await getPublicSongPerformances(few, {}, db)).toMatchObject({ tab: null, list: { kind: "setlists" } });
+    const many = await songAt(6);
+    expect(await getPublicSongPerformances(many, {}, db)).toMatchObject({ tab: "dates", list: { kind: "dates" } });
+    expect(await getPublicSongPerformances(many, { view: "setlists" }, db)).toMatchObject({ tab: "setlists", list: { kind: "setlists" } });
+  });
+
+  /** The list of dates holds what the full cards and the show list's own rule give for its shows, and no setlist. */
+  async function datesAgree(song: { id: number; slug: string }): Promise<ShowFlags[]> {
+    const { list } = await getPublicSongPerformances(song, {}, db);
+    if (list.kind !== "dates") throw new Error(`a list of dates, not ${list.kind}`);
+    const ids = list.shows.rows.map((show) => show.id);
+    const cards = await getTimelineCards(ids, db);
+    expect(list.shows.rows).toEqual(cards.map((card) => Object.fromEntries(Object.entries(card).filter(([key]) => key !== "lines"))));
+    const { flags, span } = await flagsOfShowIds(ids, db);
+    expect({ flags: list.shows.flags, span: list.shows.span }).toEqual({ flags, span });
+    return flags;
+  }
+
+  it("gives a list of dates the same shows and facts as the full cards, a reading too", async () => {
+    const flags = await datesAgree(await songAt(6));
+    expect(flags.map((one) => one.spoken)).toEqual([false, true, false, false, false, false]);
+  });
+
+  it("gives the same for a fragment, a quote, a soundcheck, a studio session and a show with a recording", async () => {
+    const song = await seedSongWithManyRows(fixture.tag);
+    const { id } = await db.work.findFirstOrThrow({ where: { slug: song.slug }, select: { id: true } });
+    const showId = async (n: number) => (await db.show.findFirstOrThrow({ where: { slug: song.showSlugs[n] }, select: { id: true } })).id;
+    const soundcheck = await listValue("set_types", "name", `Soundcheck ${fixture.tag}`, { displayName: "Soundcheck", includeInStats: false });
+    await query(`UPDATE sets SET "setTypeId" = $1 WHERE "showId" = $2`, [soundcheck, await showId(0)]);
+    const studio = await listValue("show_types", "name", "Studio session", { includeInStats: false });
+    await query(`UPDATE shows SET "showTypeId" = $1 WHERE id = $2`, [studio, await showId(6)]);
+    await row("recordings", ["id", "showId"], [await entity("RECORDING"), await showId(1)]);
+    const { rows } = await getPublicWorkPerformances(id, db);
+    expect(rows.map((one) => one.kind)).toEqual(["soundcheck", "played", "fragment", "played", "quote", "played", "studio session"]);
+    const flags = await datesAgree({ id, slug: song.slug });
+    expect(flags.map((one) => one.rec)).toEqual([false, true, false, false, false, false, false]);
+    expect(flags.at(-1)?.kind).toBe("studio");
   });
 });
