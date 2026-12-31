@@ -43,15 +43,14 @@ import type { PublicSongList, PublicSongRow, SongListName } from "./work-types";
  * list is a few hundred works, in title order, with no pages.
  */
 export async function listPublicSongs(query: SongListQuery, db: PrismaClient = getPrisma()): Promise<PublicSongList> {
-  const [withCredits, performed, people, bands] = await Promise.all([
+  const [works, performed, people, bands] = await Promise.all([
     publicWorksWithCredits(db),
     songPerformances(db).then(async (all) => ({ all, performers: await performersOf(db, all) })),
     pagePeople(db),
     publicBands(db),
   ]);
-  const works = withCredits;
-  const ofWork = new Map(withCredits.map((work) => [work.id, work]));
-  const titles = listTitles(withCredits);
+  const ofWork = new Map(works.map((work) => [work.id, work]));
+  const titles = listTitles(works);
   // Only the performances of a listed song: every name of the two pills must find one.
   const songs = new Set(works.flatMap((work) => (work.workKind.tickedByDefault ? [work.id] : [])));
   const performances = performed.all.flatMap((one) => {
@@ -83,7 +82,7 @@ export async function listPublicSongs(query: SongListQuery, db: PrismaClient = g
   };
   const summaries = await summariesOfSongs(db, kept);
   // A song only heard or played only at a studio session is listed with no plays: a search finds it, no count holds it.
-  const matching = withCredits.filter((work) => summaries.has(work.id) && holdsName([work.title, ...work.shownOtherNames], query.q));
+  const matching = works.filter((work) => summaries.has(work.id) && holdsName([work.title, ...work.shownOtherNames], query.q));
   const showIds = [...new Set(matching.flatMap((work) => {
     const summary = summaries.get(work.id);
     return summary ? [summary.first, summary.last] : [];

@@ -100,14 +100,14 @@ export function useAddressState(columns: readonly InstantColumn[], defaults: { s
 
 /**
  * The body of a pick pill's panel: the shared `Combobox` over the pill's names, each with its
- * count at the right (`detail`; the drawing `ShowsPick`). The whole list
+ * count at the right (the drawing `ShowsPick`). The whole list
  * shows at once and narrows as you type; a click, a tap or Enter picks one name. The box keeps the
  * height of an open list, so the list stays inside the panel and a phone's sheet.
  */
 export function PickList({ id, field, onPick }: { id: string; field: PickField; onPick: (value: string) => void }) {
   const [text, setText] = useState("");
   const keys = useMemo(() => field.options.map((option) => searchKey([option.label])), [field.options]);
-  const options: ComboOption[] = field.options.filter((_, i) => holdsSearch(keys[i], text)).map((option) => ({ key: option.value, label: option.label, group: option.group, detail: option.count === undefined ? undefined : String(option.count) }));
+  const options: ComboOption[] = field.options.filter((_, i) => holdsSearch(keys[i], text)).map((option) => ({ key: option.value, label: option.label, group: option.group, count: option.count }));
   return (
     <div className="h-[23.5rem]">
       <label htmlFor={id} className="sr-only">

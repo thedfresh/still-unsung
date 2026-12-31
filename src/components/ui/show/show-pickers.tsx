@@ -14,7 +14,7 @@ type Names = { state: "loading" } | { state: "failed" } | { state: "ready"; opti
  * server for its names when it opens (`href`, `pickOptionsHref`), each with the shows it leaves
  * among every other filter, so no page carries the names. The list is the pick lists' own
  * (`PickList`, the Songs and Places bars): it narrows as the reader types. A pick is a link to the
- * list with that name (`onPick`). When the picked name leaves no show, the panel says so.
+ * list with that name (`onPick`). When the picked name, or every name, leaves no show, the panel says so.
  */
 export function PickerPanel({ id, pick, href, picked, sheet, onPick, onDone }: { id: string; pick: PickKey; href: string; picked: string | null; sheet: string | null; onPick: (value: string) => void; onDone: () => void }) {
   const [names, setNames] = useState<{ href: string; names: Names }>({ href, names: { state: "loading" } });
@@ -28,9 +28,17 @@ export function PickerPanel({ id, pick, href, picked, sheet, onPick, onDone }: {
       });
     return () => stop.abort();
   }, [href]);
+  // The names came: the search box takes the focus, so the list shows at once, as on Songs and
+  // Places. Not when the reader has moved the focus out of the panel.
+  const ready = names.href === href && names.names.state === "ready";
+  useEffect(() => {
+    const active = document.activeElement;
+    if (ready && (active === document.body || document.getElementById(id)?.contains(active))) document.getElementById(`${id}-${pick}`)?.focus();
+  }, [ready, id, pick]);
   const now: Names = names.href === href ? names.names : { state: "loading" };
   const label = SHOW_PICK_WORDS.label[pick];
-  const empty = now.state === "ready" && picked !== null && (now.options.find((option) => option.value === picked)?.count ?? 0) === 0;
+  // An old address's text can name several records: no option is it, and its shows are in the list.
+  const empty = now.state === "ready" && (now.options.length === 0 || now.options.find((option) => option.value === picked)?.count === 0);
   return (
     <PillPanel id={id} label={label} sheet={sheet} onDone={onDone}>
       {empty && (

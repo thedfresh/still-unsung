@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { showPickOptions } from "@/lib/data/public/show-list-picks";
+import { listPublicShows } from "@/lib/data/public/show-list";
 import { getPrisma } from "@/lib/db";
 import { PLAIN_SHOW_LIST, SHOW_PICK_WORDS } from "@/lib/shows/show-list";
 import type { ShowListQuery } from "@/lib/validation/show-list";
@@ -43,6 +44,20 @@ describe("the show list's pickers", () => {
     // Testville holds the Hall: shows 2, 4 and 5 (show 6 was canceled, show 7 is private).
     expect(await countOf("place", `testville-${fixture.tag}`)).toBe(3);
     expect(await countOf("place", fixture.slugs.hall, { who: `band:${fixture.slugs.bandA}` })).toBe(2);
+  });
+
+  it("counts what the list then shows, with the shows that weren't too, and gives the most shows first", async () => {
+    for (const all of [false, true]) {
+      for (const key of ["who", "place", "song"] as const) {
+        const names = await options(key, { all });
+        expect(names.length).toBeGreaterThan(0);
+        for (const { value, count } of names) expect((await listPublicShows({ ...PLAIN_SHOW_LIST, all, [key]: value }, db)).total, `${key}=${value} all=${all}`).toBe(count);
+      }
+      const places = (await options("place", { all })).map((name) => name.count);
+      expect(places).toEqual([...places].sort((a, b) => b - a));
+    }
+    // Show 6 was canceled: it is at the Hall, by band A.
+    expect(await countOf("place", fixture.slugs.hall, { all: true })).toBe((await countOf("place", fixture.slugs.hall))! + 1);
   });
 
   it("keeps the picked name when the other filters leave it no show, and offers no other name with none", async () => {

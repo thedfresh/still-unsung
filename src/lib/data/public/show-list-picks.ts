@@ -2,11 +2,9 @@ import type { PrismaClient } from "@/generated/prisma/client";
 import { listedShowsOfEachWork } from "@/lib/data/counting";
 import { listTitles } from "@/lib/data/labels";
 import { nameToldApart, publicChain, tree } from "@/lib/data/places";
-import { filterShows, showsOfEachWho } from "@/lib/data/shows/public-list";
-import { personPageWhere } from "@/lib/data/visibility";
+import { filterShows } from "@/lib/data/shows/public-list";
+import { whoNames } from "@/lib/data/shows/who-names";
 import { getPrisma } from "@/lib/db";
-import { foldName } from "@/lib/fold-name";
-import { HUNTER_KEY } from "@/lib/people/hunter";
 import { sortByName } from "@/lib/order/names";
 import type { PickKey } from "@/lib/shows/link-filters";
 import { SHOW_PICK_WORDS } from "@/lib/shows/show-list";
@@ -39,28 +37,11 @@ interface Candidate {
   shows: ReadonlySet<number> | readonly number[];
 }
 
-/** The bands and the people with a page, other than Hunter, each with the shows of the "who" filter. Two names that read alike say which is the band. */
-async function whoCandidates(db: PrismaClient): Promise<Candidate[]> {
-  const [all, people] = await Promise.all([
-    filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null }),
-    db.person.findMany({ where: personPageWhere(), select: { id: true, name: true, slug: true, key: true } }),
-  ]);
-  const named = people.filter((person) => person.slug !== null && person.key !== HUNTER_KEY);
-  const { bands, people: ofPerson } = await showsOfEachWho(db, named.map((person) => person.id));
-  const bandRows = [...all.bands.values()].filter((band) => band.slug !== null).map((band) => ({ id: band.id, slug: band.slug, label: band.displayName ?? band.name }));
-  const personNames = new Set(named.map((person) => foldName(person.name)));
-  const bandNames = new Set(bandRows.map((band) => foldName(band.label)));
-  return [
-    ...bandRows.map((band) => ({ value: `band:${band.slug}`, label: personNames.has(foldName(band.label)) ? SHOW_PICK_WORDS.asBand(band.label) : band.label, group: SHOW_PICK_WORDS.bands, shows: bands.get(band.id) ?? [] })),
-    ...named.map((person) => ({ value: `person:${person.slug}`, label: bandNames.has(foldName(person.name)) ? SHOW_PICK_WORDS.asPerson(person.name) : person.name, group: SHOW_PICK_WORDS.people, shows: ofPerson.get(person.id) ?? [] })),
-  ];
-}
-
-/** Every public place with a page, with the listed shows at it and at every place inside it. Two places of one name say the place they are in (`nameToldApart`). */
-async function placeCandidates(db: PrismaClient): Promise<Candidate[]> {
-  const [places, all] = await Promise.all([tree(db), filterShows(db, { all: false, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null })]);
+/** Every public place with a page, with the shows at it and at every place inside it. Two places of one name say the place they are in (`nameToldApart`). */
+async function placeCandidates(db: PrismaClient, all: boolean): Promise<Candidate[]> {
+  const [places, list] = await Promise.all([tree(db), filterShows(db, { all, date: null, onDay: null, placeIds: null, workIds: null, who: null, bands: null })]);
   const shows = new Map<number, number[]>();
-  for (const show of all.shows) {
+  for (const show of list.shows) {
     if (show.placeId === null) continue;
     const own = places.byId.get(show.placeId);
     const chain = [...(own?.shown ? [show.placeId] : []), ...publicChain(places, show.placeId).map((place) => place.id)];
@@ -83,15 +64,25 @@ async function songCandidates(db: PrismaClient): Promise<Candidate[]> {
   });
 }
 
-const CANDIDATES: Record<PickKey, (db: PrismaClient) => Promise<Candidate[]>> = { who: whoCandidates, place: placeCandidates, song: songCandidates };
+/** Every name of a picker with its shows. `all`: the shows that weren't count too, as in the list. */
+function candidatesOf(key: PickKey, all: boolean, db: PrismaClient): Promise<Candidate[]> {
+  switch (key) {
+    case "who":
+      return whoNames(db, all);
+    case "place":
+      return placeCandidates(db, all);
+    case "song":
+      return songCandidates(db);
+  }
+}
 
 /**
- * The names of one picker, by name, each with the shows it leaves among the address's other
+ * The names of one picker, most shows first (the drawing `ShowsPick`), each with the shows it leaves among the address's other
  * filters. The picked name (the address's own value) is always offered, with its count.
  */
 export async function showPickOptions(key: PickKey, query: ShowListQuery, db: PrismaClient = getPrisma()): Promise<ShowPickOption[]> {
   const { filter } = await resolve({ ...query, [key]: "" }, db);
-  const [{ shows }, candidates] = await Promise.all([filterShows(db, filter), CANDIDATES[key](db)]);
+  const [{ shows }, candidates] = await Promise.all([filterShows(db, filter), candidatesOf(key, query.all, db)]);
   const passing = new Set(shows.map((show) => show.id));
   const picked = query[key];
   const options = candidates.flatMap(({ shows: found, ...name }) => {
@@ -99,7 +90,7 @@ export async function showPickOptions(key: PickKey, query: ShowListQuery, db: Pr
     for (const id of found) if (passing.has(id)) count += 1;
     return count > 0 || name.value === picked ? [{ ...name, count }] : [];
   });
-  // The bands come before the people; inside a group, the names are in name order.
+  // The bands come before the people; inside a group, the most shows first, then by name.
   const groupOrder = (option: ShowPickOption) => (option.group === SHOW_PICK_WORDS.people ? 1 : 0);
-  return sortByName(options, (option) => option.label).sort((a, b) => groupOrder(a) - groupOrder(b));
+  return sortByName(options, (option) => option.label).sort((a, b) => groupOrder(a) - groupOrder(b) || b.count - a.count);
 }

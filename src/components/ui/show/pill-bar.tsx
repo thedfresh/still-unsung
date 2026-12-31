@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { PanelBox, usePanels } from "@/components/ui/filter-panels";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
@@ -13,7 +13,7 @@ import type { YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
 import { DatesPanel, DatesPill } from "./dates-pill";
 import { CheckList, PillPanel } from "./pill-panels";
-import { Chevron, Pill, PILL, PILL_ON } from "./pill";
+import { Chevron, Pill, PICKED, PICKED_OPENER, PICKED_REMOVE, PILL, PILL_ON } from "./pill";
 
 /** The shows a pill row filters: each show's facts, and the first and last year of them. */
 export interface PillScope {
@@ -71,7 +71,7 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * link to the list without it (HSA-674). A page passes the shows it filters (`scope`) and the filter, and gets each change at
  * once: no apply button. A page with no dated show has no Dates pill. A page of one band leaves out
  * the Band pill (`bands` false). One panel is open at a time (`usePanels`); Done closes it too. The
- * row scrolls sideways on a phone and wraps on a wider screen; the panel opens under it, inside the screen, and on a
+ * row scrolls sideways on a phone, over a line with the count and "Clear all", and wraps on a wider screen; the panel opens under it, inside the screen, and on a
  * phone as a bottom sheet. On the shows page (`server`, HSA-679) the row has a picker for Band or
  * player, Place and Song after Dates: each opens a list that loads its names (`PickerPanel`), a pick
  * is a link, and a picked name stays in its button with an × that removes it. The band groups'
@@ -103,24 +103,26 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
     const pick = server?.picks.find((one) => one.key === key);
     const remove = pickPills.find((link) => link.key === key);
     const label = SHOW_PICK_WORDS.label[key];
+    if (!pick || !remove) return <Fragment key={key}>{opener(key, false, label)}</Fragment>;
     return (
-      // On a phone a picked name comes first in the row, as drawn.
-      <span key={key} className={`flex shrink-0 items-center gap-1 ${pick ? "max-sm:order-first" : ""}`}>
-        {opener(key, pick !== undefined, pick ? `${label}: ${pick.label}` : label)}
-        {remove && (
-          <Link href={remove.href} prefetch={false} scroll={false} aria-label={`Remove ${remove.spoken}`} data-pill={`${key}-remove`} className={`${PILL} ${PILL_ON} px-2 hover:bg-gold-dark`}>
-            <span aria-hidden="true" className="text-lead leading-none font-normal">
-              ×
-            </span>
-          </Link>
-        )}
+      // The name alone, as drawn; a screen reader hears what it is. On a phone it comes first in the row.
+      <span key={key} className={`${PICKED} max-sm:order-first`}>
+        <button type="button" {...panels.opener(key)} aria-label={`${label}: ${pick.label}`} className={PICKED_OPENER}>
+          {pick.label}
+          <Chevron />
+        </button>
+        <Link href={remove.href} prefetch={false} scroll={false} aria-label={`Remove ${remove.spoken}`} data-pill={`${key}-remove`} className={PICKED_REMOVE}>
+          <span aria-hidden="true">×</span>
+        </Link>
       </span>
     );
   };
 
   return (
     <div ref={rootRef} role="search" aria-label="Find shows" className="relative">
-      <div className="flex items-center gap-2 overflow-x-auto py-1 sm:flex-wrap sm:overflow-visible">
+      <div className="flex flex-wrap items-center gap-2 py-1">
+        {/* On a phone the pills are one row that scrolls sideways, with the count and "Clear all" on a line of their own under it, as drawn. */}
+        <div className="flex items-center gap-2 max-sm:w-full max-sm:overflow-x-auto sm:contents">
         {(scope.span || filter.dates || filter.on) && <DatesPill words={words.dates} set={filter.dates !== null || filter.on !== null} opener={panels.opener("dates")} onClear={() => onFilter({ ...filter, dates: null, on: null })} />}
         {server && PICK_KEYS.map(picker)}
         {showBands && opener("bands", filter.bands.length > 0, words.bands)}
@@ -134,6 +136,7 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
         <Pill on={filter.rec} aria-pressed={filter.rec} onClick={() => onFilter({ ...filter, rec: !filter.rec })}>
           Has a recording
         </Pill>
+        </div>
         {filtered && (
           // One link clears every filter. With no filter of the server's, the pills clear in place, with no page load.
           <Link
@@ -145,12 +148,12 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
               event.preventDefault();
               onFilter(NO_BROWSER_FILTER);
             }}
-            className={`${LINK} shrink-0 px-1 text-small`}
+            className={`${LINK} shrink-0 px-1 text-small max-sm:order-last max-sm:ml-auto`}
           >
             Clear all
           </Link>
         )}
-        <p role="status" className="ml-auto shrink-0 whitespace-nowrap pl-2 text-small text-body">
+        <p role="status" className="shrink-0 whitespace-nowrap text-small text-body sm:ml-auto sm:pl-2">
           {shown === 0 ? "No show matches." : shownOfWords(shown, scope.total ?? scope.flags.length)}
         </p>
       </div>
@@ -163,7 +166,11 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
               href={pickOptionsHref(open, filter, server)}
               picked={server?.picks.find((one) => one.key === open)?.value ?? null}
               sheet={sheet}
-              onPick={(value) => window.location.assign(pickHref(open, value, filter, server))}
+              onPick={(value) => {
+                // Closed first, so Back does not come back to an open panel.
+                panels.close(true);
+                window.location.assign(pickHref(open, value, filter, server));
+              }}
               onDone={() => panels.close(true)}
             />
           ) : (

@@ -164,10 +164,22 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(await within(panel).findByText("No show matches this name and the other filters.")).toBeTruthy();
     expect(fetched).toEqual(["/api/show-picks?song=tiger-song&setlist=1&pick=song"]);
     const box = within(panel).getByRole("combobox");
-    fireEvent.focus(box);
+    // The box takes the focus when the names come, so the list shows with no click.
+    expect(document.activeElement).toBe(box);
     expect(within(panel).getAllByRole("option").map((one) => one.textContent)).toEqual(["Tiger Song0", "Other Song3"]);
     fireEvent.change(box, { target: { value: "oth" } });
     expect(within(panel).getAllByRole("option").map((one) => one.textContent)).toEqual(["Other Song3"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("says nothing false about an old address whose text names several records (HSA-679)", async () => {
+    vi.useRealTimers();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify([{ value: "one-rain", label: "One Rain", count: 2 }]), { status: 200 })));
+    const bar = list("song=rain", { ...NO_LINK_FILTERS, picks: [{ key: "song", value: "rain", label: "“rain”", found: 2 }] }, 40);
+    fireEvent.click(within(bar).getByRole("button", { name: "Song: “rain”" }));
+    const panel = screen.getByRole("dialog", { name: "Song" });
+    expect(await within(panel).findByRole("option", { name: /One Rain/ })).toBeTruthy();
+    expect(within(panel).queryByText("No show matches this name and the other filters.")).toBeNull();
     vi.unstubAllGlobals();
   });
 
