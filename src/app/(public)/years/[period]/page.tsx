@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageLoading } from "@/components/ui/page-loading";
-import { browserFilterOf } from "@/lib/shows/show-filters";
+import { listFilterOf } from "@/lib/shows/show-filters";
 import { SHOWS_ARTICLE_CLASS, ShowsBody, showsPageMetadata } from "@/components/ui/show/shows-page";
-import { listEveryShowCard } from "@/lib/data/public/show-list";
-import { parsePeriod, periodText, type Period } from "@/lib/shows/period";
+import { listShowCards, showListLinks } from "@/lib/data/public/show-list";
+import { parsePeriod, periodPath, periodText, type Period } from "@/lib/shows/period";
 import { parseShowListQuery } from "@/lib/validation/show-list";
 
 /**
@@ -24,7 +24,8 @@ async function periodOf(params: PageProps<"/years/[period]">["params"]): Promise
 export async function generateMetadata({ params, searchParams }: PageProps<"/years/[period]">): Promise<Metadata> {
   const period = await periodOf(params);
   if (!period) return { title: "Not found" };
-  return showsPageMetadata(parseShowListQuery(await searchParams), period);
+  const query = { ...parseShowListQuery(await searchParams), date: "" };
+  return showsPageMetadata(query, period, await showListLinks(query));
 }
 
 /**
@@ -34,8 +35,9 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/yea
 async function PeriodPage({ params, searchParams }: Pick<PageProps<"/years/[period]">, "params" | "searchParams">) {
   const period = await periodOf(params);
   if (!period) notFound();
-  const filter = { ...browserFilterOf(parseShowListQuery(await searchParams)), dates: period };
-  return <ShowsBody list={await listEveryShowCard()} period={period} filter={filter} />;
+  // The path gives the dates: a date in the query says nothing.
+  const query = { ...parseShowListQuery(await searchParams), date: "" };
+  return <ShowsBody list={await listShowCards(query)} period={period} filter={listFilterOf(periodPath(period), query)} />;
 }
 
 export default function PeriodRoute({ params, searchParams }: PageProps<"/years/[period]">) {

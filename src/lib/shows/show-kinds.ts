@@ -45,9 +45,14 @@ export function tidyKinds(ticked: readonly KindKey[]): KindKey[] {
   return out.length === KIND_KEYS.length ? [] : out;
 }
 
+/** True for a `kind` value the list knows. */
+export function isKindKey(value: string): value is KindKey {
+  return (KIND_KEYS as readonly string[]).includes(value);
+}
+
 /** The `kind` values of an address: the known keys only. */
 export function parseKinds(values: readonly string[]): KindKey[] {
-  return tidyKinds(values.map((value) => value.trim()).filter((value): value is KindKey => (KIND_KEYS as readonly string[]).includes(value)));
+  return tidyKinds(values.map((value) => value.trim()).filter(isKindKey));
 }
 
 /** An old kind choice (HSA-592): `studio=out` (or the older `studio=0`), `studio=only`, else in. */

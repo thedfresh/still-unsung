@@ -60,6 +60,8 @@
   --color-kind-sources-tint: #e4eefb;
   --color-kind-facts: #5a4a2a;
   --color-kind-facts-tint: #f1ebe0;
+  /* The mark on the picked song in a setlist (HSA-674). */
+  --color-hit: #fbe9b7;
   /* A list or panel card: 12 px; a card inside a panel: 10 px; an admin button: 8 px. */
   --radius-admin-card: 12px;
   --radius-inner-card: 10px;

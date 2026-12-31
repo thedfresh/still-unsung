@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parsePeriod, periodPath } from "@/lib/shows/period";
-import type { BandGroup } from "@/lib/band-group";
 import { isPlainList, listHref } from "@/lib/lists/address";
 import {
   PLAIN_SHOW_LIST,
   periodRedirect,
   sheetButtonWords,
-  showListChips,
   shownOfWords,
   SHOWS_LIST,
   todayMonthDay,
@@ -107,37 +105,5 @@ describe("the pill row's addresses (HSA-593)", () => {
     expect(sheetButtonWords(213)).toBe("Show 213 shows");
     expect(sheetButtonWords(1)).toBe("Show 1 show");
     expect(sheetButtonWords(0)).toBe("No show matches");
-  });
-});
-
-describe("the chips of the active filters (HSA-584)", () => {
-  it("has no chip for the plain list", () => {
-    expect(showListChips(PLAIN_SHOW_LIST)).toEqual([]);
-  });
-
-  it("has one chip per filter, each band and kind its own, each address without only that filter", () => {
-    const query = { ...PLAIN_SHOW_LIST, date: "1976--1984", band: ["comfort", "roadhog"] as BandGroup[], kind: ["studio" as const], rec: true, page: 3 };
-    expect(showListChips(query)).toEqual([
-      { key: "date", label: "Years 1976–1984", href: "/shows?band=comfort&band=roadhog&kind=studio&rec=1" },
-      { key: "comfort", label: "Comfort", href: "/shows?band=roadhog&date=1976--1984&kind=studio&rec=1" },
-      { key: "roadhog", label: "Roadhog", href: "/shows?band=comfort&date=1976--1984&kind=studio&rec=1" },
-      { key: "studio", label: "Studio sessions", href: "/shows?band=comfort&band=roadhog&date=1976--1984&rec=1" },
-      { key: "rec", label: "With a recording", href: "/shows?band=comfort&band=roadhog&date=1976--1984&kind=studio" },
-    ]);
-  });
-
-  it("shows a filter that only a link sets: a song, a person, a place, a day", () => {
-    const chips = showListChips({ ...PLAIN_SHOW_LIST, song: "Tiger Rose", who: "Jane Doe", place: "Testville", on: "05-13", date: "1978-05", kind: ["interviews"], setlist: true, all: true });
-    expect(chips.map((chip) => chip.label)).toEqual([
-      "Date: May 1978",
-      "Interviews",
-      "With a known setlist",
-      "Song: Tiger Rose",
-      "Band or person: Jane Doe",
-      "Place: Testville",
-      "On May 13",
-      "With the shows that weren't",
-    ]);
-    expect(chips.find((chip) => chip.key === "song")?.href).toBe("/shows?date=1978-05&on=05-13&place=Testville&who=Jane+Doe&all=1&kind=interviews&setlist=1");
   });
 });

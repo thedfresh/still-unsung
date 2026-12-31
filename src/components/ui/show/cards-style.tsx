@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { hiddenCardsStyle, listHeadings, shownIds, type BrowserFilter, type CardSection, type ShowFlags } from "@/lib/shows/show-filters";
 
 /**
@@ -31,6 +31,23 @@ export function useDrawnFilter(filter: BrowserFilter): { drawn: BrowserFilter; b
 }
 
 /**
+ * A style over server-drawn cards, on only while its page is on screen (HSA-674). Next.js keeps the
+ * page a reader left, hidden, for Back; its style would still hide or mark the next page's cards.
+ */
+export function PageStyle({ css }: { css: string }) {
+  const style = useRef<HTMLStyleElement>(null);
+  useLayoutEffect(() => {
+    const element = style.current;
+    if (!element) return;
+    element.media = "";
+    return () => {
+      element.media = "not all";
+    };
+  }, []);
+  return <style ref={style}>{css}</style>;
+}
+
+/**
  * The styles over server-drawn cards (HSA-594, HSA-608, HSA-618): one hides the cards and the
  * sections the filter leaves out (`hiddenCardsStyle`), a frame after the change
  * (`useDrawnFilter`); the other fades the list until then (`FADING_CARDS_STYLE`).
@@ -40,7 +57,7 @@ export function CardsStyle({ flags, filter, sections }: { flags: readonly ShowFl
   const hidden = hiddenCardsStyle(flags, shownIds(flags, drawn), sections, listHeadings(drawn));
   return (
     <>
-      {hidden && <style>{hidden}</style>}
+      {hidden && <PageStyle css={hidden} />}
       {busy && <style data-fading>{FADING_CARDS_STYLE}</style>}
     </>
   );

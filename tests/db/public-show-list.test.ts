@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { listEveryShowCard, listPublicShowIndex, listPublicShows, listShowsForBrowser } from "@/lib/data/public/show-list";
+import { listEveryShowCard, listPublicShowIndex, listPublicShows, listShowCards, showListLinks } from "@/lib/data/public/show-list";
 import { parsePeriod, yearPeriod, yearsPeriod } from "@/lib/shows/period";
 import { bandCounts, listFilterOf, NO_BROWSER_FILTER, shownIds, withBrowserFilter, yearCounts, type BrowserFilter } from "@/lib/shows/show-filters";
 import { filterShows } from "@/lib/data/shows/public-list";
@@ -8,8 +8,9 @@ import { getPrisma } from "@/lib/db";
 import { getShowCards } from "@/lib/data/public/cards";
 import { PLAIN_SHOW_LIST } from "@/lib/shows/show-list";
 import { parseShowListQuery, type ShowListQuery } from "@/lib/validation/show-list";
-import { countedShowIds } from "@/lib/data/counting";
+import { countedShowIds, personAppearances } from "@/lib/data/counting";
 import { getPublicWorkPerformances } from "@/lib/data/public/work-performances";
+import { HUNTER_KEY } from "@/lib/people/hunter";
 import { query } from "../support/auth-fixtures";
 import { listPublicSongs } from "@/lib/data/public/work-list";
 import { parseQuery } from "@/lib/lists/query";
@@ -163,7 +164,7 @@ describe("the show list", () => {
   it("filters by place, with every place inside it (A2.4)", async () => {
     const result = await list({ place: fixture.names.testville });
     expect(result.cards.map((card) => card.slug)).toEqual(shows(2, 4, 5));
-    expect(result.matches).toEqual([{ kind: "place", name: fixture.names.testville, href: `/places/testville-${fixture.tag}` }]);
+    expect(result.links.picks).toEqual([{ key: "place", value: `testville-${fixture.tag}`, label: fixture.names.testville, found: 1, venue: true }]);
     expect(await slugsOf({ place: `club ${fixture.tag}` })).toEqual(shows(3));
   });
 
@@ -174,16 +175,107 @@ describe("the show list", () => {
     expect(await slugsOf({ who: `homeband ${fixture.tag}` })).toEqual(shows(2, 5));
     const none = await list({ who: "nobody at all by this name" });
     expect(none.total).toBe(0);
-    expect(none.unmatched).toEqual(["who"]);
+    expect(none.links.picks).toMatchObject([{ key: "who", label: "“nobody at all by this name”", found: 0 }]);
+  });
+
+  it("finds Hunter at every listed show, as his own page counts them (item 127)", async () => {
+    const id = await entity("PERSON");
+    await row("people", ["id", "name", "key", "slug"], [id, "Robert Hunter", HUNTER_KEY, "robert-hunter"]);
+    const own = await list({ who: "person:robert-hunter" });
+    expect(own.cards.map((card) => card.slug)).toEqual(shows(1, 2, 3, 4, 5));
+    expect(own.total).toBe((await personAppearances(db, id)).length);
   });
 
   it("filters by song, by title or shown other name; a fragment is not a play (A2.6)", async () => {
     expect(await slugsOf({ song: fixture.names.alpha })).toEqual(shows(2, 4));
     const byName = await list({ song: fixture.names.otherAlpha });
     expect(byName.cards.map((card) => card.slug)).toEqual(shows(2, 4));
-    expect(byName.matches).toEqual([{ kind: "song", name: fixture.names.alpha, href: `/songs/${fixture.slugs.alpha}` }]);
+    expect(byName.links.picks).toEqual([{ key: "song", value: fixture.slugs.alpha, label: fixture.names.alpha, found: 1, songs: [`/songs/${fixture.slugs.alpha}`] }]);
     expect(await slugsOf({ song: fixture.names.gamma })).toEqual([]);
-    expect((await list({ song: "no song by this name" })).unmatched).toEqual(["song"]);
+    expect((await list({ song: "no song by this name" })).links.picks).toMatchObject([{ key: "song", found: 0 }]);
+  });
+
+  it("combines every filter: a show lists only when it passes them all (HSA-674)", async () => {
+    await addSwitchShows("combined");
+    const { names, slugs, tag } = fixture;
+    const alpha = { song: slugs.alpha };
+    const everything: [Partial<ShowListQuery>, string[]][] = [
+      [alpha, shows(2, 4)],
+      [{ ...alpha, who: `band:${slugs.bandA}` }, shows(2)],
+      [{ ...alpha, who: `person:jane-member-${tag}` }, shows(2)],
+      [{ ...alpha, place: slugs.hall }, shows(2, 4)],
+      [{ ...alpha, place: slugs.hall, who: `band:${slugs.bandC}` }, shows(4)],
+      [{ ...alpha, date: "1977-05" }, shows(4)],
+      [{ ...alpha, on: "03-01" }, shows(2)],
+      [{ ...alpha, band: ["guest-appearances"] }, shows(4)],
+      [{ ...alpha, kind: ["concerts"], setlist: true }, shows(2, 4)],
+      [{ ...alpha, kind: ["interviews"] }, []],
+      [{ song: `beta-song-${tag}`, rec: true }, shows(3)],
+      [{ song: `beta-song-${tag}`, rec: true, place: `test-club-${tag}`, who: `band:${slugs.bandB}`, date: "1977", kind: ["concerts"], setlist: true, band: ["ad-hoc"] }, shows(3)],
+      // Two filters that no show passes together: an empty list, and both keep their names.
+      [{ ...alpha, place: `test-club-${tag}` }, []],
+    ];
+    for (const [query, expected] of everything) {
+      const whole = { ...PLAIN_SHOW_LIST, ...query };
+      expect(await slugsOf(query), JSON.stringify(query)).toEqual(expected);
+      // The page: the server sends the cards of the names; the browser's filter leaves the same shows.
+      const page = await listShowCards(whole, db);
+      const shown = shownIds(page.flags, listFilterOf("/shows", whole));
+      expect(page.cards.filter((card) => shown.has(card.id)).map((card) => card.slug), JSON.stringify(query)).toEqual(expected);
+      expect(page.links.picks.map((pick) => pick.key)).toEqual((["who", "place", "song"] as const).filter((key) => query[key]));
+      expect(page.links.picks.every((pick) => pick.found === 1)).toBe(true);
+    }
+    const none = await showListLinks({ ...PLAIN_SHOW_LIST, ...alpha, place: `test-club-${tag}` }, db);
+    expect(none.picks.map((pick) => pick.label)).toEqual([`Test Club ${tag}`, names.alpha]);
+  });
+
+  it("drops no filter without a word: an unknown name or date lists no show and keeps its text (HSA-674)", async () => {
+    for (const query of [{ song: "no-such-song" }, { place: "no-such-place" }, { who: "band:no-such-band" }, { who: "person:no-such-person" }, { song: "!!" }, { date: "1977-99" }, { date: "soon" }, { on: "13-45" }, { band: "nonsense" }, { kind: "nonsense" }]) {
+      const page = await listShowCards(parseShowListQuery({ ...query, setlist: "1" }), db);
+      expect(page.cards, JSON.stringify(query)).toEqual([]);
+      expect(page.links.picks.length > 0 || page.links.date !== "" || page.links.on !== "" || page.links.unread.length > 0, JSON.stringify(query)).toBe(true);
+      // The count beside the filters is of the whole list.
+      expect(page.total).toBe(5);
+    }
+  });
+
+  it("names no private record, by its address part or its words (HSA-674)", async () => {
+    const [bandText, workText, , , matchText, hiddenName] = fixture.secret;
+    const found = await Promise.all([
+      showListLinks({ ...PLAIN_SHOW_LIST, who: `band:private-band-${fixture.tag}`, song: `private-work-${fixture.tag}` }, db),
+      showListLinks({ ...PLAIN_SHOW_LIST, who: bandText, song: workText }, db),
+      showListLinks({ ...PLAIN_SHOW_LIST, song: matchText }, db),
+      showListLinks({ ...PLAIN_SHOW_LIST, song: hiddenName }, db),
+    ]);
+    for (const pick of found.flatMap((links) => links.picks)) {
+      expect(pick.found, pick.value).toBe(0);
+      expect(pick.songs ?? []).toEqual([]);
+    }
+    expect(await slugsOf({ song: `private-work-${fixture.tag}` })).toEqual([]);
+  });
+
+  it("tells two places of one name apart, by the address part and in the label (HSA-674)", async () => {
+    const { tag } = fixture;
+    const place = async (name: string, slug: string, parentId: number | null) => {
+      const id = await entity("PLACE");
+      await row("places", ["id", "parentId", "slug"], [id, parentId, slug]);
+      await row("place_names", ["id", "placeId", "name", "position"], [await entity("PLACE_NAME"), id, name, 1]);
+      return id;
+    };
+    const [north, south] = [await place(`Northland ${tag}`, `northland-${tag}`, null), await place(`Southland ${tag}`, `southland-${tag}`, null)];
+    const [one, two] = [await place(`Twintown ${tag}`, `twintown-${tag}`, north), await place(`Twintown ${tag}`, `twintown-${tag}-2`, south)];
+    await addShow({ slug: `twin-one-${tag}`, year: 1977, month: 11, day: 1, placeId: one });
+    await addShow({ slug: `twin-two-${tag}`, year: 1977, month: 11, day: 2, placeId: two });
+    const first = await list({ place: `twintown-${tag}` });
+    const second = await list({ place: `twintown-${tag}-2` });
+    expect([first, second].map((result) => result.cards.map((card) => card.slug))).toEqual([[`twin-one-${tag}`], [`twin-two-${tag}`]]);
+    const [label, other] = [first, second].map((result) => result.links.picks[0].label);
+    expect(label).not.toBe(other);
+    for (const text of [label, other]) expect(text).toContain(`Twintown ${tag}`);
+    // The old address's words name both, so the filter shows the words.
+    const both = await list({ place: `Twintown ${tag}` });
+    expect(both.cards.map((card) => card.slug)).toEqual([`twin-one-${tag}`, `twin-two-${tag}`]);
+    expect(both.links.picks).toEqual([{ key: "place", value: `Twintown ${tag}`, label: `“Twintown ${tag}”`, found: 2 }]);
   });
 
   it("finds a song played only at a studio session in a song search, and leaves it out of the song total", async () => {
@@ -269,7 +361,7 @@ describe("the show list", () => {
   it("filters in the browser exactly as the server does: the same shows, year counts and band counts (HSA-591)", async () => {
     await addSwitchShows("browser");
 
-    const browser = await listShowsForBrowser(PLAIN_SHOW_LIST, db);
+    const browser = await listEveryShowCard(db);
     const none: BrowserFilter = NO_BROWSER_FILTER;
     const mixes: BrowserFilter[] = [
       none,
@@ -295,7 +387,7 @@ describe("the show list", () => {
     for (const filter of mixes) {
       const server = await listPublicShows(withBrowserFilter(PLAIN_SHOW_LIST, filter), db);
       const shown = shownIds(browser.flags, filter);
-      expect(browser.rows.filter((row) => shown.has(row.id)).map((row) => row.id), JSON.stringify(filter)).toEqual(server.cards.map((card) => card.id));
+      expect(browser.cards.filter((card) => shown.has(card.id)).map((card) => card.id), JSON.stringify(filter)).toEqual(server.cards.map((card) => card.id));
       expect(yearCounts(browser.flags, filter), JSON.stringify(filter)).toEqual(server.years);
       expect(bandCounts(browser.flags, filter), JSON.stringify(filter)).toEqual(server.chips);
     }

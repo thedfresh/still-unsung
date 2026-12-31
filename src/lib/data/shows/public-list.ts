@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { groupsOfBands, type BandGroup } from "@/lib/band-group";
-import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs } from "@/lib/data/counting";
+import { listedShowIds, listedShowsWithWorks, loadLineupFacts, setBandPairs, withHunterShows } from "@/lib/data/counting";
 import { showIndex, type IndexedShow } from "@/lib/data/order";
 import { publicPlacesInside, tree } from "@/lib/data/places";
 import { allOf, visibleWhere, visibleWithin } from "@/lib/data/visibility";
@@ -120,17 +120,18 @@ function yearSpanOf(shows: readonly IndexedShow[]): { first: number; last: numbe
   return first && last ? { first: first.year, last: last.year } : null;
 }
 
-/** The IDs of the shows of each of these people, by the lineup rules of their pages (`appearancesOf`). */
+/** The IDs of the shows of each of these people, by the rules of their pages: the lineup (`appearancesOf`), and Hunter at every show (`withHunterShows`). */
 async function showsOfEachPerson(db: PrismaClient, personIds: readonly number[], facts: ShowFact[]): Promise<Map<number, Set<number>>> {
   const out = new Map<number, Set<number>>();
   if (personIds.length === 0) return out;
   // Only the matched people's entries are read, not every entry of the archive.
-  const entries = await loadLineupFacts(db, [...new Set(personIds)]);
+  const wanted = [...new Set(personIds)];
+  const [entries, people] = await Promise.all([loadLineupFacts(db, wanted), db.person.findMany({ where: { id: { in: wanted } }, select: { id: true, key: true } })]);
   const byBand = showsByBand(facts);
   const ids = new Set(facts.map((fact) => fact.id));
   const ofPerson = new Map<number, typeof entries>();
   for (const entry of entries) ofPerson.set(entry.personId, [...(ofPerson.get(entry.personId) ?? []), entry]);
-  for (const personId of new Set(personIds)) out.set(personId, new Set(appearancesOf(ofPerson.get(personId) ?? [], byBand, ids).map((one) => one.showId)));
+  for (const person of people) out.set(person.id, new Set(withHunterShows(person, appearancesOf(ofPerson.get(person.id) ?? [], byBand, ids), facts).map((one) => one.showId)));
   return out;
 }
 

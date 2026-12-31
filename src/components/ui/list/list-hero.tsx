@@ -7,9 +7,10 @@ import { FactTiles } from "@/components/ui/record/fact-tiles";
 import { EmptyCrumbs, PageHero } from "@/components/ui/record/page-hero";
 import { PILL } from "@/components/ui/show/pill";
 import { parsePeriod } from "@/lib/shows/period";
-import { listTitle, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
-import type { YearSpan } from "@/lib/validation/show-list";
-import { showListHeading, type FilterHref, type ListHeading, type PeriodStep } from "./list-facts";
+import type { LinkFilters } from "@/lib/shows/link-filters";
+import { listTitle } from "@/lib/shows/list-title";
+import type { BrowserFilter, ShowFlags } from "@/lib/shows/show-filters";
+import { showListHeading, type ListHeading, type PeriodStep } from "./list-facts";
 
 // The tinted header of the show list (HSA-670), kept in step with its pill row. The pills change
 // the list and the address in the browser; the header is a separate island, so the pill row sends
@@ -57,12 +58,13 @@ function useSentHeading(): ListHeading | null {
  * (`listTitle`, as the server's head) and the tinted header (`showListHeading`), sent after each
  * change. When the pill row leaves the page, the header goes back to what the server drew. A ‹ ›
  * step of the header changes the row's dates (`onFilter`), with the other filters kept.
- * `hrefOf`: the page's own address rule, when it is not `listFilterHref`; it must not change between renders.
+ * `links` is the filters the server applied (HSA-674): both titles, the breadcrumb and the steps keep
+ * them. It must not change between renders.
  */
-export function useListHeader(flags: readonly ShowFlags[], span: YearSpan | null, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void, hrefOf?: FilterHref): void {
-  const title = listTitle(filter);
+export function useListHeader(flags: readonly ShowFlags[], links: LinkFilters, filter: BrowserFilter, onFilter: (next: BrowserFilter) => void): void {
+  const title = listTitle(filter, links);
   useEffect(() => void (document.title = title), [title]);
-  const text = useMemo(() => JSON.stringify(showListHeading(flags, span, filter, hrefOf)), [flags, span, filter, hrefOf]);
+  const text = useMemo(() => JSON.stringify(showListHeading(flags, filter, links)), [flags, filter, links]);
   useEffect(() => send(JSON.parse(text) as ListHeading), [text]);
   useEffect(() => () => send(null), []);
   useEffect(() => {
@@ -94,6 +96,7 @@ function Step({ step, rel }: { step: PeriodStep | null; rel: "prev" | "next" }) 
   return (
     <Link
       href={step.href}
+      prefetch={false}
       rel={rel}
       scroll={false}
       aria-label={`${before ? "Before" : "After"}: ${step.words}`}
@@ -116,7 +119,7 @@ function Step({ step, rel }: { step: PeriodStep | null; rel: "prev" | "next" }) 
  * "1979 ›"). With no breadcrumb, the empty row every title starts under.
  */
 export function ListTop({ heading }: { heading: ListHeading }) {
-  const crumbs = heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.name} tinted /> : <EmptyCrumbs />;
+  const crumbs = heading.steps.length > 0 ? <Breadcrumbs steps={heading.steps} current={heading.crumb ?? heading.name} tinted /> : <EmptyCrumbs />;
   if (!heading.around) return crumbs;
   return (
     <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -135,9 +138,9 @@ export function ListTop({ heading }: { heading: ListHeading }) {
  * the header draws that one. On Next.js, `title`, `top` and `facts` are the parts that stream; the
  * plain server gives none.
  */
-export function ListHero({ theme, heading, title, top, facts }: { theme: string; heading: ListHeading; title?: ReactNode; top?: ReactNode; facts?: ReactNode }) {
+export function ListHero({ heading, title, top, facts }: { heading: ListHeading; title?: ReactNode; top?: ReactNode; facts?: ReactNode }) {
   const sent = useSentHeading();
   const shown = sent ?? heading;
   const crumbs = useMemo(() => <ListTop heading={shown} />, [shown]);
-  return <PageHero theme={theme} name={shown.name} title={sent ? undefined : title} top={sent ? crumbs : (top ?? crumbs)} facts={sent || facts === undefined ? <FactTiles tiles={shown.tiles} /> : facts} />;
+  return <PageHero theme={shown.theme} name={shown.name} title={sent ? undefined : title} top={sent ? crumbs : (top ?? crumbs)} facts={sent || facts === undefined ? <FactTiles tiles={shown.tiles} /> : facts} />;
 }

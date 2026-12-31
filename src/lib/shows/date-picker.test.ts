@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { decadeRows, pickYear, readTypedDates, yearInstead, yearMark } from "./date-picker";
 import { monthPeriod, parsePeriod, yearPeriod, yearsPeriod } from "./period";
-import { listFilterHref, NO_BROWSER_FILTER } from "./show-filters";
+import { listFilterHref } from "./link-filters";
+import { NO_BROWSER_FILTER } from "./show-filters";
 
 /** The address the picker writes for a typed text: the filter's own address (`listFilterHref`). */
 function hrefOfTyped(text: string): string | null {

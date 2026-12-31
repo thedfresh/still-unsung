@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BandGroup } from "@/lib/band-group";
 import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
+import { NO_LINK_FILTERS } from "@/lib/shows/link-filters";
 import { FilteredCards, type FilteredCardsBase } from "./filtered-cards";
 
 // The plain shows page's pill row (HSA-608) over server-drawn cards: what it hides, its count, and
@@ -32,6 +33,8 @@ const BASE: FilteredCardsBase = {
   flags: packFlags(SHOWS),
   span: { first: 1978, last: 1984 },
   groups: YEARS.map((key) => ({ key, ids: SHOWS.filter((one) => String(one.year) === key).map((one) => one.id) })),
+  total: SHOWS.length,
+  links: NO_LINK_FILTERS,
 };
 
 let redraw = () => {};
@@ -69,7 +72,7 @@ function pickYear(bar: HTMLElement, year: number) {
 describe("the plain shows page's pill row (HSA-608)", () => {
   it("shows every card with no filter, and draws no style", () => {
     const bar = open();
-    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Dates", "Band", "Kind of show", "Has a recording", "Has a setlist"]);
+    expect(within(bar).getAllByRole("button").map((one) => one.getAttribute("aria-label") ?? one.textContent)).toEqual(["Dates", "Band", "Kind of show", "Has a setlist", "Has a recording"]);
     expect(status()).toBe("5 shows");
     expect(document.querySelector("style")).toBeNull();
   });
@@ -85,7 +88,7 @@ describe("the plain shows page's pill row (HSA-608)", () => {
     expect(hiddenYears()).toEqual(["null", "1980"]);
     later();
     expect(address()).toBe("/shows?rec=1&setlist=1");
-    fireEvent.click(within(bar).getByRole("link", { name: "Clear filters" }));
+    fireEvent.click(within(bar).getByRole("link", { name: "Clear all" }));
     later();
     expect(document.querySelector("style")).toBeNull();
     expect(address()).toBe("/shows");
@@ -209,7 +212,7 @@ describe("a date address is the same list, filtered (HSA-631)", () => {
     expect(document.title).toBe("Shows in 1980 – StillUnsung");
   });
 
-  it("leaves the period for a span of years, and Clear filters goes to /shows in place", () => {
+  it("leaves the period for a span of years, and Clear all goes to /shows in place", () => {
     const bar = open("band=comfort", "/shows/1978");
     // 1980 has no Comfort show: the picker refuses it.
     pickYear(bar, 1980);
@@ -218,7 +221,7 @@ describe("a date address is the same list, filtered (HSA-631)", () => {
     expect(showing()).toEqual([2, 4]);
     later();
     expect(address()).toBe("/shows/1978-1984?band=comfort");
-    fireEvent.click(within(bar).getByRole("link", { name: "Clear filters" }));
+    fireEvent.click(within(bar).getByRole("link", { name: "Clear all" }));
     later();
     expect(address()).toBe("/shows");
     expect(showing()).toEqual([5, 1, 2, 3, 4]);

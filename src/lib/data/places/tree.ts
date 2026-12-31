@@ -113,3 +113,17 @@ export async function placeSpans(db: PrismaClient = getPrisma()): Promise<Map<nu
   const [places, shows] = await Promise.all([tree(db), countedShowsAtPlaces(db)]);
   return spansOf(shows, places);
 }
+
+/**
+ * A place's public name for a list of filters (HSA-674): its main name, and the place it is in when
+ * another public place has the same name ("Portland, OR"; "Capitol Theatre, Concord"). Null when the
+ * place has no public name. The place list tells the names of one pill apart in the same way.
+ */
+export function nameToldApart(places: PlaceTree<TreePlace>, id: number): string | null {
+  const place = places.byId.get(id);
+  if (!isPublicPlace(place)) return null;
+  const shared = [...places.byId.values()].some((other) => other.id !== id && isPublicPlace(other) && other.name === place.name);
+  if (!shared) return place.name;
+  const above = publicChain(places, id).find((one) => one.id !== id && one.name !== place.name);
+  return above ? `${place.name}, ${above.name}` : place.name;
+}

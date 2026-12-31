@@ -1,13 +1,6 @@
+import type { LinkFilters } from "@/lib/shows/link-filters";
 import type { ShowFlags } from "@/lib/shows/show-filters";
 import type { PublicTimelineCard } from "./card-types";
-
-/** A record that a text filter matched, named and linked on the list. */
-export interface ShowListMatch {
-  kind: "song" | "place" | "band" | "person";
-  name: string;
-  /** The record's public page, or null when it has none. */
-  href: string | null;
-}
 
 /** One band-group chip: one of the six groups. */
 export interface BandChip {
@@ -45,9 +38,8 @@ export interface PublicShowList {
   chips: BandChip[];
   /** The shows under every filter but the chips: the "All bands" count. */
   allBands: number;
-  matches: ShowListMatch[];
-  /** The text filters that matched no record, by name of the filter ("song", "place", "who"). */
-  unmatched: ("song" | "place" | "who")[];
+  /** The query's filters that name a record, and what they name. */
+  links: LinkFilters;
 }
 
 /**
@@ -78,20 +70,16 @@ export interface ShowRow {
   theme: string;
 }
 
-/** The plain shows page (HSA-608): every listed show's card and facts, and the ends of the years. */
-export interface EveryShowCard {
-  /** Every listed show, in show order. */
+/** The show list of an address (HSA-608, HSA-674): the shows the server loads, as cards with their facts. */
+export interface ShowCardList {
+  /** The shows that the server's filters leave, in show order: every listed show with none set. */
   cards: PublicTimelineCard[];
-  /** Their facts, for the pill row's filters, its counts and the Years panel's bars. */
+  /** Their facts, for the pill row's filters and its counts. */
   flags: ShowFlags[];
+  /** The first and last year of every show the list may hold, whatever the filters. */
   span: { first: number; last: number } | null;
-}
-
-/** The shows page's list (HSA-591, HSA-592): every show the server filters allow, as slim rows, with what the browser filters compare. */
-export interface BrowserShowList {
-  rows: ShowRow[];
-  flags: ShowFlags[];
-  span: { first: number; last: number } | null;
-  matches: ShowListMatch[];
-  unmatched: ("song" | "place" | "who")[];
+  /** Every show the list may hold: the "811" of "8 of 811 shows". */
+  total: number;
+  /** The server's filters of the address, with the names they pick. */
+  links: LinkFilters;
 }
