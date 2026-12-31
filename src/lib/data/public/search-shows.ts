@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getTimelineCards } from "@/lib/data/cards";
-import type { Found, ShowResult } from "@/lib/data/search";
+import { find, type Found, type ShowResult } from "@/lib/data/search";
 import { performancesCountNote } from "@/lib/data/wording";
 import { getPrisma } from "@/lib/db";
 import type { SearchParams } from "@/lib/lists/query";
@@ -13,9 +13,9 @@ import { listFacts, NO_BROWSER_FILTER, shownIds, yearsWithShows, type ShowFlags 
 import type { PublicTimelineCard } from "./card-types";
 import { flagsOfShowIds } from "./chosen-shows";
 import { listedShowsOf, recordFilters } from "./record-shows";
-import type { FoundRecord } from "./search-records";
+import { foundRecords, type FoundRecord, type FoundTableGroup } from "./search-records";
 import { listedShowFlags } from "./show-list";
-import { getPublicWorkPerformances } from "./work-performances";
+import { getPublicWorkRows } from "./work-performances";
 
 /**
  * The shows of the search results page (HSA-678), as the show list's cards: those of the best
@@ -44,9 +44,11 @@ const RECORD_OF: Record<BestMatchKind, FixedRecord["kind"]> = { place: "Place", 
 export async function bestShows(best: FoundRecord | null, text: string, params: SearchParams, db: PrismaClient = getPrisma()): Promise<BestShows | null> {
   if (!best || best.slug === null) return null;
   const record: FixedRecord = { kind: RECORD_OF[best.kind], slug: best.slug };
-  const ids = (await listedShowsOf(record, db)).map((row) => row.showId);
+  // A song's rows give its shows and its count note; a person's shows came with the count.
+  const plays = best.kind === "work" ? await getPublicWorkRows(best.id, db) : null;
+  const ids = plays?.rows.map((row) => row.showId) ?? best.showIds ?? (await listedShowsOf(record, db)).map((row) => row.showId);
   const bar = searchBar({ record, isVenue: best.isVenue, rows: ids.length }, text);
-  const [rows, facts, filters, plays] = await Promise.all([getTimelineCards(ids, db), flagsOfShowIds(ids, db), recordFilters(bar, params, db), best.kind === "work" ? getPublicWorkPerformances(best.id, db) : null]);
+  const [rows, facts, filters] = await Promise.all([getTimelineCards(ids, db), flagsOfShowIds(ids, db), recordFilters(bar, params, db)]);
   return { record, label: best.fullName, kind: best.kind, isVenue: best.isVenue, total: best.shows, shows: { rows, ...facts }, filters, countNote: plays && performancesCountNote(plays) };
 }
 
@@ -97,4 +99,21 @@ export async function dateShows(found: Pick<Found, "date" | "shows">, db: Prisma
   const { shows: total } = listFacts(flags, filter);
   const year = total === 0 ? yearInstead(filter, yearsWithShows(flags)) : null;
   return { ...found.date, cards, counted: shownIds(flags, filter), total, year: year === null ? null : { year, href: periodPath(yearPeriod(year)) } };
+}
+
+/** Everything the results page reads of one search. */
+export interface SearchPage {
+  found: Found;
+  groups: FoundTableGroup[];
+  best: BestShows | null;
+  events: EventShows[];
+  date: DateShows | null;
+}
+
+/** The results of a search: the records with their totals, the events, and the shows of the best match or of the date. The page and the speed check both call this. */
+export async function readSearchPage(text: string, params: SearchParams, db: PrismaClient = getPrisma()): Promise<SearchPage> {
+  const found = await find(text, db);
+  const { groups, best } = await foundRecords(found, db);
+  const [shows, events, date] = await Promise.all([bestShows(best, text, params, db), eventShows(found.events, db), dateShows(found, db)]);
+  return { found, groups, best: shows, events, date };
 }

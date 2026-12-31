@@ -7,9 +7,7 @@ import { PAGE_COLUMN } from "@/components/ui/styles";
 import { SearchBox, type SearchBoxProps } from "@/components/ui/search-box";
 import { foundSomething, SearchResults } from "@/components/ui/search/search-results";
 import { bandThemeClass } from "@/lib/band-theme";
-import { find } from "@/lib/data/search";
-import { foundRecords } from "@/lib/data/public/search-records";
-import { bestShows, dateShows, eventShows } from "@/lib/data/public/search-shows";
+import { readSearchPage } from "@/lib/data/public/search-shows";
 import type { SearchParams } from "@/lib/lists/query";
 import { pageMetadata } from "@/lib/seo/page-metadata";
 import { SITE_NAME } from "@/lib/site-config";
@@ -39,13 +37,11 @@ export function searchText(raw: string | readonly string[] | null | undefined): 
 
 /** The box (which records the search) and the results of a search that has text: the records with their totals, the events, and the shows of the best match or of the date. */
 async function ResultsFor({ searched, params }: { searched: string; params: SearchParams }) {
-  const found = await find(searched);
-  const { groups, best } = await foundRecords(found);
-  const [shows, events, date] = await Promise.all([bestShows(best, searched, params), eventShows(found.events), dateShows(found)]);
+  const { found, groups, best, events, date } = await readSearchPage(searched, params);
   return (
     <>
       <AgainBox key={searched} name="Search again" initial={searched} result={foundSomething(found) ? "found" : "none"} />
-      <SearchResults text={searched} found={found} groups={groups} events={events} best={shows} date={date} />
+      <SearchResults text={searched} found={found} groups={groups} events={events} best={best} date={date} />
     </>
   );
 }

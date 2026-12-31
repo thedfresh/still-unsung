@@ -30,6 +30,8 @@ export interface FoundRecord extends FoundItem, MatchCandidate {
   /** The places of the first and the last show in the show order, for a sort. Null with no show. */
   firstAt: number | null;
   lastAt: number | null;
+  /** A person's shows, in the show order, when the count read them: the page lists the best match's shows from these. */
+  showIds?: number[];
 }
 
 /** The groups of records on the page, in order (drawings `SearchBoston`, `SearchMelton`). */
@@ -47,8 +49,11 @@ export interface FoundTableGroup {
   records: FoundRecord[];
 }
 
+/** A record's span, with the shows themselves when its count read them. */
+type FoundSpan = RecordSpan & Pick<FoundRecord, "showIds">;
+
 /** The spans of the records of one kind, by ID; a record with no show has none. A fixed number of queries. */
-async function spansOfKind(kind: BestMatchKind, ids: readonly number[], db: PrismaClient): Promise<ReadonlyMap<number, RecordSpan>> {
+async function spansOfKind(kind: BestMatchKind, ids: readonly number[], db: PrismaClient): Promise<ReadonlyMap<number, FoundSpan>> {
   if (ids.length === 0) return new Map();
   switch (kind) {
     case "place": {
@@ -61,11 +66,11 @@ async function spansOfKind(kind: BestMatchKind, ids: readonly number[], db: Pris
       const [index, { people }] = await Promise.all([showIndex(db), showsOfEachWho(db, ids)]);
       return new Map([...people].flatMap(([id, shows]) => {
         const span = recordSpan(index, shows);
-        return span ? [[id, span] as const] : [];
+        return span ? [[id, { ...span, showIds: index.sort([...shows], (show) => show) }] as const] : [];
       }));
     }
     case "work":
-      return new Map([...(await workPageSummaries(db))].map(([id, one]) => [id, { shows: one.timesPlayed, first: one.first, last: one.last, firstAt: one.firstPosition, lastAt: one.lastPosition }]));
+      return new Map([...(await workPageSummaries(db, ids))].map(([id, one]) => [id, { shows: one.timesPlayed, first: one.first, last: one.last, firstAt: one.firstPosition, lastAt: one.lastPosition }]));
   }
 }
 
@@ -87,7 +92,7 @@ async function recordsOfKind(kind: BestMatchKind, items: readonly FoundItem[], d
   return items.map((item) => {
     const span = spans.get(item.id) ?? null;
     const place = placeOf?.(item.id);
-    return { ...item, kind, kindWord: place?.kindWord ?? item.kindWord, fullName: place?.fullName ?? item.label, isVenue: place?.isVenue ?? false, shows: span?.shows ?? 0, firstAt: span?.firstAt ?? null, lastAt: span?.lastAt ?? null, span };
+    return { ...item, kind, kindWord: place?.kindWord ?? item.kindWord, fullName: place?.fullName ?? item.label, isVenue: place?.isVenue ?? false, shows: span?.shows ?? 0, firstAt: span?.firstAt ?? null, lastAt: span?.lastAt ?? null, showIds: span?.showIds, span };
   });
 }
 

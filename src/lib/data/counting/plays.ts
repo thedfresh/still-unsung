@@ -309,10 +309,11 @@ export async function allWorkSummaries(db: PrismaClient, rule: ShowRule = "count
 /**
  * For every work, public or not, of any kind: times played, the debut and the last play, by the
  * rule of the work's own page (`workPlaysAndSummary`). A public work reads the same
- * number as its public page. One whole-archive pass, for the admin song list (HSA-531).
+ * number as its public page. One whole-archive pass, for the admin song list (HSA-531); `workIds`
+ * limits it to those works (the songs a search found).
  */
-export async function workPageSummaries(db: PrismaClient): Promise<Map<number, WorkPlaysSummary>> {
-  return summariesOf(db, allOf(countedPlayWhere({ anyKind: true }), { workId: { not: null } }));
+export async function workPageSummaries(db: PrismaClient, workIds?: readonly number[]): Promise<Map<number, WorkPlaysSummary>> {
+  return summariesOf(db, allOf(countedPlayWhere({ anyKind: true }), { workId: workIds ? { in: [...workIds] } : { not: null } }));
 }
 
 /** The summaries of the works of the segments that pass `where`: two queries and the show index. */

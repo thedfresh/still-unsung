@@ -17,9 +17,9 @@ const { client: counting, reset, count } = queryCounter();
 
 const ids = { took: 0, canceled: 0, secretShow: 0, absent: 0, festival: 0, yearOnly: 0 };
 
-async function work(title: string, slug: string, over: { isPublic?: boolean; other?: string[]; match?: string[] } = {}): Promise<number> {
+async function work(title: string, slug: string, over: { isPublic?: boolean; other?: string[]; shown?: string[]; match?: string[] } = {}): Promise<number> {
   const id = await entity("WORK", over.isPublic ?? true);
-  await row("works", ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"], [id, title, slug, await songWorkKind(), over.other ?? [], [], over.match ?? []]);
+  await row("works", ["id", "title", "slug", "workKindId", "otherNames", "shownOtherNames", "matchSpellings"], [id, title, slug, await songWorkKind(), over.other ?? [], over.shown ?? [], over.match ?? []]);
   return id;
 }
 
@@ -32,6 +32,7 @@ async function person(name: string, key: string, slug: string, over: { isPublic?
 beforeAll(async () => {
   await resetDatabase(db);
   await work("Café Mélange", "cafe-melange", { other: ["Cafe Blend"], match: ["Kafe Melanj"] });
+  await work("Shown Names Song", "shown-names-song", { other: ["Public Alias", "Quiet Alias"], shown: ["Public Alias"], match: ["Publik Alias"] });
   await work("Hidden Waltz", "hidden-waltz", { isPublic: false, match: ["Hiddn Waltz"] });
   await person("Ana Núñez", "ana-nunez", "ana-nunez", { other: ["Annie N."] });
   await person("Secret Sam", "secret-sam", "secret-sam", { isPublic: false });
@@ -74,6 +75,14 @@ describe("one name rule", () => {
     expect(bySpelling.items.map((item) => item.label)).toEqual(["Café Mélange"]);
     expect(JSON.stringify(bySpelling)).not.toContain("Kafe");
     expect(JSON.stringify(await find("kafe melanj", db))).not.toContain("Kafe");
+  });
+
+  it("reads a whole match only from a name the page shows, never from a hidden name or a spelling", async () => {
+    const rankOf = async (text: string) => (await find(text, db)).groups.flatMap((group) => group.items).find((item) => item.label === "Shown Names Song")?.rank;
+    expect(await rankOf("shown names song")).toBe(0);
+    expect(await rankOf("public alias")).toBe(0);
+    expect(await rankOf("quiet alias")).toBe(3);
+    expect(await rankOf("publik alias")).toBe(3);
   });
 
   it("never finds a private record, by name, other name or match spelling", async () => {
