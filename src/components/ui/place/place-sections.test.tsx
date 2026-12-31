@@ -193,7 +193,7 @@ describe("a town's shows", () => {
     fireEvent.click(within(within(root).getByRole("search")).getByRole("button", { name: "Venue" }));
     expect(await within(root).findByPlaceholderText("Search 2 venues")).toBeTruthy();
     expect(String(ask.mock.calls[0][0])).toBe("/api/show-picks?pick=place&record=place%3Ainvented-town");
-    expect(within(root).getAllByRole("option")).toHaveLength(2);
+    expect(await within(root).findAllByRole("option")).toHaveLength(2);
     ask.mockRestore();
   });
 

@@ -41,6 +41,11 @@ describe("the limits of the web app's client", () => {
     expect(row).toEqual({ s: "10s", i: "2min" });
   });
 
+  it("turns query compiling (JIT) off on the shared client's sessions", async () => {
+    const [row] = await getPrisma().$queryRaw<{ jit: string }[]>`select current_setting('jit') as jit`;
+    expect(row.jit).toBe("off");
+  });
+
   it("cancels a statement that runs over the limit", async () => {
     const started = Date.now();
     await expect(client(SHORT).$queryRaw`select pg_sleep(5)::text`).rejects.toThrow(/statement timeout/);

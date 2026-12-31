@@ -52,8 +52,15 @@ export function readDatabaseLimits(env: Record<string, string | undefined>): Dat
 }
 
 /**
+ * Postgres compiles a query that it expects to be costly before it runs it (JIT). The web app's
+ * queries are small: on the server, compiling took 0.4 to 0.8 seconds for queries that run in 13 to
+ * 35 ms. So the web app's sessions turn it off.
+ */
+export const NO_JIT = "-c jit=off";
+
+/**
  * Build a Prisma client for the given connection string (Postgres driver adapter). With no limits
- * it sets none: scripts, the import and the seed use it so.
+ * it sets none, and leaves JIT as the database has it: scripts, the import and the seed use it so.
  */
 export function createPrismaClient(connectionString: string, limits?: DatabaseLimits): PrismaClient {
   const adapter = new PrismaPg(
@@ -63,6 +70,7 @@ export function createPrismaClient(connectionString: string, limits?: DatabaseLi
           statement_timeout: limits.statementTimeoutMs,
           idle_in_transaction_session_timeout: limits.idleInTransactionTimeoutMs,
           connectionTimeoutMillis: limits.connectionWaitMs,
+          options: NO_JIT,
         }
       : { connectionString },
   );

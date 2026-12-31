@@ -1,6 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { appendFileSync } from "node:fs";
 import { PrismaClient } from "@/generated/prisma/client";
+import { NO_JIT } from "@/lib/db";
 
 /**
  * The speed check (HSA-289). It times each
@@ -29,9 +30,9 @@ export interface PageResult extends PageRun {
   over: string[];
 }
 
-/** A Prisma client that records the database time of every query. */
+/** A Prisma client that records the database time of every query, with query compiling off as in the web app. */
 export function createTimingClient(connectionString: string): { db: PrismaClient; start(): void; stop(): number[] } {
-  const client = new PrismaClient({ adapter: new PrismaPg({ connectionString }), log: [{ emit: "event", level: "query" }] });
+  const client = new PrismaClient({ adapter: new PrismaPg({ connectionString, options: NO_JIT }), log: [{ emit: "event", level: "query" }] });
   let durations: number[] | null = null;
   client.$on("query", (event) => {
     durations?.push(event.duration);
