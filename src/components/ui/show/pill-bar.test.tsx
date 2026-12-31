@@ -147,6 +147,13 @@ describe("the shows page's pill row (HSA-593)", () => {
     expect(within(bar).getByRole("link", { name: "Remove Band or player: Comfort" }).getAttribute("href")).toBe("/shows?song=tiger-song&kind=spoken&setlist=1");
   });
 
+  it("says in the page that no show passes the filters together, and takes it back (HSA-674)", () => {
+    const bar = list("kind=interviews&band=comfort");
+    expect(screen.getByText("No show in the archive matches these filters.")).toBeTruthy();
+    fireEvent.click(within(bar).getByRole("link", { name: "Clear all" }));
+    expect(screen.queryByText("No show in the archive matches these filters.")).toBeNull();
+  });
+
   it("says when the archive does not have a name, and keeps the filter in the row", () => {
     const links: LinkFilters = { ...NO_LINK_FILTERS, date: "soon", picks: [{ key: "song", value: "no such song", label: "“no such song”", found: 0 }] };
     const bar = list("song=no+such+song&date=soon", links);
