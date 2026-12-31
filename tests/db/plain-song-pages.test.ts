@@ -45,8 +45,8 @@ afterAll(async () => {
 const closerSlug = () => `closer-song-${fixture.tag}`;
 const songPath = () => `/songs/${fixture.slugs.main}`;
 
-/** The pages compared: the plain list, a search and a writer, a name box, the song pages and a sort. */
-const PATHS = () => ["/songs", `/songs?q=main&wrote=traditional&sort=wrote&dir=desc`, `/songs?sang=Singer&with=x`, songPath(), `${songPath()}?sort=venue&dir=desc`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`];
+/** The pages compared: the plain list, a search and a writer, a name box, the song pages and a tab. */
+const PATHS = () => ["/songs", `/songs?q=main&wrote=traditional&sort=wrote&dir=desc`, `/songs?sang=Singer&with=x`, songPath(), `${songPath()}?view=setlists`, `/songs/${fixture.slugs.suite}`, `/songs/${fixture.slugs.never}`, `/songs/${fixture.slugs.opener}`, `/songs/${closerSlug()}`];
 
 describe("the plain server draws the song list and the song pages as Next.js does", () => {
   it("the same HTML inside <main>", async () => {
@@ -58,7 +58,7 @@ describe("the plain server draws the song list and the song pages as Next.js doe
     const list = headFacts(pageDocument(await html(servers.plainOrigin, "/songs")));
     expect(list.lines).toContain(`canonical=${servers.next.origin}/songs`);
     expect(list.lines.find((line) => line.startsWith("robots=")) ?? "").not.toContain("noindex");
-    const song = headFacts(pageDocument(await html(servers.plainOrigin, `${songPath()}?sort=venue`)));
+    const song = headFacts(pageDocument(await html(servers.plainOrigin, `${songPath()}?view=setlists`)));
     expect(song.lines).toContain(`canonical=${servers.next.origin}${songPath()}`);
     expect(song.jsonLd).toHaveLength(2);
   }, 120_000);
@@ -83,23 +83,18 @@ describe("the plain song pages need no JavaScript", () => {
     for (const secret of fixture.secret) expect(text, secret).not.toContain(secret);
   }, 60_000);
 
-  it("the song page holds every performance and link, and the table sorts by its no-script form", async () => {
+  it("the song page holds every performance and link, with the song marked in each setlist by plain CSS", async () => {
     const page = await plainPage(songPath());
     const main = page.querySelector("main")!;
-    const table = main.querySelector("#performances-section table")!;
-    const showLinks = [...table.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
+    const section = main.querySelector("#performances-section")!;
+    const showLinks = [...section.querySelectorAll("a[href]")].map((a) => a.getAttribute("href"));
     // A row for each of shows 1, 3, 4 and 5; none for the private show 6 or the recording played at show 7.
     for (const n of [0, 2, 3, 4]) expect(showLinks.some((href) => href?.startsWith(`/shows/${fixture.showSlugs[n]}`)), fixture.showSlugs[n]).toBe(true);
     for (const n of [5, 6]) expect(showLinks.some((href) => href?.startsWith(`/shows/${fixture.showSlugs[n]}`)), fixture.showSlugs[n]).toBe(false);
     for (const words of fixture.visible) expect(main.textContent, words).toContain(words);
     for (const secret of fixture.secret) expect(page.documentElement.outerHTML, secret).not.toContain(secret);
-    // The sort form: a GET to the page's section, with a select of every column.
-    const form = main.querySelector('form[action$="#performances-section"]')!;
-    expect(form.getAttribute("method")).toBe("get");
-    expect(form.innerHTML).toContain('name="sort"');
-    // A sort in the address is drawn by the server: newest first.
-    const rows = (path: string) => plainPage(path).then((one) => [...one.querySelectorAll("#performances-section tbody tr")].map((row) => row.querySelector("a")?.getAttribute("href")));
-    expect(await rows(`${songPath()}?sort=date&dir=desc`)).toEqual((await rows(songPath())).reverse());
+    // The mark on the song in each setlist is server CSS, so it holds with no script.
+    expect(section.querySelector("style")?.textContent).toContain(`.card-set a[href="${songPath()}"]`);
   }, 60_000);
 });
 
@@ -157,11 +152,11 @@ describe("the song page's order and sections (HSA-664)", () => {
     expect([...suite.querySelectorAll("h2")].map((one) => one.textContent)).toContain("Parts of the suite");
   }, 60_000);
 
-  it("a song with two to five rows has the table and no key facts; one never played has the plain empty line", async () => {
+  it("a song with two to five rows has its setlists, no tabs and no key facts; one never played has the plain empty line", async () => {
     const main = (await plainPage(songPath())).querySelector("main")!;
-    expect(main.querySelectorAll("#performances-section tbody tr")).toHaveLength(4);
+    expect(main.querySelector("#performances-section .date-entry")).toBeNull();
+    expect(main.querySelector('nav[aria-label="Views of the page"]')).toBeNull();
     expect(main.querySelector("[data-key-facts]")).toBeNull();
-    expect(main.querySelector("[data-year-chart]")).toBeNull();
     const never = (await plainPage(`/songs/${fixture.slugs.never}`)).querySelector("main")!;
     expect(never.querySelector("#performances-section")?.textContent).toContain("No performance is listed yet.");
   }, 60_000);
@@ -173,24 +168,20 @@ describe("the plain song pages load only the needed islands", () => {
     expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "instant-table", PLAIN_ISLANDS["instant-table"]]);
   }, 60_000);
 
-  it("the song page: the search box, the curator's Edit link and the performances table", async () => {
+  it("a song with a few rows: the search box and the curator's Edit link; its setlists are server HTML", async () => {
     const page = await plainPage(songPath());
-    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "performance-table", PLAIN_ISLANDS["performance-table"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
-    // The table's props are the performances' facts, never the private ones.
-    const props = page.querySelector('script[data-island-props="performance-table"]')?.textContent ?? "";
-    expect((JSON.parse(props) as { rows: unknown[] }).rows.length).toBeGreaterThan(0);
-    for (const secret of fixture.secret) expect(props, secret).not.toContain(secret);
+    expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 
-  it("a song never played: no performances table, so no table island", async () => {
+  it("a song never played: no performances, so no island for them", async () => {
     const page = await plainPage(`/songs/${fixture.slugs.never}`);
     expect(islandScripts(page)).toEqual(["search-box", PLAIN_ISLANDS["search-box"], "edit-link", PLAIN_ISLANDS["edit-link"], "cite-copy", PLAIN_ISLANDS["cite-copy"]]);
   }, 60_000);
 });
 
 describe("the plain song pages leave these requests to Next.js", () => {
-  it("draws the list for every key it reads, and the song page with a sort", async () => {
-    for (const path of ["/songs", "/songs?q=x&sort=plays&dir=asc&wrote=words&sang=a&with=b", songPath(), `${songPath()}?sort=gap&dir=desc`]) {
+  it("draws the list for every key it reads, and the song page with a tab and a filter", async () => {
+    for (const path of ["/songs", "/songs?q=x&sort=plays&dir=asc&wrote=words&sang=a&with=b", songPath(), `${songPath()}?view=setlists&rec=1`]) {
       expect(await servers.answeredByPlain(path), path).toBe(true);
     }
   }, 60_000);
