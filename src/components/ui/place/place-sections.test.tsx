@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cleanup, render, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlaceShowLine, PublicPlaceName, PublicPlacePage } from "@/lib/data/public/place-types";
 import type { PublicShowLabel } from "@/lib/data/public/work-types";
@@ -8,7 +8,7 @@ import { buildShowSetlist, hasSetlist } from "@/lib/shows/setlist";
 import type { ShowFlags } from "@/lib/shows/show-filters";
 import { set, song } from "@/lib/shows/test-objects";
 import { inventedDate, prerender } from "@/public-server/browser/island-test-page";
-import { PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes, placeTabbed } from "./place-sections";
+import { PlaceNameLines, PlaceShows, placeKeyFacts, placeNotes, placeTabbed, venueOptions } from "./place-sections";
 
 // The place page by its size (HSA-665, HSA-676; drawings `ShadyGrove`, `West165th`, `SanFrancisco`):
 // a venue with 0, 1, 5 and 6 shows, a show under another name and at a place inside the venue, a
@@ -168,6 +168,21 @@ describe("a town's shows", () => {
     expect(root.querySelector('a[href="/places/invented-town"]')).toBeNull();
     expect(root.textContent).toContain("Invented Band");
     expect(root.textContent).not.toMatch(/\d+\s+songs?\b/i);
+  });
+
+  it("the Venue button lists every venue with its count, most first, and narrows as the reader types", () => {
+    expect(venueOptions(town(rows))).toEqual([
+      { value: "/places/invented-club", label: "Invented Club", count: 3 },
+      { value: "/places/invented-barn", label: "Invented Barn", count: 2 },
+      { value: "/places/invented-park", label: "Invented Park", count: 1 },
+    ]);
+    const root = draw(town(rows), "setlists");
+    fireEvent.click(within(within(root).getByRole("search")).getByRole("button", { name: "Venue" }));
+    const search = within(root).getByPlaceholderText("Search 3 venues");
+    expect(document.activeElement).toBe(search);
+    expect(within(root).getAllByRole("option")).toHaveLength(3);
+    fireEvent.change(search, { target: { value: "barn" } });
+    expect(within(root).getAllByRole("option").map((one) => one.textContent)).toEqual([expect.stringContaining("Invented Barn")]);
   });
 
   it("2: no tabs; the shows with their setlists", async () => {

@@ -2,6 +2,7 @@ import { PublicText } from "@/components/ui/public-text";
 import { CountLink } from "@/components/ui/list/count-link";
 import { DateList, VenueDateList } from "@/components/ui/list/date-list";
 import { FullSetlists } from "@/components/ui/list/full-setlists";
+import type { PickOption } from "@/components/ui/list/instant-parts";
 import { showListTiles } from "@/components/ui/list/list-facts";
 import { QUIET_LINK } from "@/components/ui/styles";
 import { publicHref } from "@/lib/record-links";
@@ -150,6 +151,22 @@ export function PlaceViewTabs({ place, view }: { place: PublicPlacePage; view: B
 }
 
 /**
+ * The names of the Venue button above a venue (HSA-676; drawing `SanFranciscoVenues`): each place
+ * inside this one where a show was, with its count of shows, most first, then by name. A pick
+ * opens the venue's page, so `value` is its address. A place with no page is left out.
+ */
+export function venueOptions(place: Pick<PublicPlacePage, "id" | "shows">): PickOption[] {
+  const venues = new Map<number, PickOption & { count: number }>();
+  for (const row of place.shows.rows) {
+    const href = row.placeId === place.id ? null : publicHref("Place", row.placeLine[0]?.slug ?? null);
+    if (!href) continue;
+    const one = venues.get(row.placeId) ?? { value: href, label: row.placeLine[0].name, count: 0 };
+    venues.set(row.placeId, { ...one, count: one.count + 1 });
+  }
+  return [...venues.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/**
  * The small words after a date on a venue's list: the other name the show used ("as The Door"), or
  * the place inside the venue where it was ("at the Annex").
  */
@@ -181,7 +198,7 @@ export function PlaceShows({ place, view }: { place: PublicPlacePage; view: Band
           <DateList cards={rows} withBand id="place-years" />
         )
       ) : (
-        <FullSetlists cards={rows} flags={flags} span={span} bar={tabbed} ofOneBand={false} clearHref={bandViewHref(placePath(place), "setlists")} />
+        <FullSetlists cards={rows} flags={flags} span={span} bar={tabbed} ofOneBand={false} clearHref={bandViewHref(placePath(place), "setlists")} venues={place.isVenue ? undefined : venueOptions(place)} />
       )}
     </section>
   );

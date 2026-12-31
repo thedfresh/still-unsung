@@ -3,6 +3,7 @@ import { lineSections, ShowLineList } from "@/components/ui/show/show-line-list"
 import type { PublicTimelineCard } from "@/lib/data/public/card-types";
 import { packFlags, type ShowFlags } from "@/lib/shows/show-filters";
 import { FilteredLines } from "./filtered-lines";
+import type { PickOption } from "./instant-parts";
 
 /** The pill row, an island: the rows stay server HTML after it (HSA-606). */
 const PillRow = island("filtered-lines", FilteredLines);
@@ -20,6 +21,7 @@ export function FullSetlists({
   bar,
   ofOneBand,
   clearHref,
+  venues,
 }: {
   cards: readonly PublicTimelineCard[];
   flags: readonly ShowFlags[];
@@ -27,10 +29,12 @@ export function FullSetlists({
   bar: boolean;
   ofOneBand: boolean;
   clearHref: string;
+  /** A place's venues, for the Venue button of the pill row (HSA-676). */
+  venues?: PickOption[];
 }) {
   return (
     <>
-      {bar && <PillRow packed={packFlags(flags)} span={span} groups={lineSections(cards)} clearHref={clearHref} bands={!ofOneBand} />}
+      {bar && <PillRow packed={packFlags(flags)} span={span} groups={lineSections(cards)} clearHref={clearHref} bands={!ofOneBand} venues={venues} />}
       <ShowLineList cards={cards} withBand={!ofOneBand} />
     </>
   );

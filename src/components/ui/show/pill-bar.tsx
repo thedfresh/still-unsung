@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { PanelBox, usePanels } from "@/components/ui/filter-panels";
 import { LINK } from "@/components/ui/styles";
 import type { BandGroup } from "@/lib/band-group";
 import { PICK_KEYS, pickHref, pickOptionsHref, type LinkFilters, type LinkPill, type PickKey } from "@/lib/shows/link-filters";
 import { sheetButtonWords, SHOW_PICK_WORDS, shownOfWords } from "@/lib/shows/show-list";
 import { PickerPanel } from "./show-pickers";
+import { PickList, type PickOption } from "@/components/ui/list/instant-parts";
 import { bandCounts, kindCounts, NO_BROWSER_FILTER, pillWords, sameFilter, shownIds, type BrowserFilter, type ShowFlags } from "@/lib/shows/show-filters";
 import type { YearSpan } from "@/lib/validation/show-list";
 import { tidyKinds, type KindKey } from "@/lib/shows/show-kinds";
@@ -23,7 +24,7 @@ export interface PillScope {
   total?: number;
 }
 
-type PanelKey = "dates" | "bands" | "kinds" | PickKey;
+type PanelKey = "dates" | "bands" | "kinds" | "venues" | PickKey;
 
 /** True for the panel of a picker: Band or player, Place or Song. */
 const isPickKey = (key: PanelKey): key is PickKey => (PICK_KEYS as readonly string[]).includes(key);
@@ -46,6 +47,23 @@ function OpenPanel({ open, id, scope, filter, sheet, onFilter, onDone }: { open:
   return (
     <PillPanel id={id} label="Kind of show" sheet={sheet} onDone={onDone}>
       <CheckList<KindKey> legend="Kinds of show" choices={kindCounts(scope.flags, filter)} onToggle={(kind) => onFilter({ ...filter, kinds: toggled(filter.kinds, kind) })} />
+    </PillPanel>
+  );
+}
+
+/**
+ * The panel of the Venue button (HSA-676; drawing `SanFranciscoVenues`): every venue of the place
+ * with its count of shows, most first, in the pick lists' own list (`PickList`), which narrows as
+ * the reader types. The list shows at once, with the focus in its search box.
+ */
+function VenuePanel({ id, venues, sheet, onPick, onDone }: { id: string; venues: readonly PickOption[]; sheet: string | null; onPick: (href: string) => void; onDone: () => void }) {
+  const searchId = `${id}-venue`;
+  useEffect(() => {
+    document.getElementById(searchId)?.focus();
+  }, [searchId]);
+  return (
+    <PillPanel id={id} label={SHOW_PICK_WORDS.venue} sheet={sheet} onDone={onDone}>
+      <PickList id={searchId} field={{ name: "venue", label: SHOW_PICK_WORDS.venue, find: SHOW_PICK_WORDS.findVenue(venues.length), options: venues }} onPick={onPick} />
     </PillPanel>
   );
 }
@@ -78,7 +96,26 @@ function LinkPillLink({ link }: { link: LinkPill }) {
  * button then shows only for an old address that holds one. The steps to the year before and after are in the page's header
  * (`ListHero`), not here.
  */
-export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands = true, server }: { scope: PillScope; filter: BrowserFilter; onFilter: (next: BrowserFilter) => void; links?: readonly LinkPill[]; clearHref: string; bands?: boolean; server?: LinkFilters }) {
+export function PillBar({
+  scope,
+  filter,
+  onFilter,
+  links = [],
+  clearHref,
+  bands = true,
+  server,
+  venues = [],
+}: {
+  scope: PillScope;
+  filter: BrowserFilter;
+  onFilter: (next: BrowserFilter) => void;
+  links?: readonly LinkPill[];
+  clearHref: string;
+  bands?: boolean;
+  server?: LinkFilters;
+  /** A place's venues (HSA-676): the Venue button lists them, most shows first; a pick opens the venue's page (`value` is its address). */
+  venues?: readonly PickOption[];
+}) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panels = usePanels<PanelKey>(rootRef);
   const { open } = panels;
@@ -126,6 +163,7 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
         {(scope.span || filter.dates || filter.on) && <DatesPill words={words.dates} set={filter.dates !== null || filter.on !== null} opener={panels.opener("dates")} onClear={() => onFilter({ ...filter, dates: null, on: null })} />}
         {server && PICK_KEYS.map(picker)}
         {showBands && opener("bands", filter.bands.length > 0, words.bands)}
+        {venues.length > 0 && opener("venues", false, SHOW_PICK_WORDS.venue)}
         {otherPills.map((link) => (
           <LinkPillLink key={link.key} link={link} />
         ))}
@@ -170,6 +208,18 @@ export function PillBar({ scope, filter, onFilter, links = [], clearHref, bands 
                 // Closed first, so Back does not come back to an open panel.
                 panels.close(true);
                 window.location.assign(pickHref(open, value, filter, server));
+              }}
+              onDone={() => panels.close(true)}
+            />
+          ) : open === "venues" ? (
+            <VenuePanel
+              id={panels.panelId}
+              venues={venues}
+              sheet={sheet}
+              onPick={(href) => {
+                // Closed first, so Back does not come back to an open panel.
+                panels.close(true);
+                window.location.assign(href);
               }}
               onDone={() => panels.close(true)}
             />
