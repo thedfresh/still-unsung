@@ -214,7 +214,10 @@ describe("the song page's performances, by the number of rows (HSA-664, HSA-677)
     expect(years([at(1, 1976, "POSSIBLE"), at(2, 1978), ...rest.slice(0, 3), at(6, 2015, "POSSIBLE")])).toBe("1976? – 2015?");
   });
 
-  it("six with no counted performance: no key facts", () => {
+  it("six with no counted performance: no key facts, and nothing about gaps", () => {
+    const page = draw(plays(rowsOf(6).map((one) => ({ ...one, kind: "fragment", gap: null }))));
+    expect(page.textContent).toContain("No performance that counts, 6 as a fragment");
+    expect(page.querySelectorAll(".gap-heads, [data-gap-note]")).toHaveLength(0);
     expect(factsOf(plays(rowsOf(6).map((one) => ({ ...one, kind: "fragment", gap: null }))))).toEqual([]);
   });
 });

@@ -112,11 +112,16 @@ function yearsTitle(group: DateYears<PublicTimelineCard>): string {
   return yearSpanText(group.first, group.last) ?? "Date not known";
 }
 
-/** The key above the list: what the marks mean and, for a song (`ofSong`), what a gap is, at the right. None with nothing to explain. */
-function listKey(cards: readonly PublicTimelineCard[], ofSong: boolean): ReactNode {
-  const setlist = !ofSong && cards.some((card) => card.listed);
+/** True when a song's list has a gap to show: a song only heard, or played once, has none, so its list says nothing of gaps. */
+function hasGaps(cards: readonly PublicTimelineCard[], note: DateNote | undefined): boolean {
+  return note !== undefined && cards.some((card) => note(card).gap !== null);
+}
+
+/** The key above the list: what the marks mean and, for a song (`note`), what a gap is, at the right. None with nothing to explain. */
+function listKey(cards: readonly PublicTimelineCard[], note: DateNote | undefined): ReactNode {
+  const setlist = !note && cards.some((card) => card.listed);
   const recording = cards.some((card) => card.hasRecording);
-  const gap = ofSong && cards.length > 0;
+  const gap = hasGaps(cards, note);
   if (!setlist && !recording && !gap) return null;
   return (
     <p className="date-key" data-setlist-key="list">
@@ -177,10 +182,10 @@ function byBand<T extends PublicTimelineCard>(shows: readonly T[]): T[][] {
  * The key, then each year heading of `cards` (`dateYears`) with its shows under it, drawn by
  * `children`. A year is a section the pill row can hide (`data-card-group`, `dateSections`).
  */
-function YearSections({ cards, id, ofSong = false, children }: { cards: readonly PublicTimelineCard[]; id: string; ofSong?: boolean; children: (shows: readonly PublicTimelineCard[]) => ReactNode }) {
+function YearSections({ cards, id, note, children }: { cards: readonly PublicTimelineCard[]; id: string; note?: DateNote; children: (shows: readonly PublicTimelineCard[]) => ReactNode }) {
   return (
     <div className="flex w-full flex-col">
-      {listKey(cards, ofSong)}
+      {listKey(cards, note)}
       {dateYears(cards).map((group) => (
         <section key={group.key} aria-labelledby={`${id}-${group.key}`} data-card-group={group.key}>
           {yearsHeading(group, id)}
@@ -234,14 +239,15 @@ export function VenueDateList<T extends PublicTimelineCard>({ cards, aside, id =
  * prefixes the headings' IDs.
  */
 export function DateList({ cards, withBand = false, id = "dates", note }: { cards: readonly PublicTimelineCard[]; withBand?: boolean; id?: string; note?: DateNote }) {
+  const gaps = hasGaps(cards, note);
   return (
-    <YearSections cards={cards} id={id} ofSong={note !== undefined}>
+    <YearSections cards={cards} id={id} note={note}>
       {(shows) => {
         const entries = dateEntries(shows);
         return (
           <>
-            {note && gapHeadings(entries.length)}
-            <ul role="list" className={note ? "date-entries gap-entries" : "date-entries"}>
+            {gaps && gapHeadings(entries.length)}
+            <ul role="list" className={gaps ? "date-entries gap-entries" : "date-entries"}>
               {entries.map((one) => entry(one, withBand, note))}
             </ul>
           </>
