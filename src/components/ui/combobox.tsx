@@ -55,12 +55,25 @@ export function useSuggestions<T>(text: string, fetcher: (text: string, signal: 
 const DETAIL_ROW = "flex-col justify-center gap-0.5 sm:flex-row sm:flex-wrap sm:content-center sm:items-baseline sm:justify-between sm:gap-3";
 const COUNT_ROW = "items-center justify-between gap-3";
 
-/** The heading of a group, above the first option of a run with the same `group`, or null. */
-function groupHeading(option: ComboOption, before: ComboOption | undefined): ReactNode {
-  if (!option.group || option.group === before?.group) return null;
+/** The height kept clear at the top of the list for the fixed group header, so a row reached by key never hides behind it. */
+const HEADER_CLEARANCE = "scroll-pt-8";
+
+/**
+ * A group of options: a full-width tinted header that stays at the top of the list while its group
+ * scrolls (the next header pushes it away), and the names under it indented. The inner list is a
+ * `group` named by its header, so a screen reader says which group a name is in. The header is not
+ * an option: it cannot be picked or highlighted, and the arrow keys never stop on it (HSA-683).
+ */
+function GroupBlock({ group, children }: { group: string; children: ReactNode }) {
+  const headingId = useId();
   return (
-    <li key={`group-${option.group}`} role="presentation" className="px-2 pb-0.5 pt-2 text-[0.75rem] font-semibold uppercase tracking-wide text-body first:pt-1">
-      {option.group}
+    <li role="presentation" className="flex flex-col">
+      <div id={headingId} role="presentation" className="sticky -top-1 z-10 -mx-1 bg-sand px-3 py-1 text-[0.75rem] font-semibold uppercase leading-5 tracking-wide text-ink">
+        {group}
+      </div>
+      <ul role="group" aria-labelledby={headingId} className="flex flex-col pl-3">
+        {children}
+      </ul>
     </li>
   );
 }
@@ -131,6 +144,55 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
     const below = clip.bottom - field.bottom;
     setAbove(below < list.current.offsetHeight + 8 && field.top - clip.top > below);
   }, [shown, options]);
+
+  // A row reached with the arrow keys scrolls into view, below the fixed group header.
+  useEffect(() => {
+    if (current >= 0) document.getElementById(`${listId}-${current}`)?.scrollIntoView?.({ block: "nearest" });
+  }, [current, listId]);
+
+  function renderOption(option: ComboOption, index: number) {
+    return (
+      <li
+        key={option.key}
+        id={`${listId}-${index}`}
+        role="option"
+        aria-selected={index === current}
+        onClick={() => choose(option)}
+        className={`flex min-h-11 cursor-pointer hover:bg-band-bg rounded-control px-2 py-1 text-small text-ink ${option.count === undefined ? DETAIL_ROW : COUNT_ROW} ${index === current ? "bg-band-bg" : ""}`}
+      >
+        <span className="min-w-0 break-words">{option.label}</span>
+        {option.count === undefined ? null : <span className="text-body tabular-nums">{option.count}</span>}
+        {option.detail ? <span className="text-body">{option.detail}</span> : null}
+      </li>
+    );
+  }
+
+  /** The options in order; a run with the same `group` goes under one header. */
+  function renderOptions(): ReactNode[] {
+    const all = options ?? [];
+    const out: ReactNode[] = [];
+    let index = 0;
+    while (index < all.length) {
+      const first = all[index];
+      if (!first.group) {
+        out.push(renderOption(first, index));
+        index += 1;
+        continue;
+      }
+      const start = index;
+      const run: ReactNode[] = [];
+      while (index < all.length && all[index].group === first.group) {
+        run.push(renderOption(all[index], index));
+        index += 1;
+      }
+      out.push(
+        <GroupBlock key={`group-${start}`} group={first.group}>
+          {run}
+        </GroupBlock>,
+      );
+    }
+    return out;
+  }
 
   function choose(option: ComboOption) {
     setOpen(false);
@@ -212,22 +274,8 @@ export function Combobox({ id, name, value, onValueChange, options, onSelect, li
           </p>
         ) : null}
         {shown && options.length > 0 ? (
-          <ul ref={list} id={listId} role="listbox" aria-label={listLabel} className={`absolute left-0 right-0 z-10 flex ${above ? "bottom-full mb-1" : "top-full mt-1"} max-h-80 flex-col overflow-y-auto rounded-card border border-line bg-paper p-1 shadow-raised`}>
-            {options.map((option, index) => [
-              groupHeading(option, options[index - 1]),
-              <li
-                key={option.key}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === current}
-                onClick={() => choose(option)}
-                className={`flex min-h-11 cursor-pointer hover:bg-band-bg rounded-control px-2 py-1 text-small text-ink ${option.count === undefined ? DETAIL_ROW : COUNT_ROW} ${index === current ? "bg-band-bg" : ""}`}
-              >
-                <span className="min-w-0 break-words">{option.label}</span>
-                {option.count === undefined ? null : <span className="text-body tabular-nums">{option.count}</span>}
-                {option.detail ? <span className="text-body">{option.detail}</span> : null}
-              </li>,
-            ])}
+          <ul ref={list} id={listId} role="listbox" aria-label={listLabel} className={`absolute left-0 right-0 z-10 flex ${above ? "bottom-full mb-1" : "top-full mt-1"} max-h-80 flex-col overflow-y-auto ${HEADER_CLEARANCE} rounded-card border border-line bg-paper p-1 shadow-raised`}>
+            {renderOptions()}
           </ul>
         ) : null}
       </div>

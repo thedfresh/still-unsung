@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Combobox } from "./combobox";
@@ -104,5 +104,54 @@ describe("Combobox as a record picker", () => {
     const named = screen.getByRole("combobox");
     fireEvent.change(named, { target: { value: "Inv" } });
     expect(fireEvent.keyDown(named, { key: "Enter" })).toBe(true);
+  });
+});
+
+// HSA-683: a group header is a header, not a row to pick.
+
+function Grouped({ onSelect = () => {} }: { onSelect?: (key: string) => void }) {
+  return (
+    <Combobox
+      id="pick"
+      value="a"
+      onValueChange={() => {}}
+      options={[
+        { key: "b1", label: "Invented Band One", group: "Bands" },
+        { key: "b2", label: "Invented Band Two", group: "Bands" },
+        { key: "p1", label: "Invented Person", group: "People" },
+        { key: "x", label: "Ungrouped" },
+      ]}
+      onSelect={(option) => onSelect(option.key)}
+      listLabel="Matches"
+      inputClassName=""
+    />
+  );
+}
+
+describe("Combobox group headers", () => {
+  afterEach(cleanup);
+
+  it("names each group for a screen reader and keeps the headers out of the options", () => {
+    render(<Grouped />);
+    fireEvent.focus(screen.getByRole("combobox"));
+    expect(screen.getAllByRole("option")).toHaveLength(4);
+    const groups = screen.getAllByRole("group");
+    const names = groups.map((g) => document.getElementById(g.getAttribute("aria-labelledby") ?? "")?.textContent);
+    expect(names).toEqual(["Bands", "People"]);
+    expect(within(groups[0]).getAllByRole("option")).toHaveLength(2);
+    expect(screen.getByRole("listbox").querySelectorAll(".sticky")).toHaveLength(2);
+  });
+
+  it("passes over the headers with the arrow keys", () => {
+    const picked: string[] = [];
+    render(<Grouped onSelect={(key) => picked.push(key)} />);
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(document.getElementById(input.getAttribute("aria-activedescendant") ?? "")?.textContent).toBe("Invented Person");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(picked).toEqual(["p1"]);
   });
 });
