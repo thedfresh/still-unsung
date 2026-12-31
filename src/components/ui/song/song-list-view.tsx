@@ -12,12 +12,18 @@ import { LIST_ROW_TYPE } from "@/components/ui/styles";
 /** The list: an island on the plain public server (HSA-609), so it filters and sorts in the page. */
 const SongTable = island("instant-table", InstantTable);
 
+/**
+ * A date column. Under 1024 px its cells wrap at a space ("(Late)", "to 1963-05-19"), so the table
+ * fits an iPad in portrait; the width keeps a date on one line (HSA-682).
+ */
+const DATE_COLUMN = "sm:min-w-28 lg:whitespace-nowrap";
+
 const COLUMNS: InstantColumn[] = [
   { key: "title", label: SONG_LIST_FORM_WORDS.colSong, firstDir: "asc", className: `sm:min-w-48 ${LIST_ROW_TYPE}`, phone: "name" },
   { key: "wrote", label: SONG_LIST_FORM_WORDS.wrote, firstDir: "asc", phone: "hidden" },
   { key: "plays", label: SONG_LIST_WORDS.colSetlists, firstDir: "desc", align: "end", className: LIST_ROW_TYPE, phone: "count" },
-  { key: "first", label: SONG_LIST_WORDS.colFirst, firstDir: "asc", className: "whitespace-nowrap", phone: "hidden" },
-  { key: "last", label: SONG_LIST_WORDS.colLast, firstDir: "desc", className: "whitespace-nowrap", phone: "hidden" },
+  { key: "first", label: SONG_LIST_WORDS.colFirst, firstDir: "asc", className: DATE_COLUMN, phone: "hidden" },
+  { key: "last", label: SONG_LIST_WORDS.colLast, firstDir: "desc", className: DATE_COLUMN, phone: "hidden" },
 ];
 
 /** The "Written by" cell: the writers joined by "/", each with the "?" of a doubtful credit. */
