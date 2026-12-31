@@ -49,8 +49,9 @@ async function singersBySegment(db: PrismaClient, performances: readonly SongPer
  */
 export async function performersOf(db: PrismaClient, performances: readonly SongPerformance[]): Promise<Map<SongPerformance, Performers>> {
   const lineup = loadLineupFacts(db, null);
-  const places = await readSetPlaces(db, ids(performances.map((one) => one.setId)));
-  const [singers, entries] = await Promise.all([singersBySegment(db, performances, places, lineup), lineup]);
+  const placesRead = readSetPlaces(db, ids(performances.map((one) => one.setId)));
+  // Every read joins one `Promise.all` at once: a read that fails while nothing waits for it would stop the public server.
+  const [singers, places, entries] = await Promise.all([placesRead.then((found) => singersBySegment(db, performances, found, lineup)), placesRead, lineup]);
   const setOf = new Map(places.map((set) => [set.id, set]));
   const lineupAt = lineupReader(entries);
   const bandPlayed = bandPlayedReader(entries);
