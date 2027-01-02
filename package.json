@@ -78,7 +78,7 @@
     "eslint-plugin-check-file": "^3.3.2",
     "jscpd": "5.4.3",
     "jsdom": "^31.0.1",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "rolldown": "1.2.19",
     "sharp": "^0.35.5",
     "tailwindcss": "4.3.3",
